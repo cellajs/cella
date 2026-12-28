@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { functionSql } from '#/db/sql-objects';
-import { activityAtKeySql, frontierKeySql } from '#/modules/entities/counter-keys';
+import { activityAtKeySql, seqKeySql } from '#/modules/entities/counter-keys';
 import type { SideEffectBlock } from './combine-side-effects';
 
 /** Increments have no floor: a count below zero is a counting bug that CDC's counter verify finds. */
@@ -15,8 +15,8 @@ export function sideEffect(): SideEffectBlock {
 BEGIN
   FOR k, v IN SELECT * FROM jsonb_each_text(deltas)
   LOOP
-    IF ${frontierKeySql('k')} THEN
-      -- A frontier delta is a position in the reserved range: only the row knows where the range starts
+    IF ${seqKeySql('k')} THEN
+      -- A frontier or last-move delta is an offset in the reserved range: only the row knows where the range starts
       result := result || jsonb_build_object(
         k, GREATEST(COALESCE((result->>k)::bigint, 0), reserved_from + v::bigint)
       );

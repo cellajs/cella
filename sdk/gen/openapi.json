@@ -12274,7 +12274,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Returns changes missed since the client's last sync: a frontier per declared lane (organization, product type, and cursor) and per-organization signal counters.",
+        "description": "Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per-organization signal counters.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -12372,13 +12372,9 @@
                                 "overflow": {
                                   "type": "boolean",
                                   "description": "Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization."
-                                },
-                                "untilSeq": {
-                                  "type": "integer",
-                                  "description": "Highest `seq` among the readable rows covered by this hint. Clients with an `opaque` lane for the embedded product advance that lane cursor to this value."
                                 }
                               },
-                              "required": ["embeddedProductType", "update", "remove", "untilSeq"]
+                              "required": ["embeddedProductType", "update", "remove"]
                             }
                           },
                           "jitterWindow": {
@@ -12402,18 +12398,18 @@
                             "type": "string",
                             "enum": ["attachment", "bundle"]
                           },
-                          "status": {
-                            "type": "string",
-                            "enum": ["ok", "opaque", "denied"]
-                          },
                           "frontier": {
                             "type": "integer",
                             "description": "Latest sequence value for this product type in the organization."
+                          },
+                          "lastMoveSeq": {
+                            "type": "integer",
+                            "description": "Highest `seq` of a change that moved a row of this product type to another channel. Omitted when no row moved, and for a caller who reads the whole organization."
                           }
                         },
-                        "required": ["organizationId", "productType", "status"]
+                        "required": ["organizationId", "productType"]
                       },
-                      "description": "Per-lane catchup status and optional frontier in the same order as the request."
+                      "description": "Frontier and last move of each declared lane the caller holds a read grant on. A declared lane without one is left out."
                     },
                     "generation": {
                       "type": "integer",

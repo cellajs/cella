@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import '~/query/tests/query-client-env';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/sync/tab-coordinator';
@@ -483,5 +484,59 @@ describe('the health of live delivery', () => {
 
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: false } });
+  });
+});
+
+// Stays the last block: its case runs the modules below for real, and they stay unmocked.
+describe('a follower whose cursor passed a move it never heard of', () => {
+  it('refetches the lane when its catchup returns the move, though a forwarded change moved the cursor to the frontier', async () => {
+    vi.doUnmock('shared');
+    vi.doUnmock('~/query/lists/entity-query-registry');
+    vi.doUnmock('~/query/sync/sync-store');
+    vi.doUnmock('~/query/sync/stream-changes');
+    vi.doUnmock('~/query/sync/catchup');
+    vi.doMock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
+    vi.doMock('~/modules/me/memberships-cache', () => ({ getCachedMemberships: () => null, refetchMemberships: () => Promise.resolve([]) }));
+    vi.doMock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
+    vi.doMock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
+    tabs.setLeader(false);
+    let respond = (_response: CatchUpMyStreamResponse) => {};
+    const h = await createHarness(() => new Promise((resolve) => (respond = resolve)));
+    const { cursorOf, setCursor, syncStore } = await import('~/query/sync/sync-store');
+    const { createEntityKeys } = await import('~/query/lists/create-query-keys');
+    const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
+    const { queryClient } = await import('~/query/query-client');
+    const { QueryObserver } = await import('@tanstack/react-query');
+
+    const lane = { organizationId: 'org-1', productType: 'attachment' } as const;
+    const keys = createEntityKeys<Record<string, never>>('attachment');
+    const edited = { id: 'edited', organizationId: 'org-1', seq: 9 };
+    registerEntityQueryKeys(keys, async () => ({ results: [edited], totalSize: 1 }));
+    syncStore.setState({ generation: 1, caughtUpAt: Date.now() });
+    setCursor(lane, 7);
+    const queryKey = keys.list.org('org-1');
+    // `moved` left at seq 8, while a public page kept this browser tab from the frames.
+    queryClient.setQueryData(queryKey, {
+      results: [
+        { ...edited, seq: 6 },
+        { ...edited, id: 'moved', seq: 5 },
+      ],
+      totalSize: 2,
+    });
+    const listFetch = vi.fn(async () => ({ results: [edited], totalSize: 1 }));
+    const stop = new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
+
+    await h.manager.connect();
+    expect(h.manager.store.getState().status).toBe('live');
+    const row = { subjectId: 'edited', seq: 9, stx: null, actorId: null };
+    tabs.receive({ type: 'stream-change', change: { ...changeFrame('org-1'), rows: [row] } });
+    await vi.waitFor(() => expect(cursorOf(lane)).toBe(9));
+    expect(listFetch).not.toHaveBeenCalled();
+
+    respond({ organizations: {}, lanes: [{ ...lane, frontier: 9, lastMoveSeq: 8 }], generation: 1 });
+
+    await vi.waitFor(() => expect(queryClient.getQueryData(queryKey)).toEqual({ results: [edited], totalSize: 1 }));
+    expect(listFetch).toHaveBeenCalledOnce();
+    stop();
   });
 });

@@ -45,7 +45,7 @@ export interface SyncClientOptions {
 
 /** One catchup's result for the client's lane. */
 export interface CatchupResult {
-  status: 'ok' | 'opaque' | 'denied' | 'failed';
+  status: 'ok' | 'denied' | 'failed';
   frontier: number | null;
   ms: number;
 }
@@ -77,6 +77,7 @@ export function createSyncClient(options: SyncClientOptions) {
   let cursor: number | null = null;
   let announced = 0;
   let generation: number | null = null;
+  let lastMove: number | null = null;
   let jitterWindow: number | null = null;
   let lastRangeUrl: string | undefined;
   let reading = false;
@@ -162,7 +163,11 @@ export function createSyncClient(options: SyncClientOptions) {
   function onChange(change: StreamChange, at: number): void {
     if (change.productType !== product.type || change.organizationId !== organizationId) return;
     options.onChange?.(change, at);
-    for (const row of change.rows) if (row.seq === null && change.action === 'moveOut') rows.delete(row.subjectId);
+    // A `moveOut` frame only removes: its rows are in no range the client can read.
+    if (change.action === 'moveOut') {
+      for (const row of change.rows) rows.delete(row.subjectId);
+      return;
+    }
     const seqs = change.rows.flatMap(({ seq }) => (seq === null ? [] : [seq]));
     if (change.overflow?.untilSeq != null) seqs.push(change.overflow.untilSeq);
     if (seqs.length === 0) return;
@@ -197,12 +202,17 @@ export function createSyncClient(options: SyncClientOptions) {
       const ms = performance.now() - started;
       if (!res.ok) return { status: 'failed', frontier: null, ms };
       const body = res.json() as StreamCatchupResponse;
-      const lane = body.lanes[0];
-      if (lane?.status !== 'ok' || lane.frontier === undefined) return { status: lane?.status ?? 'failed', frontier: null, ms };
+      const lane = body.lanes.at(0);
+      // The response leaves out a lane the caller holds no read grant on.
+      if (!lane) return { status: 'denied', frontier: null, ms };
+      if (lane.frontier === undefined) return { status: 'ok', frontier: null, ms };
       jitterWindow = body.organizations[organizationId]?.jitterWindow ?? null;
       const changedGeneration = generation !== null && body.generation !== generation;
       generation = body.generation;
-      if (changedGeneration) await readAll();
+      // A range lists no row that moved out of reach: an unseen last move rereads the list.
+      const moved = lane.lastMoveSeq !== undefined && lane.lastMoveSeq !== lastMove && cursor !== null;
+      lastMove = lane.lastMoveSeq ?? lastMove;
+      if (changedGeneration || moved) await readAll();
       if (cursor === null || changedGeneration) cursor = lane.frontier;
       announce(lane.frontier, jitterWindow);
       return { status: 'ok', frontier: lane.frontier, ms };

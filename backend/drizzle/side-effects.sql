@@ -46,8 +46,8 @@ DECLARE
 BEGIN
   FOR k, v IN SELECT * FROM jsonb_each_text(deltas)
   LOOP
-    IF (k LIKE 'e:f:%') THEN
-      -- A frontier delta is a position in the reserved range: only the row knows where the range starts
+    IF (k LIKE 'e:f:%' OR k LIKE 'e:m:%') THEN
+      -- A frontier or last-move delta is an offset in the reserved range: only the row knows where the range starts
       result := result || jsonb_build_object(
         k, GREATEST(COALESCE((result->>k)::bigint, 0), reserved_from + v::bigint)
       );

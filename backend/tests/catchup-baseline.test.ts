@@ -68,10 +68,10 @@ describe('Catchup (lane-driven, sequence)', async () => {
 
     expect(result.response.status).toBe(200);
     const { lanes } = dataOf(result);
-    expect(lanes).toEqual([{ organizationId: orgId, productType: 'attachment', status: 'ok', frontier: 42 }]);
+    expect(lanes).toEqual([{ organizationId: orgId, productType: 'attachment', frontier: 42 }]);
   });
 
-  it('returns a lane on an org the caller is no part of, without leaking numbers', async () => {
+  it('leaves out a lane on an org the caller is no part of', async () => {
     const orgId = tenant.organization.id;
     const result = await call(catchUpMyStream, {
       body: {
@@ -85,10 +85,6 @@ describe('Catchup (lane-driven, sequence)', async () => {
 
     expect(result.response.status).toBe(200);
     const { lanes } = dataOf(result);
-    // The exact non-'ok' status is app-dependent; the shared guarantee is: not 'ok', no numbers.
-    expect(lanes!.map((lane) => lane.organizationId)).toEqual([otherOrgId, orgId]);
-    expect(lanes![0].status).not.toBe('ok');
-    expect(lanes![1].status).toBe('ok');
-    expect(lanes![0].frontier).toBeUndefined();
+    expect(lanes!.map((lane) => lane.organizationId)).toEqual([orgId]);
   });
 });

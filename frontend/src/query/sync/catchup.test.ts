@@ -75,9 +75,8 @@ stubLocalStorage();
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setSignalCounter, signalCounterOf, syncStore } = await import(
-  '~/query/sync/sync-store'
-);
+const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setLastMove, setSignalCounter, signalCounterOf, syncStore } =
+  await import('~/query/sync/sync-store');
 const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareLanesFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
@@ -107,7 +106,7 @@ const rangeRequest = (afterSeq: number, untilSeq: number) => ({
 
 const okLaneResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
-  lanes: [{ organizationId: 'org-1', productType: 'attachment', status: 'ok', frontier }],
+  lanes: [{ organizationId: 'org-1', productType: 'attachment', frontier }],
   generation: 1,
 });
 
@@ -163,7 +162,7 @@ describe('catchup processor (lane-driven)', () => {
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
-    expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(false);
   });
 
   it('a first connection refetches a list that was read before its stream was live and stores the frontier, from which the next one reads', async () => {
@@ -189,28 +188,36 @@ describe('catchup processor (lane-driven)', () => {
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
   });
 
-  it('an opaque lane falls back to invalidation of cached lists, no numbers consumed', async () => {
+  // A later range moves the cursor past a move this browser tab never heard of.
+  it('invalidates a lane whose cursor is at the frontier when its last move is not the stored one, and only once per move', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
-
-    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
-    queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
-    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
-
-    await handleStreamCatchup({
+    const lane = { organizationId: 'org-1', productType: 'attachment' } as const;
+    const isInvalidated = () => queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated;
+    const movedLaneResponse: CatchUpMyStreamResponse = {
       organizations: {},
-      lanes: [{ organizationId: 'org-1', productType: 'attachment', status: 'opaque' }],
+      lanes: [{ ...lane, frontier: 9, lastMoveSeq: 8 }],
       generation: 1,
-    });
+    };
+    setLastMove(lane, 5);
+    setCursor(lane, 9);
+    queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
+    await handleStreamCatchup(movedLaneResponse);
+
+    expect(isInvalidated()).toBe(true);
+    expect(cursorOf(lane)).toBe(9);
+
+    // The refetch of the list settles it.
+    queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
+    await handleStreamCatchup(movedLaneResponse);
+
+    expect(isInvalidated()).toBe(false);
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: keys.list.org('org-1') }));
-    // Cursor untouched: opaque responses carry no frontier to advance to.
-    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
-  it("moves an opaque lane's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it lists", async () => {
+  it('refetches the hosts of the rows an embedding hint lists when the lane has no cached list to fetch a range for', async () => {
     // Labels exist only in the mocked config's embeddings, hence the cast.
     const label = 'label' as ProductEntityType;
     const labelKeys = createEntityKeys<Record<string, never>>(label);
@@ -226,13 +233,13 @@ describe('catchup processor (lane-driven)', () => {
     queryClient.setQueryData(labelKeys.detail.byId('label-1'), { id: 'label-1', organizationId: 'org-1', name: 'old' });
 
     await handleStreamCatchup({
-      organizations: { 'org-1': { signals: {}, propagation: [{ embeddedProductType: label, update: ['label-1'], remove: [], untilSeq: 9 }] } },
-      lanes: [{ organizationId: 'org-1', productType: label, status: 'opaque' }],
+      organizations: { 'org-1': { signals: {}, propagation: [{ embeddedProductType: label, update: ['label-1'], remove: [] }] } },
+      lanes: [{ organizationId: 'org-1', productType: label, frontier: 9 }],
       generation: 1,
     });
 
     expect(cursorOf({ organizationId: 'org-1', productType: label })).toBe(9);
-    // Nothing fetched the renamed label and no read past the moved cursor lists it: its copies are invalidated here.
+    // Nothing fetched the renamed label and no range past the moved cursor lists it: its copies are invalidated here.
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
   });
@@ -352,7 +359,7 @@ describe('catchup → fetch prioritizer fold', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
-    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
+    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [] };
     const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
     await handleStreamCatchup(response);
 
@@ -378,7 +385,7 @@ describe('catchup → fetch prioritizer fold', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
-    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [], untilSeq: 9 };
+    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [] };
     const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
     await handleStreamCatchup(response);
 

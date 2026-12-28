@@ -5358,10 +5358,6 @@ export type CatchUpMyStreamResponses = {
            * Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization.
            */
           overflow?: boolean;
-          /**
-           * Highest `seq` among the readable rows covered by this hint. Clients with an `opaque` lane for the embedded product advance that lane cursor to this value.
-           */
-          untilSeq: number;
         }>;
         /**
          * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately.
@@ -5370,16 +5366,19 @@ export type CatchUpMyStreamResponses = {
       };
     };
     /**
-     * Per-lane catchup status and optional frontier in the same order as the request.
+     * Frontier and last move of each declared lane the caller holds a read grant on. A declared lane without one is left out.
      */
     lanes: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
-      status: 'ok' | 'opaque' | 'denied';
       /**
        * Latest sequence value for this product type in the organization.
        */
       frontier?: number;
+      /**
+       * Highest `seq` of a change that moved a row of this product type to another channel. Omitted when no row moved, and for a caller who reads the whole organization.
+       */
+      lastMoveSeq?: number;
     }>;
     /**
      * Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers.

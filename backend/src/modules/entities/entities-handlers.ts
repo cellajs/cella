@@ -45,17 +45,9 @@ const maxStreamsPerOrganization = tenantPartOf(maxStreamSubscribers);
 // Retry-After seconds for cap rejections.
 const streamCapRetryAfter = 5;
 
-// In-flight streams per user id counted against the per-user cap before registration.
-const admittedStreams = new Map<string, number>();
 let outsiderStreams = 0;
-// Active and in-flight member streams per organization id (counted once per distinct membership organization).
+// Open member streams per organization id (counted once per distinct membership organization).
 const streamsByOrganization = new Map<string, number>();
-
-function releaseAdmission(userId: string): void {
-  const left = (admittedStreams.get(userId) ?? 1) - 1;
-  if (left > 0) admittedStreams.set(userId, left);
-  else admittedStreams.delete(userId);
-}
 
 function releaseOrganizationStreams(organizationIds: string[]): void {
   for (const organizationId of organizationIds) {
@@ -72,29 +64,19 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   // Snapshot at admission so release decrements the exact same buckets.
   const cappedOrganizationIds = isOutsider ? [] : [...organizationIds];
 
-  const admitted = admittedStreams.get(user.id) ?? 0;
+  // No await between these checks and the registration below: each open stream counts against every cap.
   if (
     streamSubscriberManager.size >= maxStreamSubscribers ||
-    streamSubscriberManager.getByTopic(userTopic(user.id)).length + admitted >= maxStreamsPerUser ||
+    streamSubscriberManager.getByTopic(userTopic(user.id)).length >= maxStreamsPerUser ||
     (isOutsider && outsiderStreams >= maxOutsiderStreamSubscribers) ||
     cappedOrganizationIds.some((organizationId) => (streamsByOrganization.get(organizationId) ?? 0) >= maxStreamsPerOrganization)
   ) {
     throw new AppError(429, 'too_many_requests', 'warn', { meta: { reason: 'stream_subscriber_cap', retryAfter: streamCapRetryAfter } });
   }
-  admittedStreams.set(user.id, admitted + 1);
   if (isOutsider) outsiderStreams += 1;
   for (const organizationId of cappedOrganizationIds) streamsByOrganization.set(organizationId, (streamsByOrganization.get(organizationId) ?? 0) + 1);
 
   return streamSSE(ctx, async (stream) => {
-    // Release admission right before registering; onAbort does not fire if aborted during writeOffset.
-    await writeOffset(stream);
-    releaseAdmission(user.id);
-    if (stream.aborted) {
-      if (isOutsider) outsiderStreams -= 1;
-      releaseOrganizationStreams(cappedOrganizationIds);
-      return;
-    }
-
     const subscriber: StreamSubscriber = {
       id: crypto.randomUUID(),
       topic: userTopic(user.id),
@@ -118,6 +100,10 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
         log.debug('Stream subscriber disconnected', { subscriberId: subscriber.id });
       }),
     );
+
+    // The client starts its catchup on `offset`: a change sent after that catchup must find the subscriber registered.
+    await writeOffset(stream);
+    if (stream.aborted) return;
 
     if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 

@@ -151,6 +151,44 @@ describe('realtime cache ops', () => {
     expect(queryClient.getQueryState(filteredKey)?.isInvalidated).toBe(false);
   });
 
+  // The range was read before the write committed and its response arrives after the write's.
+  it.each([
+    ['in flight when the fetch starts', true],
+    ['sent while the fetch runs', false],
+  ])('keeps the copy that an own write %s stored, over the older copy in the range', async (_case, sentFirst) => {
+    const keys = createEntityKeys<Record<string, never>>('attachment');
+    let respond = (_page: { results: { id: string }[]; totalSize: number }) => {};
+    registerEntityQueryKeys(keys, () => new Promise((resolve) => (respond = resolve)));
+    const stored = (name: string) => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name }], totalSize: 1 });
+    queryClient.setQueryData(keys.list.home('org-1'), stored('first edit'));
+
+    const send = () =>
+      queryClient.getMutationCache().build(
+        queryClient,
+        { mutationKey: keys.update },
+        {
+          context: undefined,
+          data: undefined,
+          error: null,
+          failureCount: 0,
+          failureReason: null,
+          isPaused: false,
+          status: 'pending',
+          variables: { id: 'attachment-1', ops: { name: 'second edit' } },
+          submittedAt: Date.now(),
+        },
+      );
+    const sent = sentFirst ? send() : undefined;
+    const read = readRange('attachment', 'org-1', { afterSeq: 3, untilSeq: 4 });
+    const write = sent ?? send();
+    queryClient.setQueryData(keys.list.home('org-1'), stored('second edit'));
+    write.state = { ...write.state, status: 'success' };
+    respond(stored('first edit'));
+
+    expect((await read).status).toBe('ok');
+    expect(queryClient.getQueryData(keys.list.home('org-1'))).toEqual(stored('second edit'));
+  });
+
   // The caller invalidates and keeps its cursor: a cut-short or ignored range would move it past rows never received.
   const renamed = (id: string, seq: number) => ({ id, organizationId: 'org-1', name: 'renamed', seq });
   it.each([

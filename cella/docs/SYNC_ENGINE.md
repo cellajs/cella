@@ -59,14 +59,8 @@ When a channel is deleted, its nested channels and products cascade-delete witho
 - **Drafts:** Draft products do not sync until published, when they arrive as a create.
 - **Moves:** If an update moves a row outside a subscriber's read access, that subscriber gets a `moveOut` event and drops it locally; subscribers who can read both locations get a normal update.
 - **Row access:** Checked before every range fetch and SSE `change` event ([Permissions](./PERMISSIONS.md)).
-
-**Lane status** controls whether a client may see a lane's frontier (since a changing frontier reveals that activity occurred):
-
-| Status | Meaning | Client behavior |
-| --- | --- | --- |
-| `ok` | User can read every row of this product type in the organization | Track frontier and use range fetches |
-| `opaque` | User can read only a subset (partial channel grants or row conditions) | Refetch visible cached lists and invalidate off-screen lists |
-| `denied` | User cannot read any rows of this type | Skip the lane |
+- **Frontier:** Catchup returns a lane's frontier to every user who can read rows of that product type in the organization, including users who can read only some of them. Those users learn that activity occurred, not what it was.
+- **Moves while away:** A range fetch cannot report a row that moved out of a user's read access. For users who read only part of an organization, catchup also returns the `seq` of the lane's last move, and a client that has not stored that value refetches the lane once.
 
 ### Range response cache
 
@@ -78,7 +72,7 @@ Entries are keyed by permissions, organization roles, and token/API-key scopes, 
 
 ### Catchup and applying events
 
-On every stream connect, catchup posts the client's lanes and receives lane statuses, `ok` frontiers, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
+On every stream connect, catchup posts the client's lanes and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
 
 A lane has no cursor on a device's first connect, after a full reset, or when the user has just joined its organization. Catchup then sets the cursor to the frontier and invalidates the lane's cached queries, as they may have been fetched before that frontier.
 
@@ -89,7 +83,8 @@ A lane has no cursor on a device's first connect, after a full reset, or when th
 Invalidated lists remain readable offline and refetch when opened (or on reconnect). Sync invalidates:
 
 - Filtered or partial lists it cannot safely patch in place
-- Every query in a lane after an incomplete or oversized range response
+- Every query in a lane after a failed or oversized range response
+- Every query in a lane when one of its rows moved to another channel while the client was away
 - Every query in an organization when the user's roles change
 - Every synced query after CDC rebuilds its sequence counters
 

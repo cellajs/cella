@@ -22,12 +22,6 @@ const catchupPropagationHintSchema = propagationHintSchema.extend({
     .describe(
       'Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization.',
     ),
-  untilSeq: z
-    .number()
-    .int()
-    .describe(
-      'Highest `seq` among the readable rows covered by this hint. Clients with an `opaque` lane for the embedded product advance that lane cursor to this value.',
-    ),
 });
 
 /** Metadata for a single changed row in a stream change frame; clients fetch row content separately. */
@@ -188,12 +182,15 @@ const catchupOrganizationSchema = z.object({
 
 export type CatchupOrganization = z.infer<typeof catchupOrganizationSchema>;
 
-/** `frontier` is set only for `ok` lanes where the caller can read every row of this product type in the organization. */
+/** A declared lane the caller holds a read grant on. */
 const catchupLaneResponseSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
-  status: z.enum(['ok', 'opaque', 'denied']),
   frontier: z.number().int().optional().openapi({ description: 'Latest sequence value for this product type in the organization.' }),
+  lastMoveSeq: z.number().int().optional().openapi({
+    description:
+      'Highest `seq` of a change that moved a row of this product type to another channel. Omitted when no row moved, and for a caller who reads the whole organization.',
+  }),
 });
 
 /** Responds to client-declared lanes with each organization's signal counters and propagation hints. */
@@ -201,9 +198,9 @@ export const streamCatchupResponseSchema = z.object({
   organizations: z.record(z.string(), catchupOrganizationSchema).openapi({
     description: 'Per-organization catchup state containing signal counters, optional propagation hints, and optional jitter window.',
   }),
-  lanes: z
-    .array(catchupLaneResponseSchema)
-    .openapi({ description: 'Per-lane catchup status and optional frontier in the same order as the request.' }),
+  lanes: z.array(catchupLaneResponseSchema).openapi({
+    description: 'Frontier and last move of each declared lane the caller holds a read grant on. A declared lane without one is left out.',
+  }),
   generation: z.number().int().openapi({
     description:
       'Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers.',

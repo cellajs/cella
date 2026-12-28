@@ -97,6 +97,3 @@ export type {
   YjsDocKey,
 } from './types.ts';
 export { actionToVerb, activityActions, changeEventTypes, isFederationKey, menuSections, severityLevels } from './types.ts';
-
-// Runs the config checks that need the policy matrix in every program that imports `shared`.
-import './src/config-builder/config-validation.ts';

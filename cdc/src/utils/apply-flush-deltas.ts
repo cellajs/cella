@@ -2,7 +2,7 @@
 
 import { getTableName, sql } from 'drizzle-orm';
 import { chunks } from 'shared/utils/chunks';
-import { frontierPrefix } from '#/modules/entities/counter-keys';
+import { frontierPrefix, lastMovePrefix } from '#/modules/entities/counter-keys';
 import type { Executor } from '../lib/db';
 import { log } from '../lib/pino';
 import type { CounterDeltas } from '../types';
@@ -34,12 +34,16 @@ async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Pro
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
   const { organizationSequenceGroups, countDeltasByChannelId } = plan;
 
-  // Reserve org sequence ranges, advance frontiers, and apply channel count deltas in one UPSERT.
+  // Reserve org sequence ranges, advance frontiers and last moves, and apply channel count deltas in one UPSERT.
   const deltas: CounterDeltas = new Map(countDeltasByChannelId);
   for (const { orgKey, changes } of organizationSequenceGroups) {
-    // Frontier stores each type's offset in the reserved range; SQL adds the range base.
-    const frontiers = Object.fromEntries(changes.map(({ result }, i) => [`${frontierPrefix}${result.tableMeta.type}`, i + 1]));
-    deltas.set(orgKey, { ...countDeltasByChannelId.get(orgKey), ...frontiers, sequence: changes.length });
+    // Offset in the reserved range of each type's last change and last move; SQL adds the range base.
+    const seqOffsets: Record<string, number> = {};
+    for (const [i, { result }] of changes.entries()) {
+      seqOffsets[`${frontierPrefix}${result.tableMeta.type}`] = i + 1;
+      if (result.movedFrom) seqOffsets[`${lastMovePrefix}${result.tableMeta.type}`] = i + 1;
+    }
+    deltas.set(orgKey, { ...countDeltasByChannelId.get(orgKey), ...seqOffsets, sequence: changes.length });
   }
   const written = await applyCounterDeltas(db, deltas);
 

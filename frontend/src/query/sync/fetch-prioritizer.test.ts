@@ -51,7 +51,7 @@ describe('fetch-prioritizer', () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
     resetSyncCheckpoint();
     keepOrgs(new Set(['org-1']));
-    fetchRange.mockResolvedValue({ status: 'ok', rows: [], complete: true });
+    fetchRange.mockResolvedValue({ status: 'ok', rows: [] });
     getSyncTier.mockReturnValue(background);
   });
 
@@ -62,34 +62,24 @@ describe('fetch-prioritizer', () => {
     vi.useRealTimers();
   });
 
-  it('reads a range from the cursor catchup keeps and settles one that came back short as one it could not fetch: rows patched, lists invalidated, cursor moved on', async () => {
+  it('starts a range at the cursor catchup keeps and settles it: rows patched, lists fresh, cursor moved on', async () => {
     const syncedRows = vi.fn();
     const off = onSyncedRows(syncedRows);
     // Catchup left the organization's cursor at 3.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
 
-    // Seqs 4 and 5 were never announced, and the fetch reaches only 5 of the promised 7: the row at 7 changed again.
+    // Seqs 4 and 5 were never announced, and the row at 7 is not this user's to read.
     const rows = [{ id: 'a5' }];
-    fetchRange.mockResolvedValue({ status: 'ok', rows, complete: false });
+    fetchRange.mockResolvedValue({ status: 'ok', rows });
     cacheList();
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 7 });
     await flushAllNow();
     off();
 
-    expect(rangesFetched()[0]).toEqual({ afterSeq: 3, untilSeq: 7 });
+    expect(rangesFetched()).toEqual([{ afterSeq: 3, untilSeq: 7 }]);
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
-    expect(isListInvalidated()).toBe(true);
-    expect(syncedRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1', rows });
-
-    // The row's next change holds its new position, and its range starts where the cursor moved to.
-    fetchRange.mockResolvedValue({ status: 'ok', rows: [], complete: true });
-    cacheList();
-    enqueueRange({ ...base, afterSeq: 8, untilSeq: 9 });
-    await flushAllNow();
-
-    expect(rangesFetched()[1]).toEqual({ afterSeq: 7, untilSeq: 9 });
-    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
     expect(isListInvalidated()).toBe(false);
+    expect(syncedRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1', rows });
   });
 
   // A live read of a row homed in a channel moved only its channel's cursor: reconnects read the changes again.
@@ -110,7 +100,7 @@ describe('fetch-prioritizer', () => {
       const undelivered = vi.fn();
       const offSynced = onSyncedRows(syncedRows);
       const offUndelivered = onRowsMissed(undelivered);
-      fetchRange.mockResolvedValue({ status, rows: [], complete: false });
+      fetchRange.mockResolvedValue({ status, rows: [] });
       setCursor({ organizationId: 'org-1', productType: 'attachment' }, 0);
       cacheList();
       enqueueRange({ ...base, afterSeq: 0, untilSeq: 9, hasCreates: true });
@@ -133,7 +123,7 @@ describe('fetch-prioritizer', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
     fetchRange.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
-      return { status: 'ok', rows: [], complete: true };
+      return { status: 'ok', rows: [] };
     });
 
     enqueueRange({ ...base, afterSeq: 3, untilSeq: 4 });
@@ -169,7 +159,7 @@ describe('fetch-prioritizer', () => {
     const offSynced = onSyncedRows(syncedRows);
     const offUndelivered = onRowsMissed(undelivered);
     const rows = [{ id: 'a1' }, { id: 'a2' }];
-    fetchRange.mockResolvedValue({ status: 'ok', rows, complete: true });
+    fetchRange.mockResolvedValue({ status: 'ok', rows });
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, hasCreates: true });
     enqueueRange({ ...base, afterSeq: 6, untilSeq: 9, hasCreates: true });
 

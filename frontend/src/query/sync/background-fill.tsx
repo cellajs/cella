@@ -16,7 +16,7 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
-import { isOpaqueLane, msUntilRefetch } from '~/query/sync/sync-cursor';
+import { msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
 
 /** Options for a standard or infinite background-fill query. */
@@ -104,9 +104,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
 
   await Promise.allSettled(
     queries.map(async (source) => {
-      const productType = productTypeOf(source.queryKey);
-      const keepsStaleTime = productType && !isOpaqueLane({ organizationId, productType });
-      const options: SyncInfiniteCall | SyncSingleCall = keepsStaleTime ? source : { ...source, staleTime: 'static' };
+      const options: SyncInfiniteCall | SyncSingleCall = productTypeOf(source.queryKey) ? source : { ...source, staleTime: 'static' };
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
   );

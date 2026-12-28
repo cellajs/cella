@@ -33,17 +33,9 @@ interface ReadUnderWay {
 
 const readsUnderWay = new Map<string, ReadUnderWay>();
 
-// Lanes returned as `opaque` by catchup (no frontier; invalidated on every reconnect).
-const opaqueLanes = new Set<string>();
-
 // Epoch ms for the next scheduled full-reset refetch; null when none is pending.
 let refetchDueAt: number | null = null;
 let refetchTimer: ReturnType<typeof setTimeout> | undefined;
-
-const opaqueKey = ({ organizationId, productType }: Lane) => `${organizationId}:${productType}`;
-export const isOpaqueLane = (lane: Lane): boolean => opaqueLanes.has(opaqueKey(lane));
-export const noteOpaqueLane = (lane: Lane): void => void opaqueLanes.add(opaqueKey(lane));
-export const forgetOpaqueLanes = (): void => opaqueLanes.clear();
 
 export const isRefetchDue = (): boolean => refetchDueAt !== null;
 export const msUntilRefetch = (): number => Math.max(0, (refetchDueAt ?? 0) - Date.now());
@@ -64,14 +56,8 @@ export const rangeOf = (organizationId: string, productType: ProductEntityType, 
   generation: syncStore.getState().generation,
 });
 
-interface RangeRows {
-  rows: RowBase[];
-  /** False when the range contains changes omitted from `rows`. */
-  complete: boolean;
-}
-
-/** Applies range-fetched rows and advances the cursor; returns applied rows, `[]` if already covered, or `null` if stale. */
-export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refetch: 'active' | 'none'): RowBase[] | null {
+/** Applies fetched rows (`null`: fetch failed, lane invalidated) and advances the cursor; returns applied rows, `[]` if covered, or `null` if stale. */
+export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'active' | 'none'): RowBase[] | null {
   const { generation, orgs } = syncStore.getState();
   // Sync counters were reset or the organization was removed mid-flight.
   if (range.generation !== generation || !orgs[range.organizationId]) return null;
@@ -79,7 +65,7 @@ export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refe
   const cursor = cursorOf(range);
   if (cursor !== undefined && cursor >= range.untilSeq) return [];
   // Skip rows at or below the current cursor because a newer fetch already applied them.
-  const unread = cursor === undefined ? rows : rows.filter((row) => (seqOf(row) ?? cursor + 1) > cursor);
+  const unread = (rows ?? []).filter((row) => cursor === undefined || (seqOf(row) ?? cursor + 1) > cursor);
 
   writeServerRows(range.productType, unread, range.organizationId);
   for (const read of readsOf(range)) {
@@ -88,9 +74,9 @@ export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refe
   }
 
   // Keep an uninitialized lane without a cursor until catchup sets its frontier.
-  const next = cursor !== undefined || isOpaqueLane(range) ? range.untilSeq : undefined;
+  const next = cursor !== undefined ? range.untilSeq : undefined;
   const startsPast = cursor !== undefined && cursor < range.afterSeq;
-  if (!complete || startsPast) invalidateLane(range, refetch, next);
+  if (!rows || startsPast) invalidateLane(range, refetch, next);
   else if (next !== undefined) setCursor(range, next);
   return unread;
 }

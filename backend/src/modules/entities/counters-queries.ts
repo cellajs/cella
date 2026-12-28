@@ -110,6 +110,7 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
 
 /**
  * Recomputes all channel counters from source tables without lowering `sequence` or frontiers.
+ * Last moves (`e:m:`) stay as stored: no source table holds them.
  * Run inside a single transaction so external readers never see zeroed counts.
  * @returns Total channel counter rows present after the recount.
  */

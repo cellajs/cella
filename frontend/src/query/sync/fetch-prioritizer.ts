@@ -200,14 +200,15 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
     return 'requeued';
   }
 
-  const written = applyRange(range, result, refetchOf(range));
+  const fetched = result.status === 'ok';
+  const written = applyRange(range, fetched ? result.rows : null, refetchOf(range));
   if (!written) return 'fallback';
 
-  if (result.status === 'ok') emitSyncedRows({ productType, organizationId, rows: written });
-  if (!result.complete && range.hasCreates) emitRowsMissed({ productTypes: [productType] });
+  if (fetched) emitSyncedRows({ productType, organizationId, rows: written });
+  else if (range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
   propagate();
-  return result.complete ? 'ok' : 'fallback';
+  return fetched ? 'ok' : 'fallback';
 }
 
 const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: Iterable<string> }) =>
