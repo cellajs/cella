@@ -7,7 +7,6 @@ import type { AttachmentHomeIds } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
-import { createStxForCreate } from '~/query/writes/stx';
 
 /** Uses the upload table's queued create to keep a block's id pointing at a row. */
 export function persistAttachments(
@@ -27,7 +26,7 @@ export function persistAttachments(
   if (!attachments.length) return Promise.resolve();
   const data = attachments.map((attachment) => ({ ...attachment, ...homeIds, draft }));
   const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions);
-  const created = mutation.execute({ organizationId, data, stx: createStxForCreate() }).then(() => {});
+  const created = mutation.execute({ organizationId, data }).then(() => {});
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
   // Offline, the create stays paused until its replay: the caller waits only until the create is queued.

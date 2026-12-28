@@ -212,7 +212,7 @@ function workloadOn(tx: Tx, seed: number) {
   const edit = (values: Record<string, unknown>) => ({
     ...values,
     updatedAt: now(),
-    stx: { mutationId: newId(), sourceId: 'tab-1', fieldTimestamps: {} },
+    stx: { fieldTimestamps: { name: Date.now() } },
   });
 
   /** Runs a source transaction through CDC, whose cleanup writes come back as changes, like they do from the slot. */
@@ -288,7 +288,7 @@ function workloadOn(tx: Tx, seed: number) {
       for (const child of await all(childType)) if (child[column] === channel.id) changes.push(await remove(childType, child.id));
     }
     const own = await remove(type, channel.id);
-    // Rows before their channel, or the channel first: Postgres promises neither.
+    // The channel first, as a cascade writes it, or its rows first, as deletes by hand do.
     await run(name, random.next() < 0.5 ? [own, ...changes] : [...changes, own]);
   };
 

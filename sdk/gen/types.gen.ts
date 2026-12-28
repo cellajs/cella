@@ -214,22 +214,14 @@ export type ActorRef = {
 };
 
 /**
- * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
+ * Edit times of the scalar fields of a product row. Product updates send them for the fields they change, and the server merges concurrent edits by them.
  */
 export type StxBase = {
   /**
-   * Unique mutation ID
-   */
-  mutationId: string;
-  /**
-   * Tab/instance identifier for echo prevention
-   */
-  sourceId: string;
-  /**
-   * Per-field HLC timestamps recording when each changed scalar field was edited; newer timestamps win during merge. Omitted fields default to the arrival timestamp.
+   * Edit time of each changed scalar field, in epoch milliseconds. The later time wins during merge. A field without a time counts as edited on arrival, and so does one whose time lies ahead of the server clock.
    */
   fieldTimestamps: {
-    [key: string]: string;
+    [key: string]: number;
   };
 };
 
@@ -519,7 +511,7 @@ export type Connection = {
 };
 
 /**
- * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
+ * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.
  */
 export type StreamChange = {
   /**
@@ -537,61 +529,27 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave.
+   * One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.
+   */
+  afterSeq: number | null;
+  /**
+   * Highest `seq` of the changed rows. `null` exactly when `afterSeq` is.
+   */
+  untilSeq: number | null;
+  /**
+   * Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none.
    */
   rows: Array<{
     subjectId: string;
     /**
-     * Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table.
+     * Per-organization sequence number shared across product entity types. Set to `null` when no row is left to fetch: a delete without a tombstone, a `moveOut`, and a change delivered again after its row left the table.
      */
     seq: number | null;
-    stx: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    } | null;
-    /**
-     * Actor ID recorded for the write. A client treats the row as its own echo only when this matches the signed-in user.
-     */
-    actorId: string | null;
-  }>;
-  /**
-   * Present when more readable rows changed than a single frame can enumerate, leaving `rows` and `propagation` empty. Provides the sequence range to fetch for creates and updates, or `null` bounds for deletes and `moveOut`.
-   */
-  overflow: {
-    afterSeq: number | null;
-    untilSeq: number | null;
-    /**
-     * Row IDs in commit order when at most 400 rows changed, or `null` above that limit (triggering a list refetch for deletes or `moveOut`).
-     */
-    subjectIds: Array<string> | null;
-  } | null;
+  }> | null;
   /**
    * Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds.
    */
   jitterWindow: number | null;
-  /**
-   * Embedded-product propagation hint for cross-product cache invalidation.
-   */
-  propagation: {
-    /**
-     * Embedded product type whose change triggered the propagation.
-     */
-    embeddedProductType: 'attachment' | 'bundle';
-    /**
-     * Embedded row IDs whose cached copies in host rows require a refresh.
-     */
-    update: Array<string>;
-    /**
-     * Deleted or soft-deleted embedded row IDs to remove from host rows.
-     */
-    remove: Array<string>;
-  } | null;
 };
 
 /**
@@ -608,10 +566,6 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
-   * Monotonic per-organization counter for a durable signal after this change, matching catchup values. Omitted on ephemeral signals, older CDC releases, and duplicate deliveries.
-   */
-  counter?: number;
-  /**
    * Request ID that produced the signal, matching its `X-Request-Id` response header. Omitted for background or system writes.
    */
   requestId?: string;
@@ -622,10 +576,16 @@ export type StreamSignal = {
 };
 
 /**
- * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.
  */
 export type StreamError = {
-  code: 'unauthorized' | 'session_replaced' | 'access_changed' | 'resync';
+  /**
+   * `unauthorized`: the session or its user is gone, and the next connect returns 401. `reconnect`: the session may still hold.
+   */
+  code: 'unauthorized' | 'reconnect';
+  /**
+   * Why the server closed the stream, for the console.
+   */
   message: string;
 };
 
@@ -1345,7 +1305,7 @@ export type UpdateAttachmentData = {
        */
       description?: string;
     };
-    stx: StxBase;
+    stx?: StxBase;
   };
   headers?: {
     /**
@@ -1440,7 +1400,6 @@ export type BatchCreateAttachmentsData = {
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
      */
     draft?: boolean;
-    stx: StxBase;
   }>;
   path: {
     organizationId: string;
@@ -1539,7 +1498,7 @@ export type BatchUpdateAttachmentsData = {
        */
       name?: string;
     };
-    stx: StxBase;
+    stx?: StxBase;
   }>;
   path: {
     organizationId: string;
@@ -1774,16 +1733,6 @@ export type BatchDeleteAttachmentsData = {
      * One to 50 entity IDs.
      */
     ids: Array<string>;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   path: {
     organizationId: string;
@@ -1852,16 +1801,6 @@ export type ShareAttachmentData = {
      * Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration.
      */
     shareEndsAt?: string | null;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   headers?: {
     /**
@@ -1930,18 +1869,7 @@ export type ShareAttachmentResponses = {
 export type ShareAttachmentResponse = ShareAttachmentResponses[keyof ShareAttachmentResponses];
 
 export type UnshareAttachmentData = {
-  body: {
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
-  };
+  body?: never;
   headers?: {
     /**
      * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
@@ -1977,14 +1905,6 @@ export type UnshareAttachmentErrors = {
    * Precondition failed
    */
   412: PreconditionFailedError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
   /**
    * Too many requests
    */
@@ -4588,7 +4508,6 @@ export type CreateBundleData = {
     volumeCount: number;
     fileCount: number;
     totalBytes: number;
-    stx: StxBase;
   };
   path: {
     organizationId: string;
@@ -4978,16 +4897,6 @@ export type BatchDeleteBundlesData = {
      * One to 50 entity IDs.
      */
     ids: Array<string>;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   path: {
     organizationId: string;
@@ -5762,7 +5671,7 @@ export type CatchUpMyStreamResponses = {
    */
   200: {
     /**
-     * Per-organization catchup state containing signal counters, optional propagation hints, and optional jitter window.
+     * Per-organization catchup state containing signal counters and optional jitter window.
      */
     organizations: {
       [key: string]: {
@@ -5772,24 +5681,6 @@ export type CatchUpMyStreamResponses = {
         signals: {
           [key: string]: number;
         };
-        propagation?: Array<{
-          /**
-           * Embedded product type whose change triggered the propagation.
-           */
-          embeddedProductType: 'attachment' | 'bundle';
-          /**
-           * Embedded row IDs whose cached copies in host rows require a refresh.
-           */
-          update: Array<string>;
-          /**
-           * Deleted or soft-deleted embedded row IDs to remove from host rows.
-           */
-          remove: Array<string>;
-          /**
-           * Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization.
-           */
-          overflow?: boolean;
-        }>;
         /**
          * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately.
          */

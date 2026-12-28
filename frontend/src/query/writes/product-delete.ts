@@ -15,9 +15,8 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteScope } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
-import { createStxForDelete } from '~/query/writes/stx';
 
 interface ProductRow extends RowBase {
   entityType: ProductEntityType;
@@ -26,7 +25,7 @@ interface ProductRow extends RowBase {
 
 interface ProductDeleteConfig<TVars> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  /** One request of at most `batchDeleteMax` rows: a longer delete calls it once per batch, each with the delete's `stx`. */
+  /** One request of at most `batchDeleteMax` rows: a longer delete calls it once per batch. */
   send: (variables: TVars) => Promise<Pick<BatchRejections, 'rejectedIds'> & Partial<BatchRejections>>;
 }
 
@@ -67,14 +66,13 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
 
   return {
     mutationKey: keys.delete,
-    scope: syncWriteScope,
+    ...syncWriteOptions,
     mutationFn: (variables) => deleteInBatches(variables.rows, (rows) => send({ ...variables, rows })),
-    meta: { suppressGlobalErrorToast: true },
     onMutate: ({ organizationId, rows }) => removeDeletedRows(entityType, organizationId, rows),
     onError: (error) => handleError('delete', error),
     onSuccess: (result, { organizationId, rows }) => {
       const rejected = new Set(result.rejectedIds);
-      // A replayed create or a list fetch may put a row back while the delete waits; the delete's echo fetches nothing.
+      // A replayed create or a list fetch may put a row back while the delete waits; its tombstone arrives only once CDC delivers it.
       removeDeletedRows(
         entityType,
         organizationId,
@@ -122,5 +120,5 @@ export function productDeleteVariables<TRow extends ProductRow>({ organizationId
   );
 
   const remaining = rows.filter(({ id }) => !cancelled.has(id));
-  return remaining.length === 0 ? null : { organizationId, rows: remaining, stx: createStxForDelete() };
+  return remaining.length === 0 ? null : { organizationId, rows: remaining };
 }

@@ -5,7 +5,7 @@ import { asc } from 'drizzle-orm';
 import { appConfig, hierarchy, isSwitchOn } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
-import { mockStx, mockUuid, withFakerSeed } from '#/mocks';
+import { mockUuid, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import type { ResolvedHome } from '#/permissions/product-home';
@@ -85,7 +85,6 @@ export const seedAttachmentRecord = (asset: SeedAsset, { organizationId, home }:
     publishedAt: createdAt,
     createdBy,
     updatedBy: createdBy,
-    stx: mockStx(),
     description,
     // The update operation derives keywords from the document
     keywords: description ? deriveDescription(description).keywords : '',

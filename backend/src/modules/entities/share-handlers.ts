@@ -23,7 +23,7 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
   });
 
   app.openapi(unshare, async (ctx) => {
-    return ctx.json(await unshareProductOp(ctx, entityType, ctx.req.param(idParam), ctx.req.valid('json')), 200);
+    return ctx.json(await unshareProductOp(ctx, entityType, ctx.req.param(idParam)), 200);
   });
 
   return app;

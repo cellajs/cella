@@ -46,8 +46,8 @@ app.openapi(attachmentRoutes.replaceAttachmentFile, async (ctx) => {
 });
 
 app.openapi(attachmentRoutes.batchDeleteAttachments, async (ctx) => {
-  const { ids, stx } = ctx.req.valid('json');
-  return ctx.json(await batchDeleteAttachmentsOp(ctx, ids, stx), 200);
+  const { ids } = ctx.req.valid('json');
+  return ctx.json(await batchDeleteAttachmentsOp(ctx, ids), 200);
 });
 
 export const attachmentHandlers = app;

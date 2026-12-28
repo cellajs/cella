@@ -14,7 +14,6 @@ export { mockNanoid, mockUuid, scriptIdPrefix, scriptUuidPrefix, setMockContext,
 export { mockListPage } from '#/mocks/mock-list-page';
 export { mockMany } from '#/mocks/mock-many';
 export { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
-export { mockStx } from '#/mocks/mock-stx';
 export { mockRefDate, mockTimestamps } from '#/mocks/mock-timestamps';
 export { mockUniqueEnforcer } from '#/mocks/mock-unique';
 export { buildInsertableProduct } from '#/mocks/product-mock-registry';

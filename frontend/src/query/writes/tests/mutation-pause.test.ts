@@ -7,6 +7,7 @@ import { ApiError, NetworkError } from '~/lib/api';
 import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 
 const { queryClient } = await import('~/query/query-client');
+const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
 
 // The app's own client with its mutation defaults; only `retryDelay` is shortened so the retry budget runs out at once.
 describe('mutation pausing on connectivity failure', () => {
@@ -53,11 +54,11 @@ describe('mutation pausing on connectivity failure', () => {
 describe('a create the API of another release rejects', () => {
   afterEach(() => queryClient.clear());
 
-  const create = (mutationId: string, send: () => Promise<unknown>) => {
+  const create = (send: () => Promise<unknown>) => {
     const mutation = queryClient
       .getMutationCache()
-      .build(queryClient, { mutationKey: ['thing', 'create'], scope: { id: 'thing' }, retryDelay: 60_000, mutationFn: send });
-    const settled = mutation.execute({ stx: { mutationId } }).then(
+      .build(queryClient, { ...syncWriteOptions, mutationKey: ['thing', 'create'], retryDelay: 60_000, mutationFn: send });
+    const settled = mutation.execute(undefined).then(
       () => 'resolved',
       () => 'rejected',
     );
@@ -66,8 +67,8 @@ describe('a create the API of another release rejects', () => {
 
   it('releases its caller, and the caller of a create queued behind it', async () => {
     const updateRequired = () => Promise.reject(new ApiError({ status: 400, type: 'update_required' }));
-    const first = create('m-7', updateRequired);
-    const queued = create('m-8', async () => null);
+    const first = create(updateRequired);
+    const queued = create(async () => null);
 
     expect(await Promise.all([first, queued])).toEqual(['held', 'held']);
     expect(
@@ -79,6 +80,6 @@ describe('a create the API of another release rejects', () => {
   });
 
   it('leaves a create the API rejects for another reason to its own response', async () => {
-    expect(await create('m-9', () => Promise.reject(new ApiError({ status: 409 })))).toBe('rejected');
+    expect(await create(() => Promise.reject(new ApiError({ status: 409 })))).toBe('rejected');
   });
 });

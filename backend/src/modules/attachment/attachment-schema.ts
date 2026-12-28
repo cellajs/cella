@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { attachmentKinds, linkContentType } from 'shared/file-kind';
-import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { productBodies } from '#/core/product-bodies';
 import { schemaTags } from '#/core/schema-tags';
 import { createInsertSchema, createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import type { UnservedColumnsOf } from '#/db/utils/served-columns';
@@ -102,7 +102,7 @@ const attachmentCreateBodySchema = attachmentInsertSchema
     ...homeFieldsSchema('attachment'),
   });
 
-export const attachmentContract = evolutionContract.product('attachment', {
+export const attachmentBodies = productBodies('attachment', {
   createItem: attachmentCreateBodySchema,
   fieldOps: {
     name: z.string().max(maxLength.field).describe('Display name of the attachment.'),
@@ -123,16 +123,16 @@ const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys
   }
 };
 
-export const attachmentCreateManyStxBodySchema = attachmentContract.createItemSchema
+export const attachmentCreateManyBodySchema = attachmentCreateBodySchema
   .array()
   .min(1)
   .max(50)
   .superRefine(refineHomeIds('attachment'))
   .superRefine(refineLinkItems);
 
-export const attachmentUpdateStxBodySchema = attachmentContract.updateBodySchema;
+export const attachmentUpdateBodySchema = attachmentBodies.updateBodySchema;
 
-export const attachmentBatchUpdateBodySchema = attachmentContract.batchUpdateBodySchema;
+export const attachmentBatchUpdateBodySchema = attachmentBodies.batchUpdateBodySchema;
 
 /** The storage keys a deferred upload produced, for a row created while its file was still local. */
 export const attachmentLinkKeysBodySchema = z.object({

@@ -16,7 +16,7 @@ import type { ResultCount } from '~/modules/common/search/types';
 import { StatusDot } from '~/modules/common/status-dot';
 import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import type { PageRequest } from '~/query/lists/read-whole-list';
 import type { ListPage } from '~/query/types';
 import { cn } from '~/utils/cn';
 

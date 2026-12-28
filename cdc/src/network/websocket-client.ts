@@ -13,16 +13,14 @@ const wsOpen = 1;
 
 const apiUnreachable = () => new Error('The API is not reachable');
 
-/** Cap on WebSocket reconnect backoff while flushes wait. */
+/** Cap on WebSocket reconnect backoff while the API is away. */
 const maxReconnectDelayMs = 5_000;
 
 const baseReconnectDelayMs = 1_000;
 
-type WebSocketState = 'connecting' | 'open' | 'closed' | 'reconnecting';
-
 /**
  * Delivers row changes to the API's internal `/internal/cdc` WebSocket endpoint.
- * Periodic health reports keep the WebSocket connection open inside the API's 90s idle timeout.
+ * Health reports keep the connection open: the API closes one that is silent for `cdcReportStaleMs`.
  */
 class WebSocketClient {
   private ws: WebSocket | null = null;
@@ -33,14 +31,15 @@ class WebSocketClient {
 
   private closedForGood = false;
 
-  state: WebSocketState = 'closed';
-  /** Total messages sent since startup, including health reports. */
+  /** Total messages sent since startup, including health reports; exported as `cdc.ws.messages_sent`. */
   messagesSent = 0;
   /** Start of current API outage; null while connected or before any failed attempt. */
   apiAwaySince: Date | null = null;
 
-  /** Invoked when a WebSocket connection opens, before releasing waiting flushes. */
+  /** Invoked when a WebSocket connection opens, before `whenConnected` resolves. */
   onOpen: (() => void) | null = null;
+  /** Invoked at the start of an API outage, not at a deliberate `close`. */
+  onAway: (() => void) | null = null;
 
   constructor(url: string) {
     this.url = url;
@@ -48,12 +47,7 @@ class WebSocketClient {
 
   /** Connects and auto-reconnects on disconnect until `close` is called. */
   connect(): void {
-    if (this.state === 'connecting' || this.state === 'open') {
-      return;
-    }
     this.closedForGood = false;
-
-    this.state = 'connecting';
 
     const headers: Record<string, string> = { 'x-cdc-secret': env.CDC_SECRET };
 
@@ -62,7 +56,6 @@ class WebSocketClient {
     this.ws = new WebSocket(this.url, { headers });
 
     this.ws.on('open', () => {
-      this.state = 'open';
       this.apiAwaySince = null;
       this.reconnectAttempt = 0;
 
@@ -100,17 +93,16 @@ class WebSocketClient {
   /** Resolves once connected while the API is unreachable; rejects after `close`. */
   whenConnected(): Promise<void> {
     if (this.isConnected()) return Promise.resolve();
-    if (this.state === 'closed' && this.closedForGood) return Promise.reject(apiUnreachable());
+    if (this.closedForGood) return Promise.reject(apiUnreachable());
     return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
   }
 
-  /** Permanently closes the WebSocket connection and rejects all waiting flushes. */
+  /** Permanently closes the WebSocket connection and rejects a pending `whenConnected`. */
   close(): void {
     this.closedForGood = true;
     this.clearReconnect();
     this.ws?.close();
     this.ws = null;
-    this.state = 'closed';
     for (const waiter of this.waiters.splice(0)) waiter.reject(apiUnreachable());
   }
 
@@ -119,12 +111,11 @@ class WebSocketClient {
     // Deliberate close also emits 'close'.
     if (this.closedForGood) return;
 
-    this.state = 'reconnecting';
-
     // Preserve first disconnect timestamp across retry attempts.
     if (!this.apiAwaySince) {
       this.apiAwaySince = new Date();
-      log.warn('API away: flushes wait and the WAL keeps the changes');
+      log.warn('API away: CDC stops reading and the WAL keeps the changes');
+      this.onAway?.();
     }
 
     this.scheduleReconnect();

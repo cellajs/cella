@@ -15,7 +15,7 @@ import { replicationState } from '../lib/replication-state';
 import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
-import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
+import { acknowledgeStatus, collectMessage, flushHasFailed, resetBuffers } from './collect-message';
 import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './sync-counters';
 
 /** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
@@ -58,16 +58,14 @@ export function createReplicationClient(): LogicalReplicationService {
     log.debug('Replication connection error', { err: error });
   });
 
-  // Schedule idle check after messages from the current socket read run.
   client.on('heartbeat', (lsn: string) => {
     replicationState.lastKeepaliveLsn = lsn;
-    scheduleIdleCheck();
   });
 
-  // Keep `wal_sender_timeout` alive during long flushes without advancing LSN (0/0 before first ack).
+  // Keeps the connection inside `wal_sender_timeout` during long flushes, and moves the slot while CDC is idle.
   const statusTimer = setInterval(() => {
     if (replicationState.client !== client) return clearInterval(statusTimer);
-    void client.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
+    void acknowledgeStatus().catch(() => {});
   }, resourceLimits.replication.statusIntervalMs);
   statusTimer.unref?.();
 
@@ -138,13 +136,15 @@ export async function runFullResets(slotCreated: boolean): Promise<void> {
 }
 
 /**
- * Reconnect loop until shutdown; each subscription starts at the slot's acknowledged LSN with empty buffers.
- * Unacknowledged changes replay idempotently.
+ * Reconnect loop until shutdown; each subscription starts at the slot's acknowledged LSN with empty buffers and
+ * lives while the socket to the API is open. Unacknowledged changes replay idempotently.
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
   { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = runFullResets }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
+  wsClient.onAway = () => void replicationState.client?.stop();
+
   while (!replicationState.stopping) {
     let client: LogicalReplicationService | null = null;
     try {
@@ -167,6 +167,8 @@ export async function subscribeWithReconnect(
 
       // Stop before creating a new client if shutdown began during setup.
       if (replicationState.stopping) break;
+      // The socket may have closed during setup, with no client to stop.
+      if (!wsClient.isConnected()) continue;
       client = createClient();
       replicationState.client = client;
 

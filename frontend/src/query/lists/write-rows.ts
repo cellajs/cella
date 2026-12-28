@@ -1,18 +1,17 @@
 // review:unreviewed
 
-import type { QueryKey } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { cacheUpdate, type ListChanges, writeKeepingInvalidated, writeListChanges } from '~/query/lists/cache-mutations';
-import { isFilterSegment } from '~/query/lists/create-query-keys';
+import { everyHome } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
 import type { OrgRow, RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
-/** Excludes filtered keys, whose server filters cannot be reproduced locally. */
+/** True for the `home` list of the channel and the `all` list; a filtered key's server filters cannot be reproduced locally. */
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
-  queryKey.length === 4 && queryKey[2] === organizationId && queryKey[3] === homeChannelId;
+  queryKey.length === 4 && queryKey[2] === organizationId && (queryKey[3] === homeChannelId || queryKey[3] === everyHome);
 
 /** A row the server soft-deleted: its `deletedAt` holds a date. A channel row has no `deletedAt`. */
 export function isTombstone(row: RowBase & { deletedAt?: string | null }): boolean {
@@ -30,51 +29,42 @@ function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   return false;
 }
 
-interface SpliceResult {
-  /** Rows already present in at least one scanned list cache, by id. */
-  seen: Set<string>;
-  /** Rows newly inserted into their canonical home list, by id. */
-  spliced: Set<string>;
-  /** True after scanning a filtered list, which the caller invalidates: its server filter cannot run locally. */
-  sawFilteredList: boolean;
-}
-
-/** Splices distinct rows into matching org lists: tombstones and moved rows are removed, matches update in place, and new rows enter only their canonical home list. */
+/** Splices distinct rows into the organization's lists: new rows enter their `home` list and the `all` list, moved rows leave any other list. Returns the ids of rows a list held that did not move. */
 export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,
   entities: RowBase[],
   rowFor: (entity: RowBase, cachedItem: RowBase | undefined) => RowBase = (entity) => entity,
-): SpliceResult {
-  const result: SpliceResult = { seen: new Set(), spliced: new Set(), sawFilteredList: false };
-  if (entities.length === 0) return result;
+): Set<string> {
+  const seen = new Set<string>();
+  if (entities.length === 0) return seen;
 
   const listPrefix = getEntityQueryKeys(entityType).list.org(organizationId);
   const homed = entities.map((entity) => ({ entity, homeChannelId: hierarchy.resolveHomeId(entityType, entity) }));
 
   for (const [queryKey, queryData] of queryClient.getQueriesData({ queryKey: listPrefix })) {
-    result.sawFilteredList ||= queryKey.slice(2).some(isFilterSegment);
-
     if (!isListPage(queryData) && !isPagedList(queryData)) continue;
     const cachedItems = new Map(listRows<RowBase>(queryData).map((item) => [item.id, item]));
     const changes: ListChanges = { remove: [], update: [], create: [] };
 
     for (const { entity, homeChannelId } of homed) {
       const cachedItem = cachedItems.get(entity.id);
-      if (isTombstone(entity) || (cachedItem && hasParentChannelChanged(cachedItem, entity))) {
+      const moved = cachedItem !== undefined && hasParentChannelChanged(cachedItem, entity);
+      const takesRow = homeChannelId !== null && matchesCanonicalHome(queryKey, organizationId, homeChannelId);
+      if (isTombstone(entity) || (moved && !takesRow)) {
         changes.remove.push(entity);
       } else if (cachedItem) {
-        result.seen.add(entity.id);
+        // A moved row counts as new to the filtered lists of the channel it moved to
+        if (!moved) seen.add(entity.id);
         changes.update.push(rowFor(entity, cachedItem));
-      } else if (homeChannelId && matchesCanonicalHome(queryKey, organizationId, homeChannelId)) {
-        result.spliced.add(entity.id);
+      } else if (takesRow) {
         changes.create.push(rowFor(entity, undefined));
       }
     }
     writeListChanges(queryKey, changes);
   }
 
-  return result;
+  return seen;
 }
 
 /** Updates existing cached list and detail entries in place without inserting or moving rows across lists. */
@@ -86,20 +76,10 @@ export function overwriteRows(rows: OrgRow[]): void {
   }
 }
 
-/** Puts into one list the rows it lacks. */
-function enterList(listKey: QueryKey, rows: RowBase[]): void {
-  const data = queryClient.getQueryData(listKey);
-  if (!isListPage(data) && !isPagedList(data)) return;
-  const held = new Set(listRows<RowBase>(data).map(({ id }) => id));
-  const absent = rows.filter(({ id }) => !held.has(id));
-  if (absent.length) writeListChanges(listKey, { remove: [], update: [], create: absent });
-}
-
-/** Splices rows into lists (and optional `spanningList`) and replaces matching cached detail entries whole. */
-export function writeRows(rows: OrgRow[], spanningList?: QueryKey): void {
+/** Splices rows into lists and replaces matching cached detail entries whole. */
+export function writeRows(rows: OrgRow[]): void {
   for (const row of rows) {
     spliceRowsIntoLists(row.entityType, row.organizationId, [row]);
     writeKeepingInvalidated<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
   }
-  if (spanningList) enterList(spanningList, rows);
 }

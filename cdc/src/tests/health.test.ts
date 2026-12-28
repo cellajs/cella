@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** What the grade reads outside CDC's own state. */
 const world = vi.hoisted(() => ({
   apiAwaySince: null as Date | null,
-  slotActive: null as boolean | null,
   slotStatus: null as string | null,
   lagBytes: null as number | null,
   eventLoopDelayMs: 0,
@@ -13,7 +12,6 @@ const world = vi.hoisted(() => ({
 
 vi.mock('../network/websocket-client', () => ({
   wsClient: {
-    messagesSent: 7,
     get apiAwaySince() {
       return world.apiAwaySince;
     },
@@ -22,9 +20,6 @@ vi.mock('../network/websocket-client', () => ({
 
 vi.mock('../lib/cdc-metrics', () => ({
   cdcMetrics: {
-    get slotActive() {
-      return world.slotActive;
-    },
     get slotStatus() {
       return world.slotStatus;
     },
@@ -40,7 +35,6 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 }));
 
 import { resourceLimits } from '../constants';
-import { replicationStatus } from '../lib/replication-health-status';
 import { replicationState } from '../lib/replication-state';
 import { gradeHealth } from '../network/health';
 
@@ -59,34 +53,9 @@ const grade = () => {
 
 beforeEach(() => {
   replicationState.reset();
-  Object.assign(world, { apiAwaySince: null, slotActive: true, slotStatus: 'reserved', lagBytes: 0, eventLoopDelayMs: 0 });
+  Object.assign(world, { apiAwaySince: null, slotStatus: 'reserved', lagBytes: 0, eventLoopDelayMs: 0 });
   // A CDC process that reads: every case below takes one thing away from it.
   replicationState.subscribed = true;
-});
-
-describe('replicationStatus: the status CDC publishes', () => {
-  it.each([
-    { subscribed: true, away: false, status: 'active' },
-    { subscribed: false, away: false, status: 'stopped' },
-    { subscribed: true, away: true, status: 'paused' },
-    { subscribed: false, away: true, status: 'paused' },
-  ])('is $status when subscribed is $subscribed and the API away is $away', ({ subscribed, away, status }) => {
-    replicationState.subscribed = subscribed;
-    world.apiAwaySince = away ? new Date() : null;
-
-    expect(replicationStatus()).toBe(status);
-  });
-
-  it('must not stay paused once the API is back between two reads, while no subscription is open', () => {
-    replicationState.subscribed = false;
-    world.apiAwaySince = minutesAgo(10);
-    expect(replicationStatus()).toBe('paused');
-
-    // The socket alone keeps the away stamp: no second stamp is left behind to turn health unhealthy later.
-    world.apiAwaySince = null;
-    expect(replicationStatus()).toBe('stopped');
-    expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped'] });
-  });
 });
 
 describe('gradeHealth', () => {
@@ -95,7 +64,7 @@ describe('gradeHealth', () => {
   });
 
   it('is healthy before the first poll of the slot: there is nothing to judge yet', () => {
-    Object.assign(world, { slotActive: null, slotStatus: null, lagBytes: null });
+    Object.assign(world, { slotStatus: null, lagBytes: null });
 
     expect(grade()).toEqual({ status: 'healthy', reasons: [] });
   });
@@ -158,10 +127,11 @@ describe('gradeHealth', () => {
 
   describe('degraded: it passes by itself', () => {
     it('reports the API away for less than five minutes', () => {
+      replicationState.subscribed = false;
       world.apiAwaySince = minutesAgo(4);
 
       expect(grade()).toEqual({ status: 'degraded', reasons: ['api_away'] });
-      expect(gradeHealth().details.replication).toBe('paused');
+      expect(gradeHealth().details.replication).toBe('stopped');
     });
 
     it('is degraded when it never connected to the API, and turns unhealthy after five minutes', () => {
@@ -215,19 +185,6 @@ describe('gradeHealth', () => {
       expect(gradeHealth().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: rejected.message });
     });
 
-    it('reports a slot Postgres shows as inactive while CDC is subscribed', () => {
-      world.slotActive = false;
-
-      expect(grade()).toEqual({ status: 'degraded', reasons: ['slot_inactive'] });
-    });
-
-    it('must not report the slot inactive between two subscriptions: nothing reads it then on purpose', () => {
-      replicationState.subscribed = false;
-      world.slotActive = false;
-
-      expect(grade().reasons).not.toContain('slot_inactive');
-    });
-
     it('reports slot lag from 50 MB, below 2 GB', () => {
       world.lagBytes = 50 * mb - 1;
       expect(grade()).toEqual({ status: 'healthy', reasons: [] });
@@ -261,21 +218,17 @@ describe('gradeHealth', () => {
   it('carries what a person needs in its details', () => {
     replicationState.lastAckedLsn = '0/AB';
     replicationState.lagMs = 1200;
-    replicationState.lastChangeAt = new Date('2026-10-09T08:00:00.000Z');
     world.lagBytes = 4096;
 
     expect(gradeHealth().details).toEqual({
       replication: 'active',
       lastAckedLsn: '0/AB',
       apiAwaySince: null,
-      slotActive: true,
       slotStatus: 'reserved',
       lagBytes: 4096,
       lagMs: 1200,
-      lastChangeAt: '2026-10-09T08:00:00.000Z',
       failure: null,
       setupProblems: [],
-      messagesSent: 7,
       eventLoopDelayMs: 0,
     });
   });

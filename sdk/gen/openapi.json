@@ -427,7 +427,7 @@
     },
     {
       "name": "embedded",
-      "description": "Nested schemas used only within other request or response objects, such as actor references, compact user or channel summaries, memberships, and write sync envelopes. Each embedded schema contains the subset of fields shared across embeddings; full entity schemas are listed under data.",
+      "description": "Nested schemas used only within other request or response objects, such as actor references, compact user or channel summaries, memberships, and the edit times of a product row. Each embedded schema contains the subset of fields shared across embeddings; full entity schemas are listed under data.",
       "x-kind": "schema"
     },
     {
@@ -1953,8 +1953,6 @@
           "name": "ick_thoroughly_coincide.text",
           "updatedAt": "2024-05-01T22:40:37.374Z",
           "stx": {
-            "mutationId": "c23c36d8-1d96-4a7b-9dc8-27d21ba6fd64",
-            "sourceId": "9bad7e03-6cee-4362-95c5-2eb1abe93904",
             "fieldTimestamps": {}
           },
           "description": null,
@@ -1974,18 +1972,18 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "seq": 229,
-          "linkCode": "60i92w0pq6i415",
+          "seq": 388,
+          "linkCode": "2fuj3tlenhqurk",
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
           "bucketName": "attachments",
           "groupId": null,
           "filename": "ick_thoroughly_coincide.text",
-          "contentType": "application/x-7z-compressed",
+          "contentType": "application/vnd.ms-excel",
           "convertedContentType": null,
-          "size": 1453663,
+          "size": 4794752,
           "keys": {
-            "original": "uploads/jhblgimw4vp8xlg4xl34pfj4/ick_thoroughly_coincide.text"
+            "original": "uploads/u54pnfytf99mpmuhw07eswx7/ick_thoroughly_coincide.text"
           },
           "linkCard": null,
           "fileReplacedAt": null,
@@ -2031,32 +2029,22 @@
       "StxBase": {
         "type": "object",
         "properties": {
-          "mutationId": {
-            "type": "string",
-            "maxLength": 36,
-            "description": "Unique mutation ID"
-          },
-          "sourceId": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Tab/instance identifier for echo prevention"
-          },
           "fieldTimestamps": {
             "type": "object",
             "additionalProperties": {
-              "type": "string",
-              "maxLength": 33
+              "type": "integer",
+              "minimum": 0
             },
             "maxProperties": 100,
-            "description": "Per-field HLC timestamps recording when each changed scalar field was edited; newer timestamps win during merge. Omitted fields default to the arrival timestamp."
+            "description": "Edit time of each changed scalar field, in epoch milliseconds. The later time wins during merge. A field without a time counts as edited on arrival, and so does one whose time lies ahead of the server clock."
           }
         },
-        "required": ["mutationId", "sourceId", "fieldTimestamps"],
-        "description": "Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.",
+        "required": ["fieldTimestamps"],
+        "description": "Edit times of the scalar fields of a product row. Product updates send them for the fields they change, and the server merges concurrent edits by them.",
         "example": {
-          "mutationId": "ad54dc2c-11e4-430b-95c7-39ea0ae52213",
-          "sourceId": "7762c287-9155-4500-95f3-d63ec6185e0c",
-          "fieldTimestamps": {}
+          "fieldTimestamps": {
+            "name": 1725634706857
+          }
         },
         "x-tags": ["embedded", "cella"]
       },
@@ -2823,8 +2811,6 @@
           "name": "Hammes Inc export",
           "updatedAt": "2024-03-14T17:27:20.475Z",
           "stx": {
-            "mutationId": "725a57d5-e01a-4f39-bddb-2d094ce0e482",
-            "sourceId": "4202e133-4e90-43c6-88c0-dcb883954988",
             "fieldTimestamps": {}
           },
           "description": null,
@@ -2844,33 +2830,33 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "seq": 257,
-          "linkCode": "8r8dqe4azcvwvg",
-          "organizationId": "9e4b9d69-cced-486f-b702-52852bb05120",
+          "seq": 323,
+          "linkCode": "3hucw02oz7lttp",
+          "organizationId": "2d094ce0-e482-4d42-802e-1334e903c68c",
           "status": "ready",
           "channel": {
             "entityType": "organization",
-            "id": "9e4b9d69-cced-486f-b702-52852bb05120",
-            "name": "Mueller, Graham and Konopelski"
+            "id": "2d094ce0-e482-4d42-802e-1334e903c68c",
+            "name": "Dietrich, Gorczany and Labadie"
           },
           "volumes": [
             {
               "status": "stored",
-              "fileCount": 16,
-              "textCount": 20,
+              "fileCount": 35,
+              "textCount": 5,
               "filesMissing": 0,
-              "bytes": 28523631,
+              "bytes": 37703024,
               "failure": null,
               "startedAt": "2024-03-14T17:27:20.475Z"
             }
           ],
           "bucketName": "cella-shared-private",
           "keys": {
-            "1": "9e4b9d69-cced-486f-b702-52852bb05120/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
+            "1": "2d094ce0-e482-4d42-802e-1334e903c68c/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
           },
-          "fileCount": 16,
+          "fileCount": 35,
           "filesMissing": 0,
-          "totalBytes": 28523631,
+          "totalBytes": 37703024,
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
@@ -3073,8 +3059,16 @@
             "type": "string",
             "description": "Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active."
           },
+          "afterSeq": {
+            "type": ["integer", "null"],
+            "description": "One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
+          },
+          "untilSeq": {
+            "type": ["integer", "null"],
+            "description": "Highest `seq` of the changed rows. `null` exactly when `afterSeq` is."
+          },
           "rows": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "object",
               "properties": {
@@ -3083,113 +3077,35 @@
                 },
                 "seq": {
                   "type": ["integer", "null"],
-                  "description": "Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table."
-                },
-                "stx": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "mutationId": {
-                          "type": "string",
-                          "maxLength": 36,
-                          "description": "Unique mutation ID"
-                        },
-                        "sourceId": {
-                          "type": "string",
-                          "maxLength": 64,
-                          "description": "Tab/instance identifier for echo prevention"
-                        }
-                      },
-                      "required": ["mutationId", "sourceId"]
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "actorId": {
-                  "type": ["string", "null"],
-                  "description": "Actor ID recorded for the write. A client treats the row as its own echo only when this matches the signed-in user."
+                  "description": "Per-organization sequence number shared across product entity types. Set to `null` when no row is left to fetch: a delete without a tombstone, a `moveOut`, and a change delivered again after its row left the table."
                 }
               },
-              "required": ["subjectId", "seq", "stx", "actorId"]
+              "required": ["subjectId", "seq"]
             },
-            "description": "Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave."
-          },
-          "overflow": {
-            "type": ["object", "null"],
-            "properties": {
-              "afterSeq": {
-                "type": ["integer", "null"]
-              },
-              "untilSeq": {
-                "type": ["integer", "null"]
-              },
-              "subjectIds": {
-                "type": ["array", "null"],
-                "items": {
-                  "type": "string"
-                },
-                "description": "Row IDs in commit order when at most 400 rows changed, or `null` above that limit (triggering a list refetch for deletes or `moveOut`)."
-              }
-            },
-            "required": ["afterSeq", "untilSeq", "subjectIds"],
-            "description": "Present when more readable rows changed than a single frame can enumerate, leaving `rows` and `propagation` empty. Provides the sequence range to fetch for creates and updates, or `null` bounds for deletes and `moveOut`."
+            "description": "Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none."
           },
           "jitterWindow": {
             "type": ["integer", "null"],
             "description": "Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds."
-          },
-          "propagation": {
-            "type": ["object", "null"],
-            "properties": {
-              "embeddedProductType": {
-                "type": "string",
-                "enum": ["attachment", "bundle"],
-                "description": "Embedded product type whose change triggered the propagation."
-              },
-              "update": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Embedded row IDs whose cached copies in host rows require a refresh."
-              },
-              "remove": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Deleted or soft-deleted embedded row IDs to remove from host rows."
-              }
-            },
-            "required": ["embeddedProductType", "update", "remove"],
-            "description": "Embedded-product propagation hint for cross-product cache invalidation."
           }
         },
-        "required": ["action", "productType", "organizationId", "channelId", "path", "rows", "overflow", "jitterWindow", "propagation"],
-        "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.",
+        "required": ["action", "productType", "organizationId", "channelId", "path", "afterSeq", "untilSeq", "rows", "jitterWindow"],
+        "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.",
         "example": {
           "action": "update",
           "productType": "attachment",
           "organizationId": "d00f807b-dcd4-4167-ba73-ee3fdf380db7",
           "channelId": "1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "path": "d00f807b-dcd4-4167-ba73-ee3fdf380db7/1d010285-4b76-4313-9edf-b8e38e2cac8f",
+          "afterSeq": 39,
+          "untilSeq": 40,
           "rows": [
             {
-              "subjectId": "173e5353-41f8-45b0-8808-1fcd2c8e83df",
-              "seq": 430,
-              "stx": {
-                "mutationId": "aeeb762f-2105-4211-842f-250beb5701cf",
-                "sourceId": "2244cc73-64fe-4d50-97ee-f520aebf873e"
-              },
-              "actorId": "74657fa7-bc05-4db4-ab58-cd1e4e45b973"
+              "subjectId": "4c1cf69d-cf07-4b90-9f83-9f22945d7043",
+              "seq": 40
             }
           ],
-          "overflow": null,
-          "jitterWindow": null,
-          "propagation": null
+          "jitterWindow": null
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -3206,10 +3122,6 @@
           "subjectId": {
             "type": ["string", "null"],
             "description": "ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization."
-          },
-          "counter": {
-            "type": "integer",
-            "description": "Monotonic per-organization counter for a durable signal after this change, matching catchup values. Omitted on ephemeral signals, older CDC releases, and duplicate deliveries."
           },
           "requestId": {
             "type": "string",
@@ -3235,17 +3147,19 @@
         "properties": {
           "code": {
             "type": "string",
-            "enum": ["unauthorized", "session_replaced", "access_changed", "resync"]
+            "enum": ["unauthorized", "reconnect"],
+            "description": "`unauthorized`: the session or its user is gone, and the next connect returns 401. `reconnect`: the session may still hold."
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "Why the server closed the stream, for the console."
           }
         },
         "required": ["code", "message"],
-        "description": "Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.",
+        "description": "Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.",
         "example": {
-          "code": "session_replaced",
-          "message": "Session replaced"
+          "code": "reconnect",
+          "message": "replaced"
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -5030,8 +4944,6 @@
                       "name": "finally_wherever_nasalise.php",
                       "updatedAt": "2024-06-13T07:35:15.527Z",
                       "stx": {
-                        "mutationId": "4497605c-c9f5-421e-a3f1-00f6db238d10",
-                        "sourceId": "f2a4b700-b63f-420b-9c29-5d29966a04b5",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5051,18 +4963,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 218,
-                      "linkCode": "9cwzg7pdsllfn5",
+                      "seq": 242,
+                      "linkCode": "40ctrmzc53x7z2",
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "finally_wherever_nasalise.php",
-                      "contentType": "application/json",
+                      "contentType": "application/ld+json",
                       "convertedContentType": null,
-                      "size": 8882668,
+                      "size": 616603,
                       "keys": {
-                        "original": "uploads/pq8cnfsar9hbjwtoksrox8rp/finally_wherever_nasalise.php"
+                        "original": "uploads/ydtq57iu31mz5oaqf10oe7y5/finally_wherever_nasalise.php"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5079,8 +4991,6 @@
                       "name": "buzzing_brr_hm.rmi",
                       "updatedAt": "2024-03-16T09:09:58.231Z",
                       "stx": {
-                        "mutationId": "4de5ede8-ccfe-4f45-83bf-074c2ef77d58",
-                        "sourceId": "cc1edd90-17e5-4b49-afb1-c3cc0f3df844",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5100,18 +5010,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 258,
-                      "linkCode": "6rhsjli4rvg8ng",
+                      "seq": 172,
+                      "linkCode": "8uwjsrzvzac8qx",
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "buzzing_brr_hm.rmi",
-                      "contentType": "image/png",
+                      "contentType": "application/json",
                       "convertedContentType": null,
-                      "size": 9775118,
+                      "size": 4748840,
                       "keys": {
-                        "original": "uploads/xmk35ee92ta8rpig1rxpmc6p/buzzing_brr_hm.rmi"
+                        "original": "uploads/9s6vzhgvcj0rs3xtuk03gxco/buzzing_brr_hm.rmi"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5290,12 +5200,12 @@
                     {
                       "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml?X-Amz-Signature=…"
                     },
                     {
                       "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
                   "rejectedIds": []
@@ -5549,10 +5459,8 @@
                   "name": "ick_thoroughly_coincide.text (final)"
                 },
                 "stx": {
-                  "mutationId": "2d5489ea-b24d-4bc1-9c6c-fe971f3cbca0",
-                  "sourceId": "ac22409c-2fdd-4048-852a-a3e79f546d91",
                   "fieldTimestamps": {
-                    "name": "1735732800000:0001:yyln1"
+                    "name": 1725634706857
                   }
                 }
               },
@@ -5579,7 +5487,7 @@
                     "$ref": "#/components/schemas/StxBase"
                   }
                 },
-                "required": ["ops", "stx"]
+                "required": ["ops"]
               }
             }
           }
@@ -5672,15 +5580,10 @@
                   "id": "bad021eb-efc6-48ff-835e-959b96d6abdd",
                   "name": "ick_thoroughly_coincide.text",
                   "filename": "ick_thoroughly_coincide.text",
-                  "contentType": "application/x-7z-compressed",
-                  "size": 1453663,
+                  "contentType": "application/vnd.ms-excel",
+                  "size": 4794752,
                   "keys": {
-                    "original": "uploads/jhblgimw4vp8xlg4xl34pfj4/ick_thoroughly_coincide.text"
-                  },
-                  "stx": {
-                    "mutationId": "40639480-2005-4112-8487-03deda0af54e",
-                    "sourceId": "8a6e1786-9e31-40bb-aba6-dc232127f73d",
-                    "fieldTimestamps": {}
+                    "original": "uploads/u54pnfytf99mpmuhw07eswx7/ick_thoroughly_coincide.text"
                   }
                 }
               ],
@@ -5758,12 +5661,9 @@
                     "draft": {
                       "type": "boolean",
                       "description": "Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published."
-                    },
-                    "stx": {
-                      "$ref": "#/components/schemas/StxBase"
                     }
                   },
-                  "required": ["id", "filename", "contentType", "size", "keys", "stx"]
+                  "required": ["id", "filename", "contentType", "size", "keys"]
                 },
                 "minItems": 1,
                 "maxItems": 50
@@ -5785,8 +5685,6 @@
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
-                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5806,18 +5704,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 497,
-                      "linkCode": "0iqmny8wdl2xm3",
+                      "seq": 170,
+                      "linkCode": "36pakf4ovzm1ne",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.mozilla.xul+xml",
+                      "contentType": "application/ogg",
                       "convertedContentType": null,
-                      "size": 8381043,
+                      "size": 4864603,
                       "keys": {
-                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
+                        "original": "uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5834,8 +5732,6 @@
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
-                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5855,18 +5751,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 326,
-                      "linkCode": "19ym92qh3rrfeu",
+                      "seq": 192,
+                      "linkCode": "72ga54hj92yzr7",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/vnd.ms-excel",
+                      "contentType": "text/plain",
                       "convertedContentType": null,
-                      "size": 1906574,
+                      "size": 515995,
                       "keys": {
-                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
+                        "original": "uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5924,8 +5820,6 @@
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
-                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5945,18 +5839,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 497,
-                      "linkCode": "0iqmny8wdl2xm3",
+                      "seq": 170,
+                      "linkCode": "36pakf4ovzm1ne",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.mozilla.xul+xml",
+                      "contentType": "application/ogg",
                       "convertedContentType": null,
-                      "size": 8381043,
+                      "size": 4864603,
                       "keys": {
-                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
+                        "original": "uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5973,8 +5867,6 @@
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
-                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5994,18 +5886,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 326,
-                      "linkCode": "19ym92qh3rrfeu",
+                      "seq": 192,
+                      "linkCode": "72ga54hj92yzr7",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/vnd.ms-excel",
+                      "contentType": "text/plain",
                       "convertedContentType": null,
-                      "size": 1906574,
+                      "size": 515995,
                       "keys": {
-                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
+                        "original": "uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6121,10 +6013,8 @@
                     "name": "ick_thoroughly_coincide.text (final)"
                   },
                   "stx": {
-                    "mutationId": "2d5489ea-b24d-4bc1-9c6c-fe971f3cbca0",
-                    "sourceId": "ac22409c-2fdd-4048-852a-a3e79f546d91",
                     "fieldTimestamps": {
-                      "name": "1735732800000:0001:yyln1"
+                      "name": 1725634706857
                     }
                   }
                 }
@@ -6154,7 +6044,7 @@
                       "$ref": "#/components/schemas/StxBase"
                     }
                   },
-                  "required": ["id", "ops", "stx"]
+                  "required": ["id", "ops"]
                 },
                 "minItems": 1,
                 "maxItems": 50,
@@ -6177,8 +6067,6 @@
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
-                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6198,18 +6086,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 497,
-                      "linkCode": "0iqmny8wdl2xm3",
+                      "seq": 170,
+                      "linkCode": "36pakf4ovzm1ne",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "application/vnd.mozilla.xul+xml",
+                      "contentType": "application/ogg",
                       "convertedContentType": null,
-                      "size": 8381043,
+                      "size": 4864603,
                       "keys": {
-                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
+                        "original": "uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6226,8 +6114,6 @@
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
-                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6247,18 +6133,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 326,
-                      "linkCode": "19ym92qh3rrfeu",
+                      "seq": 192,
+                      "linkCode": "72ga54hj92yzr7",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/vnd.ms-excel",
+                      "contentType": "text/plain",
                       "convertedContentType": null,
-                      "size": 1906574,
+                      "size": 515995,
                       "keys": {
-                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
+                        "original": "uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6534,8 +6420,8 @@
                 },
                 "replacesKey": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
                 "filename": "ick_thoroughly_coincide.text",
-                "contentType": "application/x-7z-compressed",
-                "size": 1453663,
+                "contentType": "application/vnd.ms-excel",
+                "size": 4794752,
                 "convertedContentType": null
               },
               "schema": {
@@ -6688,32 +6574,9 @@
                     "minItems": 1,
                     "maxItems": 50,
                     "description": "One to 50 entity IDs."
-                  },
-                  "stx": {
-                    "type": "object",
-                    "properties": {
-                      "mutationId": {
-                        "type": "string",
-                        "maxLength": 36,
-                        "description": "Unique mutation ID"
-                      },
-                      "sourceId": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "description": "Tab/instance identifier for echo prevention"
-                      }
-                    },
-                    "required": ["mutationId", "sourceId"]
                   }
                 },
-                "required": ["ids"],
-                "example": {
-                  "ids": ["0193f5a2-7c4e-7b1d-9a3f-5e8c2d1b4a60"],
-                  "stx": {
-                    "mutationId": "0193f5a2-7c4f-7e2a-8b5c-6f9d3e2c5b71",
-                    "sourceId": "0193f5a2-6d10-7f3b-a46d-7a0e4f3d6c82"
-                  }
-                }
+                "required": ["ids"]
               }
             }
           }
@@ -6848,22 +6711,6 @@
                       }
                     ],
                     "description": "Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration."
-                  },
-                  "stx": {
-                    "type": "object",
-                    "properties": {
-                      "mutationId": {
-                        "type": "string",
-                        "maxLength": 36,
-                        "description": "Unique mutation ID"
-                      },
-                      "sourceId": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "description": "Tab/instance identifier for echo prevention"
-                      }
-                    },
-                    "required": ["mutationId", "sourceId"]
                   }
                 }
               }
@@ -6969,34 +6816,6 @@
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "stx": {
-                    "type": "object",
-                    "properties": {
-                      "mutationId": {
-                        "type": "string",
-                        "maxLength": 36,
-                        "description": "Unique mutation ID"
-                      },
-                      "sourceId": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "description": "Tab/instance identifier for echo prevention"
-                      }
-                    },
-                    "required": ["mutationId", "sourceId"]
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Share revoked",
@@ -7022,12 +6841,6 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -10844,8 +10657,6 @@
                       "name": "Predovic, Bahringer and Morar export",
                       "updatedAt": "2024-01-05T11:18:13.816Z",
                       "stx": {
-                        "mutationId": "6fe85592-b8e6-471b-a17b-41ee456f6f29",
-                        "sourceId": "747a897a-617f-4144-8976-05cc9f521e3f",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -10865,33 +10676,33 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 193,
-                      "linkCode": "8q57iu31mz5oaq",
-                      "organizationId": "700b63f2-0bc2-495d-b299-66a04b550926",
+                      "seq": 274,
+                      "linkCode": "3bm5piweg2q4gq",
+                      "organizationId": "41ee456f-6f29-4b74-97a8-97a617f14497",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "700b63f2-0bc2-495d-b299-66a04b550926",
-                        "name": "Ratke, Mohr and Olson"
+                        "id": "41ee456f-6f29-4b74-97a8-97a617f14497",
+                        "name": "Yost, Breitenberg and Wolf"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 15,
-                          "textCount": 4,
+                          "fileCount": 1,
+                          "textCount": 2,
                           "filesMissing": 0,
-                          "bytes": 45091452,
+                          "bytes": 17234903,
                           "failure": null,
                           "startedAt": "2024-01-05T11:18:13.816Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "700b63f2-0bc2-495d-b299-66a04b550926/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
+                        "1": "41ee456f-6f29-4b74-97a8-97a617f14497/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
                       },
-                      "fileCount": 15,
+                      "fileCount": 1,
                       "filesMissing": 0,
-                      "totalBytes": 45091452,
+                      "totalBytes": 17234903,
                       "expiresAt": "2024-01-12T11:20:13.816Z"
                     },
                     {
@@ -10901,8 +10712,6 @@
                       "name": "Crooks, Kuphal and Roob-Blick export",
                       "updatedAt": "2024-04-21T04:46:46.267Z",
                       "stx": {
-                        "mutationId": "813cf84d-7523-4c2a-ac38-27d82be1935e",
-                        "sourceId": "d906125b-a7cf-44de-85ed-e8ccfef453bf",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -10922,33 +10731,33 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 88,
-                      "linkCode": "8zhgvcj0rs3xtu",
-                      "organizationId": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a",
+                      "seq": 394,
+                      "linkCode": "9iavgc67t5nr6k",
+                      "organizationId": "27d82be1-935e-49d9-b061-25ba7cf4de5e",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a",
-                        "name": "Buckridge and Sons"
+                        "id": "27d82be1-935e-49d9-b061-25ba7cf4de5e",
+                        "name": "Terry-Wolff, Farrell and Beahan"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 20,
-                          "textCount": 18,
+                          "fileCount": 36,
+                          "textCount": 10,
                           "filesMissing": 0,
-                          "bytes": 39231741,
+                          "bytes": 27428853,
                           "failure": null,
                           "startedAt": "2024-04-21T04:46:46.267Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
+                        "1": "27d82be1-935e-49d9-b061-25ba7cf4de5e/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
                       },
-                      "fileCount": 20,
+                      "fileCount": 36,
                       "filesMissing": 0,
-                      "totalBytes": 39231741,
+                      "totalBytes": 27428853,
                       "expiresAt": "2024-04-28T04:48:46.267Z"
                     }
                   ],
@@ -11072,16 +10881,11 @@
                 "name": "Hammes Inc export",
                 "channel": {
                   "entityType": "organization",
-                  "id": "9e4b9d69-cced-486f-b702-52852bb05120"
+                  "id": "2d094ce0-e482-4d42-802e-1334e903c68c"
                 },
                 "volumeCount": 1,
-                "fileCount": 16,
-                "totalBytes": 28523631,
-                "stx": {
-                  "mutationId": "cdfd0c86-974c-4214-b2a1-b7b12e341cbc",
-                  "sourceId": "5e2a4ed6-dd01-404e-8d2d-d5ab43717f74",
-                  "fieldTimestamps": {}
-                }
+                "fileCount": 35,
+                "totalBytes": 37703024
               },
               "schema": {
                 "type": "object",
@@ -11124,12 +10928,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 40000000000
-                  },
-                  "stx": {
-                    "$ref": "#/components/schemas/StxBase"
                   }
                 },
-                "required": ["id", "name", "channel", "volumeCount", "fileCount", "totalBytes", "stx"]
+                "required": ["id", "name", "channel", "volumeCount", "fileCount", "totalBytes"]
               }
             }
           }
@@ -11812,32 +11613,9 @@
                     "minItems": 1,
                     "maxItems": 50,
                     "description": "One to 50 entity IDs."
-                  },
-                  "stx": {
-                    "type": "object",
-                    "properties": {
-                      "mutationId": {
-                        "type": "string",
-                        "maxLength": 36,
-                        "description": "Unique mutation ID"
-                      },
-                      "sourceId": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "description": "Tab/instance identifier for echo prevention"
-                      }
-                    },
-                    "required": ["mutationId", "sourceId"]
                   }
                 },
-                "required": ["ids"],
-                "example": {
-                  "ids": ["0193f5a2-7c4e-7b1d-9a3f-5e8c2d1b4a60"],
-                  "stx": {
-                    "mutationId": "0193f5a2-7c4f-7e2a-8b5c-6f9d3e2c5b71",
-                    "sourceId": "0193f5a2-6d10-7f3b-a46d-7a0e4f3d6c82"
-                  }
-                }
+                "required": ["ids"]
               }
             }
           }
@@ -13073,7 +12851,7 @@
                       },
                       "required": ["organizationId", "productType", "cursor"]
                     },
-                    "maxItems": 256,
+                    "maxItems": 2000,
                     "description": "Client-declared sync lanes, each specifying an organization, product type, and cursor."
                   }
                 }
@@ -13112,38 +12890,6 @@
                             },
                             "description": "Monotonic counters keyed by signal type for comparison against locally stored values."
                           },
-                          "propagation": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "embeddedProductType": {
-                                  "type": "string",
-                                  "enum": ["attachment", "bundle"],
-                                  "description": "Embedded product type whose change triggered the propagation."
-                                },
-                                "update": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "description": "Embedded row IDs whose cached copies in host rows require a refresh."
-                                },
-                                "remove": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "description": "Deleted or soft-deleted embedded row IDs to remove from host rows."
-                                },
-                                "overflow": {
-                                  "type": "boolean",
-                                  "description": "Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization."
-                                }
-                              },
-                              "required": ["embeddedProductType", "update", "remove"]
-                            }
-                          },
                           "jitterWindow": {
                             "type": "integer",
                             "description": "Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately."
@@ -13151,7 +12897,7 @@
                         },
                         "required": ["signals"]
                       },
-                      "description": "Per-organization catchup state containing signal counters, optional propagation hints, and optional jitter window."
+                      "description": "Per-organization catchup state containing signal counters and optional jitter window."
                     },
                     "lanes": {
                       "type": "array",

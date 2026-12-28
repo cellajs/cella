@@ -76,28 +76,21 @@ const lsnToBigInt = (lsn: string): bigint => {
 };
 
 /**
- * Acknowledges the latest keepalive LSN when idle and ahead of `lastAckedLsn`.
- * @returns True if the keepalive LSN was acknowledged.
+ * Acknowledges the latest keepalive LSN when idle and ahead, otherwise repeats the last acknowledged one (0/0 before the first).
+ * Call from a timer: queued messages reach their handlers in microtasks, so none waits unseen while CDC looks idle.
  */
-async function acknowledgeIdlePosition(): Promise<boolean> {
-  const { lastKeepaliveLsn, lastAckedLsn } = replicationState;
-  const busy = inFlightMessages > 0 || txBuffer.isBuffering || !flushBuffer.isIdle;
-  if (!lastKeepaliveLsn || busy) return false;
+export async function acknowledgeStatus(): Promise<void> {
+  const { lastKeepaliveLsn } = replicationState;
+  const lastAckedLsn = replicationState.lastAckedLsn ?? '0/00000000';
+  const idle = inFlightMessages === 0 && !txBuffer.isBuffering && flushBuffer.isIdle;
 
   // Keepalive LSN marks the end of streamed WAL, never inside an unstreamed commit.
-  if (lsnToBigInt(lastKeepaliveLsn) <= (lastAckedLsn ? lsnToBigInt(lastAckedLsn) : 0n)) return false;
-
-  if (!(await acknowledgePosition(lastKeepaliveLsn))) return false;
-  replicationState.clearFailure();
-  return true;
+  if (idle && lastKeepaliveLsn && lsnToBigInt(lastKeepaliveLsn) > lsnToBigInt(lastAckedLsn)) {
+    if (await acknowledgePosition(lastKeepaliveLsn)) replicationState.clearFailure();
+    return;
+  }
+  await replicationState.client?.acknowledge(lastAckedLsn);
 }
-
-/** Schedules an idle check after all messages from the current socket read reach handlers. */
-export function scheduleIdleCheck(): void {
-  setImmediate(() => void acknowledgeIdlePosition());
-}
-
-flushBuffer.onDrained = scheduleIdleCheck;
 
 /** Returns true if the current subscription ended due to a flush or handler failure. */
 export function flushHasFailed(): boolean {
@@ -116,7 +109,6 @@ export async function collectMessage(lsn: string, msg: Pgoutput.Message): Promis
     flushBuffer.fail(error, lsn);
   } finally {
     inFlightMessages -= 1;
-    if (inFlightMessages === 0) scheduleIdleCheck();
   }
 }
 
@@ -177,11 +169,9 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
 
   log.trace('CDC message received', { lsn, tag: msg.tag, table: msg.relation.name });
 
-  // Idle keepalive acknowledgements advance past dropped changes.
+  // The status timer acknowledges past dropped changes.
   const parseResult = parseMessage(msg);
   if (!parseResult) return;
-
-  replicationState.lastChangeAt = new Date();
 
   await txBuffer.onChange(lsn, parseResult, index);
 }

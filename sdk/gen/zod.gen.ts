@@ -121,12 +121,10 @@ export const zActorRef = z.object({
 });
 
 /**
- * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
+ * Edit times of the scalar fields of a product row. Product updates send them for the fields they change, and the server merges concurrent edits by them.
  */
 export const zStxBase = z.object({
-  mutationId: z.string().max(36),
-  sourceId: z.string().max(64),
-  fieldTimestamps: z.record(z.string(), z.string().max(33)),
+  fieldTimestamps: z.record(z.string(), z.int().gte(0)),
 });
 
 /**
@@ -381,7 +379,7 @@ export const zConnection = z.object({
 });
 
 /**
- * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
+ * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.
  */
 export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
@@ -389,34 +387,17 @@ export const zStreamChange = z.object({
   organizationId: z.string(),
   channelId: z.string().nullable(),
   path: z.string(),
-  rows: z.array(
-    z.object({
-      subjectId: z.string(),
-      seq: z.int().nullable(),
-      stx: z
-        .object({
-          mutationId: z.string().max(36),
-          sourceId: z.string().max(64),
-        })
-        .nullable(),
-      actorId: z.string().nullable(),
-    }),
-  ),
-  overflow: z
-    .object({
-      afterSeq: z.int().nullable(),
-      untilSeq: z.int().nullable(),
-      subjectIds: z.array(z.string()).nullable(),
-    })
+  afterSeq: z.int().nullable(),
+  untilSeq: z.int().nullable(),
+  rows: z
+    .array(
+      z.object({
+        subjectId: z.string(),
+        seq: z.int().nullable(),
+      }),
+    )
     .nullable(),
   jitterWindow: z.int().nullable(),
-  propagation: z
-    .object({
-      embeddedProductType: z.enum(['attachment', 'bundle']),
-      update: z.array(z.string()),
-      remove: z.array(z.string()),
-    })
-    .nullable(),
 });
 
 /**
@@ -426,16 +407,15 @@ export const zStreamSignal = z.object({
   type: z.string(),
   organizationId: z.string().nullable(),
   subjectId: z.string().nullable(),
-  counter: z.int().optional(),
   requestId: z.uuid().optional(),
   jitterWindow: z.int().optional(),
 });
 
 /**
- * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.
  */
 export const zStreamError = z.object({
-  code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
+  code: z.enum(['unauthorized', 'reconnect']),
   message: z.string(),
 });
 
@@ -879,7 +859,7 @@ export const zUpdateAttachmentBody = z.object({
     name: z.string().max(255).optional(),
     description: z.string().max(1000000).optional(),
   }),
-  stx: zStxBase,
+  stx: zStxBase.optional(),
 });
 
 export const zUpdateAttachmentHeaders = z.object({
@@ -915,7 +895,6 @@ export const zBatchCreateAttachmentsBody = z
       convertedContentType: z.string().max(255).nullish(),
       linkCard: zLinkCard.and(z.unknown()).optional(),
       draft: z.boolean().optional(),
-      stx: zStxBase,
     }),
   )
   .min(1)
@@ -948,7 +927,7 @@ export const zBatchUpdateAttachmentsBody = z
       ops: z.object({
         name: z.string().max(255).optional(),
       }),
-      stx: zStxBase,
+      stx: zStxBase.optional(),
     }),
   )
   .min(1)
@@ -1023,12 +1002,6 @@ export const zReplaceAttachmentFileResponse = zAttachment;
 
 export const zBatchDeleteAttachmentsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zBatchDeleteAttachmentsPath = z.object({
@@ -1046,12 +1019,6 @@ export const zBatchDeleteAttachmentsResponse = z.object({
 
 export const zShareAttachmentBody = z.object({
   shareEndsAt: z.iso.datetime().max(64).nullish(),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zShareAttachmentHeaders = z.object({
@@ -1069,15 +1036,6 @@ export const zShareAttachmentPath = z.object({
 export const zShareAttachmentResponse = z.object({
   link: z.string(),
   attachment: zAttachment,
-});
-
-export const zUnshareAttachmentBody = z.object({
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zUnshareAttachmentHeaders = z.object({
@@ -1807,7 +1765,6 @@ export const zCreateBundleBody = z.object({
   volumeCount: z.int().gte(1).lte(10),
   fileCount: z.int().gte(0).lte(5000),
   totalBytes: z.int().gte(0).lte(40000000000),
-  stx: zStxBase,
 });
 
 export const zCreateBundlePath = z.object({
@@ -1924,12 +1881,6 @@ export const zNotifyBundleResponse = z.void();
 
 export const zBatchDeleteBundlesBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zBatchDeleteBundlesPath = z.object({
@@ -2159,7 +2110,7 @@ export const zCatchUpMyStreamBody = z.object({
         cursor: z.int().gte(0),
       }),
     )
-    .max(256)
+    .max(2000)
     .optional(),
 });
 
@@ -2171,16 +2122,6 @@ export const zCatchUpMyStreamResponse = z.object({
     z.string(),
     z.object({
       signals: z.record(z.string(), z.int()),
-      propagation: z
-        .array(
-          z.object({
-            embeddedProductType: z.enum(['attachment', 'bundle']),
-            update: z.array(z.string()),
-            remove: z.array(z.string()),
-            overflow: z.boolean().optional(),
-          }),
-        )
-        .optional(),
       jitterWindow: z.int().optional(),
     }),
   ),

@@ -15,14 +15,14 @@ import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import {
   type AttachmentResponse,
   type attachmentBatchUpdateBodySchema,
-  attachmentContract,
-  type attachmentUpdateStxBodySchema,
+  attachmentBodies,
+  type attachmentUpdateBodySchema,
 } from '#/modules/attachment/attachment-schema';
 import { updateProductsOp } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
-type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
+type UpdateAttachmentInput = z.infer<typeof attachmentUpdateBodySchema>;
 
 /**
  * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
@@ -34,7 +34,7 @@ async function writeAttachmentUpdate(
   entity: AttachmentModel,
   { ops: rawOps, stx }: UpdateAttachmentInput,
 ): Promise<AttachmentModel | null> {
-  const resolved = await attachmentContract.resolveFieldOps(txCtx, entity, rawOps, stx);
+  const resolved = await attachmentBodies.resolveFieldOps(txCtx, entity, rawOps, stx);
   // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;
 

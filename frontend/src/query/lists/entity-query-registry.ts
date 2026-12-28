@@ -17,14 +17,6 @@ export function seqOf(row: RowBase): number | undefined {
   return typeof seq === 'number' ? seq : undefined;
 }
 
-/** Returns any row outside `(afterSeq, untilSeq]`, indicating the server returned an unsequenced page without tombstones. */
-export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq }: SeqRange): RowBase | undefined {
-  return rows.find((row) => {
-    const seq = seqOf(row);
-    return seq !== undefined && (seq <= afterSeq || seq > untilSeq);
-  });
-}
-
 /** Fetches one sequence range of the organization. */
 type RangeFetch = (request: {
   organizationId: string;
@@ -38,40 +30,11 @@ const entityQueryKeysRegistry = new Map<EntityType, EntityKeys>();
 const rangeFetchRegistry = new Map<EntityType, RangeFetch>();
 const equalityFilterKeysRegistry = new Map<EntityType, readonly string[]>();
 
-const sentinelOrg = '__org__';
-const sentinelHome = '__home__';
-const sentinelId = '__id__';
-
-/** A malformed custom key fails at startup, not during sync. */
-function validateKeyContract(keys: EntityKeys): void {
-  const [entityType] = keys.all;
-  const carries = (key: readonly unknown[], id: string) =>
-    key.some((segment) => segment === id || (segment != null && typeof segment === 'object' && Object.values(segment).includes(id)));
-  const fail = (builder: string, requirement: string): never => {
-    throw new Error(
-      `registerEntityQueryKeys(${entityType}): ${builder} must ${requirement} (createEntityKeys contract - see cella/docs/SYNC_ENGINE.md)`,
-    );
-  };
-
-  const home = keys.list.home(sentinelOrg, sentinelHome);
-  if (home[0] !== entityType || home[1] !== 'list') fail('list.home(...)', `start with [${entityType}, 'list']`);
-  if (!carries(home, sentinelOrg) || !carries(home, sentinelHome)) fail('list.home(...)', 'carry the org and home-channel ids');
-
-  const org = keys.list.org(sentinelOrg);
-  if (org[0] !== entityType || org[1] !== 'list') fail('list.org(...)', `start with [${entityType}, 'list']`);
-  if (!carries(org, sentinelOrg)) fail('list.org(...)', 'carry the org id');
-
-  const detail = keys.detail.byId(sentinelId);
-  if (detail[0] !== entityType) fail('detail.byId(...)', `start with [${entityType}]`);
-  if (!carries(detail, sentinelId)) fail('detail.byId(...)', 'carry the entity id');
-}
-
-/** Canonical list data must use home keys: live sync placement and channel observation derive from their shape. */
+/** Canonical list data must use `home` or `all` keys: live sync placement and channel observation derive from their shape. */
 export function registerEntityQueryKeys<TKeys extends EntityKeys>(
   keys: TKeys,
   ...[rangeFetch]: TKeys['all'][0] extends ProductEntityType ? [RangeFetch] : [RangeFetch?]
 ): void {
-  validateKeyContract(keys);
   const [entityType] = keys.all;
   entityQueryKeysRegistry.set(entityType, keys);
   if (rangeFetch) rangeFetchRegistry.set(entityType, rangeFetch);

@@ -17,18 +17,16 @@ interface KvEntry {
 
 /** Persisted React Query entry stored individually for incremental diffing. */
 export interface PersistedQueryEntry extends DehydratedQuery {
-  /** `rq:<queryHash>`. */
+  /** `rq:<clientCacheVersion>:<queryHash>`. */
   id: string;
   /** Content hash of stored product rows; absent for non-product queries. */
   contentHash?: string;
 }
 
-/** React Query metadata entry: cache version/sync checkpoint (`rq`) or a browser tab's paused mutations (`rq:mut:<tabId>`). */
+/** React Query metadata entry: a cache version's sync checkpoint (`rq:<clientCacheVersion>`) or a browser tab's paused mutations (`rq:mut:<tabId>`). */
 export interface PersistedMetaEntry {
   key: string;
   timestamp: number;
-  /** `appConfig.clientCacheVersion` of the writer; legacy string values predate numeric versioning. */
-  clientCacheVersion?: number | string;
   mutations?: DehydratedState['mutations'];
   /** Sync checkpoint matching the last written cache snapshot. */
   sync?: SyncCheckpoint;
@@ -137,44 +135,17 @@ export class LocalUserDatabase extends Dexie {
   constructor(userId: string) {
     super(dbName(userId));
     // Upgrades drop undeclared tables/indexes while preserving remaining data.
-    this.version(3)
-      .stores({
-        kv: 'key',
-        queries: 'id',
-        meta: 'key',
-        blobs: '&id, attachmentId, organizationId, uploadStatus, [organizationId+source], [organizationId+uploadStatus]',
-        downloadQueue: '&id, organizationId, [organizationId+status]',
-        yDocs: '[entityType+entityId], lastOpenedAt',
-        yDocStates: '[entityType+entityId]',
-        yDocUpdates: '++id, [entityType+entityId]',
-        unsaveableYDocs: '++id, [entityType+entityId]',
-      })
-      // Remove legacy `skipped` rows so list writes can re-queue them.
-      .upgrade((tx) =>
-        tx
-          .table('downloadQueue')
-          .filter((entry) => entry.status === 'skipped')
-          .delete(),
-      );
-    // Rename v3 `generation` field to `seedId`.
-    this.version(4).upgrade((tx) =>
-      tx
-        .table('yDocs')
-        .toCollection()
-        .modify((entry: Record<string, unknown>) => {
-          entry.seedId = entry.generation;
-          delete entry.generation;
-        }),
-    );
-    // Version 4 stored the fourth park reason under another word: a reason outside the other three is that one.
-    this.version(5).upgrade((tx) =>
-      tx
-        .table('unsaveableYDocs')
-        .toCollection()
-        .modify((entry: Record<string, unknown>) => {
-          if (entry.reason !== 'deleted' && entry.reason !== 'denied' && entry.reason !== 'replaced') entry.reason = 'rejected';
-        }),
-    );
+    this.version(5).stores({
+      kv: 'key',
+      queries: 'id',
+      meta: 'key',
+      blobs: '&id, attachmentId, organizationId, uploadStatus, [organizationId+source], [organizationId+uploadStatus]',
+      downloadQueue: '&id, organizationId, [organizationId+status]',
+      yDocs: '[entityType+entityId], lastOpenedAt',
+      yDocStates: '[entityType+entityId]',
+      yDocUpdates: '++id, [entityType+entityId]',
+      unsaveableYDocs: '++id, [entityType+entityId]',
+    });
 
     // Unbind on cross-tab database deletion (hard sign-out) to prevent late writes recreating it; keep Dexie default on version upgrades.
     this.on('versionchange', (event) => {

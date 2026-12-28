@@ -55,7 +55,7 @@ Monitors can trigger an on-demand count export with `POST /public/metrics:send-c
 
 A named event is an act a monitor counts, such as `membership.created` or `auth.sign_in`. Its type is an object and a verb in the past tense, lowercase with a dot between.
 
-Most named events come from CDC. Once a flush commits, CDC sends one record for each activity on its export list. An activity delivered again sends nothing. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
+Most named events come from CDC. Once a flush commits, CDC sends one record for each activity on its export list. An activity delivered again sends nothing. A process stop right after the commit, or a burst above the log queue, loses records. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
 
 The list counts:
 

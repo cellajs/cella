@@ -39,7 +39,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   });
 }
 
-// Live delivery for durable signals; types omitted from `signalCounters` were already emitted in this flush.
+// Live delivery for durable signals: a change sends every signal its table declares, since a handler may run twice.
 // Registered after membership listeners so subscriber memberships are current before checking access.
 for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   for (const action of activityActions) {
@@ -50,12 +50,9 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
       if (!organizationId) return;
       const organization = rowToCheckFrom('organization', {}, { id: organizationId });
       const channel = namedChannel(event, table);
-      const counters = event.rows === null ? event.signalCounters : undefined;
       for (const { type, identifiesRow } of signals) {
-        const counter = counters?.[type];
-        if (counters && counter === undefined) continue;
-        if (!identifiesRow) await sendSignal(type, toReaders(organization), { organizationId, counter });
-        else if (channel) await sendSignal(type, channel.readers, { organizationId, subjectId: channel.id, counter });
+        if (!identifiesRow) await sendSignal(type, toReaders(organization), { organizationId });
+        else if (channel) await sendSignal(type, channel.readers, { organizationId, subjectId: channel.id });
       }
     });
   }

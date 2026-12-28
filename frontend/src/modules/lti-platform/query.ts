@@ -42,7 +42,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { LtiTab } from '~/modules/lti-platform/types';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { queryClient } from '~/query/query-client';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
@@ -75,7 +75,7 @@ const ltiPlatformKeys = {
 export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installations(path),
-    queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page })),
+    queryFn: () => readWholeList((page) => listLtiInstallations({ path, query: page })),
     meta: inPlaceErrorMeta(),
   });
 
@@ -86,7 +86,7 @@ export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.resourceLinks(channelOrganizationId(channel), channel.id),
     queryFn: () =>
-      fetchAllPages((page) =>
+      readWholeList((page) =>
         listLtiResourceLinks({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
@@ -96,7 +96,7 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.tabs(channelOrganizationId(channel), channel.id),
     queryFn: () =>
-      fetchAllPages((page) =>
+      readWholeList((page) =>
         listLtiTabs({ path: channelPath(channel), query: { ...page, channelType: channel.entityType, channelId: channel.id } }),
       ),
   });
@@ -105,7 +105,7 @@ export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
 export const ltiInstallationTabsQueryOptions = (path: QueryOrgContext, installationId: string) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installationTabs(path.organizationId, installationId),
-    queryFn: () => fetchAllPages((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page })),
+    queryFn: () => readWholeList((page) => listLtiInstallationTabs({ path: { ...path, ltiInstallationId: installationId }, query: page })),
   });
 
 /** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */

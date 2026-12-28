@@ -72,7 +72,7 @@ describe('Deleted organizations', async () => {
     expect(deleted.response.status).toBe(204);
 
     // The close tells an open app the organization went away; the reconnect registers without the organization.
-    await expectClosedWith(memberStream, 'access_changed');
+    await expectClosedWith(memberStream, 'reconnect');
     await openStream(member.id, session);
     const [reconnected] = streamSubscriberManager.getByTopic(userTopic(member.id));
     expect([...reconnected.organizationIds]).toEqual([]);

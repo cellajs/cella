@@ -207,7 +207,6 @@ describe('Server-only columns in responses', async () => {
             volumeCount: 1,
             fileCount: 1,
             totalBytes: 1000,
-            stx: { mutationId: created.bundleId, sourceId: 'server-only-columns', fieldTimestamps: {} },
           },
         }),
       status: 201,

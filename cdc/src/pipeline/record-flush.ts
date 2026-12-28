@@ -11,10 +11,9 @@ import { cdcDb } from '../lib/db';
 import { addCounts, fence, plainCounts } from '../lib/fence';
 import { log } from '../lib/pino';
 import { withSpan } from '../lib/tracing';
-import { wsClient } from '../network/websocket-client';
 import type { CounterDeltas, PendingChange, PendingEntry } from '../types';
 import { applyFlushDeltas } from '../utils/apply-flush-deltas';
-import { isSequenceable, planFlushDeltas, signalCountersOf } from '../utils/plan-flush-deltas';
+import { isSequenceable, planFlushDeltas } from '../utils/plan-flush-deltas';
 import { sendNamedEvents } from './send-named-events';
 
 interface PreparedChange {
@@ -57,14 +56,10 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
 
 /**
  * Records a flush in commit order within one transaction; redeliveries keep existing activity ids and are no-ops.
- * @returns The changes and acts recorded for the first time, and durable signal counters per newly recorded change.
+ * @returns The changes and acts recorded for the first time.
  */
-async function persistFlush(
-  prepared: PreparedChange[],
-  acts: ActivityModel[],
-): Promise<{ fresh: PendingChange[]; freshActs: ActivityModel[]; signalCounters: Map<PendingChange, Record<string, number>> }> {
+async function persistFlush(prepared: PreparedChange[], acts: ActivityModel[]): Promise<{ fresh: PendingChange[]; freshActs: ActivityModel[] }> {
   let counted: CounterDeltas = new Map();
-  let signalCounters = new Map<PendingChange, Record<string, number>>();
   let fresh: PendingChange[] = [];
   let freshActs: ActivityModel[] = [];
   const rows = [...prepared.map((item) => item.activity), ...acts];
@@ -86,7 +81,7 @@ async function persistFlush(
         // Rebuilds already counted these rows; verify fences only track them for comparison.
         if (fence.mode === 'rebuild') addCounts(plan.countDeltasByChannelId, counted, -1);
       }
-      signalCounters = signalCountersOf(fresh, await applyFlushDeltas(plan, tx));
+      await applyFlushDeltas(plan, tx);
     }
 
     const again = prepared
@@ -109,7 +104,7 @@ async function persistFlush(
   });
   // Report only committed counts to the active fence.
   fence.addCounted(counted);
-  return { fresh, freshActs, signalCounters };
+  return { fresh, freshActs };
 }
 
 /**
@@ -117,8 +112,6 @@ async function persistFlush(
  * Failures abort the flush without acknowledging the LSN, triggering replay.
  */
 export async function recordFlush(transactions: PendingEntry[][]): Promise<void> {
-  await wsClient.whenConnected();
-
   // Acts are persisted to activities only and not forwarded to the API.
   const prepared: PreparedChange[] = [];
   const acts: ActivityModel[] = [];
@@ -128,11 +121,9 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
   }
 
   const first = prepared[0]?.activity ?? acts[0];
-  const { fresh, freshActs, signalCounters } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () =>
-    persistFlush(prepared, acts),
-  );
-  // Sent before the hand-over, which the API may reject.
-  await sendNamedEvents(fresh, freshActs);
+  const { fresh, freshActs } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () => persistFlush(prepared, acts));
+  // Started before the hand-over: after a failed one these changes are no longer new, and no replay sends their events.
+  void sendNamedEvents(fresh, freshActs);
 
   // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {
@@ -141,11 +132,11 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
     await withSpan(
       cdcSpanNames.sendMessage,
       cdcAttributes({ lsn: change.lsn, tag: activity.action, table: activity.tableName }),
-      async (traceContext) => sendMessageToApi(activity, rowData, traceContext, { movedFrom, signalCounters: signalCounters.get(change) }),
+      async (traceContext) => sendMessageToApi(activity, rowData, traceContext, movedFrom),
     );
   }
 
-  // Batch product rows by type and action, one message per audience.
+  // Batch product rows by type and action, one message per place in the hierarchy.
   const products = prepared.flatMap((item) => {
     const productType = productTypeOf(item.change);
     return productType ? [{ ...item, productType }] : [];

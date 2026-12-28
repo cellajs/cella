@@ -41,9 +41,9 @@ const comment = 'comment' as ProductEntityType;
 
 /** Reads a range and writes its rows, as a flush does. */
 async function readRange(productType: ProductEntityType, organizationId: string, range: SeqRange) {
-  const result = await fetchRange({ organizationId, productType, ...range });
-  writeServerRows(productType, result.rows, organizationId);
-  return result;
+  const rows = await fetchRange({ organizationId, productType, ...range });
+  writeServerRows(productType, rows ?? [], organizationId);
+  return rows;
 }
 
 describe('realtime cache ops', () => {
@@ -65,9 +65,8 @@ describe('realtime cache ops', () => {
       totalSize: 1,
     });
 
-    const { status } = await readRange('attachment', 'org-1', { afterSeq: 3, untilSeq: 4 });
+    await readRange('attachment', 'org-1', { afterSeq: 3, untilSeq: 4 });
 
-    expect(status).toBe('ok');
     expect(queryClient.getQueryData(keys.detail.byId('attachment-1'))).toBeUndefined();
     expect(queryClient.getQueryData(keys.list.home('org-1'))).toEqual({ results: [], totalSize: 0 });
   });
@@ -86,9 +85,8 @@ describe('realtime cache ops', () => {
     queryClient.setQueryData(keys.list.home('org-1', 'project-2'), { results: [], totalSize: 0 });
     queryClient.setQueryData(keys.list.home('org-1'), { results: [], totalSize: 0 });
 
-    const { status } = await readRange(taskType, 'org-1', { afterSeq: 2, untilSeq: 4 });
+    await readRange(taskType, 'org-1', { afterSeq: 2, untilSeq: 4 });
 
-    expect(status).toBe('ok');
     const ids = (key: readonly unknown[]) => queryClient.getQueryData<{ results: { id: string }[] }>(key)?.results.map((item) => item.id);
     expect(ids(keys.list.home('org-1', 'project-1'))).toEqual(['task-1']);
     expect(ids(keys.list.home('org-1'))).toEqual(['task-2']);
@@ -185,52 +183,28 @@ describe('realtime cache ops', () => {
     write.state = { ...write.state, status: 'success' };
     respond(stored('first edit'));
 
-    expect((await read).status).toBe('ok');
+    expect(await read).toEqual([]);
     expect(queryClient.getQueryData(keys.list.home('org-1'))).toEqual(stored('second edit'));
   });
 
-  // The caller invalidates and keeps its cursor: a cut-short or ignored range would move it past rows never received.
-  const renamed = (id: string, seq: number) => ({ id, organizationId: 'org-1', name: 'renamed', seq });
+  const row = (_: unknown, index: number) => ({ id: `attachment-${index + 1}`, organizationId: 'org-1', name: 'renamed', seq: index + 1 });
   it.each([
     [
-      'overflow',
       'a full chunk, which may stop short of the range',
-      { afterSeq: 0, untilSeq: 1500 },
-      async () => ({
-        results: Array.from({ length: rangeChunkSize }, (_, i) => renamed(`attachment-${i + 1}`, i + 1)),
-        totalSize: 1500,
-      }),
+      async () => ({ results: Array.from({ length: rangeChunkSize }, row), totalSize: 1500 }),
+      null,
     ],
-    ['unsupported', 'a row at afterSeq', { afterSeq: 4, untilSeq: 7 }, async () => ({ results: [renamed('attachment-1', 4)], totalSize: 1 })],
-    ['unsupported', 'a row past untilSeq', { afterSeq: 4, untilSeq: 7 }, async () => ({ results: [renamed('attachment-1', 8)], totalSize: 1 })],
-    [
-      'error',
-      'a rejected fetch',
-      { afterSeq: 4, untilSeq: 7 },
-      async () => {
-        throw new Error('network down');
-      },
-    ],
-    [
-      'rejected',
-      'a rejection, which no second try changes',
-      { afterSeq: 4, untilSeq: 7 },
-      async () => {
-        throw new ApiError({ status: 403, type: 'forbidden' });
-      },
-    ],
-  ] as const)('reports %s for %s and leaves the caches as they were', async (status, _case, range, rangeFetch) => {
+    ['a rejection, which no second try changes', () => Promise.reject(new ApiError({ status: 403, type: 'forbidden' })), null],
+    ['a network failure', () => Promise.reject(new Error('network down')), 'network down'],
+    ['a rate limit', () => Promise.reject(new ApiError({ status: 429, type: 'too_many_requests' })), 'too_many_requests'],
+  ])('returns no rows for %s: null when the lists must be fetched again, a throw when a second try may help', async (_case, rangeFetch, thrown) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const keys = createEntityKeys<Record<string, never>>('attachment');
-    registerEntityQueryKeys(keys, rangeFetch);
-    const cached = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'old' }], totalSize: 1 };
-    queryClient.setQueryData(keys.list.home('org-1'), cached);
+    registerEntityQueryKeys(createEntityKeys<Record<string, never>>('attachment'), rangeFetch);
 
-    const result = await readRange('attachment', 'org-1', range);
+    const read = fetchRange({ organizationId: 'org-1', productType: 'attachment', afterSeq: 0, untilSeq: 1500 });
 
-    expect(result.status).toBe(status);
-    expect(queryClient.getQueryData(keys.list.home('org-1'))).toEqual(cached);
-    expect(queryClient.getQueryData(keys.detail.byId('attachment-1'))).toBeUndefined();
+    if (thrown) await expect(read).rejects.toThrow(thrown);
+    else expect(await read).toBeNull();
   });
 });
 

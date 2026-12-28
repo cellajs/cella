@@ -22,7 +22,7 @@ Devices cache all variants except `waveform`, plus a local-only `raw` variant ho
 
 | Layer | File | Responsibility |
 | --- | --- | --- |
-| Query | `query.ts` | Canonical flat query per org (`attachmentsCanonicalOptions`) kept fresh by sync (org home list, or a filtered query key invalidated by sync when attachments live below the org). Unfiltered lists use `select`; filtered or sorted views use a server-filtered infinite query. `useGroupAttachments` derives upload groups (`groupId`). |
+| Query | `query.ts` | Canonical flat query per org (`attachmentsCanonicalOptions`) kept fresh by sync (under `keys.list.all`, which sync patches). Unfiltered lists use `select`; filtered or sorted views use a server-filtered infinite query. `useGroupAttachments` derives upload groups (`groupId`). |
 | Mutations | `query-mutations.ts` | Optimistic hooks with rollback. Mutation functions live outside hooks so persisted offline mutations replay identically after reload (`tests/attachment-replay.test.ts`). |
 | Offline schema | `offline/attachments-db.ts` | Dexie table definitions resolved from the active `localUserDb`. Throws while signed out; guard with `getLocalUserDb()`. |
 | Blob storage | `offline/storage-service.ts` (`attachmentStorage`) | Blob CRUD, variant fallback chains (display: `converted → original → raw`; previews: `preview → original → raw`; thumbnails: `thumbnail → preview → original → raw`), `raw` eviction once a durable variant exists, and trimming evictable blobs to the offline-files tier budget. |

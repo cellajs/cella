@@ -10,9 +10,8 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaEntry, type PersistedQueryEntry } from '~/query/local-user-db';
 import { resetSyncCheckpoint, restoreSyncCheckpoint, type SyncCheckpoint, syncStore } from '~/query/sync/sync-store';
 import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
-import { hasDefaultMutationFn } from '~/query/writes/mutation-queue';
-import { hasStx, isFromNewerRelease, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
-import { isReleaseStale, setReleaseStale } from '~/service-worker/app-update';
+import { hasDefaultMutationFn, isSyncWrite } from '~/query/writes/mutation-queue';
+import { upgradePersistedMutation } from '~/query/writes/mutation-variables';
 import { onPageHide } from '~/utils/on-page-hide';
 
 /** A stored queue with each mutation in the variables shape this release reads; one that cannot get there is left out. */
@@ -39,8 +38,7 @@ const dehydrateOptions = (client: QueryClient) =>
     // A sync write persists until it settles: cut off by a close, reload or lost session, it replays on restore.
     // Another pending mutation may hold streaming data the store cannot clone.
     shouldDehydrateMutation: (mutation) =>
-      hasDefaultMutationFn(client, mutation) &&
-      (mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables))),
+      hasDefaultMutationFn(client, mutation) && (mutation.state.isPaused || (mutation.state.status === 'pending' && isSyncWrite(mutation))),
     shouldDehydrateQuery: shouldPersistQuery,
   }) satisfies DehydrateOptions;
 
@@ -64,7 +62,7 @@ function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
 }
 
 const storedMutations = (queued: DehydratedMutation[]): DehydratedMutation[] =>
-  queued.map((mutation) => withVariablesVersion({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }));
+  queued.map((mutation) => ({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }));
 
 // Diff key for incremental writes; `dataUpdateCount` distinguishes updates within the same millisecond.
 const stateKeyOf = ({ dataUpdatedAt, dataUpdateCount, isInvalidated }: DehydratedQuery['state']) =>
@@ -116,9 +114,10 @@ async function openBrowserTabIds(): Promise<Set<string> | null> {
 /** Query churn is written at most once per interval; a change to the queue skips the wait. */
 const persistThrottleMs = 1000;
 
-/** Key of the meta entry, and the prefix of every query entry and tab queue entry. */
-const cacheKey = 'rq';
-const mutationEntryPrefix = `${cacheKey}:mut:`;
+/** Key of the meta entry and prefix of the query entries: two releases with different cache versions share neither. */
+const cacheKey = `rq:${appConfig.clientCacheVersion}`;
+/** Without a version: every release sends the writes a browser tab queued. */
+const mutationEntryPrefix = 'rq:mut:';
 const tabMutationKey = () => `${mutationEntryPrefix}${holdBrowserTabId()}`;
 /** By query hash, the stored copy as this browser tab last read or wrote it. */
 const lastPersisted = new Map<string, { stateKey: string; contentHash?: string }>();
@@ -143,35 +142,16 @@ function resetTracker() {
   lastSyncCheckpoint = null;
 }
 
-/** The stored cache version: a missing one is this release's, and a string, from before the versions were numbered, is older than any. */
-function storedCacheVersion({ clientCacheVersion }: PersistedMetaEntry): number {
-  if (clientCacheVersion === undefined) return appConfig.clientCacheVersion;
-  return typeof clientCacheVersion === 'number' ? clientCacheVersion : 0;
-}
+/** The cache version in a stored key; 0 in `rq` and `rq:<queryHash>`, the keys of releases that stored one cache. */
+const cacheVersionOf = (key: string): number => Number(key.split(':')[1]) || 0;
 
-/** Whether a newer release wrote the stored cache: its cache version is ahead of this release's. */
-const isStoreAhead = (meta: PersistedMetaEntry): boolean => storedCacheVersion(meta) > appConfig.clientCacheVersion;
-
-/** Every browser tab's queue stays. */
-async function bustQueriesKeepMutations(db: LocalUserDatabase) {
+/** Deletes the caches stored under `version` and lower ones; a newer release's cache and every browser tab's queue stay. */
+async function deleteCachesUpTo(db: LocalUserDatabase, version: number): Promise<void> {
+  const isDeleted = (key: string) => !key.startsWith(mutationEntryPrefix) && cacheVersionOf(key) <= version;
   await db.transaction('rw', db.queries, db.meta, async () => {
-    await db.queries.clear();
-    const existing = await db.meta.get(cacheKey);
-    // Rewritten field by field: a field of an older layout goes with its queries.
-    if (existing) {
-      await db.meta.put({ key: cacheKey, timestamp: existing.timestamp, clientCacheVersion: appConfig.clientCacheVersion });
-    }
+    await db.queries.bulkDelete((await db.queries.toCollection().primaryKeys()).filter(isDeleted));
+    await db.meta.bulkDelete((await db.meta.toCollection().primaryKeys()).filter(isDeleted));
   });
-  resetTracker();
-}
-
-/** Replaces this browser tab's stored queue; a write only a newer release can read stays for that release. */
-async function putQueue(db: LocalUserDatabase, timestamp: number, queued: DehydratedMutation[]): Promise<void> {
-  const key = tabMutationKey();
-  const stored = (await db.meta.get(key))?.mutations ?? [];
-  const mutations = [...stored.filter(isFromNewerRelease), ...queued];
-  if (mutations.length === 0) await db.meta.delete(key);
-  else await db.meta.put({ key, timestamp, mutations });
 }
 
 /** The writes every browser tab of this user still has to send. */
@@ -197,12 +177,6 @@ async function flush(): Promise<void> {
   const timestamp = Date.now();
 
   try {
-    // A newer release may have written the store since this one booted; the broadcast can lose the race to the first write.
-    const existing = await db.meta.get(cacheKey);
-    if (existing && isStoreAhead(existing)) setReleaseStale();
-    // A stale release saves its own queue alone: the queries, the kv entries and the meta entry are the newer release's.
-    const queueOnly = isReleaseStale();
-
     const upserts: PersistedQueryEntry[] = [];
     const contentHashes: Record<string, string> = {};
     await Promise.all(
@@ -226,20 +200,15 @@ async function flush(): Promise<void> {
     const mutationsSnapshot = JSON.stringify(mutations);
     const mutationsChanged = mutationsSnapshot !== lastMutationsSnapshot;
 
-    if (queueOnly) {
-      if (!mutationsChanged) return;
-      await db.transaction('rw', db.meta, () => putQueue(db, timestamp, mutations));
-      if (epoch === startedIn && getLocalUserDb() === db) lastMutationsSnapshot = mutationsSnapshot;
-      console.debug(`[QueryPersister] A newer release wrote the per-user database: wrote ${mutations.length} paused mutations (tab entry) alone`);
-      return;
-    }
-
     if (upserts.length === 0 && removedHashes.length === 0 && sync === lastSyncCheckpoint && !mutationsChanged) return;
     await db.transaction('rw', db.queries, db.meta, async () => {
       if (upserts.length > 0) await db.queries.bulkPut(upserts);
       if (removedHashes.length > 0) await db.queries.bulkDelete(removedHashes.map((hash) => `${cacheKey}:${hash}`));
-      if (mutationsChanged) await putQueue(db, timestamp, mutations);
-      await db.meta.put({ key: cacheKey, timestamp, clientCacheVersion: appConfig.clientCacheVersion, sync, contentHashes });
+      if (mutationsChanged) {
+        if (mutations.length > 0) await db.meta.put({ key: tabMutationKey(), timestamp, mutations });
+        else await db.meta.delete(tabMutationKey());
+      }
+      await db.meta.put({ key: cacheKey, timestamp, sync, contentHashes });
     });
     // The trackers follow a committed write to the database still bound: the next flush retries a failed one.
     if (epoch === startedIn && getLocalUserDb() === db) {
@@ -317,22 +286,11 @@ type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaEntry,
 async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
   try {
     const ownKey = tabMutationKey();
-    const meta = await db.meta.get(cacheKey);
-    if (!meta) return { queries: [], mutations: [] };
-
-    // A newer browser tab or a rollback deploy wrote the per-user database: this release reads and writes its own queue alone.
-    if (isStoreAhead(meta)) {
-      setReleaseStale();
-      const own = await db.meta.get(ownKey);
-      return { queries: [], mutations: inCurrentShape(own?.mutations ?? []) };
-    }
-
-    // An older cache version wipes the cached queries and keeps the queued mutations.
-    if (storedCacheVersion(meta) < appConfig.clientCacheVersion) await bustQueriesKeepMutations(db);
+    await deleteCachesUpTo(db, appConfig.clientCacheVersion - 1);
 
     // Read in one transaction: the checkpoint is the one stored with these queries.
     const [queries, { sync, contentHashes } = {}] = await db.transaction('r', db.queries, db.meta, () =>
-      Promise.all([db.queries.toArray(), db.meta.get(cacheKey)]),
+      Promise.all([db.queries.where('id').startsWith(`${cacheKey}:`).toArray(), db.meta.get(cacheKey)]),
     );
 
     // Takes over closed browser tabs' queues, found by lock or by age when locks cannot be read; an open tab keeps its queue.
@@ -381,7 +339,10 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
   } catch (error) {
     // The queries go and the queues stay; the mutations hydrated before the failure resume.
     console.error('[QueryPersister] Failed to hydrate the cache, discarding its queries:', error);
-    await bustQueriesKeepMutations(db).catch((bustError) => console.error('[QueryPersister] Failed to remove client:', bustError));
+    await deleteCachesUpTo(db, appConfig.clientCacheVersion).catch((deleteError) =>
+      console.error('[QueryPersister] Failed to remove client:', deleteError),
+    );
+    resetTracker();
     if (epoch !== startedIn) return;
   }
   startWriting(queryClient);
@@ -389,12 +350,10 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
 
 /** Fills the client of a platform's frame with its person's unsent writes, and stores each change of that queue alone. */
 export function restoreFrameQueue(queryClient: QueryClient): void {
-  const taken = takeFrameQueues();
-  hydrate(queryClient, { queries: [], mutations: inCurrentShape(taken) });
-  const unread = taken.filter(isFromNewerRelease);
+  hydrate(queryClient, { queries: [], mutations: inCurrentShape(takeFrameQueues()) });
   const store = () => {
     const { mutations } = dehydrate(queryClient, { ...dehydrateOptions(queryClient), shouldDehydrateQuery: () => false });
-    storeFrameQueue([...unread, ...storedMutations(mutations)]);
+    storeFrameQueue(storedMutations(mutations));
   };
   store();
   const unsubscribe = queryClient.getMutationCache().subscribe(({ type }) => {

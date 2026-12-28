@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { planFlushDeltas, signalCountersOf } from '../utils/plan-flush-deltas';
+import { planFlushDeltas } from '../utils/plan-flush-deltas';
 import { tableChange, tableMetaOf } from './factories';
 
 // `attachment` parents on organization: its sequence and count deltas share one channel id, its `organizationId`.
@@ -337,35 +337,5 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
     ]);
 
     expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1 });
-  });
-});
-
-/** A live signal carries its counter: a client that heard the signal skips that counter at its next catchup. */
-describe('signalCountersOf: the counter each change gives its signals', () => {
-  const membership = (id: string, organizationId: string) =>
-    tableChange({ tableMeta: membershipEntry(), action: 'create', rowData: { id, organizationId, channelId: organizationId, role: 'member' } });
-
-  it('gives the changes of one organization consecutive counters in commit order, the last one the value the flush left', () => {
-    const changes = [membership('mem-1', 'org-1'), membership('mem-2', 'org-2'), membership('mem-3', 'org-1')];
-    const attachment = tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1' } });
-    const counters = new Map([
-      ['org-1', { 's:membership.changed': 7 }],
-      ['org-2', { 's:membership.changed': 3 }],
-    ]);
-
-    const countersByChange = signalCountersOf([...changes, attachment], counters);
-
-    expect(changes.map((change) => countersByChange.get(change))).toEqual([
-      { 'membership.changed': 6 },
-      { 'membership.changed': 3 },
-      { 'membership.changed': 7 },
-    ]);
-    expect(countersByChange.has(attachment)).toBe(false);
-  });
-
-  it('gives no counter without the counter row of its organization', () => {
-    const change = membership('mem-1', 'org-1');
-
-    expect(signalCountersOf([change], new Map()).has(change)).toBe(false);
   });
 });

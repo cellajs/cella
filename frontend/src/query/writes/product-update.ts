@@ -5,7 +5,7 @@ import type { ProductEntityType } from 'shared';
 import { applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
-import { deriveDescriptionFields } from '~/modules/common/description/description-columns';
+import { deriveDescriptionFields, guardYjsOwnedFields } from '~/modules/common/description/description-columns';
 import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
@@ -15,9 +15,8 @@ import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, isQueued, rowIdsOfMutations, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
-import { mergeReturnedRow, type ReturnedRowOptions } from '~/query/writes/returned-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/send-queued-updates';
 import { createStxForUpdate } from '~/query/writes/stx';
 
@@ -30,8 +29,6 @@ interface ProductRow extends RowBase {
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
-  /** Per field, the columns the server derives when it stores that field. */
-  derivedKeys?: ReturnedRowOptions['derivedKeys'];
 }
 
 function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
@@ -62,18 +59,23 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
   patchEmbeddingHostsOf(entityType, [id], 'update');
 }
 
-/** Merges a server-returned row over the cached copy and its embedded hosts (no-op if uncached). */
-export function writeReturnedRow(returned: ProductRow, fields: ReturnedRowOptions): void {
-  const cached = findInCache<ProductRow>(returned.entityType, returned.id);
-  if (!cached) return;
-  overwriteRows([mergeReturnedRow({ ...fields, cached, returned })]);
-  patchEmbeddingHostsOf(returned.entityType, [returned.id], 'update');
+/**
+ * Writes a server-returned row over the cached copy and its embedded hosts (no-op if uncached).
+ * Writes nothing while a later write of the row waits: that write's own response brings the whole row.
+ * @param skipKeys - Fields the response omits or holds in another shape; the cached value stays until the next list fetch.
+ */
+export function writeReturnedRow(returned: ProductRow, { skipKeys = [] }: { skipKeys?: string[] } = {}): void {
+  const { entityType, id } = returned;
+  const cached = findInCache<ProductRow>(entityType, id);
+  if (!cached || rowIdsOfMutations(queryClient, entityType, { predicate: isQueued }).has(id)) return;
+  const skipped = Object.fromEntries(Object.entries(cached).filter(([key]) => skipKeys.includes(key)));
+  overwriteRows([{ ...cached, ...guardYjsOwnedFields(entityType, returned, cached), ...skipped }]);
+  patchEmbeddingHostsOf(entityType, [id], 'update');
 }
 
 /** Shared product update mutation options for hooks and offline-replay defaults. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
-  derivedKeys,
   single,
   many,
   batchable,
@@ -83,9 +85,8 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
 
   return {
     mutationKey: keys.update,
-    scope: syncWriteScope,
+    ...syncWriteOptions,
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
-    meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
       // Cancel in-flight detail fetches so they cannot overwrite the optimistic edit.
       await cancelKeepingInvalidated(keys.detail.byId(id));
@@ -96,7 +97,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
       if (error instanceof ApiError && error.status === 404 && !findInCache(entityType, id)) return;
       handleError('update', error);
     },
-    onSuccess: (updated, { ops }) => writeReturnedRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
+    onSuccess: (updated) => writeReturnedRow(updated),
     // Read `organizationId` from variables because `onMutate` does not run on replay.
     onSettled: (_data, error, { id, organizationId }) => {
       if (!error) return;
@@ -107,7 +108,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
   };
 }
 
-/** A product update's variables, timestamped as the edit is made: each scalar field takes an HLC timestamp, a set delta none. */
+/** A product update's variables, timed as the edit is made: each scalar field takes the edit time, a set delta none. */
 export function productUpdateVariables<TOps extends object>({ organizationId }: QueryOrgContext, id: string, ops: TOps): UpdateVariables<TOps> {
   const scalarKeys = Object.entries(ops).flatMap(([key, value]) => (isArrayDelta(value) ? [] : [key]));
   return { organizationId, id, ops, stx: createStxForUpdate(scalarKeys) };

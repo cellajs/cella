@@ -32,27 +32,14 @@ export const onReadsRateLimited = (listener: (heldMs: number) => void) => {
   reportHeld = listener;
 };
 
-// Probe interval releasing one held read early in case the cached limit report is stale.
-const askAgainMs = 15_000;
-let askAgainAt = 0;
+let holdReported = false;
 
-const recheckMs = 1000;
-
-/**
- * Waits while the read rate limit is exhausted until the window resets or a response reports headroom.
- * Releases one held read every `askAgainMs` to re-probe the API; rejects on abort.
- */
+/** Waits while the read rate limit is exhausted, until its window ends; rejects on abort. */
 export async function waitForReadRateLimit(signal?: AbortSignal): Promise<void> {
   for (let heldMs = rateLimitWaitMs(0); heldMs > 0; heldMs = rateLimitWaitMs(0)) {
-    const now = Date.now();
-    if (!askAgainAt) {
-      askAgainAt = now + askAgainMs;
-      reportHeld(heldMs);
-    } else if (now >= askAgainAt) {
-      askAgainAt = now + askAgainMs;
-      return;
-    }
-    await pause(Math.min(heldMs, recheckMs), signal);
+    if (!holdReported) reportHeld(heldMs);
+    holdReported = true;
+    await pause(heldMs, signal);
   }
-  askAgainAt = 0;
+  holdReported = false;
 }

@@ -6,7 +6,7 @@ interface MutationHandles<TData, TVars, TOptions> {
   mutateAsync: (variables: TVars, options?: TOptions) => Promise<TData>;
 }
 
-/** `toVariables` builds the stored variables, stx included, when the edit is made; null sends nothing. */
+/** `toVariables` builds the stored variables, an update's `stx` included, when the edit is made; null sends nothing. */
 export function withVariablesFrom<
   TMutation extends MutationHandles<TData, TVars, TOptions>,
   TData,

@@ -9,8 +9,6 @@ export type QueryMeta = {
   persist?: boolean;
   /** A function skips the global toast only for the errors it matches; it is never persisted. */
   suppressGlobalErrorToast?: boolean | ((error: ApiError) => boolean);
-  /** Version of a persisted mutation's variables shape; set by the persister. */
-  variablesVersion?: number;
   /** Form id for restoring unsaved values if a create mutation is rejected (`rejected-values.ts`). */
   unsavedFormId?: string;
 };

@@ -38,7 +38,6 @@ export function mockCdcActivity(overrides: Partial<CdcActivity> = {}): CdcActivi
       actorId: 'user-1',
       organizationId: 'org-1',
       changedFields: null,
-      stx: null,
     }),
     action: 'create',
     tableName: defaultTable,

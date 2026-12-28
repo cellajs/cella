@@ -5,8 +5,6 @@ import { appConfig } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeaderMessage } from '~/query/sync/tab-coordinator';
 
-vi.mock('~/service-worker/app-update', () => ({ setReleaseStale: vi.fn() }));
-
 /** Web Locks fake: a FIFO waiter queue per lock name, and a lock held until its callback's promise settles. */
 class FakeLocks {
   private readonly held = new Set<string>();
@@ -148,10 +146,10 @@ describe('what the leader tells the other tabs', () => {
       organizationId: 'org-1',
       channelId: null,
       path: 'org-1',
+      afterSeq: null,
+      untilSeq: null,
       rows: [],
-      overflow: null,
       jitterWindow: null,
-      propagation: null,
     };
     const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
     const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 7 };
@@ -205,13 +203,13 @@ describe('what the leader tells the other tabs', () => {
     logged.mockRestore();
   });
 
-  it('includes the health of its stream, said again to a tab that opens later: every tab announces its version as it opens', async () => {
+  it('includes the health of its stream, said again to a tab that opens later: every tab announces itself as it opens', async () => {
     await initTabCoordinator();
     postToFollowers({ type: 'sync-health', health: down });
     const posted = FakeBroadcastChannel.opened?.posted ?? [];
     const saidBefore = posted.filter((message) => (message as { type: string }).type === 'sync-health').length;
 
-    receive({ type: 'tab-announcement', cacheVersion: appConfig.clientCacheVersion });
+    receive({ type: 'tab-announcement' });
 
     expect(posted.filter((message) => (message as { type: string }).type === 'sync-health')).toHaveLength(saidBefore + 1);
     expect(posted.at(-1)).toEqual({ type: 'sync-health', health: down });

@@ -8,7 +8,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { productBodies } from '#/core/product-bodies';
 import { arrayDeltaSchema } from '#/core/stx/array-delta';
 import { tenantRead } from '#/db/tenant-transaction';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -97,22 +97,21 @@ describe('Embedded ids and create homes', async () => {
   });
 
   // The template's attachment holds no id array: this test's contract declares one for the host column.
-  const hostContract = evolutionContract.product('attachment', {
+  const hostContract = productBodies('attachment', {
     createItem: z.object({ id: z.string() }),
     fieldOps: { attachments: arrayDeltaSchema(z.string()) },
   });
-  const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
 
   it('must not keep an embedded id of a create that the writer cannot read', async () => {
-    const items = [{ id: generateId(), attachments: [hidden, readable], stx }];
+    const items = [{ id: generateId(), attachments: [hidden, readable] }];
     const kept = await tenantRead(await memberContext(), (readCtx) => hostContract.normalizeCreateItems(readCtx, items));
     expect(kept).toMatchObject([{ attachments: [readable] }]);
   });
 
   describe('an update', () => {
-    const entity = { attachments: [hidden], stx };
+    const entity = { attachments: [hidden], stx: { fieldTimestamps: {} } };
     const update = async (ops: Record<string, unknown>) =>
-      tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops, stx));
+      tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops));
     const add = (ids: string[]) => ({ add: ids, remove: [] });
 
     it('must not add an embedded id the writer cannot read, and keeps the ids the row holds', async () => {

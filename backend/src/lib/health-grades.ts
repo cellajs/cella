@@ -17,7 +17,7 @@ export function gradeEventLoop(eventLoopDelayMs: number): HealthStatus {
 export const gradeDatabase = (connected: boolean): HealthComponent =>
   connected ? { status: 'healthy' } : { status: 'unhealthy', reason: 'database_unreachable' };
 
-/** Age at which a CDC report counts as stale, which degrades the component. */
+/** Age at which a CDC report counts as stale, which degrades the component; the API closes a CDC socket silent this long. */
 export const cdcReportStaleMs = 45_000;
 
 /** CDC's latest health report and its age; `health` is null when the report had a shape the API cannot read. */

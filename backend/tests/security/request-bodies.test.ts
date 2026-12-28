@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { contractEntityTypes } from '#/core/schema-evolution/evolution-contract';
+import { productTypesWithBodies } from '#/core/product-bodies';
 import { auditColumns, tombstoneColumns } from '#/db/utils/audit-columns';
 
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -163,9 +163,9 @@ describe('request bodies', () => {
 
   // The contract rejects share and ancestor columns in a body and filters the embedded ids a writer does not read.
   // A channel has none: `createXRoute` checks its update body for ancestor columns.
-  it('must register a contract for every product type', async () => {
+  it('must register the bodies of every product type', async () => {
     await loadDocument();
-    const registered = contractEntityTypes();
+    const registered = productTypesWithBodies();
 
     const missing = appConfig.productEntityTypes.filter((type) => !registered.has(type));
     expect(missing).toEqual([]);

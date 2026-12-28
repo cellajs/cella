@@ -52,12 +52,15 @@ const messageRow = (id: string, extra: { seq?: number; rowData?: Record<string, 
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
-  stx: null,
-  rowData: { id, organizationId: 'org-1' },
+  rowData: { id },
   ...extra,
 });
 
-const deleteMessage = (...ids: string[]) => ({ activity: attachmentActivity(ids[0]), rows: ids.map((id) => messageRow(id)) });
+const deleteMessage = (...ids: string[]) => ({
+  activity: attachmentActivity(ids[0]),
+  ancestorIds: { organizationId: 'org-1' },
+  rows: ids.map((id) => messageRow(id)),
+});
 
 const onBus = (type: Parameters<typeof activityBus.on>[0], act: () => void): ActivityEvent[] => {
   const seen: ActivityEvent[] = [];
@@ -125,24 +128,22 @@ describe('CDC socket: a connection that was replaced', () => {
 });
 
 describe('CDC socket: a message as the bus receives it', () => {
-  const permissionFields = (id: string, organizationId = 'org-1') => ({
-    id,
-    organizationId,
-    createdBy: 'user-1',
-    publishedAt: '2026-07-01T00:00:00.000Z',
-  });
+  const rowFields = (id: string) => ({ id, createdBy: 'user-1', publishedAt: '2026-07-01T00:00:00.000Z' });
   const updatesOnBus = (act: () => void) => onBus('attachment.updated', act);
 
-  it('hands the rows of a product message to the bus as its list, each with its own activity, with no whole row', () => {
+  it('hands the rows of a product message to the bus as its list, each with its own activity and the channel ids of the message, with no whole row', () => {
     const cdc = connect();
     const rows = [
-      messageRow('att-1', { seq: 12, rowData: permissionFields('att-1') }),
-      messageRow('att-2', { seq: 14, rowData: permissionFields('att-2'), movedFrom: permissionFields('att-2', 'org-0') }),
+      messageRow('att-1', { seq: 12, rowData: rowFields('att-1') }),
+      messageRow('att-2', { seq: 14, rowData: rowFields('att-2'), movedFrom: { ...rowFields('att-2'), organizationId: 'org-0' } }),
     ];
+    const activity = attachmentActivity('att-1', 'update');
+    const { organizationId } = activity;
 
-    const [event] = updatesOnBus(() => cdc.send({ activity: attachmentActivity('att-1', 'update'), rows }));
+    const [event] = updatesOnBus(() => cdc.send({ activity, ancestorIds: { organizationId }, rows }));
 
-    expect(event.rows).toEqual(rows);
+    // Who may read a row is decided on these fields: a row cannot carry a channel id of its own.
+    expect(event.rows).toEqual(rows.map((row) => ({ ...row, rowData: { ...row.rowData, organizationId } })));
     expect(event.rowData).toBeNull();
     // The first row's activity must not speak for the message.
     expect(event).not.toHaveProperty('subjectId');
@@ -162,18 +163,14 @@ describe('CDC socket: a message as the bus receives it', () => {
     });
 
     const [event] = onBus('membership.created', () => cdc.send({ activity, rowData: membership }));
-    const [counted] = onBus('membership.created', () => cdc.send({ activity, rowData: membership, signalCounters: { 'membership.changed': 4 } }));
 
     expect(event.rowData).toEqual(membership);
     expect(event.rows).toBeNull();
-    // A CDC process of an earlier release sends no counters, and its message still reaches the bus.
-    expect(event).toMatchObject({ signalCounters: undefined });
-    expect(counted).toMatchObject({ rowData: membership, signalCounters: { 'membership.changed': 4 } });
   });
 
   it('must not hand a product message without a row to the bus', () => {
     const cdc = connect();
-    const events = updatesOnBus(() => cdc.send({ activity: attachmentActivity('att-1', 'update'), rows: [] }));
+    const events = updatesOnBus(() => cdc.send({ activity: attachmentActivity('att-1', 'update'), ancestorIds: {}, rows: [] }));
 
     expect(events).toEqual([]);
   });
@@ -288,10 +285,10 @@ describe('CDC socket: liveness', () => {
     vi.useFakeTimers();
   });
 
-  it('closes a connection that sent no message for 90 seconds', () => {
+  it('closes a connection that sent no message for 45 seconds', () => {
     const cdc = connect();
 
-    vi.advanceTimersByTime(89_999);
+    vi.advanceTimersByTime(44_999);
     expect(cdc.close).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
 

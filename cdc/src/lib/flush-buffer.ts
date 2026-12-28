@@ -29,9 +29,6 @@ export class FlushBuffer {
   private readonly windowMs: number;
   private readonly batchSize: number;
 
-  /** Invoked after a flush empties the buffer. */
-  onDrained: (() => void) | null = null;
-
   /** Invoked once on first failure with its LSN; buffer remains closed until `reset`. */
   onFailed: ((error: unknown, position: string) => void) | null = null;
 
@@ -109,7 +106,6 @@ export class FlushBuffer {
     await this.acknowledge(lastTransaction[lastTransaction.length - 1].commitEndLsn);
 
     if (this.pendingCount > 0) this.scheduleFlush();
-    else this.onDrained?.();
   }
 
   /** Runs `fn` exclusively between flushes. */

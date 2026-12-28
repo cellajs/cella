@@ -4,7 +4,6 @@ import { performance } from 'node:perf_hooks';
 import { insertSeedRows, type Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import pg from 'pg';
-import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
 import { dbUrl } from '../config';
 import { benchOrgId, benchOrgPath, totalUsers, userId } from '../seeds/ids';
@@ -63,10 +62,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     mode: 'off',
     metrics: vu,
     onChange(change) {
-      if (frontier === null) return;
-      const last = frontier;
-      if (change.rows.some((row) => row.seq !== null && row.seq > last) || (change.overflow?.untilSeq ?? 0) > last)
-        vu.counter('sync.frames_after_revoke');
+      if (frontier !== null && change.untilSeq !== null && change.untilSeq > frontier) vu.counter('sync.frames_after_revoke');
     },
     onSignal(signal, at) {
       if (removedAt !== null && signalAt === null && signal.type === 'membership.changed' && signal.organizationId === benchOrgId) signalAt = at;
@@ -89,9 +85,8 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
   const stop = new AbortController();
   const writer = (async () => {
     const { http } = vu.client();
-    const sourceId = uuidv7();
     for (let i = 0; !stop.signal.aborted; i++) {
-      const edit = product.edit(i % product.total, `bench-revocation-${nanoid(8)}`, { sourceId, intentMs: Date.now() });
+      const edit = product.edit(i % product.total, `bench-revocation-${nanoid(8)}`);
       const res = await http.patch(edit.path, {
         json: edit.json,
         headers: { cookie: benchCookie(writerUser) },

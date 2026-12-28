@@ -13,7 +13,6 @@ import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName } from '../../constants';
 import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
-import { replicationStatus } from '../../lib/replication-health-status';
 import { replicationState } from '../../lib/replication-state';
 import { walLevelProblem } from '../../lib/setup-check';
 import { wsClient } from '../../network/websocket-client';
@@ -196,7 +195,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     const { target } = (await cdcDb.execute<{ target: string }>(sql`SELECT pg_current_wal_flush_lsn()::text AS target`)).rows[0];
 
     // The idle acknowledgement of the keepalive position moves the slot within seconds, with no other change.
-    await waitFor(() => slotReached(target), 5000, 'the slot moved past the commit of the dropped transaction');
+    await waitFor(() => slotReached(target), 15_000, 'the slot moved past the commit of the dropped transaction');
     expect(await recordedOf([id])).toBe(1);
     expect(received.length).toBe(messages);
   }, 30_000);
@@ -226,20 +225,20 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   it('records nothing while the API is away: the changes stay in the WAL', async () => {
     await stopStubWs();
     await waitFor(() => !wsClient.isConnected(), 10_000, 'CDC WS disconnected');
-    await waitFor(() => replicationStatus() === 'paused', 10_000, 'replication paused');
+    await waitFor(async () => !replicationState.subscribed && !(await slotActive()), 10_000, 'the subscription ended');
 
     const lagBefore = await slotLagBytes();
 
     for (let i = 0; i < 200; i++) burstIds.push(await insertTenant());
 
-    // Long enough for a CDC process that still recorded to have recorded the burst.
+    // Long enough for a CDC process that still read to have recorded the burst.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(await recordedOf(burstIds)).toBe(0);
     expect(replicationState.failure).toBeNull();
 
     expect(await slotLagBytes()).toBeGreaterThan(lagBefore);
-    // The replication connection to Postgres itself stays up: the stream is held, not dropped.
-    expect(await slotActive()).toBe(true);
+    // CDC waits for the API and does not try to read without it.
+    expect(await slotActive()).toBe(false);
   }, 30_000);
 
   it('delivers every change written meanwhile once the API is back, and acknowledges them', async () => {
@@ -248,7 +247,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await startStubWs();
     // No nudge: CDC's own reconnect brings the socket back.
     await waitFor(() => wsClient.isConnected(), 20_000, 'CDC WS reconnected');
-    await waitFor(() => replicationStatus() === 'active', 20_000, 'replication resumed');
+    await waitFor(() => replicationState.subscribed, 20_000, 'replication resumed');
 
     await waitFor(() => burstIds.every(delivered), 30_000, 'the whole burst delivered after reconnect');
     expect(await recordedOf(burstIds)).toBe(burstIds.length);

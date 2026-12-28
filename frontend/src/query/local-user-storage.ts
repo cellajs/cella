@@ -26,7 +26,7 @@ function warnMutationsWithoutDefaults(): void {
   console.warn('[QueryPersister] Restored mutations without a mutationFn; import their query.ts from the <name>-module.ts file', keys);
 }
 
-/** Resumes the queued writes whatever the cache has read since: the server arbitrates each by its stx. */
+/** Resumes the queued writes whatever the cache has read since: the server arbitrates each, an update by its edit times. */
 function resumeQueue(): void {
   warnMutationsWithoutDefaults();
   void queryClient.resumePausedMutations();

@@ -2,7 +2,7 @@
 
 import type { ProductEntityType } from 'shared';
 import { isUnpublishedDraft } from 'shared/unpublished-draft';
-import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
+import { getEntityRangeFetch, rangeChunkSize, seqOf } from '~/query/lists/entity-query-registry';
 import { fetchWithinRateLimit } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone } from '~/query/lists/write-rows';
@@ -42,7 +42,6 @@ export async function fetchAllRows(entityType: ProductEntityType, scope: RowScop
     if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${rangeChunkSize} rows`);
     const query = { afterSeq, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
     const { results } = await fetchWithinRateLimit(() => rangeFetch({ ...scope, query }), signal);
-    if (rowOutsideRange(results, query)) throw new Error(`A range fetch of ${entityType} returned rows outside its range`);
 
     // A row changed during the read comes again later: the last read wins, and a deletion or draft drops it
     for (const row of results) {

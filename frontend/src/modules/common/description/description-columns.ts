@@ -36,18 +36,18 @@ export function deriveDescriptionFields(entityType: ProductEntityType, descripti
 /** Undefined for a row without a readable `stx`. */
 const fieldTimestampsOf = (row: object) => stxSchema.safeParse(asRecord(row).stx).data?.fieldTimestamps;
 
-/** Falls back to the description's HLC timestamp, which derived columns follow. */
-const yjsFieldTimestamp = (timestamps: Record<string, string> | undefined, field: string) => timestamps?.[field] ?? timestamps?.description;
+/** Falls back to the description's edit time, which derived columns follow. */
+const yjsFieldTimestamp = (timestamps: Record<string, number> | undefined, field: string) => timestamps?.[field] ?? timestamps?.description;
 
-/** In a row with `stx`, a field without an HLC timestamp is unwritten since the create. */
+/** In a row with `stx`, a field without an edit time is unwritten since the create. */
 function hasStx(row: object): boolean {
   const { stx } = asRecord(row);
   return typeof stx === 'object' && stx !== null;
 }
 
 /**
- * Keeps a Yjs-owned field's cached value while its HLC timestamp is unchanged: a read lagging the relay cannot undo a patch.
- * A server backfill that gives no field an HLC timestamp reaches clients through a `clientCacheVersion` bump.
+ * Keeps a Yjs-owned field's cached value while its edit time is unchanged: a read lagging the relay cannot undo a patch.
+ * A server backfill that gives no field an edit time reaches clients through a `clientCacheVersion` bump.
  */
 export function guardYjsOwnedFields<T extends object>(entityType: string, incoming: T, cached: object | undefined): T {
   if (!cached) return incoming;

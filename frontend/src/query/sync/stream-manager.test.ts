@@ -14,13 +14,13 @@ vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEnti
 // Each case imports a new page: the hoisted mocks hand every page these same functions.
 const sink = vi.hoisted(() => ({
   catchUpMyStream: vi.fn(),
-  handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
+  handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse, _signal?: AbortSignal) => Promise.resolve()),
   handleStreamChange: vi.fn(),
   handleStreamSignal: vi.fn(),
   setSyncHealth: vi.fn(),
 }));
 vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
-vi.mock('~/query/sync/catchup', () => ({ declareLanesFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
+vi.mock('~/query/sync/catchup', () => ({ declareLanesFromMemberships: () => Promise.resolve(), handleStreamCatchup: sink.handleStreamCatchup }));
 vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
 vi.mock('~/query/lists/sync-stale-state', async (importOriginal) => ({
@@ -119,10 +119,10 @@ const changeFrame = (organizationId: string): StreamChange => ({
   organizationId,
   channelId: null,
   path: organizationId,
+  afterSeq: null,
+  untilSeq: null,
   rows: [],
-  overflow: null,
   jitterWindow: null,
-  propagation: null,
 });
 
 const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.flatMap(([message]) => (message.type === type ? [message] : []));
@@ -173,7 +173,7 @@ afterEach(() => {
 });
 
 describe('StreamManager subscribe-then-snapshot', () => {
-  it('applies a change committed while catchup reads once, after the catchup: the stream opens first and catchup starts at its offset', async () => {
+  it('applies a change that arrives while catchup reads at once: the stream opens first and catchup starts at its offset', async () => {
     const h = await createHarness();
     await h.manager.connect();
 
@@ -181,44 +181,16 @@ describe('StreamManager subscribe-then-snapshot', () => {
     expect(h.order).toEqual([]); // catchup waits for the server offset
 
     h.es.emit('offset');
-    // Committed between the catchup read and its response: must buffer, not process.
+    await tick();
+    // Committed between the catchup read and its response.
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
-    expect(h.order).toEqual(['catchup-start']);
+    expect(h.order).toEqual(['catchup-start', 'process:a1']);
 
     h.resolveCatchup();
     await tick();
 
-    expect(h.order).toEqual(['catchup-start', 'catchup-done', 'process:a1']);
+    expect(h.order).toEqual(['catchup-start', 'process:a1', 'catchup-done']);
     expect(h.manager.store.getState().status).toBe('live');
-  });
-
-  it('covers a burst that overflows the buffer with one more catchup read, and ends the cycle when that read overflows as well', async () => {
-    /** Connects through a catchup whose first `bursts` reads each see more changes arrive than the buffer holds. */
-    const connectThroughBursts = async (bursts: number) => {
-      let reads = 0;
-      const h = await createHarness(() => {
-        reads++;
-        if (reads <= bursts) for (let i = 0; i < 501; i++) h.es.emit('change', JSON.stringify(changeFrame(`r${reads}-${i}`)));
-        return catchupAtOnce();
-      });
-      await h.manager.connect();
-      h.es.emit('offset');
-      await tick();
-      return { h, reads };
-    };
-
-    // The dropped batch is covered by the second catchup read.
-    const once = await connectThroughBursts(1);
-    expect(once.reads).toBe(2);
-    expect(sink.handleStreamChange).not.toHaveBeenCalled();
-    expect(once.h.manager.store.getState().status).toBe('live');
-    once.h.manager.disconnect();
-
-    // A burst that outlasts the second read ends the cycle, and no third read follows.
-    const twice = await connectThroughBursts(2);
-    expect(twice.reads).toBe(2);
-    expect(twice.h.manager.store.getState().status).toBe('error');
-    expect(twice.h.es.readyState).toBe(FakeEventSource.CLOSED);
   });
 });
 
@@ -242,6 +214,7 @@ describe('StreamManager leader promotion', () => {
 
     // The promoted tab goes through catchup to a live state backed by its own SSE.
     h.es.emit('offset');
+    await tick();
     h.resolveCatchup();
     await tick();
 
@@ -253,32 +226,20 @@ describe('StreamManager leader promotion', () => {
 const firstReconnectMs = 7_000;
 
 describe('StreamManager server-sent errors', () => {
-  const closedByServer = async (code: string) => {
+  it.each(['unauthorized', 'reconnect'])('closes the stream on %s and opens a new one after the backoff', async (code) => {
     vi.useFakeTimers();
     const h = await createHarness();
     await h.manager.connect();
     const closed = h.es;
+
     closed.emitServerError(code);
     expect(closed.readyState).toBe(FakeEventSource.CLOSED);
-    return h;
-  };
-
-  it.each(['session_replaced', 'access_changed'])('reconnects after %s: the browser still holds a session', async (code) => {
-    const h = await closedByServer(code);
+    expect(h.manager.store.getState().status).toBe('error');
 
     await vi.advanceTimersByTimeAsync(firstReconnectMs);
 
     expect(FakeEventSource.instances).toHaveLength(2);
     expect(h.es.readyState).toBe(FakeEventSource.OPEN);
-  });
-
-  it('stays closed after unauthorized: the session is gone, and the next request signs the user out', async () => {
-    const h = await closedByServer('unauthorized');
-
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-
-    expect(FakeEventSource.instances).toHaveLength(1);
-    expect(h.manager.store.getState().status).toBe('error');
   });
 });
 
@@ -335,7 +296,7 @@ describe('a catchup response, from the leader to its follower tabs', () => {
     await tick();
 
     expect(posted('catchup')).toEqual([{ type: 'catchup', response: catchupResponse }]);
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse, expect.any(AbortSignal));
     const postedAt = tabs.postToFollowers.mock.calls.findIndex(([message]) => message.type === 'catchup');
     expect(tabs.postToFollowers.mock.invocationCallOrder[postedAt]).toBeLessThan(sink.handleStreamCatchup.mock.invocationCallOrder[0]);
     expect(h.manager.store.getState().status).toBe('live');
@@ -349,7 +310,7 @@ describe('a catchup response, from the leader to its follower tabs', () => {
     await tick();
 
     expect(sink.catchUpMyStream).toHaveBeenCalledOnce();
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse, expect.any(AbortSignal));
 
     tabs.receive({ type: 'catchup', response: catchupResponse });
     await tick();
@@ -384,23 +345,22 @@ describe('StreamManager changes and signals in follower tabs', () => {
   const change = changeFrame('org-1');
   const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
 
-  it('passes a change on when the leader applies it: one that arrived during catchup follows the catchup response', async () => {
+  it('passes a change on when the leader applies it, also during catchup', async () => {
     const h = await createHarness();
     await h.manager.connect();
     h.es.emit('offset');
 
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
-    expect(posted('stream-change')).toEqual([]);
-
-    h.resolveCatchup();
-    await tick();
     expect(posted('stream-change')).toEqual([{ type: 'stream-change', change: changeFrame('a1') }]);
 
+    await tick();
+    h.resolveCatchup();
+    await tick();
     h.es.emit('change', JSON.stringify(changeFrame('b1')));
-    expect(posted('stream-change').at(-1)).toEqual({ type: 'stream-change', change: changeFrame('b1') });
+
     const frames = tabs.postToFollowers.mock.calls.flatMap(([message]) => (message.type === 'sync-health' ? [] : [message.type]));
-    expect(frames).toEqual(['catchup', 'stream-change', 'stream-change']);
-    expect(h.order).toEqual(['catchup-start', 'catchup-done', 'process:a1', 'process:b1']);
+    expect(frames).toEqual(['stream-change', 'catchup', 'stream-change']);
+    expect(h.order).toEqual(['process:a1', 'catchup-start', 'catchup-done', 'process:b1']);
   });
 
   it('applies what the leader posted while it follows, and nothing once the tab left the app', async () => {
@@ -451,7 +411,7 @@ describe('the health of live delivery', () => {
   it('tells the follower tabs that the stream failed', async () => {
     const stream = await connectLive();
 
-    stream.emitServerError('internal');
+    stream.emitServerError('reconnect');
 
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: false, cdcAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: false, cdcAway: false } });
@@ -496,7 +456,11 @@ describe('a follower whose cursor passed a move it never heard of', () => {
     vi.doUnmock('~/query/sync/stream-changes');
     vi.doUnmock('~/query/sync/catchup');
     vi.doMock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
-    vi.doMock('~/modules/me/memberships-cache', () => ({ getCachedMemberships: () => null, refetchMemberships: () => Promise.resolve([]) }));
+    const memberships = [{ organizationId: 'org-1', channelId: 'org-1', role: 'member' }];
+    vi.doMock('~/modules/me/memberships-cache', () => ({
+      getCachedMemberships: () => memberships,
+      refetchMemberships: () => Promise.resolve(memberships),
+    }));
     vi.doMock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
     vi.doMock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
     tabs.setLeader(false);
@@ -528,8 +492,10 @@ describe('a follower whose cursor passed a move it never heard of', () => {
 
     await h.manager.connect();
     expect(h.manager.store.getState().status).toBe('live');
-    const row = { subjectId: 'edited', seq: 9, stx: null, actorId: null };
-    tabs.receive({ type: 'stream-change', change: { ...changeFrame('org-1'), rows: [row] } });
+    tabs.receive({
+      type: 'stream-change',
+      change: { ...changeFrame('org-1'), afterSeq: 8, untilSeq: 9, rows: [{ subjectId: 'edited', seq: 9 }] },
+    });
     await vi.waitFor(() => expect(cursorOf(lane)).toBe(9));
     expect(listFetch).not.toHaveBeenCalled();
 

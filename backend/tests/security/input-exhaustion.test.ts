@@ -1,12 +1,11 @@
 // review:unreviewed
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { batchCreateAttachments, receiveMcpMessage, updateAttachment } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { generateServerHLC, hlcMaxLength } from '#/core/stx/hlc';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
@@ -25,8 +24,8 @@ import {
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/** A megabyte HLC timestamp that `BigInt` parses: a server clock that took it would print timestamps as long. */
-const megabyteTimestamp = `${'9'.repeat(999_980)}:0000:abcde`;
+/** A megabyte of digits: a time stored as text of this length would cost every later read of the row. */
+const megabyteOfDigits = '9'.repeat(999_980);
 
 const MiB = 1024 * 1024;
 
@@ -78,23 +77,27 @@ describe('Input exhaustion', async () => {
     await clearSecurityTestData();
   });
 
-  it('must not let a megabyte HLC timestamp into the server clock via a create', async () => {
-    const stx = (timestamp: string) => ({ stx: { mutationId: generateId(), sourceId: 'exhaustion', fieldTimestamps: { name: timestamp } } });
-
-    await expectRejection(await createAttachment(stx(megabyteTimestamp)), 400, 'form.too_big');
-    expect(generateServerHLC('server').length).toBeLessThanOrEqual(hlcMaxLength);
-
-    const rightful = await createAttachment(stx(generateServerHLC('client')));
-    expect(rightful.response.status).toBe(201);
-  });
-
-  it('must not take the server clock from a megabyte HLC timestamp a row already holds', async () => {
+  it('must not take a megabyte of digits as the time of an edit', async () => {
     const { id, response } = await createAttachment({});
     expect(response.status).toBe(201);
-    const [row] = await maintenanceDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
+    const renameAt = (time: string) =>
+      app.request(`/organizations/${org.id}/attachments/${id}`, {
+        method: 'PATCH',
+        headers: headers(),
+        body: `{"ops":{"name":"Renamed"},"stx":{"fieldTimestamps":{"name":${time}}}}`,
+      });
+
+    for (const time of [`"${megabyteOfDigits}"`, megabyteOfDigits]) expect((await renameAt(time)).status).toBe(400);
+    // Positive control: the same request with a time in milliseconds.
+    expect((await renameAt(String(Date.now()))).status).toBe(200);
+  });
+
+  it('must not keep a megabyte of digits a row already holds as the time of a field', async () => {
+    const { id, response } = await createAttachment({});
+    expect(response.status).toBe(201);
     await maintenanceDb
       .update(attachmentsTable)
-      .set({ stx: { ...row.stx, fieldTimestamps: { name: megabyteTimestamp } } })
+      .set({ stx: sql`jsonb_build_object('fieldTimestamps', jsonb_build_object('name', ${megabyteOfDigits}::text))` })
       .where(eq(attachmentsTable.id, id));
 
     const renamed = await call(updateAttachment, {
@@ -103,9 +106,8 @@ describe('Input exhaustion', async () => {
       headers: headers(),
     });
     expect(renamed.response.status).toBe(200);
-    expect(generateServerHLC('server').length).toBeLessThanOrEqual(hlcMaxLength);
     const [after] = await maintenanceDb.select({ stx: attachmentsTable.stx }).from(attachmentsTable).where(eq(attachmentsTable.id, id));
-    expect(after.stx.fieldTimestamps.name.length).toBeLessThanOrEqual(hlcMaxLength);
+    expect(after.stx.fieldTimestamps.name).toEqual(expect.any(Number));
   });
 
   it.each([

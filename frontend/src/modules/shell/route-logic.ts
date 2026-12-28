@@ -10,7 +10,7 @@ import { keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedd
 import { memoryBoot } from '~/lib/memory-boot';
 import { requireSession } from '~/modules/auth/route-logic';
 import { getEmbeddedChannelRoute } from '~/modules/entities/channel-route';
-import { loadMe, myMembershipsQueryOptions } from '~/modules/me/query';
+import { loadMe } from '~/modules/me/query';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { userStore } from '~/modules/user/user-store';
@@ -37,12 +37,10 @@ export async function appLayoutBeforeLoad({ location, cause }: { location: Parse
 async function startSignedInApp(): Promise<void> {
   // Catchup needs the restored cache: it treats a list not restored yet as uncached and skips its gap for good.
   await localUserStorageReady();
-  // Catchup builds its lanes from the cached memberships; the loader reports a failure.
-  await queryClient.query({ ...myMembershipsQueryOptions(), staleTime: 'static' }).catch(() => {});
   if (memoryBoot) return;
   // Start stream early so catchup runs in parallel with route loaders
   void streamManager.connect();
-  // Only a 401 disconnects: `disconnect()` also drops the stream's reconnect handlers for good.
+  // Only a 401 disconnects: a disconnected stream does not reconnect by itself.
   loadMe().catch((error) => {
     if (error instanceof ApiError && error.status === 401) streamManager.disconnect();
   });

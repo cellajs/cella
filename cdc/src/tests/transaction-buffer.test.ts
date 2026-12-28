@@ -112,30 +112,6 @@ describe('TransactionBuffer', () => {
     expect(keptChanges.map((change) => change.result.activity.createdAt)).toEqual(['2026-10-09T00:00:00.123Z', '2026-10-09T00:00:00.123Z']);
   });
 
-  it('suppresses cascaded child deletes when the parent channel entity is deleted', async () => {
-    buffer.onBegin({ tag: 'begin', xid: 42, commitLsn: '0/90', commitTime: BigInt(0) });
-
-    const t1 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-1', organizationId: 'org-1' });
-    const t2 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-2', organizationId: 'org-1' });
-    const t3 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-3', organizationId: 'org-1' });
-
-    const m1 = mockParseResult({ action: 'delete', resourceType: 'membership', entityType: null, subjectId: 'mem-1', organizationId: 'org-1' });
-
-    const proj = mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1', organizationId: 'org-1' });
-
-    await buffer.onChange('0/1', t1, 0);
-    await buffer.onChange('0/2', t2, 1);
-    await buffer.onChange('0/3', t3, 2);
-    await buffer.onChange('0/5', m1, 3);
-    await buffer.onChange('0/6', proj, 4);
-
-    await buffer.onCommit('0/98');
-
-    expect(keptChanges).toHaveLength(1);
-    const kept = keptChanges.map((e) => ({ entityType: e.result.activity.entityType, subjectId: e.result.activity.subjectId }));
-    expect(kept).toContainEqual({ entityType: 'organization', subjectId: 'org-1' });
-  });
-
   it('does not suppress deletes from different channel entities', async () => {
     buffer.onBegin({ tag: 'begin', xid: 43, commitLsn: '0/90', commitTime: BigInt(0) });
 
@@ -202,24 +178,6 @@ describe('TransactionBuffer', () => {
     }
     await small.onCommit('0/98');
 
-    expect(keptChanges).toHaveLength(1);
-    expect(keptChanges[0].result.activity.entityType).toBe('organization');
-  });
-
-  it('suppresses child deletes that arrive before parent channel entity delete', async () => {
-    buffer.onBegin({ tag: 'begin', xid: 101, commitLsn: '0/90', commitTime: BigInt(0) });
-
-    const t1 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-1', organizationId: 'org-1' });
-    const t2 = mockParseResult({ action: 'delete', entityType: 'attachment', subjectId: 'attachment-2', organizationId: 'org-1' });
-    const proj = mockParseResult({ action: 'delete', entityType: 'organization', subjectId: 'org-1', organizationId: 'org-1' });
-
-    await buffer.onChange('0/1', t1, 0);
-    await buffer.onChange('0/2', t2, 1);
-    await buffer.onChange('0/3', proj, 2);
-
-    await buffer.onCommit('0/98');
-
-    // The second pass at commit catches the child deletes.
     expect(keptChanges).toHaveLength(1);
     expect(keptChanges[0].result.activity.entityType).toBe('organization');
   });

@@ -6,7 +6,7 @@ import { createActivity } from '../lib/create-activity';
 import { log } from '../lib/pino';
 import type { CdcActivity } from '../pipeline/parse-message';
 import { getCountDeltas } from '../utils/count-deltas';
-import { planFlushDeltas, resolveChannelKey, signalCountersOf } from '../utils/plan-flush-deltas';
+import { planFlushDeltas } from '../utils/plan-flush-deltas';
 import { mockCdcActivity, tableChange, tableMetaOf } from './factories';
 
 // `course` stays non-nullable so the warning suite below can prove a null non-nullable ancestor warns.
@@ -32,30 +32,6 @@ beforeEach(() => {
 });
 
 // A synthetic hierarchy, organization > course > courseSection > project, where an `item` attaches at any depth.
-
-describe('home channel: deepest non-null ancestor (resolveChannelKey)', () => {
-  const activity = (organizationId: string | null = 'o1') => mockCdcActivity({ organizationId });
-
-  it('full-depth row scopes to its project', () => {
-    expect(resolveChannelKey('item', fullDepthRow, activity(), h)).toBe('p1');
-  });
-
-  it('section-level row falls through the null project to its section', () => {
-    expect(resolveChannelKey('item', sectionRow, activity(), h)).toBe('s1');
-  });
-
-  it('course-stream row scopes to its course', () => {
-    expect(resolveChannelKey('item', courseStreamRow, activity(), h)).toBe('c1');
-  });
-
-  it('falls back to the activity org when the row has no ancestor ids', () => {
-    expect(resolveChannelKey('item', { id: 'i1' }, activity(), h)).toBe('o1');
-  });
-
-  it('throws when there is no context at all (hierarchy requires an organization)', () => {
-    expect(() => resolveChannelKey('item', { id: 'i1' }, activity(null), h)).toThrow(/organization ancestor/);
-  });
-});
 
 describe('sequence groups per organization (planFlushDeltas)', () => {
   it('variable-depth rows in one org share ONE sequence group (all depths, one order)', () => {
@@ -249,7 +225,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     expect(change('delete')).toEqual([]);
   });
 
-  it('gives each of the channel rows one flush updates a counter of its own, as an archive with the channels inside does', () => {
+  it('moves once for each of the channel rows one flush updates, as an archive with the channels inside does', () => {
     const channelUpdate = (type: string, rowData: Record<string, unknown> & { id: string }) =>
       tableChange({
         tableMeta: tableMetaOf('entity', type),
@@ -263,14 +239,6 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     const events = [course, section, project];
 
     expect(planFlushDeltas(events, h).countDeltasByChannelId.get('o1')?.['s:channel.updated']).toBe(3);
-
-    // Each change carries its own counter, with which the API identifies its row to that row's readers.
-    const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
-    expect(events.map((event) => signalCounters.get(event))).toEqual([
-      { 'channel.updated': 10 },
-      { 'channel.updated': 11 },
-      { 'channel.updated': 12 },
-    ]);
   });
 
   it('moves once for a cascade, at its root: a channel deleted with an ancestor in the same flush is covered by it', () => {
@@ -283,10 +251,6 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     const events = [section, project, course, elsewhere];
 
     expect(planFlushDeltas(events, h).countDeltasByChannelId.get('o1')?.['s:channel.deleted']).toBe(2);
-
-    // A covered delete carries an empty record: the API sends no live signal for it.
-    const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.deleted': 9 }]]), h);
-    expect(events.map((event) => signalCounters.get(event))).toEqual([{}, {}, { 'channel.deleted': 8 }, { 'channel.deleted': 9 }]);
   });
 });
 

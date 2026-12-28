@@ -56,7 +56,6 @@ const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityE
     rowData: organizationMembership(org, memberRole, userId),
     rows: null,
     trace: null,
-    stx: null,
   }) as unknown as ActivityEvent;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -126,7 +125,7 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
     tableName: 'attachments',
     organizationId: org,
     rowData: null,
-    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, stx: null, ...row })),
+    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, ...row })),
     trace: null,
   });
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]) => productEvent('update', rows);
@@ -162,14 +161,14 @@ describe('entities listeners: a product change on open streams', () => {
     await settle();
 
     expect(reader.sent.map((message) => JSON.parse(message.data))).toEqual([
-      expect.objectContaining({ action: 'update', rows: [expect.objectContaining({ subjectId: 'att-kept', seq: 4 })] }),
-      expect.objectContaining({ action: 'moveOut', rows: [expect.objectContaining({ subjectId: 'att-lost', seq: 6 })] }),
+      expect.objectContaining({ action: 'update', rows: [{ subjectId: 'att-kept', seq: 4 }] }),
+      expect.objectContaining({ action: 'moveOut', rows: [{ subjectId: 'att-lost', seq: null }] }),
     ]);
   });
 });
 
 describe('entities listeners: a change that could not be sent', () => {
-  it("ends the organization's streams with resync: each client catches up on what it missed", async () => {
+  it("ends the organization's streams with reconnect: each client catches up on what it missed", async () => {
     vi.spyOn(log, 'error').mockImplementation(() => {});
     const broken = adminReader('broken-user');
     const reader = adminReader('reader-user');
@@ -179,12 +178,12 @@ describe('entities listeners: a change that could not be sent', () => {
     await settle();
 
     expect([broken.isEnded(), reader.isEnded()]).toEqual([true, true]);
-    expect(reader.sent.at(-1)).toMatchObject({ event: 'error', data: expect.stringContaining('resync') });
+    expect(reader.sent.at(-1)).toMatchObject({ event: 'error', data: expect.stringContaining('reconnect') });
   });
 });
 
 describe('entities listeners: CDC rebuilt its sync counters', () => {
-  it('ends every stream with resync when the generation moves, and leaves them alone while it stays', async () => {
+  it('ends every stream with reconnect when the generation moves, and leaves them alone while it stays', async () => {
     cdcReports(4);
     const first = fakeSubscriber('first-user');
     const second = fakeSubscriber('second-user');
@@ -198,7 +197,7 @@ describe('entities listeners: CDC rebuilt its sync counters', () => {
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
-      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'resync']]);
+      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'reconnect']]);
       expect(isEnded()).toBe(true);
     }
     expect(streamSubscriberManager.all()).toEqual([]);
@@ -303,10 +302,10 @@ describe('entities listeners: an audience under sustained change', () => {
 
     const frames = reader.sent
       .filter(({ event }) => event === 'change')
-      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; overflow: unknown });
-    expect(frames.slice(changeBurst).map(({ rows, overflow }) => [rows.length, overflow])).toEqual([
-      [62, null],
-      [1, null],
+      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; afterSeq: number; untilSeq: number });
+    expect(frames.slice(changeBurst).map(({ rows, afterSeq, untilSeq }) => [rows.length, afterSeq, untilSeq])).toEqual([
+      [62, 0, 62],
+      [1, 62, 63],
     ]);
     expect(frames[changeBurst].rows[0]).toMatchObject({ subjectId: 'att-1', seq: 1 });
     expect(frames[changeBurst + 1].rows[0]).toMatchObject({ subjectId: 'att-63', seq: 63 });

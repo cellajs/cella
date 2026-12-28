@@ -1,8 +1,7 @@
 // review:unreviewed
 
-import { type ActivityAction, actionToVerb, activityActions, hierarchy } from 'shared';
+import { type ActivityAction, actionToVerb, activityActions, appConfig } from 'shared';
 import { readRateLimit, userReadFraction } from 'shared/sync/sync-pace';
-import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange, sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
@@ -34,9 +33,11 @@ const heldByAudience = new Map<string, HeldChanges>();
 let heldRows = 0;
 let closing = false;
 
-/** Key of rows the same clients may read, grouped like CDC's messages: organization, type and home channel. */
-const audienceOf = (event: StreamProductEvent, row: object = event) =>
-  `${event.organizationId}|${event.entityType}|${hierarchy.resolveHomeId(event.entityType, asRecord(row))}`;
+const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
+
+/** Key of rows with equal channel ids, as CDC groups its messages: one access decision must hold for all rows of an event. */
+const audienceOf = (event: StreamProductEvent, row = event.rows[0].rowData) =>
+  JSON.stringify([event.entityType, ...channelColumns.map((column) => row[column])]);
 
 /** Held changes that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
 function heldBefore(event: StreamProductEvent): HeldChanges[] {
@@ -58,8 +59,8 @@ async function sendFrames(event: StreamProductEvent): Promise<void> {
 }
 
 /**
- * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame lists its rows,
- * and a writer knows its change. Sends start in turn and each writes before it awaits, which keeps stream order.
+ * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame lists its rows.
+ * Sends start in turn and each writes before it awaits, which keeps stream order.
  */
 function sendHeld(changes: HeldChanges): Promise<void>[] {
   const held = [...changes.rows.values()];
@@ -109,7 +110,6 @@ function endInterval(key: string, changes: HeldChanges): void {
  * Readers are decided when a frame is sent: a member removed while the change is held gets nothing.
  */
 export async function sendOrHoldChange(event: StreamProductEvent): Promise<void> {
-  if (event.rows.length === 0) return;
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
     await Promise.all([...heldBefore(event).flatMap(sendHeld), sendFrames(event)]);
     return;

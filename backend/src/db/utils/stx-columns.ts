@@ -3,5 +3,10 @@
 import { jsonb } from 'drizzle-orm/pg-core';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-/** Tracks mutations for CDC conflict detection. notNull: every offline or realtime mutation must carry stx metadata. */
-export const stxColumns = { stx: jsonb().$type<StxBase>().notNull() };
+/** When each scalar field was last edited, which orders later edits of it; a created row holds no field times. */
+export const stxColumns = {
+  stx: jsonb()
+    .$type<StxBase>()
+    .notNull()
+    .$defaultFn(() => ({ fieldTimestamps: {} })),
+};

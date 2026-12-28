@@ -50,8 +50,6 @@ export {
 export { sharedErrorResponses } from '#/schemas/error-response-schemas';
 export { minimalBaseSchema } from '#/schemas/minimal-base';
 export {
-  type CatchupLane,
-  type CatchupOrganization,
   type StreamCatchupResponse,
   type StreamChange,
   type StreamErrorPayload,
@@ -66,7 +64,6 @@ export {
 export type { BatchResponseEmpty } from '#/schemas/success-response-schemas';
 export { batchResponseSchema, listPageSchema, productListResponseSchema } from '#/schemas/success-response-schemas';
 export {
-  idsWithStxBodySchema,
   type StxBase,
   /** @public */
   stxBaseSchema,
