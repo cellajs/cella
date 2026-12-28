@@ -2,6 +2,7 @@
 
 import { type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLatestRef } from '~/hooks/use-latest-ref';
+import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 
 /** Upper bound on holding the outgoing editor while the static renders. */
@@ -264,11 +265,9 @@ export function useInPlaceDescription({
   // A hidden tab keeps no editor warm for the app; a queued toggle still waits for its editor.
   useEffect(() => {
     if (!hasReasons) return;
-    const handleVisibilityChange = () => {
-      if (document.hidden) coolReasons((reason) => reason !== toggleReason);
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    return onPageVisibilityChange(() => {
+      if (!isPageVisible()) coolReasons((reason) => reason !== toggleReason);
+    });
   }, [hasReasons, coolReasons]);
 
   // Subscribes only once committed: a discarded render leaves no subscription behind.

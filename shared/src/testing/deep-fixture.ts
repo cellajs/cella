@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import type { EntityType, ProductEntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
@@ -44,7 +44,6 @@ export const makeDeepHierarchy = (
   projectDrafts = false,
 ) =>
   createEntityHierarchy(deepRoles)
-    .user()
     .organization({ roles: [...deepChannelRoles.organization, 'participant'], elevated: elevated.organization })
     .channel('course', { parent: 'organization', roles: deepChannelRoles.course, elevated: elevated.course })
     .channel('courseSection', { parent: 'course', roles: deepChannelRoles.courseSection, elevated: elevated.courseSection })
@@ -83,7 +82,7 @@ export const configureDeepPermissions = (
   callback: (config: DeepPolicyConfiguration) => void,
   hierarchy: EntityHierarchy = deepHierarchy,
 ): PermissionRules => ({
-  ...configurePermissions(deepEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  ...configurePermissions(deepEntityTypes as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
 });
 
@@ -99,7 +98,7 @@ export const deepRow = (input: {
   createdBy?: string | null;
   channelIds: Partial<Record<DeepChannelType, string | null>>;
   fields?: Record<string, unknown>;
-}): RowToCheck => ({ ...input }) as unknown as RowToCheck;
+}): RowToCheck => ({ ...input }) as RowToCheck;
 
 /** Rules with one read cell of `entityType` per channel level and role, written as data: `readValue` decides each cell. */
 export const deepReadRules = (

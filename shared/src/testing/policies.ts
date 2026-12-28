@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import type { EntityActionType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';

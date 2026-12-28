@@ -11,7 +11,7 @@ vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }
 vi.mock('shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared')>()),
   checkAccess: vi.fn(),
-  rowToCheck: vi.fn(() => ({})),
+  rowToCheck: vi.fn((entityType: string) => ({ entityType })),
 }));
 
 const org = 'org-a';

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { type EntityType, isProduct, type ProductEntityType } from 'shared';
-import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing';
+import { type EntityType, hierarchy, type ProductEntityType } from 'shared';
+import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { chunks } from 'shared/utils/chunks';
 import { type ActivityModel, activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
@@ -51,7 +51,7 @@ const activityAttributes = (input: ActivityInput): CleanSpanAttributes => ({
 });
 
 function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
-  return tableMeta.kind === 'entity' && isProduct(tableMeta.type) ? tableMeta.type : null;
+  return tableMeta.kind === 'entity' && hierarchy.isProduct(tableMeta.type) ? tableMeta.type : null;
 }
 
 /**
@@ -121,18 +121,15 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
   }
 
   const first = prepared[0]?.activity ?? acts[0];
-  const { fresh, freshActs } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () => persistFlush(prepared, acts));
+  const { fresh, freshActs } = await withSpan('cdc.activity.create', activityAttributes(first), () => persistFlush(prepared, acts));
   // Started before the hand-over: after a failed one these changes are no longer new, and no replay sends their events.
   void sendNamedEvents(fresh, freshActs);
 
   // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {
     if (productTypeOf(change)) continue;
-    const { rowData, movedFrom } = change.result;
-    await withSpan(
-      cdcSpanNames.sendMessage,
-      cdcAttributes({ lsn: change.lsn, tag: activity.action, table: activity.tableName }),
-      async (traceContext) => sendMessageToApi(activity, rowData, traceContext, movedFrom),
+    await withSpan('cdc.message.send', cdcAttributes({ lsn: change.lsn, tag: activity.action, table: activity.tableName }), async (traceContext) =>
+      sendMessageToApi(activity, change.result.rowData, traceContext),
     );
   }
 
@@ -146,7 +143,7 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
     const { productType, activity } = group[0];
     const { action } = activity;
 
-    await withSpan(cdcSpanNames.sendMessage, cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
+    await withSpan('cdc.message.send', cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
       // Read `seq` after persistence (assigned now or read back on redelivery).
       const rows = group.map((item) => ({
         activity: item.activity,

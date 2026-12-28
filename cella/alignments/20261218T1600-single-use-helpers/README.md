@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: createSpanStoreProcessor, registerModule, onModuleRegister, validateAncestorIds, getEntityPolicies, pathSegments, pathStartsWith, createActionRecord, slotArrangement, isDocumentNode, getDecisionsPerRow, filterWithRefusal, takeWithRestriction, startSyncSpan, channelPathColumn, setAdmittedServiceActor, checkIpRateLimitStatus, sanitizeEmailSubject, createUpdateItemSchema, batchUpdateBodySchema, generateServerHLC, withinTimeout, removeRow, invalidateDetail, dropRow, rewriteUrlToSlug, copyBlocksToClipboard, getFileIcon, hasDefaultFilters, shouldFireEvent, dateMiniKind, placeholderBlob, useTotalUnseenCount, invalidateUndelivered
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Helpers with one caller are written at that caller
 

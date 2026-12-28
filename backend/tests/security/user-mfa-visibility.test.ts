@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
+import type { IncludeOption } from '#/schemas';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import {
   createOrganizationAdminUser,
@@ -42,17 +43,17 @@ describe('The MFA setting of other users', async () => {
   const headers = (as: Session) => ({ ...defaultHeaders, Cookie: as.sessionCookie });
 
   // `include: null` sends no include at all; a default parameter would turn `undefined` back into 'mfa'.
-  const readUser = async (as: Session, id = target.id, include: string | null = 'mfa') => {
-    const query = include ? { include } : {};
+  const readUser = async (as: Session, id = target.id, include: IncludeOption | null = 'mfa') => {
+    const query = include ? { include: [include] } : {};
     const read = await call(getUser, { path: { userId: id }, query, headers: headers(as) });
     expect(read.response.status).toBe(200);
     return dataOf(read);
   };
 
-  const readMembers = async (as: Session, include: string | null = 'mfa') => {
+  const readMembers = async (as: Session, include: IncludeOption | null = 'mfa') => {
     const listed = await call(listMembers, {
       path: { organizationId: organization.id },
-      query: { channelId: organization.id, channelType: 'organization', ...(include && { include }) },
+      query: { channelId: organization.id, channelType: 'organization', ...(include && { include: [include] }) },
       headers: headers(as),
     });
     expect(listed.response.status).toBe(200);

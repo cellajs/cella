@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { type RouteConfig, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
-import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
@@ -110,9 +110,7 @@ export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType
 };
 
 const entityTypeOfIdParam = new Map<string, SingleEntityType>(
-  Object.entries(appConfig.entityIdColumnKeys).flatMap(([type, key]) =>
-    hierarchy.isChannel(type) || hierarchy.isProduct(type) ? [[key, type] as const] : [],
-  ),
+  [...hierarchy.channelTypes, ...hierarchy.productTypes].map((type) => [entityIdColumnKey(type), type]),
 );
 
 /** The channel or product a route acts on by id; a `get` custom method returns no entity and is skipped. */

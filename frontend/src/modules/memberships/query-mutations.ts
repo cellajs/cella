@@ -4,6 +4,7 @@ import { onlineManager, type QueryKey, useMutation } from '@tanstack/react-query
 import { t } from 'i18next';
 import type { InviteMembersResponse, MembershipBase, UpdateMembershipResponse } from 'sdk';
 import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership } from 'sdk';
+import { isRecord } from 'shared/utils/as-record';
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
@@ -177,7 +178,7 @@ export const useMemberUpdateMutation = () =>
       if (body.role) {
         void queryClient.invalidateQueries({
           queryKey: similarKey,
-          predicate: ({ queryKey }) => queryKey.some((part) => typeof part === 'object' && part && 'role' in part && part.role),
+          predicate: ({ queryKey }) => queryKey.some((part) => isRecord(part) && part.role),
           refetchType: 'all',
         });
       }

@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: featureLibraries, onDemandModules, bootYjsModules, bootDocsModules, editorSharedModules
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The start-up chunks come from Rolldown's `$initial` tag, and an app's own chunk group goes
 

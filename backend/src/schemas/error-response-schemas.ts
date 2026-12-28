@@ -2,6 +2,7 @@
 
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '@hono/zod-openapi';
+import { requestIdHeader } from 'shared/api-constants';
 import { schemaTags } from '#/core/schema-tags';
 import { mockApiError } from '#/schemas/api-error-mocks';
 import { apiErrorSchema } from '#/schemas/api-error-schemas';
@@ -14,8 +15,8 @@ interface HeaderDoc {
   schema: { type: 'string' } | { type: 'integer'; minimum: number };
 }
 
-const requestIdHeader = {
-  'X-Request-Id': {
+const requestIdHeaderDoc = {
+  [requestIdHeader]: {
     description: 'Request ID matching the `instance` field in the error body. Include this value when reporting an error.',
     schema: { type: 'string' },
   },
@@ -155,7 +156,7 @@ export const registerAllErrorResponses = (registry: OpenAPIRegistry) => {
     registry.register(option.name, option.code === 503 ? errorBodySchema(option) : sharedErrorResponses[option.code].content[problemJsonType].schema);
     registry.registerComponent('responses', option.name, {
       description: option.description,
-      headers: { ...requestIdHeader, ...('headers' in option ? option.headers : {}) },
+      headers: { ...requestIdHeaderDoc, ...('headers' in option ? option.headers : {}) },
       content: { [problemJsonType]: { schema: { $ref: `#/components/schemas/${option.name}` } } },
     });
   }

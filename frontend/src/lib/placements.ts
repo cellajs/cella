@@ -1,20 +1,19 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 49e169c3)
 
 import type { ReactNode } from 'react';
-import type { UserBase } from 'sdk';
+import type { User, UserBase } from 'sdk';
 import { appConfig, type ChannelEntityType, type EntityActionType, hierarchy, type ProductEntityType } from 'shared';
 import type { ChannelSlot, Slot } from 'shared/placements';
 import { type ChannelRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import type { MeUser } from '~/modules/me/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 
 /** `archive` updates a channel even when archived, and `people` reads the channel's people. */
 export type PlacementAction = EntityActionType | 'archive' | 'people' | `create:${ProductEntityType}`;
 
-/** Fields of a placed tab or tool; route tabs reuse them in `staticData.navTab`. */
+/** Fields of a placed tool, or of a tab in its route's `staticData.navTab`. */
 export interface PlacementDescriptor {
   /** Stable: stored configs, anchors, tab ids and React keys use it. */
   id: string;
@@ -45,7 +44,7 @@ export interface ChannelEntityByType {
 export type ChannelEntityContext<C extends ChannelEntityType> = EnrichedChannel &
   (C extends keyof ChannelEntityByType ? ChannelEntityByType[C] : unknown);
 
-type ChannelSlotContexts = { [C in ChannelEntityType as `${C}.settings` | `${C}.tabs` | `${C}.more`]: ChannelEntityContext<C> };
+type ChannelSlotContexts = { [C in ChannelEntityType as `${C}.settings` | `${C}.more`]: ChannelEntityContext<C> };
 
 /** Render context of the profile page; `organizationId` is set when an organization route opened the page. */
 interface UserProfileContext {
@@ -53,18 +52,19 @@ interface UserProfileContext {
   organizationId?: string;
 }
 
+/** The slots that hold tools: a `.tabs` slot only arranges the tabs its layout's child routes declare. */
+type ToolSlot = Exclude<Slot, `${string}.tabs`>;
+
 /** The context `render` receives in each slot. */
 export interface SlotContexts extends ChannelSlotContexts {
   /** The consumer passes no allowed actions or pairs. */
-  'account.settings': MeUser;
+  'account.settings': User;
   /** A group per tool below the appearance group. No context: these are settings of this device. */
   'account.preferences': undefined;
   /** Stacked below the built-in content; the consumer passes no allowed actions or pairs. */
-  'home.sections': MeUser;
+  'home.sections': User;
   /** Stacked below the header, with no allowed actions or pairs. Each tool renders its container. */
   'user.profile': UserProfileContext;
-  /** The system admin panel's tab bar, which shows no entity. */
-  'system.tabs': undefined;
   /** Banners above every page of the app layout. */
   'app.alerts': undefined;
   /** Banners above every page of the public layout. */
@@ -83,16 +83,16 @@ interface SlotToolFields {
 }
 
 /** `render` returns the tool's whole content and lazy-loads heavy UI. */
-type ToolFor<S extends Slot> = PlacementDescriptor & {
+type ToolFor<S extends ToolSlot> = PlacementDescriptor & {
   slot: S;
   render: (context: SlotContexts[S]) => ReactNode;
 } & (S extends keyof SlotToolFields ? SlotToolFields[S] : unknown);
 
-export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
+export type Tool = { [S in ToolSlot]: ToolFor<S> }[ToolSlot];
 
 export type { Slot };
 
-const bySlot = new Map<Slot, (Tool & { order: number })[]>();
+const bySlot = new Map<ToolSlot, (Tool & { order: number })[]>();
 
 function validateChannelRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
@@ -104,7 +104,7 @@ function validateChannelRoles(tool: Tool): void {
   }
 }
 
-/** A tab that data adds to a channel's bar; `id` is its `$tool` param and its key in the stored order. */
+/** A tab that data adds to a channel's bar, an LTI tool's; `id` is its `$ltiTab` param and its key in the stored order. */
 export interface DataTab {
   id: string;
   title: string;
@@ -121,7 +121,7 @@ export function registerTools(tools: Tool[]): void {
 }
 
 /** In registration order: the arranging functions sort. */
-export function getTools<S extends Slot>(slot: S): (ToolFor<S> & { order: number })[] {
+export function getTools<S extends ToolSlot>(slot: S): (ToolFor<S> & { order: number })[] {
   // Cast: the map holds each slot's own tools under its key, which the map's type cannot tie to `S`
   return (bySlot.get(slot) ?? []).slice() as (ToolFor<S> & { order: number })[];
 }

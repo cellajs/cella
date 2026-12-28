@@ -1,6 +1,15 @@
 // review:unreviewed
 
-import { appConfig, type EntityType, type RestrictionCap, recordFromKeys, type TenantKind, type TenantKindConfig, tenantKindValues } from 'shared';
+import {
+  appConfig,
+  type EntityType,
+  hierarchy,
+  type RestrictionCap,
+  recordFromKeys,
+  type TenantKind,
+  type TenantKindConfig,
+  tenantKindValues,
+} from 'shared';
 import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
@@ -14,7 +23,7 @@ type QuotaEntityType = Exclude<EntityType, 'organization'>;
 type QuotaKey = QuotaEntityType | (typeof otherQuotaKeys)[number];
 
 /** All valid tenant quota keys; organizations have no quota because each tenant holds one. */
-export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes.filter((type) => type !== 'organization'), ...otherQuotaKeys];
+export const quotaKeys: QuotaKey[] = [...hierarchy.allTypes.filter((type) => type !== 'organization'), ...otherQuotaKeys];
 
 /** Default restrictions applied to any field omitted from a tenant's stored patch. */
 export const defaultRestrictions = (): Restrictions => {
@@ -46,7 +55,7 @@ export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((k
 export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
   const quota = ctx.var.tenant.restrictions.quotas[key];
   if (withinCap(quota, existing + adding)) return;
-  const entityType = appConfig.entityTypes.find((type) => type === key);
+  const entityType = hierarchy.allTypes.find((type) => type === key);
   throw new AppError(403, 'restrict_by_app', 'warn', { ...(entityType && { entityType }), meta: { resource: key, quota } });
 };
 

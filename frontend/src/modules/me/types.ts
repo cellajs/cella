@@ -1,7 +1,5 @@
 // review:unreviewed
 
-import type { ListMyInvitationsResponse, User } from 'sdk';
-
-export type MeUser = User;
+import type { ListMyInvitationsResponse } from 'sdk';
 
 export type Invitation = ListMyInvitationsResponse['results'][number];

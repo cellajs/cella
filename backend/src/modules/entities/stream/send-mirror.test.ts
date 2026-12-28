@@ -1,20 +1,19 @@
 // review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
-import { appConfig, type EntityRole } from 'shared';
+import { type EntityRole, entityIdColumnKey, hierarchy } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ActivityRow } from '#/lib/activity-bus';
+import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
-import type { StreamChange } from '#/schemas';
+import { type StreamChange, streamChangeSchema } from '#/schemas/stream-schemas';
 import { memberRole } from '../../../../tests/fixtures';
 import { streamSubscriberManager } from './subscriber-manager';
 import { streamSubscriber } from './tests/stream-subscriber';
-import type { StreamProductEvent } from './types';
 
 // Sending must notify exactly the subscribers permitted to read each event row.
 const orgA = 'org-dispatch-a';
@@ -27,7 +26,7 @@ const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizat
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {
-      received.push(JSON.parse(data) as StreamChange);
+      received.push(streamChangeSchema.parse(JSON.parse(data)));
     },
   } as unknown as SSEStreamingApi;
 
@@ -35,11 +34,7 @@ const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizat
 };
 
 /** Every ancestor id must be set, `null` where the row has none, or `rowToCheckFrom` throws `MissingAncestorError`. */
-const nullAncestorScopes = Object.fromEntries(
-  appConfig.channelEntityTypes
-    .filter((channelType) => channelType !== 'organization')
-    .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
-);
+const nullAncestorScopes = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((channelType) => [entityIdColumnKey(channelType), null]));
 
 const attachmentRow = (id: string, organizationId: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -54,15 +49,12 @@ const attachmentEvent = (
   organizationId: string,
   rows: (Partial<ActivityRow> & Pick<ActivityRow, 'rowData'>)[],
   overrides: Record<string, unknown> = {},
-): StreamProductEvent =>
+): ProductActivityEvent =>
   mockProductEvent({
     type: 'attachment.created',
     action: 'create',
     entityType: 'attachment',
-    resourceType: null,
-    tableName: 'attachments',
     organizationId,
-    ...nullAncestorScopes,
     rowData: null,
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}`, actorId: null, changedFields: null, ...row })),
     trace: null,

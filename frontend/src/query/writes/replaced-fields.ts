@@ -2,7 +2,7 @@
 
 import { hashKey } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { stxSchema } from 'shared/sync/stx';
+import { zStxBase } from 'sdk/zod.gen';
 import { asRecord } from 'shared/utils/as-record';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { queuedUpdateOf } from '~/query/writes/mutation-variables';
@@ -11,7 +11,7 @@ import { queuedUpdateOf } from '~/query/writes/mutation-variables';
 function hasReplacedField(sent: object, returned: object): boolean {
   const update = queuedUpdateOf(sent);
   const row = asRecord(returned);
-  const stored = stxSchema.safeParse(row.stx).data?.fieldTimestamps;
+  const stored = zStxBase.safeParse(row.stx).data?.fieldTimestamps;
   if (!update || !stored) return false;
   return Object.entries(update.fieldTimestamps).some(
     ([field, time]) => field in row && stored[field] > time && hashKey([row[field]]) !== hashKey([update.ops[field]]),

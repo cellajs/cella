@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: productEmbeddings, hostColumn
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Embeddings are id arrays only
 

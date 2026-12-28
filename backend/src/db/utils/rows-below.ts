@@ -2,7 +2,7 @@
 
 import { eq, getColumns, or, type SQL } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, type ProductEntityType } from 'shared';
+import { entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 
 /**
  * Matches every row at or below a channel or the organization, at any depth.
@@ -14,7 +14,7 @@ export function rowsBelowWhere(table: AnyPgTable, entityType: ProductEntityType,
   const columns: Partial<Record<string, PgColumn>> = getColumns(table);
   const matches = hierarchy
     .getOrderedAncestors(entityType)
-    .map((ancestor) => columns[appConfig.entityIdColumnKeys[ancestor]])
+    .map((ancestor) => columns[entityIdColumnKey(ancestor)])
     .filter((column) => column !== undefined)
     .map((column) => eq(column, channelId));
 

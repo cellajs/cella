@@ -2,7 +2,7 @@
 
 import { join } from 'node:path';
 import { getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
-import { appConfig, entityIdColumnName, hierarchy } from 'shared';
+import { entityIdColumnName, hierarchy } from 'shared';
 import { getRows } from 'shared/testing/test-db';
 import { describe, expect, it } from 'vitest';
 import { getMaintenanceDb, baseDb as maintenanceDb, migrateConfig } from '#/db/db';
@@ -13,12 +13,12 @@ import { readSideEffects } from '../../scripts/side-effects/side-effects-file';
 const migrationsFolder = join(import.meta.dirname, '../..', migrateConfig.migrationsFolder);
 
 /** Product tables carry RLS and the key to their organization. */
-const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
+const orgScopedProductTables = hierarchy.productTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
 
-const channelTables = appConfig.channelEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
+const channelTables = hierarchy.channelTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
 
 const tableOf = (entityType: string) => getTableName(entityTables[entityType as keyof typeof entityTables]);
-const subOrganizationTypes = appConfig.channelEntityTypes.filter((type) => type !== 'organization');
+const subOrganizationTypes = hierarchy.channelTypesBelowOrganization;
 
 /** The tables that spread `membershipChannelColumns`. */
 const membershipChannelTables = ['memberships', 'invitations', 'lti_resource_links', 'lti_contexts'];
@@ -28,7 +28,7 @@ const referenceTo = (table: string, channelType: string): ChannelReference => [t
 
 /** Every column that identifies a channel below the organization. */
 const channelReferenceColumns: ChannelReference[] = [
-  ...[...appConfig.productEntityTypes, ...subOrganizationTypes].flatMap((entityType) =>
+  ...[...hierarchy.productTypes, ...subOrganizationTypes].flatMap((entityType) =>
     hierarchy
       .getOrderedAncestors(entityType)
       .filter((type) => type !== 'organization')

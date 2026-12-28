@@ -11,6 +11,14 @@ export const lowercaseLabel = (value: unknown, lng?: string) => {
   return /^\p{Lu}{2}/u.test(text) ? text : `${text.charAt(0).toLocaleLowerCase(lng)}${text.slice(1)}`;
 };
 
+/** A list total as it reads in text: exact below 1,000, from there rounded down to a thousand with a plus ("4,000+"). */
+const listTotalText = (value: unknown, lng?: string) => {
+  const total = Number(value);
+  return total < 1000 ? total.toLocaleString(lng) : `${(Math.floor(total / 1000) * 1000).toLocaleString(lng)}+`;
+};
+
 /** Registers the template's formatters on an initialized i18next instance. */
-export const addI18nFormatters = (formatter?: { add: (name: string, format: (value: unknown, lng?: string) => string) => void }) =>
+export const addI18nFormatters = (formatter?: { add: (name: string, format: (value: unknown, lng?: string) => string) => void }) => {
   formatter?.add('lowercase', lowercaseLabel);
+  formatter?.add('total', listTotalText);
+};

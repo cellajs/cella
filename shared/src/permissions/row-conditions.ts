@@ -24,24 +24,31 @@ export const conditionRowOf = (row: RowToCheck): RowForCondition => ({ ...row.fi
 /** Whether a policy cell is a row condition name. */
 export const isRowCondition = (value: unknown): value is RowConditionName => value === 'own' || value === 'shared';
 
-/** `null` means the share never ends; a missing end reads as ended. */
-const shareIsActive = (endsAt: unknown): boolean => endsAt === null || (typeof endsAt === 'string' && Date.parse(endsAt) > Date.now());
+/**
+ * A timestamp column a share is decided on.
+ * @throws Error when the row lacks it: a narrowed select must not read as a deleted row or an ended share.
+ */
+const requireShareTimestamp = (row: RowForCondition, column: 'deletedAt' | 'shareEndsAt'): string | null => {
+  const value = row[column];
+  if (value === null || typeof value === 'string') return value;
+  throw new Error(`[Permission] A shared row without ${column}: every check of a share selects it.`);
+};
 
-/** The backend's `compileRowConditionSql` is the SQL twin of this check; a parity test asserts the two agree. */
+/** Whether a shared row is not deleted and its end has not passed; a `null` end is a share without an end. */
+const shareIsActive = (row: RowForCondition): boolean => {
+  const deletedAt = requireShareTimestamp(row, 'deletedAt');
+  const shareEndsAt = requireShareTimestamp(row, 'shareEndsAt');
+  return deletedAt === null && (shareEndsAt === null || Date.parse(shareEndsAt) > Date.now());
+};
+
+/** The backend's `rowConditionWhere` is the SQL twin of this check; a parity test asserts the two agree. */
 export const matchesRowCondition = (name: RowConditionName, row: RowForCondition, actor: ConditionActor): boolean => {
   switch (name) {
     case 'own':
       return !!actor.actorId && !!row.createdBy && row.createdBy === actor.actorId;
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
-      return (
-        !actor.actorId &&
-        !!actor.linkCode &&
-        row.shared === true &&
-        row.linkCode === actor.linkCode &&
-        row.deletedAt === null &&
-        shareIsActive(row.shareEndsAt)
-      );
+      return !actor.actorId && !!actor.linkCode && row.shared === true && row.linkCode === actor.linkCode && shareIsActive(row);
     default:
       return unhandled(name);
   }

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
-import { connectionHandlers, organizationConnectionHandlers } from '#/modules/connections/connections-handlers';
+import { connectionHandlers, ltiConnectionHandlers } from '#/modules/connections/connections-handlers';
 
 defineBackendModule({
   name: 'connections',
@@ -12,6 +12,6 @@ defineBackendModule({
     domains, while organization admins register LTI connections via one-use links.`,
   routes: [
     { path: '/tenants/:tenantId/connections', app: connectionHandlers },
-    { path: '/organizations/:organizationId/connections', app: organizationConnectionHandlers },
+    { path: '/organizations/:organizationId/lti-connections', app: ltiConnectionHandlers },
   ],
 });

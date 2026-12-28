@@ -32,7 +32,7 @@ export const secretColumnsByTable = {
  * Move a column to `secretColumnsByTable` the moment its reason stops holding.
  */
 export const secretLookingColumnsByTable = {
-  // One-way ids, shown by the sessions list, that group a user's sessions; `ipRegionCode` is the sign-in country.
+  // One-way ids the sessions response carries; the sessions list groups by `deviceIdHash`; `ipRegionCode` is the sign-in country.
   devices: ['deviceIdHash'],
   sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash', 'ipRegionCode'],
   // ISO codes of a region and a language.
@@ -48,9 +48,12 @@ export const secretLookingColumnsByTable = {
 /** Columns a spread adds that match `secretColumnPattern` but stay in every response: a reader of the row copies its `linkCode` as the link. */
 export const spreadSecretLookingColumns = ['linkCode'] as const satisfies readonly (keyof ReturnType<typeof productColumns>)[];
 
-/** Product columns only the server reads, never in a response or the CDC row image; logs keep them. */
-export const serverOnlyColumns = ['keywords', 'sharedBy'] as const satisfies readonly (keyof (ReturnType<typeof productColumns> &
-  ReturnType<typeof shareColumns>))[];
+/** Columns only the server reads, in whichever table has them: never in a response or the CDC row image; logs keep them. */
+export const serverOnlyColumns = ['keywords', 'sharedBy', 'revokedBy'] as const satisfies readonly (
+  | keyof (ReturnType<typeof productColumns> & ReturnType<typeof shareColumns>)
+  // Sessions and API keys keep it for the audit trail: a response identifies no writer by its raw id.
+  | 'revokedBy'
+)[];
 
 export type ServerOnlyColumn = (typeof serverOnlyColumns)[number];
 

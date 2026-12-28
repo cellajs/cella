@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Data retention
 
 This page lists how long each entity type and data category is retained before permanent deletion.

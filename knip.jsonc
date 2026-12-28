@@ -48,7 +48,6 @@
       "ignoreBinaries": ["ngrok"]
     },
     "cdc": {
-      "entry": ["src/**/*.type-check.ts"],
       "ignoreDependencies": ["@opentelemetry/.+", "^pino(-.+)?$"]
     },
     "frontend": {

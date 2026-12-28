@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { zStxBase } from 'sdk/zod.gen';
 import type { ProductEntityType } from 'shared';
-import { stxSchema } from 'shared/sync/stx';
 import { asRecord } from 'shared/utils/as-record';
 
 interface DescriptionColumns {
@@ -34,7 +34,7 @@ export function deriveDescriptionFields(entityType: ProductEntityType, descripti
 }
 
 /** Undefined for a row without a readable `stx`. */
-const fieldTimestampsOf = (row: object) => stxSchema.safeParse(asRecord(row).stx).data?.fieldTimestamps;
+const fieldTimestampsOf = (row: object) => zStxBase.safeParse(asRecord(row).stx).data?.fieldTimestamps;
 
 /** Falls back to the description's edit time, which derived columns follow. */
 const yjsFieldTimestamp = (timestamps: Record<string, number> | undefined, field: string) => timestamps?.[field] ?? timestamps?.description;

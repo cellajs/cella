@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: isOpaqueLane, noteOpaqueLane, forgetOpaqueLanes, laneStatus, frontierKeySql
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Every reader of a lane gets the frontier, and a list wider than its range fetch sets its own stale time
 

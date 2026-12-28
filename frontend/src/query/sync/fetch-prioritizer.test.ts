@@ -61,7 +61,7 @@ describe('fetch-prioritizer', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
 
     // Seqs 4 and 5 were never announced, and the row at 7 is not this user's to read.
-    const rows = [{ id: 'a5' }];
+    const rows = [{ id: 'a5', organizationId: 'org-1' }];
     fetchRange.mockResolvedValue(rows);
     cacheList();
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 7 });
@@ -118,11 +118,12 @@ describe('fetch-prioritizer', () => {
       return [];
     });
 
-    enqueueRange({ ...base, afterSeq: 3, untilSeq: 4 });
+    // A frame to one reader has no window, and its lane no pace.
+    enqueueRange({ ...base, afterSeq: 3, untilSeq: 4, jitterWindow: 0 });
     await vi.advanceTimersByTimeAsync(30);
-    enqueueRange({ ...base, afterSeq: 4, untilSeq: 5 });
+    enqueueRange({ ...base, afterSeq: 4, untilSeq: 5, jitterWindow: 0 });
     await vi.advanceTimersByTimeAsync(30);
-    enqueueRange({ ...base, afterSeq: 5, untilSeq: 6 });
+    enqueueRange({ ...base, afterSeq: 5, untilSeq: 6, jitterWindow: 0 });
     await vi.advanceTimersByTimeAsync(300);
 
     expect(rangesFetched()).toEqual([
@@ -130,6 +131,24 @@ describe('fetch-prioritizer', () => {
       { afterSeq: 4, untilSeq: 6 },
     ]);
     expect(cursor()).toBe(6);
+  });
+
+  // The server sizes a frame's `jitterWindow` for readers who read a lane again about a tenth of it later.
+  it('reads a first change on screen at once, and the next one between half and one and a half tenths of the jitter window later', async () => {
+    getSyncTier.mockReturnValue(onScreen);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
+
+    enqueueRange({ ...base, afterSeq: 3, untilSeq: 4, jitterWindow: 20_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    enqueueRange({ ...base, afterSeq: 4, untilSeq: 5, jitterWindow: 20_000 });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(rangesFetched()).toEqual([{ afterSeq: 3, untilSeq: 4 }]);
+
+    await vi.advanceTimersByTimeAsync(2_001);
+    expect(rangesFetched()).toEqual([
+      { afterSeq: 3, untilSeq: 4 },
+      { afterSeq: 4, untilSeq: 5 },
+    ]);
   });
 
   it('reads a lane on screen in a hidden tab on the background tier, and at once when the tab is shown', async () => {
@@ -150,7 +169,10 @@ describe('fetch-prioritizer', () => {
     const undelivered = vi.fn();
     const offSynced = onSyncedRows(syncedRows);
     const offUndelivered = onRowsMissed(undelivered);
-    const rows = [{ id: 'a1' }, { id: 'a2' }];
+    const rows = [
+      { id: 'a1', organizationId: 'org-1' },
+      { id: 'a2', organizationId: 'org-1' },
+    ];
     fetchRange.mockResolvedValue(rows);
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, hasCreates: true });
     enqueueRange({ ...base, afterSeq: 6, untilSeq: 9, hasCreates: true });

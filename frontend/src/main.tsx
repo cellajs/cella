@@ -16,7 +16,6 @@ import '~/styling/tailwind.app.css';
 import '~/modules'; // Composition root: registers every frontend module before first render
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
-import { pageOrganizationHeader } from 'shared/page-organization';
 import { createClientConfig, rejectedResponseError } from '~/lib/api-client';
 import { initInputModality } from '~/lib/input-modality';
 import { memoryBoot } from '~/lib/memory-boot';
@@ -24,24 +23,19 @@ import { reportReactError } from '~/lib/monitoring';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { AppRouter } from '~/modules/shell/app-router';
 import { initCutTextTitle } from '~/modules/shell/cut-text-title';
+import { initEmbeddedFrame } from '~/modules/shell/init-embedded-frame';
 import { initFaviconBadge } from '~/modules/shell/init-favicon-badge';
 import { initOfflineServices } from '~/modules/shell/offline-services';
 import { ReloadPrompt } from '~/modules/shell/reload-prompt';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
 import { initViewportObserver } from '~/modules/shell/viewport-observer';
 import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
-import { getPageOrganizationId } from '~/query/lists/route-organization';
 import { initLocalUserStorage } from '~/query/local-user-storage';
 import { queryClient } from '~/query/query-client';
 import { registersWorker, reloadOntoWaitingWorker } from '~/service-worker/app-update';
 import { registerWorker } from '~/service-worker/register-worker';
 
 client.setConfig(memoryBoot?.fetch ? { ...createClientConfig(), fetch: memoryBoot.fetch } : createClientConfig());
-client.interceptors.request.use((request) => {
-  const organizationId = getPageOrganizationId();
-  if (organizationId) request.headers.set(pageOrganizationHeader, organizationId);
-  return request;
-});
 client.interceptors.error.use(rejectedResponseError);
 
 const root = document.getElementById('root');
@@ -55,6 +49,7 @@ initTextEditingObserver();
 initInputModality();
 initCutTextTitle();
 initThemer();
+void initEmbeddedFrame();
 initChannelEnrichment();
 // A memory boot keeps nothing on the device: it binds no per-user database and starts no offline service.
 // The bind precedes the waiting-worker check: the cache restore runs during it.

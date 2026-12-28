@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy, type OrganizationRole } from 'shared';
+import { type ChannelEntityType, type ChannelIdColumns, type EntityRole, entityIdColumnKey, hierarchy, type OrganizationRole } from 'shared';
 import type { EntityModel } from '#/tables';
 
 /** The organization membership a first membership in the channel also gives, as a `participant`; null for the organization's own. */
@@ -21,8 +21,8 @@ export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]
  */
 export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId: string } & Partial<ChannelIdColumns> => {
   const columns: Partial<ChannelIdColumns> = {};
-  for (const channelType of appConfig.channelEntityTypes) {
-    const key = appConfig.entityIdColumnKeys[channelType];
+  for (const channelType of hierarchy.channelTypes) {
+    const key = entityIdColumnKey(channelType);
     const value = entity.entityType === channelType ? entity.id : entity[key];
     if (typeof value === 'string' || value === null) columns[key] = value;
   }

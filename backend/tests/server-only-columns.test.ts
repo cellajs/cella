@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ProductEntityType, visitorViews } from 'shared';
+import { type ProductEntityType, visitorViews } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,18 +13,11 @@ import { getEntityTable } from '#/tables';
 import { overrideConfig, transloaditTestKeys } from './fixtures';
 import { keysNamed, maintenanceDb, rawJsonRequest } from './helpers';
 import { attachmentBody, seedEntityHierarchy } from './hierarchy-helpers';
+import { readProductRangeFetches } from './product-range-fetches';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
-
-interface SchemaNode {
-  $ref?: string;
-  anyOf?: SchemaNode[];
-  items?: SchemaNode;
-  properties?: Record<string, SchemaNode>;
-  enum?: unknown[];
-}
 
 interface Case {
   route: string;
@@ -36,27 +29,7 @@ interface Case {
 
 /** Schemas omit `serverOnlyColumns`, but no response is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
-  const { apiApp } = await import('#/routes');
-  const { paths = {}, components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
-  const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
-
-  // Every product list with a range fetch, by the entity type its items name.
-  const productLists = Object.entries(paths).flatMap(([path, item]) => {
-    const operation = item.get;
-    if (!operation?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'afterSeq')) return [];
-    const response = operation.responses?.['200'];
-    const page: SchemaNode | undefined = response && 'content' in response ? response.content?.['application/json']?.schema : undefined;
-    const itemSchema = page?.properties?.results?.items;
-    const fullName =
-      (itemSchema?.anyOf ?? (itemSchema ? [itemSchema] : []))
-        .find((variant) => variant.$ref)
-        ?.$ref?.split('/')
-        .pop() ?? '';
-    const entityType = appConfig.productEntityTypes.find((type) => type === schemas[fullName]?.properties?.entityType?.enum?.[0]);
-    if (!entityType) throw new Error(`${String(operation.operationId)}: its items name no product entity type`);
-    const detailPath = `${path}/{${appConfig.entityIdColumnKeys[entityType]}}`;
-    return [{ entityType, path, hasDetail: !!paths[detailPath]?.get }];
-  });
+  const productLists = await readProductRangeFetches();
 
   let tenant: TestTenant;
   let restoreEnv: () => void;

@@ -5,7 +5,7 @@ import { gzip } from 'node:zlib';
 import { context, type Logger, SeverityNumber } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import { sql } from 'drizzle-orm';
-import { appConfig, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { entityCountPrefix, memberCountPrefix } from '#/modules/entities/counter-keys';
@@ -32,9 +32,9 @@ const gzipText = promisify(gzip);
 /** The organization's roles as counter keys, in declared order. */
 const roleKeys = hierarchy.getRoles('organization').map((role) => [role, `${memberCountPrefix}${role}`] as const);
 
-const [firstProductType, ...otherProductTypes] = appConfig.productEntityTypes;
+const [firstProductType, ...otherProductTypes] = hierarchy.productTypes;
 /** The types below the organization as counter keys: the first product type, the channel types, the other products. */
-const typeKeys = [firstProductType, ...appConfig.channelEntityTypes.filter((type) => type !== 'organization'), ...otherProductTypes].map(
+const typeKeys = [firstProductType, ...hierarchy.channelTypesBelowOrganization, ...otherProductTypes].map(
   (type) => [type, `${entityCountPrefix}${type}`] as const,
 );
 

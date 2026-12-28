@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: TableBarShell, isSearching, useListQueryTotal
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A table keeps its rows while a new search loads, and its bar spins for its own query
 

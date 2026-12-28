@@ -2,6 +2,7 @@
 
 import { Outlet } from '@tanstack/react-router';
 import { ErrorBoundary } from 'react-error-boundary';
+import { followContentHeight } from '~/lib/embedded-frame';
 import { errorNoticeFallback } from '~/modules/common/error-notice';
 import { OverlayHosts } from '~/modules/shell/overlay-hosts';
 import { SignedInHandlers } from '~/modules/shell/signed-in-handlers';
@@ -15,7 +16,7 @@ export function EmbedLayout() {
 
   return (
     <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
-      <main className="flex min-h-svh flex-col">
+      <main ref={followContentHeight} className="flex min-h-svh flex-col">
         <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
           <Outlet />
         </ErrorBoundary>

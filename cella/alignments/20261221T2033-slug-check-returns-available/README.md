@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: nothing
 grep: checkSlug, checkSlugOp, check-slug
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The slug check returns whether a slug is available
 

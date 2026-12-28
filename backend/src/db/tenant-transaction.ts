@@ -15,29 +15,20 @@ import { tenantRejection } from '#/modules/tenants/tenant-serving';
 /** The organization of each open tenant transaction, which a nested request for the same organization joins on its connection. */
 const openTransactions = new WeakMap<DbOrTx, { organizationId: string; readOnly: boolean }>();
 
-/** Read-write tenant transactions this process committed, per organization. */
-const committedWrites = new Map<string, number>();
-
-/** Tenant writes this process committed: two equal counts mean no write of the organization committed here in between. */
-export const tenantWriteCount = (organizationId: string): number => committedWrites.get(organizationId) ?? 0;
-
 /**
  * Only a read-write transaction emits its provenance: a read would pay WAL for the message.
- * A read-write one counts in `tenantWriteCount` once it commits, before the code that opened it goes on.
  * @throws An organization id that is not a UUID, before a connection is taken.
  */
 const tenantTransaction = async <T>(organizationId: string, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
   const provenance = readOnly ? null : await writeProvenanceMessage();
   const opening = tenantTransactionOpening(organizationId, readOnly, provenance);
-  const result = await withTenantConnection(baseDb, organizationId, () =>
+  return withTenantConnection(baseDb, organizationId, () =>
     transactionOpenedWith(baseDb, opening, (tx) => {
       openTransactions.set(tx, { organizationId, readOnly });
       noteProvenanceOpened(tx);
       return fn(tx);
     }),
   );
-  if (!readOnly) committedWrites.set(organizationId, tenantWriteCount(organizationId) + 1);
-  return result;
 };
 
 /**

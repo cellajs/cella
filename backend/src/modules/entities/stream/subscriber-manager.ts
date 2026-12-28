@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { dbPoolPressure } from '#/db/db';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
@@ -56,6 +55,10 @@ class StreamSubscriberManager {
   getByTopic(topic: string): StreamSubscriber[] {
     return [...(this.byTopic.get(topic) ?? [])].flatMap((id) => this.subscribers.get(id) ?? []);
   }
+
+  topicSize(topic: string): number {
+    return this.byTopic.get(topic)?.size ?? 0;
+  }
 }
 
 /** The open SSE streams of this process, by topic. */
@@ -72,18 +75,22 @@ export function updateStreamMemberships(userId: string, removedIds: string[], ad
   }
 }
 
-/** ~20ms of client jitter per online org subscriber: 10 users -> near-instant, 1500 -> cap. */
+/** A reconnecting page cost the API about 7 ms of CPU on a laptop (catchup and its first requests): 15 ms apart left half a core free. */
+const reconnectSpreadMsPerStream = 15;
+
+/** How wide the open streams of this process spread their reconnects once it ends them all, in ms. */
+export const reconnectSpreadMs = (): number => streamSubscriberManager.size * reconnectSpreadMsPerStream;
+
+/** ~20ms of client jitter per open stream that hears of a change: 10 streams -> near-instant. */
 const jitterMsPerSubscriber = 20;
-/** Capped at the background tier maximum so delayed fetches never pile up at the tier boundary. */
-const maxJitterWindowMs = backgroundTierMs.max;
 
 /**
- * Computes a jitter window scaled by online org subscribers and DB pool pressure.
- * Identical across subscribers so a change event's body serializes once for all of them.
+ * A jitter window for `audience` open streams, scaled by DB pool pressure and without a cap: a client spreads a fetch
+ * over at most its background tier and paces a lane by a tenth of the window.
+ * Identical across subscribers so a frame's body serializes once for all of them.
  */
-export function computeJitterWindow(organizationId: string): number {
-  const audience = streamSubscriberManager.getByTopic(organizationTopic(organizationId)).length;
+export function jitterWindowFor(audience: number): number {
   if (audience <= 1) return 0;
   const pressure = Math.min(dbPoolPressure(), 2);
-  return Math.min(Math.round(audience * jitterMsPerSubscriber * (1 + pressure)), maxJitterWindowMs);
+  return Math.round(audience * jitterMsPerSubscriber * (1 + pressure));
 }

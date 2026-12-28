@@ -5,7 +5,7 @@ import { Field } from '@base-ui/react/field';
 import { Fragment } from 'react';
 import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { Tenant, UpdateTenantData } from 'sdk';
+import type { Tenant } from 'sdk';
 import { zUpdateTenantBody } from 'sdk/zod.gen';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import type { z } from 'zod';
@@ -27,7 +27,7 @@ const formSchema = zUpdateTenantBody.pick({ status: true, authMethods: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
-type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authMethods']>[number];
+type SignInMethod = Tenant['authMethods'][number];
 
 export const updateTenantFormId = (tenantId: string) => `update-tenant-${tenantId}`;
 

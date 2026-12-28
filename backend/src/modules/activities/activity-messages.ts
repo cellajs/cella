@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { maxLength } from '#/db/utils/constraints';
 import type { ActType } from '#/modules/activities/act-types';
 import { activityKinds, activityOutcomes, activitySources, proofTypes } from '#/modules/activities/activities-db';
-import { boundedRecord } from '#/schemas/common-schemas';
+import { boundedRecord, entityTypeSchema } from '#/schemas/common-schemas';
 
 // The width of the session columns that hold the same hashes.
 const hashSchema = z.string().max(64);
@@ -66,12 +66,12 @@ export const actMessageSchema = writeProvenanceSchema.extend({
   outcome: z.enum(activityOutcomes),
   /** The event's moment, stored as `createdAt`: a second delivery has the same key and inserts nothing. */
   at: z.iso.datetime(),
-  entityType: z.enum(appConfig.entityTypes).nullable().default(null),
-  resourceType: z.enum(appConfig.resourceTypes).nullable().default(null),
-  subjectId: z.string().max(maxLength.id).nullable().default(null),
-  organizationId: z.uuid().nullable().default(null),
+  entityType: entityTypeSchema.nullable(),
+  resourceType: z.enum(appConfig.resourceTypes).nullable(),
+  subjectId: z.string().max(maxLength.id).nullable(),
+  organizationId: z.uuid().nullable(),
   // More keys than any declaration lists.
-  details: boundedRecord(detailValueSchema, 20).nullable().default(null),
+  details: boundedRecord(detailValueSchema, 20).nullable(),
 });
 
 export type ActMessage = z.infer<typeof actMessageSchema>;

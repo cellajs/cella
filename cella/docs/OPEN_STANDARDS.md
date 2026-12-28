@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Open standards
 
 This page lists the open standards a Cella app implements and how much of each it covers.

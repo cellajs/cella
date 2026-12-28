@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- At the end of the generated migration, after the statement that drops `activities.stx` (put `--> statement-breakpoint`
 -- between the two). Every product row keeps the edit time of each field as epoch milliseconds, and loses the two writer ids.
 -- A field time that is no clock string of at most 15 digits goes, and the next edit of that field wins. A row converted

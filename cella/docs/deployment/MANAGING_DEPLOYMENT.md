@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Managing deployment
 
 How to configure services, apply privileged [Pulumi](https://www.pulumi.com/docs/iac/concepts/) changes, manage [Scaleway IAM](https://www.scaleway.com/en/docs/iam/concepts/) keys, and rotate secrets on a running Cella deployment.

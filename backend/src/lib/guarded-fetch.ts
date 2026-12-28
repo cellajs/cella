@@ -5,8 +5,10 @@ import http from 'node:http';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { createGunzip } from 'node:zlib';
+import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
+import { maxLength } from '#/db/utils/constraints';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
 /** Default response cap (256 KB); platform config and registration responses are a few kilobytes. */
@@ -87,6 +89,9 @@ export const isFetchableUrl = (url: string): boolean => {
   if (username || password) return false;
   return protocol === 'https:' || (protocol === 'http:' && allowsLocalHosts());
 };
+
+/** A URL another party gives that the backend may fetch. */
+export const fetchableUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
 
 const systemResolver: HostResolver = (hostname) => lookup(hostname, { all: true, verbatim: true });
 

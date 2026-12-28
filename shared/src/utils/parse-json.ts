@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 /** Parses JSON `text`, returning undefined on invalid JSON for downstream schema or guard rejection. */
 export const parseJson = (text: string): unknown => {

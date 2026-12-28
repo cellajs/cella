@@ -1,18 +1,18 @@
 // review:unreviewed
 
-import { type Access, type AccessScope, appConfig, type ChannelEntityType, checkAccess, hierarchy, isProduct, rowToCheckFrom } from 'shared';
+import { type Access, type AccessScope, type ChannelEntityType, checkAccess, entityIdColumnKey, hierarchy, rowToCheckFrom } from 'shared';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it } from 'vitest';
 import type { ActorBinding } from '#/core/context';
 import { actorMembership } from '#/permissions/tests/actor-membership';
 import { countsReadableBy, toChannelCounts } from './channel-counts';
 
-const idOf = Object.fromEntries(appConfig.channelEntityTypes.map((type) => [type, generateId()]));
-const keyOf: Record<string, string> = appConfig.entityIdColumnKeys;
+const idOf = Object.fromEntries(hierarchy.channelTypes.map((type) => [type, generateId()]));
 
 const channelRowOf = (channelType: ChannelEntityType) => ({
   id: idOf[channelType],
-  ...Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((level) => [keyOf[level], idOf[level]])),
+  ...Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((level) => [entityIdColumnKey(level), idOf[level]])),
 });
 
 /** Each home a `productType` row can have under the channel: ungranted ids down to the home, null below it. */
@@ -22,15 +22,15 @@ const placementsUnder = (productType: string, channelType: ChannelEntityType) =>
   return [...below, channelType].map((home) =>
     Object.fromEntries(
       ancestors.map((level) => {
-        if (!below.includes(level)) return [keyOf[level], idOf[level]];
-        return [keyOf[level], below.indexOf(level) < below.indexOf(home) || home === channelType ? null : generateId()];
+        if (!below.includes(level)) return [entityIdColumnKey(level), idOf[level]];
+        return [entityIdColumnKey(level), below.indexOf(level) < below.indexOf(home) || home === channelType ? null : generateId()];
       }),
     ),
   );
 };
 
 /** Each channel type, each role at it or above it, unmasked and as a key that reads the channel type alone. */
-const cases = appConfig.channelEntityTypes.flatMap((channelType) =>
+const cases = hierarchy.channelTypes.flatMap((channelType) =>
   [channelType, ...hierarchy.getOrderedAncestors(channelType)].flatMap((level) =>
     hierarchy.getRoles(level).flatMap((role) => {
       const scopeLists: (AccessScope[] | null)[] = [null, [`${channelType}:read`]];
@@ -50,9 +50,11 @@ describe('Channel counts as a reader sees them', () => {
     };
     const seen = countsReadableBy(access, channelType, channel, toChannelCounts(channelType, {}));
 
-    for (const productType of hierarchy.getOrderedDescendants(channelType).filter((type) => isProduct(type))) {
+    for (const productType of hierarchy.getOrderedDescendants(channelType).filter((type) => hierarchy.isProduct(type))) {
       const readsAll = placementsUnder(productType, channelType).every(
-        (columns) => checkAccess(access, 'read', rowToCheckFrom(productType, columns, { createdBy: 'another-actor' })).allowed,
+        (columns) =>
+          checkAccess(access, 'read', rowToCheckFrom(productType, columns, { createdBy: 'another-actor', fields: existingRowColumns(productType) }))
+            .allowed,
       );
       const present = [seen.entities, seen.entitiesSelf, seen.activity].map((record) => productType in record);
       expect({ productType, present }).toEqual({ productType, present: [readsAll, readsAll, readsAll] });

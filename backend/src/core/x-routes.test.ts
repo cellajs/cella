@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { OpenAPIHono, z } from '@hono/zod-openapi';
-import type { MiddlewareHandler } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError } from '#/core/app-error';
@@ -208,27 +207,27 @@ describe('route helpers', () => {
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
 
-  it('rejects a route at boot whose guard, cache or limiter reads what no guard before it sets, and identifies the route', () => {
+  it('rejects a route at boot whose guard or limiter reads what no guard before it sets, and identifies the route', () => {
     const guarded =
-      (xGuard: XMiddlewareHandler[], path = '/organizations/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
+      (xGuard: XMiddlewareHandler[], path = '/organizations/{organizationId}', xRateLimiter: XMiddlewareHandler[] = []) =>
       () =>
         createXRoute({
           operationId: 'getOrg',
           method: 'get',
           path,
           xGuard,
-          xCache,
+          xRateLimiter,
           xScope: 'organization:read',
           tags: ['things'],
           summary: 'Get org',
           responses: { 204: { description: 'Done' } },
         });
-    const tenantCache = xMiddleware({ functionName: 'tenantCache', type: 'x-cache', requires: ['tenant'] }, async (_ctx, next) => next());
+    const tenantLimiter = xMiddleware({ functionName: 'tenantLimiter', type: 'x-rate-limiter', requires: ['tenant'] }, async (_ctx, next) => next());
 
     expect(guarded([userGuard, orgGuard, tenantGuard])).toThrow(/getOrg \(get \/organizations\/\{organizationId\}\): orgGuard reads the tenant/);
     expect(guarded([publicGuard, tenantGuard])).toThrow(/tenantGuard reads the actor/);
     expect(guarded([actorGuard, stepUpGuard])).toThrow(/stepUpGuard reads the session/);
-    expect(guarded([userGuard], '/organizations/{organizationId}/orgs', [tenantCache])).toThrow(/tenantCache reads the tenant/);
+    expect(guarded([userGuard], '/organizations/{organizationId}/orgs', [tenantLimiter])).toThrow(/tenantLimiter reads the tenant/);
 
     // Positive controls: the chains routes use.
     for (const chain of [
@@ -238,7 +237,7 @@ describe('route helpers', () => {
     ]) {
       expect(guarded(chain)).not.toThrow();
     }
-    expect(guarded([userGuard, tenantGuard], '/organizations/{organizationId}/orgs', [tenantCache])).not.toThrow();
+    expect(guarded([userGuard, tenantGuard], '/organizations/{organizationId}/orgs', [tenantLimiter])).not.toThrow();
   });
 
   it('rejects at boot a chain whose first guard proves nobody, even on a route whose switch is off', () => {
@@ -261,31 +260,6 @@ describe('route helpers', () => {
 
     expect(guarded([publicGuard])).not.toThrow();
     expect(guarded([userGuard])).not.toThrow();
-  });
-
-  it('rejects at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and identifies the route', () => {
-    const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
-    const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
-    const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
-      createXRoute({
-        operationId: 'getAttachment',
-        method: 'get',
-        path,
-        xCache: [cacheHit],
-        xGuard: [publicGuard],
-        ...(middleware && { middleware }),
-        tags: ['things'],
-        summary: 'Get attachment',
-        responses: { 200: json('Attachment', itemSchema) },
-      });
-
-    expect(cached('/attachments', ownCheck)).toThrow(
-      /getAttachment \(get \/attachments\): xCache serves a cache hit before its own middleware runs.*move that check into xGuard/,
-    );
-    expect(cached('/attachments/{attachmentId}')).toThrow(/before its precondition check \(ETag and If-Match\) runs.*drop xCache/);
-
-    // Positive control: a cached list, as `listAttachments` is.
-    expect(cached('/attachments')).not.toThrow();
   });
 
   it('rejects a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {

@@ -30,8 +30,6 @@ const operation = (id: string, summary: string, method: string, path: string, ha
   summary,
   description: '',
   deprecated: false,
-  hasParams: false,
-  hasRequestBody: false,
   hasResponseBody: true,
   hasExample: true,
   extensions: {},
@@ -44,7 +42,7 @@ const operations = [
   operation('getMySessions', 'Get my sessions', 'get', '/me/sessions', 'tag/me/get/me-sessions'),
 ];
 
-const schema = (name: string, tagsByKind: Record<string, string[]> = {}): GenComponentSchema => ({
+const schema = (name: string, tagsByKind: GenComponentSchema['tagsByKind'] = {}): GenComponentSchema => ({
   name,
   ref: `#/components/schemas/${name}`,
   type: 'object',

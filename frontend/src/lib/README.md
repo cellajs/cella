@@ -6,7 +6,7 @@
 Files by group:
 
 - **Boot side effects:** `zod-config`, `history-bind`, `embedded-context`, `monitoring`, and `i18n`, in the exact import order used by `main.tsx`. Files imported for side effects must run before other modules evaluate. Document-only setup uses `init*()` calls in `main.tsx` (`input-modality` here; the rest in `modules/shell/`).
-- **Boot context:** `embedded-context` (running inside an LTI platform iframe) and `memory-boot` (in-memory mode with no browser storage).
+- **Boot context:** `embedded-context` (running inside an LTI platform iframe), `page-visibility` (whether the page is in view, which an embedded page cannot read from `document.hidden`) and `memory-boot` (in-memory mode with no browser storage).
 - **API transport:** `api-client`, `api` (error types), `get-error-info` (error messages), `connectivity`, `server-down-store`, `rate-limits`, `own-writes`, and `server-clock`.
 - **Telemetry:** `monitoring`.
 - **i18n:** `i18n`, `i18n-locales`, and `form-error-message`.

@@ -5,7 +5,7 @@ caughtBy: nothing
 generate: true
 grep: storeDownloadBlobWithVariant, claimUpload, modules/attachment/query, resolveAttachmentUrl, getCloudUrl
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An attachment's file can be replaced in place
 

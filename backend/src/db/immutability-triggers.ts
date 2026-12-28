@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
-import { appConfig, hierarchy, toColumnName } from 'shared';
+import { entityIdColumnName, hierarchy } from 'shared';
 import { functionSql, literal, triggerSql } from '#/db/sql-objects';
 import { holdsReplaceableFiles, replaceStampColumn, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
 const baseEntityColumns = ['id', 'entity_type', 'created_at'] as const;
-const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
+const membershipChannelIdColumns = hierarchy.channelTypes.map(entityIdColumnName);
 
 /** `organization_id` and the link code never change either; the ancestor ids below the organization change when a row moves. */
 const productImmutableColumns = [...baseEntityColumns, 'organization_id', 'link_code'] as const;
@@ -139,8 +139,8 @@ const sharedRules: Record<string, ColumnRules> = {
 
 /** A channel's ancestor ids never change: the rows of its subtree carry them. */
 const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
-  appConfig.channelEntityTypes.flatMap((type) => {
-    const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
+  hierarchy.channelTypes.flatMap((type) => {
+    const ancestorColumns = hierarchy.getOrderedAncestors(type).map(entityIdColumnName);
     return ancestorColumns.length ? [[getTableName(entityTables[type]), { ...entityRules, fixed: [...baseEntityColumns, ...ancestorColumns] }]] : [];
   }),
 );
@@ -197,8 +197,8 @@ const rulesByFunction: Record<string, ColumnRules> = {
   ),
 };
 
-const channelTableNames = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
-const productTableNames = appConfig.productEntityTypes.map((type) => getTableName(entityTables[type]));
+const channelTableNames = hierarchy.channelTypes.map((type) => getTableName(entityTables[type]));
+const productTableNames = hierarchy.productTypes.map((type) => getTableName(entityTables[type]));
 
 /**
  * The trigger's `WHEN` for a column rule function: Postgres calls the function only for an update that moves a column it reads.

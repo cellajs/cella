@@ -10,7 +10,7 @@ import type { ConnectionConfig, LtiConnectionConfig } from '#/modules/connection
 import { organizationsTable } from '#/modules/organization/organization-db';
 
 /** The party a connection trusts: an institution behind an SSO federation, or an LTI platform that launches the app. */
-export const connectionKinds = ['sso', 'lti'] as const;
+const connectionKinds = ['sso', 'lti'] as const;
 export type ConnectionKind = (typeof connectionKinds)[number];
 
 /** `pending` until the institution activates the service at the federation; `disabled` rejects sign-ins. */

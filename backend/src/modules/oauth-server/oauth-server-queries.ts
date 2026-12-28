@@ -110,9 +110,9 @@ export async function stampGrantSignIn(ctx: DbContext, { grantId, authMethod, co
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId)));
 }
 
-/** Reads recorded sign-in metadata from a grant payload, returning nulls if absent. */
+/** The sign-in a grant's consent recorded, undefined for a grant that is gone; a grant stored but not stamped yet holds nulls. */
 export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: string }) {
-  const [row] = await ctx.var.db
+  const rows = await ctx.var.db
     .select({
       authMethod: sql<AuthMethod | null>`${oidcPayloadsTable.payload} ->> 'authMethod'`,
       connectionId: sql<string | null>`${oidcPayloadsTable.payload} ->> 'connectionId'`,
@@ -122,5 +122,5 @@ export async function findGrantSignIn(ctx: DbContext, { grantId }: { grantId: st
     .from(oidcPayloadsTable)
     .where(and(eq(oidcPayloadsTable.type, 'Grant'), eq(oidcPayloadsTable.id, grantId)))
     .limit(1);
-  return row ?? { authMethod: null, connectionId: null, proof: null, authTime: null };
+  return rows.at(0);
 }

@@ -29,6 +29,7 @@ describe('getValidProduct request scope', () => {
       var: {
         db: baseDb,
         actor: { kind: 'user', id: 'user-1', bindings: [], scopes: null },
+        archivedChannelIds: new Set(),
         ...scope,
       },
     }) as unknown as ActorContext;

@@ -1,18 +1,12 @@
 // review:unreviewed
 
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import {
-  type ChannelBase,
-  checkMemberInvite,
-  type InviteOutcome,
-  type ListInvitationsData,
-  type ListMembersData,
-  listInvitations,
-  listMembers,
-} from 'sdk';
+import { checkMemberInvite, type InviteOutcome, type ListInvitationsData, type ListMembersData, listInvitations, listMembers } from 'sdk';
 import { appConfig } from 'shared';
+import { inviteBatchMax } from 'shared/api-constants';
 import { chunks } from 'shared/utils/chunks';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import type { OrgChannel } from '~/modules/entities/types';
 import { membersSearchDefaults } from '~/modules/memberships/search-params-schemas';
 import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
 import type { PageRequest } from '~/query/lists/read-whole-list';
@@ -43,10 +37,7 @@ const keys = {
 
 export const memberQueryKeys = keys;
 
-/** The most addresses one invite or check request takes. */
-const inviteBatchSize = 50;
-
-const inviteBatches = (emails: string[]) => chunks(emails, inviteBatchSize);
+const inviteBatches = (emails: string[]) => chunks(emails, inviteBatchMax);
 
 /** A failing first batch throws; a later failure returns the sent results and every address left as `unsent`. */
 export const sendInBatches = async <T>(emails: string[], send: (batch: string[]) => Promise<T>) => {
@@ -63,11 +54,7 @@ export const sendInBatches = async <T>(emails: string[], send: (batch: string[])
   return { results, unsent: [] as string[] };
 };
 
-interface InviteCheckChannel extends Pick<ChannelBase, 'id' | 'entityType'> {
-  organizationId?: string | null;
-}
-
-export const inviteCheckQueryOptions = (channel: InviteCheckChannel, emails: string[]) =>
+export const inviteCheckQueryOptions = (channel: OrgChannel, emails: string[]) =>
   queryOptions({
     queryKey: [...keys.check(channel.id), emails] as const,
     queryFn: async ({ signal }): Promise<InviteOutcome[]> => {
@@ -120,5 +107,5 @@ const fetchMembersPage = (query: MemberFilters, path: ListMembersData['path'], p
 /** Reads past the cache; rows carry the counts and MFA setting the members table shows. */
 export const fetchMembersForExport = (params: MembersParams, page: PageRequest) => {
   const { organizationId, q, orderBy, role, channelId, channelType } = params;
-  return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: 'counts,mfa' }, { organizationId }, page);
+  return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: ['counts', 'mfa'] }, { organizationId }, page);
 };

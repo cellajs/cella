@@ -7,7 +7,7 @@ import type { RequestContext } from '#/core/context';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import type { ActType } from '#/modules/activities/act-types';
 
-export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
+export type RateLimitMode = GenRateLimitPolicy['mode'];
 /** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
 export type RateLimitIdentifier = 'ip' | 'email' | 'actorId' | 'organizationId';
 /** Limiter key part: single identifier or fallback chain (first available wins; unresolved chain returns 400). */

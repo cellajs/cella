@@ -26,8 +26,8 @@ app.post('/materialize', async (ctx) => {
     throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'Invalid body' } });
   }
 
-  const { sanitized } = await materializeDescriptionOp(parsed.data);
-  return ctx.json({ success: true, sanitized }, 200);
+  await materializeDescriptionOp(parsed.data);
+  return ctx.body(null, 204);
 });
 
 export const yjsInternalHandlers = app;

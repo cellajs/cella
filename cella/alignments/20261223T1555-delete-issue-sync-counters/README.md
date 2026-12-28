@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: wrong_books, remove_due_tenant, mintedAt, removeUserFactor, removeMyIdentity, removeMyEmail, removeUserIdentities, counted signal
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Stored rows are deleted, tokens are issued, and the sync engine keeps sync counters
 

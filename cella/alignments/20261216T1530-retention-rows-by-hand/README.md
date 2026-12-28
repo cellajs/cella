@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: appRetentionRecordLabels, retentionRecordLabels, RetentionRecordLabels, RetentionRowWording, recordOfPeriod, entitiesOfKind, cleanupWaitHours, lib/retention-schedule, retention.days_after, retention.at_anchor, retention.beyond_cap
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The privacy page's retention rows are written by hand
 

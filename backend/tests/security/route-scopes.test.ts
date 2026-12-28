@@ -33,7 +33,7 @@ describe('Route scopes', async () => {
   it('must not serve a scoped key the counts of members or of types its scopes leave out', async () => {
     const { organization, admin, headers } = await keysIn(['organization:read'], ['organization:read', 'attachment:read']);
     const path = { organizationId: organization.id };
-    const query = { include: 'counts' };
+    const query = { include: ['counts' as const] };
 
     const scoped = await call(getOrganization, { path, query, headers: headers[0] });
     expect(scoped.response.status).toBe(200);

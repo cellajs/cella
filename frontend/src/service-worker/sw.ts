@@ -1,6 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 51d724e4)
 
 /// <reference lib="webworker" />
+import type { CreatePushSubscriptionData, ListNotificationsData, ListNotificationsResponse } from 'sdk';
 import { ExpirationPlugin, type PrecacheEntry, Serwist, StaleWhileRevalidate } from 'serwist';
 import type { NotificationPushPayload } from 'shared/push-payload';
 import { linkCodePathname, linkPagePath, shortLinkPath } from 'shared/short-link';
@@ -15,6 +16,9 @@ declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST: (PrecacheEntry |
 declare const __BACKEND_URL__: string;
 declare const __RELEASES__: Releases;
 declare const __SERVICE_PATHS__: readonly string[];
+
+const notificationsPath: ListNotificationsData['url'] = '/notifications';
+const pushSubscriptionsPath: CreatePushSubscriptionData['url'] = '/push/subscriptions';
 
 // A short link redirects on the server, and the cached shell's framing policy would block an embedded page.
 const navigationDenylist = [
@@ -68,8 +72,14 @@ self.addEventListener('message', (event) => {
   port.postMessage(__RELEASES__);
 });
 
-// English only: the payload carries ids and a kind, never localized text.
-const pushTitles: Record<string, string> = { mention: 'You were mentioned', reply: 'New reply', comment: 'New comment' };
+// English only: the payload carries ids and a kind, never localized text. A kind an app adds shows the fallback title.
+const pushTitles: Record<string, string> = {
+  mention: 'You were mentioned',
+  reply: 'New reply',
+  comment: 'New comment',
+  'bundle.ready': 'Your export is ready to download',
+  'bundle.failed': 'Your export failed',
+} satisfies Partial<Record<ListNotificationsResponse['results'][number]['kind'], string>>;
 
 // Manual guard because the worker bundle excludes Zod.
 const isNotificationPush = (value: unknown): value is NotificationPushPayload =>
@@ -99,7 +109,7 @@ async function handleNotificationPush(data: NotificationPushPayload): Promise<vo
 // Push payloads omit counts; query the API for the current unread total.
 async function updateUnreadBadge(): Promise<void> {
   try {
-    const response = await fetch(`${__BACKEND_URL__}/notifications?maxPageSize=1`, { credentials: 'include' });
+    const response = await fetch(`${__BACKEND_URL__}${notificationsPath}?maxPageSize=1`, { credentials: 'include' });
     if (!response.ok) return;
     const body = await response.json();
     const unreadCount = isRecord(body) ? body.unreadCount : undefined;
@@ -135,7 +145,7 @@ async function resubscribe(oldSubscription: PushSubscription | null): Promise<vo
   try {
     const applicationServerKey = oldSubscription?.options.applicationServerKey ?? undefined;
     const subscription = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-    await fetch(`${__BACKEND_URL__}/push/subscriptions`, {
+    await fetch(`${__BACKEND_URL__}${pushSubscriptionsPath}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json' },

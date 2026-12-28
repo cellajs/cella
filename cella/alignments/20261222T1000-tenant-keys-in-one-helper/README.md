@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: channelSlugConstraints, organizationForeignKey, channelRelationConstraints, tenantsTable.id, attachmentsTable, INSERT INTO activities
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A channel table takes its keys from one helper, and a product table keys to its organization through its own
 

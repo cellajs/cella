@@ -2,10 +2,9 @@
 
 import { eq } from 'drizzle-orm';
 import { getAttachment, getOrganization, updateAttachment, updateOrganization } from 'sdk';
-import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import { type ChannelEntityType, entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
-import { toColumnName, toTableName } from 'shared/utils/schema-naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { updateStamps } from '#/db/utils/stamps';
@@ -17,6 +16,7 @@ import { getEntityTable } from '#/tables';
 import { defaultHeaders } from './fixtures';
 import { maintenanceDb } from './helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from './hierarchy-helpers';
+import { readOperations } from './openapi-document';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
@@ -154,40 +154,33 @@ describe('Conditional writes', async () => {
   });
 });
 
-const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
-
-const entityTypeOfIdParam = new Map<string, string>(Object.entries(appConfig.entityIdColumnKeys).map(([type, key]) => [key, type]));
+const entityTypeOfIdParam = new Map<string, string>(hierarchy.allTypes.map((type) => [entityIdColumnKey(type), type]));
 
 /** Each route the app's OpenAPI document gives `If-Match` rejects a stale tag with 412 and writes nothing. */
 describe('Stale If-Match on every conditional route', async () => {
   const { apiApp } = await import('#/routes');
-  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'preconditions', version: '0' } });
-
-  const routes = Object.entries(paths).flatMap(([path, item]) =>
-    httpMethods.flatMap((method) => {
-      const operation = item[method];
-      const parameters = (operation?.parameters ?? []).flatMap((parameter) => ('$ref' in parameter ? [] : [parameter]));
-      if (!operation || !parameters.some(({ in: at, name }) => at === 'header' && name === 'If-Match')) return [];
-      // A custom method reads `/~verb` in the app's own document, `:verb` in the published document.
-      const [, entityPath = path, idParam = '', verb] = /^(.*\/\{(\w+)\})(?:\/~([a-z][a-z0-9-]*))?$/.exec(path) ?? [];
-      const body = operation.requestBody && !('$ref' in operation.requestBody) ? operation.requestBody : undefined;
-      const query = parameters.flatMap(({ in: at, name, required, schema }) => {
-        const value = schema && !('$ref' in schema) ? (schema.enum?.[0] ?? schema.default) : undefined;
-        return at === 'query' && required && value !== undefined ? [[name, String(value)]] : [];
-      });
-      return [
-        {
-          name: `${method.toUpperCase()} ${verb ? `${entityPath}:${verb}` : path} (${operation.operationId})`,
-          method: method.toUpperCase(),
-          path: verb ? `${entityPath}:${verb}` : path,
-          entityPath,
-          entityType: entityTypeOfIdParam.get(idParam),
-          query: new URLSearchParams(query),
-          body: body && JSON.stringify(body.content['application/json']?.example ?? {}),
-        },
-      ];
-    }),
-  );
+  const routes = (await readOperations()).flatMap(({ path, method, operation }) => {
+    const parameters = (operation.parameters ?? []).flatMap((parameter) => ('$ref' in parameter ? [] : [parameter]));
+    if (!parameters.some(({ in: at, name }) => at === 'header' && name === 'If-Match')) return [];
+    // A custom method reads `/~verb` in the app's own document, `:verb` in the published document.
+    const [, entityPath = path, idParam = '', verb] = /^(.*\/\{(\w+)\})(?:\/~([a-z][a-z0-9-]*))?$/.exec(path) ?? [];
+    const body = operation.requestBody && !('$ref' in operation.requestBody) ? operation.requestBody : undefined;
+    const query = parameters.flatMap(({ in: at, name, required, schema }) => {
+      const value = schema && !('$ref' in schema) ? (schema.enum?.[0] ?? schema.default) : undefined;
+      return at === 'query' && required && value !== undefined ? [[name, String(value)]] : [];
+    });
+    return [
+      {
+        name: `${method.toUpperCase()} ${verb ? `${entityPath}:${verb}` : path} (${operation.operationId})`,
+        method: method.toUpperCase(),
+        path: verb ? `${entityPath}:${verb}` : path,
+        entityPath,
+        entityType: entityTypeOfIdParam.get(idParam),
+        query: new URLSearchParams(query),
+        body: body && JSON.stringify(body.content['application/json']?.example ?? {}),
+      },
+    ];
+  });
 
   let tenant: TestTenant;
   const rowIds = new Map<string, string>();
@@ -209,21 +202,8 @@ describe('Stale If-Match on every conditional route', async () => {
   /** A channel below the organization, seeded after the channels above it. */
   const seedChannel = async (channelType: ChannelEntityType) => {
     const plan = buildTestEntityHierarchyPlan({ entityType: channelType, organizationId: tenant.organization.id, makeChannelId: () => generateId() });
-    const parentChannelType = hierarchy.getParent(channelType);
-    const parentId = parentChannelType && plan.channelIdsByType[parentChannelType];
-    if (!parentChannelType || !parentId) throw new Error(`${channelType} has no parent channel to seed it under`);
-    const parentIdKey = appConfig.entityIdColumnKeys[parentChannelType];
     const id = generateId();
-    const row = {
-      channelType,
-      id,
-      tableName: toTableName(channelType),
-      parentChannelType,
-      parentId,
-      parentIdKey,
-      parentColumnName: toColumnName(parentIdKey),
-    };
-    await seedHome({ ...plan, seedChannelRows: [...plan.seedChannelRows, { ...row, ancestorColumns: plan.sqlChannelColumns }] });
+    await seedHome({ ...plan, seedChannelRows: [...plan.seedChannelRows, { channelType, id, ancestorColumns: plan.sqlChannelColumns }] });
     return id;
   };
 

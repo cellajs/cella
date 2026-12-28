@@ -5,7 +5,7 @@ import type { Vu } from '@cellajs/cli/bench';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { appConfig } from 'shared';
-import { yjsCloseCodes, yjsMessageTypes, yjsRejections, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
+import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import WebSocket from 'ws';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
@@ -182,9 +182,9 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
     if (seedId !== null && seedId !== next) vu.counter('yjs.seed_id_changes');
     seedId = next;
   };
-  // Sent after each handshake and on a change: `None` is no rejection.
+  // Sent after each handshake and on a change: 0 is no rejection.
   provider.messageHandlers[yjsMessageTypes.Rejection] = (_encoder, decoder) => {
-    if (decoding.readVarUint(decoder) !== yjsRejections.None) vu.counter('yjs.rejections');
+    if (decoding.readVarUint(decoder) !== 0) vu.counter('yjs.rejections');
   };
   provider.messageHandlers[yjsMessageTypes.Saved] = () => {
     const sentAt = ledger.unsaved.shift();

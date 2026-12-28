@@ -51,7 +51,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
-  const queryOptions = membersListQueryOptions({ channelId, channelType, organizationId, ...search, include: 'counts,mfa' });
+  const queryOptions = membersListQueryOptions({ channelId, channelType, organizationId, ...search, include: ['counts', 'mfa'] });
 
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined } });

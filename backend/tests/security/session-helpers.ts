@@ -9,6 +9,7 @@ import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import { streamErrorSchema } from '#/schemas/stream-schemas';
 import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
 import { authCookie, CookieJar, cookiesAfter, expectRejection, insertTestSession, sentEmails, setCookiePair, type TestSessionOpts } from '../helpers';
@@ -180,7 +181,7 @@ export const cancelOpenStreams = () => Promise.all(openStreams.splice(0).map((st
 export async function expectClosedWith(stream: OpenStream, code: string) {
   await vi.waitFor(() => expect(stream.ended()).toBe(true), { timeout: 2000 });
   const errors = stream.events.filter((e) => e.event === 'error');
-  expect(errors.map((e) => (JSON.parse(e.data) as { code: string }).code)).toEqual([code]);
+  expect(errors.map((e) => streamErrorSchema.parse(JSON.parse(e.data)).code)).toEqual([code]);
 }
 
 /** The server still streams to this session: no error event, and its subscriber is still registered. */

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: HierarchyOverrides, PermissionCheckOptions, configurePolicyMatrix, checksUnderBindings, inRoleRank, deepOverrides, wideOverrides, configureDeepPolicies, deepReadPolicies, deepItemPolicies
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The permission engine takes its rules as one value
 

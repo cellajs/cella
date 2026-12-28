@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: productUpdateVariables, reportReplacedFields, isOverwrittenInFold
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A replaced offline edit is reported where updates are sent
 

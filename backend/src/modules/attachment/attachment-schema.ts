@@ -1,13 +1,12 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import { presignBatchMax } from 'shared/api-constants';
 import { attachmentKinds, linkContentType } from 'shared/file-kind';
 import { productBodies } from '#/core/product-bodies';
 import { schemaTags } from '#/core/schema-tags';
 import { createInsertSchema, createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
-import type { UnservedColumnsOf } from '#/db/utils/served-columns';
-import type { WithActorRefs } from '#/modules/actors/actor-refs';
-import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
+import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { linkCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
@@ -75,7 +74,9 @@ export const attachmentSchema = z
   });
 
 /** An attachment as a write or a single read returns it: its served columns, its writers as references. */
-export type AttachmentResponse = WithActorRefs<Omit<AttachmentModel, UnservedColumnsOf<typeof attachmentsTable>>>;
+export type AttachmentResponse = z.infer<typeof attachmentSchema>;
+
+const fileSizeSchema = z.number().int().min(0);
 
 const attachmentCreateBodySchema = attachmentInsertSchema
   .pick({
@@ -91,10 +92,8 @@ const attachmentCreateBodySchema = attachmentInsertSchema
   })
   .extend({
     id: validUuidSchema,
-    size: z.number().int().min(0),
-    linkCard: linkCardSchema.optional().openapi({
-      description: 'Creates a link attachment with no `keys` and the link content type.',
-    }),
+    size: fileSizeSchema,
+    linkCard: linkCardSchema.optional(),
     draft: z.boolean().optional().openapi({
       description: 'Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.',
     }),
@@ -134,29 +133,21 @@ export const attachmentUpdateBodySchema = attachmentBodies.updateBodySchema;
 
 export const attachmentBatchUpdateBodySchema = attachmentBodies.batchUpdateBodySchema;
 
+const storedKeysSchema = attachmentKeysSchema.required({ original: true });
+
 /** The storage keys a deferred upload produced, for a row created while its file was still local. */
-export const attachmentLinkKeysBodySchema = z.object({
-  keys: attachmentKeysSchema.required({ original: true }),
-  convertedContentType: z.string().max(maxLength.field).nullable().optional(),
-});
+export const attachmentLinkKeysBodySchema = attachmentInsertSchema.pick({ convertedContentType: true }).extend({ keys: storedKeysSchema });
 
 /** Another file for an attachment that has one stored: what the row holds of its file, with the original it gives up. */
-export const attachmentReplaceFileBodySchema = z.object({
-  keys: attachmentKeysSchema.required({ original: true }),
+export const attachmentReplaceFileBodySchema = attachmentSelectSchema.pick({ filename: true, convertedContentType: true }).extend({
+  keys: storedKeysSchema,
   replacesKey: z.string().max(maxLength.url).openapi({
     description: 'Expected current `keys.original` value; the replacement is rejected if another write has already replaced the file.',
   }),
-  filename: z.string().max(maxLength.field),
-  contentType: z
-    .string()
-    .max(maxLength.field)
-    .refine((contentType) => contentType !== linkContentType, 'A link holds no file'),
-  size: z
-    .number()
-    .int()
-    .min(0)
-    .openapi({ description: 'File size of the original in bytes; overwritten with the stored object size when verified against the bucket.' }),
-  convertedContentType: z.string().max(maxLength.field).nullable(),
+  contentType: attachmentSelectSchema.shape.contentType.refine((contentType) => contentType !== linkContentType, 'A link holds no file'),
+  size: fileSizeSchema.openapi({
+    description: 'File size of the original in bytes; overwritten with the stored object size when verified against the bucket.',
+  }),
 });
 
 export const attachmentBatchResponseSchema = batchResponseSchema(attachmentSchema);
@@ -179,18 +170,12 @@ export const attachmentListQuerySchema = productListQuerySchema({
 /** Selectable stored-file variants: the cloud variants of the frontend `BlobVariant`. */
 export const attachmentVariantSchema = attachmentKeysSchema.keyof();
 
-/**
- * The most attachments one `presignAttachmentUrls` request lists.
- * @public
- */
-export const presignedUrlsCap = 50;
-
 /** Names a private file by `attachmentId` and `variant`: a client never submits a storage key. */
 export const attachmentPresignedUrlsBodySchema = z.object({
   items: z
     .array(z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema.default('original') }))
     .min(1)
-    .max(presignedUrlsCap),
+    .max(presignBatchMax),
 });
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
@@ -202,15 +187,10 @@ export const presignShareUrlsBodySchema = linkCodeBodySchema.extend({
 });
 
 /** A visitor's view of a shared attachment: the file or the link, and nothing of where it lives or who keeps it. */
-export const attachmentVisitorViewSchema = z.object({
-  id: validUuidSchema,
-  name: z.string(),
-  filename: z.string(),
-  contentType: z.string(),
-  convertedContentType: z.union([z.string(), z.null()]),
-  size: z.number().int(),
-  linkCard: z.union([linkCardSchema, z.null()]).describe('Link card metadata for a link attachment, or null for a file.'),
-  variants: z
-    .array(attachmentVariantSchema)
-    .openapi({ description: 'Stored file variants a visitor can presign, with `original` first; empty for a link.' }),
-});
+export const attachmentVisitorViewSchema = attachmentSelectSchema
+  .pick({ id: true, name: true, filename: true, contentType: true, convertedContentType: true, size: true, linkCard: true })
+  .extend({
+    variants: z
+      .array(attachmentVariantSchema)
+      .openapi({ description: 'Stored file variants a visitor can presign, with `original` first; empty for a link.' }),
+  });

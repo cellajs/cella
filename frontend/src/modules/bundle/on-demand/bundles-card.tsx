@@ -17,7 +17,6 @@ import { TileConfirm } from '~/modules/common/confirm/tile-confirm';
 import { DateTooltip } from '~/modules/common/date-tooltip';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
-import { countText } from '~/modules/common/search/count-text';
 import { Spinner } from '~/modules/common/spinner';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -166,7 +165,8 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
                           {t('c:export.download_part', { volume: index + 1 })}
                         </span>
                         <span className="text-muted-foreground truncate">
-                          {formatBytes(volume.bytes)} · {countText(t, { count: volume.fileCount, resource: 'c:file' })}
+                          {formatBytes(volume.bytes)} ·{' '}
+                          {t('c:resource_count', { count: volume.fileCount, resource: t('c:file', { count: volume.fileCount }) })}
                         </span>
                       </span>
                       <Button

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getTableColumns } from 'drizzle-orm';
-import { appConfig, hierarchy, type ProductEntityType } from 'shared';
+import { entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import { productMocksByType } from '#/mocks/product-mocks.gen';
 import { getEntityTable } from '#/tables';
 
@@ -27,7 +27,7 @@ export function buildInsertableProduct(
       .map(([prop]) => prop),
   );
   // Nullable ancestors insert as null unless overridden: the mock's invented ids fail their foreign keys.
-  const nullableAncestorKeys = new Set<string>(hierarchy.getNullableAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]));
+  const nullableAncestorKeys = new Set<string>(hierarchy.getNullableAncestors(entityType).map((type) => entityIdColumnKey(type)));
   const row: Record<string, unknown> = {};
   for (const [prop, value] of Object.entries(mock)) {
     // The database draws a row's link code: two rows of one mock key would share the mock's.

@@ -2,6 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
+import { passkeyChallengePurposes } from '#/modules/auth/flows/passkeys/passkey-challenges-db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { maxLength } from '#/schemas';
 
@@ -14,20 +15,21 @@ const userHandleString = z
   .max(86)
   .regex(/^[A-Za-z0-9_-]{1,86}$/);
 
-const passkeyPurposeSchema = z.enum(['authentication', 'mfa']);
-const challengePurposeSchema = z.enum([...passkeyPurposeSchema.options, 'registration']);
+/** A `step-up` challenge comes only from the step-up route, which needs a session. */
+const challengePurposeSchema = z.enum(passkeyChallengePurposes).exclude(['step-up']);
+const passkeyPurposeSchema = challengePurposeSchema.exclude(['registration']);
 
 /** A passkey as a response carries it: without its credential, its counter and the columns kept for a move to another authenticator. */
-export const passkeySchema = createSelectSchema(passkeysTable).omit({
-  credentialId: true,
-  publicKey: true,
-  counter: true,
-  transports: true,
-  aaguid: true,
-  attestationFormat: true,
-  backupEligible: true,
-  backupState: true,
-  userHandle: true,
+export const passkeySchema = createSelectSchema(passkeysTable).pick({
+  id: true,
+  userId: true,
+  deviceName: true,
+  deviceType: true,
+  deviceOs: true,
+  browser: true,
+  nameOnDevice: true,
+  createdAt: true,
+  lastUsedAt: true,
 });
 
 /** WebAuthn registration response (`RegistrationResponseJSON`); binary fields are base64url strings. */
@@ -44,7 +46,6 @@ const webAuthnAttestationSchema = z.object({
     publicKey: z.string().max(webAuthnBlobLength).optional(),
   }),
   authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-  clientExtensionResults: z.unknown().optional(),
   type: z.literal('public-key'),
 });
 export type WebAuthnAttestation = z.infer<typeof webAuthnAttestationSchema>;
@@ -60,7 +61,6 @@ export const webAuthnAssertionSchema = z.object({
     userHandle: userHandleString.optional(),
   }),
   authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-  clientExtensionResults: z.unknown().optional(),
   type: z.literal('public-key'),
 });
 export type WebAuthnAssertion = z.infer<typeof webAuthnAssertionSchema>;
@@ -74,14 +74,13 @@ export const passkeyCreateBodySchema = z.object({
 
 export const passkeyChallengeBodySchema = z.object({ purpose: challengePurposeSchema });
 
-/** WebAuthn transport values (§5.8.4): browsers ignore any other. */
-export const passkeyTransportSchema = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
-export type PasskeyTransport = z.infer<typeof passkeyTransportSchema>;
-
-/** `credentials` are the passkeys an MFA or step-up allows or a registration excludes; empty for a sign-in. */
+/**
+ * `credentials` are the passkeys an MFA or step-up allows or a registration excludes; empty for a sign-in.
+ * Browsers ignore a transport value they do not know (WebAuthn §5.8.4).
+ */
 export const passkeyChallengeSchema = z.object({
   challenge: z.string(),
-  credentials: z.array(z.object({ id: z.string(), transports: z.array(passkeyTransportSchema).optional() })),
+  credentials: z.array(z.object({ id: z.string(), transports: z.array(z.string()).optional() })),
 });
 
 export const passkeyVerificationBodySchema = z.object({ assertion: webAuthnAssertionSchema, purpose: passkeyPurposeSchema });

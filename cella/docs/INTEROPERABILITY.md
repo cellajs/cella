@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Interoperability
 
 This page explains how external software integrates with your app via [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0), [OAuth 2.1](https://oauth.net/2.1/), [MCP](https://modelcontextprotocol.io), [LTI 1.3](https://www.1edtech.org/standards/lti).

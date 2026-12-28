@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Institutional sign-in
 
 How tenants connect identity federations via [OpenID Connect](https://openid.net/developers/how-connect-works/), provision accounts, and enforce institutional sign-in.

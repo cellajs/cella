@@ -3,10 +3,10 @@
 import { config } from '../../config/config.default.ts';
 import { type AppServiceConfig, templateServices } from './types.ts';
 
-type AppBackendServices = Omit<typeof config.services, (typeof templateServices)[number]>;
+type Services = typeof config.services;
 
 /** Each service of `S` that declares a `path`, to that path. */
-type PathsOf<S> = { [K in keyof S as S[K] extends { path: string } ? K : never]: Extract<S[K], { path: string }>['path'] };
+type PathsOf<S> = { [K in keyof S as S[K] extends { path: string } ? K : never]: S[K] extends { path: infer P } ? P : never };
 
 const templateServiceNames: readonly string[] = templateServices;
 
@@ -14,17 +14,13 @@ const templateServiceNames: readonly string[] = templateServices;
 // Cast: `Object.fromEntries` types the keys of this map as string.
 export const appBackendServices = Object.fromEntries(
   Object.entries(config.services).filter(([name]) => !templateServiceNames.includes(name)),
-) as AppBackendServices;
-
-// Cast: `Object.fromEntries` types the keys of this map as string.
-const pathsOf = <S extends Record<string, AppServiceConfig>>(services: S) =>
-  Object.fromEntries(Object.entries<AppServiceConfig>(services).flatMap(([name, { path }]) => (path ? [[name, path]] : []))) as PathsOf<S>;
-
-/** Each app backend service's path by its name, for the services that declare a `path`. */
-export const appBackendServicePaths = pathsOf(appBackendServices);
+) as Omit<Services, (typeof templateServices)[number]>;
 
 /** Each service's `path` under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
-export const servicePaths = pathsOf(config.services);
+// Cast: `Object.fromEntries` types the keys of this map as string.
+export const servicePaths = Object.fromEntries(
+  Object.entries<AppServiceConfig>(config.services).flatMap(([name, { path }]) => (path ? [[name, path]] : [])),
+) as PathsOf<Services>;
 
 /** Auth module mount path under the API for sign-in flows and federation callbacks. */
 export const authPath = `${servicePaths.backend}/auth` as const;

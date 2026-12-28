@@ -2,10 +2,10 @@
 
 import {
   type AncestorChannelType,
-  appConfig,
   type ChannelEntityType,
   type EntityIdColumns,
   type EntityType,
+  entityIdColumnKey,
   type HomeChannelType,
   hierarchy,
   type NullableAncestorType,
@@ -19,12 +19,12 @@ type MockEntityChannelIdColumns<E extends string> = EntityIdColumns<AncestorChan
 
 const mockIdColumns = (entityTypes: Iterable<ChannelEntityType>) => {
   const columns: Record<string, string> = {};
-  for (const entityType of entityTypes) columns[appConfig.entityIdColumnKeys[entityType]] = mockUuid();
+  for (const entityType of entityTypes) columns[entityIdColumnKey(entityType)] = mockUuid();
   return columns;
 };
 
 /** One mock id per configured channel type's id column. */
-export const generateMockChannelIdColumns = (): MockChannelIdColumns => mockIdColumns(appConfig.channelEntityTypes) as MockChannelIdColumns;
+export const generateMockChannelIdColumns = (): MockChannelIdColumns => mockIdColumns(hierarchy.channelTypes) as MockChannelIdColumns;
 
 /** One mock id per ancestor channel id column of a product type. */
 export const generateMockEntityChannelIdColumns = <E extends ProductEntityType>(entityType: E): MockEntityChannelIdColumns<E> =>
@@ -34,9 +34,7 @@ type MockActivityChannelIdColumns = EntityIdColumns<AncestorChannelType<ProductE
 
 /** Mirrors the unique strict-ancestor columns in `activityChannelColumns`. */
 export const generateMockActivityChannelIdColumns = (): MockActivityChannelIdColumns =>
-  mockIdColumns(
-    new Set(appConfig.productEntityTypes.flatMap((entityType) => hierarchy.getOrderedAncestors(entityType))),
-  ) as MockActivityChannelIdColumns;
+  mockIdColumns(new Set(hierarchy.productTypes.flatMap((entityType) => hierarchy.getOrderedAncestors(entityType)))) as MockActivityChannelIdColumns;
 
 /** A create item's home ids as `homeFieldsSchema` types them: optional for a nullable ancestor. */
 type CreateItemHomeIds<E extends ProductEntityType> = EntityIdColumns<Exclude<HomeChannelType<E>, NullableAncestorType<E>> & EntityType, string> &
@@ -44,8 +42,8 @@ type CreateItemHomeIds<E extends ProductEntityType> = EntityIdColumns<Exclude<Ho
 
 /** The home id a create item specifies for `row`: its deepest home below the organization, and none for a row in the organization. */
 export const homeIdsOf = <E extends ProductEntityType>(entityType: E, row: Record<string, unknown>): CreateItemHomeIds<E> => {
-  const homes = hierarchy.possibleHomeChannels(entityType).filter((type) => type !== 'organization');
-  const key = homes.map((type) => appConfig.entityIdColumnKeys[type]).find((idKey) => typeof row[idKey] === 'string');
+  const homes = hierarchy.getPossibleHomeChannels(entityType).filter((type) => type !== 'organization');
+  const key = homes.map((type) => entityIdColumnKey(type)).find((idKey) => typeof row[idKey] === 'string');
   // Cast: the key is built per hierarchy level at runtime, which the mapped type cannot follow.
   return (key ? { [key]: row[key] } : {}) as CreateItemHomeIds<E>;
 };

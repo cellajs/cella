@@ -4,11 +4,11 @@ import { sql } from 'drizzle-orm';
 import { type AnyPgTable, check, foreignKey, index, type PgColumn, unique, uuid } from 'drizzle-orm/pg-core';
 import {
   type AncestorChannelType,
-  appConfig,
   type ChannelEntityType,
   type ChannelTypeBelowOrganization,
   type EntityIdColumns,
   type EntityType,
+  entityIdColumnKey,
   entityIdColumnName,
   hierarchy,
   type NullableAncestorType,
@@ -35,7 +35,7 @@ const channelTable = (channelType: ChannelEntityType): ChannelTable => channelTa
 /** The organization id column keys to the organization; a channel below it keys `(organization_id, <channel>_id)` to its pair. */
 const channelForeignKey = (table: ChannelNamingColumns, type: ChannelEntityType) => {
   const target = channelTable(type);
-  const column = table[appConfig.entityIdColumnKeys[type]];
+  const column = table[entityIdColumnKey(type)];
   if (!target.organizationId) return foreignKey({ columns: [column], foreignColumns: [target.id] }).onDelete('cascade');
   return tenantForeignKey({ organizationId: table.organizationId }, column, { organizationId: target.organizationId, id: target.id });
 };
@@ -44,8 +44,12 @@ const channelForeignKey = (table: ChannelNamingColumns, type: ChannelEntityType)
 const channelForeignKeys = (table: ChannelNamingColumns, channelTypes: readonly ChannelEntityType[]) =>
   channelTypes.map((type) => channelForeignKey(table, type));
 
-const ancestorIndex = (tableName: string, table: ChannelNamingColumns, type: ChannelEntityType) =>
-  index(`${tableName}_${entityIdColumnName(type)}_index`).on(table[appConfig.entityIdColumnKeys[type]]);
+/** A nullable column's index holds no null entries: Postgres would read one per row without that channel for each `IS NULL`. */
+const ancestorIndex = (tableName: string, table: ChannelNamingColumns, type: ChannelEntityType, nullable = false) => {
+  const column = table[entityIdColumnKey(type)];
+  const ancestor = index(`${tableName}_${entityIdColumnName(type)}_index`).on(column);
+  return nullable ? ancestor.where(sql`${column} is not null`) : ancestor;
+};
 
 /** Strict ancestors are non-null columns, except declared `nullableAncestors`. */
 type ChannelRelationColumns<E extends string> = EntityIdColumns<Exclude<AncestorChannelType<E>, NullableAncestorType<E>> & EntityType, NotNullUuid> &
@@ -59,7 +63,7 @@ export const channelRelationColumns = <E extends ProductEntityType>(entityType: 
   const columns: Record<string, NotNullUuid | NullableUuid> = {};
 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
-    columns[appConfig.entityIdColumnKeys[ancestor]] = nullableAncestors.has(ancestor) ? uuid() : uuid().notNull();
+    columns[entityIdColumnKey(ancestor)] = nullableAncestors.has(ancestor) ? uuid() : uuid().notNull();
   }
 
   return columns as ChannelRelationColumns<E>;
@@ -68,7 +72,10 @@ export const channelRelationColumns = <E extends ProductEntityType>(entityType: 
 /** A product table's key per ancestor, and an index per ancestor below the organization (`productIndexes` has its own). */
 export const channelRelationConstraints = (tableName: string, table: ChannelNamingColumns, entityType: ProductEntityType) => {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
-  const indexes = ancestors.filter((type) => type !== 'organization').map((type) => ancestorIndex(tableName, table, type));
+  const nullableAncestors = new Set<ChannelEntityType>(hierarchy.getNullableAncestors(entityType));
+  const indexes = ancestors
+    .filter((type) => type !== 'organization')
+    .map((type) => ancestorIndex(tableName, table, type, nullableAncestors.has(type)));
   return [...indexes, ...channelForeignKeys(table, ancestors)];
 };
 
@@ -94,25 +101,22 @@ type MembershipChannelColumns = EntityIdColumns<ChannelTypeBelowOrganization & E
 export const membershipChannelColumns = (): MembershipChannelColumns => {
   const columns: Record<string, NullableUuid> = {};
 
-  for (const channelType of appConfig.channelEntityTypes) {
-    if (channelType === 'organization') continue;
-    columns[appConfig.entityIdColumnKeys[channelType]] = uuid();
-  }
+  for (const channelType of hierarchy.channelTypesBelowOrganization) columns[entityIdColumnKey(channelType)] = uuid();
 
   return columns as MembershipChannelColumns;
 };
 
 /** The key of `organizationId` and of each `membershipChannelColumns` column. */
-export const membershipChannelForeignKeys = (table: ChannelNamingColumns) => channelForeignKeys(table, appConfig.channelEntityTypes);
+export const membershipChannelForeignKeys = (table: ChannelNamingColumns) => channelForeignKeys(table, hierarchy.channelTypes);
 
 /** `channel_id` equals its `channel_type`'s id column, whose key thus covers `channel_id` too. */
 export const membershipChannelIdCheck = (tableName: string, table: Record<string, PgColumn>) =>
   check(
     `${tableName}_channel_id_check`,
     sql.join(
-      appConfig.channelEntityTypes.map(
+      hierarchy.channelTypes.map(
         (type) =>
-          sql`(${table.channelType} = ${sql.raw(literal(type))} AND ${table.channelId} IS NOT DISTINCT FROM ${table[appConfig.entityIdColumnKeys[type]]})`,
+          sql`(${table.channelType} = ${sql.raw(literal(type))} AND ${table.channelId} IS NOT DISTINCT FROM ${table[entityIdColumnKey(type)]})`,
       ),
       sql` OR `,
     ),
@@ -123,7 +127,7 @@ export const channelRoleCheck = (tableName: string, table: { channelType: PgColu
   check(
     `${tableName}_role_check`,
     sql.join(
-      appConfig.channelEntityTypes.map((type) => {
+      hierarchy.channelTypes.map((type) => {
         const declaredRoles = hierarchy.getRoles(type).map(literal);
         return sql`(${table.channelType} = ${sql.raw(literal(type))} AND ${table.role} IN (${sql.raw(declaredRoles.join(', '))}))`;
       }),
@@ -135,8 +139,8 @@ export const channelRoleCheck = (tableName: string, table: { channelType: PgColu
 export const activityChannelColumns = (): ActivityChannelColumns => {
   const columns: Record<string, NullableUuid> = {};
 
-  const ancestorTypes = new Set(appConfig.productEntityTypes.flatMap((entityType) => hierarchy.getOrderedAncestors(entityType)));
-  for (const channelType of ancestorTypes) columns[appConfig.entityIdColumnKeys[channelType]] = uuid();
+  const ancestorTypes = new Set(hierarchy.productTypes.flatMap((entityType) => hierarchy.getOrderedAncestors(entityType)));
+  for (const channelType of ancestorTypes) columns[entityIdColumnKey(channelType)] = uuid();
 
   return columns as ActivityChannelColumns;
 };

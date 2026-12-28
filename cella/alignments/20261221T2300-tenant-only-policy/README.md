@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: includeDeleted, tenantRead, tenantReadById, tenantWrite, tenantWriteById, withRlsTx, findNamedFileKeys, deletedAt
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The tenant policy checks only the tenant: each product query filters its deleted rows
 

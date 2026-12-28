@@ -1,25 +1,28 @@
 // review:unreviewed
 
 import { Outlet } from '@tanstack/react-router';
-import type { ChannelEntityType } from 'shared';
-import type { SlotContexts } from '~/lib/placements';
+import { Suspense } from 'react';
+import { appConfig } from 'shared';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import type { PageHeaderContent } from '~/modules/common/page/header';
 import { PageTabNav } from '~/modules/common/page/tab-nav';
 import { ScrollReset } from '~/modules/common/scroll-reset';
-import { TabSheet } from '~/modules/entities/tab-sheet';
+import { RouteTabSheet } from '~/modules/entities/tab-sheet';
 import { type TabsChannel, useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import { AddLtiTab } from '~/modules/lti-platform/add-lti-tab';
+import { lazyNamed } from '~/utils/lazy-named';
 
-interface ChannelPageTabsProps<C extends ChannelEntityType> {
-  /** The page's header, whose entity is the channel; its slot context types what a sheet tab's tool renders. */
-  header: PageHeaderContent & { entity: TabsChannel & SlotContexts[`${C}.tabs`] & { entityType: C } };
+const LtiFrames = lazyNamed(() => import('~/modules/lti-platform/lti-frames'), 'LtiFrames');
+
+interface ChannelPageTabsProps {
+  /** The page's header, whose entity is the channel. */
+  header: PageHeaderContent & { entity: TabsChannel };
   /** The channel's layout route, whose children are its tabs. */
   parentRouteId: string;
 }
 
-/** A channel page's tab bar, the tab it shows and a More menu tab opened over it as a sheet. */
-export function ChannelPageTabs<C extends ChannelEntityType>({ header, parentRouteId }: ChannelPageTabsProps<C>) {
+/** A channel page's tab bar, the tab it shows, its LTI tabs' frames and a More menu tab opened over it as a sheet. */
+export function ChannelPageTabs({ header, parentRouteId }: ChannelPageTabsProps) {
   const channel = header.entity;
   const tabOptions = useChannelTabOptions(channel);
 
@@ -28,9 +31,13 @@ export function ChannelPageTabs<C extends ChannelEntityType>({ header, parentRou
       <PageTabNav header={header} parentRouteId={parentRouteId} end={<AddLtiTab channel={channel} />} {...tabOptions} />
       <FocusViewContainer>
         <Outlet />
+        {appConfig.has.ltiPlatform && (
+          <Suspense>
+            <LtiFrames key={channel.id} channel={channel} parentRouteId={parentRouteId} slotConfig={tabOptions.slotConfig} />
+          </Suspense>
+        )}
       </FocusViewContainer>
-      {/* Explicit: inferred from the header's `ChannelBase`, the type would narrow to the template's one channel type */}
-      <TabSheet<C> channel={channel} parentRouteId={parentRouteId} options={tabOptions} />
+      <RouteTabSheet channel={channel} parentRouteId={parentRouteId} options={tabOptions} />
     </ScrollReset>
   );
 }

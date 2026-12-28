@@ -2,8 +2,8 @@
 
 import { defaultToggledState } from '@blocknote/core';
 import { type MouseEvent, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
-import { findMatchRanges } from 'shared/utils/text-match';
-import { useMatchTerms } from '~/modules/common/match-highlight/match-terms';
+import type { TextFold } from 'shared/utils/text-match';
+import { useMatchFold, useMatchTerms } from '~/modules/common/match-highlight/match-terms';
 
 // BlockNote's toggle: a frame holds the arrow and a slot with the nested blocks.
 const toggleFrame = '.bn-toggle-frame';
@@ -55,18 +55,18 @@ const subscribeToggleStates = (listener: () => void) => {
   };
 };
 
-const hidesMatch = (button: Element, terms: string[]) => {
+const hidesMatch = (button: Element, terms: string[], fold: TextFold) => {
   if (!terms.length) return false;
-  const children = button.parentElement?.querySelector(`:scope > ${toggleSlot}`);
-  return !!children && findMatchRanges(children.textContent ?? '', terms).length > 0;
+  const text = fold(button.parentElement?.querySelector(`:scope > ${toggleSlot}`)?.textContent ?? '');
+  return terms.some((term) => text.includes(term));
 };
 
 /** Opens a static render's toggles that are stored open or hide a match the reader has not closed (`dismissed`). */
-const showToggles = (container: Element, { terms, dismissed }: { terms: string[]; dismissed: Set<string> }) => {
+const showToggles = (container: Element, { terms, fold, dismissed }: { terms: string[]; fold: TextFold; dismissed: Set<string> }) => {
   for (const button of container.querySelectorAll(toggleButtonSelector)) {
     const blockId = toggleBlockId(button);
     if (!blockId) continue;
-    const open = isToggleStoredOpen(blockId) || (!dismissed.has(blockId) && hidesMatch(button, terms));
+    const open = isToggleStoredOpen(blockId) || (!dismissed.has(blockId) && hidesMatch(button, terms, fold));
     button.setAttribute('aria-expanded', String(open));
   }
 };
@@ -88,6 +88,7 @@ const openedByMatch = (target: Element): string[] => {
  */
 export function useStaticToggles(containerRef: RefObject<HTMLDivElement | null>, html: string, enabled: boolean) {
   const terms = useMatchTerms();
+  const fold = useMatchFold();
   const termsKey = terms.join(' ');
   // Ids of toggles the reader closed while the current terms held them open for a match.
   const dismissedRef = useRef({ termsKey, ids: new Set<string>() });
@@ -95,7 +96,7 @@ export function useStaticToggles(containerRef: RefObject<HTMLDivElement | null>,
   const applyToggles = useEffectEvent(() => {
     if (!containerRef.current || !enabled) return;
     if (dismissedRef.current.termsKey !== termsKey) dismissedRef.current = { termsKey, ids: new Set() };
-    showToggles(containerRef.current, { terms, dismissed: dismissedRef.current.ids });
+    showToggles(containerRef.current, { terms, fold, dismissed: dismissedRef.current.ids });
   });
   // The HTML draws every toggle open: each takes its state before the browser paints the commit that set the HTML.
   useLayoutEffect(() => applyToggles(), [html, termsKey, enabled]);

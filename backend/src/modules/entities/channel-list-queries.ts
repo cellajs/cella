@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { and, count, eq, exists, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { ChannelEntityType, EntityRole } from 'shared';
 import type { UserContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.gen';
-import { exactTotal } from '#/db/utils/list-total';
+import { cappedTotal } from '#/db/utils/list-total';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
@@ -56,7 +56,7 @@ export const hiddenChannelIds = (ctx: UserContext, channelType: ChannelEntityTyp
   ctx.var.memberships.filter((membership) => membership.channelType === channelType && membership.hidden).map(({ channelId }) => channelId);
 
 /**
- * Builds the `where` clause, `sortColumns`, and exact `total` for a channel list query.
+ * Builds the `where` clause, `sortColumns`, and `total` source for a channel list query.
  * Uses `displayOrder` from the caller's memberships when `readsAs === 'own'`; falls back to `name` otherwise.
  */
 export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) => {
@@ -100,5 +100,5 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
     displayOrder: filters.readsAs === 'own' ? sql`(${menuOrder})` : table.name,
   };
 
-  return { where, sortColumns, total: exactTotal(db.select({ total: count() }).from(table).where(where)) };
+  return { where, sortColumns, total: cappedTotal(db, db.select({ id: table.id }).from(table).where(where)) };
 };

@@ -11,7 +11,6 @@ vi.mock('shared', async (importOriginal) => {
   const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
-    .user()
     .organization({ roles: roles.all })
     .channel('project', { parent: 'organization', roles: [roles.member] })
     .product('attachment', { parent: 'project' })
@@ -20,15 +19,12 @@ vi.mock('shared', async (importOriginal) => {
     ...actual,
     appConfig: {
       slug: 'test',
-      channelEntityTypes: hierarchy.channelTypes,
-      entityIdColumnKeys: hierarchy.idColumnKeys,
+      monitoring: { dsn: '' },
       seenTrackedProductTypes: [],
       productEmbeddings: [{ embeddedProductType: 'label', hostProductType: 'attachment', hostColumn: 'labels' }],
       retention: { deletedDays: 120 },
     },
     hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
     isSeenTracked: () => false,
   };
 });
@@ -122,7 +118,7 @@ describe('catchup processor (lane-driven)', () => {
   it('fetches the gap of the tab that processes the response: a follower behind the leader reads from its own cursor', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({
-      results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'fresh', seq: 6 }],
+      results: [{ id: 'attachment-1', organizationId: 'org-1', projectId: null, name: 'fresh', seq: 6 }],
       totalSize: 1,
     }));
     registerEntityQueryKeys(keys, rangeFetch);
@@ -148,7 +144,7 @@ describe('catchup processor (lane-driven)', () => {
   // A cascaded delete gets no seq: a range fetch never reaches a frontier row that left with its channel.
   it('must not hold the cursor at a frontier no fetch can deliver: the next catchup fetches nothing', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', seq: 6 }], totalSize: 1 }));
+    const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-6', organizationId: 'org-1', projectId: null, seq: 6 }], totalSize: 1 }));
     registerEntityQueryKeys(keys, rangeFetch);
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
@@ -163,7 +159,10 @@ describe('catchup processor (lane-driven)', () => {
 
   it('a first connection refetches a list that was read before its stream was live and stores the frontier, from which the next one reads', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    const rangeFetch = vi.fn(async () => ({ results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'renamed', seq: 43 }], totalSize: 1 }));
+    const rangeFetch = vi.fn(async () => ({
+      results: [{ id: 'attachment-1', organizationId: 'org-1', projectId: null, name: 'renamed', seq: 43 }],
+      totalSize: 1,
+    }));
     registerEntityQueryKeys(keys, rangeFetch);
     // A new profile whose route loader read before the subscription: the frontier cannot vouch for its rows.
     resetSyncCheckpoint();
@@ -398,7 +397,7 @@ describe('a durable signal heard live', () => {
   });
 
   const signalsResponse = (counter: number): CatchUpMyStreamResponse => ({
-    organizations: { 'org-1': { signals: { 'channel.deleted': counter } } },
+    organizations: { 'org-1': { signals: { 'channel.deleted': counter }, jitterWindow: 0 } },
     lanes: [],
     generation: 1,
   });

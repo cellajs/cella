@@ -273,7 +273,7 @@ const templateRetentionRows: RetentionRow[] = [
 
 /** Keyed by slug; a row without an entry always shows. */
 const retentionRowInUse: Partial<Record<string, boolean>> = {
-  channel: hierarchy.channelTypes.some((type) => type !== 'organization'),
+  channel: hierarchy.channelTypesBelowOrganization.length > 0,
   unreferenced: appConfig.productEmbeddings.some(({ lifecycle }) => lifecycle === 'owned'),
   unlaunched_accounts: isAuthMethodEnabled('lti'),
   demo: appConfig.has.demos,

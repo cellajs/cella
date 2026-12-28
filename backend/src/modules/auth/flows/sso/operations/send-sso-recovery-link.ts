@@ -12,19 +12,14 @@ import { TimeSpan } from '#/utils/time-span';
 /** How long the offer stands: the time to read the error page and press the button. */
 const recoveryWindow = new TimeSpan(10, 'm');
 
-const recoverySchema = z.object({ email: z.email(), connectionId: z.uuid() });
-
-interface SsoCollision {
-  /** The address the institution asserted, which an account already holds or the institution does not prove. */
-  email: string;
-  connectionId: string;
-}
+/** `email` is the address the institution asserted, which an account already holds or the institution does not prove. */
+const ssoCollisionSchema = z.object({ email: z.email(), connectionId: z.uuid() });
 
 /**
  * Remembers the collision in this browser only, for the error page to offer a sign-in link to the address.
  * The address never travels in a URL: only a browser that just signed in at the institution can ask for the link.
  */
-export const rememberSsoCollision = (ctx: RequestContext, collision: SsoCollision) =>
+export const rememberSsoCollision = (ctx: RequestContext, collision: z.infer<typeof ssoCollisionSchema>) =>
   setAuthCookie(ctx, 'sso-recovery', JSON.stringify(collision), recoveryWindow);
 
 const ssoAddIdentityPath = (connectionId: string) => `/account?addIdentity=${connectionId}#authentication`;
@@ -36,7 +31,7 @@ const ssoAddIdentityPath = (connectionId: string) => `/account?addIdentity=${con
 export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
   requireSwitchOn({ authMethod: 'magic' });
 
-  const collision = readJsonCookie(ctx, 'sso-recovery', recoverySchema);
+  const collision = readJsonCookie(ctx, 'sso-recovery', ssoCollisionSchema);
   if (!collision) throw new AppError(401, 'sso_recovery_expired', 'warn');
 
   deleteAuthCookie(ctx, 'sso-recovery');

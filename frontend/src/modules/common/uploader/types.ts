@@ -10,9 +10,9 @@ export type UploadTokenQuery = GetUploadTokenData['query'];
 
 type UppyBody = Record<string, unknown>;
 
-/** `attachmentId` is the id of the row the file becomes; `offlineUploaded` is true without cloud upload. */
+/** `attachmentId` is the id of the row the file becomes. */
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which Uppy's Meta asks for
-type UppyMeta = { offlineUploaded: boolean; attachmentId?: string };
+type UppyMeta = { attachmentId?: string };
 
 type TemplateStepKeys<T extends UploadTemplateId> = (typeof uploadTemplates)[T]['use'][number];
 
@@ -29,17 +29,10 @@ export interface UploadRestrictions {
 /** The sources an upload offers, and `image-editor`: a queued picture then takes Draw and Crop in the viewer. */
 export type Plugins = ('webcam' | 'image-editor' | 'audio' | 'screen-capture' | 'url')[];
 
-export type UploadResults<T extends UploadTemplateId, K = UserMeta> = { [key in TemplateStepKeys<T>]: UploadedFile<K>[] };
+/** A step that made no file is absent. */
+export type UploadResults<T extends UploadTemplateId> = { [key in TemplateStepKeys<T>]?: UploadedFile[] };
 
 /** Types an assembly's results by its template's steps; Transloadit types them as files of any step. */
 export const uploadResultsOf = <T extends UploadTemplateId>(assembly: AssemblyResponse) => assembly.results as UploadResults<T>;
 
-type UserMeta = { [K in keyof UppyMeta]: string } & {
-  filetype: string;
-  name: string;
-  /** The string 'null' when the file has no relative path. */
-  relativePath: string;
-  type: string;
-};
-
-export type UploadedFile<T = Record<string, string>> = AssemblyResult & { user_meta: T };
+export type UploadedFile = AssemblyResult & { user_meta: UppyMeta & { name: string } };

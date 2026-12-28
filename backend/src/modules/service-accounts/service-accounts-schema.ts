@@ -1,22 +1,20 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { accessScopes, appConfig, hierarchy, roles } from 'shared';
+import { accessScopes, hierarchy, roles } from 'shared';
 import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountStatuses, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { mockApiKeyResponse, mockCreatedApiKeyResponse, mockServiceAccountResponse } from '#/modules/service-accounts/service-accounts-mocks';
-import { listQuerySchema, organizationParamSchema, validIdSchema, validNameSchema } from '#/schemas';
+import { channelRefSchema, dateTimeSchema, organizationParamSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { auditShape } from '#/schemas/entity-base';
 
 /** The only scopes an API key may be narrowed to, from the policy matrix. */
 const offeredAccessScopeSchema = z.enum(accessScopes.offered);
 
-const roleBindingSchema = z.object({
-  channelType: z.enum(appConfig.channelEntityTypes),
-  channelId: validIdSchema,
+const roleBindingSchema = channelRefSchema.extend({
   organizationId: validIdSchema,
   // A binding carries its channel's role, and a channel may declare roles the organization does not.
   role: z.enum(roles.all),
@@ -35,7 +33,6 @@ export const serviceAccountSchema = z
   .object({
     ...createSelectSchema(serviceAccountsTable).shape,
     ...auditShape,
-    status: z.enum(serviceAccountStatuses),
     bindings: z.array(roleBindingSchema),
     /** The role of the account's one organization binding. */
     role: z.enum(hierarchy.getRoles('organization')),
@@ -50,7 +47,6 @@ export const serviceAccountSchema = z
   });
 
 export const apiKeySchema = createSelectSchema(apiKeysTable)
-  .omit({ revokedBy: true })
   .extend({ scopes: z.array(z.enum(accessScopes.all)), createdBy: nullableActorRefSchema })
   .openapi('ApiKey', {
     description:
@@ -68,7 +64,7 @@ const apiKeyInputSchema = z.object({
   name: validNameSchema,
   /** Mask over the account's bindings; `all` means every offered scope that exists when the API key is issued. */
   scopes: z.union([z.literal('all'), z.array(offeredAccessScopeSchema).min(1).max(accessScopes.all.length)]),
-  expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
+  expiresAt: dateTimeSchema.optional(),
 });
 
 /** Roll: a successor API key that takes the existing API key's scopes and expiry. */
@@ -97,7 +93,4 @@ export const updateServiceAccountBodySchema = z.object({
 
 export const createServiceAccountResponseSchema = z.object({ serviceAccount: serviceAccountSchema, apiKey: createdApiKeySchema.optional() });
 
-export const serviceAccountListQuerySchema = listQuerySchema;
-
 export type ApiKeyInput = z.infer<typeof apiKeyInputSchema>;
-export type ServiceAccountListQuery = z.infer<typeof serviceAccountListQuerySchema>;

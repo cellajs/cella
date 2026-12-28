@@ -2,9 +2,9 @@
 
 import { z } from '@hono/zod-openapi';
 import { type TOptions, t } from 'i18next';
-import { appConfig, roles } from 'shared';
+import { appConfig, hierarchy, roles } from 'shared';
+import { batchDeleteMax, pageSizeCap } from 'shared/api-constants';
 import { isCDNUrl } from 'shared/is-cdn-url';
-import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
 import { isUuid } from 'shared/utils/entity-id';
 import type { TemplateErrorKey } from '#/core/app-error';
 import { maxLength } from '#/db/utils/constraints';
@@ -18,11 +18,11 @@ export const booleanTransformSchema = z
   .default('false')
   .transform((value) => value === true || value === 'true');
 
-export const entityTypeSchema = z.enum(appConfig.entityTypes);
+export const entityTypeSchema = z.enum(hierarchy.allTypes);
 
-export const channelEntityTypeSchema = z.enum(appConfig.channelEntityTypes);
+export const channelEntityTypeSchema = z.enum(hierarchy.channelTypes);
 
-export const productEntityTypeSchema = z.enum(appConfig.productEntityTypes);
+export const productEntityTypeSchema = z.enum(hierarchy.productTypes);
 
 /** Lazy i18n error factory for schemas constructed before i18n initializes. */
 export const translatedError = (key: `error:${TemplateErrorKey}`, options: TOptions = {}): { error: () => string } => ({
@@ -46,6 +46,13 @@ export const validTempIdSchema = z
 export const cookieSchema = z.string().max(maxLength.field);
 
 export const languageSchema = z.enum(appConfig.languageCodes);
+
+/** A moment in a request body: ISO 8601 with `Z` or an offset. */
+export const dateTimeSchema = z
+  .string()
+  .max(64)
+  .pipe(z.iso.datetime({ offset: true }))
+  .openapi({ format: 'date-time' });
 
 const countryCodes = new Set(countries.map(({ code }) => code));
 
@@ -146,7 +153,7 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
 /** Parsed `{ field, direction }` type inferred from an `orderBy` query schema. */
 export type OrderBy<S extends z.ZodType<{ orderBy: { field: string; direction: OrderDirection } }>> = z.infer<S>['orderBy'];
 
-const seqRangeShape = {
+const rangeListQuerySchema = listQuerySchema.extend({
   afterSeq: z
     .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
@@ -154,18 +161,12 @@ const seqRangeShape = {
       'Lower exclusive `seq` bound for a range fetch; requires `untilSeq`. Unsequenced rows carry a negative `seq` and are included when starting from the minimum safe integer.',
     ),
   untilSeq: integerQuerySchema().optional().describe('Upper inclusive `seq` bound for a range fetch; requires `afterSeq`.'),
-};
+});
 
-interface SeqRangeQuery {
-  afterSeq?: number;
-  untilSeq?: number;
-  q?: string;
-  pageToken?: string;
-  skip: number;
-}
+type RangeListQuery = z.infer<typeof rangeListQuerySchema>;
 
 /** Validates that range fetches supply both bounds without search, page token, or skip. */
-const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
+const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: RangeListQuery, ctx: z.RefinementCtx) => {
   if (afterSeq === undefined && untilSeq === undefined) return;
   if (afterSeq === undefined || untilSeq === undefined) {
     ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range fetch needs afterSeq and untilSeq' });
@@ -183,10 +184,10 @@ const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuer
 
 /** Product list query supporting paginated reads or `(afterSeq, untilSeq]` range fetches including deleted rows. */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
-  listQuerySchema
-    .extend({ ...seqRangeShape, ...shape })
+  rangeListQuerySchema
+    .extend(shape)
     // TypeScript cannot see the range and paging keys through a generic `extend`.
-    .superRefine((query, ctx) => refineSeqRange(query as SeqRangeQuery, ctx));
+    .superRefine((query, ctx) => refineSeqRange(query as RangeListQuery, ctx));
 
 /**
  * True returns fully hydrated relations.
@@ -197,20 +198,21 @@ export const fullResponseQuerySchema = z.object({ fullResponse: booleanTransform
 const includeOptions = ['counts', 'membership', 'members', 'mfa'] as const;
 export type IncludeOption = (typeof includeOptions)[number];
 
+/** An over-long string stays a string, which the array schema rejects. */
+const splitCsv = (value: unknown) =>
+  typeof value === 'string' && value.length <= maxLength.url
+    ? value
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : value;
+
 /** Comma-separated query param parsed through `item` (no commas per entry); absent parses as `[]`. */
 export const csvQuerySchema = <T extends z.ZodType<unknown, string>>(item: T, maxItems = 50) =>
   z
-    .string()
-    .max(maxLength.url)
-    .optional()
-    .transform((value) =>
-      (value ?? '')
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(item).max(maxItems))
-    .openapi({ description: 'Comma-separated list of values.' });
+    .preprocess(splitCsv, z.array(item).max(maxItems))
+    .default([])
+    .openapi({ param: { style: 'form', explode: false }, description: 'Comma-separated list of values.' });
 
 export const includeQuerySchema = csvQuerySchema(z.enum(includeOptions));
 
@@ -303,8 +305,14 @@ const lowercaseSchemeAndHost = (url: string) => {
 export const validUrlSchema = z
   .string()
   .max(maxLength.url)
-  .startsWith('https://', translatedError('error:invalid_url'))
+  .regex(/^https:\/\//, translatedError('error:invalid_url'))
   .transform((str) => lowercaseSchemeAndHost(str.trim()));
+
+/** Response with a one-use URL. */
+export const issuedUrlSchema = z.object({
+  url: z.string().describe('URL to open or hand over, carrying a one-use token.'),
+  expiresAt: z.string().describe('Timestamp when the URL expires if unused.'),
+});
 
 // Control characters use `\x` escapes for compatibility with Python `re` and Go RE2.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern rejects

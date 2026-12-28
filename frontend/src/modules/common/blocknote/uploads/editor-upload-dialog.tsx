@@ -64,7 +64,7 @@ export interface UploadingMedia extends EditorMedia {
 export type UploadTarget = { blockId: string; adds: false } | { blockId: string; adds: true; look: MediaLook };
 
 /** For a template without attachment rows: each block takes the stored key of the exported image. */
-const storedFileBlockProps = (results: Partial<UploadResults<UploadTemplateId>>, templateId: UploadTemplateId) => {
+const storedFileBlockProps = (results: UploadResults<UploadTemplateId>, templateId: UploadTemplateId) => {
   const [exported] = uploadTemplates[templateId].use;
   return (results[exported] ?? []).map((file) => ({
     props: { name: file.original_name ?? file.name ?? '', url: file.url ?? '', mimeType: file.mime ?? undefined },

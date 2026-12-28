@@ -1,11 +1,10 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
-import type { GenOperationTool } from 'sdk/docs-types';
+import type { GenExtensionDefinition, GenExtensionValueMetadata, GenOperationExtensions, GenOperationTool } from 'sdk/docs-types';
 import type { AccessScope, ConfigSwitch, EntityActionType } from 'shared';
-import { objectKeys } from 'shared/utils/object-keys';
+import { objectEntries, objectKeys } from 'shared/utils/object-keys';
 import type { Env, GuardContext } from '#/core/context';
-import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
 type MiddlewareArray = readonly XMiddlewareHandler[];
@@ -37,15 +36,9 @@ const extensionMap = {
     required: false,
     kind: 'metadata',
   },
-  'x-cache': {
-    id: 'xCache',
-    description: 'Responses the endpoint may serve from memory, after its guards and ahead of its rate limiter',
-    required: false,
-    kind: 'middleware',
-  },
   'x-rate-limiter': { id: 'xRateLimiter', description: 'Rate limiting rules applied to the endpoint', required: false, kind: 'middleware' },
   'x-mcp-tool': { id: 'xMcpTool', description: 'MCP tool registration metadata', required: false, kind: 'metadata' },
-} as const satisfies Record<string, ExtensionMetadata>;
+} as const satisfies Record<keyof GenOperationExtensions, ExtensionMetadata>;
 
 export type ExtensionType = keyof typeof extensionMap;
 
@@ -70,22 +63,6 @@ export interface XMiddlewareHandler<E extends Env = any, P extends readonly Guar
 
 type MiddlewareExtensionType = { [K in ExtensionType]: (typeof extensionMap)[K]['kind'] extends 'middleware' ? K : never }[ExtensionType];
 
-type SpecificationExtensions = Record<MiddlewareExtensionType, string[]>;
-
-/** What one extension value documents; `policy` is a limiter's budget. */
-export interface ExtensionValueMetadata {
-  name?: string;
-  description: string;
-  policy?: RateLimitPolicy;
-}
-
-interface ExtensionEntry {
-  key: string;
-  id: string;
-  description: string;
-  values?: Record<string, ExtensionValueMetadata>;
-}
-
 /** A route opts in as an MCP tool by carrying this; the rest of the tool derives from the route. */
 export type XMcpTool = GenOperationTool;
 
@@ -105,8 +82,6 @@ export interface XRouteProps {
   xGuard: MiddlewareArray;
   /** Admits anonymous sessions, which routes without a tenant binding reject by default. */
   xAnonymous?: true;
-  /** Runs after guards and may return a cached response before the rate limiter. */
-  xCache?: MiddlewareArray;
   /** Default for a `get`: `readLimiter`. */
   xRateLimiter?: MiddlewareArray;
   /** Offers the route to MCP clients as a tool; its guards must accept an access token. */
@@ -122,15 +97,14 @@ export const collectExtensionMiddleware = (config: XRouteProps): XMiddlewareHand
     .flatMap(({ id }) => config[id] ?? []);
 
 /** The metadata extensions a route declares, under their spec keys (`xMcpTool` as `x-mcp-tool`). */
-export const createMetadataExtensions = (config: XRouteProps): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(extensionMap)
-      .filter(([, { id, kind }]) => kind === 'metadata' && config[id] !== undefined)
-      .map(([key, { id }]) => [key, config[id]]),
-  );
+export const createMetadataExtensions = (config: XRouteProps): Omit<GenOperationExtensions, MiddlewareExtensionType> => ({
+  ...(config.xEnabledBy && { 'x-enabled-by': config.xEnabledBy }),
+  ...(config.xAnonymous && { 'x-anonymous': config.xAnonymous }),
+  ...(config.xMcpTool && { 'x-mcp-tool': config.xMcpTool }),
+});
 
 /** Route middleware names grouped by spec key; optional empty lists are omitted. */
-export function createSpecificationExtensions(xMiddlewares: XMiddlewareHandler[]): Partial<SpecificationExtensions> {
+export function createSpecificationExtensions(xMiddlewares: XMiddlewareHandler[]): Pick<GenOperationExtensions, MiddlewareExtensionType> {
   const keys = objectKeys(extensionMap).filter((key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware');
   const lists = keys
     .map((key) => [key, xMiddlewares.filter((mw) => mw.__extensionType === key && mw.name).map((mw) => mw.name)] as const)
@@ -142,8 +116,8 @@ export function createSpecificationExtensions(xMiddlewares: XMiddlewareHandler[]
  * The spec's `x-extensions`: each extension with the values its middleware documented.
  * @param valueMetadata - Per extension type, by middleware function name.
  */
-export function buildExtensionEntries(valueMetadata: ReadonlyMap<string, ReadonlyMap<string, ExtensionValueMetadata>>): ExtensionEntry[] {
-  return Object.entries(extensionMap).map(([key, metadata]) => {
+export function buildExtensionEntries(valueMetadata: ReadonlyMap<string, ReadonlyMap<string, GenExtensionValueMetadata>>): GenExtensionDefinition[] {
+  return objectEntries(extensionMap).map(([key, metadata]) => {
     // The map fills in module load order, which differs between the API and the spec script.
     const values = Object.fromEntries([...(valueMetadata.get(key) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1)));
     return { key, ...metadata, ...(Object.keys(values).length > 0 ? { values } : {}) };

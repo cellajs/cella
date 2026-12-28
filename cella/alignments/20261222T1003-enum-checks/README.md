@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: snakeCase.table, pgTable, sessions_revocation_reason_check
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Every table is built with `defineTable`, which gives each enum column a CHECK of its values
 

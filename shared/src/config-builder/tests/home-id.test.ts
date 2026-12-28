@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeDeepHierarchy } from '../../testing/deep-fixture.ts';
 
-/** Template configs lack variable-depth rows; `course` stays non-nullable to test where `possibleHomeChannels` ends. */
+/** Template configs lack variable-depth rows; `course` stays non-nullable to test where `getPossibleHomeChannels` ends. */
 describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
   const h = makeDeepHierarchy(['project', 'courseSection']);
 
@@ -12,10 +12,10 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
   describe('resolveNonNullAncestors', () => {
     it('returns all non-null ancestors most-specific first', () => {
       expect(h.resolveNonNullAncestors('item', fullDepthRow)).toEqual([
-        { type: 'project', idColumn: 'projectId', id: 'p1' },
-        { type: 'courseSection', idColumn: 'courseSectionId', id: 's1' },
-        { type: 'course', idColumn: 'courseId', id: 'c1' },
-        { type: 'organization', idColumn: 'organizationId', id: 'o1' },
+        { type: 'project', id: 'p1' },
+        { type: 'courseSection', id: 's1' },
+        { type: 'course', id: 'c1' },
+        { type: 'organization', id: 'o1' },
       ]);
     });
 
@@ -24,9 +24,17 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
       expect(h.resolveNonNullAncestors('item', sectionRow).map((a) => a.type)).toEqual(['courseSection', 'course', 'organization']);
     });
 
-    it('ignores non-string and empty ids', () => {
-      const row = { id: 'i1', projectId: 42, courseSectionId: '', courseId: 'c1', organizationId: 'o1' };
-      expect(h.resolveNonNullAncestors('item', row).map((a) => a.type)).toEqual(['course', 'organization']);
+    it('skips an empty id, which an optimistic row holds for an id it does not know yet', () => {
+      expect(h.resolveNonNullAncestors('item', { ...fullDepthRow, projectId: '' }).map((a) => a.type)).toEqual([
+        'courseSection',
+        'course',
+        'organization',
+      ]);
+    });
+
+    // Read as null, the row would count as homed higher up, and a move out of the channel would go unseen.
+    it.each([undefined, 42])('throws for an ancestor id of %s', (projectId) => {
+      expect(() => h.resolveNonNullAncestors('item', { ...fullDepthRow, projectId })).toThrow(/projectId/);
     });
   });
 
@@ -41,7 +49,7 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
     });
 
     it('is null only when every ancestor id is null', () => {
-      expect(h.resolveHomeId('item', { id: 'i1' })).toBeNull();
+      expect(h.resolveHomeId('item', { id: 'i1', projectId: null, courseSectionId: null, courseId: null, organizationId: null })).toBeNull();
     });
 
     it('degrades to the declared parent without nullable ancestors', () => {
@@ -49,34 +57,34 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
     });
   });
 
-  describe('possibleHomeChannels', () => {
+  describe('getPossibleHomeChannels', () => {
     it('is the ancestor prefix up to the first non-nullable level', () => {
-      expect(h.possibleHomeChannels('item')).toEqual(['project', 'courseSection', 'course']);
+      expect(h.getPossibleHomeChannels('item')).toEqual(['project', 'courseSection', 'course']);
     });
 
     it('is just the declared parent without nullable ancestors', () => {
-      expect(h.possibleHomeChannels('task')).toEqual(['project']);
+      expect(h.getPossibleHomeChannels('task')).toEqual(['project']);
     });
   });
 
-  describe('ancestorIdsHomedAt', () => {
+  describe('resolveAncestorIdsAt', () => {
     const organizationProject = { id: 'p1', courseSectionId: null, courseId: null, organizationId: 'o1' };
 
     it('homes a new row at the channel: the ids above it copied, a null one too, the levels below it null', () => {
-      expect(h.ancestorIdsHomedAt('item', 'project', organizationProject)).toEqual({
+      expect(h.resolveAncestorIdsAt('item', 'project', organizationProject)).toEqual({
         projectId: 'p1',
         courseSectionId: null,
         courseId: null,
         organizationId: 'o1',
       });
-      const atCourse = h.ancestorIdsHomedAt('item', 'course', { id: 'c1', organizationId: 'o1' });
+      const atCourse = h.resolveAncestorIdsAt('item', 'course', { id: 'c1', organizationId: 'o1' });
       expect(atCourse).toEqual({ projectId: null, courseSectionId: null, courseId: 'c1', organizationId: 'o1' });
       expect(atCourse && h.resolveHomeId('item', atCourse)).toBe('c1');
     });
 
     it('leaves out a column the channel row lacks, and is null for a channel off the chain', () => {
-      expect(h.ancestorIdsHomedAt('item', 'project', { id: 'p1', organizationId: 'o1' })).toEqual({ projectId: 'p1', organizationId: 'o1' });
-      expect(h.ancestorIdsHomedAt('course', 'project', organizationProject)).toBeNull();
+      expect(h.resolveAncestorIdsAt('item', 'project', { id: 'p1', organizationId: 'o1' })).toEqual({ projectId: 'p1', organizationId: 'o1' });
+      expect(h.resolveAncestorIdsAt('course', 'project', organizationProject)).toBeNull();
     });
   });
 });

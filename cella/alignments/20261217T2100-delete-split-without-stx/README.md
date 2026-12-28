@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A repeated delete is known by its rows
 

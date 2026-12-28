@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: runRetention, mockPastIsoDate, archived
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Quiet channels, accounts and organizations end by themselves
 

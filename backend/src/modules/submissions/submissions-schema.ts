@@ -3,13 +3,13 @@
 import { z } from '@hono/zod-openapi';
 import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
-import { submissionKinds, submissionsTable } from '#/modules/submissions/submissions-db';
+import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { mockSubmissionResponse } from '#/modules/submissions/submissions-mocks';
 import { listQuerySchema, orderByQuerySchema, validEmailSchema } from '#/schemas';
 
 export const submissionSchema = createSelectSchema(submissionsTable)
   .omit({ emailedAt: true, approvedAt: true, approvedBy: true })
-  .extend({ kind: z.enum(submissionKinds), invited: z.boolean() })
+  .extend({ invited: z.boolean() })
   .openapi('Submission', {
     description:
       'Public site submission such as a contact message, waitlist sign-up, or info request. Anyone can submit one; system admins can list them.',

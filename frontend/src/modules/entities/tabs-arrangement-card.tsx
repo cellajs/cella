@@ -3,7 +3,7 @@
 import { LockIcon } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, type ChannelEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { type ArrangedChannel, arrangePlacements, dataTabOrder, keepUnshownIds, moreTabIds } from '~/lib/placements';
@@ -62,7 +62,7 @@ interface TabsArrangementCardProps {
 
 interface ResolvedCardProps extends Omit<TabsArrangementCardProps, 'slot'> {
   slot: ChannelTabsSlot;
-  /** The layout route whose `navTab` child routes and `tabsSlot` tools are the slot's tabs. */
+  /** The layout route whose `navTab` child routes are the slot's tabs. */
   routeId: string;
 }
 
@@ -70,7 +70,7 @@ interface ResolvedCardProps extends Omit<TabsArrangementCardProps, 'slot'> {
 export function TabsArrangementCard(props: TabsArrangementCardProps) {
   const slot = props.slot ?? `${props.entity.entityType}.tabs`;
   const routeId = getTabsRouteId(slot) ?? '';
-  // Places LTI tabs only in the entity's own slot on a layout with a `$tool` route: a row below places its own
+  // Places LTI tabs only in the entity's own slot on a layout with a `$ltiTab` route: a row below places its own
   const placesLtiTabs = appConfig.has.ltiPlatform && slot === `${props.entity.entityType}.tabs` && hostsDataTabs(routeId);
   // Without LTI rows the card cannot tell a stored LTI tab id from a stale one: a write keeps every stored id
   return placesLtiTabs ? (
@@ -108,7 +108,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
   const isMobile = useBreakpointBelow('sm');
   const hiddenAboveIdPrefix = useId();
 
-  const typeBelow = slot === `${entity.entityType}.tabs` ? undefined : appConfig.channelEntityTypes.find((type) => slot === `${type}.tabs`);
+  const typeBelow = slot === `${entity.entityType}.tabs` ? undefined : hierarchy.channelTypes.find((type) => slot === `${type}.tabs`);
   const slotConfig = entity.toolsConfig[slot];
   const inherited = entity.included?.inheritedToolsConfig?.[slot];
   const hidden = new Set(slotConfig?.hidden ?? []);

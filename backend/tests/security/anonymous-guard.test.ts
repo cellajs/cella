@@ -1,10 +1,12 @@
 // review:unreviewed
 
 import { createDemo } from 'sdk';
+import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultHeaders, overrideConfig } from '../fixtures';
 import { setCookiePair } from '../helpers';
+import { readOperations } from '../openapi-document';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 
@@ -12,14 +14,6 @@ overrideConfig(appConfig.has, { demos: true });
 
 afterEach(clearSecurityTestData);
 
-const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
-
-interface Operation {
-  operationId?: string;
-  'x-guard'?: string[];
-  'x-anonymous'?: boolean;
-  'x-enabled-by'?: unknown;
-}
 interface UserLevelOperation {
   operationId: string;
   method: string;
@@ -32,20 +26,14 @@ interface UserLevelOperation {
 const switchedOff = new Set(['route_not_found', 'invalid_auth_method']);
 
 /** Operations that authenticate a session and bind it to no tenant, read from the app's OpenAPI document. */
-const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
-  const { apiApp } = await import('#/routes');
-  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guard', version: '0' } });
-  return Object.entries(paths).flatMap(([path, item]) =>
-    httpMethods.flatMap((method) => {
-      const operation = item?.[method] as Operation | undefined;
-      const guards = operation?.['x-guard'] ?? [];
-      const authenticates = guards.includes('userGuard') || guards.includes('actorGuard');
-      if (!operation || !authenticates || guards.includes('tenantGuard')) return [];
-      const admits = operation['x-anonymous'] === true;
-      return [{ operationId: String(operation.operationId), method, path, admits, switched: operation['x-enabled-by'] !== undefined }];
-    }),
-  );
-};
+const userLevelOperations = async (): Promise<UserLevelOperation[]> =>
+  (await readOperations()).flatMap(({ path, method, operation }) => {
+    const guards = operation['x-guard'] ?? [];
+    const authenticates = guards.includes('userGuard') || guards.includes('actorGuard');
+    if (!authenticates || guards.includes('tenantGuard')) return [];
+    const admits = operation['x-anonymous'] === true;
+    return [{ operationId: String(operation.operationId), method, path, admits, switched: operation['x-enabled-by'] !== undefined }];
+  });
 
 /** Beyond its memberships' tenant routes, an anonymous session reaches only the routes that carry `xAnonymous`. */
 describe('Anonymous guard', async () => {
@@ -66,7 +54,7 @@ describe('Anonymous guard', async () => {
       const controller = new AbortController();
       const response = await apiApp.request(path.replace(/\{[^}]+\}/g, 'any'), { method: method.toUpperCase(), headers, signal: controller.signal });
       const rejected = response.status === 400 || response.status === 403 || response.status === 404;
-      const body = rejected ? ((await response.json().catch(() => undefined)) as { type?: string } | undefined) : undefined;
+      const body = rejected ? zApiError.safeParse(await response.json().catch(() => undefined)).data : undefined;
       controller.abort();
 
       const gated = response.status === 403 && body?.type === 'anonymous_session_restricted';

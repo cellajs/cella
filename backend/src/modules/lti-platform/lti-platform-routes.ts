@@ -2,9 +2,8 @@
 
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { ltiNrps } from '#/lib/lti-vocabulary';
-import { ltiToolGuard, orgGuard, publicGuard, stepUpFactorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
-import { ltiLaunchLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { loginInitiationUrl } from '#/modules/lti-platform/helpers/launch-message';
+import { ltiToolGuard, orgGuard, stepUpFactorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
+import { ltiPreloadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockLtiInstallationResponse,
   mockLtiMembershipContainerResponse,
@@ -12,7 +11,6 @@ import {
 } from '#/modules/lti-platform/lti-platform-mocks';
 import {
   createLtiResourceLinkBodySchema,
-  initiateLtiLoginQuerySchema,
   listLtiChannelTabsQuerySchema,
   listLtiInstallationsQuerySchema,
   listLtiInstallationTabsQuerySchema,
@@ -20,19 +18,19 @@ import {
   ltiInstallationParamSchema,
   ltiInstallationSchema,
   ltiInstallationTabSchema,
-  ltiLaunchStartSchema,
   ltiMembershipContainerSchema,
   ltiMembershipsParamSchema,
   ltiResourceLinkParamSchema,
   ltiResourceLinkSchema,
   ltiTabSchema,
-  ltiToolRegistrationStartSchema,
   minLtiMembersPage,
+  startLtiLaunchQuerySchema,
   startLtiToolRegistrationBodySchema,
   updateLtiInstallationBodySchema,
   updateLtiResourceLinkBodySchema,
 } from '#/modules/lti-platform/lti-platform-schema';
 import { listPageSchema, organizationParamSchema } from '#/schemas';
+import { issuedUrlSchema } from '#/schemas/common-schemas';
 
 /** An organization's LTI tools, for a user who may update the organization; each write but a delete asks a recent step-up. */
 export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
@@ -47,7 +45,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
       "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization and remains pending until approved by an organization admin. Requires permission to update the organization.",
     request: { params: organizationParamSchema, body: jsonBody(startLtiToolRegistrationBodySchema) },
     responses: {
-      200: json('Registration URL', ltiToolRegistrationStartSchema, {
+      200: json('Registration URL', issuedUrlSchema, {
         url: 'https://peer-review.example.com/lti/register?openid_configuration=https%3A%2F%2Fapp.example.com%2Foauth%2Flti%2Fopenid-configuration&registration_token=example-registration-token',
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
@@ -86,8 +84,6 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
             enabled: true,
             audience: 'members',
             blockReason: null,
-            archived: false,
-            isLtiContext: true,
             deletable: true,
           },
         ],
@@ -229,36 +225,17 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     path: '/{ltiResourceLinkId}/~start-launch',
     xEnabledBy: { feature: 'ltiPlatform' },
     xGuard: [userGuard, tenantGuard, orgGuard],
-    xRateLimiter: [singlePointsLimiter],
+    xRateLimiter: [singlePointsLimiter, ltiPreloadLimiter],
     summary: 'Start LTI launch',
     description:
-      'Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.',
-    request: { params: ltiResourceLinkParamSchema },
+      "Creates a single-use, session-bound launch record for the signed-in user and returns the LTI tool's login URL to load in a frame, with the login initiation (1EdTech Security Framework, section 5.1.1.1) in its query. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.",
+    request: { params: ltiResourceLinkParamSchema, query: startLtiLaunchQuerySchema },
     responses: {
-      200: json('Launch started', ltiLaunchStartSchema, {
-        url: `${loginInitiationUrl}?token=example-launch-token`,
+      200: json('Launch started', issuedUrlSchema, {
+        url: 'https://peer-review.example.com/lti/login?iss=https%3A%2F%2Fapp.example.com%2Foauth&login_hint=example-launch-id&lti_message_hint=example-launch-token',
         expiresAt: '2026-11-18T13:05:00.000Z',
       }),
       ...errors(409),
-    },
-  }),
-});
-
-/** The page a launch frame loads, outside any session: the launch record in its URL is the proof. */
-export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
-  initiateLtiLaunchLogin: xRoute({
-    method: 'get',
-    path: '/~initiate-login',
-    xEnabledBy: { feature: 'ltiPlatform' },
-    xGuard: [publicGuard],
-    xRateLimiter: [ltiLaunchLimiter],
-    summary: 'Initiate LTI login',
-    description:
-      "Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.",
-    request: { query: initiateLtiLoginQuerySchema },
-    responses: {
-      200: { description: 'Login initiation\n\nHTML page that posts the login initiation to the LTI tool on load.' },
-      401: { description: 'Launch record rejected\n\nPlain error page indicating the launch record was already used, expired, or does not exist.' },
     },
   }),
 });

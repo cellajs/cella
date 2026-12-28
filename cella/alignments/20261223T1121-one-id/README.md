@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: tenantId, tenant_id, TenantId, TenantOrgIdsContext, requestOrganization(, resolveChannelInTenant, createSecondOrg, /tenants/, app.tenant_id, tenantOrgParamSchema, tenantOnlyParamSchema, tenantIdSchema, nanoidTenant, mockTenantId, benchTenantId, findOrganizationByTenant, getTenantIdForOrg, resolveQueryOrgTenantIds, organizationWildcardHandlers, batchDeleteOrganizations, YjsDocRef, connectionTenantId
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A tenant's id is its organization's id: `tenant_id` and `tenantId` go, and API paths start at `/organizations/{organizationId}`
 

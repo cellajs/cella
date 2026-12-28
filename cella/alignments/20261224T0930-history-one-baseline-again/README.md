@@ -2,7 +2,7 @@
 breaking: false
 clientCacheBump: false
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # When an app can squash its migration history
 

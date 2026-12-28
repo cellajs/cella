@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- In place of the generated `DROP CONSTRAINT "sync_incidents_reason_check", ADD CONSTRAINT ...` statement: these two lines,
 -- then the generated statement with its `DROP CONSTRAINT "sync_incidents_reason_check", ` part removed.
 -- The old check rejects the new value and the new check rejects the old one: the check goes, the rows change, the check returns.

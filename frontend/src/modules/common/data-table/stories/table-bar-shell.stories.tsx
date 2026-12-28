@@ -29,7 +29,7 @@ const rows = [
   { id: 'r2', name: 'Two', email: 'two@example.com', kind: 'waitlist', invited: true, createdBy: null },
 ];
 // The attachment bar asks the permission engine per row: rows carry an org-homed attachment's ids.
-const attachmentIds = hierarchy.ancestorIdsHomedAt('attachment', 'organization', { id: 'org-1' });
+const attachmentIds = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: 'org-1' });
 const attachmentRows = rows.map((row) => ({ ...row, entityType: 'attachment', ...attachmentIds }));
 const memberships = {
   results: [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: hierarchy.getMostPrivilegedRole('organization') }],
@@ -56,7 +56,7 @@ interface BarArgs {
 
 /** The search values each bar's table resets, as the table builds its filters. */
 const resets = {
-  users: { q: '', role: undefined, accounts: [] },
+  users: { q: '', role: undefined, includeAnonymous: undefined },
   tenants: { q: '', kind: [] },
   members: { q: '', role: undefined },
   submissions: { q: '' },
@@ -85,7 +85,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
     selection: { rows: selected as never[], rowKeys: new Set(selected.map(({ id }) => id)), onChange: () => {}, clear: clearSelection },
   };
   // A list filter's search param always parses to an array, empty when nothing is picked.
-  const searchVars = { q, role, kind: [], kinds: [], accounts: [], limit: 20 } as never;
+  const searchVars = { q, role, kind: [], kinds: [], limit: 20 } as never;
 
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;
@@ -107,7 +107,7 @@ const meta = {
     i18n.addResourceBundle(
       'en',
       'c',
-      { resource_count: '{{count}} {{resource, lowercase}}', resource_count_found: '{{count}} {{resource, lowercase}} found' },
+      { resource_total: '{{count}} {{resource, lowercase}}', resource_total_found: '{{count}} {{resource, lowercase}} found' },
       true,
       true,
     );

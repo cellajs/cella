@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArchiveIcon, ArchiveRestoreIcon, EyeIcon, EyeOffIcon, TrashIcon } from 'lucide-react';
 import { type ReactNode, Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, type EntityType, hierarchy } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 import type { PlacementDescriptor } from '~/lib/placements';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
@@ -13,7 +13,7 @@ import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { ToolCard } from '~/modules/common/tool-card';
 import { useArchiveChannelMutation } from '~/modules/entities/query';
-import type { EnrichedChannel } from '~/modules/entities/types';
+import type { ChannelIncluded, EnrichedChannel } from '~/modules/entities/types';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { buildMembershipUpdate } from '~/modules/memberships/build-membership-update';
@@ -72,13 +72,8 @@ function ArchiveChannelForm({ channel, descendantsLabel }: ArchiveChannelFormPro
   );
 }
 
-/** With `include=counts` the row tells how many channels are inside it. */
-interface ArchiveCardChannel extends EnrichedChannel {
-  included?: { counts?: { entities?: Partial<Record<ChannelEntityType | ProductEntityType, number>> } };
-}
-
 /** @public Archives or unarchives a channel below the organization; an archived channel takes no writes. */
-export function ArchiveToolCard({ channel }: { channel: ArchiveCardChannel }) {
+export function ArchiveToolCard({ channel }: { channel: EnrichedChannel & { included?: ChannelIncluded } }) {
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -87,7 +82,9 @@ export function ArchiveToolCard({ channel }: { channel: ArchiveCardChannel }) {
   const resourceName = t(resource);
 
   const descendantTypes = hierarchy.getOrderedDescendants(channel.entityType).filter(hierarchy.isChannel);
-  const counts = descendantTypes.flatMap((type) => channel.included?.counts?.entities?.[type] ?? []);
+  // With `include=counts` the row tells how many channels are inside it.
+  const entityCounts: Partial<Record<EntityType, number>> = channel.included?.counts?.entities ?? {};
+  const counts = descendantTypes.flatMap((type) => entityCounts[type] ?? []);
   const descendantCount = counts.length ? counts.reduce((sum, count) => sum + count, 0) : undefined;
   const descendantsLabel =
     descendantTypes.length > 0 && descendantCount !== 0 ? t(archived ? 'c:unarchive_descendants.text' : 'c:archive_descendants.text') : undefined;

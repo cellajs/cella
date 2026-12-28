@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Enforcement
 
 This page explains where [permission engine](../PERMISSIONS.md) decisions are enforced and how.

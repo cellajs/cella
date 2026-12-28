@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import i18n from 'i18next';
-import { appConfig } from 'shared';
+import { appConfig, entityIdColumnKey } from 'shared';
 import { fetchLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
@@ -18,7 +18,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
   const organizationId = channelOrganizationId(channel);
   const homeIds: AttachmentHomeIds | undefined =
-    channel.entityType === 'organization' ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
+    channel.entityType === 'organization' ? undefined : { [entityIdColumnKey(channel.entityType)]: channel.id };
   const createAttachments = useAttachmentCreateMutation(organizationId);
   const keepId = `attachments-${channel.id}`;
   const keptCount = useKeptFileCount(keepId);

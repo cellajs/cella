@@ -83,8 +83,8 @@ const openUppy = async ({ templateId, organizationId, restrictions, plugins }: U
       uppy.setState({ files: Object.fromEntries([...added.map(({ id }) => [id, files[id]] as const), ...older]) });
     })
     .on('transloadit:complete', (assembly) => {
-      // A failed assembly reports through the error event
-      if (!assembly.error) complete(opened.events.current, uploadResultsOf(assembly));
+      // A failed or canceled assembly reports through the error events
+      if (assembly.ok === 'ASSEMBLY_COMPLETED') complete(opened.events.current, uploadResultsOf(assembly));
     })
     // The files that failed stay for a retry
     .on('complete', ({ successful = [] }) => uppy.removeFiles(successful.map((file) => file.id)));

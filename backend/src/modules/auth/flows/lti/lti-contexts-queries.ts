@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, exists, getColumns, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import type { DbContext, OrganizationIdContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
@@ -16,6 +16,7 @@ import {
   ltiContextMembershipsTable,
   ltiContextsTable,
 } from '#/modules/auth/flows/lti/lti-contexts-db';
+import { ltiContextRowSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import type { AccessContext } from '#/permissions/access';
@@ -27,14 +28,11 @@ import { getIsoDate } from '#/utils/iso-date';
 import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 
-interface LtiContextKey {
-  organizationId: string;
-  issuer: string;
-  contextId: string;
-}
-
 /** A platform's LTI context row in an organization, of any connection; undefined before a launch mapped the context. */
-export const findLtiContext = async (ctx: DbContext, { organizationId, issuer, contextId }: LtiContextKey) => {
+export const findLtiContext = async (
+  ctx: DbContext,
+  { organizationId, issuer, contextId }: Pick<LtiContextModel, 'organizationId' | 'issuer' | 'contextId'>,
+) => {
   const rows = await ctx.var.db
     .select()
     .from(ltiContextsTable)
@@ -227,7 +225,7 @@ export async function findOrganizationLtiContexts(
     .where(mappedWhere);
 
   const channels = await Promise.all(
-    appConfig.channelEntityTypes.map(async (channelType) => {
+    hierarchy.channelTypes.map(async (channelType) => {
       const ids = mapped.flatMap((row) => (row.channelType === channelType ? [row.channelId] : []));
       if (!ids.length) return [];
       const table: ChannelEntityTable = getEntityTable(channelType);
@@ -243,7 +241,7 @@ export async function findOrganizationLtiContexts(
 
   const where = and(mappedWhere, inArray(ltiContextsTable.channelId, [...byId.keys()]));
   const itemsQuery = ctx.var.db
-    .select()
+    .select({ ...pick(getColumns(ltiContextsTable), ltiContextRowSchema.keyof().options), mappedTo: ltiContextsTable.channelId })
     .from(ltiContextsTable)
     .where(where)
     .orderBy(...creationOrder(ltiContextsTable, direction))
@@ -251,12 +249,12 @@ export async function findOrganizationLtiContexts(
     .offset(offset);
   const { items: contexts, total } = await resolveListTotal(
     itemsQuery,
-    exactTotal(ctx.var.db.select({ total: count() }).from(ltiContextsTable).where(where)),
+    cappedTotal(ctx.var.db, ctx.var.db.select({ id: ltiContextsTable.id }).from(ltiContextsTable).where(where)),
     { limit, offset },
   );
-  const items = contexts.flatMap((context) => {
-    const channel = byId.get(context.channelId);
-    return channel ? [{ context, channel }] : [];
+  const items = contexts.flatMap(({ mappedTo, ...context }) => {
+    const channel = byId.get(mappedTo);
+    return channel ? [{ ...context, channel }] : [];
   });
   return { items, total };
 }

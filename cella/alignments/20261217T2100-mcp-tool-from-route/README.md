@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: approvalRequired, docs.needs_approval, docs.tool_approval.text
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An MCP tool takes its text from its route
 

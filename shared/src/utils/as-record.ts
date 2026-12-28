@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 /** Audited cast of an object to a string-keyed record for reading dynamic hierarchy columns. */
 export const asRecord = (value: object): Record<string, unknown> => value as Record<string, unknown>;

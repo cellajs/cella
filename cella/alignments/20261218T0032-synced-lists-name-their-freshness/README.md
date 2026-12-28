@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: syncedListOptions, registerEntityQueryKeys, productTypeOf
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A synced list names how it stays fresh
 

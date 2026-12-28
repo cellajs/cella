@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: extraLocalUserStores
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A platform's frame stores unsent work alone
 

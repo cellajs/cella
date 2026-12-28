@@ -120,7 +120,7 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
       id: `delete-lti-connection-${connection.id}`,
       title: <NamedText i18nKey="c:confirm.delete_lti_connection" name={connection.name} />,
       resource: 'c:connection',
-      onConfirm: () => remove({ path: { ...path, connectionId: connection.id } }),
+      onConfirm: () => remove({ path: { ...path, ltiConnectionId: connection.id } }),
     });
 
   return (

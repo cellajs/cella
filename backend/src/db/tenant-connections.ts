@@ -2,7 +2,6 @@
 
 import { trace } from '@opentelemetry/api';
 import { isPool } from 'shared/telemetry/pool-metrics';
-import { dbSpanNames } from 'shared/telemetry/tracing';
 import { tenantPartOf } from 'shared/tenant-part';
 import { connectTimeoutMs, type DB } from '#/db/create-pg-connection';
 
@@ -65,7 +64,7 @@ export async function withTenantConnection<T>(db: DB, organizationId: string, ru
   linesByTenant.set(organizationId, line);
   if (line.running < tenantPartOf(max)) line.running += 1;
   else {
-    const span = trace.getActiveSpan() && waitTracer.startSpan(dbSpanNames.tenantWait);
+    const span = trace.getActiveSpan() && waitTracer.startSpan('db.tenant_wait');
     await waitInLine(line, organizationId).finally(() => span?.end());
   }
 

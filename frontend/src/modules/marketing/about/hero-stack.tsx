@@ -53,7 +53,7 @@ const closedCode = numbered([
       '        path: {',
       '          organizationId: id,',
       '        },',
-      "        query: { include: 'counts' },",
+      "        query: { include: ['counts'] },",
       '      }),',
       '  });',
     ],

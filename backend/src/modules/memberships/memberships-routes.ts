@@ -7,7 +7,6 @@ import {
   mockChannelInvitationsPageResponse,
   mockMembershipCheckResponse,
   mockMembershipInviteResponse,
-  mockMembershipResponse,
   mockMembersPageResponse,
 } from '#/modules/memberships/memberships-mocks';
 import {
@@ -15,16 +14,16 @@ import {
   invitationParamSchema,
   invitationSchema,
   memberListQuerySchema,
+  memberMembershipSchema,
   membershipCheckBodySchema,
   membershipCheckResponseSchema,
   membershipCreateBodySchema,
   membershipInviteResponseSchema,
   membershipParamSchema,
   membershipUpdateBodySchema,
-  updatedMembershipSchema,
 } from '#/modules/memberships/memberships-schema';
 import { memberSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, channelRefSchema, idsBodySchema, listPageSchema, organizationParamSchema } from '#/schemas';
+import { batchRejectionsSchema, channelRefSchema, idsBodySchema, listPageSchema, organizationParamSchema } from '#/schemas';
 
 export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
   inviteMembers: xRoute({
@@ -64,7 +63,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       'Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `rejectedIds`.',
     request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
+    responses: { 200: json('Success', batchRejectionsSchema), ...errors(409) },
   }),
   updateMembership: xRoute({
     method: 'patch',
@@ -75,7 +74,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     description:
       "Updates a membership's role or self-only display fields (muted, hidden, display order; at least one field required). Display fields are returned only on the caller's own membership, with default ordering moving hidden rows to the top of hidden and shown rows to the bottom of active. Role changes or editing another member require channel update permission; admin roles require step-up authentication.",
     request: { params: membershipParamSchema, body: jsonBody(membershipUpdateBodySchema) },
-    responses: { 200: json('Membership updated', updatedMembershipSchema, mockMembershipResponse()), ...errors(409) },
+    responses: { 200: json('Membership updated', memberMembershipSchema), ...errors(409) },
   }),
   listMembers: xRoute({
     method: 'get',

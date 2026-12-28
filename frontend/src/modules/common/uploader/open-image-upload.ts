@@ -29,7 +29,7 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
     restrictions: { maxNumberOfFiles: 1, allowedFileTypes: appConfig.uploads.imageTypes },
     templateId,
     onComplete(results) {
-      const key = results[resultStep][0].url;
+      const key = results[resultStep]?.[0].url;
       if (key) onUploaded(getPublicFileUrl(key));
       closeUploader();
     },

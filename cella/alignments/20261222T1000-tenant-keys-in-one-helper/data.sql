@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- At the top of the generated migration, before its first statement: notifications of a removed tenant go before the
 -- table gets its key to the organization.
 DELETE FROM "notifications" n WHERE NOT EXISTS (SELECT 1 FROM "organizations" o WHERE o."id" = n."organization_id" AND o."tenant_id" = n."tenant_id");--> statement-breakpoint

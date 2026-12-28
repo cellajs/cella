@@ -1,13 +1,23 @@
 // review:unreviewed
 
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { batchDeleteUsers, getUser, type ListUsersData, listUsers, type UpdateMeData, type UpdateUserData, type User, updateUser } from 'sdk';
+import {
+  type BatchRejections,
+  batchDeleteUsers,
+  getUser,
+  type ListUsersData,
+  listUsers,
+  type UpdateMeData,
+  type UpdateUserData,
+  type User,
+  updateUser,
+} from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { useUpdateSelfMutation } from '~/modules/me/query';
-import { type accountSets, usersSearchDefaults } from '~/modules/user/search-params-schemas';
+import { usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import type { BaseUser } from '~/modules/user/types';
 import { useUserStore } from '~/modules/user/user-store';
 import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/lists/cache-mutations';
@@ -16,13 +26,11 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListFilters, MutationData } from '~/query/types';
-import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
+import { deleteInBatches } from '~/query/writes/delete-in-batches';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
-/** Route params: `accounts` replaces `includeAnonymous`, which the request derives from it. */
-interface UsersListParams extends Omit<UserFilters, 'includeAnonymous'> {
-  accounts?: (typeof accountSets)[number][];
+interface UsersListParams extends UserFilters {
   limit?: number;
 }
 
@@ -34,15 +42,14 @@ export const userQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
     // include=mfa: the profile header shows the MFA setting whenever the API returns it.
-    queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: 'mfa' }, signal }),
+    queryFn: ({ signal }) => getUser({ path: { userId: id }, query: { include: ['mfa'] }, signal }),
     placeholderData: () => findInCache<User>('user', id),
     meta: inPlaceErrorMeta(),
   });
 
 export const usersListQueryOptions = (params: UsersListParams) => {
   const defaults = usersSearchDefaults;
-  const { q = defaults.q, orderBy = defaults.orderBy, role, sharedFirst, accounts = [], limit = appConfig.pageSizes.users } = params;
-  const includeAnonymous = accounts.includes('anonymous') || undefined;
+  const { q = defaults.q, orderBy = defaults.orderBy, role, sharedFirst, includeAnonymous, limit = appConfig.pageSizes.users } = params;
   const filters = { q, orderBy, role, sharedFirst, includeAnonymous };
 
   return infiniteQueryOptions({

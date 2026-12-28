@@ -7,7 +7,7 @@ import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { defineTable, enumListCheck } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
-import { servedColumns } from '#/db/utils/served-columns';
+import { servedColumns, type UnservedColumnsOf } from '#/db/utils/served-columns';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -49,12 +49,9 @@ export const apiKeysTable = defineTable(
   ],
 );
 
-// `revokedBy` stays in the table for the audit trail: a response identifies no writer by its raw id.
-const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(apiKeysTable);
-/** Every column but the hash and `revokedBy`: what any response may carry. */
-export const servedApiKeyColumns = responseColumns;
+/** What any response may carry of an API key. */
+export const servedApiKeyColumns = servedColumns(apiKeysTable);
 
-/** Includes the hash; use only in the guard. */
-type UnsafeApiKeyModel = typeof apiKeysTable.$inferSelect;
 export type InsertApiKeyModel = typeof apiKeysTable.$inferInsert;
-export type ApiKeyModel = Omit<UnsafeApiKeyModel, 'hash' | 'revokedBy'>;
+/** An API key as {@link servedApiKeyColumns} reads it. */
+export type ApiKeyModel = Omit<typeof apiKeysTable.$inferSelect, UnservedColumnsOf<typeof apiKeysTable>>;

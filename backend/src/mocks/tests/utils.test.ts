@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import {
   generateMockChannelIdColumns,
@@ -17,13 +17,13 @@ describe('generateMockChannelIdColumns', () => {
   it('returns correct column names for default config', () => {
     const columns = generateMockChannelIdColumns();
 
-    for (const entityType of appConfig.channelEntityTypes) {
-      const columnName = appConfig.entityIdColumnKeys[entityType];
+    for (const entityType of hierarchy.channelTypes) {
+      const columnName = entityIdColumnKey(entityType);
       expect(columns).toHaveProperty(columnName);
       expect(typeof columns[columnName as keyof typeof columns]).toBe('string');
     }
 
-    expect(Object.keys(columns).length).toBe(appConfig.channelEntityTypes.length);
+    expect(Object.keys(columns).length).toBe(hierarchy.channelTypes.length);
   });
 
   it('generates deterministic values when wrapped in withFakerSeed', () => {

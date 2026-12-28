@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { count, getTableName, sql } from 'drizzle-orm';
-import { appConfig, type EntityType, entityIdColumnName, hierarchy } from 'shared';
+import { type EntityType, entityIdColumnName, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
+import { homeIdSql } from '#/db/utils/home-channel';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import {
   entityCountHomePrefix,
@@ -55,16 +56,15 @@ const channelCountersSql = (): string => {
   // Tombstones stay part of the sequence frontier, matching CDC; MAX reads the `(organization_id, seq)` index directly.
   const maxSeq = (entityType: EntityType, where = '') =>
     `(SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id${where})`;
-  const maxSeqs = appConfig.productEntityTypes.map((entityType) => maxSeq(entityType));
+  const maxSeqs = hierarchy.productTypes.map((entityType) => maxSeq(entityType));
   entries.push(`SELECT o.id, '${sequenceKey}', GREATEST(${[0, ...maxSeqs].join(', ')}) FROM organizations o`);
 
   // The organization's frontier, as in CDC: drafts are not range-fetchable and stay out; tombstones stay in.
-  for (const entityType of appConfig.productEntityTypes) {
+  for (const entityType of hierarchy.productTypes) {
     entries.push(`SELECT o.id, '${frontierPrefix}${entityType}', ${maxSeq(entityType, andPublished(entityType, 't'))} FROM organizations o`);
   }
 
-  const channelTypesBelow = hierarchy.channelTypes.filter((channelType) => channelType !== 'organization');
-  for (const entityType of [...channelTypesBelow, ...appConfig.productEntityTypes]) {
+  for (const entityType of [...hierarchy.channelTypesBelowOrganization, ...hierarchy.productTypes]) {
     const columns = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnName(ancestor));
     const groupBy = columns.map((column) => `t.${column}`).join(', ');
     // Mirrors CDC's e:li:h: activity timestamp source (publishedAt ?? createdAt).
@@ -81,8 +81,7 @@ const channelCountersSql = (): string => {
     }
 
     // Home count and activity timestamps go only to the deepest ancestor (home channel).
-    const home = hierarchy.homeIdSql(entityType, 'g');
-    if (!home) throw new Error(`No home channel for ${entityType}: it has no ancestor`);
+    const home = homeIdSql(entityType, 'g');
     entries.push(`SELECT ${home}, '${entityCountHomePrefix}${entityType}', SUM(n)::bigint FROM ${grouped} g GROUP BY 1`);
     if (!hierarchy.isProduct(entityType)) continue;
     entries.push(

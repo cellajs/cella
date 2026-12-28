@@ -7,7 +7,6 @@ export const roles = createRoleRegistry(['admin', 'member'] as const);
 
 /** Single-parent entity hierarchy declared before config.default.ts for type inference (@see cella/docs/PERMISSIONS.md). */
 export const hierarchy = createEntityHierarchy(roles)
-  .user()
   // Elevated roles reach product rows across the whole org; add `participant` last once a child channel exists.
   .organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
   .product('attachment', { parent: 'organization', drafts: true })

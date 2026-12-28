@@ -6,6 +6,7 @@ import { UndoIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { type UseFormSetError, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { zCheckSlugBody } from 'sdk/zod.gen';
 import { isUuid } from 'shared/utils/entity-id';
 import slugify from 'slugify';
 import { useDebounce } from '~/hooks/use-debounce';
@@ -18,9 +19,6 @@ import { Button } from '~/modules/ui/button';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '~/modules/ui/input-group';
 import { cn } from '~/utils/cn';
-
-// The API's slug pattern, lower case only: the input lowercases what is typed.
-const slugPattern = /^[a-z0-9]+(-{1,3}[a-z0-9]+)*$/;
 
 interface SlugForm {
   setError: UseFormSetError<{ slug: string }>;
@@ -64,7 +62,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const isSettled = slug === typedSlug;
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
   // The API rejects a UUID-shaped slug: a URL reads a UUID in a slug position as an id.
-  const isWellFormed = slugPattern.test(typedSlug) && !isUuid(typedSlug);
+  const isWellFormed = zCheckSlugBody.shape.slug.safeParse(typedSlug).success && !isUuid(typedSlug);
   const checksLater = !!checkIn && isCheckable && isWellFormed && !isOnline;
   const check = checkIn && isOnline && isCheckable && isWellFormed ? { slug: typedSlug, ...checkIn } : undefined;
   const { data: available } = useQuery(slugAvailabilityQueryOptions(check));

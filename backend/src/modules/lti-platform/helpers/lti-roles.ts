@@ -32,7 +32,7 @@ const validateLisRoles = () => {
     const allowed = appConfig.entityActions.filter(can).join(', ') || 'nothing';
     throw new Error(`${call} with ${allowed} allowed sends ${roles.join(', ')}: a list of LTI roles holds a LIS role (LTI Core 1.3, 5.3.7)`);
   };
-  for (const channelType of appConfig.channelEntityTypes.filter((type) => ltiContextTypes(type))) {
+  for (const channelType of hierarchy.channelTypes.filter((type) => ltiContextTypes(type))) {
     for (const role of [...hierarchy.getRoles(channelType), null])
       for (const can of everyCan) check(ltiRolesFor(channelType, can, role), `ltiRolesFor(${channelType}, ${role})`, can);
   }

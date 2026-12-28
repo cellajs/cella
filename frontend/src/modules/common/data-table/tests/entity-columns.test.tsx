@@ -4,7 +4,7 @@ import '~/query/tests/query-client-env';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { appConfig, hierarchy, isChannel } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isMemberCountHidden } from '~/lib/entity-modules';
 
@@ -78,7 +78,7 @@ describe('csv export', () => {
   // Count columns derive from the hierarchy and config: the tests stay valid for an app's own entities.
   const orgDescendants = hierarchy.getOrderedDescendants('organization');
   const statTypes: readonly string[] = appConfig.memberCountProductTypes;
-  const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => isChannel(type) && type !== 'organization')].filter(
+  const memberCountTypes = [...statTypes, ...orgDescendants.filter((type) => hierarchy.isChannel(type) && type !== 'organization')].filter(
     (type) => !isMemberCountHidden(type),
   );
   const cells = (types: readonly string[], cell: (type: string) => string) => types.map(cell).join(',');

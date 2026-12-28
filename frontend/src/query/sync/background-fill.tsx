@@ -8,6 +8,7 @@ import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
 import type { ApiError } from '~/lib/api';
 import { type BackgroundFillQuery, getBackgroundFills } from '~/lib/entity-modules';
+import { whenPageVisible } from '~/lib/page-visibility';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys, membersListQueryOptions } from '~/modules/memberships/query';
@@ -16,7 +17,6 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
-import { whenVisible } from '~/utils/waits';
 
 type SyncInfiniteCall = InfiniteQueryExecuteOptions<unknown, ApiError, unknown, QueryKey, unknown>;
 type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, QueryKey>;
@@ -27,7 +27,7 @@ const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is 
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   // Yield briefly to page requests.
   await sleep(1000);
-  await whenVisible();
+  await whenPageVisible();
   if (signal.aborted) return;
 
   // Dynamic import avoids an HMR cycle with navigation menu helpers.

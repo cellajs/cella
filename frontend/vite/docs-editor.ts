@@ -7,8 +7,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
 import type { Connect, Plugin } from 'vite';
 import { parse, stringify } from 'yaml';
-import { z } from 'zod';
-import type { DocEditOps } from '../src/modules/page/utils/post-doc-page-edit.ts';
+import { type DocEditOps, pageEditSchema } from '../src/modules/page/docs-schema.ts';
 
 /** Same delimiter as the read-side index in `docs-frontmatter.ts`. */
 const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;
@@ -137,17 +136,6 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on('error', reject);
   });
 }
-
-const pageEditSchema = z.object({
-  slug: z.string().min(1),
-  ops: z.object({
-    title: z.string().optional(),
-    renderMode: z.enum(['default', 'overview', 'nodeOnly']).optional(),
-    draft: z.boolean().optional(),
-    displayOrder: z.number().optional(),
-    parentId: z.string().nullable().optional(),
-  }) satisfies z.ZodType<DocEditOps>,
-});
 
 /** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
 export function docsEditor(): Plugin {

@@ -14,10 +14,10 @@ interface PointsEntry {
 /** Fraction of budget below which requests skip the DB entirely. */
 const fastPathThreshold = 0.8;
 
-/** One entry per limiter and limiter key; eviction drops the least recently written: every write renews the TTL. */
+/** One entry per limiter and limiter key; eviction drops the entry stored longest ago. */
 const maxEntries = 50_000;
 
-/** The longest window a limiter may count in process: an entry is kept this long after its last write. */
+/** The longest window a limiter may count in process: an entry is kept this long after it was stored. */
 export const maxWindowMs = 60 * 60 * 1000;
 
 const pointsCache = new TTLCache<PointsEntry>({ maxEntries, defaultTtlMs: maxWindowMs });
@@ -39,8 +39,8 @@ export function tryFastConsume(key: string, cost: number, budget: number, window
   if (priorConsumed + cost >= budget * fastPathThreshold) return 'check-db';
 
   if (entry) {
+    // Counted in place: storing a present key again costs the cache a pass over all its entries.
     entry.consumed = priorConsumed + cost;
-    pointsCache.set(key, entry);
   } else {
     pointsCache.set(key, { consumed: cost, flushed: 0, windowEnd: Date.now() + windowMs });
   }
@@ -56,7 +56,6 @@ export function takeDebt(key: string): number {
   if (!entry) return 0;
   const debt = Math.max(0, entry.consumed - entry.flushed);
   entry.flushed = entry.consumed;
-  pointsCache.set(key, entry);
   return debt;
 }
 

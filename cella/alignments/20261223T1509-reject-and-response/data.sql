@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- In place of the generated `DROP CONSTRAINT "lti_contexts_import_issue_check", ADD CONSTRAINT ...` statement: these two lines,
 -- then the generated statement with its `DROP CONSTRAINT "lti_contexts_import_issue_check", ` part removed.
 -- The old check rejects the new values and the new check rejects the old ones: the check goes, the rows change, the check returns.

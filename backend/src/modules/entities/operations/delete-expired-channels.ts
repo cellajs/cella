@@ -1,10 +1,9 @@
 // review:unreviewed
 
 import { and, eq, exists, inArray, lt } from 'drizzle-orm';
-import type { ChannelEntityType } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.gen';
-import { channelTypesBelowOrganization } from '#/db/retention-batches';
 import { writeTransaction } from '#/db/write-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
@@ -21,7 +20,9 @@ const batchSize = 10;
  * children, with all they hold, and dispatches `<type>.deleted` in each batch's transaction.
  */
 export async function deleteExpiredChannels(ctx: DbContext): Promise<void> {
-  for (const channelType of channelTypesBelowOrganization) {
+  // Typed wide: the loop compiles in a hierarchy with no channel below the organization.
+  const channelTypes: readonly ChannelEntityType[] = hierarchy.channelTypesBelowOrganization;
+  for (const channelType of channelTypes) {
     const table = channelTables[channelType]();
     let deletedCount = 0;
     let batch: number;

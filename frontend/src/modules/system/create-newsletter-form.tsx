@@ -32,8 +32,7 @@ const loadBlocknoteHelpers = () => import('~/modules/common/blocknote/helpers/bl
 /** Id of both the form's unsaved values and the sheet it renders in. */
 export const newsletterFormId = 'create-newsletter';
 
-// A newsletter goes out to every member it picks, so it never leaves without a subject
-const formSchema = zSendNewsletterBody.extend({ subject: zSendNewsletterBody.shape.subject.trim().min(1) });
+const formSchema = zSendNewsletterBody;
 
 type FormValues = z.infer<typeof formSchema>;
 export function CreateNewsletterForm({ organizationIds }: { organizationIds: string[] }) {

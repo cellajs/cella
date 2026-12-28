@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Query } from '@tanstack/react-query';
-import { type ChannelEntityType, isChannel } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { getRegisteredEntityTypes } from '~/query/lists/entity-query-registry';
@@ -90,7 +90,7 @@ function enrichAfterWrite(entityType: ChannelEntityType) {
   const types =
     entityType === 'organization'
       ? getRegisteredEntityTypes()
-          .filter(isChannel)
+          .filter(hierarchy.isChannel)
           .filter((type) => type !== 'organization')
       : [entityType];
 
@@ -106,6 +106,6 @@ export function initChannelEnrichment(): () => void {
 
     const entityType = event.query.queryKey[0];
     const kind = event.query.queryKey[1];
-    if (typeof entityType === 'string' && isChannel(entityType) && (kind === 'list' || kind === 'detail')) enrichAfterWrite(entityType);
+    if (typeof entityType === 'string' && hierarchy.isChannel(entityType) && (kind === 'list' || kind === 'detail')) enrichAfterWrite(entityType);
   });
 }

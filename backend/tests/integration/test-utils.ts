@@ -3,9 +3,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { sql } from 'drizzle-orm';
 import type { ChangeEventType } from 'shared';
-import { defaultCdcSlotName } from 'shared/sync/replication-constants';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { baseDb as db } from '#/db/db';
 import { activityBus } from '#/lib/activity-bus';
@@ -103,21 +101,4 @@ export async function startInProcessCdcWorker(): Promise<CdcTestHarness> {
       await wsServer.close();
     },
   };
-}
-
-/** Throws when the CDC publication is missing; only reports whether the replication slot exists. */
-export async function ensureCdcSetup() {
-  const CDC_PUBLICATION_NAME = 'cdc_pub';
-  const CDC_SLOT_NAME = process.env.CDC_SLOT_NAME ?? defaultCdcSlotName;
-
-  const pubResult = await db.execute<{ pubname: string }>(sql`SELECT pubname FROM pg_publication WHERE pubname = ${CDC_PUBLICATION_NAME}`);
-
-  if (pubResult.rows.length === 0) {
-    throw new Error(`CDC publication '${CDC_PUBLICATION_NAME}' not found. Run migrations first.`);
-  }
-
-  // The CDC worker creates the replication slot.
-  const slotResult = await db.execute<{ slot_name: string }>(sql`SELECT slot_name FROM pg_replication_slots WHERE slot_name = ${CDC_SLOT_NAME}`);
-
-  return { publicationExists: pubResult.rows.length > 0, slotExists: slotResult.rows.length > 0 };
 }

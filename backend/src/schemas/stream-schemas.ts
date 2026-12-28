@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { activityActions, appConfig } from 'shared';
+import { activityActions } from 'shared';
 import { schemaTags } from '#/core/schema-tags';
-import { validIdSchema } from '#/schemas/common-schemas';
-import { mockStreamChange, mockStreamError, mockStreamSignal } from '#/schemas/stream-mocks';
+import { productEntityTypeSchema, validIdSchema } from '#/schemas/common-schemas';
+import { mockStreamChange, mockStreamError, mockStreamPing, mockStreamSignal } from '#/schemas/stream-mocks';
 
 /** One changed row of a stream change frame; clients fetch row content separately. */
 const streamChangeRowSchema = z.object({
@@ -26,7 +26,7 @@ export const streamChangeSchema = z
       .describe(
         'Type of change. `moveOut` indicates the row was reparented out of a channel readable by the subscriber and is no longer readable there.',
       ),
-    productType: z.enum(appConfig.productEntityTypes),
+    productType: productEntityTypeSchema,
     organizationId: z.string(),
     channelId: z.string().nullable().describe('Deepest ancestor channel entity ID for the changed rows, used to group unseen counts.'),
     path: z
@@ -51,9 +51,8 @@ export const streamChangeSchema = z
     jitterWindow: z
       .number()
       .int()
-      .nullable()
       .describe(
-        'Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds.',
+        'Server-suggested jitter window in milliseconds, 20 per open stream that gets the frame, scaled by load. A client spreads a background range fetch over it, clamped to its priority tier bounds, and reads a lane again no sooner than about a tenth of it after its last read.',
       ),
   })
   .openapi('StreamChange', {
@@ -76,6 +75,10 @@ export const streamSignalSchema = z
       .string()
       .nullable()
       .describe('ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization.'),
+    channelId: z
+      .string()
+      .optional()
+      .describe('ID of the channel whose members or invitations changed. Omitted when the signal identifies a row or covers the organization.'),
     requestId: z
       .uuid()
       .optional()
@@ -85,7 +88,7 @@ export const streamSignalSchema = z
       .int()
       .optional()
       .describe(
-        'Server-suggested jitter window in milliseconds for organization-wide signals to stagger client refreshes. Omitted for narrower audiences.',
+        'Server-suggested jitter window in milliseconds to stagger client refreshes, scaled by the number of open streams the signal goes to. Omitted for a signal to one user.',
       ),
   })
   .openapi('StreamSignal', {
@@ -114,9 +117,27 @@ export const streamErrorSchema = z
 
 export type StreamErrorPayload = z.infer<typeof streamErrorSchema>;
 
+/** The keepalive of an open stream, with what a client needs to know while nothing changes. */
+export const streamPingSchema = z
+  .object({
+    cdcAway: z.boolean().describe('`true` while CDC has not read for a minute: no change arrives, and a client refetches by stale time.'),
+    reconnectSpreadMs: z
+      .number()
+      .int()
+      .describe('How wide a client spreads its reconnect when the stream ends, in milliseconds. Scales with the open streams of the process.'),
+  })
+  .openapi('StreamPing', {
+    description:
+      'Sent as a `ping` event on `/me/stream` when the stream opens and at a fixed interval after. A client treats a stream without events as ended.',
+    example: mockStreamPing(),
+    'x-tags': schemaTags('stream', 'entities', 'cella'),
+  });
+
+export type StreamPing = z.infer<typeof streamPingSchema>;
+
 const catchupLaneSchema = z.object({
   organizationId: validIdSchema,
-  productType: z.enum(appConfig.productEntityTypes),
+  productType: productEntityTypeSchema,
   cursor: z
     .number()
     .int()
@@ -137,16 +158,16 @@ const catchupOrganizationSchema = z.object({
   signals: z
     .record(z.string(), z.number().int())
     .openapi({ description: 'Monotonic counters keyed by signal type for comparison against locally stored values.' }),
-  jitterWindow: z.number().int().optional().openapi({
+  jitterWindow: z.number().int().openapi({
     description:
-      'Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately.',
+      'Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately.',
   }),
 });
 
 /** A declared lane the caller holds a read grant on. */
 const catchupLaneResponseSchema = z.object({
   organizationId: z.string(),
-  productType: z.enum(appConfig.productEntityTypes),
+  productType: productEntityTypeSchema,
   frontier: z.number().int().optional().openapi({ description: 'Latest sequence value for this product type in the organization.' }),
   lastMoveSeq: z.number().int().optional().openapi({
     description:

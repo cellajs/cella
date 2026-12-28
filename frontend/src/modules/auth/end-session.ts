@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { signOut } from 'sdk';
+import { signOut, type User } from 'sdk';
 import { appConfig } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import { ApiError } from '~/lib/api';
@@ -8,7 +8,6 @@ import { boundaryOf } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/monitoring';
 import { flushYjsStore } from '~/modules/common/yjs/stored-docs';
-import type { MeUser } from '~/modules/me/types';
 import { dropPushSubscription } from '~/modules/notification/use-push-subscription';
 import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStore } from '~/modules/user/user-store';
@@ -34,7 +33,7 @@ interface Ending {
 /** Whether the page needs an account and may leave to sign in; an embedded page reloads in its frame. */
 const onAppPage = () => !isEmbedded && boundaryOf(getRouter().state.matches.map((match) => match.staticData)) === 'app';
 
-const endings: Record<SessionEnd, (user: MeUser | null, redirect?: string) => Ending> = {
+const endings: Record<SessionEnd, (user: User | null, redirect?: string) => Ending> = {
   'sign-out': (_user, redirect) => ({ forget: 'both', deleteDatabase: true, load: safeRedirectPath(redirect) ?? appConfig.aboutUrl }),
   // Nothing signs an anonymous account back in: the browser forgets the account and becomes a visitor again.
   lost: (user, redirect) =>
@@ -69,7 +68,7 @@ async function endOnServer(): Promise<void> {
   }
 }
 
-async function end(reason: SessionEnd, user: MeUser | null, redirect?: string): Promise<void> {
+async function end(reason: SessionEnd, user: User | null, redirect?: string): Promise<void> {
   const ending = endings[reason](user, redirect);
   if (reason === 'sign-out') await endOnServer();
 

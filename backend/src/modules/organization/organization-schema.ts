@@ -5,7 +5,6 @@ import { appConfig, recordFromKeys } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
 import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
-import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganizationResponse } from '#/modules/organization/organization-mocks';
 import {
@@ -27,8 +26,6 @@ import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 import { setupConfigSchema } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
-const organizationIncludedSchema = channelIncludedSchema('organization');
-
 const organizationFlagKeys = objectKeys(appConfig.defaultOrganizationFlags);
 const organizationFlagsSchema = z.object(recordFromKeys(organizationFlagKeys, () => z.boolean()));
 
@@ -40,7 +37,7 @@ export const organizationSchema = z
     organizationFlags: organizationFlagsSchema,
     setupConfig: setupConfigSchema,
     toolsConfig: channelToolsConfigSchema('organization'),
-    included: organizationIncludedSchema,
+    included: channelIncludedSchema('organization'),
   })
   .openapi('Organization', {
     description:
@@ -48,10 +45,6 @@ export const organizationSchema = z
     example: mockOrganizationResponse(),
     'x-tags': schemaTags('data', 'organizations', 'cella'),
   });
-
-export const organizationWithMembershipSchema = organizationSchema.extend({
-  included: organizationIncludedSchema.extend({ membership: membershipBaseSchema }),
-});
 
 /** One item: a tenant holds one organization. */
 export const organizationCreateBodySchema = z

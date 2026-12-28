@@ -229,9 +229,6 @@ import type {
   GetYjsTokenData,
   GetYjsTokenErrors,
   GetYjsTokenResponses,
-  InitiateLtiLaunchLoginData,
-  InitiateLtiLaunchLoginErrors,
-  InitiateLtiLaunchLoginResponses,
   InitiateLtiLoginByPostData,
   InitiateLtiLoginByPostErrors,
   InitiateLtiLoginByPostResponses,
@@ -602,6 +599,7 @@ import {
   zPublishOrganizationResponse,
   zPullYjsDocumentResponse,
   zPushYjsUpdateResponse,
+  zReceiveMcpMessageResponse,
   zRedeemLinkTokenResponse,
   zRedeemLtiHandoffResponse,
   zRefreshBundleResponse,
@@ -680,13 +678,14 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
  * @param {enum=} options.query.shared - `enum` (optional)
- * @param {string=} options.query.kinds - `string` (optional)
+ * @param {enum[]=} options.query.kinds - `enum[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(
   options: Options<ListAttachmentsData, ThrowOnError>,
 ): RequestResult<ListAttachmentsResponses, ListAttachmentsErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).get<ListAttachmentsResponses, ListAttachmentsErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { kinds: { array: { explode: false } } } },
     responseValidator: async (data) => await zListAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/attachments',
@@ -829,8 +828,8 @@ export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
  * @param {linkAttachmentKeysData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
- * @param {object} options.body.keys - `object`
  * @param {string | null=} options.body.convertedContentType - `string | null` (optional)
+ * @param {object} options.body.keys - `object`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */
 export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
@@ -857,12 +856,12 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
  * @param {replaceAttachmentFileData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
+ * @param {string} options.body.filename - `string`
+ * @param {string | null} options.body.convertedContentType - `string | null`
  * @param {object} options.body.keys - `object`
  * @param {string} options.body.replacesKey - `string`
- * @param {string} options.body.filename - `string`
  * @param {string} options.body.contentType - `string`
  * @param {integer} options.body.size - `integer`
- * @param {string | null} options.body.convertedContentType - `string | null`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */
 export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
@@ -2350,7 +2349,7 @@ export const createConnection = <ThrowOnError extends boolean = true>(
 /**
  * Delete connection
  *
- * Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.
+ * Deletes an SSO federation connection with the institution identities that came through it, and revokes all active sessions it started. Memberships are preserved.
  *
  * **DELETE /tenants/{tenantId}/connections/{connectionId}** ·· [deleteConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
  *
@@ -2405,7 +2404,7 @@ export const updateConnection = <ThrowOnError extends boolean = true>(
  *
  * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
  *
- * **GET /organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/connections) ·· _connections · cella_
+ * **GET /organizations/{organizationId}/lti-connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/lti-connections) ·· _connections · cella_
  *
  * @param {listLtiConnectionsData} options
  * @param {string} options.path.organizationId - `string`
@@ -2420,16 +2419,16 @@ export const listLtiConnections = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections',
+    url: '/organizations/{organizationId}/lti-connections',
     ...options,
   });
 
 /**
  * Create LTI registration link
  *
- * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
+ * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
  *
- * **POST /organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
+ * **POST /organizations/{organizationId}/lti-connections:create-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/lti-connections:create-registration-link) ·· _connections · cella_
  *
  * @param {createLtiRegistrationLinkData} options
  * @param {string} options.path.organizationId - `string`
@@ -2441,7 +2440,7 @@ export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections:create-lti-registration-link',
+    url: '/organizations/{organizationId}/lti-connections:create-registration-link',
     ...options,
   });
 
@@ -2450,11 +2449,11 @@ export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
  *
  * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
  *
- * **DELETE /organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
+ * **DELETE /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
  *
  * @param {deleteLtiConnectionData} options
  * @param {string} options.path.organizationId - `string`
- * @param {string} options.path.connectionId - `string`
+ * @param {string} options.path.ltiConnectionId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
  */
 export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
@@ -2463,7 +2462,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
   (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections/{connectionId}',
+    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
     ...options,
   });
 
@@ -2784,9 +2783,9 @@ export const updateLtiInstallation = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
+ * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
- * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listLtiTabs = <ThrowOnError extends boolean = true>(
@@ -2811,9 +2810,9 @@ export const listLtiTabs = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
+ * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
- * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
@@ -2908,13 +2907,14 @@ export const updateLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Start LTI launch
  *
- * Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.
+ * Creates a single-use, session-bound launch record for the signed-in user and returns the LTI tool's login URL to load in a frame, with the login initiation (1EdTech Security Framework, section 5.1.1.1) in its query. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.
  *
  * **POST /organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch** ·· [startLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch) ·· _lti-platform · cella_
  *
  * @param {startLtiLaunchData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
+ * @param {enum | boolean=} options.query.preload - `enum | boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 429
  */
 export const startLtiLaunch = <ThrowOnError extends boolean = true>(
@@ -2955,26 +2955,6 @@ export const listLtiMembers = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Initiate LTI login
- *
- * Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.
- *
- * **GET /lti-launches:initiate-login** ·· [initiateLtiLaunchLogin](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/lti-launches:initiate-login) ·· _lti-platform · cella_
- *
- * @param {initiateLtiLaunchLoginData} options
- * @param {string} options.query.token - `string`
- * @returns Possible status codes: 200, 400, 401, 404, 429
- */
-export const initiateLtiLaunchLogin = <ThrowOnError extends boolean = true>(
-  options: Options<InitiateLtiLaunchLoginData, ThrowOnError>,
-): RequestResult<InitiateLtiLaunchLoginResponses, InitiateLtiLaunchLoginErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<InitiateLtiLaunchLoginResponses, InitiateLtiLaunchLoginErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/lti-launches:initiate-login',
-    ...options,
-  });
-
-/**
  * Protected resource metadata
  *
  * Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.
@@ -3010,6 +2990,7 @@ export const receiveMcpMessage = <ThrowOnError extends boolean = true>(
   options: Options<ReceiveMcpMessageData, ThrowOnError>,
 ): RequestResult<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).post<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zReceiveMcpMessageResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/mcp',
     ...options,
@@ -3405,14 +3386,15 @@ export const updateMembership = <ThrowOnError extends boolean = true>(
  * @param {enum} options.query.channelType - `enum`
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {enum=} options.query.role - `enum` (optional)
- * @param {string=} options.query.include - `string` (optional)
- * @param {string=} options.query.userIds - `string` (optional)
+ * @param {enum[]=} options.query.include - `enum[]` (optional)
+ * @param {string[]=} options.query.userIds - `string[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listMembers = <ThrowOnError extends boolean = true>(
   options: Options<ListMembersData, ThrowOnError>,
 ): RequestResult<ListMembersResponses, ListMembersErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).get<ListMembersResponses, ListMembersErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { include: { array: { explode: false } }, userIds: { array: { explode: false } } } },
     responseValidator: async (data) => await zListMembersResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/members',
@@ -3780,7 +3762,7 @@ export const checkOrganizationSlug = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.memberUserId - `string` (optional)
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
- * @param {string=} options.query.include - `string` (optional)
+ * @param {enum[]=} options.query.include - `enum[]` (optional)
  * @param {string=} options.query.slug - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
@@ -3788,6 +3770,7 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
   options?: Options<ListOrganizationsData, ThrowOnError>,
 ): RequestResult<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'> =>
   (options?.client ?? client).get<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { include: { array: { explode: false } } } },
     responseValidator: async (data) => await zListOrganizationsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations',
@@ -3824,13 +3807,14 @@ export const deleteOrganization = <ThrowOnError extends boolean = true>(
  *
  * @param {getOrganizationData} options
  * @param {string} options.path.organizationId - `string`
- * @param {string=} options.query.include - `string` (optional)
+ * @param {enum[]=} options.query.include - `enum[]` (optional)
  * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
  */
 export const getOrganization = <ThrowOnError extends boolean = true>(
   options: Options<GetOrganizationData, ThrowOnError>,
 ): RequestResult<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).get<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { include: { array: { explode: false } } } },
     responseValidator: async (data) => await zGetOrganizationResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}',
@@ -4367,13 +4351,14 @@ export const batchDeleteUsers = <ThrowOnError extends boolean = true>(
  * @param {getUserData} options
  * @param {string} options.path.userId - `string`
  * @param {enum | boolean=} options.query.slug - `enum | boolean` (optional)
- * @param {string=} options.query.include - `string` (optional)
+ * @param {enum[]=} options.query.include - `enum[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const getUser = <ThrowOnError extends boolean = true>(
   options: Options<GetUserData, ThrowOnError>,
 ): RequestResult<GetUserResponses, GetUserErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).get<GetUserResponses, GetUserErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { include: { array: { explode: false } } } },
     responseValidator: async (data) => await zGetUserResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/users/{userId}',
@@ -4479,13 +4464,14 @@ export const joinOrganization = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.q - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {enum=} options.query.status - `enum` (optional)
- * @param {string=} options.query.kind - `string` (optional)
+ * @param {enum[]=} options.query.kind - `enum[]` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listTenants = <ThrowOnError extends boolean = true>(
   options?: Options<ListTenantsData, ThrowOnError>,
 ): RequestResult<ListTenantsResponses, ListTenantsErrors, ThrowOnError, 'data'> =>
   (options?.client ?? client).get<ListTenantsResponses, ListTenantsErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { kind: { array: { explode: false } } } },
     responseValidator: async (data) => await zListTenantsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants',
@@ -4623,7 +4609,7 @@ export const pullYjsDocument = <ThrowOnError extends boolean = true>(
 /**
  * Push Yjs update
  *
- * Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.
+ * Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.
  *
  * **POST /organizations/{organizationId}/yjs/push** ·· [pushYjsUpdate](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/organizations/{organizationId}/yjs/push) ·· _yjs · cella_
  *

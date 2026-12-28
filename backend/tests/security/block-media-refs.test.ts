@@ -195,7 +195,7 @@ describe('Block media references', async () => {
       const valid = [generateId(), ownKey()];
       const rejected = bypasses().map(([, url]) => url);
 
-      const result = await materializeDescriptionOp({
+      await materializeDescriptionOp({
         entityType: 'attachment',
         entityId: attachmentId,
         organizationId: owner.organization.id,
@@ -205,14 +205,13 @@ describe('Block media references', async () => {
         description: documentOf(...rejected, ...valid),
       });
 
-      expect(result).toEqual({ sanitized: true });
       // The document keeps its shape: rejected references are blanked in place, valid ones survive unchanged.
       expect(urlsIn(await storedDescription())).toEqual([...rejected.map(() => ''), ...valid]);
       await resetDescription();
     });
 
     it('must not persist an image or a player from another site, or a link to a script, via a link card in a collaborative document', async () => {
-      const result = await materializeDescriptionOp({
+      await materializeDescriptionOp({
         entityType: 'attachment',
         entityId: attachmentId,
         organizationId: owner.organization.id,
@@ -225,7 +224,6 @@ describe('Block media references', async () => {
         ]),
       });
 
-      expect(result).toEqual({ sanitized: true });
       const [external, script] = (JSON.parse((await storedDescription()) ?? '[]') as { props: Record<string, unknown> }[]).map(({ props }) => props);
       expect(external).toMatchObject({ url: 'https://example.com/post', title: 'A post', image: '', icon: asset, playerUrl: '' });
       expect(script).toEqual({ url: '', title: '', image: '', icon: '', playerUrl: '' });

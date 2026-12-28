@@ -33,6 +33,12 @@ export const ltiClaims = {
   namesRoleService: 'https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice',
 } as const;
 
+/**
+ * Custom parameter, `'true'` on a launch this app starts as a platform before the person opens the tab.
+ * An LTI tool that knows it sets nothing up for such a launch; any other ignores it (LTI Core 1.3, section 4.3).
+ */
+export const ltiPreloadParam = 'preload';
+
 /** Names and Role Provisioning Services 2.0 (NRPS) constants. */
 export const ltiNrps = {
   /** OAuth scope requested for reading context memberships (section 3.6.1.2). */

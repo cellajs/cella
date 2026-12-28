@@ -1,20 +1,9 @@
 // review:unreviewed
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  makeInfiniteData,
-  mockAppConfig,
-  mockGetRegisteredEntityTypes,
-  mockHierarchy,
-  queryClient,
-} from '~/query/lists/tests/channel-enrichment-setup';
+import { makeInfiniteData, mockGetRegisteredEntityTypes, mockHierarchy, queryClient } from '~/query/lists/tests/channel-enrichment-setup';
 
-vi.mock('shared', () => ({
-  appConfig: mockAppConfig,
-  hierarchy: mockHierarchy,
-  isChannel: mockHierarchy.isChannel,
-  isProduct: mockHierarchy.isProduct,
-}));
+vi.mock('shared', () => ({ hierarchy: mockHierarchy }));
 vi.mock('~/query/query-client', () => ({ queryClient }));
 vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredEntityTypes: mockGetRegisteredEntityTypes }));
 

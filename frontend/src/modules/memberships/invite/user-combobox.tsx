@@ -4,7 +4,6 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { CheckIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChannelBase } from 'sdk';
 import { isRecord } from 'shared/utils/as-record';
 import { useDebounce } from '~/hooks/use-debounce';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
@@ -15,6 +14,7 @@ import { typingPause } from '~/modules/common/search/search-field';
 import { SearchResultsSkeleton } from '~/modules/common/search/search-results-skeleton';
 import { SearchSpinner } from '~/modules/common/search/search-spinner';
 import { StatusDot } from '~/modules/common/status-dot';
+import type { EnrichedChannel } from '~/modules/entities/types';
 import { outcomeView } from '~/modules/memberships/invite/use-invite-check';
 import type { InvitePerson } from '~/modules/memberships/invite/use-invite-list';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
@@ -39,7 +39,7 @@ interface UserComboboxProps {
   chosen: string[];
   onPick: (person: InvitePerson) => void;
   onRemove: (address: string) => void;
-  channel: ChannelBase & { organizationId?: string };
+  channel: EnrichedChannel;
   autoFocus?: boolean;
   /** Without a match, a way to invite by address. */
   onToEmail: () => void;

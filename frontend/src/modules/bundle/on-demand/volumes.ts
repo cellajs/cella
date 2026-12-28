@@ -1,0 +1,129 @@
+// review:unreviewed
+
+import { type BundleEntry, type BundleFileEntry, type BundleTextEntry, bundlePathKey, byPath, isFileEntry, utf8Length } from 'shared/bundle/entries';
+import type { BundleLimits } from 'shared/bundle/limits';
+
+/** One zip of a bundle, its entries in path order. */
+export interface BundleVolume {
+  textEntries: BundleTextEntry[];
+  fileEntries: BundleFileEntry[];
+  /** UTF-8 bytes of the text entries plus the files' `bytes`. */
+  bytes: number;
+}
+
+export type VolumeRejection = 'too_many_volumes' | 'too_many_text_entries' | 'text_too_large' | 'file_too_large' | 'invalid_size' | 'duplicate_path';
+
+/** Planned volumes or rejection reason; `path` identifies the rejected entry, if any. */
+export type VolumePlan = { volumes: BundleVolume[] } | { rejection: VolumeRejection; path?: string };
+
+interface Sized {
+  entry: BundleEntry;
+  bytes: number;
+}
+
+interface Tally {
+  files: number;
+  texts: number;
+  textBytes: number;
+  bytes: number;
+}
+
+const topFolder = (path: string) => {
+  const slash = path.indexOf('/');
+  return slash === -1 ? '' : path.slice(0, slash);
+};
+
+const tallyOf = (items: readonly Sized[], start: Tally = { files: 0, texts: 0, textBytes: 0, bytes: 0 }): Tally => {
+  const tally = { ...start };
+  for (const { entry, bytes } of items) {
+    if (isFileEntry(entry)) tally.files++;
+    else {
+      tally.texts++;
+      tally.textBytes += bytes;
+    }
+    tally.bytes += bytes;
+  }
+  return tally;
+};
+
+/** Splits entries into volumes: root text and `firstVolume` in volume 1, each top-level folder whole where it fits. */
+export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimits, firstVolume: readonly BundleTextEntry[]): VolumePlan {
+  const pinned = new Set<BundleEntry>(firstVolume);
+  // Sort by path first for deterministic planning and rejection order.
+  const sized = [...entries, ...firstVolume]
+    .map((entry): Sized => ({ entry, bytes: isFileEntry(entry) ? (entry.bytes ?? 0) : utf8Length(entry.text) }))
+    .sort((a, b) => byPath(a.entry, b.entry));
+
+  const invalid = sized.find(({ bytes }) => !Number.isSafeInteger(bytes) || bytes < 0);
+  if (invalid) return { rejection: 'invalid_size', path: invalid.entry.path };
+  const keys = new Set<string>();
+  for (const { entry } of sized) {
+    const key = bundlePathKey(entry.path);
+    if (keys.has(key)) return { rejection: 'duplicate_path', path: entry.path };
+    keys.add(key);
+  }
+
+  const oversized = sized.find(({ entry, bytes }) => bytes > limits.bytesPerVolume || (!isFileEntry(entry) && bytes > limits.textBytesPerVolume));
+  if (oversized) return { rejection: isFileEntry(oversized.entry) ? 'file_too_large' : 'text_too_large', path: oversized.entry.path };
+
+  const empty = tallyOf([]);
+  const fits = (held: Tally, added: Tally) =>
+    held.files + added.files <= limits.filesPerVolume &&
+    held.texts + added.texts <= limits.textEntriesPerVolume &&
+    held.textBytes + added.textBytes <= limits.textBytesPerVolume &&
+    held.bytes + added.bytes <= limits.bytesPerVolume;
+
+  const first = sized.filter(({ entry }) => pinned.has(entry) || (!isFileEntry(entry) && !entry.path.includes('/')));
+  const firstTally = tallyOf(first);
+  if (firstTally.texts > limits.textEntriesPerVolume) return { rejection: 'too_many_text_entries' };
+  if (!fits(empty, firstTally)) return { rejection: 'text_too_large' };
+  const inFirst = new Set(first);
+  const groups = new Map<string, Sized[]>();
+  for (const item of sized) {
+    if (inFirst.has(item)) continue;
+    const folder = topFolder(item.entry.path);
+    const group = groups.get(folder);
+    if (group) group.push(item);
+    else groups.set(folder, [item]);
+  }
+
+  const volumes: BundleVolume[] = [];
+  const tallies = new Map<BundleVolume, Tally>();
+  const volumeFor = (added: Tally) => {
+    const open = volumes.find((volume) => fits(tallies.get(volume) ?? empty, added));
+    if (open) return open;
+    const volume: BundleVolume = { textEntries: [], fileEntries: [], bytes: 0 };
+    volumes.push(volume);
+    return volume;
+  };
+  const add = (volume: BundleVolume, item: Sized) => {
+    if (isFileEntry(item.entry)) volume.fileEntries.push(item.entry);
+    else volume.textEntries.push(item.entry);
+    volume.bytes += item.bytes;
+    tallies.set(volume, tallyOf([item], tallies.get(volume)));
+  };
+
+  if (first.length) {
+    const volume = volumeFor(empty);
+    for (const item of first) add(volume, item);
+  }
+  // First fit, by folder name; '' holds the root's files and sorts first
+  for (const folder of [...groups.keys()].sort()) {
+    const items = groups.get(folder) ?? [];
+    const groupTally = tallyOf(items);
+    if (fits(empty, groupTally)) {
+      const volume = volumeFor(groupTally);
+      for (const item of items) add(volume, item);
+    } else {
+      // No volume holds the folder whole: it splits in path order
+      for (const item of items) add(volumeFor(tallyOf([item])), item);
+    }
+  }
+
+  if (volumes.length > limits.volumesPerBundle) return { rejection: 'too_many_volumes' };
+  for (const volume of volumes) {
+    volume.textEntries.sort(byPath);
+    volume.fileEntries.sort(byPath);
+  }
+  return { volumes };
+}

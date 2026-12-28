@@ -5,7 +5,7 @@ caughtBy: tests
 generate: true
 grep: productNumberingTable, product_numbering, labelMatchesRow, homeIdSql, linkCode
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Every product row gets a link code, and numbering reads the highest number
 

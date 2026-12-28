@@ -37,7 +37,7 @@ const requestId = '019a8f2c-7d41-7a3b-9c12-5e6f7a8b9c0d';
 const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
 const spanId = '00f067aa0ba902b7';
 const committedAt = '2026-12-14T09:30:00.000Z';
-const channelBelow = hierarchy.channelTypes.find((type) => type !== 'organization');
+const channelBelow = hierarchy.channelTypesBelowOrganization.at(0);
 
 const facts = { tenantKinds: new Map([[organizationId, 'live']]), userIds: new Set([userId, adminId]) };
 
@@ -95,7 +95,9 @@ async function actOf(type: string, outcome: string, actorId: string | null, deta
     outcome,
     at: committedAt,
     entityType: 'user',
+    resourceType: null,
     subjectId: userId,
+    organizationId: null,
     details,
   };
   const activity = await parseAct(new TextEncoder().encode(JSON.stringify(body)));

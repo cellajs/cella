@@ -29,12 +29,13 @@ async function clearBundleStorage(removed: BundleModel[]) {
 
 /** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
 export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[]) {
-  const {
-    results,
-    rejectedIds,
-    onDeleteResult: removed = [],
-  } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, onDelete: async (_txCtx, deleted) => deleted });
+  const { rejectedIds, onDeleteResult: removed = [] } = await deleteProductsOp(ctx, {
+    entityType: 'bundle',
+    table: bundlesTable,
+    ids,
+    onDelete: async (_txCtx, deleted) => deleted,
+  });
 
   await clearBundleStorage(removed);
-  return { results, rejectedIds };
+  return { rejectedIds };
 }

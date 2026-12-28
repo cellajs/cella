@@ -41,6 +41,7 @@ import {
   fakeLtiToolRegistration,
   installFakeLtiTool,
   type LtiSide,
+  loginInitiationOf,
   orgWithAdmin,
   placeLtiTool,
   registerFakeLtiTool,
@@ -51,7 +52,6 @@ import {
   bearerHeaders,
   clientCredentialsToken,
   installApp,
-  parseForm,
   registerApp,
   sendLtiAuthenticationRequest,
   serviceAccountWithKey,
@@ -212,9 +212,8 @@ describe('LTI installation API access', async () => {
    * The fields the issuer posts back for a launch in the browser holding `cookie`: an ID token or a rejection.
    * `cookie` must be the session that started the launch.
    */
-  async function authorizeLaunch(launchToken: string, cookie: string) {
-    const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
-    const { fields } = parseForm(await page.text());
+  async function authorizeLaunch(launchUrl: string, cookie: string) {
+    const { fields } = loginInitiationOf(launchUrl);
     const query = new URLSearchParams({
       scope: 'openid',
       response_type: 'id_token',
@@ -234,8 +233,7 @@ describe('LTI installation API access', async () => {
       path: { ...ltiTool.org.path, ltiResourceLinkId: ltiTool.resourceLinkId },
       headers: { ...defaultHeaders, Cookie: cookie },
     });
-    const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
-    return decodeJwt((await authorizeLaunch(launchToken, cookie)).id_token);
+    return decodeJwt((await authorizeLaunch(dataOf(started).url, cookie)).id_token);
   }
 
   // Contract: ltijs and pylti1.3 read the membership container (spec section 2.1) and page it by the `Link` header.
@@ -587,8 +585,6 @@ describe('LTI installation API access', async () => {
           enabled: true,
           audience: 'members',
           blockReason: null,
-          archived: false,
-          isLtiContext: true,
           deletable: true,
         },
       ]);
@@ -626,8 +622,7 @@ describe('LTI installation API access', async () => {
       await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
       const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
       expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ blockReason: 'lti_tab_type_not_allowed' })]);
-      const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
-      expect(await authorizeLaunch(launchToken, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
+      expect(await authorizeLaunch(dataOf(started).url, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
       expect(await tabs()).toEqual([
         expect.objectContaining({
           id: ltiTool.installationId,
@@ -671,7 +666,6 @@ describe('LTI installation API access', async () => {
       const token = await tokenOf(ltiTool);
       const linkPath = { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId };
       const started = await call(startLtiLaunch, { path: linkPath, headers: org.headers });
-      const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
 
       const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
@@ -688,8 +682,8 @@ describe('LTI installation API access', async () => {
       const bar = await call(listLtiResourceLinks, { path: org.path, query: channel, headers: org.headers });
       expect(dataOf(bar).results).toEqual([]);
       await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 404, 'not_found');
-      const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
-      expect(page.status).toBe(401);
+      // The deleted registration has no redirect URI left: the rejection page posts nothing back.
+      expect(await authorizeLaunch(dataOf(started).url, org.admin.sessionCookie)).toEqual({});
 
       // A waiting installation too, which its tile rejects.
       const waiting = await installLtiTool(org, { approval: null, placed: false });

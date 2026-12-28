@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { type OpenAttachmentShareResponse, shareAttachment, unshareAttachment } from 'sdk';
 import { zPresignAttachmentShareUrlsResponse } from 'sdk/zod.gen';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -165,7 +165,7 @@ describe('Share visitor read', async () => {
 
   it("must not sign a file under a type other than the shared row's", async () => {
     const reference = await bodyOf(await open(newCode()));
-    for (const entityType of appConfig.productEntityTypes.filter((type) => type !== 'attachment')) {
+    for (const entityType of hierarchy.productTypes.filter((type) => type !== 'attachment')) {
       const unsigned = await presign(code, [sharedId], entityType);
       expect(unsigned.status, entityType).toBe(404);
       expect(await bodyOf(unsigned), entityType).toBe(reference);

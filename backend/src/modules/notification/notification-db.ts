@@ -1,9 +1,8 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
 import { boolean, foreignKey, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy, nonEmpty } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
@@ -12,17 +11,14 @@ import type { ActorId, UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { notificationKinds } from '#/modules/notification/notification-kinds';
-import type { preferencesSchema } from '#/modules/notification/notification-schema';
 import { usersTable } from '#/modules/user/user-db';
 
 /** Digest cadence options for `notification_preferences.digest`. */
-export const digestFrequencies = ['off', 'daily', 'weekly'] as const;
+const digestFrequencies = ['off', 'daily', 'weekly'] as const;
 export type DigestFrequency = (typeof digestFrequencies)[number];
 
 /** Column defaults; every reader returns these for a user without a row. */
-export const defaultPreferences = { mentionEmails: true, commentEmails: false, digest: 'weekly' } as const satisfies z.infer<
-  typeof preferencesSchema
->;
+export const defaultPreferences = { mentionEmails: true, commentEmails: false, digest: 'weekly' } as const;
 
 /** Per-recipient inbox rows for mentions and addressed activity, one per recipient and subject; per-user state that CDC excludes. */
 export const notificationsTable = defineTable(
@@ -35,13 +31,13 @@ export const notificationsTable = defineTable(
     actorId: uuid().$type<ActorId>(),
     kind: varchar({ enum: notificationKinds }).notNull(),
     /** Product type of the row the notification is about (`subjectId`). */
-    productType: varchar({ enum: appConfig.productEntityTypes }).notNull(),
+    productType: varchar({ enum: nonEmpty(hierarchy.productTypes) }).notNull(),
     subjectId: uuid().notNull(),
     /** The subject's thread, from the source's `resolveThreadId`; `subjectId` by default. */
     threadId: uuid().notNull(),
     /** The subject's home channel (`productLocationOf`), also the key of its seen count: badges and inbox agree. */
     channelId: uuid().notNull(),
-    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: nonEmpty(hierarchy.channelTypes) }).notNull(),
     organizationId: uuid().notNull(),
     /** The CDC activity of the write that told the user. */
     activityId: varchar({ length: maxLength.id }).notNull(),
@@ -80,4 +76,3 @@ export const notificationPreferencesTable = defineTable('notification_preference
 
 export type NotificationModel = typeof notificationsTable.$inferSelect;
 export type InsertNotificationModel = typeof notificationsTable.$inferInsert;
-export type NotificationPreferencesModel = typeof notificationPreferencesTable.$inferSelect;

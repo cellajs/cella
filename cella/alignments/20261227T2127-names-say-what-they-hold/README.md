@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: baseApp, lazy-full-html, core/error, lib/error, utils/sql, utils/console, helpers/select, batched-update, prepared-mutation
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Files and exports take the name of what they hold
 

@@ -6,7 +6,7 @@ import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import { recordFromKeys } from '../../utils/object-keys.ts';
 import { type ConditionActor, conditionRowOf, isRowCondition, matchesRowCondition, type RowConditionName } from '../row-conditions.ts';
 import type { EntityActionPermissions, PolicyMatrix } from '../types.ts';
-import { type ResolvedHierarchy, resolveHierarchy } from './resolve-hierarchy.ts';
+import { type AppHierarchy, decidingChannels, resolveHierarchy } from './resolve-hierarchy.ts';
 import type { Access, Binding, PermissionDecision, PermissionRules, RowToCheck } from './types.ts';
 import { validateBinding, validateRowToCheck } from './validation.ts';
 
@@ -37,6 +37,8 @@ interface BindingIndex<T extends Binding> {
   byChannel: Map<string, T[]>;
   /** Channel ids keyed by `${channelType}:${role}`. */
   byRole: Map<string, RoleChannels>;
+  /** What the bindings give on an entity type, by its policies: the same for every row and for a later call. */
+  grants: WeakMap<TypePolicies, GrantsByAction>;
 }
 
 /** Permissions keyed by `${channelType}:${role}`. */
@@ -50,7 +52,7 @@ const getBindingIndex = <T extends Binding>(bindings: readonly T[]): BindingInde
   const cached = bindingIndexMemo.get(bindings);
   if (cached) return cached as BindingIndex<T>;
 
-  const index: BindingIndex<T> = { byChannel: new Map(), byRole: new Map() };
+  const index: BindingIndex<T> = { byChannel: new Map(), byRole: new Map(), grants: new WeakMap() };
   bindings.forEach((binding, i) => {
     validateBinding(binding, i);
     const { channelType, channelId, role } = binding;
@@ -82,11 +84,11 @@ const channelIdAt = (row: RowToCheck, channelType: ChannelEntityType): string | 
 
 /**
  * A narrowed select must not read as published.
- * @throws Error when a drafting type's row has `fields` but no `publishedAt`.
+ * @throws Error when a drafting type's row has no `publishedAt`, for lack of `fields` too.
  */
 const isDraftRow = (row: RowToCheck, hierarchy: EntityHierarchy): boolean => {
-  if (!row.fields || !hierarchy.canDraft(row.entityType)) return false;
-  const { publishedAt } = row.fields;
+  if (!hierarchy.canDraft(row.entityType)) return false;
+  const publishedAt = row.fields?.publishedAt;
   if (publishedAt === undefined) {
     throw new Error(`[Permission] A ${row.entityType} row without publishedAt: its type declares drafts, so every check selects it.`);
   }
@@ -112,7 +114,7 @@ export interface Grant {
 export type GrantsByAction = Record<EntityActionType, Grant[]>;
 
 /**
- * A product or `user` row counts a role held above its home channel only if `hierarchy.elevatedRoles` holds that role.
+ * A product or `user` row counts a role held above its home channel only if `hierarchy.isElevated` says so.
  * A channel row counts every binding above it; the row check and a list's SQL both read these grants.
  */
 const grantsFrom = (
@@ -129,7 +131,7 @@ const grantsFrom = (
     const cells = channels.includes(channelType) ? policyIndex.get(`${channelType}:${role}`) : undefined;
     if (!cells) continue;
     // `channels` lists the most specific first: entries before `channelType` lie below it.
-    const homeOnly = isHomed && !hierarchy.elevatedRoles.has(`${channelType}:${role}`);
+    const homeOnly = isHomed && !hierarchy.isElevated(channelType, role);
     const notIn = homeOnly ? channels.slice(0, channels.indexOf(channelType)) : [];
     for (const action of appConfig.entityActions) {
       const cell = cells[action];
@@ -144,9 +146,9 @@ const grantsFrom = (
  * @throws Error for a binding `validateBinding` rejects.
  */
 const grantsOf = (rules: PermissionRules, bindings: readonly Binding[], entityType: EntityType): GrantsByAction => {
-  const { hierarchy, orderedChannels } = resolveHierarchy(rules.hierarchy);
+  const hierarchy = resolveHierarchy(rules.hierarchy);
   const heldRoles = getBindingIndex(bindings).byRole.values();
-  return grantsFrom(buildPolicyIndex(rules.policyMatrix, entityType), heldRoles, entityType, orderedChannels(entityType), hierarchy);
+  return grantsFrom(buildPolicyIndex(rules.policyMatrix, entityType), heldRoles, entityType, decidingChannels(hierarchy, entityType), hierarchy);
 };
 
 /** A draft channel shows only where an update grant or a role held on the channel itself reaches it. */
@@ -155,29 +157,59 @@ const draftChannelGrants = (update: readonly Grant[], heldRoles: Iterable<RoleCh
   ...[...heldRoles].flatMap((held) => (held.channelType === channelType ? [{ channelType, channelIds: held.channelIds, notIn: [] }] : [])),
 ];
 
-/** An entity type's channels, most specific first, and its cells by channel type and role. */
+/** An entity type's channels, most specific first, and a copy of its cells by channel type and role. */
 interface TypePolicies {
   channels: ChannelEntityType[];
   policyIndex: PolicyIndex;
+  /** The cells as `cellsText` gives them: the object is reused while they stay the same. */
+  cells: string;
 }
 
+/** Built with copies of the cells: an edit of the matrix never reaches policies read before it. */
+const typePoliciesOf = (rules: PermissionRules, hierarchy: AppHierarchy, entityType: EntityType, cells: string): TypePolicies => ({
+  channels: decidingChannels(hierarchy, entityType),
+  policyIndex: new Map([...buildPolicyIndex(rules.policyMatrix, entityType)].map(([key, permissions]) => [key, { ...permissions }])),
+  cells,
+});
+
+/** An entity type's cells as text. A test that edits the matrix gets new policies, and with them new grants. */
+const cellsText = (policies: PolicyMatrix, entityType: EntityType): string => {
+  let text = '';
+  for (const { channelType, role, permissions } of policies[entityType] ?? []) {
+    text += `${channelType}:${role}=${appConfig.entityActions.map((action) => permissions[action]).join()};`;
+  }
+  return text;
+};
+
 /** The rules as one engine call reads them. */
-interface RulesReader extends ResolvedHierarchy {
+interface RulesReader {
   rules: PermissionRules;
+  hierarchy: AppHierarchy;
   /** Looked up once for every row and actor of the call. */
   policiesOf: (entityType: EntityType) => TypePolicies;
 }
 
+/**
+ * The last policies read per rules object and entity type, reused by a later call while the type's cells are the same.
+ * A binding index keys its grants on that object: the same cells and bindings give the same grants.
+ */
+const policiesByRules = new WeakMap<PermissionRules, Map<EntityType, TypePolicies>>();
+
 const readRules = (rules: PermissionRules): RulesReader => {
-  const resolved = resolveHierarchy(rules.hierarchy);
+  const hierarchy = resolveHierarchy(rules.hierarchy);
+  const lastRead = policiesByRules.get(rules) ?? new Map<EntityType, TypePolicies>();
+  policiesByRules.set(rules, lastRead);
   const byType = new Map<EntityType, TypePolicies>();
   return {
-    ...resolved,
     rules,
+    hierarchy,
     policiesOf: (entityType) => {
       const known = byType.get(entityType);
       if (known) return known;
-      const policies = { channels: resolved.orderedChannels(entityType), policyIndex: buildPolicyIndex(rules.policyMatrix, entityType) };
+      const cells = cellsText(rules.policyMatrix, entityType);
+      const last = lastRead.get(entityType);
+      const policies = last?.cells === cells ? last : typePoliciesOf(rules, hierarchy, entityType, cells);
+      lastRead.set(entityType, policies);
       byType.set(entityType, policies);
       return policies;
     },
@@ -188,7 +220,7 @@ const readRules = (rules: PermissionRules): RulesReader => {
 type RowDecider<T extends Binding> = (row: RowToCheck) => PermissionDecision<T>;
 
 /**
- * Decides rows for one access, building a type's grants on first lookup.
+ * Decides rows for one access, building a type's grants on the first lookup for its bindings.
  * @throws Error for a binding `validateBinding` rejects.
  */
 const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): RowDecider<T> => {
@@ -196,12 +228,11 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
   const index = getBindingIndex(bindingsOf(access));
   const actor = conditionActorOf(access);
 
-  const grantsByType = new Map<EntityType, GrantsByAction>();
-  const grantsOn = (entityType: EntityType, { channels, policyIndex }: TypePolicies): GrantsByAction => {
-    const known = grantsByType.get(entityType);
+  const grantsOn = (entityType: EntityType, policies: TypePolicies): GrantsByAction => {
+    const known = index.grants.get(policies);
     if (known) return known;
-    const grants = grantsFrom(policyIndex, index.byRole.values(), entityType, channels, hierarchy);
-    grantsByType.set(entityType, grants);
+    const grants = grantsFrom(policies.policyIndex, index.byRole.values(), entityType, policies.channels, hierarchy);
+    index.grants.set(policies, grants);
     return grants;
   };
 
@@ -236,9 +267,9 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
     // A share widens only a visitor's read, of the one shared row whose link code they present.
     if (rules.visitorViews[row.entityType] && matchesRowCondition('shared', conditionRow, actor)) can.read = true;
 
-    // The grants are asked first: a row they reach needs no `publishedAt`.
-    const isChannel = row.entityType === primaryChannel;
-    if (isChannel && !draftChannelGrants(grants.update, index.byRole.values(), primaryChannel).some(admits) && isDraftRow(row, hierarchy)) {
+    // The grants are asked first: a row they reach, or that gives nothing, needs no `publishedAt`.
+    const grantsOnChannel = row.entityType === primaryChannel && appConfig.entityActions.some((action) => can[action]);
+    if (grantsOnChannel && !draftChannelGrants(grants.update, index.byRole.values(), primaryChannel).some(admits) && isDraftRow(row, hierarchy)) {
       return { can: { ...allActionsDenied }, membership };
     }
     return { can, membership };
@@ -283,7 +314,7 @@ export const channelReadGrantsOf = (rules: PermissionRules, access: Access, chan
   if (!scopesAllow(rules, access, channelType, 'read')) return { read: [] };
   const bindings = bindingsOf(access);
   const { read, update } = grantsOf(rules, bindings, channelType);
-  if (!resolveHierarchy(rules.hierarchy).hierarchy.canDraft(channelType)) return { read };
+  if (!resolveHierarchy(rules.hierarchy).canDraft(channelType)) return { read };
   return { read, drafts: draftChannelGrants(update, getBindingIndex(bindings).byRole.values(), channelType) };
 };
 

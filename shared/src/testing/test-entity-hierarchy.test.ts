@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { describe, expect, it } from 'vitest';
 import { channelsDownToStrictHome } from './test-entity-hierarchy.ts';

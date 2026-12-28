@@ -2,75 +2,20 @@
 
 import { docsIndex } from 'virtual:docs-frontmatter';
 import { type ComponentType, lazy } from 'react';
-import { z } from 'zod';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { spyPrefix } from '~/hooks/scroll-spy';
 import { docComponentModules } from '~/modules/page/doc-components';
-import type { DocHeading } from '../../../vite/docs-frontmatter';
+import type { DocFrontmatter, DocsConfig } from '~/modules/page/docs-schema';
+import type { DocHeading, DocReview, DocsIndex } from '../../../vite/docs-frontmatter';
 
-export type { DocHeading };
+export type { DocHeading, DocReview };
 
 const contentRoot = '/src/content/docs/';
-
-export const docRenderModes = ['default', 'overview', 'nodeOnly'] as const;
-export type DocRenderMode = (typeof docRenderModes)[number];
-
-/** `default` is a reading column with the heading aside; `wide` fills the frame without an aside. */
-const docLayouts = ['default', 'wide'] as const;
-type DocLayout = (typeof docLayouts)[number];
-
-/** Set by the docs build from the review markers of the files that hold a page's body. */
-const reviewSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('unreviewed') }),
-  z.object({ status: z.enum(['partly', 'reviewed']), reviewers: z.array(z.string()).min(1), date: z.string() }),
-]);
-
-export type DocReview = z.infer<typeof reviewSchema>;
-
-const frontmatterSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  order: z.number().default(0),
-  renderMode: z.enum(docRenderModes).default('default'),
-  layout: z.enum(docLayouts).default('default'),
-  keywords: z.string().optional(),
-  draft: z.boolean().default(false),
-  hidden: z.boolean().default(false),
-  updatedAt: z.string().optional(),
-  review: reviewSchema,
-});
-
-const docsTileSchema = z.object({
-  label: z.string().min(1),
-  description: z.string().optional(),
-  /** Internal path (/docs/...) or absolute http(s) URL. */
-  to: z.string().min(1),
-});
-
-const docsSectionIds = ['apiReference', 'pages', 'links'] as const;
-
-const docsSectionSchema = z.object({ id: z.enum(docsSectionIds), label: z.string().min(1), visible: z.boolean().default(true) });
-
-/** Authored as the frontmatter of the content root's `index.mdx`; tiles and sections render in array order. */
-const docsConfigSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  keywords: z.string().optional(),
-  tiles: z.array(docsTileSchema).default([]),
-  sections: z
-    .array(docsSectionSchema)
-    .default([])
-    .refine((sections) => new Set(sections.map((section) => section.id)).size === sections.length, 'section ids must be unique'),
-});
-
-type DocsConfig = z.infer<typeof docsConfigSchema>;
-export type DocsTile = z.infer<typeof docsTileSchema>;
 
 const defaultDocsConfig: DocsConfig = {
   title: 'Docs',
   description: undefined,
-  keywords: undefined,
   tiles: [],
   sections: [
     { id: 'pages', label: 'Documentation', visible: true },
@@ -80,19 +25,11 @@ const defaultDocsConfig: DocsConfig = {
 };
 
 /** `id`, `parentId`, `name` and `displayOrder` match the page entity shape the sidebar and tree helpers expect. */
-export interface DocPage {
+export interface DocPage extends Omit<DocFrontmatter, 'title' | 'order'> {
   id: string;
   parentId: string | null;
   name: string;
-  description?: string;
-  keywords?: string;
   displayOrder: number;
-  renderMode: DocRenderMode;
-  layout: DocLayout;
-  draft: boolean;
-  /** Routable but excluded from the sidebar tree and child-page lists. */
-  hidden: boolean;
-  updatedAt?: string;
   review: DocReview;
   depth: number;
   headings: DocHeading[];
@@ -109,40 +46,31 @@ export function pathToSlug(path: string): string {
   return slug.replace(/\/$/, '');
 }
 
-type DocsIndex = typeof docsIndex;
-
-function parseIndex(index: DocsIndex): { pages: DocPage[]; config: DocsConfig | null } {
+/** Reads a build-time index: importing the page modules would pull every page body into this chunk. */
+function toDocPages(index: DocsIndex): DocPage[] {
   const slugs = new Set<string>();
-  const parsed: { slug: string; path: string; meta: z.infer<typeof frontmatterSchema>; headings: DocHeading[] }[] = [];
-  let config: DocsConfig | null = null;
-
-  // Reads a build-time index: importing the page modules would pull every page body into this chunk.
-  for (const [path, entry] of Object.entries(index)) {
+  for (const path of Object.keys(index.pages)) {
     const slug = pathToSlug(path);
-    if (!slug) {
-      // Root index holds the global docs config and the /docs landing body.
-      const result = docsConfigSchema.safeParse(entry.frontmatter);
-      if (!result.success) throw new Error(`Docs content: invalid docs config in ${path}: ${result.error.message}`);
-      config = result.data;
-      continue;
-    }
     if (slugs.has(slug)) throw new Error(`Docs content: duplicate slug "${slug}" (${path}).`);
-    const result = frontmatterSchema.safeParse(entry.frontmatter);
-    if (!result.success) throw new Error(`Docs content: invalid frontmatter in ${path}: ${result.error.message}`);
     slugs.add(slug);
-    const headings = entry.headings.map((heading) => ({ ...heading, id: heading.id.replace(spyPrefix, '') }));
-    parsed.push({ slug, path, meta: result.data, headings });
   }
 
-  const pages: DocPage[] = parsed.map(({ slug, meta: { title, order, ...frontmatter }, headings }) => {
+  const pages = Object.entries(index.pages).map(([path, { frontmatter, review, headings }]): DocPage => {
+    const { title, order, ...meta } = frontmatter;
+    const slug = pathToSlug(path);
     const dir = slug.includes('/') ? slug.slice(0, slug.lastIndexOf('/')) : null;
-    const parentId = dir && slugs.has(dir) ? dir : null;
-    const depth = slug.split('/').length - 1;
-    return { id: slug, parentId, name: title, displayOrder: order, ...frontmatter, depth, headings };
+    return {
+      ...meta,
+      id: slug,
+      parentId: dir && slugs.has(dir) ? dir : null,
+      name: title,
+      displayOrder: order,
+      review,
+      depth: slug.split('/').length - 1,
+      headings: headings.map((heading) => ({ ...heading, id: heading.id.replace(spyPrefix, '') })),
+    };
   });
-  pages.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
-
-  return { pages, config };
+  return pages.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
 }
 
 const loadersFrom = (modules: typeof docComponentModules) => new Map(Object.entries(modules).map(([path, loader]) => [pathToSlug(path), loader]));
@@ -150,17 +78,16 @@ const loadersFrom = (modules: typeof docComponentModules) => new Map(Object.entr
 // The visible list is kept beside the full one so selectors return a stable array between swaps.
 const indexState = (pages: DocPage[]) => ({ pages, visiblePages: pages.filter((page) => !page.draft && !page.hidden) });
 
-const initial = parseIndex(docsIndex);
-if (!initial.config) console.warn('Docs content: no root index.mdx found; using the default docs config.');
+if (!docsIndex.config) console.warn('Docs content: no root index.mdx found; using the default docs config.');
 
-export const docsConfig: DocsConfig = initial.config ?? defaultDocsConfig;
+export const docsConfig: DocsConfig = docsIndex.config ?? defaultDocsConfig;
 
-const useDocsIndexStore = create(() => indexState(initial.pages));
+const useDocsIndexStore = create(() => indexState(toDocPages(docsIndex)));
 
 let loaders = loadersFrom(docComponentModules);
 
 if (import.meta.hot) {
-  import.meta.hot.on('docs:index', (index: DocsIndex) => useDocsIndexStore.setState(indexState(parseIndex(index).pages)));
+  import.meta.hot.on('docs:index', (index: DocsIndex) => useDocsIndexStore.setState(indexState(toDocPages(index))));
   // A page added, moved or removed changes the glob: accepting the update here avoids a full reload
   import.meta.hot.accept('~/modules/page/doc-components', (module) => {
     if (module) loaders = loadersFrom(module.docComponentModules);

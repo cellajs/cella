@@ -17,10 +17,18 @@ const rejectedChars = (pattern: string | undefined, input: unknown) => {
   return [...new Set(input)].filter((char) => char.trim() && !allowed.test(char));
 };
 
+// Returns the literal prefix a `/^prefix/` regex requires, which is how the generated SDK states a `startsWith` rule.
+const requiredPrefix = (pattern: string | undefined) => {
+  const match = pattern && /^\/\^((?:[\w:.-]|\\\/)+)\/$/.exec(pattern);
+  return match ? match[1].replaceAll('\\/', '/') : undefined;
+};
+
 const formatMessage = (issue: Extract<Issue, { code: 'invalid_format' }>) => {
   if (issue.format === 'email') return t('error:invalid_email');
   if (issue.format === 'url') return t('error:form.url');
   if (issue.format === 'starts_with' && 'prefix' in issue) return t('error:form.starts_with', { prefix: issue.prefix });
+  const prefix = requiredPrefix(issue.pattern);
+  if (prefix) return t('error:form.starts_with', { prefix });
 
   const chars = rejectedChars(issue.pattern, issue.input).map((char) => `“${char}”`);
   if (chars.length) return t('error:form.remove_chars', { chars: formatList(chars) });

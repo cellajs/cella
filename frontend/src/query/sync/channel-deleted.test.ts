@@ -11,7 +11,6 @@ vi.mock('shared', async (importOriginal) => {
   const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
-    .user()
     .organization({ roles: roles.all })
     .channel('project', { parent: 'organization', roles: [roles.member] })
     .channel('section', { parent: 'project', roles: [roles.member] })
@@ -23,14 +22,11 @@ vi.mock('shared', async (importOriginal) => {
     ...actual,
     appConfig: {
       slug: 'test',
-      channelEntityTypes: hierarchy.channelTypes,
-      entityIdColumnKeys: hierarchy.idColumnKeys,
+      monitoring: { dsn: '' },
       seenTrackedProductTypes: ['task'],
       productEmbeddings: [],
     },
     hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
     isSeenTracked: (type: string) => type === 'task',
   };
 });

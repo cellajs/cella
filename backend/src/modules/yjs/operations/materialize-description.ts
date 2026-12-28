@@ -19,17 +19,12 @@ import { log } from '#/utils/logger';
 /** Editors, tenant and organization are read on the base pool: the relay calls without a request context. */
 const dbCtx = { var: { db: baseDb } };
 
-/** `sanitized` when media URLs were blanked before the description was stored. */
-interface MaterializeDescriptionResult {
-  sanitized: boolean;
-}
-
 /**
  * Materializes the relay's description via the entity's update operation, crediting the newest permitted editor (even in archived channels).
  * @throws AppError 410 if deleted in the organization (relay deletes document rows); 403 for an inactive tenant or no permitted editor.
  * @throws AppError 409 if the log contains an outside write missing from `outsideWriteIds`; 400 `nested_too_deep` past the depth bound.
  */
-export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
+export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<void> {
   const { entityType } = input;
   const materializer = getYjsMaterializer(entityType);
   if (!materializer) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: `No Yjs materializer registered for ${entityType}` } });
@@ -74,7 +69,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
           stx: { fieldTimestamps: { description: editedAt } },
         }),
       );
-      return { sanitized };
+      return;
     } catch (err) {
       // This editor may not update the row now, or not see it (another author's draft): try the next.
       if (err instanceof AppError && (err.status === 403 || err.status === 404)) continue;

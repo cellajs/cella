@@ -25,7 +25,7 @@ import { collectTagKinds } from '~/modules/docs/tag-table';
 const arrayKey = (values: string[] | undefined): string => (values?.length ? [...values].sort().join(',') : '');
 
 const getSortValue = (row: GenOperationSummary, columnKey: string): string => {
-  if (columnKey.startsWith('tag-')) return arrayKey(row.tagsByKind[columnKey.slice(4)]);
+  if (columnKey.startsWith('tag-')) return arrayKey(Object.entries(row.tagsByKind).find(([kind]) => columnKey === `tag-${kind}`)?.[1]);
   if (columnKey in row.extensions) return arrayKey(row.extensions[columnKey]);
   return String(row[columnKey as keyof GenOperationSummary] ?? '');
 };

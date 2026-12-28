@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: channel_counters, product_counters
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The counter tables drop two columns no query read
 

@@ -7,19 +7,17 @@ import { uploadTemplates } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import type { AttachmentHomeIds } from '~/modules/attachment/types';
-import type { UploadResults } from '~/modules/common/uploader/types';
+import type { UploadedFile, UploadResults } from '~/modules/common/uploader/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 
-type UploadedOriginal = UploadResults<'attachment'>[':original'][number];
-
-const uploadIdOf = (originalId: UploadedOriginal['original_id']) => (Array.isArray(originalId) ? originalId[0] : originalId);
+const uploadIdOf = (originalId: UploadedFile['original_id']) => (Array.isArray(originalId) ? originalId[0] : originalId);
 
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
 /** Keys of one uploaded original and of the converted, preview, thumbnail and waveform variants made from it. */
 export const uploadedFileKeys = (
-  result: Partial<UploadResults<'attachment'>>,
-  original: UploadedOriginal,
+  result: UploadResults<'attachment'>,
+  original: UploadedFile,
 ): { keys: Attachment['keys']; convertedContentType: string | null } => {
   const keys: Attachment['keys'] = { original: original.url ?? '' };
   let convertedContentType: string | null = null;

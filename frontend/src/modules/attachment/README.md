@@ -73,7 +73,7 @@ Every cached local blob stores the row's replacement stamp from when it was fetc
 
 ## Statuses
 
-- **Blob upload status:** `pending → uploading → uploaded | failed`, or `local-only` without cloud config. Deferred uploads retain `cloudKeys` on the blob until linked to the row (`keysLinkedAt`). `useBlobUploadStatus` feeds the thumbnail badge; downloaded blobs also carry `uploaded`.
+- **Blob upload status:** `pending → uploading → uploaded | failed`, or `local-only` without cloud config. An upload cut off by a closed or reloaded page returns to `pending` on the next run in any browser tab. Deferred uploads retain `cloudKeys` on the blob until linked to the row (`keysLinkedAt`). `useBlobUploadStatus` feeds the thumbnail badge; downloaded blobs also carry `uploaded`.
 - **Download-queue status:** `pending → downloading → downloaded | failed`.
 - **Optimistic rows:** rows from `createOptimisticRow` carry `_optimistic`. `isPersisted()` (`types.ts`) gates cloud operations (presigned URLs, download queueing) on persisted rows.
 

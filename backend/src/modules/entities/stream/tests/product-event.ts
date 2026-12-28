@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import type { ProductActivityEvent } from '#/lib/activity-bus';
-import type { StreamProductEvent } from '../types';
 
-/** A product event as the bus delivers it; cast: the activity columns a test leaves out go unread. */
-export const mockProductEvent = (
-  event: Pick<ProductActivityEvent, 'type' | 'action' | 'entityType' | 'organizationId' | 'rows'> & Partial<StreamProductEvent>,
-): StreamProductEvent => event as StreamProductEvent;
+/** A product event as the bus delivers it. */
+export const mockProductEvent = (event: Omit<ProductActivityEvent, 'rowData' | 'trace'> & Partial<ProductActivityEvent>): ProductActivityEvent => ({
+  rowData: null,
+  trace: null,
+  ...event,
+});

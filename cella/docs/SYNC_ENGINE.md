@@ -62,12 +62,6 @@ When a channel is deleted, its nested channels and products cascade-delete witho
 - **Frontier:** Catchup returns a lane's frontier to every user who can read rows of that product type in the organization, including users who can read only some of them. Those users learn that activity occurred, not what it was.
 - **Moves while away:** A range fetch cannot report a row that moved out of a user's read access. For users who read only part of an organization, catchup also returns the `seq` of the lane's last move, and a client that has not stored that value refetches the lane once.
 
-### Range response cache
-
-When many members view the same organization and one row changes, every client fetches the same range at once. Product list routes can opt into `xCache: [rangeResponseCache('<type>')]` so identical requests share a brief cached response after passing auth and permission guards ([Failure modes](./sync-engine/FAILURE_MODES.md#range-response-cache)).
-
-Entries are keyed by permissions, organization roles, and token/API-key scopes, invalidated on this process's tenant writes, bypassed whenever a filter is present, and excluded from read rate limits.
-
 ## Client sync
 
 ### Catchup and applying events

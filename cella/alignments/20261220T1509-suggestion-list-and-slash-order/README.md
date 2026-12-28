@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: SuggestionMenu.Item, SuggestionMenu.Root
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The slash and mention menus draw their own rows, and the slash menu has a new digit order
 

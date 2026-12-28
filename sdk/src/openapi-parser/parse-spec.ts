@@ -1,25 +1,22 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 66708f3e)
 
-import type { ConfigSwitch } from 'shared';
-import { config } from 'shared/config/config.default';
 import type {
   GenComponentSchema,
   GenExtensionDefinition,
   GenInfoSummary,
   GenOperationDetail,
   GenOperationSummary,
-  GenOperationTool,
   GenRequest,
   GenResponseSummary,
   GenSchema,
   GenSchemaTagSummary,
   GenTagSummary,
+  GenTagsByKind,
+  OpenApiTagKind,
 } from '../docs-types.ts';
 import { generateOperationHash } from './operation-hash.ts';
 import { resolveSchema, resolveSchemaProperty } from './schema-resolvers.ts';
-import type { OpenApiOperation, OpenApiReferenceObject, OpenApiResponseObject, OpenApiSpec, OpenApiTag, OpenApiTagKind } from './types.ts';
-
-const tagToEntityType = new Map<string, string>(config.entityTypes.map((entityType) => [`${entityType}s`, entityType]));
+import type { OpenApiOperation, OpenApiReferenceObject, OpenApiResponseObject, OpenApiSpec, OpenApiTag } from './types.ts';
 
 // Operations keep the spec's path order, and this method order within a path.
 const httpMethods = ['get', 'post', 'put', 'delete', 'patch', 'options', 'head'] as const;
@@ -33,8 +30,8 @@ interface ParsedOpenApiSpec {
   tagDetails: Map<string, GenOperationDetail[]>;
 }
 
-function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string, OpenApiTagKind>): Record<string, string[]> {
-  const byKind: Record<string, string[]> = {};
+function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string, OpenApiTagKind>): GenTagsByKind {
+  const byKind: GenTagsByKind = {};
   for (const tag of tags) {
     const kind = tagKindMap.get(tag) ?? 'other';
     byKind[kind] ??= [];
@@ -218,7 +215,7 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     if (!pathItem) continue;
 
     for (const method of httpMethods) {
-      const op = pathItem[method];
+      const op = pathItem[method] as OpenApiOperation | undefined;
       if (!op?.operationId) continue;
 
       // Hidden-tagged operations stay in openapi.json and the SDK but drop from docs and search.
@@ -245,10 +242,8 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
         for (const id of value) extensionNames.push(ext.values?.[id]?.name ?? id);
       }
 
-      const entityType = opTags.map((tag: string) => tagToEntityType.get(tag)).find(Boolean);
       // The docs page checks the switch with its own config: the docs are generated once, under the generator's config.
-      const enabledBy = op['x-enabled-by'] as ConfigSwitch | undefined;
-      const tool = op['x-mcp-tool'] as GenOperationTool | undefined;
+      const { 'x-enabled-by': enabledBy, 'x-mcp-tool': tool } = op;
 
       operations.push({
         id: op.operationId,
@@ -259,14 +254,11 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
         summary: op.summary ?? '',
         description: op.description ?? '',
         deprecated: op.deprecated ?? false,
-        hasParams: (op.parameters ?? []).length > 0,
-        hasRequestBody: !!op.requestBody,
         hasResponseBody: responses.some((r) => r.schema !== undefined),
         hasExample: responses.some((r) => r.status >= 200 && r.status < 300 && r.example !== undefined),
         extensions,
         extensionNames,
         tagsByKind: groupTagsByKind(op.tags ?? [], tagKindMap),
-        ...(entityType && { entityType }),
         ...(enabledBy && { enabledBy }),
         ...(tool && { tool }),
         ...(op.security && { security: op.security }),
@@ -339,15 +331,8 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
     componentSchemas.push(componentSchema);
   }
 
-  // Sorted by owner, module, and name for stable output; untagged schemas sort last at their level.
+  // Sorted by module and name for stable output; schemas without a module tag sort last.
   componentSchemas.sort((a, b) => {
-    const ownerA = a.tagsByKind.owner?.[0] ?? '';
-    const ownerB = b.tagsByKind.owner?.[0] ?? '';
-    if (ownerA !== ownerB) {
-      if (!ownerA) return 1;
-      if (!ownerB) return -1;
-      return ownerA.localeCompare(ownerB);
-    }
     const moduleA = a.tagsByKind.module?.[0] ?? '';
     const moduleB = b.tagsByKind.module?.[0] ?? '';
     if (moduleA !== moduleB) {

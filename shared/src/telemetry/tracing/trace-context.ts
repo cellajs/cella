@@ -1,23 +1,12 @@
 // review:unreviewed
 
-import { type Context, ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/api';
+import { type Context, ROOT_CONTEXT, type SpanContext, TraceFlags, trace } from '@opentelemetry/api';
 
 /** No undefined values. */
 export type CleanSpanAttributes = Record<string, string | number | boolean | null>;
 
-export interface TraceContext {
-  traceId: string;
-  spanId: string;
-  /** W3C trace flags preserving the sampling decision across process boundaries. */
-  traceFlags?: number;
-  /** When the context was built, in epoch milliseconds. */
-  cdcTimestamp: number;
-  lsn?: string;
-}
-
-/** The context to start a child of a span that ran in another process; a parent without flags counts as sampled. */
-export function remoteParentContext(parent: Pick<TraceContext, 'traceId' | 'spanId' | 'traceFlags'>): Context {
-  const { traceId, spanId, traceFlags = TraceFlags.SAMPLED } = parent;
+/** The context to start a child of a span that ran in another process; `traceFlags` carries that span's sampling decision. */
+export function remoteParentContext({ traceId, spanId, traceFlags }: Pick<SpanContext, 'traceId' | 'spanId' | 'traceFlags'>): Context {
   return trace.setSpanContext(ROOT_CONTEXT, { traceId, spanId, traceFlags, isRemote: true });
 }
 

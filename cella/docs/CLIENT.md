@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Client (React)
 
 This page explains how each browser tab holds server data in [TanStack Query](https://tanstack.com/query/latest) and persists it offline in a per-user [Dexie](https://dexie.org/) database.

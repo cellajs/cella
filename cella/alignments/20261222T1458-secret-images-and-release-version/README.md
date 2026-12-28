@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: COOKIE_SECRET, DATA_ENCRYPTION_KEY, OTEL_EXPORTER_OTLP_HEADERS
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A runtime secret lists its images, and a release states its version
 

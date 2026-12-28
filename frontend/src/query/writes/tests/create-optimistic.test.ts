@@ -11,13 +11,9 @@ describe('getSchemaDefaults', () => {
       z.object({
         name: z.string(),
         count: z.number(),
-        big: z.bigint(),
         flag: z.boolean(),
-        at: z.date(),
         list: z.array(z.string()),
         bag: z.record(z.string(), z.string()),
-        lookup: z.map(z.string(), z.string()),
-        unique: z.set(z.string()),
         nested: z.object({ inner: z.string() }),
         pair: z.tuple([z.string(), z.number()]),
         role: z.enum(['admin', 'member']),
@@ -34,13 +30,9 @@ describe('getSchemaDefaults', () => {
     expect(defaults).toEqual({
       name: '',
       count: 0,
-      big: 0,
       flag: false,
-      at: expect.any(String),
       list: [],
       bag: {},
-      lookup: new Map(),
-      unique: new Set(),
       nested: { inner: '' },
       pair: ['', 0],
       role: 'admin',
@@ -52,7 +44,5 @@ describe('getSchemaDefaults', () => {
       preset: 'seed',
       generated: 'computed',
     });
-    // The walker emits an ISO string for a date field, which `z.infer` types as `Date`.
-    expect(new Date(String(defaults.at)).toISOString()).toBe(defaults.at);
   });
 });

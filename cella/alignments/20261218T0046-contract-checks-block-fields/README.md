@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: requireBlockFields
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The product contract checks block fields itself
 

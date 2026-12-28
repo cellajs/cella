@@ -3,16 +3,9 @@
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import { linkCodeLength } from 'shared/short-link';
+import { dateTimeSchema } from '#/schemas';
 
-const shareEndsAtSchema = z.union([
-  z
-    .string()
-    .max(64)
-    .pipe(z.iso.datetime({ offset: true }))
-    .refine((value) => Date.parse(value) > Date.now(), 'The end of a share lies ahead')
-    .openapi({ format: 'date-time' }),
-  z.null(),
-]);
+const shareEndsAtSchema = z.union([dateTimeSchema.refine((value) => Date.parse(value) > Date.now(), 'The end of a share lies ahead'), z.null()]);
 
 export const shareBodySchema = z.object({
   shareEndsAt: shareEndsAtSchema.optional().openapi({

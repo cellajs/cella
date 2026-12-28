@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: "scope: { id:, putBackRow, putBackDeletedRows, spanningList, previousLists"
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # One write queue, and a refusal fetches
 

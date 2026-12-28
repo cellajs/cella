@@ -256,6 +256,22 @@ export type LinkCard = {
 };
 
 /**
+ * IDs rejected by a batch operation, grouped by reason code when the operation gives reasons. Batch operations that return no rows respond with this object, and all others extend it with `results`.
+ */
+export type BatchRejections = {
+  /**
+   * IDs rejected by the batch operation.
+   */
+  rejectedIds: Array<string>;
+  /**
+   * Map of rejection reason codes to rejected IDs.
+   */
+  rejectionReasons?: {
+    [key: string]: Array<string>;
+  };
+};
+
+/**
  * Common fields shared by all channel entities (such as organizations), which own memberships and roles. Used when a response references a channel without its full details, such as on an invitation.
  */
 export type ChannelBase = {
@@ -547,9 +563,9 @@ export type StreamChange = {
     seq: number | null;
   }> | null;
   /**
-   * Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds.
+   * Server-suggested jitter window in milliseconds, 20 per open stream that gets the frame, scaled by load. A client spreads a background range fetch over it, clamped to its priority tier bounds, and reads a lane again no sooner than about a tenth of it after its last read.
    */
-  jitterWindow: number | null;
+  jitterWindow: number;
 };
 
 /**
@@ -566,13 +582,31 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
+   * ID of the channel whose members or invitations changed. Omitted when the signal identifies a row or covers the organization.
+   */
+  channelId?: string;
+  /**
    * Request ID that produced the signal, matching its `X-Request-Id` response header. Omitted for background or system writes.
    */
   requestId?: string;
   /**
-   * Server-suggested jitter window in milliseconds for organization-wide signals to stagger client refreshes. Omitted for narrower audiences.
+   * Server-suggested jitter window in milliseconds to stagger client refreshes, scaled by the number of open streams the signal goes to. Omitted for a signal to one user.
    */
   jitterWindow?: number;
+};
+
+/**
+ * Sent as a `ping` event on `/me/stream` when the stream opens and at a fixed interval after. A client treats a stream without events as ended.
+ */
+export type StreamPing = {
+  /**
+   * `true` while CDC has not read for a minute: no change arrives, and a client refetches by stale time.
+   */
+  cdcAway: boolean;
+  /**
+   * How wide a client spreads its reconnect when the stream ends, in milliseconds. Scales with the open streams of the process.
+   */
+  reconnectSpreadMs: number;
 };
 
 /**
@@ -740,7 +774,7 @@ export type UploadToken = {
   params: {
     auth: {
       key: string;
-      expires?: string;
+      expires: string;
       max_size: number;
       max_number_of_files: number;
     };
@@ -764,6 +798,21 @@ export type MembershipBase = {
 };
 
 /**
+ * User channel membership with role and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
+ */
+export type Membership = {
+  id: string;
+  channelType: 'organization';
+  channelId: string;
+  userId: string;
+  role: 'admin' | 'member';
+  organizationId: string;
+  hidden?: boolean;
+  muted?: boolean;
+  displayOrder?: number;
+};
+
+/**
  * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
 export type InviteOutcome = {
@@ -775,25 +824,6 @@ export type InviteOutcome = {
   invitedAt?: string;
   declinedAt?: string;
   role?: 'admin' | 'member';
-};
-
-/**
- * User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
- */
-export type Membership = {
-  id: string;
-  channelType: 'organization';
-  channelId: string;
-  userId: string;
-  role: 'admin' | 'member';
-  organizationId: string;
-  createdAt: string;
-  createdBy: ActorRef | null;
-  updatedAt: string | null;
-  updatedBy: ActorRef | null;
-  hidden?: boolean;
-  muted?: boolean;
-  displayOrder?: number;
 };
 
 /**
@@ -931,8 +961,8 @@ export type ServiceAccount = {
   name: string;
   status: 'pending' | 'active' | 'disabled';
   bindings: Array<{
-    channelType: 'organization';
     channelId: string;
+    channelType: 'organization';
     organizationId: string;
     role: 'admin' | 'member';
   }>;
@@ -1088,7 +1118,7 @@ export type ListAttachmentsData = {
     /**
      * Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds.
      */
-    kinds?: string;
+    kinds?: Array<'image' | 'video' | 'audio' | 'pdf' | 'document' | 'spreadsheet' | 'presentation' | 'text' | 'json' | 'archive' | 'link' | 'file'>;
   };
   url: '/organizations/{organizationId}/attachments';
 };
@@ -1145,9 +1175,13 @@ export type ListAttachmentsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.
+     * Count of matching results across all pages after filters, exact unless `totalCapped` is set. For a range fetch, the number of rows in the returned slice.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -1206,24 +1240,14 @@ export type PresignAttachmentUrlsError = PresignAttachmentUrlsErrors[keyof Presi
 
 export type PresignAttachmentUrlsResponses = {
   /**
-   * Presigned URLs
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  200: {
+  200: BatchRejections & {
     results: Array<{
       attachmentId: string;
       variant: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
       url: string;
     }>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
 };
 
@@ -1395,7 +1419,7 @@ export type BatchCreateAttachmentsData = {
      * MIME type of the server-converted variant, or null if none.
      */
     convertedContentType?: string | null;
-    linkCard?: LinkCard & unknown;
+    linkCard?: LinkCard;
     /**
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
      */
@@ -1443,38 +1467,16 @@ export type BatchCreateAttachmentsError = BatchCreateAttachmentsErrors[keyof Bat
 
 export type BatchCreateAttachmentsResponses = {
   /**
-   * Nothing created
-   *
-   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  200: {
+  200: BatchRejections & {
     results: Array<Attachment>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
   /**
-   * Attachments created
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  201: {
+  201: BatchRejections & {
     results: Array<Attachment>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
 };
 
@@ -1542,20 +1544,10 @@ export type BatchUpdateAttachmentsError = BatchUpdateAttachmentsErrors[keyof Bat
 
 export type BatchUpdateAttachmentsResponses = {
   /**
-   * Attachments
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  200: {
+  200: BatchRejections & {
     results: Array<Attachment>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
 };
 
@@ -1563,6 +1555,10 @@ export type BatchUpdateAttachmentsResponse = BatchUpdateAttachmentsResponses[key
 
 export type LinkAttachmentKeysData = {
   body: {
+    /**
+     * MIME type of the server-converted variant, or null if none.
+     */
+    convertedContentType?: string | null;
     keys: {
       original: string;
       preview?: string;
@@ -1570,7 +1566,6 @@ export type LinkAttachmentKeysData = {
       converted?: string;
       waveform?: string;
     };
-    convertedContentType?: string | null;
   };
   headers?: {
     /**
@@ -1641,6 +1636,11 @@ export type LinkAttachmentKeysResponse = LinkAttachmentKeysResponses[keyof LinkA
 
 export type ReplaceAttachmentFileData = {
   body: {
+    filename: string;
+    /**
+     * MIME type of the server-converted variant, or null if none.
+     */
+    convertedContentType: string | null;
     keys: {
       original: string;
       preview?: string;
@@ -1652,13 +1652,14 @@ export type ReplaceAttachmentFileData = {
      * Expected current `keys.original` value; the replacement is rejected if another write has already replaced the file.
      */
     replacesKey: string;
-    filename: string;
+    /**
+     * MIME type of the uploaded file (e.g. image/png).
+     */
     contentType: string;
     /**
      * File size of the original in bytes; overwritten with the stored object size when verified against the bucket.
      */
     size: number;
-    convertedContentType: string | null;
   };
   headers?: {
     /**
@@ -1778,19 +1779,7 @@ export type BatchDeleteAttachmentsResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[keyof BatchDeleteAttachmentsResponses];
@@ -1967,11 +1956,17 @@ export type OpenAttachmentShareResponses = {
     id: string;
     name: string;
     filename: string;
+    /**
+     * MIME type of the uploaded file (e.g. image/png).
+     */
     contentType: string;
+    /**
+     * MIME type of the server-converted variant, or null if none.
+     */
     convertedContentType: string | null;
     size: number;
     /**
-     * Link card metadata for a link attachment, or null for a file.
+     * Link card metadata for a link attachment, or null for a file. Link attachments store no file (`size` is 0 and `contentType` is the link content type).
      */
     linkCard: LinkCard | null;
     /**
@@ -2030,24 +2025,14 @@ export type PresignAttachmentShareUrlsError = PresignAttachmentShareUrlsErrors[k
 
 export type PresignAttachmentShareUrlsResponses = {
   /**
-   * Presigned URLs
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  200: {
+  200: BatchRejections & {
     results: Array<{
       attachmentId: string;
       variant: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
       url: string;
     }>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
 };
 
@@ -2598,9 +2583,9 @@ export type RevokeMySessionsError = RevokeMySessionsErrors[keyof RevokeMySession
 
 export type RevokeMySessionsResponses = {
   /**
-   * Sessions revoked
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  200: {
+  200: BatchRejections & {
     results: Array<{
       id: string;
       kind: 'regular' | 'mfa';
@@ -2625,16 +2610,6 @@ export type RevokeMySessionsResponses = {
       steppedUpAt: string | null;
       steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
   };
 };
 
@@ -3185,7 +3160,6 @@ export type CreatePasskeyData = {
         publicKey?: string;
       };
       authenticatorAttachment?: 'cross-platform' | 'platform';
-      clientExtensionResults?: unknown;
       type: 'public-key';
     };
     nameOnDevice: string;
@@ -3289,7 +3263,7 @@ export type DeletePasskeyResponse = DeletePasskeyResponses[keyof DeletePasskeyRe
 
 export type GeneratePasskeyChallengeData = {
   body: {
-    purpose: 'authentication' | 'mfa' | 'registration';
+    purpose: 'registration' | 'authentication' | 'mfa';
   };
   path?: never;
   query?: never;
@@ -3333,7 +3307,7 @@ export type GeneratePasskeyChallengeResponses = {
     challenge: string;
     credentials: Array<{
       id: string;
-      transports?: Array<'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb'>;
+      transports?: Array<string>;
     }>;
   };
 };
@@ -3352,7 +3326,6 @@ export type SignInWithPasskeyData = {
         userHandle?: string;
       };
       authenticatorAttachment?: 'cross-platform' | 'platform';
-      clientExtensionResults?: unknown;
       type: 'public-key';
     };
     purpose: 'authentication' | 'mfa';
@@ -3973,7 +3946,13 @@ export type GetLtiKeySetResponse = GetLtiKeySetResponses[keyof GetLtiKeySetRespo
 
 export type FinishLtiLaunchData = {
   body: {
+    /**
+     * Signed LTI launch ID token.
+     */
     id_token?: string;
+    /**
+     * State parameter sent in the login initiation request.
+     */
     state?: string;
     storage_value?: string;
   };
@@ -4131,7 +4110,6 @@ export type StepUpData = {
         userHandle?: string;
       };
       authenticatorAttachment?: 'cross-platform' | 'platform';
-      clientExtensionResults?: unknown;
       type: 'public-key';
     };
     totpCode?: string;
@@ -4220,7 +4198,7 @@ export type GenerateStepUpPasskeyChallengeResponses = {
     challenge: string;
     credentials: Array<{
       id: string;
-      transports?: Array<'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb'>;
+      transports?: Array<string>;
     }>;
   };
 };
@@ -4347,7 +4325,6 @@ export type ListLtiContextsResponses = {
        */
       label: string | null;
       title: string | null;
-      channel: ChannelBase;
       /**
        * Platform NRPS memberships URL from the last launch that provided one, or null.
        */
@@ -4381,15 +4358,20 @@ export type ListLtiContextsResponses = {
        * Timestamp when the first launch recorded this context.
        */
       createdAt: string;
+      channel: ChannelBase;
     }>;
     /**
      * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -4485,9 +4467,13 @@ export type ListBundlesResponses = {
      */
     nextPageToken?: string;
     /**
-     * Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.
+     * Count of matching results across all pages after filters, exact unless `totalCapped` is set. For a range fetch, the number of rows in the returned slice.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -4704,7 +4690,7 @@ export type StartBundleVolumeResponses = {
      * Assembly URL to include in each upload `assembly_url` metadata field.
      */
     assemblyUrl: string;
-    bundle: Bundle & unknown;
+    bundle: Bundle;
   };
 };
 
@@ -4942,19 +4928,7 @@ export type BatchDeleteBundlesResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof BatchDeleteBundlesResponses];
@@ -5017,9 +4991,13 @@ export type ListConnectionsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -5243,7 +5221,7 @@ export type ListLtiConnectionsData = {
      */
     skip?: number;
   };
-  url: '/organizations/{organizationId}/connections';
+  url: '/organizations/{organizationId}/lti-connections';
 };
 
 export type ListLtiConnectionsErrors = {
@@ -5282,9 +5260,13 @@ export type ListLtiConnectionsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -5300,7 +5282,7 @@ export type CreateLtiRegistrationLinkData = {
     organizationId: string;
   };
   query?: never;
-  url: '/organizations/{organizationId}/connections:create-lti-registration-link';
+  url: '/organizations/{organizationId}/lti-connections:create-registration-link';
 };
 
 export type CreateLtiRegistrationLinkErrors = {
@@ -5334,11 +5316,11 @@ export type CreateLtiRegistrationLinkResponses = {
    */
   200: {
     /**
-     * Registration URL to paste into the LTI platform Dynamic Registration flow.
+     * URL to open or hand over, carrying a one-use token.
      */
     url: string;
     /**
-     * Timestamp when the registration link expires if unused.
+     * Timestamp when the URL expires if unused.
      */
     expiresAt: string;
   };
@@ -5350,10 +5332,10 @@ export type DeleteLtiConnectionData = {
   body?: never;
   path: {
     organizationId: string;
-    connectionId: string;
+    ltiConnectionId: string;
   };
   query?: never;
-  url: '/organizations/{organizationId}/connections/{connectionId}';
+  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
 };
 
 export type DeleteLtiConnectionErrors = {
@@ -5497,19 +5479,7 @@ export type ArchiveChannelResponses = {
    *
    * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type ArchiveChannelResponse = ArchiveChannelResponses[keyof ArchiveChannelResponses];
@@ -5569,19 +5539,7 @@ export type UnarchiveChannelResponses = {
    *
    * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type UnarchiveChannelResponse = UnarchiveChannelResponses[keyof UnarchiveChannelResponses];
@@ -5614,9 +5572,9 @@ export type GetMyStreamResponses = {
   /**
    * SSE stream started
    *
-   * Each `change`, `signal`, or `error` event carries one of these frames as its data.
+   * Each `change`, `signal`, `ping`, or `error` event carries one of these frames as its data.
    */
-  200: StreamChange | StreamSignal | StreamError;
+  200: StreamChange | StreamSignal | StreamPing | StreamError;
 };
 
 export type GetMyStreamResponse = GetMyStreamResponses[keyof GetMyStreamResponses];
@@ -5682,9 +5640,9 @@ export type CatchUpMyStreamResponses = {
           [key: string]: number;
         };
         /**
-         * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately.
+         * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately.
          */
-        jitterWindow?: number;
+        jitterWindow: number;
       };
     };
     /**
@@ -5830,11 +5788,11 @@ export type StartLtiToolRegistrationResponses = {
    */
   200: {
     /**
-     * URL to open for registration, combining the tool registration URL with platform configuration and a one-use token.
+     * URL to open or hand over, carrying a one-use token.
      */
     url: string;
     /**
-     * Timestamp when the registration token expires if unused.
+     * Timestamp when the URL expires if unused.
      */
     expiresAt: string;
   };
@@ -5904,9 +5862,13 @@ export type ListLtiInstallationsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -5975,22 +5937,22 @@ export type ListLtiInstallationTabsResponses = {
   200: {
     results: Array<{
       /**
-       * Resource link ID.
+       * Resource link ID, sent as `resource_link.id` in launches.
        */
       id: string;
       channelType: 'organization';
       channelId: string;
-      channelName: string;
       /**
-       * Whether the tab is enabled.
+       * Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID.
        */
       enabled: boolean;
       /**
        * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
        */
       audience: 'members' | 'editors';
+      channelName: string;
       /**
-       * Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.
+       * Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed.
        */
       blockReason:
         | 'lti_tab_switched_off'
@@ -5999,14 +5961,6 @@ export type ListLtiInstallationTabsResponses = {
         | 'lti_tab_type_not_allowed'
         | 'lti_tab_channel_archived'
         | null;
-      /**
-       * Whether the channel is archived; tabs on archived channels cannot open.
-       */
-      archived: boolean;
-      /**
-       * Whether the channel is an LTI context, allowing member reads when the tab is openable and member-read scope is granted.
-       */
-      isLtiContext: boolean;
       /**
        * Whether the caller has permission to update the channel and remove this tab.
        */
@@ -6017,9 +5971,13 @@ export type ListLtiInstallationTabsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -6210,12 +6168,12 @@ export type ListLtiTabsData = {
      * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
-    channelId: string;
-    channelType: 'organization';
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
+    channelId: string;
+    channelType: 'organization';
   };
   url: '/organizations/{organizationId}/lti-tabs';
 };
@@ -6252,24 +6210,18 @@ export type ListLtiTabsResponses = {
   200: {
     results: Array<{
       /**
-       * LTI installation ID (`installationId`); a channel can host at most one tab per installation.
+       * Installation ID, also used as the service account ID and the LTI `deployment_id`.
        */
       id: string;
       name: string;
-      /**
-       * Tool description from its registration, or null if none was provided.
-       */
       description: string | null;
       /**
-       * Distinct launch origins trusted by approval; together with `createdAt`, distinguishes tools sharing a name.
+       * Distinct origins targeted by tool launches (login initiation, redirect, and target URIs) trusted upon approval.
        */
       launchOrigins: Array<string>;
-      /**
-       * Timestamp when the LTI tool was registered.
-       */
       createdAt: string;
       /**
-       * `active`, or `disabled` while suspended by an admin (all launches are rejected while disabled).
+       * `pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`.
        */
       status: 'pending' | 'active' | 'disabled';
       /**
@@ -6277,7 +6229,7 @@ export type ListLtiTabsResponses = {
        */
       readsMembers: boolean;
       /**
-       * Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.
+       * Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed.
        */
       blockReason:
         | 'lti_tab_switched_off'
@@ -6290,7 +6242,13 @@ export type ListLtiTabsResponses = {
        * Placed tab configuration (enabled or disabled), or null if never placed in this channel.
        */
       resourceLink: {
+        /**
+         * Resource link ID, sent as `resource_link.id` in launches.
+         */
         id: string;
+        /**
+         * Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID.
+         */
         enabled: boolean;
         /**
          * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
@@ -6303,9 +6261,13 @@ export type ListLtiTabsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -6333,12 +6295,12 @@ export type ListLtiResourceLinksData = {
      * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
-    channelId: string;
-    channelType: 'organization';
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
+    channelId: string;
+    channelType: 'organization';
   };
   url: '/organizations/{organizationId}/lti-resource-links';
 };
@@ -6379,9 +6341,13 @@ export type ListLtiResourceLinksResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -6572,7 +6538,12 @@ export type StartLtiLaunchData = {
     organizationId: string;
     ltiResourceLinkId: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * True to load the tab before the person opens it: the LTI tool is told, and one that knows the mark sets nothing up for them.
+     */
+    preload?: 'true' | 'false' | boolean;
+  };
   url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch';
 };
 
@@ -6611,11 +6582,11 @@ export type StartLtiLaunchResponses = {
    */
   200: {
     /**
-     * Login initiation URL to load in the frame, carrying a one-use launch record.
+     * URL to open or hand over, carrying a one-use token.
      */
     url: string;
     /**
-     * Timestamp when the launch record expires if unused.
+     * Timestamp when the URL expires if unused.
      */
     expiresAt: string;
   };
@@ -6732,50 +6703,6 @@ export type ListLtiMembersResponses = {
 
 export type ListLtiMembersResponse = ListLtiMembersResponses[keyof ListLtiMembersResponses];
 
-export type InitiateLtiLaunchLoginData = {
-  body?: never;
-  path?: never;
-  query: {
-    /**
-     * One-use launch token returned by the launch start endpoint.
-     */
-    token: string;
-  };
-  url: '/lti-launches:initiate-login';
-};
-
-export type InitiateLtiLaunchLoginErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Launch record rejected
-   *
-   * Plain error page indicating the launch record was already used, expired, or does not exist.
-   */
-  401: unknown;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type InitiateLtiLaunchLoginError = InitiateLtiLaunchLoginErrors[keyof InitiateLtiLaunchLoginErrors];
-
-export type InitiateLtiLaunchLoginResponses = {
-  /**
-   * Login initiation
-   *
-   * HTML page that posts the login initiation to the LTI tool on load.
-   */
-  200: unknown;
-};
-
 export type GetMcpProtectedResourceMetadataData = {
   body?: never;
   path: {
@@ -6837,6 +6764,7 @@ export type ReceiveMcpMessageErrors = {
   403: {
     jsonrpc: '2.0';
     id: string | number | null;
+    result?: unknown;
     error: {
       code: number;
       message: string;
@@ -6866,8 +6794,30 @@ export type ReceiveMcpMessageError = ReceiveMcpMessageErrors[keyof ReceiveMcpMes
 export type ReceiveMcpMessageResponses = {
   /**
    * JSON-RPC response
+   *
+   * A batch gets an array of them.
    */
-  200: unknown;
+  200:
+    | {
+        jsonrpc: '2.0';
+        id: string | number | null;
+        result?: unknown;
+        error?: {
+          code: number;
+          message: string;
+          data?: unknown;
+        };
+      }
+    | Array<{
+        jsonrpc: '2.0';
+        id: string | number | null;
+        result?: unknown;
+        error?: {
+          code: number;
+          message: string;
+          data?: unknown;
+        };
+      }>;
   /**
    * Notification accepted
    *
@@ -6875,6 +6825,8 @@ export type ReceiveMcpMessageResponses = {
    */
   202: unknown;
 };
+
+export type ReceiveMcpMessageResponse = ReceiveMcpMessageResponses[keyof ReceiveMcpMessageResponses];
 
 export type DeleteMeData = {
   body?: never;
@@ -7082,9 +7034,13 @@ export type ListMyInvitationsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -7338,9 +7294,13 @@ export type ListMyMembershipsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -7406,9 +7366,13 @@ export type ListAuthorizedAppsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -7518,17 +7482,7 @@ export type InviteMembersResponses = {
    * Invitation outcomes per email
    */
   200: {
-    results: Array<{
-      id: string;
-      channelType: 'organization';
-      channelId: string;
-      userId: string;
-      role: 'admin' | 'member';
-      organizationId: string;
-      hidden?: boolean;
-      muted?: boolean;
-      displayOrder?: number;
-    }>;
+    results: Array<Membership>;
     outcomes: Array<InviteOutcome>;
     rejectedEmails: Array<string>;
     draft: boolean;
@@ -7655,19 +7609,7 @@ export type BatchDeleteMembersResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type BatchDeleteMembersResponse = BatchDeleteMembersResponses[keyof BatchDeleteMembersResponses];
@@ -7786,11 +7728,11 @@ export type ListMembersData = {
     /**
      * Comma-separated list of values.
      */
-    include?: string;
+    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
     /**
      * Comma-separated list of values.
      */
-    userIds?: string;
+    userIds?: Array<string>;
   };
   url: '/organizations/{organizationId}/members';
 };
@@ -7831,17 +7773,7 @@ export type ListMembersResponses = {
     results: Array<
       UserBase & {
         lastSeenAt: string | null;
-        membership: {
-          id: string;
-          channelType: 'organization';
-          channelId: string;
-          userId: string;
-          role: 'admin' | 'member';
-          organizationId: string;
-          hidden?: boolean;
-          muted?: boolean;
-          displayOrder?: number;
-        };
+        membership: Membership;
         counts?: {
           memberships: {
             [key: string]: unknown;
@@ -7861,9 +7793,13 @@ export type ListMembersResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -7938,17 +7874,21 @@ export type ListInvitationsResponses = {
       status: 'draft' | 'pending' | 'declined';
       createdAt: string;
       emailedAt: string | null;
-      linkExpiresAt: string | null;
       createdBy: ActorRef;
+      linkExpiresAt: string | null;
     }>;
     /**
      * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -8197,9 +8137,13 @@ export type ListNotificationsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -8532,56 +8476,10 @@ export type BatchCreateOrganizationsError = BatchCreateOrganizationsErrors[keyof
 
 export type BatchCreateOrganizationsResponses = {
   /**
-   * Organization created
+   * Rows returned by the batch operation, with the IDs it rejected.
    */
-  201: {
-    /**
-     * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
-     */
-    results: Array<
-      Organization & {
-        included?: {
-          membership: MembershipBase;
-          counts?: {
-            membership?: {
-              admin: number;
-              member: number;
-              pending?: number;
-              total: number;
-            };
-            entities: {
-              attachment?: number;
-              bundle?: number;
-            };
-            entitiesSelf: {
-              attachment?: number;
-              bundle?: number;
-            };
-            activity: {
-              attachment?: {
-                created: number | null;
-                updated: number | null;
-              };
-              bundle?: {
-                created: number | null;
-                updated: number | null;
-              };
-            };
-          };
-          members?: Array<UserMinimalBase>;
-        };
-      }
-    >;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
+  201: BatchRejections & {
+    results: Array<Organization>;
   };
 };
 
@@ -8681,7 +8579,7 @@ export type ListOrganizationsData = {
     /**
      * Comma-separated list of values.
      */
-    include?: string;
+    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
     /**
      * Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.
      */
@@ -8722,9 +8620,13 @@ export type ListOrganizationsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -8806,7 +8708,7 @@ export type GetOrganizationData = {
     /**
      * Comma-separated list of values.
      */
-    include?: string;
+    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
   };
   url: '/organizations/{organizationId}';
 };
@@ -9316,9 +9218,13 @@ export type ListServiceAccountsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -9516,9 +9422,13 @@ export type ListApiKeysResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -9830,9 +9740,13 @@ export type ListSubmissionsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -9932,19 +9846,7 @@ export type ApproveSubmissionsResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type ApproveSubmissionsResponse = ApproveSubmissionsResponses[keyof ApproveSubmissionsResponses];
@@ -9994,19 +9896,7 @@ export type BatchDeleteSubmissionsResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type BatchDeleteSubmissionsResponse = BatchDeleteSubmissionsResponses[keyof BatchDeleteSubmissionsResponses];
@@ -10060,19 +9950,7 @@ export type BatchDeleteUsersResponses = {
   /**
    * Success
    */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    rejectedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    rejectionReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
+  200: BatchRejections;
 };
 
 export type BatchDeleteUsersResponse = BatchDeleteUsersResponses[keyof BatchDeleteUsersResponses];
@@ -10087,7 +9965,7 @@ export type GetUserData = {
     /**
      * Comma-separated list of values.
      */
-    include?: string;
+    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
   };
   url: '/users/{userId}';
 };
@@ -10325,7 +10203,7 @@ export type ListTenantsData = {
     /**
      * Comma-separated tenant kinds to list (`live`, `test`, `demo`); omit to list default kinds.
      */
-    kind?: string;
+    kind?: Array<'live' | 'test' | 'demo'>;
   };
   url: '/tenants';
 };
@@ -10362,9 +10240,13 @@ export type ListTenantsResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
@@ -10601,9 +10483,13 @@ export type ListUsersResponses = {
      */
     nextPageToken?: string;
     /**
-     * Exact count of matching results across all pages after applying filters.
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
      */
     totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
     /**
      * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */

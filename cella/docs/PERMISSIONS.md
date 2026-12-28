@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Permissions
 
 How Cella's contextual RBAC evaluates whether an actor can perform an action on a row across routes, lists, streams, Yjs, and the UI.
@@ -53,7 +53,6 @@ Declare channels, roles, and products in `shared/config/hierarchy-config.ts` and
 export const roles = createRoleRegistry(["admin", "member"] as const);
 
 export const hierarchy = createEntityHierarchy(roles)
-  .user()
   .organization({ roles: ["admin", "member"], elevated: ["admin"] })
   .product("attachment", { parent: "organization" })
   .build();
@@ -61,7 +60,7 @@ export const hierarchy = createEntityHierarchy(roles)
 
 ```ts
 export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(
-  appConfig.entityTypes,
+  hierarchy.allTypes,
   ({ entityType, channels }) => {
     switch (entityType) {
       case "organization":

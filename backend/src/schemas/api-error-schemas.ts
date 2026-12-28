@@ -6,8 +6,6 @@ import { schemaTags } from '#/core/schema-tags';
 import { mockApiError } from '#/schemas/api-error-mocks';
 import { entityTypeSchema } from '#/schemas/common-schemas';
 
-const errorStatusCodeSchema = z.number().int().min(400).max(599);
-
 /** Allowed value type for RFC 9457 extension members, including dynamic values interpolated into `detail` and other machine-readable fields. */
 export const errorMemberValueSchema = z.union([z.number(), z.string(), z.array(z.string()), z.boolean(), z.null()]);
 
@@ -17,7 +15,7 @@ export const apiErrorSchema = z
       description: 'Stable machine-readable error code formatted as a relative URI reference (for example, `invalid_request`).',
     }),
     title: z.string().openapi({ description: 'Short, static summary of the error `type`. Contains no request-specific data and is safe to log.' }),
-    status: errorStatusCodeSchema,
+    status: z.number().int().min(400).max(599),
     detail: z
       .string()
       .openapi({ description: 'Explanation specific to this occurrence. May include values from the request and is omitted from server logs.' }),

@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Deployment
 
 How a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) via `pnpm cella infra` ([@cellajs/cli](https://github.com/cellajs/cella-cli/tree/main/src/infra)).

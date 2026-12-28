@@ -8,9 +8,9 @@ export interface AccessContext {
   var: { actor?: Pick<Actor, 'id' | 'bindings' | 'scopes'>; linkCode?: string };
 }
 
-/** Context vars that make `accessFrom` judge a person by `memberships` alone. */
+/** Context vars that make `accessFrom` judge a person by `memberships` alone, where no sign-in is at hand: no guard reads them. */
 export const membershipActorVars = <B extends ActorBinding>(personId: string, memberships: B[]) => ({
-  actor: { kind: 'user' as const, id: personId, bindings: memberships, scopes: null },
+  actor: { kind: 'user' as const, id: personId, bindings: memberships, scopes: null, authMethod: null, connectionId: null },
 });
 
 /** The actor and its bindings in one object for every check and list query; a link code counts for a visitor alone. */

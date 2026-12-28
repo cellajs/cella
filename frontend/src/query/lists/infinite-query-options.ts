@@ -66,8 +66,8 @@ export const existingRows = <T extends { deletedAt: string | null }>({ results, 
 const listIncludes = ['counts', 'members'] as const;
 
 /** Refetches a fresh entry whose rows lack a wanted part: lists with fewer `include` parts share the cache entry. */
-export function refetchOnMountForIncluded(include: string | undefined) {
-  const wanted = listIncludes.filter((part) => include?.split(',').includes(part));
+export function refetchOnMountForIncluded(include: readonly string[] = []) {
+  const wanted = listIncludes.filter((part) => include.includes(part));
   if (!wanted.length) return true;
   return ({ state }: { state: { data?: unknown } }): boolean | 'always' => {
     const firstRow = isPagedList(state.data) ? listRows(state.data)[0] : undefined;

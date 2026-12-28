@@ -16,7 +16,6 @@ import {
 } from '@sentry/browser';
 import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { appConfig } from 'shared';
-import { monitoringDsn } from 'shared/monitoring-dsn';
 import { redactValues } from 'shared/telemetry/redact';
 import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
@@ -24,6 +23,8 @@ import { env } from '~/env';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
+import { monitoringDsn } from '~/lib/monitoring-dsn';
+import { isPageVisible, onPageVisibilityChange, whenPageOpened } from '~/lib/page-visibility';
 import { userStore } from '~/modules/user/user-store';
 import { settleWithin } from '~/utils/waits';
 
@@ -81,9 +82,9 @@ export const arrivalOf = (referrer: string, page: Pick<Location, 'hostname' | 's
 /** Sends the visible seconds as the session's duration on each hide: the SDK's session updates carry none. */
 const trackVisibleTime = () => {
   let visibleMs = 0;
-  let shownAt = document.visibilityState === 'visible' ? performance.now() : undefined;
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+  let shownAt = isPageVisible() ? performance.now() : undefined;
+  onPageVisibilityChange(() => {
+    if (isPageVisible()) {
       shownAt ??= performance.now();
       return;
     }
@@ -146,7 +147,7 @@ if (monitoringEnabled) {
 /** The record's body and its `event.name`; a monitor finds page views by the attribute. */
 const pageViewEvent = 'page.viewed';
 
-/** Sends a `page.viewed` record per new path with the route pattern, never the address; a not-found page sends none. */
+/** Sends a `page.viewed` record per new path with the route pattern, never the address; a not-found page sends none, and a page loaded ahead waits until it is opened. */
 export const trackPageViews = (router: AnyRouter) => {
   if (!monitoringEnabled) return;
   router.subscribe('onResolved', ({ pathChanged }) => {
@@ -158,13 +159,15 @@ export const trackPageViews = (router: AnyRouter) => {
     setTag('url.template', notFound ? undefined : route.fullPath);
     if (notFound) return;
     const boundary = boundaryOf(matches.map((match) => match.staticData));
-    logger.info(pageViewEvent, {
-      'event.name': pageViewEvent,
-      'url.template': route.fullPath,
-      ...(boundary && { 'page.boundary': boundary }),
-      ...arrival,
+    void whenPageOpened().then(() => {
+      logger.info(pageViewEvent, {
+        'event.name': pageViewEvent,
+        'url.template': route.fullPath,
+        ...(boundary && { 'page.boundary': boundary }),
+        ...arrival,
+      });
+      arrival = undefined;
     });
-    arrival = undefined;
   });
 };
 

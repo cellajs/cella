@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
+import { isEmbedded } from '~/lib/embedded-context';
 import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 
 export type Mode = 'light' | 'dark';
@@ -95,7 +96,7 @@ export const useUIStore = create<UIStoreState>()(
           hintsSeen: state.hintsSeen,
           microphoneId: state.microphoneId,
         }),
-        storage: createJSONStorage(() => (memoryBoot ? memoryStorage(localStorage) : localStorage)),
+        storage: createJSONStorage(() => (memoryBoot || isEmbedded ? memoryStorage(localStorage) : localStorage)),
       },
     ),
     { enabled: isDebugMode, name: 'ui store' },

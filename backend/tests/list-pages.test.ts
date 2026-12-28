@@ -134,8 +134,8 @@ describe('List pages', async () => {
     await maintenanceDb.delete(submissionsTable).where(like(submissionsTable.email, 'paged-%'));
   });
 
-  // A counter total above the real rows made a paged list loop on one offset until the rate limiter blocked the user.
-  it('ends where the rows end, whatever the counter total claims', async () => {
+  // A total read from the organization's counter, above the real rows, made a paged list loop on one offset until the rate limiter blocked the user.
+  it('ends where the rows end and counts them, whatever the organization counter holds', async () => {
     const tenant = await createTestTenant('list-pages-counter');
     const organization = tenant.organization;
     const plan = await seedAttachmentHome({ id: organization.id }, tenant.user.id);
@@ -164,8 +164,8 @@ describe('List pages', async () => {
     } while (pageToken && pages.length < 5);
 
     expect(pages.map(({ results, totalSize }) => ({ rows: results.length, totalSize }))).toEqual([
-      { rows: 2, totalSize: 50 },
-      { rows: 1, totalSize: 50 },
+      { rows: 2, totalSize: 3 },
+      { rows: 1, totalSize: 3 },
     ]);
     expect(pages.flatMap(({ results }) => results.map(({ id }) => id)).sort()).toEqual([...ids].sort());
 

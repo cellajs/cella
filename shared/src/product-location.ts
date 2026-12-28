@@ -1,19 +1,11 @@
 // review:unreviewed
 
 import { hierarchy } from '../config/hierarchy-config.ts';
-import type { ChannelEntityType, ProductEntityType } from '../types.ts';
+import type { ProductEntityType } from '../types.ts';
+import type { ProductLocation } from './notification-link.ts';
 
-/** Where a product row sits: what the app needs to open the row's page. */
-export interface ProductRowLocation {
-  organizationId: string;
-  /** The row's home channel: its deepest ancestor that is set. */
-  channelType: ChannelEntityType;
-  channelId: string;
-  productType: ProductEntityType;
-  subjectId: string;
-  /** Row whose page shows the subject: the subject itself, or the row a notification specifies as its thread. */
-  threadId: string;
-}
+/** What the app needs to open a product row's page; the channel is the row's home channel, its deepest ancestor that is set. */
+export type ProductRowLocation = Required<ProductLocation>;
 
 /**
  * Location of a product row, shared between API responses and client rows.

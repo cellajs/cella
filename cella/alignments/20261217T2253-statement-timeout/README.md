@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: DATABASE_CLIENT_DEADLINE_MS, clientDeadlineMs
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The database ends a statement after 30 seconds
 

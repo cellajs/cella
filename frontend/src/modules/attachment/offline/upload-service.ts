@@ -9,6 +9,7 @@ import { getAttachment, getUploadToken, linkAttachmentKeys, replaceAttachmentFil
 import { appConfig } from 'shared';
 import { transloaditService } from 'shared/upload-templates';
 import { ApiError, isUpdateRequired } from '~/lib/api';
+import { sharedNamePrefix } from '~/lib/embedded-context';
 import { captureHandledError } from '~/lib/monitoring';
 import { uploadedFileKeys } from '~/modules/attachment/helpers/parse-uploaded';
 import { type AttachmentBlob, attachmentsDb } from '~/modules/attachment/offline/attachments-db';
@@ -26,6 +27,12 @@ import { getLocalUserDb } from '~/query/local-user-db';
 const linkAttemptLimit = 10;
 
 const uploadIntervalMs = 60_000;
+
+/** The browser frees an upload's lock with its page: a claimed file whose lock is free was cut off by a close or reload. */
+const uploadLockOf = (blobId: string) => `${sharedNamePrefix}-upload:${blobId}`;
+
+/** Absent on an insecure origin, where a cut-off upload stays claimed. */
+const hasWebLocks = 'locks' in navigator;
 
 /** Statuses that say nothing about the request: the session ended or the caller has to wait. The same request can pass later. */
 const passingStatuses: ReadonlySet<number> = new Set([401, 408, 429]);
@@ -59,6 +66,7 @@ class AttachmentUploadService {
 
     try {
       for (const blob of await attachmentStorage.getUnlinkedUploads(linkAttemptLimit)) await this.linkBlobKeys(blob);
+      await this.releaseCutOffUploads();
 
       const pending = await this.selectUploadCandidates();
       if (pending.length === 0) return;
@@ -75,6 +83,13 @@ class AttachmentUploadService {
         this.wakeAgain = false;
         void this.processPendingUploads();
       }
+    }
+  }
+
+  private async releaseCutOffUploads(): Promise<void> {
+    if (!hasWebLocks) return;
+    for (const { id } of await attachmentStorage.getClaimedUploads()) {
+      await navigator.locks.request(uploadLockOf(id), { ifAvailable: true }, (lock) => lock && attachmentStorage.releaseClaim(id));
     }
   }
 
@@ -123,7 +138,13 @@ class AttachmentUploadService {
     if (await attachmentStorage.holdsFile(blob)) await attachmentStorage.recordUploadFailure(blob.id, message);
   }
 
+  /** A blob another page is uploading is left to that page. */
   private async uploadBlob(blob: AttachmentBlob): Promise<void> {
+    if (!hasWebLocks) return this.sendBlob(blob);
+    await navigator.locks.request(uploadLockOf(blob.id), { ifAvailable: true }, (lock) => lock && this.sendBlob(blob));
+  }
+
+  private async sendBlob(blob: AttachmentBlob): Promise<void> {
     if (!(await attachmentStorage.claimUpload(blob, appConfig.localBlobStorage.uploadRetryAttempts))) return;
 
     const uppy = new Uppy({ autoProceed: false, allowMultipleUploadBatches: false });
@@ -151,11 +172,23 @@ class AttachmentUploadService {
       }
 
       if (result.successful && result.successful.length > 0) {
-        const results = completed.assembly && uploadResultsOf<'attachment'>(completed.assembly);
-        const [original] = results?.[':original'] ?? [];
+        // The event says the assembly ended: a canceled or failed one stored no file.
+        const { assembly } = completed;
+        if (assembly?.ok !== 'ASSEMBLY_COMPLETED') {
+          await this.recordFailure(blob, `Assembly ended as ${assembly?.ok ?? assembly?.error ?? 'unknown'}`);
+          return;
+        }
+
         // Only the attachment template has a row to link; other templates' files are referenced by their own forms.
-        if (templateId !== 'attachment' || !results || !original) {
+        if (templateId !== 'attachment') {
           await attachmentStorage.recordUploaded(blob.id);
+          return;
+        }
+
+        const results = uploadResultsOf<'attachment'>(assembly);
+        const [original] = results[':original'] ?? [];
+        if (!original?.url) {
+          await this.recordFailure(blob, 'Assembly stored no original file');
           return;
         }
 

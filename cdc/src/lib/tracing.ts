@@ -4,7 +4,8 @@ import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { hrTimeToMilliseconds } from '@opentelemetry/core';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { activeSpanIsSampled, type CleanSpanAttributes, type TraceContext } from 'shared/telemetry/tracing';
+import { activeSpanIsSampled, type CleanSpanAttributes } from 'shared/telemetry/tracing';
+import type { TraceContext } from '#/lib/activity-bus';
 import { log, serviceTelemetry } from './pino';
 
 /** Logs ended spans at trace level and ensures `createOtelSDK` creates a tracer provider without an exporter. */
@@ -75,9 +76,7 @@ export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: 
     }
     try {
       const { traceId, spanId, traceFlags } = span.spanContext();
-      const lsn = attrs['cdc.lsn'];
-      const traceContext: TraceContext = { traceId, spanId, traceFlags, cdcTimestamp: Date.now(), lsn: typeof lsn === 'string' ? lsn : undefined };
-      const result = await fn(traceContext);
+      const result = await fn({ traceId, spanId, traceFlags });
       span.setStatus({ code: SpanStatusCode.OK });
       return result;
     } catch (error) {

@@ -5,12 +5,12 @@ import { ArrowRightIcon, MailIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { signInWithPasskey } from 'sdk';
+import { type SignInWithPasskeyData, signInWithPasskey } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { AuthEmailButton, AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { type ConditionalMediationResult, isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/passkey-credentials';
+import { isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/passkey-credentials';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
 import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
@@ -54,9 +54,9 @@ export function SignInStep() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const handleCredential = async (data: ConditionalMediationResult) => {
+    const handleCredential = async (body: SignInWithPasskeyData['body']) => {
       try {
-        await signInWithPasskey({ body: data });
+        await signInWithPasskey({ body });
         navigateAfterAuth();
       } catch {
         toaster.error(t('error:passkey_verification_failed'));

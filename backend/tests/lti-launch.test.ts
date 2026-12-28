@@ -15,8 +15,8 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import { createSystemAdminUser, createTestSession, expectRejection } from './helpers';
-import { installFakeLtiTool, type LtiSide, orgWithAdmin, placeLtiTool } from './lti-helpers';
-import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
+import { installFakeLtiTool, type LtiSide, loginInitiationOf, orgWithAdmin, placeLtiTool } from './lti-helpers';
+import { sendLtiAuthenticationRequest, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
@@ -26,7 +26,6 @@ overrideConfig(appConfig.has, { ltiPlatform: true });
 
 describe('LTI launch', async () => {
   const call = await createAppClient();
-  const { apiApp } = await import('#/routes');
   let oauth: TestOauthServer;
 
   beforeAll(async () => {
@@ -41,15 +40,13 @@ describe('LTI launch', async () => {
   const installTool = (org: LtiSide, host: string, releasedFields: ('name' | 'email')[] | null = []) =>
     installFakeLtiTool(oauth.issuer, org, { host, approval: releasedFields && { releasedFields }, placed: false });
 
-  /** Starts a launch as the session of `cookie` and loads its login initiation page like the frame does. */
+  /** Starts a launch as the session of `cookie`, with the login initiation its URL sends to the LTI tool. */
   async function startLaunch(org: LtiSide, resourceLinkId: string, cookie = org.admin.sessionCookie) {
     const started = await call(startLtiLaunch, {
       path: { ...org.path, ltiResourceLinkId: resourceLinkId },
       headers: { ...defaultHeaders, Cookie: cookie },
     });
-    const token = new URL(dataOf(started).url).searchParams.get('token') ?? '';
-    const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${token}`));
-    return { page, login: parseForm(await page.text()), cookie };
+    return { login: loginInitiationOf(dataOf(started).url), cookie };
   }
 
   type StartedLaunch = Awaited<ReturnType<typeof startLaunch>>;
@@ -87,9 +84,8 @@ describe('LTI launch', async () => {
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     const started = await startLaunch(org, resourceLinkId);
-    const { page, login } = started;
-    expect(page.status).toBe(200);
-    expect(login.action).toBe('https://peer-review.example.com/login?lti_storage_target=_parent');
+    const { login } = started;
+    expect(login.action).toBe('https://peer-review.example.com/login');
     expect(login.fields).toMatchObject({
       iss: appConfig.oauthUrl,
       client_id: tool.clientId,
@@ -156,8 +152,6 @@ describe('LTI launch', async () => {
     const started = await startLaunch(org, resourceLinkId);
     expect((await authorize(started, tool.redirectUri)).fields).toHaveProperty('id_token');
     expect((await authorize(started, tool.redirectUri)).fields).toMatchObject({ error: 'login_required' });
-    const reloaded = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${started.login.fields.lti_message_hint}`));
-    expect(reloaded.status).toBe(401);
 
     const second = await startLaunch(org, resourceLinkId);
     const foreign = await authorize(second, other.redirectUri, { client_id: other.clientId });

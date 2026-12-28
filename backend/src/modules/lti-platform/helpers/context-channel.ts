@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import { AppError } from '#/core/app-error';
 import { ltiContextTypes } from '#/lti.app';
 import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installations-db';
@@ -17,7 +17,7 @@ export const linkContext = ({ channelType, channelId }: Pick<LtiResourceLinkMode
 export const holdsLtiTabs = (channelType: ChannelEntityType) => channelType === 'organization' || !!ltiContextTypes(channelType);
 
 /** Channel types eligible for LTI page tabs. */
-export const ltiTabChannelTypes = appConfig.channelEntityTypes.filter(holdsLtiTabs);
+export const ltiTabChannelTypes = hierarchy.channelTypes.filter(holdsLtiTabs);
 
 interface LtiTabFacts {
   link: Pick<LtiResourceLinkModel, 'enabled' | 'channelType' | 'channelId'>;

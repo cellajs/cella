@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # MCP
 
 This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization.

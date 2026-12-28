@@ -41,7 +41,7 @@ describe('homeFieldsSchema', () => {
   });
 
   it('follows the app hierarchy for its own attachments', () => {
-    const levels = hierarchy.possibleHomeChannels('attachment').filter((type) => type !== 'organization');
+    const levels = hierarchy.getPossibleHomeChannels('attachment').filter((type) => type !== 'organization');
     expect(Object.keys(homeFieldsSchema('attachment'))).toEqual(levels.map((type) => `${type}Id`));
   });
 });

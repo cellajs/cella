@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { boolean, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy, nonEmpty } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
@@ -21,7 +21,7 @@ export const ltiResourceLinksTable = defineTable(
   {
     id: uuid().primaryKey().$defaultFn(generateId),
     organizationId: uuid().notNull(),
-    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: nonEmpty(hierarchy.channelTypes) }).notNull(),
     channelId: uuid().notNull(),
     ...membershipChannelColumns(),
     installationId: uuid().notNull().$type<ServiceAccountId>(),

@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import { appConfig } from 'shared';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { userGuard } from '#/middlewares/guard';
-import { systemRoleBaseSchema } from '#/modules/system/system-schema';
 import { mockMemberUserResponse, mockUsersPageResponse } from '#/modules/user/user-mocks';
 import { memberUserSchema, userListQuerySchema, userSchema } from '#/modules/user/user-schema';
 import { listPageSchema, slugIncludeQuerySchema, validIdOrSlugSchema } from '#/schemas';
@@ -24,7 +24,7 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
         listPageSchema(
           memberUserSchema.extend({
             // Absent for other callers: the field would list the system admins.
-            role: systemRoleBaseSchema.shape.role.nullable().optional(),
+            role: z.enum(appConfig.systemRoles).nullable().optional(),
             // Sent to system admins only: anyone else lists only users they share an organization with.
             sharesOrganization: z.boolean().optional(),
             // Sent to system admins only, who edit them; anyone else reads the joined `name`.

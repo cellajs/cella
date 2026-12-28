@@ -4,12 +4,12 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
 import { uploadTokenSchema } from '#/modules/me/me-schema';
+import { actorRefSchema, nullableActorRefSchema } from './actor-ref';
 import { booleanTransformSchema, validSlugSchema } from './common-schemas';
-import { nullableUserMinimalBaseSchema, userMinimalBaseSchema } from './minimal-base';
 
 const registry = new OpenAPIRegistry();
-registry.register('UserMinimalBase', userMinimalBaseSchema);
-registry.register('ReusableUnionFixture', z.object({ user: nullableUserMinimalBaseSchema, flag: booleanTransformSchema.optional() }));
+registry.register('ActorRef', actorRefSchema);
+registry.register('ReusableUnionFixture', z.object({ actor: nullableActorRefSchema, flag: booleanTransformSchema.optional() }));
 registry.register('UploadToken', uploadTokenSchema);
 registry.register('SlugFixture', z.object({ slug: validSlugSchema }));
 
@@ -29,9 +29,9 @@ describe('OpenAPI composition conventions', () => {
 
   it('inlines nullable references as anyOf [$ref, null] without extra component schemas', () => {
     // `.nullable()` on a registered schema emits a contradictory `allOf [$ref, {type: [x, 'null']}]`.
-    const nullableUserRef = { anyOf: [{ $ref: '#/components/schemas/UserMinimalBase' }, { type: 'null' }] };
+    const nullableActorRef = { anyOf: [{ $ref: '#/components/schemas/ActorRef' }, { type: 'null' }] };
     expect(schemas).toMatchObject({
-      ReusableUnionFixture: { properties: { user: nullableUserRef } },
+      ReusableUnionFixture: { properties: { actor: nullableActorRef } },
     });
 
     // A named nullable wrapper adds noise to the SDK and docs.

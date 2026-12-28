@@ -1,9 +1,8 @@
-// review:unreviewed
+// review:reviewed
 
 import { hierarchy } from '../../config/config.default.ts';
 import type { ChannelEntityType, EntityIdColumnKey, EntityType } from '../../types.ts';
-import { appConfig } from '../config-builder/app-config.ts';
-import { toColumnName, toTableName } from '../utils/schema-naming.ts';
+import { entityIdColumnKey, entityIdColumnName } from '../config-builder/entity-id-column.ts';
 
 export interface TestChannelColumn {
   channelType: ChannelEntityType;
@@ -15,11 +14,6 @@ export interface TestChannelColumn {
 export interface TestChannelRow {
   channelType: ChannelEntityType;
   id: string;
-  tableName: string;
-  parentChannelType: ChannelEntityType;
-  parentId: string;
-  parentIdKey: EntityIdColumnKey<ChannelEntityType>;
-  parentColumnName: string;
   /** Every ancestor id column this row must carry (deep hierarchies keep them all NOT NULL). */
   ancestorColumns: TestChannelColumn[];
 }
@@ -54,8 +48,7 @@ export const buildTestEntityHierarchyPlan = ({
     channelIdsByType[channelType] = id;
   };
   const channelColumn = (channelType: ChannelEntityType, id: string): TestChannelColumn => {
-    const idKey = appConfig.entityIdColumnKeys[channelType];
-    return { channelType, id, idKey, columnName: toColumnName(idKey) };
+    return { channelType, id, idKey: entityIdColumnKey(channelType), columnName: entityIdColumnName(channelType) };
   };
   const seedChannelRows: TestChannelRow[] = [];
   let generatedIndex = 0;
@@ -66,11 +59,6 @@ export const buildTestEntityHierarchyPlan = ({
       continue;
     }
 
-    const parentChannelType = hierarchy.getParent(channelType);
-    const parentId = parentChannelType && channelIdsByType[parentChannelType];
-    if (!parentChannelType || !parentId) {
-      throw new Error(`Cannot seed ${channelType}: missing parent channel id for ${parentChannelType}`);
-    }
     if (!makeChannelId) {
       throw new Error(`Cannot seed ${channelType}: makeChannelId is required for sub-organization ancestors`);
     }
@@ -78,25 +66,15 @@ export const buildTestEntityHierarchyPlan = ({
     const id = makeChannelId(channelType, generatedIndex++);
     setChannelId(channelType, id);
 
-    const parentIdKey = appConfig.entityIdColumnKeys[parentChannelType];
     // Rows are seeded organization-first; every ancestor id is already populated.
     const ancestorColumns: TestChannelColumn[] = [];
-    for (let cursor: ChannelEntityType | null = parentChannelType; cursor; ) {
+    for (let cursor: ChannelEntityType | null = hierarchy.getParent(channelType); cursor; ) {
       const ancestorId = channelIdsByType[cursor];
       if (!ancestorId) throw new Error(`Cannot seed ${channelType}: missing ancestor channel id for ${cursor}`);
       ancestorColumns.push(channelColumn(cursor, ancestorId));
       cursor = hierarchy.getParent(cursor);
     }
-    seedChannelRows.push({
-      channelType,
-      id,
-      tableName: toTableName(channelType),
-      parentChannelType,
-      parentId,
-      parentIdKey,
-      parentColumnName: toColumnName(parentIdKey),
-      ancestorColumns,
-    });
+    seedChannelRows.push({ channelType, id, ancestorColumns });
   }
 
   const sqlChannelColumns = ancestors.map((channelType) => {

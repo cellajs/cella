@@ -1,7 +1,7 @@
 // review:unreviewed
 
-import { type EntityType, isProduct, type ProductEntityType, type SeqRange } from 'shared';
-import { pageSizeCap } from 'shared/sync/sync-pace';
+import { type EntityType, hierarchy, type ProductEntityType, type SeqRange } from 'shared';
+import { pageSizeCap } from 'shared/api-constants';
 import { asRecord } from 'shared/utils/as-record';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import type { RowBase } from '~/query/lists/types';
@@ -55,7 +55,7 @@ export function hasEntityQueryKeys(entityType: unknown): entityType is EntityTyp
 
 export const getRegisteredEntityTypes = (): EntityType[] => Array.from(entityQueryKeysRegistry.keys());
 
-export const getRegisteredProductEntityTypes = (): ProductEntityType[] => getRegisteredEntityTypes().filter(isProduct);
+export const getRegisteredProductEntityTypes = (): ProductEntityType[] => getRegisteredEntityTypes().filter(hierarchy.isProduct);
 
 /** Undefined when the entity type does not support range fetching. */
 export const getEntityRangeFetch = (entityType: ProductEntityType): RangeFetch | undefined => rangeFetchRegistry.get(entityType);

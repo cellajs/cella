@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: channel_key, channelKey, findChannelCountersByKeys, no_organization_held, update_tenant_no_organization, auth_methods, language_codes, requested_scopes, granted_scopes, released_fields, _updated_by_index
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Indexes no query reads are dropped, a counter row is keyed by `channel_id`, and a list of enum values is a `varchar[]`
 

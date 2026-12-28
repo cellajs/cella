@@ -2,7 +2,7 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { connectionRoutes, organizationConnectionRoutes } from '#/modules/connections/connections-routes';
+import { connectionRoutes, ltiConnectionRoutes } from '#/modules/connections/connections-routes';
 import { createConnectionOp } from '#/modules/connections/operations/create-connection';
 import { createLtiRegistrationLinkOp } from '#/modules/connections/operations/create-lti-registration-link';
 import { deleteConnectionOp } from '#/modules/connections/operations/delete-connection';
@@ -30,24 +30,24 @@ app.openapi(connectionRoutes.updateConnection, async (ctx) => {
 
 app.openapi(connectionRoutes.deleteConnection, async (ctx) => {
   const { tenantId, connectionId } = ctx.req.valid('param');
-  await deleteConnectionOp(ctx, { id: connectionId, organizationId: tenantId });
+  await deleteConnectionOp(ctx, { id: connectionId, organizationId: tenantId, kind: 'sso' });
   return ctx.body(null, 204);
 });
 
 export const connectionHandlers = app;
 
-const organizationApp = new OpenAPIHono<Env>();
+const ltiApp = new OpenAPIHono<Env>();
 
-organizationApp.openapi(organizationConnectionRoutes.listLtiConnections, async (ctx) => {
+ltiApp.openapi(ltiConnectionRoutes.listLtiConnections, async (ctx) => {
   const connections = await listLtiConnectionsOp(ctx);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
 });
 
-organizationApp.openapi(organizationConnectionRoutes.createLtiRegistrationLink, async (ctx) => ctx.json(await createLtiRegistrationLinkOp(ctx), 200));
+ltiApp.openapi(ltiConnectionRoutes.createLtiRegistrationLink, async (ctx) => ctx.json(await createLtiRegistrationLinkOp(ctx), 200));
 
-organizationApp.openapi(organizationConnectionRoutes.deleteLtiConnection, async (ctx) => {
-  await deleteLtiConnectionOp(ctx, ctx.req.valid('param').connectionId);
+ltiApp.openapi(ltiConnectionRoutes.deleteLtiConnection, async (ctx) => {
+  await deleteLtiConnectionOp(ctx, ctx.req.valid('param').ltiConnectionId);
   return ctx.body(null, 204);
 });
 
-export const organizationConnectionHandlers = organizationApp;
+export const ltiConnectionHandlers = ltiApp;

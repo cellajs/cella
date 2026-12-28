@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: replayRetry, fetchMemberships, refetchMembershipRoles, productBindings
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Sync failures have one answer each
 

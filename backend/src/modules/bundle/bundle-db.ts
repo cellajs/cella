@@ -7,6 +7,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
+import type { CreatedAssembly } from '#/lib/transloadit';
 import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-schema';
 
 const bundleStatuses = ['building', 'ready', 'failed'] as const;
@@ -29,12 +30,9 @@ export const pendingVolume: BundleVolumeState = {
 };
 
 /** One volume's Assembly, never served: whoever holds its status URL reads every signed file URL. */
-export interface BundleAssembly {
+export interface BundleAssembly extends CreatedAssembly {
   /** `hashToken` of the token in the volume's callback URL. */
   tokenHash: string;
-  assemblyId: string;
-  statusUrl: string;
-  tusUrl: string;
 }
 
 /** An export, packed by one Transloadit Assembly per volume into the private bucket; only its creator reads it. */

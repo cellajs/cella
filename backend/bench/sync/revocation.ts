@@ -47,8 +47,7 @@ async function restoreMembership(): Promise<void> {
 
 /**
  * After the target's removal, a frame it hears that identifies a row past the frontier, or a read that succeeds for it, is a leak.
- * The target also replays the bystander's last range fetch, which must be rejected even when the range response cache
- * holds its response.
+ * The target also replays the bystander's last range fetch, which must be rejected.
  */
 export async function runRevocation(vu: RevocationVu, product: BenchProduct): Promise<void> {
   let removedAt: number | null = null;

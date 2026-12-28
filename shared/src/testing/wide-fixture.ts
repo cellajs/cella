@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import type { EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
@@ -23,7 +23,6 @@ export interface WideElevated {
 /** Sibling channels, deep products and guest roles; a membership below the organization also gives a `participant` one. */
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>
   createEntityHierarchy(wideRoles)
-    .user()
     .organization({ roles: ['admin', 'member', 'participant'], elevated: elevated.organization })
     .channel('workspace', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.workspace })
     .channel('project', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.project })
@@ -51,7 +50,7 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 
 /** The rules `configurePermissions` builds over the wide hierarchy, or over a variant from `makeWideHierarchy` with elevated roles. */
 export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionRules => ({
-  ...configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  ...configurePermissions(wideEntityTypes as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
 });
 
@@ -64,4 +63,4 @@ export const wideRow = (input: {
   createdBy?: string | null;
   channelIds: Partial<Record<WideChannelType, string | null>>;
   fields?: Record<string, unknown>;
-}): RowToCheck => ({ ...input }) as unknown as RowToCheck;
+}): RowToCheck => ({ ...input }) as RowToCheck;

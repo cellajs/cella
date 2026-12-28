@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { accessScopes, appConfig, type ProductEntityType } from 'shared';
+import { accessScopes, entityIdColumnKey, type ProductEntityType } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -12,7 +12,7 @@ const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).to
 
 /** `~share` and `~unshare` routes on one row of a product type with a visitor view. */
 export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
-  const idParam = appConfig.entityIdColumnKeys[entityType];
+  const idParam = entityIdColumnKey(entityType);
   const typeName = typeNameOf(entityType);
   const params = organizationParamSchema.extend({ [idParam]: validIdSchema });
   const common = {

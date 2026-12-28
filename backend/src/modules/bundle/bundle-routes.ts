@@ -22,7 +22,7 @@ import {
   bundleStartVolumeBodySchema,
   bundleUploadTargetSchema,
 } from '#/modules/bundle/bundle-schema';
-import { batchResponseSchema, idsBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
+import { batchRejectionsSchema, idsBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
   listBundles: xRoute({
@@ -129,6 +129,6 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     summary: 'Delete bundles',
     description: "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
     request: { params: organizationParamSchema, body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()) },
+    responses: { 200: json('Success', batchRejectionsSchema) },
   }),
 });

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getTableColumns } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { getEntityTable } from '#/tables';
 import { buildInsertableProduct } from './product-mock-registry';
@@ -9,7 +9,7 @@ import { productMocksByType } from './product-mocks.gen';
 
 // `satisfies` already makes a missing key a compile error; this guard catches runtime insert-readiness regressions.
 describe('product mock registry', () => {
-  const productTypes = appConfig.productEntityTypes;
+  const productTypes = hierarchy.productTypes;
 
   it('covers at least one product type (guard against registry drift)', () => {
     expect(productTypes.length).toBeGreaterThan(0);

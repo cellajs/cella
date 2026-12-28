@@ -2,7 +2,7 @@
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { MembershipBase } from 'sdk';
-import { appConfig, hierarchy } from 'shared';
+import { appConfig, hierarchy, recordFromKeys, roles } from 'shared';
 import { expect, within } from 'storybook/test';
 import {
   ChannelTile,
@@ -28,7 +28,13 @@ const mostPrivileged = hierarchy.getMostPrivilegedRole('organization');
 const leastRole = hierarchy.getLeastPrivilegedRole('organization');
 const postType = appConfig.memberCountProductTypes[0];
 
-const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({ id: `user-${index}`, name, thumbnailUrl: null }));
+const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({
+  id: `user-${index}`,
+  slug: `user-${index}`,
+  name,
+  thumbnailUrl: null,
+  entityType: 'user' as const,
+}));
 
 /** A row as a list returns it with `include=counts,members`. */
 const organization: ChannelTileEntity = {
@@ -45,9 +51,10 @@ const organization: ChannelTileEntity = {
   publishedAt: '2026-01-10T09:00:00Z',
   included: {
     counts: {
-      membership: { [mostPrivileged]: 7, [leastRole]: 41, pending: 2, total: 48 },
+      membership: { ...recordFromKeys(roles.all, () => 41), [mostPrivileged]: 7, pending: 2, total: 48 },
       entities: { [postType]: 12 },
-      activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z') } },
+      entitiesSelf: {},
+      activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z'), updated: null } },
     },
     members: previews,
   },
@@ -125,9 +132,10 @@ export const LargeCounts: Story = {
       included: {
         members: previews,
         counts: {
-          membership: { [mostPrivileged]: 1203, [leastRole]: 1407, pending: 2, total: 2610 },
+          membership: { ...recordFromKeys(roles.all, () => 1407), [mostPrivileged]: 1203, pending: 2, total: 2610 },
           entities: { [postType]: 21_312 },
-          activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z') } },
+          entitiesSelf: {},
+          activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z'), updated: null } },
         },
       },
     },

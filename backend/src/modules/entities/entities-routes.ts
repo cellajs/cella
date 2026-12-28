@@ -1,17 +1,17 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { accessScopes, appConfig } from 'shared';
+import { accessScopes, hierarchy } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, streamConnectLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockCatchupResponse } from '#/modules/entities/entities-mocks';
 import { channelArchiveBodySchema, checkSlugBodySchema, slugAvailabilitySchema } from '#/modules/entities/entities-schema';
-import { batchResponseSchema, organizationParamSchema, streamCatchupBodySchema, streamCatchupResponseSchema } from '#/schemas';
-import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
+import { batchRejectionsSchema, organizationParamSchema, streamCatchupBodySchema, streamCatchupResponseSchema } from '#/schemas';
+import { streamChangeSchema, streamErrorSchema, streamPingSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
 // Allow update scope for any channel type; the handler validates the specific channel type from the body.
-const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScopes.required(type, 'update'));
+const channelWriteScopes = hierarchy.channelTypes.map((type) => accessScopes.required(type, 'update'));
 
 export const entityRoutes = createXRoutes(['entities', 'cella'], {
   checkSlug: xRoute({
@@ -40,7 +40,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     responses: {
       200: json(
         'Channel archived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
-        batchResponseSchema(),
+        batchRejectionsSchema,
       ),
     },
   }),
@@ -58,7 +58,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     responses: {
       200: json(
         'Channel unarchived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
-        batchResponseSchema(),
+        batchRejectionsSchema,
       ),
     },
   }),
@@ -74,8 +74,8 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
       'Opens an SSE stream of ID-only change notifications for the current user. Emits `change` events for readable product rows and `signal` events for other updates such as memberships and inbox items.',
     responses: {
       200: {
-        description: 'SSE stream started\n\nEach `change`, `signal`, or `error` event carries one of these frames as its data.',
-        content: { 'text/event-stream': { schema: z.union([streamChangeSchema, streamSignalSchema, streamErrorSchema]) } },
+        description: 'SSE stream started\n\nEach `change`, `signal`, `ping`, or `error` event carries one of these frames as its data.',
+        content: { 'text/event-stream': { schema: z.union([streamChangeSchema, streamSignalSchema, streamPingSchema, streamErrorSchema]) } },
       },
     },
   }),

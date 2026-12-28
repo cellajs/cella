@@ -17,11 +17,12 @@ import type { ColumnState } from '~/modules/common/data-table/types';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { type DocPage, getDocPages, useDocPages } from '~/modules/page/docs-pages';
+import type { DocEditOps } from '~/modules/page/docs-schema';
 import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { maxPageDepth, type PageTreeRow, pagesRowHeight } from '~/modules/page/table/page-tree';
 import { usePagesColumns } from '~/modules/page/table/pages-columns';
 import type { PagesRouteSearchParams } from '~/modules/page/types';
-import { canEditDocs, type DocEditOps, postDocPageEdit } from '~/modules/page/utils/post-doc-page-edit';
+import { canEditDocs, postDocPageEdit } from '~/modules/page/utils/post-doc-page-edit';
 
 // Module scope keeps this prop's identity stable: DataGrid's memoized rows depend on it.
 const renderRowDragPreview = (row: PageTreeRow) => <RowDragPreview name={row.name} />;

@@ -3,6 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
+import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 
 // Shallow 204 health endpoint verifying network reachability to the API.
 const healthUrl = `${appConfig.apiUrl}/health`;
@@ -68,7 +69,7 @@ function clearRecheck() {
 // Skip polling while the browser reports offline; its `online` event ends the outage.
 function scheduleRecheck() {
   clearRecheck();
-  if (onlineManager.isOnline() || document.hidden || !navigator.onLine) return;
+  if (onlineManager.isOnline() || !isPageVisible() || !navigator.onLine) return;
   const delay = recheckDelaysMs[Math.min(recheckCount, recheckDelaysMs.length - 1)];
   recheckCount++;
   recheckTimer = setTimeout(recheckNow, delay);
@@ -87,17 +88,16 @@ export function startConnectivity(): () => void {
     if (online) clearRecheck();
     else scheduleRecheck();
   });
-  const onVisibilityChange = () => {
-    if (document.hidden || onlineManager.isOnline() || !navigator.onLine) return clearRecheck();
+  const stopWatching = onPageVisibilityChange(() => {
+    if (!isPageVisible() || onlineManager.isOnline() || !navigator.onLine) return clearRecheck();
     recheckCount = 0;
     void recheckNow();
-  };
-  document.addEventListener('visibilitychange', onVisibilityChange);
+  });
   scheduleRecheck();
 
   return () => {
     unsubscribe();
-    document.removeEventListener('visibilitychange', onVisibilityChange);
+    stopWatching();
     clearRecheck();
   };
 }

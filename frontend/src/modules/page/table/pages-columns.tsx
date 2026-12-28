@@ -8,7 +8,7 @@ import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { docRenderModes } from '~/modules/page/docs-pages';
+import { docRenderModes } from '~/modules/page/docs-schema';
 import { useDocSize } from '~/modules/page/table/doc-sizes';
 import type { PageTreeRow } from '~/modules/page/table/page-tree';
 import { canEditDocs } from '~/modules/page/utils/post-doc-page-edit';

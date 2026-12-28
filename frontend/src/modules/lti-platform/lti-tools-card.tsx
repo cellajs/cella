@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zStartLtiToolRegistrationBody } from 'sdk/zod.gen';
-import { z } from 'zod';
+import { isRecord } from 'shared/utils/as-record';
+import type { z } from 'zod';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { TileListHeading } from '~/modules/common/expandable-tile';
@@ -25,13 +26,12 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
 
-const formSchema = zStartLtiToolRegistrationBody.extend({ registrationUrl: z.url().max(2048) });
+const formSchema = zStartLtiToolRegistrationBody;
 
 type FormValues = z.infer<typeof formSchema>;
 
 /** The message an LTI tool posts when its registration ends (LTI Dynamic Registration 1.0, section 3.7). */
-const isCloseMessage = (data: unknown) =>
-  typeof data === 'object' && data !== null && 'subject' in data && data.subject === 'org.imsglobal.lti.close';
+const isCloseMessage = (data: unknown) => isRecord(data) && data.subject === 'org.imsglobal.lti.close';
 
 interface LtiRegistrationFrameProps {
   url: string;

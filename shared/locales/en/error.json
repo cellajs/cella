@@ -159,6 +159,8 @@
   "lti_launch_no_context.text": "This page opens {{appName}} only for users it already knows. Open {{appName}} once from another page on the platform, then open it here again.",
   "lti_launch_no_roles": "No role here",
   "lti_launch_no_roles.text": "The platform launched without a role recognized by {{appName}}. Your permissions cannot be determined.",
+  "lti_launch_not_set_up": "Not loaded ahead",
+  "lti_launch_not_set_up.text": "Opening this page sets something up for you, so it cannot load before you open it.",
   "lti_launch_rejected": "Launch rejected",
   "lti_launch_rejected.text": "The launch request did not match a registered app or used an unregistered return URL.",
   "lti_launch_test_user": "Test user",

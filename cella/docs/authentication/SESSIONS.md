@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Sessions and cookies
 
 How sessions, revocation windows, device tracking, signed auth cookies, and anonymous sessions work.

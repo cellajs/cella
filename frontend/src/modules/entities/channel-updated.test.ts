@@ -8,19 +8,10 @@ import { stubLocalStorage } from '~/query/tests/query-client-env';
 
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
-  const hierarchy = actual
-    .createEntityHierarchy(roles)
-    .user()
-    .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: [roles.member] })
-    .build();
+  const { wideHierarchy: hierarchy } = await import('shared/testing/wide-fixture');
   return {
     ...actual,
-    appConfig: { ...actual.appConfig, channelEntityTypes: hierarchy.channelTypes, entityIdColumnKeys: hierarchy.idColumnKeys },
     hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
   };
 });
 
@@ -91,7 +82,7 @@ describe('channel.updated', () => {
     const organizations = await observeList(organizationList);
     setSignalCounter('org-1', 'channel.updated', 3);
 
-    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 } } }, lanes: [], generation: 1 });
+    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 }, jitterWindow: 0 } }, lanes: [], generation: 1 });
 
     // The counter tells that something in the organization changed, not what: the organization lists refetch too.
     await vi.waitFor(() => {

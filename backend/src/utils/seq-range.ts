@@ -2,7 +2,7 @@
 
 import type { Column, SQL } from 'drizzle-orm';
 import { asc, gt, isNull, lte } from 'drizzle-orm';
-import { appConfig, hierarchy, type ProductEntityType, type SeqRange } from 'shared';
+import { entityIdColumnKey, hierarchy, type ProductEntityType, type SeqRange } from 'shared';
 
 export type { SeqRange };
 
@@ -32,7 +32,7 @@ export const tombstoneKeys = (entityType: ProductEntityType) => [
   'seq',
   'createdAt',
   'publishedAt',
-  ...hierarchy.getOrderedAncestors(entityType).map((ancestor) => appConfig.entityIdColumnKeys[ancestor]),
+  ...hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor)),
 ];
 
 /** Turns each soft-deleted row into its tombstone: a reader who never saw the row before its delete learns only that it is gone. */

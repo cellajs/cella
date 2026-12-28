@@ -16,6 +16,10 @@ export const knownAuthMethods = [...baseAuthMethods, ...federationKeys] as const
 export const stepUpProofs = ['passkey', 'totp', 'email', 'sso'] as const;
 export type StepUpProof = (typeof stepUpProofs)[number];
 
+/** The second factors an account can hold. */
+export const factorMethods = ['passkey', 'totp'] as const satisfies readonly StepUpProof[];
+export type FactorMethod = (typeof factorMethods)[number];
+
 /** Whether a step-up proof counts as a second factor. */
 export const isSecondFactor = (proof: StepUpProof | null | undefined): proof is 'passkey' | 'totp' | 'sso' =>
   proof === 'passkey' || proof === 'totp' || proof === 'sso';

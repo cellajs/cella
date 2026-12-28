@@ -3,7 +3,6 @@
 import { and, eq, getColumns, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import {
-  appConfig,
   type ChannelEntityType,
   type ChannelIdColumns,
   type ChannelReadGrants,
@@ -26,7 +25,7 @@ export const channelIdsAt = (channelType: ChannelEntityType, channel: ChannelRow
   const organization = channelType === 'organization' ? channel.id : channel.organizationId;
   if (!organization) throw new Error(`[Permission] A ${channelType} row without its organization id: every read of its counts selects it.`);
   const idAt: Partial<Record<string, string | null>> = { [channelType]: channel.id };
-  for (const above of hierarchy.getOrderedAncestors(channelType)) idAt[above] = channel[appConfig.entityIdColumnKeys[above]];
+  for (const above of hierarchy.getOrderedAncestors(channelType)) idAt[above] = channel[entityIdColumnKey(above)];
   return { ...idAt, organization };
 };
 

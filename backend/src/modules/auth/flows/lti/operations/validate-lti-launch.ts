@@ -6,11 +6,11 @@ import { appConfig } from 'shared';
 import { AppError, type ErrorKey } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
-import { lisContextTypeUri, lisRoleUri, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
+import { lisContextTypeUri, ltiClaims, ltiPreloadParam, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { LaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { verifyPlatformSignedToken } from '#/modules/auth/flows/lti/helpers/platform-key-set';
-import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
+import { ltiIdSchema, ltiPersonClaimsSchema, ltiRolesSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
 
@@ -22,17 +22,10 @@ const issuedAtWindowSeconds = 5 * 60;
 /** The leeway on a launch's `exp` for a platform clock that drifts (Security Framework 1.1, section 5.1.2). */
 const clockSkewSeconds = 60;
 
-const ltiLaunchSchema = z.object({
+const ltiLaunchSchema = ltiPersonClaimsSchema.extend({
   sub: ltiIdSchema,
-  name: profileClaim,
-  given_name: profileClaim,
-  family_name: profileClaim,
-  email: profileClaim,
   [ltiClaims.deploymentId]: ltiIdSchema,
-  [ltiClaims.roles]: z
-    .array(z.string().max(maxLength.url))
-    .max(100)
-    .transform((roles) => roles.map(lisRoleUri)),
+  [ltiClaims.roles]: ltiRolesSchema,
   [ltiClaims.context]: z
     .object({
       id: ltiIdSchema,
@@ -45,6 +38,11 @@ const ltiLaunchSchema = z.object({
         .optional(),
     })
     .optional(),
+  // A platform sends any custom parameters: only this app's own is read
+  [ltiClaims.custom]: z
+    .object({ [ltiPreloadParam]: z.literal('true').optional() })
+    .optional()
+    .catch(undefined),
 });
 
 /** What the rules read of a launch: its header and claims come from `verifyPlatformSignedToken` alone. */
@@ -68,8 +66,6 @@ interface LaunchRule {
 }
 
 const audiences = ({ aud }: JWTPayload) => (aud === undefined ? [] : Array.isArray(aud) ? aud : [aud]);
-
-const isUuid = (value: unknown): value is string => z.uuid().safeParse(value).success;
 
 const rolesOf = (claims: JWTPayload) => {
   const roles = claims[ltiClaims.roles];
@@ -102,8 +98,8 @@ const launchRules: LaunchRule[] = [
   {
     rule: 'nonce',
     holds: async ({ claims, connection, state, storageValue }) => {
-      if (!isUuid(claims.nonce) || claims.nonce !== state.nonce) return false;
-      const spent = await spendHandoffToken(dbCtx, { kind: 'lti-nonce', rawToken: storageValue, id: claims.nonce });
+      if (claims.nonce !== state.nonce) return false;
+      const spent = await spendHandoffToken(dbCtx, { kind: 'lti-nonce', rawToken: storageValue, id: state.nonce });
       return spent.connectionId === connection.id;
     },
   },

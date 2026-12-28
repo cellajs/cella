@@ -29,16 +29,11 @@ const getDefaultForZodType = (schema: z.ZodType): unknown => {
     case 'string':
       return '';
     case 'number':
-    case 'bigint':
       return 0;
     case 'boolean':
       return false;
-    case 'date':
-      return new Date().toISOString();
     case 'null':
       return null;
-    case 'undefined':
-      return undefined;
     case 'array':
       return [];
     case 'object': {
@@ -75,13 +70,8 @@ const getDefaultForZodType = (schema: z.ZodType): unknown => {
     }
     case 'record':
       return {};
-    case 'map':
-      return new Map();
-    case 'set':
-      return new Set();
     case 'tuple':
       return asSchemaList(defField(def, 'items')).map(getDefaultForZodType);
-    case 'any':
     case 'unknown':
       return null;
     default:

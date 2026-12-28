@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: lib/tracing, lib/otel, reportHandledError, withSpanSync, getSlotDescriptors, getChannelListQueries, recordRateLimits, reportsSpent, createSpanStore, computeSpanStats, frontendSpanNames, SyncDevtools
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The browser's OpenTelemetry tracer and the sync devtools are gone, and `lib` has one way per job
 

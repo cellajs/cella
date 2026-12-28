@@ -5,6 +5,7 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { appConfig, type YjsDocKey } from 'shared';
 import { type YjsRejection, yjsCloseCodes, yjsMessageTypes, yjsRejections, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
+import { objectKeys } from 'shared/utils/object-keys';
 import type { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
 import { HttpLink, type HttpLinkPort } from '~/modules/common/yjs/http-transport';
@@ -23,11 +24,6 @@ const finalCloses: ReadonlyMap<number, ServerEndReason> = new Map<number, Server
   [yjsCloseCodes.EntityDeleted, 'deleted'],
   [yjsCloseCodes.BadRequest, 'rejected'],
   [1009, 'rejected'],
-]);
-
-const rejectionOfCode: ReadonlyMap<number, YjsRejection> = new Map<number, YjsRejection>([
-  [yjsRejections.TooLarge, 'too-large'],
-  [yjsRejections.TooDeep, 'too-deep'],
 ]);
 
 // Per-socket confirmation counters; reset on every reconnect.
@@ -223,7 +219,7 @@ export function bindSocket(port: SocketPort): SocketBinding {
   provider.messageHandlers[yjsMessageTypes.Rejection] = (_encoder, decoder) => {
     if (!ledger.seedIdSeen) return;
     const code = decoding.readVarUint(decoder);
-    port.onRejection(code === yjsRejections.None ? null : (rejectionOfCode.get(code) ?? 'other'));
+    port.onRejection(code === 0 ? null : (objectKeys(yjsRejections).find((reason) => yjsRejections[reason] === code) ?? 'other'));
   };
 
   return {

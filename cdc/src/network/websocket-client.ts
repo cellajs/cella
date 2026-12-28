@@ -1,13 +1,12 @@
 // review:unreviewed
 
 import WebSocket from 'ws';
-import type { CdcHealthReport } from '#/lib/cdc-socket';
+import type { CdcHealthReport, CdcMessageInput } from '#/lib/cdc-socket';
 import { env } from '../env';
-import type { CdcOutboundMessage } from '../lib/api-messages';
 import { log } from '../lib/pino';
 
 /** Outbound CDC-to-API WebSocket message: change payload or health report. */
-type CdcSocketMessage = CdcOutboundMessage | { _control: 'health'; payload: CdcHealthReport };
+type CdcSocketMessage = CdcMessageInput | { _control: 'health'; payload: CdcHealthReport };
 
 const wsOpen = 1;
 

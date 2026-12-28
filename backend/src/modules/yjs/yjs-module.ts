@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ProductEntityType } from 'shared';
+import { hierarchy, type ProductEntityType } from 'shared';
 import { defineBackendModule } from '#/lib/module';
 import { type MutationHandler, onMutation } from '#/lib/mutation-bus';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
@@ -39,7 +39,7 @@ defineBackendModule({
   routes: [{ path: '/organizations/:organizationId/yjs', app: yjsHandlers }],
 });
 
-for (const entityType of appConfig.productEntityTypes) {
+for (const entityType of hierarchy.productTypes) {
   onMutation(`${entityType}.updated`, recordOnUpdate(entityType));
   onMutation(`${entityType}.deleted`, retireOnDelete(entityType));
 }

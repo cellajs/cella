@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Services read their mode from `appConfig`, never from `env.NODE_ENV`
 

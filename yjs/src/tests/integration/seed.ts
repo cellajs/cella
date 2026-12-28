@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { getTableName, sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey } from 'shared';
+import { type ChannelEntityType, entityIdColumnName, hierarchy, type YjsDocKey } from 'shared';
 import { memberRoleIn } from 'shared/testing/member-policy';
 import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
@@ -15,6 +15,7 @@ import { mergeLog, mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { type AppendResult, type AppendYjsUpdateOpts, appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { findYjsDocument } from '#/modules/yjs/yjs-queries';
+import { getEntityTable } from '#/tables';
 import { findDocument } from '../../data/storage';
 
 // Seeds rows as the superuser, past RLS; the code under test connects as `yjs_role`.
@@ -46,7 +47,7 @@ export async function seedEntityHierarchy(client: pg.Client, plan: TestEntityHie
     const placeholders = values.map((_, i) => `$${i + 1}`).join(', ');
 
     await client.query(
-      `INSERT INTO ${quoteIdent(row.tableName)} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders}) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO ${quoteIdent(getTableName(getEntityTable(row.channelType)))} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders}) ON CONFLICT (id) DO NOTHING`,
       values,
     );
   }
@@ -54,7 +55,7 @@ export async function seedEntityHierarchy(client: pg.Client, plan: TestEntityHie
 
 async function cleanupEntityHierarchy(client: pg.Client, plans: TestEntityHierarchyPlan[]) {
   for (const row of plans.flatMap((plan) => plan.seedChannelRows).reverse()) {
-    await client.query(`DELETE FROM ${quoteIdent(row.tableName)} WHERE id = $1`, [row.id]);
+    await client.query(`DELETE FROM ${quoteIdent(getTableName(getEntityTable(row.channelType)))} WHERE id = $1`, [row.id]);
   }
 }
 
@@ -115,7 +116,7 @@ export async function joinAttachmentHome(client: pg.Client, orgId: string, plan:
       ['display_order', 1],
     ]);
     for (const column of row.ancestorColumns) fields.set(column.columnName, column.id);
-    fields.set(toColumnName(appConfig.entityIdColumnKeys[row.channelType]), row.id);
+    fields.set(entityIdColumnName(row.channelType), row.id);
     const placeholders = [...fields.keys()].map((_, i) => `$${i + 1}`).join(', ');
     await client.query(
       `INSERT INTO memberships (${[...fields.keys()].map(quoteIdent).join(', ')}) VALUES (${placeholders}) ON CONFLICT (organization_id, user_id, channel_id) DO NOTHING`,
@@ -241,7 +242,7 @@ export function recordOutsideWrite(
 ): Promise<AppendResult | null> {
   return asBackend(doc.organizationId, async (tx) => {
     if (updateEntity) {
-      await tx.execute(sql`UPDATE ${sql.raw(`"${toTableName(doc.entityType)}"`)} SET "description" = ${description} WHERE "id" = ${doc.entityId}`);
+      await tx.execute(sql`UPDATE ${getEntityTable(doc.entityType)} SET "description" = ${description} WHERE "id" = ${doc.entityId}`);
     }
     const read = await findYjsDocument({ var: { db: tx } }, { doc });
     if (!read) return null;

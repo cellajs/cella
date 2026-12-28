@@ -2,6 +2,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { zCreatePushSubscriptionBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { fetchPushVapid, registerPushSubscription, unregisterPushSubscription } from '~/modules/notification/query';
@@ -70,8 +71,7 @@ export function usePushSubscription() {
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
-      const body = subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      await registerPushSubscription(body);
+      await registerPushSubscription(zCreatePushSubscriptionBody.parse(subscription.toJSON()));
       setEnabled(true);
     } catch {
       // A rejected subscribe or a failed request leaves the switch off.

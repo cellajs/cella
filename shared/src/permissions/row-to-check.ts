@@ -2,7 +2,7 @@
 
 import { hierarchy } from '../../config/hierarchy-config.ts';
 import type { ChannelEntityType, ProductEntityType } from '../../types.ts';
-import { appConfig } from '../config-builder/app-config.ts';
+import { entityIdColumnKey } from '../config-builder/entity-id-column.ts';
 import { generateId } from '../utils/entity-id.ts';
 import type { AncestorChannelIds, ChannelIdColumns, RowToCheck } from './engine/types.ts';
 import { MissingAncestorError } from './missing-ancestor-error.ts';
@@ -20,7 +20,7 @@ export const rowToCheckFrom = (
   const channelIds: AncestorChannelIds = {};
 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
-    const column = appConfig.entityIdColumnKeys[ancestor];
+    const column = entityIdColumnKey(ancestor);
     const value = ancestorChannelIds[column];
     if (value === undefined) throw new MissingAncestorError(entityType, ancestor, column);
     channelIds[ancestor] = value;

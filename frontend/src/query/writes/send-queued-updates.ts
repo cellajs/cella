@@ -2,8 +2,8 @@
 
 import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
 import type { StxBase } from 'sdk';
+import { batchUpdateMax } from 'shared/api-constants';
 import { exceedsDeltaBound, type FieldOps, foldUpdates } from 'shared/sync/fold-updates';
-import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import type { QueryOrgContext } from '~/query/types';

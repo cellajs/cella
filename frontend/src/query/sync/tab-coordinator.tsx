@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { useEffect } from 'react';
-import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
+import { zCatchUpMyStreamResponse, zStreamChange, zStreamSignal } from 'sdk/zod.gen';
+import { z } from 'zod';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
-import type { SyncHealth } from '~/query/lists/sync-stale-state';
+import { type SyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
 import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
@@ -12,20 +13,17 @@ const leaderLockName = `${sharedNamePrefix}-tab-leader`;
 const hasWebLocks = !isEmbedded && typeof navigator !== 'undefined' && 'locks' in navigator;
 const hasBroadcastChannel = !isEmbedded && typeof BroadcastChannel !== 'undefined';
 
-export type LeaderMessage =
-  | { type: 'stream-change'; change: StreamChange }
-  | { type: 'stream-signal'; signal: StreamSignal }
-  | { type: 'catchup'; response: CatchUpMyStreamResponse }
-  | { type: 'sync-health'; health: SyncHealth };
+const leaderMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('stream-change'), change: zStreamChange }),
+  z.object({ type: z.literal('stream-signal'), signal: zStreamSignal }),
+  z.object({ type: z.literal('catchup'), response: zCatchUpMyStreamResponse }),
+  z.object({ type: z.literal('sync-health'), health: syncHealthSchema }),
+]);
+export type LeaderMessage = z.infer<typeof leaderMessageSchema>;
 
-// Broadcast on boot: the leader replies with the health of its stream.
-interface TabAnnouncement {
-  type: 'tab-announcement';
-}
-
-type BroadcastMessage = LeaderMessage | TabAnnouncement;
-
-const announcement: TabAnnouncement = { type: 'tab-announcement' };
+// `tab-announcement` is broadcast on boot: the leader replies with the health of its stream.
+const broadcastMessageSchema = z.discriminatedUnion('type', [leaderMessageSchema, z.object({ type: z.literal('tab-announcement') })]);
+type BroadcastMessage = z.infer<typeof broadcastMessageSchema>;
 
 let broadcastChannel: BroadcastChannel | null = null;
 let lockController: AbortController | null = null;
@@ -52,7 +50,7 @@ export async function initTabCoordinator(): Promise<void> {
       broadcastChannel.onmessage = handleBroadcastMessage;
       console.debug('[TabCoordinator] BroadcastChannel initialized');
       // Announce cache version so peers detect skew and the leader replies with sync health.
-      broadcastChannel.postMessage(announcement);
+      broadcastChannel.postMessage({ type: 'tab-announcement' } satisfies BroadcastMessage);
     }
 
     if (hasWebLocks) {
@@ -134,9 +132,14 @@ function waitForLeadership(signal: AbortSignal): void {
     });
 }
 
-function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
+function handleBroadcastMessage(event: MessageEvent<unknown>): void {
   const store = tabCoordinatorStore.getState();
-  const message = event.data;
+  const { data: message, error: parseError } = broadcastMessageSchema.safeParse(event.data);
+  // A tab on a newer release can post a message this one cannot parse, such as an unknown product type.
+  if (!message) {
+    console.debug('[TabCoordinator] Failed to parse message:', parseError);
+    return;
+  }
 
   if (message.type === 'tab-announcement') {
     // Reply with current stream health for newly opened tabs.

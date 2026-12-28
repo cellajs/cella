@@ -2,8 +2,8 @@
 
 import type { LinkComponentProps } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
-import { appConfig, type ChannelEntityType, isChannel, isProduct, type ProductEntityType } from 'shared';
-import type { NotificationLinkSearch } from 'shared/notification-link';
+import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
+import type { ProductLocation } from 'shared/notification-link';
 import type { BundleSection } from '~/modules/bundle/types';
 import type { IconComponent } from '~/modules/common/icons/types';
 import type { MenuSectionOptions } from '~/modules/navigation/types';
@@ -72,9 +72,6 @@ export interface VisitorViewProps {
   linkCode: string;
 }
 
-/** Where a product sits: an inbox row, or a notification link without its `nid`. */
-export type ProductLocation = Omit<NotificationLinkSearch, 'nid'>;
-
 /** The page of a channel, with readable params and search. */
 export interface ChannelRoute {
   to: LinkComponentProps['to'];
@@ -101,13 +98,13 @@ interface EntityModule {
 
 export function registerEntityModule({ name, channel, product }: EntityModule): void {
   if (channel) {
-    if (!isChannel(channel.entityType))
+    if (!hierarchy.isChannel(channel.entityType))
       throw new Error(`Module '${name}' declares channel '${channel.entityType}', which is no channel in the hierarchy`);
     channels.set(channel.entityType, channel);
     if (channel.menuSection) menuSections.set(channel.entityType, { ...channel.menuSection, entityType: channel.entityType });
   }
   if (product) {
-    if (!isProduct(product.entityType))
+    if (!hierarchy.isProduct(product.entityType))
       throw new Error(`Module '${name}' declares product '${product.entityType}', which is no product in the hierarchy`);
     products.set(product.entityType, product);
   }

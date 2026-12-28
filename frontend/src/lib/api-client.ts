@@ -4,14 +4,15 @@ import { onlineManager } from '@tanstack/react-query';
 import type { CreateClientConfig } from 'sdk/client.gen';
 import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
-import { embeddedSessionHeader } from 'shared/embedded-session';
-import { releaseHeader } from 'shared/release-header';
+import { releaseHeader, requestIdHeader } from 'shared/api-constants';
+import { embeddedSessionHeader, pageHiddenHeader } from 'shared/embedded-session';
 import { z } from 'zod';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { reportRejectedResponse, setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
+import { isPageVisible } from '~/lib/page-visibility';
 import { isReadRejection, noteRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
@@ -44,7 +45,7 @@ export const rejectedResponseError = (error: unknown, response: Response | undef
     severity: 'error',
     // The fields that failed, without their values: the report is for the user to paste anywhere.
     detail: error.issues.map((issue) => issue.path.join('.')).join(', '),
-    instance: response.headers.get('x-request-id') ?? undefined,
+    instance: response.headers.get(requestIdHeader) ?? undefined,
     version: response.headers.get(releaseHeader) ?? undefined,
     method: request.method,
     path,
@@ -80,7 +81,7 @@ const send = async (request: Request): Promise<Response> => {
     // Firefox only honors `keepalive` passed in fetch init, not on the Request object.
     response = await fetch(request, { signal: AbortSignal.any([request.signal, unreachable.signal]), keepalive: request.keepalive });
     noteServerDate(response.headers.get('date'), sentAt);
-    if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
+    if (!isRead(request)) noteOwnWrite(response.headers.get(requestIdHeader));
     clearTimeout(slowResponse);
     clearTimeout(limit);
     // Buffer JSON bodies here to enforce `jsonBodyLimitMs` before downstream parsing.
@@ -115,7 +116,10 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
   // Only pages that receive update prompts send their release header for `update_required` checks.
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
   // Embedded session header stays empty until the handoff completes.
-  if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
+  if (isEmbedded) {
+    request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
+    if (!isPageVisible()) request.headers.set(pageHiddenHeader, 'true');
+  }
   setPageSessionBaggage(request.headers);
 
   for (;;) {

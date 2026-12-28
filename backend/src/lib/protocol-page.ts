@@ -13,7 +13,7 @@ export const anyFrameAncestor = appConfig.mode === 'development' || appConfig.mo
 
 // In a launch frame this style makes the page read as text of the surrounding app, not as a bare document.
 const pageStyle =
-  'body{font:14px/1.5 system-ui,sans-serif;margin:1.5rem}h1{font-size:1.125rem;font-weight:600;margin:0 0 .5rem}button{font:inherit;padding:.25rem .75rem}';
+  ':root{color-scheme:light dark}body{font:14px/1.5 system-ui,sans-serif;margin:1.5rem}h1{font-size:1.125rem;font-weight:600;margin:0 0 .5rem}button{font:inherit;padding:.25rem .75rem}';
 const pageStyleSrc = `'sha256-${createHash('sha256').update(pageStyle).digest('base64')}'`;
 
 interface ProtocolPageOpts {

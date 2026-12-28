@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import type { UseMutationOptions } from '@tanstack/react-query';
-import type { MembershipBase } from 'sdk';
-import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import type { BatchRejections, MembershipBase } from 'sdk';
+import { type ChannelEntityType, entityIdColumnKey, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
+import type { ChannelIncluded } from '~/modules/entities/types';
 import { addMyMembershipCache, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
 import { cacheUpdate, writeListChanges } from '~/query/lists/cache-mutations';
 import { createEntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
@@ -13,15 +14,8 @@ import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-que
 import { forEachListQuery } from '~/query/lists/list-data';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-/** `rejectionReasons` maps a reason to the ids of the rows the batch create rejected. */
-interface CreateResponse<TRow> {
+interface CreateResponse<TRow> extends Pick<BatchRejections, 'rejectionReasons'> {
   results: TRow[];
-  rejectionReasons?: Record<string, string[]>;
-}
-
-interface CreatedChannel {
-  id: string;
-  included?: { membership?: MembershipBase } | null;
 }
 
 /** @public */
@@ -32,7 +26,7 @@ export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: Creat
   throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 
-const channelIdColumns = hierarchy.channelTypes.map((type) => appConfig.entityIdColumnKeys[type]);
+const channelIdColumns = hierarchy.channelTypes.map((type) => entityIdColumnKey(type));
 
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
 
@@ -47,7 +41,7 @@ function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<s
   return channelIdColumns.every((column) => !isSet(filters[column]) || filters[column] === row[column]);
 }
 
-export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
+export function channelCreateOptions<TRow extends { id: string; included: ChannelIncluded }, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateResponse<TRow>>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
@@ -60,7 +54,7 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
     mutationFn: async (variables) => createdChannelOrThrow(await send(variables), entityType),
     onSuccess: (created) => {
       // The membership only primes `meKeys.memberships`: cached rows carry none.
-      const { membership, ...included }: NonNullable<CreatedChannel['included']> = created.included ?? {};
+      const { membership, ...included } = created.included;
       if (membership) addMyMembershipCache(membership);
       const row = { ...created, included };
       forEachListQuery(keys.list.base, (queryKey) => {
@@ -102,8 +96,8 @@ export function channelJoinOptions<TVariables>(
       const { channelType, channelId, organizationId } = membership;
       upsertMyMembershipCache(membership);
       invalidateOnMembershipChange(channelType, channelId, organizationId);
-      // Product lists of the channel read before the join hold none of its rows
-      for (const type of hierarchy.getChildren(channelType)) {
+      // Product lists read before the join hold none of the rows it grants: those homed at the channel, and below it for an elevated role
+      for (const type of hierarchy.getOrderedDescendants(channelType)) {
         if (hierarchy.isProduct(type) && hasEntityQueryKeys(type)) {
           const { list } = getEntityQueryKeys(type);
           for (const queryKey of [list.home(organizationId, channelId), list.all(organizationId)])

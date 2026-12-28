@@ -6,9 +6,7 @@ import { findSessionStates, type SessionState, sessionRejection } from '#/module
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
-import type { MembershipBase } from '#/modules/memberships/helpers/select';
-import type { MembershipModel } from '#/modules/memberships/memberships-db';
-import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
+import { findGrantsByUserIds, type OrganizationGrants } from '#/modules/memberships/memberships-queries';
 import { log } from '#/utils/logger';
 
 /** The recheck runs on a timer, without a request, on the base pool. */
@@ -19,14 +17,15 @@ const recheckIntervalMs = 60_000;
 let recheckTimer: ReturnType<typeof setInterval> | null = null;
 let rechecking = false;
 
-const grantsOf = (memberships: readonly Pick<MembershipBase, 'id' | 'role'>[]) =>
-  memberships
-    .map(({ id, role }) => `${id}:${role}`)
-    .sort()
-    .join();
+/** `<membership id>:<role>` pairs in one order, whichever side they come from. */
+const sorted = (grants: string[]) => grants.sort().join();
 
 /** Why a stream may not stay open, or null while its session holds and acts with the stream's memberships. */
-async function staleReason(subscriber: StreamSubscriber, session: SessionState | undefined, held: MembershipModel[]): Promise<EndingReason | null> {
+async function staleReason(
+  subscriber: StreamSubscriber,
+  session: SessionState | undefined,
+  held: OrganizationGrants[],
+): Promise<EndingReason | null> {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revoked_reason_check`); an expired one carries none.
   const rejection = sessionRejection(session);
@@ -37,7 +36,9 @@ async function staleReason(subscriber: StreamSubscriber, session: SessionState |
   // A membership event changes no topic: only a reconnect registers the stream on the organizations it acts in now.
   const organizationIds = new Set(admitted.map(({ organizationId }) => organizationId));
   const registered = organizationIds.size === subscriber.organizationIds.size && subscriber.organizationIds.isSubsetOf(organizationIds);
-  return registered && grantsOf(admitted) === grantsOf(subscriber.memberships) ? null : 'admission_changed';
+  const admittedGrants = admitted.flatMap(({ grants }) => grants.split(','));
+  const streamGrants = subscriber.memberships.map(({ id, role }) => `${id}:${role}`);
+  return registered && sorted(admittedGrants) === sorted(streamGrants) ? null : 'admission_changed';
 }
 
 /**
@@ -45,12 +46,12 @@ async function staleReason(subscriber: StreamSubscriber, session: SessionState |
  * A revoke or membership event reaches only registered streams: call it for a stream that just registered.
  */
 export async function closeStaleStreams(subscribers: StreamSubscriber[]): Promise<void> {
-  const [sessions, memberships] = await Promise.all([
+  const [sessions, held] = await Promise.all([
     findSessionStates(dbCtx, { ids: [...new Set(subscribers.map(({ sessionId }) => sessionId))] }),
-    findMembershipsByUserIds(dbCtx, { userIds: [...new Set(subscribers.map(({ userId }) => userId))] }),
+    findGrantsByUserIds(dbCtx, { userIds: [...new Set(subscribers.map(({ userId }) => userId))] }),
   ]);
   const sessionsById = new Map(sessions.map((session) => [session.id, session]));
-  const heldByUser = Map.groupBy(memberships, ({ userId }) => userId);
+  const heldByUser = Map.groupBy(held, ({ userId }) => userId);
 
   const checked = await Promise.all(
     subscribers.map(async (subscriber) => ({

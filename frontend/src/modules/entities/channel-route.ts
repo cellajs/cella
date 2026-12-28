@@ -2,8 +2,8 @@
 
 import type { LinkComponentProps } from '@tanstack/react-router';
 import { type ChannelEntityType, hierarchy } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
-import { type ChannelRoute, getChannelModule, getProductDeepLink, getProductModule, type ProductLocation } from '~/lib/entity-modules';
+import type { ProductLocation } from 'shared/notification-link';
+import { type ChannelRoute, getChannelModule, getProductDeepLink, getProductModule } from '~/lib/entity-modules';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { getRouter } from '~/routes/-router-instance';
@@ -72,7 +72,7 @@ function resolveChannelRoute({ entityType, slug, organizationId, organizationSlu
 /** @public */
 export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizationId: string }): EntityRoute => {
   const { entityType, organizationId } = channel;
-  const [nearest] = hierarchy.resolveNonNullAncestors(entityType, asRecord(channel));
+  const [nearest] = hierarchy.resolveNonNullAncestors(entityType, channel);
   return getChannelPageRoute({ organizationId, channelType: nearest.type, channelId: nearest.id });
 };
 

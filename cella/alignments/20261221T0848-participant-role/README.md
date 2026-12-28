@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: validateLeastRoleOpensNothing, getLeastPrivilegedRole, lti-least-role
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The organization's last role is participant
 

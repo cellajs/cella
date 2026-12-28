@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getColumns, getTableName } from 'drizzle-orm';
-import { isChannel, isProduct } from 'shared';
+import { hierarchy } from 'shared';
 import { objectEntries } from 'shared/utils/object-keys';
 import { channelRecordedColumns, recordedColumnsByTable } from '#/db/recorded-columns';
 import { secretColumnsOf } from '#/db/secret-columns';
@@ -19,9 +19,9 @@ const stripColumnLength = 10_000;
 function recordedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
   const columnsByAnyTable: Partial<Record<string, readonly string[]>> = recordedColumnsByTable;
   const declared = columnsByAnyTable[tableName] ?? [];
-  if (declared.length > 0 && isProduct(type))
+  if (declared.length > 0 && hierarchy.isProduct(type))
     throw new Error(`recordedColumnsByTable: ${tableName} is a product table, whose content no activity copies`);
-  const columns = isChannel(type) ? [...channelRecordedColumns, ...declared] : declared;
+  const columns = hierarchy.isChannel(type) ? [...channelRecordedColumns, ...declared] : declared;
   const secret = new Set(secretColumnsOf(tableName));
   for (const column of columns) {
     if (!columnKeys.includes(column)) throw new Error(`recordedColumnsByTable: ${tableName} has no column ${column}`);

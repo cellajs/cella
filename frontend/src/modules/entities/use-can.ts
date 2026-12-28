@@ -4,13 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import type { ActorRef, MembershipBase } from 'sdk';
 import {
   type Access,
-  archiveCloses,
   type ChannelEntityType,
   checkAccess,
   checkRoleAssignment,
   type EntityActionType,
   type EntityType,
   hierarchy,
+  isBlockedByArchive,
   type ProductEntityType,
   peopleToCheck,
   type RowToCheck,
@@ -48,15 +48,16 @@ export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | nu
     return rowToCheck(entityType, { ...columns, ...publishedFallback, id: row.id, createdBy: row.createdBy?.id ?? null });
   }
 
-  const ancestorIds = hierarchy.ancestorIdsHomedAt(entityType, row.entityType, columns);
-  return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId });
+  const ancestorIds = hierarchy.resolveAncestorIdsAt(entityType, row.entityType, columns);
+  // A new row counts as published: a draft hides from all but its author, and this row has none yet.
+  return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId, fields: { publishedAt: true } });
 };
 
 /** Archived channels a write on `row` acts in or below, per the cache; a channel the cache lacks counts as unarchived. */
 export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
   const own = hierarchy.isChannel(row.entityType) && row.archived ? [row.id] : [];
   const above = hierarchy
-    .resolveNonNullAncestors(row.entityType, asRecord(row))
+    .resolveNonNullAncestors(row.entityType, row)
     .filter(({ type, id }) => type !== 'organization' && findInCache<CanRow>(type, id)?.archived)
     .map(({ id }) => id);
   return new Set([...own, ...above]);
@@ -84,7 +85,7 @@ export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}): Can
     if (!access || !canAccess(access, action, entityType, row)) return false;
     if (ignoreArchive) return true;
     const toCheck = toCheckFor(entityType, row);
-    return !!toCheck && !archiveCloses(action, toCheck, archivedChannelIds(row));
+    return !!toCheck && !isBlockedByArchive(action, toCheck, archivedChannelIds(row));
   };
 }
 

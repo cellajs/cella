@@ -376,11 +376,7 @@ export interface MatrixConfig {
 
 /** The config an app must satisfy; its `satisfies` keeps the literal types the config declares. */
 export interface RequiredConfig {
-  entityTypes: readonly string[];
-  channelEntityTypes: readonly string[];
-  productEntityTypes: readonly string[];
   seenTrackedProductTypes: readonly string[];
-  entityIdColumnKeys: { readonly [entityType: string]: `${string}Id` };
   entityActions: readonly string[];
   resourceTypes: readonly string[];
   productEmbeddings: readonly ProductEmbedding[];
@@ -450,6 +446,7 @@ export interface RequiredConfig {
   maxSessionsPerUser: number;
   maxEmbeddedSessionsPerUser: number;
   maxDevicesPerUser: number;
+  maxStreamsPerProcess: number;
 
   apiVersion: string;
   cookieVersion: string;

@@ -9,7 +9,7 @@ export type UploadStatus = 'pending' | 'uploading' | 'uploaded' | 'failed' | 'lo
 export type DownloadStatus = 'pending' | 'downloading' | 'downloaded' | 'failed';
 
 /** Transloadit blob stages: raw upload, processed original, conversion, mid-size preview, tiny grid-cell thumbnail. */
-export type BlobVariant = 'raw' | 'original' | 'converted' | 'preview' | 'thumbnail';
+export type BlobVariant = 'raw' | Exclude<keyof Attachment['keys'], 'waveform'>;
 
 export const makeBlobKey = (attachmentId: string, variant: BlobVariant): string => `${attachmentId}:${variant}`;
 
@@ -42,6 +42,9 @@ export interface AttachmentBlob {
 
   /** `uploaded` means the file is in the cloud, downloads included; `local-only` means no cloud is configured. */
   uploadStatus: UploadStatus;
+
+  /** Set once the upload service took the blob, whose row exists: cut off by a close, it is sent again. A dialog's own upload has no row yet. */
+  claimed?: boolean;
 
   /** Only when `source` is `upload`. */
   uploadAttempts?: number;

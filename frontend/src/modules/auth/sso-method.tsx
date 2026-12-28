@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { GetSignInOfferResponse } from 'sdk';
+import type { GetSignInOfferResponse, StartSsoData } from 'sdk';
 import { appConfig, type FederationKey, isAuthMethodEnabled } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
 import type { AuthAlternative } from '~/modules/auth/auth-alternatives';
@@ -14,7 +14,7 @@ import type { IconComponent } from '~/modules/common/icons/types';
 
 export const ssoStartUrl = (
   target: { connectionId: string } | { federation: string },
-  { kind = 'auth', redirectPath }: { kind?: 'auth' | 'add-identity'; redirectPath?: string | null } = {},
+  { kind = 'auth', redirectPath }: StartSsoData['query'] = {},
 ) => {
   const base =
     'connectionId' in target

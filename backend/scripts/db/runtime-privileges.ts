@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getTableName, sql } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import type { DbOrTx } from '#/db/db';
 import { productTables } from '#/db/product-tables.gen';
 import { ident, inPublic } from '#/db/sql-objects';
@@ -35,7 +35,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   tablesWithoutTenant: string[];
 }> {
   // Channel entity and membership tables use application-layer guards for access control.
-  const channelTableNames = appConfig.channelEntityTypes.map((entityType) => getTableName(entityTables[entityType]));
+  const channelTableNames = hierarchy.channelTypes.map((entityType) => getTableName(entityTables[entityType]));
   const membershipTableNames = [getTableName(membershipsTable), getTableName(invitationsTable)];
   const productTableNames = Object.values(productTables).map((table) => getTableName(table()));
 

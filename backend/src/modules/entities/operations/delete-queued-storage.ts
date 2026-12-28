@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { asc, gt, inArray } from 'drizzle-orm';
-import { appConfig, isProduct, type ProductEntityType } from 'shared';
+import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import { isOrganizationKey } from 'shared/documents/media-ref';
 import { isLocalStorageKey, isSignableKey } from 'shared/storage-key';
 import { baseDb } from '#/db/db';
@@ -49,7 +49,7 @@ async function deleteOrganizationFiles(organizationId: string | null, rows: Dele
   let released = objects;
   const documents = new Map<ProductEntityType, string[]>();
   for (const row of rows) {
-    if (!row.replaced && isProduct(row.entityType) && getYjsMaterializer(row.entityType))
+    if (!row.replaced && hierarchy.isProduct(row.entityType) && getYjsMaterializer(row.entityType))
       documents.set(row.entityType, [...(documents.get(row.entityType) ?? []), row.entityId]);
   }
 

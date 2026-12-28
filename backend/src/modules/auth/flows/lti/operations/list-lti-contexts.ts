@@ -14,25 +14,11 @@ export async function listLtiContextsOp(
   page: PageSlice,
 ) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  const { items, total } = await findOrganizationLtiContexts(ctx, {
+  return findOrganizationLtiContexts(ctx, {
     organizationId: ctx.var.organizationId,
     connectionId,
     channelId,
     direction: orderBy.direction,
     ...page,
   });
-  const contexts = items.map(({ context, channel }) => ({
-    id: context.id,
-    connectionId: context.connectionId,
-    contextId: context.contextId,
-    label: context.label,
-    title: context.title,
-    channel,
-    membershipsUrl: context.membershipsUrl,
-    importRanAt: context.importRanAt,
-    importFoundCount: context.importFoundCount,
-    importIssue: context.importIssue,
-    createdAt: context.createdAt,
-  }));
-  return { items: contexts, total };
 }

@@ -1,18 +1,14 @@
 // review:unreviewed
 
-import type { OrganizationFlags, OrganizationSetupConfig } from 'shared';
+import type { z } from '@hono/zod-openapi';
 import type { ActorBinding, ActorContext } from '#/core/context';
-import type { WithActorRefs } from '#/modules/actors/actor-refs';
-import { type ResponseIncluded, toChannelResponse } from '#/modules/entities/operations/to-channel-response';
+import { toChannelResponse } from '#/modules/entities/operations/to-channel-response';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
+import type { organizationSchema } from '#/modules/organization/organization-schema';
 
 /** What {@link toOrganizationResponse} returns. */
-export type OrganizationResponse = WithActorRefs<
-  OrganizationModel & { organizationFlags: OrganizationFlags; setupConfig: OrganizationSetupConfig }
-> & {
-  included: ResponseIncluded;
-};
+export type OrganizationResponse = z.infer<typeof organizationSchema>;
 
 /** An organization as one response returns it (`toChannelResponse`), config defaults merged under its sparse flags and setup config. */
 export const toOrganizationResponse = (

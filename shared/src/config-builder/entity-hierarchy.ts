@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { entityIdColumnKey, entityIdColumnName } from './entity-id-column.ts';
+import { entityIdColumnKey } from './entity-id-column.ts';
 
 type RoleRegistry<T extends readonly string[]> = { readonly all: T } & { readonly [K in T[number]]: K };
 
@@ -9,38 +9,58 @@ export function createRoleRegistry<const T extends readonly string[]>(roleNames:
   return Object.freeze({ all: roleNames, ...Object.fromEntries(roleNames.map((role) => [role, role])) }) as RoleRegistry<T>;
 }
 
-export type RoleFromRegistry<R extends { all: readonly string[] }> = R['all'][number];
-
 /** The organization's last role in a hierarchy with a channel below it; the template sets its cells. */
 export const participantRole = 'participant';
 
-/** Roles declared by a channel, or all registry roles when omitted from the map. */
-export type DeclaredChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
-  ? TRoleMap[T]
-  : RoleFromRegistry<TRoles>;
+/** A declared channel as a type; a hierarchy's type holds the union of them. */
+interface DeclaredChannel {
+  name: string;
+  /** `null` for the organization. */
+  parent: string | null;
+  /** The union of its roles. */
+  role: string;
+}
 
-export type EntityKind = 'user' | 'channel' | 'product';
+/** A declared product as a type; a hierarchy's type holds the union of them. */
+interface DeclaredProduct {
+  name: string;
+  parent: string;
+  /** The union of ancestors its rows may omit, `never` for none. */
+  nullable: string;
+}
+
+/**
+ * The roles of the channels whose name overlaps `T`: one channel's own for a literal, every channel's for a plain `string`.
+ * `Extract` finds none in an injected hierarchy, whose channel names are plain `string`.
+ */
+type RoleOf<TChannel extends DeclaredChannel, T extends string> = TChannel extends DeclaredChannel
+  ? T & TChannel['name'] extends never
+    ? never
+    : TChannel['role']
+  : never;
 
 /** A row's non-null ancestor. */
-export interface ResolvedAncestor<C extends string = string> {
+export interface ResolvedAncestor<TChannelName extends string = string> {
   /** Ancestor channel type. */
-  type: C;
-  idColumn: `${C}Id`;
+  type: TChannelName;
   id: string;
 }
+
+/** A row as the `resolve` members read it: its own id and its ancestor id columns, loosely typed. */
+type AncestorIds<TChannelName extends string> = { readonly [K in `${TChannelName}Id` | 'id']?: unknown };
 
 interface UserEntry {
   kind: 'user';
 }
-interface ChannelEntry<R extends string = string> {
+/** NoInfer: `roles` alone decides `TRole`, and `elevated` and `prepareRoles` accept only declared roles. */
+interface ChannelEntry<TRole extends string = string> {
   kind: 'channel';
   parent: string | null;
-  roles: readonly R[];
-  elevated?: readonly string[];
-  drafts?: ChannelDrafts;
-}
-interface ChannelDrafts<R extends string = string> {
-  prepareRoles: readonly R[];
+  roles: readonly TRole[];
+  /** Roles whose product grants cover the channel's subtree; other roles grant only rows homed at this channel. */
+  elevated?: readonly NoInfer<TRole>[];
+  /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
+  drafts?: { prepareRoles: readonly NoInfer<TRole>[] };
 }
 interface ProductEntry {
   kind: 'product';
@@ -49,575 +69,363 @@ interface ProductEntry {
   drafts?: true;
 }
 type EntityEntry = UserEntry | ChannelEntry | ProductEntry;
+type Entities = ReadonlyMap<string, EntityEntry>;
+
+type ChannelOptions<TRole extends string> = Omit<ChannelEntry<TRole>, 'kind' | 'parent'>;
 
 /**
- * Chain calls to declare entities, then call build(). @see README.md
- * @typeParam TRoles - The role registry `createRoleRegistry` builds.
- * @typeParam TChannels - The channel types declared so far.
- * @typeParam TProducts - The product types declared so far.
- * @typeParam TParentMap - Each type declared so far to its parent channel type, `null` for the organization.
- * @typeParam TNullableMap - Each product type declared so far to the union of its nullable ancestors.
- * @typeParam TRoleMap - Each channel type declared so far to the union of its roles.
+ * Chain calls to declare the entities below the organization, then call build(). @see cella/docs/PERMISSIONS.md
+ * @typeParam TRegistryRole - The roles in the registry.
+ * @typeParam TChannel - The channels declared so far.
+ * @typeParam TProduct - The products declared so far.
  */
-class EntityHierarchyBuilder<
-  TRoles extends { all: readonly string[] },
-  TChannels extends string = never,
-  TProducts extends string = never,
-  TParentMap extends Record<string, string | null> = Record<never, never>,
-  TNullableMap extends Record<string, string> = Record<never, never>,
-  TRoleMap extends Record<string, string> = Record<never, never>,
-> {
-  private readonly entities: Map<string, EntityEntry>;
-  private readonly roles: TRoles;
-
-  constructor(roles: TRoles, entities?: ReadonlyMap<string, EntityEntry>) {
-    this.roles = roles;
-    this.entities = new Map(entities);
-  }
-
-  /** Copies the map for immutable, cast-free chaining. */
-  private withEntity(name: string, entry: EntityEntry): Map<string, EntityEntry> {
-    const entities = new Map(this.entities);
-    entities.set(name, entry);
-    return entities;
-  }
-
-  /** Required exactly once before build(). */
-  user(): EntityHierarchyBuilder<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap> {
-    if (this.entities.has('user')) throw new Error('EntityHierarchy: user() can only be called once');
-    return new EntityHierarchyBuilder<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap>(
-      this.roles,
-      this.withEntity('user', { kind: 'user' }),
-    );
-  }
-
-  /** The tenant spine: required exactly once, before any other channel. */
-  organization<const TChannelRoles extends readonly RoleFromRegistry<TRoles>[]>(options: {
-    roles: TChannelRoles;
-    /** Roles whose product grants cover the whole organization. */
-    elevated?: readonly TChannelRoles[number][];
-    /** Lets an organization start as a draft; see {@link channel}. */
-    drafts?: ChannelDrafts<TChannelRoles[number]>;
-  }): EntityHierarchyBuilder<
-    TRoles,
-    TChannels | 'organization',
-    TProducts,
-    TParentMap & { organization: null },
-    TNullableMap,
-    TRoleMap & { organization: TChannelRoles[number] }
-  > {
-    this.validateName('organization');
-    this.validateRoles('organization', options.roles);
-    this.validateElevated('organization', options.roles, options.elevated);
-    this.validateDrafts('organization', options.roles, options.drafts);
-    return new EntityHierarchyBuilder<
-      TRoles,
-      TChannels | 'organization',
-      TProducts,
-      TParentMap & { organization: null },
-      TNullableMap,
-      TRoleMap & { organization: TChannelRoles[number] }
-    >(
-      this.roles,
-      this.withEntity('organization', {
-        kind: 'channel',
-        parent: null,
-        roles: options.roles,
-        elevated: options.elevated,
-        drafts: options.drafts,
-      }),
-    );
-  }
-
+interface HierarchyBuilder<TRegistryRole extends string, TChannel extends DeclaredChannel, TProduct extends DeclaredProduct> {
   /** A channel below the organization. */
-  channel<TName extends string, TParent extends TChannels, const TChannelRoles extends readonly RoleFromRegistry<TRoles>[]>(
+  channel: <TName extends string, TParent extends TChannel['name'], TRole extends TRegistryRole>(
     name: TName,
-    options: {
-      parent: TParent;
-      roles: TChannelRoles;
-      /** Roles whose product grants cover the channel's subtree; other roles grant only rows homed at this channel. */
-      elevated?: readonly TChannelRoles[number][];
-      /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
-      drafts?: ChannelDrafts<TChannelRoles[number]>;
-    },
-  ): EntityHierarchyBuilder<
-    TRoles,
-    TChannels | TName,
-    TProducts,
-    TParentMap & { [K in TName]: TParent },
-    TNullableMap,
-    TRoleMap & { [K in TName]: TChannelRoles[number] }
-  > {
-    if (name === 'organization') {
-      throw new Error('EntityHierarchy: "organization" is the spine, declare it with organization()');
-    }
-    this.validateName(name);
-    this.validateParent(name, options.parent, 'channel');
-    this.validateRoles(name, options.roles);
-    this.validateElevated(name, options.roles, options.elevated);
-    this.validateDrafts(name, options.roles, options.drafts);
-    return new EntityHierarchyBuilder<
-      TRoles,
-      TChannels | TName,
-      TProducts,
-      TParentMap & { [K in TName]: TParent },
-      TNullableMap,
-      TRoleMap & { [K in TName]: TChannelRoles[number] }
-    >(
-      this.roles,
-      this.withEntity(name, {
-        kind: 'channel',
-        parent: options.parent,
-        roles: options.roles,
-        elevated: options.elevated,
-        drafts: options.drafts,
-      }),
-    );
-  }
-
-  /** At least one prepare role, each one of the channel's own: a draft nobody can be invited to prepare stays empty. */
-  private validateDrafts(name: string, roles: readonly string[], drafts?: ChannelDrafts): void {
-    if (!drafts) return;
-    if (drafts.prepareRoles.length === 0) throw new Error(`EntityHierarchy: channel "${name}" declares drafts without prepareRoles`);
-    for (const role of drafts.prepareRoles) {
-      if (!roles.includes(role)) {
-        throw new Error(`EntityHierarchy: channel "${name}" lists unknown prepare role "${role}". Own roles: ${roles.join(', ')}`);
-      }
-    }
-  }
-
-  private validateElevated(name: string, roles: readonly string[], elevated?: readonly string[]): void {
-    if (!elevated) return;
-    for (const role of elevated) {
-      if (!roles.includes(role)) {
-        throw new Error(`EntityHierarchy: channel "${name}" elevates unknown role "${role}". Own roles: ${roles.join(', ')}`);
-      }
-    }
-  }
+    options: ChannelOptions<TRole> & { parent: TParent },
+  ) => HierarchyBuilder<TRegistryRole, TChannel | { name: TName; parent: TParent; role: TRole }, TProduct>;
 
   /**
    * `parent` is the home channel, with a non-null id column; `nullableAncestors` lets a row attach above `parent`.
    * With `drafts`, a row is its author's alone until published, and its table must carry `publishedAt`.
-   * @see README.md
    */
-  product<TName extends string, TParent extends TChannels, const TNullableAncestors extends readonly TChannels[] = []>(
+  product: <TName extends string, TParent extends TChannel['name'], TNullable extends TChannel['name'] = never>(
     name: TName,
-    options: { parent: TParent; nullableAncestors?: TNullableAncestors; drafts?: true },
-  ): EntityHierarchyBuilder<
-    TRoles,
-    TChannels,
-    TProducts | TName,
-    TParentMap & { [K in TName]: TParent },
-    TNullableMap & { [K in TName]: TNullableAncestors[number] },
-    TRoleMap
-  > {
-    this.validateName(name);
-    this.validateParent(name, options.parent, 'product');
-    this.validateNullableAncestors(name, options.parent, options.nullableAncestors);
-    return new EntityHierarchyBuilder<
-      TRoles,
-      TChannels,
-      TProducts | TName,
-      TParentMap & { [K in TName]: TParent },
-      TNullableMap & { [K in TName]: TNullableAncestors[number] },
-      TRoleMap
-    >(
-      this.roles,
-      this.withEntity(name, {
-        kind: 'product',
-        parent: options.parent,
-        nullableAncestors: options.nullableAncestors,
-        drafts: options.drafts,
-      }),
-    );
-  }
+    options: { parent: TParent; nullableAncestors?: readonly TNullable[]; drafts?: true },
+  ) => HierarchyBuilder<TRegistryRole, TChannel, TProduct | { name: TName; parent: TParent; nullable: TNullable }>;
 
-  build(): EntityHierarchy<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap> {
-    if (!this.entities.has('user')) throw new Error('EntityHierarchy: user() must be called before build()');
-    if (!this.entities.has('organization')) throw new Error('EntityHierarchy: organization channel is required');
-    this.validateParticipant();
-    return new EntityHierarchy(this.roles, this.entities);
-  }
+  build: () => EntityHierarchy<TChannel, TProduct>;
+}
 
-  /** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
-  private validateParticipant(): void {
-    const channels = [...this.entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
-    const channelBelow = channels.some(({ parent }) => parent !== null);
-    for (const { name, parent, roles, elevated, drafts } of channels) {
-      const position = roles.indexOf(participantRole);
-      if (parent !== null) {
-        if (position < 0) continue;
-        throw new Error(
-          `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
-        );
-      }
-      if (!channelBelow && position >= 0) {
-        throw new Error(
-          `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
-            'Remove the role, or declare a channel below the organization.',
-        );
-      }
-      if (channelBelow && position !== roles.length - 1) {
-        throw new Error(
-          `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
-            `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
-        );
-      }
-      if (channelBelow && roles.length < 2) {
-        throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
-      }
-      if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
-        throw new Error(
-          `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
-        );
-      }
-    }
-  }
+/** The start of a declaration: the organization comes first, and once. */
+interface HierarchyStart<TRegistryRole extends string> {
+  /** One per tenant; every other channel and product sits below it. */
+  organization: <TRole extends TRegistryRole>(
+    options: ChannelOptions<TRole>,
+  ) => HierarchyBuilder<TRegistryRole, { name: 'organization'; parent: null; role: TRole }, never>;
+}
 
-  private validateName(name: string): void {
-    if (this.entities.has(name)) throw new Error(`EntityHierarchy: entity "${name}" already defined`);
-    if (name === 'user') throw new Error('EntityHierarchy: "user" is reserved, use user() method');
-  }
+/** A builder over the entities declared so far; each declaration returns a new builder. */
+function hierarchyBuilder<TRegistryRole extends string, TChannel extends DeclaredChannel, TProduct extends DeclaredProduct>(
+  registryRoles: readonly TRegistryRole[],
+  entities: Entities,
+): HierarchyBuilder<TRegistryRole, TChannel, TProduct> {
+  const withEntity = (name: string, entry: ChannelEntry | ProductEntry): Entities => {
+    validateEntity(name, entry, entities, registryRoles);
+    return new Map(entities).set(name, entry);
+  };
+  return {
+    channel: (name, options) => hierarchyBuilder(registryRoles, withEntity(name, { kind: 'channel', ...options })),
+    product: (name, options) => hierarchyBuilder(registryRoles, withEntity(name, { kind: 'product', ...options })),
+    build: () => {
+      validateParticipant(entities);
+      return new EntityHierarchy(entities);
+    },
+  };
+}
 
-  private validateParent(name: string, parent: string, kind: 'channel' | 'product'): void {
-    const parentEntry = this.entities.get(parent);
-    if (!parentEntry) {
-      throw new Error(`EntityHierarchy: ${kind} "${name}" references unknown parent "${parent}". Parents must be defined before children.`);
-    }
-    if (parentEntry.kind !== 'channel') {
-      throw new Error(`EntityHierarchy: ${kind} "${name}" parent "${parent}" must be a channel entity, but it is a ${parentEntry.kind} entity.`);
-    }
-  }
-
-  private validateRoles(name: string, roles: readonly string[]): void {
-    if (roles.length === 0) throw new Error(`EntityHierarchy: channel "${name}" must have at least one role`);
-
-    const validRoles = new Set(this.roles.all);
-    for (const role of roles) {
-      if (!validRoles.has(role)) {
-        throw new Error(`EntityHierarchy: channel "${name}" has invalid role "${role}". Valid roles: ${[...validRoles].join(', ')}`);
-      }
-    }
-  }
-
-  /** The strict chain from `parent` up to the organization, as declared so far. */
-  private ancestorChain(parent: string): string[] {
-    const chain: string[] = [];
-    for (let current: string | null = parent; current !== null; ) {
-      chain.push(current);
-      const entry = this.entities.get(current);
-      current = entry && entry.kind !== 'user' ? entry.parent : null;
-    }
-    return chain;
-  }
-
-  /** The organization id stays non-null: counters, seq scoping and permissions need it. */
-  private validateNullableAncestors(name: string, parent: string, nullableAncestors?: readonly string[]): void {
-    if (!nullableAncestors?.length) return;
-
-    const chain = this.ancestorChain(parent);
-    const seen = new Set<string>();
-    for (const ancestor of nullableAncestors) {
-      if (seen.has(ancestor)) {
-        throw new Error(`EntityHierarchy: product "${name}" has duplicate nullableAncestor "${ancestor}"`);
-      }
-      seen.add(ancestor);
-
-      if (!chain.includes(ancestor)) {
-        throw new Error(
-          `EntityHierarchy: product "${name}" nullableAncestor "${ancestor}" is not an ancestor. Ancestor chain: ${chain.join(' > ')}.`,
-        );
-      }
-      if (ancestor === 'organization') {
-        throw new Error(`EntityHierarchy: product "${name}" nullableAncestor "${ancestor}" is the organization and must stay non-null.`);
-      }
-    }
-  }
+/** Starts an app's hierarchy declaration over its role registry. `user` takes no declaration: every hierarchy holds it. */
+export function createEntityHierarchy<TRegistryRole extends string>(roles: { all: readonly TRegistryRole[] }): HierarchyStart<TRegistryRole> {
+  return {
+    organization: (options) => {
+      const organization: ChannelEntry = { kind: 'channel', parent: null, ...options };
+      validateChannelRoles('organization', organization, roles.all);
+      const entities: [string, EntityEntry][] = [
+        ['user', { kind: 'user' }],
+        ['organization', organization],
+      ];
+      return hierarchyBuilder(roles.all, new Map(entities));
+    },
+  };
 }
 
 /**
  * A built entity hierarchy: its methods are arrow fields to keep `this` when destructured.
+ * A `get` member reads the declaration and a `resolve` member reads a row.
  * The defaults are an injected hierarchy's, which `resolveHierarchy` narrows.
- * @typeParam TRoles - The role registry `createRoleRegistry` builds.
- * @typeParam TChannels - The channel types, the organization included.
- * @typeParam TProducts - The product types.
- * @typeParam TParentMap - Each channel and product type to its parent channel type, `null` for the organization.
- * @typeParam TNullableMap - Each product type to the union of ancestors its rows may omit, `never` for none.
- * @typeParam TRoleMap - Each channel type to the union of its roles.
  */
-export class EntityHierarchy<
-  TRoles extends { all: readonly string[] } = { all: readonly string[] },
-  TChannels extends string = string,
-  TProducts extends string = string,
-  TParentMap extends Record<string, string | null> = Record<string, string | null>,
-  TNullableMap extends Record<string, string> = Record<string, string>,
-  TRoleMap extends Record<string, string> = Record<string, string>,
-> {
-  /** Phantom carriers of the generics: type-only, with no runtime value. */
-  declare readonly _parentMap: TParentMap;
-  declare readonly _nullableMap: TNullableMap;
-  declare readonly _roleMap: TRoleMap;
+export class EntityHierarchy<TChannel extends DeclaredChannel = DeclaredChannel, TProduct extends DeclaredProduct = DeclaredProduct> {
+  /** The declaration as types, with no runtime value. */
+  declare readonly _channel: TChannel;
+  declare readonly _product: TProduct;
 
-  private readonly entities: ReadonlyMap<string, EntityEntry>;
-  private readonly ancestorCache = new Map<string, readonly string[]>();
-  private readonly descendantsCache = new Map<string, readonly (TChannels | TProducts)[]>();
+  private readonly factsByType: ReadonlyMap<string, EntityFacts>;
 
-  readonly roles: TRoles;
-  readonly channelTypes: readonly TChannels[];
-  readonly productTypes: readonly TProducts[];
-  readonly allTypes: readonly ('user' | TChannels | TProducts)[];
-  readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
-  /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
-  readonly elevatedRoles: ReadonlySet<string>;
+  /** Every list is in declaration order: a parent comes before its children. */
+  readonly allTypes: readonly ('user' | TChannel['name'] | TProduct['name'])[];
+  readonly channelTypes: readonly TChannel['name'][];
+  readonly channelTypesBelowOrganization: readonly Exclude<TChannel['name'], 'organization'>[];
+  readonly productTypes: readonly TProduct['name'][];
 
-  constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
-    this.roles = roles;
-    this.entities = new Map(entities);
-
-    const channels: TChannels[] = [];
-    const products: TProducts[] = [];
-    const all: ('user' | TChannels | TProducts)[] = [];
-    const elevatedRoles = new Set<string>();
-
-    for (const [name, entry] of entities) {
-      all.push(name as 'user' | TChannels | TProducts);
-
-      if (entry.kind === 'channel') {
-        channels.push(name as TChannels);
-        for (const role of entry.elevated ?? []) elevatedRoles.add(`${name}:${role}`);
-      } else if (entry.kind === 'product') {
-        products.push(name as TProducts);
-      }
-    }
-    this.elevatedRoles = Object.freeze(elevatedRoles);
-
-    this.channelTypes = Object.freeze(channels);
-    this.productTypes = Object.freeze(products);
-    this.allTypes = Object.freeze(all);
-    // Mapped literal type from a runtime loop; a single assertion bridges the two.
-    this.idColumnKeys = Object.freeze(Object.fromEntries(all.map((type) => [type, entityIdColumnKey(type)]))) as {
-      readonly [K in 'user' | TChannels | TProducts]: `${K}Id`;
-    };
+  constructor(entities: Entities) {
+    this.factsByType = new Map([...entities.keys()].map((type) => [type, resolveFacts(type, entities)]));
+    // Casts: the map's keys are `string`, and the type parameters list the names it was declared with.
+    this.allTypes = Object.freeze([...entities.keys()] as ('user' | TChannel['name'] | TProduct['name'])[]);
+    this.channelTypes = Object.freeze(this.allTypes.filter(this.isChannel));
+    this.channelTypesBelowOrganization = Object.freeze(
+      this.channelTypes.filter((type): type is Exclude<TChannel['name'], 'organization'> => type !== 'organization'),
+    );
+    this.productTypes = Object.freeze(this.allTypes.filter(this.isProduct));
     Object.freeze(this);
   }
 
-  /** Undefined for a type the hierarchy does not declare. */
-  readonly getKind = (entityType: string): EntityKind | undefined => this.entities.get(entityType)?.kind;
+  // Cast: the one place a type name brings the declared channel, product and role names to its facts.
+  private readonly facts = <T extends string>(entityType: T) =>
+    (this.factsByType.get(entityType) ?? undeclared) as EntityFacts<TChannel['name'], TProduct['name'], RoleOf<TChannel, T>>;
 
-  readonly isChannel = (entityType: string | null | undefined): entityType is TChannels => {
-    return !!entityType && this.getKind(entityType) === 'channel';
-  };
+  readonly isChannel = (entityType: string | null | undefined): entityType is TChannel['name'] =>
+    !!entityType && this.facts(entityType).kind === 'channel';
 
-  readonly isProduct = (entityType: string | null | undefined): entityType is TProducts => {
-    return !!entityType && this.getKind(entityType) === 'product';
-  };
+  readonly isProduct = (entityType: string | null | undefined): entityType is TProduct['name'] =>
+    !!entityType && this.facts(entityType).kind === 'product';
+
+  readonly canDraft = (entityType: string) => this.facts(entityType).canDraft;
 
   /** Empty for non-channel types. */
-  readonly getRoles = <T extends string>(channelType: T): readonly DeclaredChannelRole<TRoleMap, TRoles, T>[] => {
-    const entry = this.entities.get(channelType);
-    return entry?.kind === 'channel' ? (entry.roles as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
-  };
+  readonly getRoles = <T extends string>(channelType: T) => this.facts(channelType).roles;
 
   /** {@link getRoles} without `participant`: the roles an invitation, service account or API key form offers. */
-  readonly getInviteRoles = <T extends string>(
-    channelType: T,
-  ): readonly Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole>[] =>
-    this.getRoles(channelType).filter(
-      (role): role is Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => role !== participantRole,
-    );
+  readonly getInviteRoles = <T extends string>(channelType: T) => this.facts(channelType).inviteRoles;
+
+  /** Roles invited at once while the channel is a draft; empty when it declares no `drafts`. */
+  readonly getPrepareRoles = <T extends string>(channelType: T) => this.facts(channelType).prepareRoles;
+
+  /**
+   * The first declared role: a channel declares its roles most to least privileged.
+   * @throws Error for a type that is not a channel.
+   */
+  readonly getMostPrivilegedRole = <T extends string>(channelType: T) => requireRole(this.getRoles(channelType).at(0), channelType);
+
+  /**
+   * The last declared role: the one every inviter may assign.
+   * @throws Error for a type that is not a channel.
+   */
+  readonly getLeastPrivilegedRole = <T extends string>(channelType: T) => requireRole(this.getRoles(channelType).at(-1), channelType);
 
   /**
    * The last of {@link getInviteRoles}: the role a form preselects.
    * @throws Error for a type that is not a channel.
    */
-  readonly getLeastInviteRole = <T extends string>(channelType: T): Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => {
-    const role = this.getInviteRoles(channelType).at(-1);
-    if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
-    return role;
-  };
-
-  /**
-   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
-   * @throws Error for a type that is not a channel.
-   */
-  readonly getLeastPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
-    const roles = this.getRoles(channelType);
-    const role = roles[roles.length - 1];
-    if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
-    return role;
-  };
-
-  /** The first declared role of a channel; see {@link getLeastPrivilegedRole} for the ordering rule. */
-  readonly getMostPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
-    const role = this.getRoles(channelType)[0];
-    if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
-    return role;
-  };
+  readonly getLeastInviteRole = <T extends string>(channelType: T) => requireRole(this.getInviteRoles(channelType).at(-1), channelType);
 
   /** Whether `role` ranks above `other` in declaration order; an undeclared role or null ranks last. */
   readonly outranks = (channelType: string, role: string, other: string | null): boolean => {
-    const roles: readonly string[] = this.getRoles(channelType);
-    const rank = (value: string | null) => (value !== null && roles.includes(value) ? roles.indexOf(value) : roles.length);
+    const roles: readonly (string | null)[] = this.getRoles(channelType);
+    const rank = (value: string | null) => (roles.includes(value) ? roles.indexOf(value) : roles.length);
     return rank(role) < rank(other);
   };
 
-  readonly canDraft = (entityType: string): boolean => {
-    const entry = this.entities.get(entityType);
-    return (entry?.kind === 'channel' || entry?.kind === 'product') && !!entry.drafts;
-  };
+  /** Whether the role's product grants cover the channel's subtree; any other role grants only rows homed at the channel. */
+  readonly isElevated = (channelType: string, role: string) => this.facts(channelType).elevatedRoles.includes(role);
 
-  /** Roles invited at once while the channel is a draft; empty when it declares no `drafts`. */
-  readonly getPrepareRoles = <T extends string>(channelType: T): readonly DeclaredChannelRole<TRoleMap, TRoles, T>[] => {
-    const entry = this.entities.get(channelType);
-    return entry?.kind === 'channel' ? ((entry.drafts?.prepareRoles ?? []) as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
-  };
-
-  /** Always a channel; null for the organization and for user. */
-  readonly getParent = (entityType: string): TChannels | null => {
-    const entry = this.entities.get(entityType);
-    return entry && entry.kind !== 'user' ? (entry.parent as TChannels | null) : null;
-  };
+  /** Null for the organization and for user. */
+  readonly getParent = (entityType: string) => this.facts(entityType).ancestors.at(0) ?? null;
 
   /** Most-specific first, the organization last. */
-  readonly getOrderedAncestors = (entityType: string): readonly TChannels[] => {
-    const cached = this.ancestorCache.get(entityType);
-    if (cached) return cached as readonly TChannels[];
+  readonly getOrderedAncestors = (entityType: string) => this.facts(entityType).ancestors;
 
-    const ancestors: TChannels[] = [];
-    for (let current = this.getParent(entityType); current !== null; current = this.getParent(current)) ancestors.push(current);
+  /** The ancestors a product row may attach above: their id columns are nullable. Empty for a channel. */
+  readonly getNullableAncestors = (productType: string) => this.facts(productType).nullableAncestors;
 
-    const frozen = Object.freeze(ancestors);
-    this.ancestorCache.set(entityType, frozen);
-    return frozen;
-  };
-
-  /** Ancestors a product may attach above, mapping to nullable id columns. */
-  readonly getNullableAncestors = (entityType: string): readonly TChannels[] => {
-    const entry = this.entities.get(entityType);
-    if (entry?.kind !== 'product') return [];
-    return (entry.nullableAncestors ?? []) as readonly TChannels[];
-  };
-
-  readonly hasAncestor = (entityType: string, ancestor: string): boolean => {
-    return this.getOrderedAncestors(entityType).includes(ancestor as TChannels);
-  };
-
-  /** Direct children, in declaration order. */
-  readonly getChildren = (channelType: string): readonly (TChannels | TProducts)[] => {
-    const children: (TChannels | TProducts)[] = [];
-    for (const [name, entry] of this.entities) {
-      if (entry.kind !== 'user' && entry.parent === channelType) {
-        children.push(name as TChannels | TProducts);
-      }
-    }
-    return Object.freeze(children);
-  };
+  /** The channels a product row can be homed at: its ancestors from the parent up to the first non-nullable one, inclusive. */
+  readonly getPossibleHomeChannels = (productType: string) => this.facts(productType).possibleHomes;
 
   /** Breadth-first. */
-  readonly getOrderedDescendants = (channelType: string): readonly (TChannels | TProducts)[] => {
-    const cached = this.descendantsCache.get(channelType);
-    if (cached) return cached;
+  readonly getOrderedDescendants = (channelType: string) => this.facts(channelType).descendants;
 
-    // The array iterator also visits the children pushed while it runs.
-    const descendants = [...this.getChildren(channelType)];
-    for (const current of descendants) {
-      if (this.isChannel(current)) descendants.push(...this.getChildren(current));
-    }
-
-    const frozen = Object.freeze(descendants);
-    this.descendantsCache.set(channelType, frozen);
-    return frozen;
-  };
-
-  // The home and the path both read ancestor ids through `resolveNonNullAncestors`, which makes them agree.
-
-  /** All non-null ancestors of a row, most-specific → root. */
-  readonly resolveNonNullAncestors = (entityType: string, row: Record<string, unknown>): ResolvedAncestor<TChannels>[] => {
-    const ancestors: ResolvedAncestor<TChannels>[] = [];
-    for (const type of this.getOrderedAncestors(entityType)) {
-      const idColumn = entityIdColumnKey(type);
-      const id = row[idColumn];
-      if (typeof id === 'string' && id) ancestors.push({ type, idColumn, id });
-    }
-    return ancestors;
-  };
-
-  readonly isAtOrInside = (entityType: string, row: Record<string, unknown>, channelId: string): boolean =>
-    row.id === channelId || this.getOrderedAncestors(entityType).some((type) => row[entityIdColumnKey(type)] === channelId);
+  /**
+   * The row's non-null ancestors, most-specific first, the organization last. An optimistic row holds `''` for an id it does not know yet.
+   * @throws Error when the row lacks an ancestor id column: a narrowed select must not read as a row homed higher up.
+   */
+  readonly resolveNonNullAncestors = (entityType: string, row: AncestorIds<TChannel['name']>): ResolvedAncestor<TChannel['name']>[] =>
+    this.getOrderedAncestors(entityType).flatMap((type) => {
+      const key = entityIdColumnKey(type);
+      const id = row[key];
+      if (id === null || id === '') return [];
+      if (typeof id !== 'string')
+        throw new Error(`[Hierarchy] A ${entityType} row without ${key}: null means no such ancestor, so every row carries it.`);
+      return [{ type, id }];
+    });
 
   /** The row's home channel id: its deepest non-null ancestor id, or null when every ancestor id is null. */
-  readonly resolveHomeId = (entityType: string, row: Record<string, unknown>): string | null =>
-    this.resolveNonNullAncestors(entityType, row)[0]?.id ?? null;
+  readonly resolveHomeId = (entityType: string, row: AncestorIds<TChannel['name']>): string | null =>
+    this.resolveNonNullAncestors(entityType, row).at(0)?.id ?? null;
 
-  /** Channels a row can be homed at: its ancestors from the parent up to the first non-nullable ancestor, inclusive. */
-  readonly possibleHomeChannels = (entityType: string): TChannels[] => {
-    const nullable = new Set(this.getNullableAncestors(entityType));
-    const homes: TChannels[] = [];
-    for (const ancestor of this.getOrderedAncestors(entityType)) {
-      homes.push(ancestor);
-      if (!nullable.has(ancestor)) break;
-    }
-    return homes;
-  };
+  readonly isAtOrInside = (entityType: string, row: AncestorIds<TChannel['name']>, channelId: string): boolean =>
+    row.id === channelId || this.getOrderedAncestors(entityType).some((type) => row[entityIdColumnKey(type)] === channelId);
 
   /** Ancestor id columns for a new `entityType` row homed at `channel`; null when `channelType` is not its ancestor. */
-  readonly ancestorIdsHomedAt = (entityType: string, channelType: string, channel: Record<string, unknown>): Record<string, string | null> | null => {
-    const ancestors: readonly string[] = this.getOrderedAncestors(entityType);
-    const depth = ancestors.indexOf(channelType);
+  readonly resolveAncestorIdsAt = (
+    entityType: string,
+    channelType: string,
+    channel: AncestorIds<TChannel['name']>,
+  ): Record<string, string | null> | null => {
+    const ancestors = this.getOrderedAncestors(entityType);
+    const depth = this.isChannel(channelType) ? ancestors.indexOf(channelType) : -1;
     if (depth === -1) return null;
 
     const ids: Record<string, string | null> = {};
     for (const [i, type] of ancestors.entries()) {
       const key = entityIdColumnKey(type);
-      const id = i === depth ? channel.id : channel[key];
-      if (i < depth) ids[key] = null;
-      else if (id === null || typeof id === 'string') ids[key] = id;
+      // The levels between the row and its home stay empty; the channel holds its own id in `id`.
+      const id = i < depth ? null : type === channelType ? channel.id : channel[key];
+      if (id === null || typeof id === 'string') ids[key] = id;
     }
     return ids;
   };
 
-  /** A product row's path: its non-null ancestor ids, organization first; null without an organization id. */
-  readonly computeProductPath = (entityType: string, row: Record<string, unknown>): string | null => {
+  /**
+   * The row's path, organization first: its non-null ancestor ids, and for a channel its own id last.
+   * Null without an organization id, and for a channel row without its own id.
+   */
+  readonly resolvePath = (entityType: string, row: AncestorIds<TChannel['name']>): string | null => {
     const ancestors = this.resolveNonNullAncestors(entityType, row);
-    // A row without the organization id has no addressable subtree.
-    if (ancestors.at(-1)?.type !== 'organization') return null;
-    return ancestors
-      .map(({ id }) => id)
-      .reverse()
-      .join('/');
-  };
-
-  /** A channel row's path: its non-null ancestor ids, organization first, then its own id. */
-  readonly computeChannelPath = (entityType: string, row: Record<string, unknown>): string | null => {
-    const id = row.id;
-    if (typeof id !== 'string' || !id) return null;
-    if (this.getOrderedAncestors(entityType).length === 0) return id;
-    const ancestors = this.computeProductPath(entityType, row);
-    return ancestors === null ? null : `${ancestors}/${id}`;
-  };
-
-  /** SQL twin of `computeChannelPath` for the generated path column; the path parity tests keep both identical. */
-  readonly pathColumnSql = (entityType: string): string => {
-    const [root, ...deeper] = [...this.getOrderedAncestors(entityType)].reverse();
-    if (root === undefined) return `"id"::text`;
-
-    const parts = [`"${entityIdColumnName(root)}"::text`];
-    for (const ancestor of deeper) parts.push(`COALESCE('/' || "${entityIdColumnName(ancestor)}"::text, '')`);
-    parts.push(`'/' || "id"::text`);
-    return parts.join(' || ');
-  };
-
-  /** SQL twin of {@link resolveHomeId}: a product's `possibleHomeChannels`, a channel's every ancestor. Null without ancestors. */
-  readonly homeIdSql = (entityType: string, alias: string): string | null => {
-    // The hierarchy declares which ancestor columns may be null for a product alone.
-    const ancestors = this.isProduct(entityType) ? this.possibleHomeChannels(entityType) : this.getOrderedAncestors(entityType);
-    const columns = ancestors.map((ancestor) => `${alias}.${entityIdColumnName(ancestor)}`);
-    if (!columns.length) return null;
-    return columns.length === 1 ? columns[0] : `COALESCE(${columns.join(', ')})`;
+    if (entityType !== 'organization' && ancestors.at(-1)?.type !== 'organization') return null;
+    const ids = ancestors.map(({ id }) => id).toReversed();
+    if (!this.isChannel(entityType)) return ids.join('/');
+    return typeof row.id === 'string' && row.id ? [...ids, row.id].join('/') : null;
   };
 }
 
-/** Starts an app's hierarchy declaration over its role registry. */
-export function createEntityHierarchy<R extends { all: readonly string[] }>(roles: R): EntityHierarchyBuilder<R, never, never> {
-  return new EntityHierarchyBuilder(roles);
+/** The strict ancestor chain of `entityType`, most-specific first, the organization last. */
+function ancestorsOf(entityType: string, entities: Entities): string[] {
+  const entry = entities.get(entityType);
+  if (!entry || entry.kind === 'user' || entry.parent === null) return [];
+  return [entry.parent, ...ancestorsOf(entry.parent, entities)];
+}
+
+function childrenOf(entityType: string, entities: Entities): string[] {
+  return [...entities].flatMap(([name, entry]) => (entry.kind !== 'user' && entry.parent === entityType ? [name] : []));
+}
+
+/** Every type below `entityType`, breadth-first. */
+function descendantsOf(entityType: string, entities: Entities): string[] {
+  const descendants = childrenOf(entityType, entities);
+  // The array iterator also visits the children pushed while it runs.
+  for (const descendant of descendants) descendants.push(...childrenOf(descendant, entities));
+  return descendants;
+}
+
+/** Everything the hierarchy knows about one entity type; a list that does not apply to its kind is empty. */
+interface EntityFacts<TChannelName extends string = string, TProductName extends string = string, TRole extends string = string> {
+  kind: EntityEntry['kind'] | undefined;
+  canDraft: boolean;
+  roles: readonly TRole[];
+  inviteRoles: readonly Exclude<TRole, typeof participantRole>[];
+  prepareRoles: readonly TRole[];
+  elevatedRoles: readonly string[];
+  ancestors: readonly TChannelName[];
+  nullableAncestors: readonly TChannelName[];
+  possibleHomes: readonly TChannelName[];
+  descendants: readonly (TChannelName | TProductName)[];
+}
+
+/** Resolves one type once every entity is declared: its children come after it. */
+function resolveFacts(entityType: string, entities: Entities): EntityFacts {
+  const entry = entities.get(entityType);
+  const channel = entry?.kind === 'channel' ? entry : undefined;
+  const product = entry?.kind === 'product' ? entry : undefined;
+  const roles = channel?.roles ?? [];
+  const ancestors = ancestorsOf(entityType, entities);
+  const nullableAncestors = product?.nullableAncestors ?? [];
+  const nearestRequired = ancestors.findIndex((ancestor) => !nullableAncestors.includes(ancestor));
+  return {
+    kind: entry?.kind,
+    canDraft: !!(channel ?? product)?.drafts,
+    roles,
+    inviteRoles: Object.freeze(roles.filter((role) => role !== participantRole)),
+    prepareRoles: channel?.drafts?.prepareRoles ?? [],
+    elevatedRoles: channel?.elevated ?? [],
+    ancestors: Object.freeze(ancestors),
+    nullableAncestors,
+    possibleHomes: Object.freeze(ancestors.slice(0, nearestRequired + 1)),
+    descendants: Object.freeze(descendantsOf(entityType, entities)),
+  };
+}
+
+/** The facts of a type the hierarchy does not declare. */
+const undeclared = resolveFacts('', new Map());
+
+function requireRole<TRole extends string>(role: TRole | undefined, channelType: string): TRole {
+  if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
+  return role;
+}
+
+/** Checks one declaration against the entities declared before it. */
+function validateEntity(name: string, entry: ChannelEntry | ProductEntry, entities: Entities, registryRoles: readonly string[]): void {
+  if (entities.has(name)) throw new Error(`EntityHierarchy: entity "${name}" already defined`);
+  validateParent(name, entry, entities);
+  if (entry.kind === 'channel') validateChannelRoles(name, entry, registryRoles);
+  else validateNullableAncestors(name, entry, entities);
+}
+
+function validateParent(name: string, { kind, parent }: ChannelEntry | ProductEntry, entities: Entities): void {
+  const parentKind = parent === null ? undefined : entities.get(parent)?.kind;
+  if (!parentKind) {
+    throw new Error(`EntityHierarchy: ${kind} "${name}" references unknown parent "${parent}". Parents must be defined before children.`);
+  }
+  if (parentKind !== 'channel') {
+    throw new Error(`EntityHierarchy: ${kind} "${name}" parent "${parent}" must be a channel entity, but it is a ${parentKind} entity.`);
+  }
+}
+
+function validateChannelRoles(name: string, { roles, elevated = [], drafts }: ChannelEntry, registryRoles: readonly string[]): void {
+  const requireKnown = (used: readonly string[], known: readonly string[], problem: string, knownLabel: string) => {
+    const unknown = used.find((role) => !known.includes(role));
+    if (unknown !== undefined) throw new Error(`EntityHierarchy: channel "${name}" ${problem} "${unknown}". ${knownLabel}: ${known.join(', ')}`);
+  };
+  if (roles.length === 0) throw new Error(`EntityHierarchy: channel "${name}" must have at least one role`);
+  requireKnown(roles, registryRoles, 'has invalid role', 'Valid roles');
+  requireKnown(elevated, roles, 'elevates unknown role', 'Own roles');
+  if (!drafts) return;
+  // A draft nobody can be invited to prepare stays empty.
+  if (drafts.prepareRoles.length === 0) throw new Error(`EntityHierarchy: channel "${name}" declares drafts without prepareRoles`);
+  requireKnown(drafts.prepareRoles, roles, 'lists unknown prepare role', 'Own roles');
+}
+
+/** The organization id stays non-null: counters, seq scoping and permissions need it. */
+function validateNullableAncestors(name: string, { parent, nullableAncestors = [] }: ProductEntry, entities: Entities): void {
+  const chain = [parent, ...ancestorsOf(parent, entities)];
+  for (const [i, ancestor] of nullableAncestors.entries()) {
+    const invalid = (problem: string) => new Error(`EntityHierarchy: product "${name}" ${problem}`);
+    if (nullableAncestors.indexOf(ancestor) !== i) throw invalid(`has duplicate nullableAncestor "${ancestor}"`);
+    if (!chain.includes(ancestor)) throw invalid(`nullableAncestor "${ancestor}" is not an ancestor. Ancestor chain: ${chain.join(' > ')}.`);
+    if (ancestor === 'organization') throw invalid(`nullableAncestor "${ancestor}" is the organization and must stay non-null.`);
+  }
+}
+
+/** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
+function validateParticipant(entities: Entities): void {
+  const channels = [...entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
+  const channelBelow = channels.some(({ parent }) => parent !== null);
+  for (const { name, parent, roles, elevated, drafts } of channels) {
+    const position = roles.indexOf(participantRole);
+    if (parent !== null) {
+      if (position < 0) continue;
+      throw new Error(
+        `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
+      );
+    }
+    if (!channelBelow && position >= 0) {
+      throw new Error(
+        `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
+          'Remove the role, or declare a channel below the organization.',
+      );
+    }
+    if (channelBelow && position !== roles.length - 1) {
+      throw new Error(
+        `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
+          `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
+      );
+    }
+    if (channelBelow && roles.length < 2) {
+      throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
+    }
+    if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
+      throw new Error(
+        `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
+      );
+    }
+  }
 }

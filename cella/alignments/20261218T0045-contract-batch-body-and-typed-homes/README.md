@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: updateItemSchema, batchUpdateBodySchema, homeFieldsSchema, HomeChannel
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The product contract gives the batch update body, and home fields carry their keys
 

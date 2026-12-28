@@ -28,7 +28,7 @@ export function filterOperations(operations: GenOperationSummary[], { q, filter 
     if (colonIndex > 0) {
       const kind = filter.slice(0, colonIndex);
       const value = filter.slice(colonIndex + 1);
-      matches = matches.filter((op) => op.tagsByKind[kind]?.includes(value));
+      matches = matches.filter((op) => Object.entries(op.tagsByKind).some(([tagKind, values]) => tagKind === kind && values.includes(value)));
     }
   }
 

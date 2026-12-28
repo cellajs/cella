@@ -57,7 +57,7 @@ describe('member counts (include=counts)', async () => {
   it('counts the rows a member authored in the channel', async () => {
     const listed = await call(listMembers, {
       path: { organizationId: tenant.organization.id },
-      query: { channelId: tenant.organization.id, channelType: 'organization', include: 'counts' },
+      query: { channelId: tenant.organization.id, channelType: 'organization', include: ['counts'] },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
 

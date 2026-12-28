@@ -12,11 +12,10 @@ import {
   sessionAccess,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
-import type { ActivityRow } from '#/lib/activity-bus';
+import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { buildMoveOut, buildStreamChange } from '#/modules/entities/stream/build-change';
 import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { log } from '#/utils/logger';
 
@@ -65,7 +64,7 @@ function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row
 }
 
 /** Returns true if a single subscriber can read `row` from `event`. */
-export function canReceiveProductEvent(subscriber: SubscriberAccess, event: StreamProductEvent, row: PermissionRowData): boolean {
+export function canReceiveProductEvent(subscriber: SubscriberAccess, event: ProductActivityEvent, row: PermissionRowData): boolean {
   return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
 }
 
@@ -75,7 +74,7 @@ export function canReceiveProductEvent(subscriber: SubscriberAccess, event: Stre
  */
 export function readerFrames<S extends SubscriberAccess>(
   subscribers: readonly S[],
-  event: StreamProductEvent,
+  event: ProductActivityEvent,
 ): { rows: ActivityRow[]; readers: S[] }[] {
   const rows = event.rows.filter(({ rowData }) => !isUnpublishedDraft(rowData));
   if (rows.length === 0) return [];
@@ -94,14 +93,14 @@ export function readerFrames<S extends SubscriberAccess>(
 }
 
 /** Broadcasts readable rows from a product event to subscribers in its organization. */
-export async function sendChange(event: StreamProductEvent): Promise<void> {
+export async function sendChange(event: ProductActivityEvent): Promise<void> {
   const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
   if (subscribers.length === 0) return;
 
   await Promise.all(
     readerFrames(subscribers, event).map(({ rows, readers }) => {
       log.trace('Sending stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
-      return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows) });
+      return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows, readers.length) });
     }),
   );
 }
@@ -110,7 +109,7 @@ export async function sendChange(event: StreamProductEvent): Promise<void> {
  * Sends a `moveOut` frame to subscribers who lost read access to moved rows.
  * @param event - Product update event where moved rows include `movedFrom`.
  */
-export async function sendMoveOuts(event: StreamProductEvent): Promise<void> {
+export async function sendMoveOuts(event: ProductActivityEvent): Promise<void> {
   const moved = event.rows.filter((row): row is ActivityRow & { movedFrom: PermissionRowData } => !!row.movedFrom);
   if (moved.length === 0) return;
 
@@ -131,7 +130,7 @@ export async function sendMoveOuts(event: StreamProductEvent): Promise<void> {
     [...Map.groupBy(losers, ({ rows }) => rows.join()).values()].map((readers) => {
       const rows = readers[0].rows.map((at) => moved[at]);
       const recipients = readers.map(({ subscriber }) => subscriber);
-      return sendToSubscribers(recipients, { event: 'change', data: buildMoveOut(event, rows) });
+      return sendToSubscribers(recipients, { event: 'change', data: buildMoveOut(event, rows, recipients.length) });
     }),
   );
 }

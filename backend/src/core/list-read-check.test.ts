@@ -20,7 +20,7 @@ const listApp = async () => {
   app.get('/rows/:type', async (ctx) => {
     const { filtered, afterSeq, untilSeq } = ctx.req.query();
     const range = afterSeq && untilSeq ? { afterSeq: Number(afterSeq), untilSeq: Number(untilSeq) } : {};
-    if (filtered && hierarchy.isProduct(filtered)) listedProductsWhere({ var: { organizationId: 'org-1' } }, getEntityTable(filtered));
+    if (hierarchy.isProduct(filtered)) listedProductsWhere({ var: { organizationId: 'org-1' } }, getEntityTable(filtered));
     const read = async () => ({ items: [{ id: 'row-1', entityType: ctx.req.param('type'), seq: 5 }], total: 1 });
     return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0, ...range }, read));
   });

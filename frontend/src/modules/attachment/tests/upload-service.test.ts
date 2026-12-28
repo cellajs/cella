@@ -22,6 +22,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: toastErro
 
 /** Results of the fake Transloadit assembly; the stored keys come from them. */
 let assemblyResults: Record<string, unknown[]> = {};
+let assemblyOk = 'ASSEMBLY_COMPLETED';
 const addedFiles: { meta: Record<string, unknown> }[] = [];
 /** What happens on the device while a file is on its way to storage. */
 let duringUpload: () => Promise<unknown> = async () => {};
@@ -41,7 +42,7 @@ vi.mock('@uppy/core', () => ({
     }
     async upload() {
       await duringUpload();
-      this.handlers.get('transloadit:complete')?.({ results: assemblyResults });
+      this.handlers.get('transloadit:complete')?.({ ok: assemblyOk, results: assemblyResults });
       return { successful: addedFiles.slice(-1) };
     }
     destroy() {}
@@ -55,6 +56,7 @@ vi.mock('~/query/query-client', () => ({ queryClient: {} }));
 vi.mock('~/lib/monitoring', () => ({ captureHandledError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';
+import { sharedNamePrefix } from '~/lib/embedded-context';
 import { uploadService } from '~/modules/attachment/offline/upload-service';
 import { bindLocalUserDb } from '~/query/local-user-db';
 
@@ -65,7 +67,10 @@ const blobId = makeBlobKey(attachmentId, 'raw');
 const cloudToken = { params: 'params', signature: 'signature' };
 const storedKey = `/org-1/user-1/${attachmentId}.png`;
 
-const storeBlob = (uploadStatus: AttachmentBlob['uploadStatus'], replacement: Pick<AttachmentBlob, 'replacesKey' | 'storedAt'> | null = null) =>
+const storeBlob = (
+  uploadStatus: AttachmentBlob['uploadStatus'],
+  fields: Partial<Pick<AttachmentBlob, 'replacesKey' | 'storedAt' | 'claimed'>> | null = null,
+) =>
   attachmentsDb.blobs.put({
     id: blobId,
     attachmentId,
@@ -82,7 +87,7 @@ const storeBlob = (uploadStatus: AttachmentBlob['uploadStatus'], replacement: Pi
     nextRetryAt: null,
     lastError: null,
     storedAt: new Date(),
-    ...replacement,
+    ...fields,
   });
 
 const blob = () => attachmentsDb.blobs.get(blobId);
@@ -92,6 +97,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   addedFiles.length = 0;
   duringUpload = async () => {};
+  assemblyOk = 'ASSEMBLY_COMPLETED';
   assemblyResults = { ':original': [{ url: storedKey, original_id: 'upload-1', mime: 'image/png' }] };
 });
 
@@ -133,6 +139,47 @@ describe('uploadService: files uploaded after their row was created', () => {
     expect(addedFiles).toHaveLength(1);
     expect(linkAttachmentKeys).toHaveBeenCalledTimes(2);
     expect((await blob())?.keysLinkedAt).toEqual(expect.any(Date));
+  });
+});
+
+describe('uploadService: an upload that ends without a stored file', () => {
+  beforeEach(() => {
+    getUploadToken.mockResolvedValue(cloudToken);
+    linkAttachmentKeys.mockResolvedValue({ id: attachmentId });
+  });
+
+  // Transloadit reports a canceled assembly as complete: recorded as uploaded, the only copy could be deleted.
+  it.each([
+    ['a canceled assembly', 'ASSEMBLY_CANCELED', {}],
+    ['an assembly without the original', 'ASSEMBLY_COMPLETED', { ':original': [] }],
+  ])('keeps the file for a retry after %s', async (_, ok, results) => {
+    await storeBlob('pending');
+    assemblyOk = ok;
+    assemblyResults = results;
+
+    await uploadService.processPendingUploads();
+
+    expect(await blob()).toMatchObject({ uploadStatus: 'failed', uploadAttempts: 1, nextRetryAt: expect.any(Date) });
+    expect(linkAttachmentKeys).not.toHaveBeenCalled();
+  });
+
+  it('sends a file again whose upload was cut off by a closed page', async () => {
+    await storeBlob('uploading', { claimed: true });
+
+    await uploadService.processPendingUploads();
+
+    expect(await blob()).toMatchObject({ uploadStatus: 'uploaded', keysLinkedAt: expect.any(Date) });
+  });
+
+  it('leaves a file alone that another page or a dialog is uploading', async () => {
+    await storeBlob('uploading', { claimed: true });
+    await navigator.locks.request(`${sharedNamePrefix}-upload:${blobId}`, () => uploadService.processPendingUploads());
+    expect((await blob())?.uploadStatus).toBe('uploading');
+
+    await storeBlob('uploading');
+    await uploadService.processPendingUploads();
+    expect((await blob())?.uploadStatus).toBe('uploading');
+    expect(addedFiles).toHaveLength(0);
   });
 });
 

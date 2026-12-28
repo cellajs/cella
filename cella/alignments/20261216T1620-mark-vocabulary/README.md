@@ -6,7 +6,7 @@ grep: markChannelDetailsStale, markView, rowMark, markFailed, markUploaded, mark
 generate: true
 roots: frontend/src, backend, cdc
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # `mark` means seen, read or the logo, `marker` a comment the CLI reads, and the table is `sync_bulk_writes`
 

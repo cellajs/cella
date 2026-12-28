@@ -1,19 +1,21 @@
 // review:unreviewed
 
 import { type ParsedLocation, redirect } from '@tanstack/react-router';
-import { redeemLtiHandoff } from 'sdk';
+import { redeemLtiHandoff, type SignOutData } from 'sdk';
 import { appConfig } from 'shared';
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import { ApiError, isNetworkError } from '~/lib/api';
 import { apiFetch } from '~/lib/api-client';
-import { keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
+import { isEmbedded, keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
 import { memoryBoot } from '~/lib/memory-boot';
+import { isPageVisible, pageVisibilityKnown, whenPageOpened } from '~/lib/page-visibility';
 import { requireSession } from '~/modules/auth/route-logic';
 import { getEmbeddedChannelRoute } from '~/modules/entities/channel-route';
 import { loadMe } from '~/modules/me/query';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { userStore } from '~/modules/user/user-store';
+import { productTypeOf } from '~/query/lists/create-query-keys';
 import { localUserStorageReady } from '~/query/local-user-storage';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
@@ -34,16 +36,29 @@ export async function appLayoutBeforeLoad({ location, cause }: { location: Parse
   if (cause === 'enter') await startSignedInApp();
 }
 
+/** Set once: the redirect from `/embed/n` enters the layout again. */
+let waitsForOpening = false;
+
 async function startSignedInApp(): Promise<void> {
   // Catchup needs the restored cache: it treats a list not restored yet as uncached and skips its gap for good.
   await localUserStorageReady();
   if (memoryBoot) return;
   // Start stream early so catchup runs in parallel with route loaders
-  void streamManager.connect();
+  if (isPageVisible() || !isEmbedded) void streamManager.connect();
+  else if (!waitsForOpening) {
+    waitsForOpening = true;
+    void whenPageOpened().then(goLive);
+  }
   // Only a 401 disconnects: a disconnected stream does not reconnect by itself.
   loadMe().catch((error) => {
     if (error instanceof ApiError && error.status === 401) streamManager.disconnect();
   });
+}
+
+/** Connects a page that loaded ahead: catchup covers its synced lists, and what else it holds may be minutes old. */
+function goLive(): void {
+  void streamManager.connect();
+  void queryClient.invalidateQueries({ predicate: ({ queryKey }) => !productTypeOf(queryKey) });
 }
 
 export async function appLayoutLoader(cause: RouteCause): Promise<void> {
@@ -59,6 +74,8 @@ export function publicLayoutBeforeLoad({ location, cause }: { location: ParsedLo
   loadMe().catch(() => {});
 }
 
+const signOutPath: SignOutData['url'] = '/auth/sign-out';
+
 /**
  * A frame cannot sign anyone in: a visit without a session ends in the error notice for `embedded_session_missing`.
  * @throws `embedded_handoff_failed` on a network failure after taking the code: only a new launch brings a new code.
@@ -68,11 +85,13 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
     const code = takeEmbeddedHandoffCode();
     try {
       if (code) {
+        // A page out of view says so on its requests, from this one on
+        await pageVisibilityKnown();
         keepEmbeddedSessionSecret((await redeemLtiHandoff({ body: { code } })).token);
         // The session serves this iframe alone: it ends when the iframe goes, unless the back-forward cache keeps the page.
         // Sent inside the event, without the SDK's awaits: an iframe the platform removes runs nothing after it.
         window.addEventListener('pagehide', (event) => {
-          if (!event.persisted) void apiFetch(`${appConfig.apiUrl}/auth/sign-out`, { method: 'POST', keepalive: true }).catch(() => {});
+          if (!event.persisted) void apiFetch(`${appConfig.apiUrl}${signOutPath}`, { method: 'POST', keepalive: true }).catch(() => {});
         });
       }
       await loadMe();

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { deletePasskey, generatePasskeyChallenge } from 'sdk';
+import { createPasskey, deletePasskey, generatePasskeyChallenge, getMyAuth } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -9,10 +9,10 @@ import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders, signUpUser } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRejection, insertPasskey, rawJsonRequest } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRejection, insertPasskey } from '../helpers';
 import { passkeyChallenge, passkeySignIn } from '../security/helpers';
 import { softwarePasskey } from '../software-passkey';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -96,16 +96,16 @@ describe('Passkey Authentication', async () => {
       const sessionCookie = await createTestSession(user);
       const { challenge: value, cookie: challengeCookie } = await passkeyChallenge('registration', sessionCookie);
 
-      const created = await rawJsonRequest('/auth/passkeys', `${sessionCookie}; ${challengeCookie}`, {
-        method: 'POST',
+      const created = await call(createPasskey, {
         body: { attestation: softwarePasskey().attest(value), nameOnDevice: 'Test device' },
+        headers: { ...defaultHeaders, Cookie: `${sessionCookie}; ${challengeCookie}` },
       });
-      expect(created.status).toBe(201);
-      const listed = await rawJsonRequest('/auth/me', sessionCookie);
+      expect(created.response.status).toBe(201);
+      const listed = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
 
       const fields = Object.keys(passkeySchema.shape).sort();
-      expect(Object.keys(created.body as object).sort()).toEqual(fields);
-      expect((listed.body as { passkeys: object[] }).passkeys.map((passkey) => Object.keys(passkey).sort())).toEqual([fields]);
+      expect(Object.keys(dataOf(created)).sort()).toEqual(fields);
+      expect(dataOf(listed).passkeys.map((passkey) => Object.keys(passkey).sort())).toEqual([fields]);
     });
   });
 

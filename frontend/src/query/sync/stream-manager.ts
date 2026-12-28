@@ -1,11 +1,10 @@
 // review:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
-import { catchUpMyStream } from 'sdk';
-import { zCatchUpMyStreamResponse, zStreamChange, zStreamSignal } from 'sdk/zod.gen';
+import { catchUpMyStream, type GetMyStreamData } from 'sdk';
+import { zStreamChange, zStreamPing, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
-import { cdcAwayPing } from 'shared/sync/cdc-away-ping';
 import { streamPingMs } from 'shared/sync/sync-pace';
 import { parseJson } from 'shared/utils/parse-json';
 import type { z } from 'zod';
@@ -15,8 +14,9 @@ import { isDebugMode } from '~/env';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { captureHandledError } from '~/lib/monitoring';
+import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 import { getRegisteredProductEntityTypes } from '~/query/lists/entity-query-registry';
-import { setSyncHealth, syncHealthSchema } from '~/query/lists/sync-stale-state';
+import { setSyncHealth } from '~/query/lists/sync-stale-state';
 import { declareLanesFromMemberships, handleStreamCatchup } from '~/query/sync/catchup';
 import { handleStreamChange } from '~/query/sync/stream-changes';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
@@ -26,9 +26,10 @@ import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator-stor
 import { settleWithin } from '~/utils/waits';
 
 const streamName = 'Stream';
+const streamPath: GetMyStreamData['url'] = '/me/stream';
 // EventSource cannot set custom headers; embedded frames pass the session token in query params alongside the browser key cookie.
 const streamUrl = () =>
-  `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionSecret() })}` : ''}`;
+  `${appConfig.apiUrl}${streamPath}${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionSecret() })}` : ''}`;
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;
@@ -55,8 +56,8 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   await handleStreamCatchup(response, signal);
 }
 
-// Drops frames this release cannot parse (e.g., unknown product types from a newer server or leader tab).
-function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'catchup' | 'sync-health'): T | null {
+// Drops frames this release cannot parse (e.g., unknown product types from a newer server).
+function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'ping'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   console.debug(`[${streamName}] Failed to parse ${kind}:`, result.error);
@@ -73,6 +74,8 @@ class StreamManager {
   private silenceTimeout: ReturnType<typeof setTimeout> | undefined;
   // Latest CDC reachability flag from stream pings, preserved across reconnects until the next ping.
   private cdcAway = false;
+  // How wide the last ping told this client to spread a reconnect: every stream of a restarted API ends at once.
+  private reconnectSpreadMs = 0;
 
   readonly store = createStore<StreamStoreState>()(
     devtools((set) => ({ status: 'disconnected', setStatus: (status) => set({ status }) }), { name: streamName, enabled: isDebugMode }),
@@ -81,9 +84,10 @@ class StreamManager {
   constructor() {
     this.store.subscribe(() => this.publishSyncHealth());
     onLeaderMessage((message) => this.followLeader(message));
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.wake());
+    onPageVisibilityChange(() => isPageVisible() && this.wake());
     tabCoordinatorStore.subscribe(() => this.wake());
-    onlineManager.subscribe(() => this.wake());
+    // An outage of the API ends for every client at once: each wakes at its own moment of the spread.
+    onlineManager.subscribe((online) => online && setTimeout(() => this.wake(), Math.random() * this.reconnectSpreadMs));
   }
 
   /** Subscribes before catchup: a change in the registration window reaches the snapshot or the stream. */
@@ -119,22 +123,17 @@ class StreamManager {
   private followLeader(message: LeaderMessage): void {
     // Followers adopt leader sync health even before connecting.
     if (message.type === 'sync-health') {
-      const health = readFrame(syncHealthSchema, message.health, 'sync-health');
-      if (health) setSyncHealth(health);
+      setSyncHealth(message.health);
       return;
     }
     if (this.store.getState().status === 'disconnected') return;
     if (message.type === 'catchup') {
-      const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
-      if (!response) return;
       const signal = this.abortController?.signal;
-      this.settleFollowerCatchup(declareLanesFromMemberships().then(() => handleStreamCatchup(response, signal)));
+      this.settleFollowerCatchup(declareLanesFromMemberships().then(() => handleStreamCatchup(message.response, signal)));
     } else if (message.type === 'stream-change') {
-      const change = readFrame(zStreamChange, message.change, 'change');
-      if (change) handleStreamChange(change);
+      handleStreamChange(message.change);
     } else {
-      const frame = readFrame(zStreamSignal, message.signal, 'signal');
-      if (frame) handleStreamSignal(frame);
+      handleStreamSignal(message.signal);
     }
   }
 
@@ -228,10 +227,14 @@ class StreamManager {
       void this.runCatchupCycle(signal, eventSource);
     });
 
-    // Keepalive ping also reports whether CDC is unreachable.
+    // Keepalive ping also reports whether CDC is unreachable, and the spread for the next reconnect.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
-      this.cdcAway = event.data === cdcAwayPing;
+      const ping = readFrame(zStreamPing, parseJson(event.data), 'ping');
+      if (ping) {
+        this.cdcAway = ping.cdcAway;
+        this.reconnectSpreadMs = ping.reconnectSpreadMs;
+      }
       this.publishSyncHealth();
     });
 
@@ -273,7 +276,7 @@ class StreamManager {
   private scheduleReconnect() {
     if (this.reconnectTimeout) return;
 
-    const jitter = Math.random() * Math.max(reconnectJitterMs, this.backoffMs / 5);
+    const jitter = Math.random() * Math.max(reconnectJitterMs, this.reconnectSpreadMs, this.backoffMs / 5);
     const delay = this.backoffMs + jitter;
     this.backoffMs = Math.min(maxBackoffMs, this.backoffMs * backoffFactor);
 

@@ -2,6 +2,8 @@
 
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
+import type { GenTagsByKind } from 'sdk/docs-types';
+import { objectKeys } from 'shared/utils/object-keys';
 import { scrollToSectionById } from '~/hooks/scroll-spy';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import type { TableColumn } from '~/modules/common/data-table/types';
@@ -68,7 +70,7 @@ export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader }: TagTabl
   );
 }
 
-export function TagBadges({ kind, values }: { kind: string; values: string[] }) {
+export function TagBadges({ kind, values }: { kind: keyof GenTagsByKind; values: string[] }) {
   return (
     <div className="flex flex-wrap gap-1">
       {values.map((tag) => (
@@ -84,10 +86,10 @@ export function TagBadges({ kind, values }: { kind: string; values: string[] }) 
 }
 
 /** Distinct tag kinds in first-seen order. */
-export function collectTagKinds(items: { tagsByKind: Record<string, string[]> }[], exclude: string[] = []) {
-  const kinds = new Set<string>();
+export function collectTagKinds(items: { tagsByKind: GenTagsByKind }[], exclude: (keyof GenTagsByKind)[] = []) {
+  const kinds = new Set<keyof GenTagsByKind>();
   for (const item of items) {
-    for (const kind of Object.keys(item.tagsByKind)) if (!exclude.includes(kind)) kinds.add(kind);
+    for (const kind of objectKeys(item.tagsByKind)) if (!exclude.includes(kind)) kinds.add(kind);
   }
   return [...kinds];
 }

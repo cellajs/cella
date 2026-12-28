@@ -3,6 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { schemaTags } from '#/core/schema-tags';
 import { mockMeAuthResponse } from '#/modules/auth/auth-mocks';
+import { factorMethods } from '#/modules/auth/core/auth-methods';
 import { federationRefSchema } from '#/modules/auth/core/federations/federations-schema';
 import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
@@ -56,7 +57,7 @@ export const emailIdParamSchema = z.object({ emailId: validIdSchema });
 export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Number of sessions revoked.') });
 
 /** Factor an admin deletes from another account: all passkeys or TOTP. */
-export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(['passkey', 'totp']) });
+export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(factorMethods) });
 
 /** Result of an admin deleting a user's lost factor. */
 export const factorDeletedSchema = z.object({

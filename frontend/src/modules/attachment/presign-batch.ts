@@ -3,6 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment } from 'sdk';
 import { presignAttachmentUrls } from 'sdk/sdk.gen';
+import { presignBatchMax } from 'shared/api-constants';
 import { chunks } from 'shared/utils/chunks';
 import type { CloudFileVariant } from '~/modules/attachment/file-url';
 import { groupBy } from '~/modules/attachment/offline/group-by';
@@ -30,8 +31,6 @@ interface PendingRequest {
 const flushWindowMs = 10;
 /** Well under the server's signed-URL lifetime, so a URL served from memory is still valid. */
 const memoTtlMs = 60 * 60 * 1000;
-/** Server-side cap on items per batch call. */
-const maxItemsPerCall = 50;
 
 const memo = new Map<string, { url: string; expiresAt: number }>();
 const inflight = new Map<string, Promise<string>>();
@@ -86,7 +85,7 @@ function flush() {
   pending = [];
 
   for (const requests of groupBy(batch, (request) => request.organizationId).values()) {
-    for (const chunk of chunks(requests, maxItemsPerCall)) void sendChunk(chunk);
+    for (const chunk of chunks(requests, presignBatchMax)) void sendChunk(chunk);
   }
 }
 

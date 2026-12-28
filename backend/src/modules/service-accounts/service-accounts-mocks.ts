@@ -18,7 +18,7 @@ export const mockServiceAccountResponse = (
     const createdAt = mockPastIsoDate();
     return {
       id: mockUuid(),
-      organizationId: mockUuid(),
+      organizationId,
       name: `${faker.hacker.noun()} bot`,
       status: 'active',
       bindings: [{ channelType: 'organization', channelId: organizationId, organizationId, role }],
@@ -36,9 +36,8 @@ export const mockServiceAccountResponse = (
 const exampleBody = `${appConfig.slug}_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz012345`;
 const exampleSecret = `${exampleBody}${checksumOf(exampleBody)}`;
 
-/** An API key response: the row without its hash and `revokedBy`. */
-export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<ApiKeyModel>, 'revokedBy'> => {
-  const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy' | 'revokedBy'>>(key, () => ({
+export const mockApiKeyResponse = (key = 'apiKey:default'): WithActorRefs<ApiKeyModel> => {
+  const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy'>>(key, () => ({
     id: mockUuid(),
     actorId: mockUuid(),
     organizationId: mockUuid(),

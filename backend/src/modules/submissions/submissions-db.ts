@@ -33,3 +33,4 @@ export const submissionsTable = defineTable(
 );
 
 export type SubmissionModel = typeof submissionsTable.$inferSelect;
+export type InsertSubmissionModel = typeof submissionsTable.$inferInsert;

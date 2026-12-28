@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 --> statement-breakpoint
 -- At the end of the generated migration, after its last statement, which sets the new default of `link_code`: every
 -- product row draws a new link code of fourteen characters. A column added with a volatile default draws one for each

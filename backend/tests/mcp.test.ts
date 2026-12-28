@@ -8,6 +8,7 @@ import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarc
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import type { JsonRpcResponse } from '#/modules/mcp/mcp-schema';
 import { mcpInitialScope, resourceUri } from '#/modules/oauth-server/resources';
 import { adminRole, defaultHeaders } from './fixtures';
 import { createTestOrganization, maintenanceDb } from './helpers';
@@ -25,11 +26,8 @@ import {
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient } from './test-client';
 
-interface Rpc {
-  jsonrpc: '2.0';
-  id: number | null;
+interface Rpc extends JsonRpcResponse {
   result?: Record<string, unknown>;
-  error?: { code: number; message: string; data?: unknown };
 }
 interface ToolResult extends Record<string, unknown> {
   content: { type: string; text: string }[];

@@ -6,8 +6,6 @@ import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { channelEntityTypeSchema } from '#/schemas/common-schemas';
 import { mockChannelBase } from '#/schemas/entity-base-mocks';
 
-const entityCoreShape = { id: z.string(), name: z.string(), createdAt: z.string(), updatedAt: z.string().nullable() };
-
 /** Audit actor fields (`createdBy`, `updatedBy`) spread after a select shape to replace raw actor ID columns on the wire. */
 export const auditShape = { createdBy: nullableActorRefSchema, updatedBy: nullableActorRefSchema };
 
@@ -17,7 +15,10 @@ export const tombstoneShape = { deletedBy: nullableActorRefSchema };
 /** Leaves out `included`, which channel response schemas add, to avoid a circular import. */
 export const channelBaseSchema = z
   .object({
-    ...entityCoreShape,
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string().nullable(),
     entityType: channelEntityTypeSchema,
     slug: z.string(),
     thumbnailUrl: z.string().nullable(),

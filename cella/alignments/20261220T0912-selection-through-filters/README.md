@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A table keeps its selection through a filter and passes it whole as `selection`
 

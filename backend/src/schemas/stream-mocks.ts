@@ -18,7 +18,7 @@ export const mockStreamChange = (key = 'stream-change:default') =>
       afterSeq: seq - 1,
       untilSeq: seq,
       rows: [{ subjectId: mockUuid(), seq }],
-      jitterWindow: null,
+      jitterWindow: 4000,
     };
   });
 
@@ -29,6 +29,9 @@ export const mockStreamSignal = (key = 'stream-signal:default') =>
     organizationId: mockUuid(),
     subjectId: mockUuid(),
   }));
+
+/** CDC reads, and 200 streams are open. */
+export const mockStreamPing = () => ({ cdcAway: false, reconnectSpreadMs: 3000 });
 
 /** The browser holds a newer session: the client reconnects with that session. */
 export const mockStreamError = () => ({ code: 'reconnect' as const, message: 'replaced' });

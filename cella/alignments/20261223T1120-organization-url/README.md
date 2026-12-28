@@ -5,7 +5,7 @@ caughtBy: tests
 generate: true
 grep: $tenantId, tenantId.$organizationSlug, /$organizationSlug, organizationSlug, shortLinkPath, linkCodePathname, productShortLink, checkSlug, checkIn, slug=true, resolveChannelBySlug
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An organization opens at `/@slug`, its slug is unique across tenants, and a short link is `/+code`
 

@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Authentication
 
 How the authentication methods work.
@@ -89,7 +89,7 @@ System admins (with step-up) can recover regular user accounts by signing them o
 
 ## Rate limits
 
-Every read route uses a default read limiter keyed per actor (or per client IP for visitors). Routes declare limiters via `xRateLimiter` (required on writes; overrides the default on reads). Requests served from the [range response cache](./SYNC_ENGINE.md#range-response-cache) do not count against read limits. For machine hourly budgets, see [Interoperability](./INTEROPERABILITY.md#access-scopes).
+Every read route uses a default read limiter keyed per actor (or per client IP for visitors). Routes declare limiters via `xRateLimiter` (required on writes; overrides the default on reads). For machine hourly budgets, see [Interoperability](./INTEROPERABILITY.md#access-scopes).
 
 Exceeded limits return `429` with `Retry-After` (the default read limiter also sends `RateLimit` headers). OpenAPI docs list each limiter's budget.
 

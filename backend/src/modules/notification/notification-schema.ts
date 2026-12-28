@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
-import { digestFrequencies, notificationsTable } from '#/modules/notification/notification-db';
+import { notificationPreferencesTable, notificationsTable } from '#/modules/notification/notification-db';
 import { booleanTransformSchema, listPageSchema, maxPageSizeSchema, pageQuerySchema, validIdSchema } from '#/schemas';
 import { mockUserMinimalBase } from '#/schemas/entity-base-mocks';
 import { channelMinimalBaseSchema, minimalBaseSchema, userMinimalBaseSchema } from '#/schemas/minimal-base';
@@ -49,7 +49,7 @@ export const markReadBodySchema = z
 
 export const markReadResponseSchema = z.object({ updated: z.number().int().min(0) });
 
-export const preferencesSchema = z.object({ mentionEmails: z.boolean(), commentEmails: z.boolean(), digest: z.enum(digestFrequencies) });
+export const preferencesSchema = createSelectSchema(notificationPreferencesTable).pick({ mentionEmails: true, commentEmails: true, digest: true });
 
 export const updatePreferencesBodySchema = preferencesSchema.partial();
 

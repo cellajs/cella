@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: productDeleteOptions, DeleteChannels, DeleteItems, deleteInBatches
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A long delete goes out in batches
 

@@ -2,6 +2,7 @@
 
 import fs from 'node:fs/promises';
 import type { OpenAPIHono } from '@hono/zod-openapi';
+import type { GenTagExtensions } from 'sdk/docs-types';
 import { type AccessScope, accessScopes, appConfig, withConfiguredDevPorts } from 'shared';
 import type { Env } from '#/core/context';
 import { buildExtensionEntries } from '#/core/openapi-extensions';
@@ -29,7 +30,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
     info: { title: `${appConfig.name} API`, version: appConfig.apiVersion, description: appConfig.apiDescription, 'x-extensions': extensions },
     openapi: '3.1.0',
     // Parent and kind are OpenAPI 3.2 tag fields: this 3.1 document carries them as `x-` extensions.
-    tags: getRegisteredTags().map((t) => ({
+    tags: getRegisteredTags().map((t): GenTagExtensions & { name: string; description: string } => ({
       name: t.tag,
       description: t.description,
       ...(t.parent && { 'x-parent': t.parent }),

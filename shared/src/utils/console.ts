@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import pc from 'picocolors';
 

@@ -16,12 +16,11 @@ import {
   createdApiKeySchema,
   createServiceAccountBodySchema,
   createServiceAccountResponseSchema,
-  serviceAccountListQuerySchema,
   serviceAccountParamSchema,
   serviceAccountSchema,
   updateServiceAccountBodySchema,
 } from '#/modules/service-accounts/service-accounts-schema';
-import { listPageSchema, organizationParamSchema, pageQuerySchema } from '#/schemas';
+import { listPageSchema, listQuerySchema, organizationParamSchema, pageQuerySchema } from '#/schemas';
 
 /** User-only: managing machine actors is a human act; each operation requires update permission on the organization. */
 export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'], {
@@ -47,7 +46,7 @@ export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'],
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get service accounts',
     description: 'Lists the service accounts of this organization.',
-    request: { params: organizationParamSchema, query: serviceAccountListQuerySchema },
+    request: { params: organizationParamSchema, query: listQuerySchema },
     responses: { 200: json('Service accounts', listPageSchema(serviceAccountSchema), mockServiceAccountsPageResponse()) },
   }),
   updateServiceAccount: xRoute({

@@ -6,7 +6,7 @@ import { ArrowRightIcon, CheckIcon, SearchIcon } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListUsersResponse, MembershipBase, UserBase } from 'sdk';
-import { appConfig, isChannel } from 'shared';
+import { hierarchy } from 'shared';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -32,8 +32,9 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
 import type { ListPage } from '~/query/types';
 import { cn } from '~/utils/cn';
+import { formatCount } from '~/utils/format-count';
 
-const allSearchableEntityTypes = ['user', ...appConfig.channelEntityTypes] as const;
+const allSearchableEntityTypes = ['user', ...hierarchy.channelTypes] as const;
 type SearchableEntityType = (typeof allSearchableEntityTypes)[number];
 // People only while a found person has a profile to open
 const searchableEntityTypes = allSearchableEntityTypes.filter((entityType) => entityType !== 'user' || hasUserProfiles());
@@ -60,14 +61,14 @@ interface FoundQuery {
 function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: boolean) {
   const pages = runs ? (query.data?.pages ?? []) : [];
   const items = pages.flatMap((page) => page.results);
-  const first = pages.at(0);
+  const last = pages.at(-1);
   return {
     entityType,
     runs,
     items,
-    total: first?.totalSize,
-    // Rows the next page adds
-    nextCount: first && query.hasNextPage ? Math.min(first.results.length, first.totalSize - items.length) : 0,
+    total: last?.totalSize,
+    // Rows the next page adds: a page's total is above the rows read up to it while a next page exists
+    nextCount: last && query.hasNextPage ? Math.min(pages[0].results.length, last.totalSize - items.length) : 0,
     isFetching: runs && query.isFetching,
     isLoading: runs && query.isLoading,
     fetchNextPage: () => void query.fetchNextPage(),
@@ -139,7 +140,7 @@ export function AppSearch() {
   const runsType = (type: SearchableEntityType) => hasQuery || type === entityType;
 
   const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: runsType('user') && isSearchable('user') });
-  const channelQueries = useChannelListQueries(appConfig.channelEntityTypes, { q }, runsType);
+  const channelQueries = useChannelListQueries(hierarchy.channelTypes, { q }, runsType);
   const lists = [
     foundList('user', userQuery, runsType('user') && isSearchable('user')),
     ...channelQueries.map((list) => foundList(list.entityType, list.query, runsType(list.entityType))),
@@ -173,7 +174,7 @@ export function AppSearch() {
   const memberships = getCachedMemberships();
   const resolveRecent = ({ entityType, id }: RecentSelection) => {
     const item = findInCache<EnrichedChannel | UserBase>(entityType, id);
-    if (item && isChannel(entityType) && memberships && !findMembership(memberships, id)) return undefined;
+    if (item && hierarchy.isChannel(entityType) && memberships && !findMembership(memberships, id)) return undefined;
     return item;
   };
   const recentlyOpened = recentSelections.flatMap((entry) =>
@@ -204,7 +205,8 @@ export function AppSearch() {
     overlay?.close();
   };
 
-  const roleOf = (item: SearchResult) => (isChannel(item.entityType) ? findMembership(myMemberships?.results ?? [], item.id)?.role : undefined);
+  const roleOf = (item: SearchResult) =>
+    hierarchy.isChannel(item.entityType) ? findMembership(myMemberships?.results ?? [], item.id)?.role : undefined;
   const resultRow = (item: SearchResult) => <ResultRow key={item.id} item={item} role={roleOf(item)} onPick={() => openItem(item)} />;
 
   // Typed words show results at once: the skeleton covers the typing pause
@@ -245,7 +247,9 @@ export function AppSearch() {
                   {!entityType && (
                     <ComboboxGroupLabel>
                       {typeLabel(list.entityType)}
-                      <span className="text-muted-foreground ml-2 font-normal tabular-nums">{list.total}</span>
+                      <span className="text-muted-foreground ml-2 font-normal tabular-nums">
+                        {list.total !== undefined && formatCount(list.total)}
+                      </span>
                     </ComboboxGroupLabel>
                   )}
                   {inside.map(resultRow)}

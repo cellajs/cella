@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
-import type { Attachment } from 'sdk';
+import type { Attachment, LinkCard } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { isLinkCardUrl, linkHostname } from 'shared/documents/validate-block-media-urls';
 import { linkContentType } from 'shared/file-kind';
@@ -13,7 +13,7 @@ import type { QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 
 /** A link attachment, whose row holds a card and no file. */
-export type LinkAttachment = Attachment & { linkCard: NonNullable<Attachment['linkCard']> };
+export type LinkAttachment = Attachment & { linkCard: LinkCard };
 
 export const isLinkAttachment = (attachment: Attachment): attachment is LinkAttachment => attachment.linkCard !== null;
 

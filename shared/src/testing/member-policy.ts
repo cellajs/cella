@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { afterEach, beforeEach } from 'vitest';
 import { hierarchy } from '../../config/config.default.ts';
@@ -12,7 +12,7 @@ import type { EntityActionPermissions } from '../permissions/types.ts';
  * @returns undefined when no role of the channel type does both.
  */
 export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityType = 'attachment') => {
-  const isHome = hierarchy.possibleHomeChannels(entityType).includes(channelType);
+  const isHome = hierarchy.getPossibleHomeChannels(entityType).includes(channelType);
   const grants = (type: EntityType, action: 'read' | 'create', role: string) =>
     buildPolicyIndex(policyMatrix, type).get(`${channelType}:${role}`)?.[action] === 1;
   return [...hierarchy.getRoles(channelType)]
@@ -24,7 +24,7 @@ export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityT
 export function assumeMemberAttachmentPolicy(permissions: Partial<EntityActionPermissions>) {
   const memberRole = hierarchy.getLeastInviteRole('organization');
   const policyIndex = buildPolicyIndex(policyMatrix, 'attachment');
-  const homes = hierarchy.possibleHomeChannels('attachment').filter((channelType) => channelType !== 'organization');
+  const homes = hierarchy.getPossibleHomeChannels('attachment').filter((channelType) => channelType !== 'organization');
   const assumed = [
     policyIndex.get(`organization:${memberRole}`),
     ...homes.map((channelType) => {

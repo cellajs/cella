@@ -6,7 +6,7 @@ import { type SeenTrackedProductType, seenWindowMs } from 'shared';
 import type { DbContext } from '#/core/context';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
-import { homeChannelIdSql } from '#/db/utils/home-channel';
+import { homeIdColumnSql } from '#/db/utils/home-channel';
 import { seenByTable } from '#/modules/seen/seen-by-db';
 import { getEntityTable } from '#/tables';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -49,7 +49,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
     const entityTable = getEntityTable(productType);
     const orgTable: SeenProductTable = entityTable;
 
-    const channelIdColumn = homeChannelIdSql(productType, entityTable);
+    const channelIdColumn = homeIdColumnSql(productType, entityTable);
     const recency = seenRecencySql(orgTable);
 
     const filters = [

@@ -19,14 +19,8 @@ const checksumLength = 6;
 /** `sk` marks a secret key: it authenticates a service account. */
 const keyStart = `${appConfig.slug}_sk_`;
 
-type KeyMode = 'live' | 'test';
-
-const isKeyMode = (value: string): value is KeyMode => value === 'live' || value === 'test';
-
 /** What a well-formed key of this app says about itself. */
-export interface ParsedApiKey extends Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> {
-  mode: KeyMode;
-}
+type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'>;
 
 const toBase62 = (n: number, length: number): string => {
   let out = '';
@@ -52,7 +46,7 @@ const keyPattern = new RegExp(`^${keyStart}(live|test)_([0-9A-Za-z]{${secretLeng
 
 /** Generates `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
 export function generateApiKey(): { key: string; parsed: ParsedApiKey } {
-  const mode: KeyMode = appConfig.mode === 'production' ? 'live' : 'test';
+  const mode = appConfig.mode === 'production' ? 'live' : 'test';
   const body = `${keyStart}${mode}_${randomBase62(secretLength)}`;
   const key = `${body}${checksumOf(body)}`;
   const parsed = parseApiKey(key);
@@ -65,11 +59,9 @@ export function parseApiKey(key: string): ParsedApiKey | null {
   const match = keyPattern.exec(key);
   if (!match) return null;
   const [, mode, secret, checksum] = match;
-  if (!isKeyMode(mode)) return null;
   const body = `${keyStart}${mode}_${secret}`;
   if (checksumOf(body) !== checksum) return null;
   return {
-    mode,
     prefix: `${keyStart}${mode}_${secret.slice(0, 4)}`,
     last4: secret.slice(-4),
     hash: hashToken(key),

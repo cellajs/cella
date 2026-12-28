@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: cachedOrganizationName, loadChannelTabActions, useSlugChangeCallback, guardNavTabs
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Channel route helpers in the entities module
 

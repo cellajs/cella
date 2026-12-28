@@ -3,8 +3,8 @@
 import process from 'node:process';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
+import { releaseHeader } from '../api-constants.ts';
 import { type HealthComponent, type HealthResponse, type HealthStatus, worstStatus } from '../health-status.ts';
-import { releaseHeader } from '../release-header.ts';
 
 /** A service's components by name, its own process included. */
 type HealthComponents = Record<string, HealthComponent>;

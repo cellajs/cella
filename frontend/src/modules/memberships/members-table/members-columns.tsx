@@ -2,7 +2,7 @@
 
 import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, type ChannelEntityType, hierarchy, isChannel, isSwitchOn } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn } from 'shared';
 import { getProductModule, isMemberCountHidden } from '~/lib/entity-modules';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
@@ -107,7 +107,7 @@ export const useMembersColumns = ({ canUpdate, canRemove, ownsPage, entityType }
     ),
     ...hierarchy
       .getOrderedDescendants(entityType)
-      .filter((type) => isChannel(type) && type !== 'organization')
+      .filter((type) => hierarchy.isChannel(type) && type !== 'organization')
       .map((type) =>
         countColumn<Member>(`${type}Count`, {
           name: t(`c:${type}`, { count: 2, defaultValue: type }),

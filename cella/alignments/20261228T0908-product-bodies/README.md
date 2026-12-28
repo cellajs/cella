@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: evolutionContract, schema-evolution, syncWriteScope, session_replaced, access_changed
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A product module builds its bodies with productBodies, and a sync write spreads syncWriteOptions
 

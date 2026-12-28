@@ -2,7 +2,8 @@
 
 // biome-ignore lint/style/noRestrictedImports: imperative call from Zustand action, batched seen-flush not eligible for a React Query hook.
 import { markSeen } from 'sdk';
-import { appConfig, isSeenTracked, type ProductEntityType, type SeenTrackedProductType, seenBatchMax } from 'shared';
+import { appConfig, isSeenTracked, type ProductEntityType, type SeenTrackedProductType } from 'shared';
+import { seenBatchMax } from 'shared/api-constants';
 import { isRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import { devtools, persist } from 'zustand/middleware';

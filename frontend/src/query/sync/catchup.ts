@@ -2,6 +2,7 @@
 
 import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, syncAwayMarginDays } from 'shared';
+import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -31,8 +32,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse, sig
   const { generation: known } = syncStore.getState();
   if (known !== null && known !== generation) {
     // Every client hears of the rebuild at once: each resets at its own moment of the widest jitter window.
-    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
-    await pause(Math.random() * jitterWindowMs, signal);
+    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow));
+    await pause(Math.random() * Math.min(jitterWindowMs, backgroundTierMs.max), signal);
   }
   // Read after the wait: another catchup of this browser tab may have reset the store meanwhile.
   const held = syncStore.getState();
@@ -87,7 +88,9 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse, sig
     for (const [type, counter] of Object.entries(organizations[organizationId].signals)) {
       if (counter === signalCounterOf(organizationId, type)) continue;
       setSignalCounter(organizationId, type, counter);
-      if (!isFirstCatchup) handleStreamSignal({ type, organizationId, subjectId: null }, true);
+      // Every client that was away runs the handler: the organization's window spreads what it reads.
+      const { jitterWindow } = organizations[organizationId];
+      if (!isFirstCatchup) handleStreamSignal({ type, organizationId, subjectId: null, ...(jitterWindow && { jitterWindow }) }, true);
     }
   }
 

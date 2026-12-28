@@ -381,8 +381,26 @@ class AttachmentStorageService {
       .where('id')
       .equals(id)
       .filter((blob) => blob.storedAt.getTime() === storedAt.getTime() && isUploadCandidate(blob, retryLimit))
-      .modify({ uploadStatus: 'uploading' });
+      .modify({ uploadStatus: 'uploading', claimed: true });
     return claimed > 0;
+  }
+
+  /** The files the upload service of any page claimed and has not finished. */
+  async getClaimedUploads(): Promise<AttachmentBlob[]> {
+    return attachmentsDb.blobs
+      .where('uploadStatus')
+      .equals('uploading')
+      .filter((blob) => !!blob.claimed)
+      .toArray();
+  }
+
+  /** A claimed file waits for an upload again, at no attempt; one that finished meanwhile stays as it is. */
+  async releaseClaim(blobKey: string): Promise<void> {
+    await attachmentsDb.blobs
+      .where('id')
+      .equals(blobKey)
+      .filter((blob) => blob.uploadStatus === 'uploading')
+      .modify({ uploadStatus: 'pending' });
   }
 
   async recordUploaded(blobKey: string): Promise<void> {

@@ -8,7 +8,7 @@ import { knownAuthMethods } from '#/modules/auth/core';
 import { quotaKeys } from '#/modules/tenants/tenant-restrictions';
 import { tenantStatuses, tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockTenantResponse } from '#/modules/tenants/tenants-mocks';
-import { csvQuerySchema, listQuerySchema, minimalBaseSchema, orderByQuerySchema } from '#/schemas';
+import { csvQuerySchema, dateTimeSchema, listQuerySchema, minimalBaseSchema, orderByQuerySchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 
@@ -61,14 +61,9 @@ export const tenantSchema = z
   });
 
 export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
-  status: tenantStatusSchema,
   authMethods: z.array(z.enum(knownAuthMethods)).max(knownAuthMethods.length),
-  expiresAt: z
-    .string()
-    .max(64)
-    .pipe(z.iso.datetime())
+  expiresAt: dateTimeSchema
     .refine((value) => Date.parse(value) > Date.now(), 'The end must lie in the future')
-    .openapi({ format: 'date-time' })
     .nullable()
     .describe('Timestamp when the tenant and all its data are deleted, or `null` for no expiration; `demo` tenants must keep an expiration.'),
 })

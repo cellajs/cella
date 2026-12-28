@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: APP_ORIGIN, originEnvName
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The origin comes from the mode's config alone
 

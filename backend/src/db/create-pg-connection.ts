@@ -16,7 +16,6 @@ import { appConfig } from 'shared';
 import type { LocalDatabaseRole } from 'shared/local-database';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
 import { isPool } from 'shared/telemetry/pool-metrics';
-import { dbSpanNames, transactionAttributes } from 'shared/telemetry/tracing';
 import { DriverClient, type DriverClientConfig } from '#/db/driver-client';
 
 // CDC and the Yjs relay import this: it imports no `#/env` and opens no pool at module load.
@@ -113,7 +112,8 @@ const transactionTracer = trace.getTracer('app-db');
 /**
  * Runs `fn` like drizzle's `transaction()`, started by `opening` (BEGIN and its first statements) in one round trip.
  * A connection that failed is destroyed, never returned to the pool.
- * Records one `db.transaction` span, which times the connect, the opening and the end (`transactionAttributes`).
+ * Records one `db.transaction` span. Its `transaction.*_ms` attributes time the wait for a pooled connection, the
+ * opening round trip and the COMMIT or ROLLBACK that ended it: none of them is a span of its own.
  * @param opening - Text with no bound parameters: every value in it is already escaped.
  * @throws When the client has no pool, or whatever the opening or `fn` throws.
  */
@@ -122,8 +122,7 @@ export async function transactionOpenedWith<T>(db: DB, opening: string, fn: (tx:
   if (!isPool(pool)) throw new Error('A transaction opened in one round trip needs a pg pool');
   // Under an active span alone, as the pg instrumentation records a query.
   const span =
-    trace.getActiveSpan() &&
-    transactionTracer.startSpan(dbSpanNames.transaction, { kind: SpanKind.CLIENT, attributes: { 'db.system.name': 'postgresql' } });
+    trace.getActiveSpan() && transactionTracer.startSpan('db.transaction', { kind: SpanKind.CLIENT, attributes: { 'db.system.name': 'postgresql' } });
   try {
     return await runTransaction(db, pool, span, opening, fn);
   } finally {
@@ -147,14 +146,14 @@ async function timedOnSpan<T>(span: Span | undefined, attribute: string, call: (
 }
 
 async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, opening: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const client = await timedOnSpan(span, transactionAttributes.connectMs, () => pool.connect());
+  const client = await timedOnSpan(span, 'transaction.connect_ms', () => pool.connect());
   let broken: Error | undefined;
   const onError = (error: Error) => {
     broken ??= error;
   };
   client.on('error', onError);
   try {
-    await timedOnSpan(span, transactionAttributes.beginMs, () => client.query(opening));
+    await timedOnSpan(span, 'transaction.begin_ms', () => client.query(opening));
   } catch (error) {
     // BEGIN may have run before the statement that failed: destroying the connection ends that transaction.
     client.off('error', onError);
@@ -170,11 +169,11 @@ async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, ope
   );
   try {
     const result = await fn(tx);
-    await timedOnSpan(span, transactionAttributes.commitMs, () => client.query('COMMIT'));
+    await timedOnSpan(span, 'transaction.commit_ms', () => client.query('COMMIT'));
     return result;
   } catch (error) {
     if (!broken) {
-      await timedOnSpan(span, transactionAttributes.rollbackMs, () => client.query('ROLLBACK')).catch((rollbackError: Error) => {
+      await timedOnSpan(span, 'transaction.rollback_ms', () => client.query('ROLLBACK')).catch((rollbackError: Error) => {
         broken = rollbackError;
       });
     }

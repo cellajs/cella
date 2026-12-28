@@ -4,18 +4,18 @@ import { or, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   type Access,
-  appConfig,
   type ChannelEntityType,
   checkAccess,
   type EntityHierarchy,
   type EntityRole,
+  entityIdColumnKey,
+  entityIdColumnName,
   type Grant,
   hierarchy,
   type PermissionRules,
   type PolicyCellInput,
   type RowToCheck,
   readGrants,
-  toColumnName,
 } from 'shared';
 import { appRules } from 'shared/permissions/check-access';
 import { getDecision, readGrantsOf } from 'shared/permissions/engine/check';
@@ -33,8 +33,8 @@ import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { policyEntry } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
+import type { ProductActivityEvent } from '#/lib/activity-bus';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { mockMembershipBase } from '#/modules/memberships/memberships-mocks';
 import { grantsWhere, listedWhere, ownDraftsAmongWhere } from './read-grants';
@@ -49,12 +49,12 @@ const homeType = chain.length > 1 ? chain[0] : null;
 const rootId = 'org1';
 const homeInstances = homeType ? ['s1', 's2', 's3'] : [];
 
-const homeIdKey = homeType ? appConfig.entityIdColumnKeys[homeType] : null;
-const homeColumnName = homeIdKey ? toColumnName(homeIdKey) : null;
+const homeIdKey = homeType ? entityIdColumnKey(homeType) : null;
+const homeColumnName = homeType ? entityIdColumnName(homeType) : null;
 
 // The scratch table carries the root id column: home-scoped grants compile against it.
-const rootIdKey = appConfig.entityIdColumnKeys[root];
-const rootColumnName = toColumnName(rootIdKey);
+const rootIdKey = entityIdColumnKey(root);
+const rootColumnName = entityIdColumnName(root);
 
 // Where attachments can be drafts, each row comes published and as a draft, which only its author's single read holds.
 const drafts = hierarchy.canDraft('attachment');
@@ -70,10 +70,7 @@ const baseColumns = {
   ...Object.fromEntries(
     chain
       .filter((channelType) => channelType !== root && channelType !== homeType)
-      .map((channelType) => {
-        const idKey = appConfig.entityIdColumnKeys[channelType];
-        return [idKey, varchar(toColumnName(idKey))];
-      }),
+      .map((channelType) => [entityIdColumnKey(channelType), varchar(entityIdColumnName(channelType))]),
   ),
 };
 const parityTable = pgTable(
@@ -210,7 +207,7 @@ beforeAll(async () => {
   // Intermediate ancestor columns, as in `baseColumns`.
   const intermediateColumnsDdl = chain
     .filter((channelType) => channelType !== root && channelType !== homeType)
-    .map((channelType) => `,\n      ${toColumnName(appConfig.entityIdColumnKeys[channelType])} varchar`)
+    .map((channelType) => `,\n      ${entityIdColumnName(channelType)} varchar`)
     .join('');
   await seedDb.execute(
     sql.raw(`
@@ -478,11 +475,9 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
 
 // Intermediate ancestors ride as null, like a real row's: `rowToCheckFrom` rejects an absent ancestor key.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
-  [appConfig.entityIdColumnKeys[root]]: rootId,
+  [entityIdColumnKey(root)]: rootId,
   ...Object.fromEntries(
-    chain
-      .filter((channelType) => channelType !== root && channelType !== homeType)
-      .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
+    chain.filter((channelType) => channelType !== root && channelType !== homeType).map((channelType) => [entityIdColumnKey(channelType), null]),
   ),
   ...(homeIdKey ? { [homeIdKey]: row.homeChannelId } : {}),
 });
@@ -496,9 +491,8 @@ const dispatchRow = (row: ParityRow): PermissionRowData => ({
   organizationId: rootId,
 });
 
-// Cast: the dispatch check reads only the entity type and the channel columns of an event.
-const dispatchEvent = (row: ParityRow): StreamProductEvent =>
-  ({ entityType: 'attachment', ...rowChannelColumns(row) }) as unknown as StreamProductEvent;
+// Cast: the dispatch check reads only the entity type of an event.
+const dispatchEvent = { entityType: 'attachment' } as ProductActivityEvent;
 
 describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real app config', () => {
   it('agrees on every row for random membership sets and actors', async () => {
@@ -518,7 +512,7 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
       for (const row of parityRows) {
         const toCheck = rowToCheckOf(row);
         const engineAllowed = checkAccess(access, 'read', toCheck).allowed;
-        const dispatchAllowed = canReceiveProductEvent({ userId, memberships }, dispatchEvent(row), dispatchRow(row));
+        const dispatchAllowed = canReceiveProductEvent({ userId, memberships }, dispatchEvent, dispatchRow(row));
 
         // A draft stays out of sync: the stream sends it to no one, its author included.
         expect(dispatchAllowed, `${label} → row ${row.id} dispatch-vs-engine`).toBe(engineAllowed && row.publishedAt !== null);
@@ -538,13 +532,12 @@ describe('three-way mirror parity: SQL ≍ engine ≍ dispatch under the real ap
         .join(', ')}; user: ${userId})`;
 
       for (const row of parityRows.filter((candidate) => candidate.publishedAt !== null)) {
-        const event = dispatchEvent(row);
         const draft = { ...dispatchRow(row), publishedAt: null };
         const published = { ...draft, publishedAt: '2026-07-06T12:00:00Z' };
 
         const engineAllowed = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'read', rowToCheckOf(row)).allowed;
-        expect(canReceiveProductEvent(subscriber, event, published), `${label} → row ${row.id} published`).toBe(engineAllowed);
-        expect(canReceiveProductEvent(subscriber, event, draft), `${label} → row ${row.id} draft`).toBe(false);
+        expect(canReceiveProductEvent(subscriber, dispatchEvent, published), `${label} → row ${row.id} published`).toBe(engineAllowed);
+        expect(canReceiveProductEvent(subscriber, dispatchEvent, draft), `${label} → row ${row.id} draft`).toBe(false);
       }
     }
   });

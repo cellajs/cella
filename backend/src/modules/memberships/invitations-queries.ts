@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, type EntityRole } from 'shared';
+import { and, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { type ChannelEntityType, type EntityRole, entityIdColumnKey, hierarchy } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { DbContext, OrgContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { type InsertInvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
@@ -242,7 +242,7 @@ export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsP
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(table).where(where)), { limit, offset });
+  return resolveListTotal(itemsQuery, cappedTotal(db, db.select({ id: table.id }).from(table).where(where)), { limit, offset });
 };
 
 interface ReissueInvitationsOpts {
@@ -296,7 +296,7 @@ export const deleteOpenInvitationsOfRemoved = async (
   if (!removed.length) return;
   const columns = getColumns(invitationsTable);
   const boundBelow = removed.map(({ userId, channelType, channelId }) =>
-    and(eq(invitationsTable.userId, userId), eq(columns[appConfig.entityIdColumnKeys[channelType]], channelId)),
+    and(eq(invitationsTable.userId, userId), eq(columns[entityIdColumnKey(channelType)], channelId)),
   );
   await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
 };
@@ -320,7 +320,7 @@ export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: st
 /** The user's pending invitations in serving tenants, with each channel's row: no response carries that row whole. */
 export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: { userId: string }) => {
   const results = await Promise.all(
-    appConfig.channelEntityTypes.map(async (channelType) => {
+    hierarchy.channelTypes.map(async (channelType) => {
       const channelTable = getEntityTable(channelType);
       const isOrganization = channelType === 'organization';
 

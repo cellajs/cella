@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- PART 1. At the top of the generated migration, before its first statement.
 -- Then delete from the generated statements: each `ADD COLUMN "organization_id" uuid` on api_keys, connections,
 -- identities, oauth_clients, service_accounts and tokens (part 1 adds and fills them), and

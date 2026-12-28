@@ -26,16 +26,22 @@ interface LtiPersonOpts {
   person: LtiPerson;
 }
 
+const identityKeyOf = ({ connection, person }: Pick<LtiPersonOpts, 'connection' | 'person'>) =>
+  ({ kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.sub }) as const;
+
 /** Reads a person's `lti` identity and seat under the lock that a launch and an import of them both take. */
-const lockLtiPerson = async (ctx: DbContext, { connection, organization, person }: LtiPersonOpts) => {
-  const key = { kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.sub } as const;
-  await lockIdentityKey(ctx, key);
-  const identity = await findIdentityBySubject(ctx, key);
+const lockLtiPerson = async (ctx: DbContext, opts: LtiPersonOpts) => {
+  await lockIdentityKey(ctx, identityKeyOf(opts));
+  return findLtiPerson(ctx, opts);
+};
+
+const findLtiPerson = async (ctx: DbContext, { connection, organization, person }: LtiPersonOpts) => {
+  const identity = await findIdentityBySubject(ctx, identityKeyOf({ connection, person }));
   const seats = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
   return { identity, seat: seats.at(0) };
 };
 
-type LtiIdentity = NonNullable<Awaited<ReturnType<typeof lockLtiPerson>>['identity']>;
+type LtiIdentity = NonNullable<Awaited<ReturnType<typeof findLtiPerson>>['identity']>;
 
 /** How a person is provisioned: a launch signs them in, a member import writes as the connection's service account. */
 export type LtiProvisioning = { via: 'launch'; signedInAt: string } | { via: 'import'; by: ActorId };
@@ -87,6 +93,22 @@ export const signInKnownLtiMember = async (ctx: DbContext, { signedInAt, ...opts
   if (!identity || !seat) return;
   await updateLtiPerson(ctx, identity, { ...opts, provisioning: { via: 'launch', signedInAt } });
   return identity.userId;
+};
+
+/**
+ * Finds a person whom a launch would leave as they are, with only reads.
+ * @param role - The role the launch gives in `channel`; a seat keeps its own.
+ * @returns The account; undefined where a launch would create or change an account, a seat or a role.
+ */
+export const findSetUpLtiMember = async (
+  ctx: DbContext,
+  { channel, role, ...opts }: LtiPersonOpts & { channel: MembershipChannel; role: MembershipModel['role'] | undefined },
+) => {
+  const { identity, seat } = await findLtiPerson(ctx, opts);
+  if (!identity || !seat) return;
+  if (channel.entityType === 'organization') return identity.userId;
+  const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: channel.id });
+  return membership?.role === role ? identity.userId : undefined;
 };
 
 /** Maps LTI roles via `ltiContextRole`; an unknown role falls back to `channelType`'s least privileged role. */

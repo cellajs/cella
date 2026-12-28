@@ -6,7 +6,7 @@ import { bulkPointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limit
 import { requireNoBot } from '#/middlewares/require-no-bot';
 import { mockSubmissionsPageResponse } from '#/modules/submissions/submissions-mocks';
 import { submissionCreateBodySchema, submissionListQuerySchema, submissionSchema } from '#/modules/submissions/submissions-schema';
-import { batchResponseSchema, idsBodySchema, listPageSchema } from '#/schemas';
+import { batchRejectionsSchema, idsBodySchema, listPageSchema } from '#/schemas';
 
 export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
   createSubmission: xRoute({
@@ -39,7 +39,7 @@ export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
     description:
       'Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `rejectedIds`.',
     request: { body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()) },
+    responses: { 200: json('Success', batchRejectionsSchema) },
   }),
   batchDeleteSubmissions: xRoute({
     method: 'post',
@@ -49,6 +49,6 @@ export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
     summary: 'Delete submissions',
     description: 'Deletes one or more submissions by ID. IDs that match no submission are returned in `rejectedIds`.',
     request: { body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()) },
+    responses: { 200: json('Success', batchRejectionsSchema) },
   }),
 });

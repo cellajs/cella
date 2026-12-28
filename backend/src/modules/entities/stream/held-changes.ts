@@ -1,13 +1,13 @@
 // review:unreviewed
 
-import { type ActivityAction, actionToVerb, activityActions, appConfig } from 'shared';
-import { readRateLimit, userReadFraction } from 'shared/sync/sync-pace';
+import { type ActivityAction, actionToVerb, activityActions, entityIdColumnKey, hierarchy } from 'shared';
+import { userReadFraction } from 'shared/sync/sync-pace';
 import { chunks } from 'shared/utils/chunks';
-import type { ActivityRow } from '#/lib/activity-bus';
+import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
+import { readRateLimit } from '#/middlewares/rate-limiter/read-rate-limit';
 import { sendChange, sendMoveOuts } from '#/modules/entities/helpers/send-to-stream';
 import { closeOrganizationStreams } from '#/modules/entities/helpers/session-streams';
 import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import { log } from '#/utils/logger';
 
 /** Sends an audience may start at once after a quiet spell: a few quick edits reach readers without a wait. */
@@ -21,7 +21,7 @@ const maxHeldRows = 5000;
 
 /** One audience's held changes: the shared fields of its first event, each row once, and the end of its interval. */
 interface HeldChanges {
-  event: StreamProductEvent;
+  event: ProductActivityEvent;
   rows: Map<string, { action: ActivityAction; row: ActivityRow }>;
   timer: ReturnType<typeof setTimeout>;
   /** Sends the audience may still start at once, at most `changeBurst`. */
@@ -33,14 +33,14 @@ const heldByAudience = new Map<string, HeldChanges>();
 let heldRows = 0;
 let closing = false;
 
-const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
+const channelColumns = hierarchy.channelTypes.map((channelType) => entityIdColumnKey(channelType));
 
 /** Key of rows with equal channel ids, as CDC groups its messages: one access decision must hold for all rows of an event. */
-const audienceOf = (event: StreamProductEvent, row = event.rows[0].rowData) =>
+const audienceOf = (event: ProductActivityEvent, row = event.rows[0].rowData) =>
   JSON.stringify([event.entityType, ...channelColumns.map((column) => row[column])]);
 
 /** Held changes that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
-function heldBefore(event: StreamProductEvent): HeldChanges[] {
+function heldBefore(event: ProductActivityEvent): HeldChanges[] {
   const moved = event.rows.flatMap(({ movedFrom }) => (movedFrom ? [audienceOf(event, movedFrom)] : []));
   return [...new Set([audienceOf(event), ...moved])].flatMap((key) => heldByAudience.get(key) ?? []);
 }
@@ -49,7 +49,7 @@ function heldBefore(event: StreamProductEvent): HeldChanges[] {
  * Sends the change frames and an update's move-outs side by side: a stalled reader delays neither.
  * A failure closes the organization's streams: nothing tells which readers got the change, and a catchup reads it.
  */
-async function sendFrames(event: StreamProductEvent): Promise<void> {
+async function sendFrames(event: ProductActivityEvent): Promise<void> {
   try {
     await Promise.all([sendChange(event), event.action === 'update' && sendMoveOuts(event)]);
   } catch (error) {
@@ -77,7 +77,7 @@ function sendHeld(changes: HeldChanges): Promise<void>[] {
 }
 
 /** Holds each row once: a later change replaces the earlier, except that an update of a created row stays a create. */
-function hold(changes: HeldChanges, event: StreamProductEvent): void {
+function hold(changes: HeldChanges, event: ProductActivityEvent): void {
   for (const row of event.rows) {
     const held = changes.rows.get(row.rowData.id);
     if (!held) heldRows++;
@@ -109,7 +109,7 @@ function endInterval(key: string, changes: HeldChanges): void {
  * A move, an event over `maxStreamChangeRows` rows or a change at shutdown goes at once, after what its audiences hold.
  * Readers are decided when a frame is sent: a member removed while the change is held gets nothing.
  */
-export async function sendOrHoldChange(event: StreamProductEvent): Promise<void> {
+export async function sendOrHoldChange(event: ProductActivityEvent): Promise<void> {
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
     await Promise.all([...heldBefore(event).flatMap(sendHeld), sendFrames(event)]);
     return;

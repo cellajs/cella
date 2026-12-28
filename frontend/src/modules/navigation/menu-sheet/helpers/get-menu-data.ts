@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import { isNetworkError } from '~/lib/api';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -26,7 +26,7 @@ export async function getMenuData() {
   void queryClient.query(membershipsOptions).catch(() => {});
 
   await Promise.all(
-    appConfig.channelEntityTypes.map(async (entityType) => {
+    hierarchy.channelTypes.map(async (entityType) => {
       const listQuery = getChannelListQuery(entityType);
       if (!listQuery) return;
       const options = { ...listQuery(menuListParams(userId)), pages: menuListPages };

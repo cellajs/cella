@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
-import { hierarchy } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
 import { functionSql, inPublic, literal, triggerSql } from '#/db/sql-objects';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
+import { homeIdSql } from '#/db/utils/home-channel';
 import { getEntityTable } from '#/tables';
 import type { SideEffectBlock } from './combine-side-effects';
 
@@ -18,11 +18,7 @@ export function sideEffect(): SideEffectBlock {
   const tables = numberedProductTypes.map((type) => {
     const table = getEntityTable(type);
     if (!('number' in table)) throw new Error(`Numbered product type ${type} has no number column: add numberColumn to its table`);
-    const home = (row: string) => {
-      const sql = hierarchy.homeIdSql(type, row);
-      if (!sql) throw new Error(`Numbered product type ${type} has no channel ancestor`);
-      return sql;
-    };
+    const home = (row: string) => homeIdSql(type, row);
     return { name: getTableName(table), drafts: hasPublishedAt(table), home };
   });
 

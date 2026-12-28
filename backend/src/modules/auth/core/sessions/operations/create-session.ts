@@ -75,6 +75,8 @@ export interface SessionExtras {
 /** An embedded session's partition, by its browser key; such a session counts only against the embedded cap. */
 interface EmbeddedSession {
   browserKey: string;
+  /** Whether the platform loaded the page before the person opened it. */
+  preload: boolean;
 }
 
 /** Stores a session and returns what its cookies need; the row keeps only the secret's hash, never the raw secret. */
@@ -173,7 +175,7 @@ const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, 
     outcome: 'success',
     actorId: user.id,
     subject: { entityType: 'user', id: user.id },
-    details: { authMethod, kind: created.kind, embedded: !!embedded },
+    details: { authMethod, kind: created.kind, embedded: !!embedded, preload: embedded?.preload },
   });
 
   sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice: created.newDevice });
@@ -198,8 +200,8 @@ export const setUserSession = async (ctx: RequestContext, user: UserModel, authM
 export const setEmbeddedSession = async (
   ctx: RequestContext,
   user: UserModel,
-  { connectionId, browserKey }: { connectionId: string; browserKey: string },
-) => (await startSession(ctx, user, { authMethod: 'lti', extras: { connectionId }, embedded: { browserKey } })).sessionSecret;
+  { connectionId, ...embedded }: EmbeddedSession & { connectionId: string },
+) => (await startSession(ctx, user, { authMethod: 'lti', extras: { connectionId }, embedded })).sessionSecret;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: RequestContext) => {

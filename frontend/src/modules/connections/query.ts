@@ -58,7 +58,7 @@ export const useDeleteLtiConnectionMutation = () =>
       await deleteLtiConnection({ path });
     },
     onSuccess: (_, { path }) => {
-      cacheRemove(ltiConnectionKeys.list(path), [{ id: path.connectionId }]);
+      cacheRemove(ltiConnectionKeys.list(path), [{ id: path.ltiConnectionId }]);
       toaster.success(t('c:success.delete_resource', { resource: t('c:connection') }));
     },
   });

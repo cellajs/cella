@@ -128,9 +128,8 @@ and the renderers.
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs` to strip content from deleted rows, and
     the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`. The total
-    comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which returns the organization's
-    counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
-    always adds. A list that always filters passes `exactTotal(countQuery)`.
+    comes from `cappedTotal(db, rowsQuery)`: `rowsQuery` selects the id of every row the list holds, and the
+    count stops at 10,000.
   - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table;
     an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
@@ -249,9 +248,10 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
 
 ## 5. Channel entity
 
-Copy from `organization`. The organization is the spine: it has no parent, one per tenant, and its
-create makes its tenant. A channel below it differs where this section says. A channel
-table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or offline queue applies.
+Copy from `organization`. The organization is the one channel per tenant, and every other entity
+sits below it: it has no parent, and its create makes its tenant. A channel below it differs where
+this section says. A channel table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`,
+`stx` or offline queue applies.
 
 ### Backend
 
@@ -283,7 +283,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   decides which rows the list narrows to (the caller's memberships, another user's with `memberUserId` in the
   organizations where the caller sees them, every readable row of one organization with `scope=organization`) and
   rejects the filters that do not fit, among them `scope=organization` without `organizationId`: pass the list's
-  `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the exact total and the sort
+  `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the total and the sort
   columns, to which the module adds its own; `findChannelListIncluded(ctx, '<name>', rows, include)` gives each
   row's `included`.
 - **Create** (`batch-create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
@@ -352,7 +352,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `guardChannelTabs(matches, '<layout route id>', <name>)`, which guards on the slot and the actions the
   tab bar reads; `members.tsx`, `settings.tsx` (`<ChannelSettingsPage entity={…} />`, with a
   `settings-tools.tsx` built from the `*ToolBase` helpers, whose forms take
-  `onSaved={useFollowSavedChannel(<name>)}`) and `$tool.tsx` for slot tabs. Logic goes
+  `onSaved={useFollowSavedChannel(<name>)}`) and `$ltiTab.tsx` for LTI tabs. Logic goes
   in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
   own under `route-components/`, which imports its page statically.
 - The `backgroundFill` of each product below it: a query for a place whose `channelType` is `<name>`. The fill adds
@@ -384,10 +384,6 @@ Rows that already exist need a data migration that gives them the new id column.
   `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() })`
   (`entities/operations/update-products.ts`), which stores the edit times and dispatches `<name>.updated`
   with the fields it accepted.
-- **Range response cache** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
-  `xCache: [rangeResponseCache('<name>')]`, as attachment does. Only for a list whose range response
-  depends on the permission cache key and URL alone: a field that differs per user rules it out.
-  A per-user filter does not: a range fetch with any filter parameter bypasses the cache.
 - **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it with `sharedQueryWhere`.

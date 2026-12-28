@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 const isWebUrl = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
 

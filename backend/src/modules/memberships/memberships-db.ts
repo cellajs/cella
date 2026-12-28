@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { boolean, doublePrecision, index, type PgColumn, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, entityIdColumnName, roles } from 'shared';
+import { entityIdColumnKey, entityIdColumnName, hierarchy, nonEmpty, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import {
@@ -16,19 +16,17 @@ import { usersTable } from '#/modules/user/user-db';
 
 /** A `(<channel>_id, user_id, hidden)` index per sub-organization channel, for member lookups in a channel. */
 const membershipChannelIndexes = (table: Record<string, PgColumn>) =>
-  appConfig.channelEntityTypes
-    .filter((channelType) => channelType !== 'organization')
-    .map((channelType) => {
-      const channel = entityIdColumnName(channelType).replace(/_id$/, '');
-      return index(`memberships_${channel}_user_hidden_idx`).on(table[appConfig.entityIdColumnKeys[channelType]], table.userId, table.hidden);
-    });
+  hierarchy.channelTypesBelowOrganization.map((channelType) => {
+    const channel = entityIdColumnName(channelType).replace(/_id$/, '');
+    return index(`memberships_${channel}_user_hidden_idx`).on(table[entityIdColumnKey(channelType)], table.userId, table.hidden);
+  });
 
 /** Memberships of users in an organization and its channels. */
 export const membershipsTable = defineTable(
   'memberships',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: nonEmpty(hierarchy.channelTypes) }).notNull(),
     channelId: uuid().notNull(),
     userId: uuid()
       .notNull()

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import { type ChannelEntityType, entityIdColumnKey, hierarchy } from 'shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db, getSeedDb } from '#/db/db';
 import { buildInsertableProduct } from '#/mocks';
@@ -36,9 +36,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
     return !deepest || deepest === 'organization' ? tenant.organization.id : deeperAncestorIds[deepest];
   };
   const ancestorColumns = (orgId: string) =>
-    Object.fromEntries(
-      ANCESTORS.map((type) => [appConfig.entityIdColumnKeys[type], type === 'organization' ? orgId : (deeperAncestorIds[type] ?? null)]),
-    );
+    Object.fromEntries(ANCESTORS.map((type) => [entityIdColumnKey(type), type === 'organization' ? orgId : (deeperAncestorIds[type] ?? null)]));
 
   beforeAll(async () => {
     tenant = await createTestTenant('recalc-sequence');
@@ -49,7 +47,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
         hierarchy
           .getOrderedAncestors(type as ChannelEntityType)
           .map((ancestor) => [
-            appConfig.entityIdColumnKeys[ancestor],
+            entityIdColumnKey(ancestor),
             ancestor === 'organization' ? tenant.organization.id : (deeperAncestorIds[ancestor] ?? null),
           ]),
       );

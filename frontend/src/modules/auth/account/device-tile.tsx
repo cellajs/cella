@@ -2,16 +2,12 @@
 
 import { MonitorIcon, SmartphoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { Session } from '~/modules/auth/account/types';
 import { ExpandableTile, ExpandableTileDetail, type ExpandableTileProps, TileIconBadge } from '~/modules/common/expandable-tile';
 import type { IconComponent } from '~/modules/common/icons/types';
 
 /** What a session or a passkey records of the browser it was made in. */
-interface Device {
-  deviceType: 'desktop' | 'mobile';
-  deviceName: string | null;
-  deviceOs: string | null;
-  browser: string | null;
-}
+type Device = Pick<Session, 'deviceType' | 'deviceName' | 'deviceOs' | 'browser'>;
 
 interface DeviceTileProps extends Omit<ExpandableTileProps, 'icon' | 'title'> {
   device: Device;

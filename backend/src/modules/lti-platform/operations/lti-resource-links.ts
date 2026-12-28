@@ -132,9 +132,7 @@ export async function listLtiInstallationTabsOp(
     const channelName = names.get(channelId);
     if (channelName === undefined) return [];
     const blockReason = ltiTabBlockReason({ link, account: found.account, installation: found.installation, archivedChannelIds });
-    const archived = archivedChannelIds.has(channelId);
-    const isLtiContext = !!linkContext(link);
-    return [{ id, channelType, channelId, channelName, enabled, audience, blockReason, archived, isLtiContext, deletable: deletable.has(channelId) }];
+    return [{ id, channelType, channelId, channelName, enabled, audience, blockReason, deletable: deletable.has(channelId) }];
   });
 }
 

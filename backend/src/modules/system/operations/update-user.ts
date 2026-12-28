@@ -25,26 +25,17 @@ export async function updateUserOp(ctx: UserContext, id: string, input: z.infer<
   const targetUser = await findUserById(ctx, { id });
   if (!targetUser) throw missing();
 
-  const { bannerUrl, description, givenName, familyName, thumbnailUrl, slug } = input;
+  const { givenName, familyName, slug } = input;
 
   if (slug && slug !== targetUser.slug) {
     const isFree = await slugIsFree(ctx, slug, { entityType: 'user' });
     if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'user', meta: { slug } });
   }
 
-  const values = {
-    bannerUrl,
-    description,
-    givenName,
-    familyName,
-    thumbnailUrl,
-    slug,
-    name: nameAfterUpdate(targetUser, { givenName, familyName, slug }),
-    ...updateStamps(user.id),
-  };
+  const values = { ...input, name: nameAfterUpdate(targetUser, { givenName, familyName, slug }), ...updateStamps(user.id) };
   if (!(await updateUser(ctx, { id: targetUser.id, values }))) throw missing();
   invalidateCache.user(targetUser.id);
-  await deleteReplacedImages({ holder: { userId: targetUser.id }, before: targetUser, after: { thumbnailUrl, bannerUrl } });
+  await deleteReplacedImages({ holder: { userId: targetUser.id }, before: targetUser, after: input });
   log.info('User updated', { userId: targetUser.id });
 
   // Re-select to include the activity times of the user's actors row

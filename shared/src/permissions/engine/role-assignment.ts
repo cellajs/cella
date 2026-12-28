@@ -17,7 +17,7 @@ export interface RoleAssignment {
  * Another role may not outrank the actor's role on the channel unless an elevated role above it allows the action.
  */
 export const mayAssignRole = (rules: PermissionRules, access: Access, { channel: row, role, action }: RoleAssignment): boolean => {
-  const { hierarchy } = resolveHierarchy(rules.hierarchy);
+  const hierarchy = resolveHierarchy(rules.hierarchy);
   const channelType = row.entityType;
   const declared: readonly string[] = hierarchy.getRoles(channelType);
   if (!declared.includes(role)) return false;
@@ -29,6 +29,6 @@ export const mayAssignRole = (rules: PermissionRules, access: Access, { channel:
   if ('visitor' in access) return false;
 
   // Without the actor's bindings on the channel, only an elevated role above it can allow the action.
-  const elevatedAbove = (binding: Binding) => !onChannel(binding) && hierarchy.elevatedRoles.has(`${binding.channelType}:${binding.role}`);
+  const elevatedAbove = (binding: Binding) => !onChannel(binding) && hierarchy.isElevated(binding.channelType, binding.role);
   return getDecision(rules, { ...access, bindings: bindings.filter(elevatedAbove) }, row).can[action];
 };

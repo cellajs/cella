@@ -12,14 +12,14 @@ describe('reported rate limits', () => {
   });
 
   it('must not hold background work back via a rate limit above its share', () => {
-    report('"read";r=301;t=120', '"read";q=1000;w=300');
+    report('"read";r=151;t=120', '"read";q=500;w=300');
 
     expect(rateLimitWaitMs(0.3)).toBe(0);
   });
 
   it('must not let background work through via a rate limit at its share before its window ends', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    report('"read";r=300;t=120', '"read";q=1000;w=300');
+    report('"read";r=150;t=120', '"read";q=500;w=300');
 
     expect(rateLimitWaitMs(0.3)).toBe(120_000);
     vi.setSystemTime(Date.now() + 120_000);

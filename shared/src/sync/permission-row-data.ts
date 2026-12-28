@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { z } from 'zod';
-import { appConfig } from '../config-builder/app-config.ts';
+import { hierarchy } from '../../config/hierarchy-config.ts';
+import { entityIdColumnKey } from '../config-builder/entity-id-column.ts';
 import { recordFromKeys } from '../utils/object-keys.ts';
 
 /**
@@ -10,7 +11,7 @@ import { recordFromKeys } from '../utils/object-keys.ts';
  */
 export const permissionRowDataSchema = z.object({
   ...recordFromKeys(
-    appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]),
+    hierarchy.channelTypes.map((channelType) => entityIdColumnKey(channelType)),
     () => z.string().nullable().optional(),
   ),
   id: z.string(),

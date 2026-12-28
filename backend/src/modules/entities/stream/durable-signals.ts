@@ -10,12 +10,14 @@ export interface DurableSignal {
   actions?: ActivityAction[];
   /** The live signal identifies the changed channel row and goes to that channel's readers; else to the organization's. */
   identifiesRow?: boolean;
+  /** The live signal identifies the channel of the changed membership or invitation and goes to those who may read its people. */
+  identifiesChannel?: boolean;
 }
 
 const tableSignals: Partial<Record<EntityType | ResourceType, DurableSignal[]>> = {
-  membership: [{ type: 'membership.changed' }],
+  membership: [{ type: 'membership.changed', identifiesChannel: true }],
   // Member lists show invitations, which are memberships not yet accepted.
-  invitation: [{ type: 'membership.changed' }],
+  invitation: [{ type: 'membership.changed', identifiesChannel: true }],
 };
 
 /**

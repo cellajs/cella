@@ -313,7 +313,8 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('records an act exactly once when it is read again, beside a commit that starts where the act ends', async () => {
     const at = new Date().toISOString();
     const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, sourceDetails: null };
-    const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, organizationId });
+    const subject = { entityType: null, resourceType: null, subjectId: null, organizationId };
+    const body = JSON.stringify({ ...event, ...subject, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, details: null });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
     // Any other WAL between the act and the commit moves the commit: the write is tried again until the two meet.

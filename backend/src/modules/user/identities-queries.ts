@@ -6,7 +6,7 @@ import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';
 import { pick } from '#/utils/pick';
 
-type IdentityKey = { provider: string; subject: string } & ({ kind: 'sso'; organizationId?: never } | { kind: 'lti'; organizationId: string });
+type IdentityKey = Pick<IdentityModel, 'provider' | 'subject'> & ({ kind: 'sso'; organizationId?: never } | { kind: 'lti'; organizationId: string });
 
 /** The rows of one identity key; an `lti` key reads its own organization's rows alone. */
 const identityKeyWhere = (key: IdentityKey) =>

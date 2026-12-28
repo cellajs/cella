@@ -6,7 +6,7 @@ grep: TEST_MODE, processIdentityEnv, infra identities, sso-connect, connected-ap
 generate: true
 roots: frontend/src, backend, cdc, yjs, shared
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Words with one meaning each: lane, counter, draft, provenance, thread, submission
 

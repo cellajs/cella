@@ -6,7 +6,8 @@ import type { TenantKind } from 'shared';
 import type { DbContext } from '#/core/context';
 import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import type { ActorId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
+import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -23,19 +24,7 @@ import { pick } from '#/utils/pick';
 import { searchWhere } from '#/utils/text-search-where';
 
 /** Tenant columns a response carries. */
-const tenantColumns = pick(tenantsTable, [
-  'id',
-  'kind',
-  'status',
-  'statusChangedAt',
-  'expiresAt',
-  'restrictions',
-  'authMethods',
-  'createdBy',
-  'createdAt',
-  'updatedAt',
-  'updatedBy',
-]);
+const tenantColumns = servedColumns(tenantsTable);
 
 const tenantOrderColumns = { organization: organizationsTable.name, createdAt: tenantsTable.createdAt };
 
@@ -91,12 +80,12 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field,
     .offset(offset)
     .then((rows) => rows.map(toTenant));
 
-  const totalQuery = ctx.var.db
-    .select({ total: count() })
+  const rows = ctx.var.db
+    .select({ id: tenantsTable.id })
     .from(tenantsTable)
     .innerJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .where(filter);
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
+  return resolveListTotal(itemsQuery, cappedTotal(ctx.var.db, rows), { limit, offset });
 };
 
 interface FindTenantOpts {

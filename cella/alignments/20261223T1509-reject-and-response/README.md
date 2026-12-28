@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: answer, unanswered, answered_at, refusal
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # `refuse` is `reject` and `answer` is `response`, in every file, path and locale key
 

@@ -130,7 +130,7 @@ describe('Product batch parts', async () => {
       onDelete: async (_txCtx, deleted) => deleted.map(({ id }) => id).sort(),
     });
 
-    expect(result).toMatchObject({ results: [], rejectedIds: [], onDeleteResult: [...ids].sort() });
+    expect(result).toEqual({ rejectedIds: [], onDeleteResult: [...ids].sort() });
   });
 
   it('responds to a delete as to one sent again when another delete of its row commits while it waits for the row lock', async () => {

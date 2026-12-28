@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Query, QueryKey } from '@tanstack/react-query';
-import { appConfig, hierarchy, type ProductEntityType } from 'shared';
+import { entityIdColumnKey, hierarchy, type ProductEntityType } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError, isRateLimited } from '~/lib/api';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
@@ -19,7 +19,7 @@ import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue
 /** Removes cached detail queries for rows under `channelId` once unobserved. */
 export function removeEntityDetailsBelow(entityType: ProductEntityType, channelId: string): void {
   const keys = getEntityQueryKeys(entityType);
-  const columns = hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]);
+  const columns = hierarchy.getOrderedAncestors(entityType).map((type) => entityIdColumnKey(type));
   const below = queryClient
     .getQueriesData({ queryKey: keys.detail.base })
     .flatMap(([, row]) => (isRow(row) && columns.some((column) => asRecord(row)[column] === channelId) ? [row.id] : []));

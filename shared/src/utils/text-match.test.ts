@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { describe, expect, it } from 'vitest';
 import { findMatchRanges, foldText, matchesTerms, parseTerms, trimAroundMatch } from './text-match.ts';
@@ -64,6 +64,11 @@ describe('findMatchRanges', () => {
     expect(slice('İstanbul ferry', ['ferry'])).toEqual(['ferry']);
     expect(slice('🚀 launch', ['launch'])).toEqual(['launch']);
     expect(slice('café au lait', ['lait'])).toEqual(['lait']);
+  });
+
+  it('paints a whole character for a term that ends partway through it', () => {
+    expect(slice('한국어', parseTerms('하'))).toEqual(['한']);
+    expect(slice('한국어', parseTerms('한구'))).toEqual(['한국']);
   });
 
   it('merges overlapping terms into one range', () => {

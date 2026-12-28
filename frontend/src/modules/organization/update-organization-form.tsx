@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { AvatarFormField } from '~/modules/common/form-fields/avatar-form-field';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
@@ -26,21 +26,18 @@ import { formResolver, formValuesOf } from '~/utils/form-resolver';
 import { soleTimeZone } from '~/utils/time-zones';
 
 // welcomeText belongs to the details form
-const formSchema = zUpdateOrganizationBody
-  .pick({
-    thumbnailUrl: true,
-    name: true,
-    shortName: true,
-    slug: true,
-    notificationEmail: true,
-    defaultLanguageCode: true,
-    regionCode: true,
-    timeZone: true,
-  })
-  .extend({
-    languageCodes: z.array(z.enum(appConfig.languageCodes)).min(1),
-    websiteUrl: z.string().max(2048).startsWith('https://').nullish(),
-  });
+const formSchema = zUpdateOrganizationBody.pick({
+  thumbnailUrl: true,
+  name: true,
+  shortName: true,
+  slug: true,
+  notificationEmail: true,
+  defaultLanguageCode: true,
+  languageCodes: true,
+  regionCode: true,
+  timeZone: true,
+  websiteUrl: true,
+});
 
 type FormValues = z.infer<typeof formSchema>;
 

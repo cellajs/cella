@@ -6,7 +6,8 @@ import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
-import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, type JsonRpcResponse, protocolVersions } from '#/modules/mcp/mcp-server';
+import type { JsonRpcResponse } from '#/modules/mcp/mcp-schema';
+import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, protocolVersions } from '#/modules/mcp/mcp-server';
 import { getMcpTools } from '#/modules/mcp/mcp-tools';
 import { bearerChallenge, protectedResourceMetadata } from '#/modules/oauth-server/resources';
 

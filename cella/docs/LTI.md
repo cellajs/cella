@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # LTI
 
 This page covers [LTI 1.3](https://www.1edtech.org/standards/lti): running tools as in your app (**platform** role) and/or embedding your app inside external platforms (**tool** role).
@@ -58,12 +58,43 @@ Audience limits who opens the tab, not whom NRPS reads: with `member:read` grant
 ### Launch flow
 
 1. Platform verifies read access and tab audience, then records a one-use, session-bound launch.
-2. Iframe posts login initiation to the tool (launch state lives in iframe storage or a platform storage iframe, never cookies).
+2. Iframe opens the tool's login URL with the login initiation in its query (launch state lives in iframe storage or a platform storage iframe, never cookies).
 3. Platform re-verifies access and signs the launch ID token (user, context channel, roles, released fields).
 4. Tool verifies the signature and state, provisions or updates the user and channel role, and redirects to `/embed`.
 5. Embedded page exchanges the one-use URL code for an in-memory session.
 
-Every tab click starts a new launch and re-checks standing. Login and launch pages can only be framed by their own platform's registered origins.
+Opening a tab starts a new launch and re-checks standing, unless its frame is still loaded. A pinned frame stays loaded for 10 minutes after the person leaves its tab. A tab they opened in the last 30 days loads ahead once the channel page settles. That launch carries the custom parameter `preload`, and the LTI tool sets nothing up for it.
+
+Login and launch pages can only be framed by their own platform's registered origins.
+
+## The frame
+
+The frame takes the full width of its tab, without padding. The LTI tool decides its height and what scrolls:
+
+| LTI tool | Height | What scrolls |
+| --- | --- | --- |
+| Pins the frame, as Cella apps do | The browser window's, below the tab bar | The platform's page, which moves the tool's content along |
+| Reports its height, as some do for Canvas or Sakai | The reported height | The platform's page |
+| Sends nothing | Most of the browser window's | The tool, inside the frame |
+
+A pinned frame stays in view while the platform reserves room for the whole content around it. Sticky headers, centered dialogs and long tables in the tool work as they do outside a frame, because its page never grows past the screen.
+
+The browser stores the height each tab first opened at. The next visit opens at that height while the tool loads.
+
+### Frame messages
+
+Both pages use `postMessage`, in the shape of the 1EdTech Client Side postMessages draft. `lti.capabilities` lists what the platform accepts. A pinned frame and focus view need the `embed.` messages, which are Cella's own ([embedded-messages.ts](../../frontend/src/lib/embedded-messages.ts) holds the fields).
+
+| Message | Sender | Meaning |
+| --- | --- | --- |
+| `lti.frameResize` | Tool | The height of its content |
+| `embed.pin` | Tool | Asks for a pinned frame; the response lists the display modes it may ask for |
+| `lti.scroll` | Platform | The position a pinned tool scrolls to |
+| `embed.scroll_to` | Tool | It scrolled by itself, to a focused field for example, and the platform follows |
+| `embed.request_display_mode` | Tool | `fullscreen` turns on the platform's focus view, `inline` ends it |
+
+- **Focus view:** The platform adds no exit of its own: the tool ends focus view, or the user leaves the tab. A tab opened in a sheet has no focus view.
+- **Dark and light:** No message is needed. The frame passes on the platform's mode, and a tool that uses `prefers-color-scheme` follows it live.
 
 ## Serving members
 
@@ -108,6 +139,8 @@ As an LTI tool, Cella imports context members via NRPS before they ever launch. 
 Launches land on `/embed` (no app navigation or outbound links; framed only by `ltiFrameAncestors`). The page trades its one-use URL code for an in-memory session secret paired with an HttpOnly browser-key cookie. Neither works without the other.
 
 Embedded sessions are restricted strictly to the launching connection's tenant (never system admin), cap concurrent sessions per user (evicting oldest), and keep queued writes and drafts in tab `sessionStorage` instead of IndexedDB ([Client](./CLIENT.md#the-per-user-database)). A nested context channel opens its own page under `frontend/src/routes/embed/`, or the organization's embedded page when it has none.
+
+An embedded page pins itself when the platform supports it ([The frame](#the-frame)) and follows the platform's dark or light mode over the user's own choice. Inside any other platform, such as Canvas, it scrolls in its own frame and hides its focus view button. Wrap an embedded page in `FocusViewContainer` to let its content fill the width in focus view.
 
 ## Limitations
 

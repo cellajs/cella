@@ -1,10 +1,9 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
+import { requestIdHeader } from 'shared/api-constants';
 import { generateId } from 'shared/utils/entity-id';
 import type { Env } from '#/core/context';
-
-export const requestIdHeader = 'X-Request-Id';
 
 /** Generates a unique request id and sets it on the context and response header. */
 export const setRequestId: MiddlewareHandler<Env> = (ctx, next) => {

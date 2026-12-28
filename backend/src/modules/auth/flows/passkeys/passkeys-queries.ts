@@ -4,22 +4,11 @@ import { and, eq, getColumns, lt, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { passkeyChallengesTable } from '#/modules/auth/flows/passkeys/passkey-challenges-db';
 import { type InsertPasskeyModel, passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
+import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
 
-/** Columns a response carries of a passkey: not the credential, its counter or what only another authenticator would read. */
-const {
-  credentialId: _credentialId,
-  publicKey: _publicKey,
-  counter: _counter,
-  transports: _transports,
-  aaguid: _aaguid,
-  attestationFormat: _attestationFormat,
-  backupEligible: _backupEligible,
-  backupState: _backupState,
-  userHandle: _userHandle,
-  ...passkeyColumns
-} = getColumns(passkeysTable);
+const passkeyColumns = pick(getColumns(passkeysTable), passkeySchema.keyof().options);
 
 /** Credential ids and transports of the user's passkeys. */
 export const findPasskeyCredentialsByUser = async (ctx: DbContext, { userId }: { userId: string }) =>

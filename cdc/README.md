@@ -54,7 +54,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | Subscription fails (slot held during deploy, connection refused, or manual slot predating publication) | | Log error and retry with backoff (`recordFailure`) | Manual slot: drop at WAL lag limit |
 | Replication setup mismatch (publication, row filters, replica identity, `wal_level`, or role) | Pre-subscription check blocks startup (`checkReplicationSetup`) | Retry until fixed | Drop slot at WAL lag limit |
 | Slot missing or invalidated by Postgres | | | Create new slot (`createReplicationSlot`) and rebuild counters (`runFullResets`) |
-| CDC stops reading for a minute | | API pings flag `cdc_away` so clients fall back to stale-time refetches (`isCdcAway`) | |
+| CDC stops reading for a minute | | API pings flag `cdcAway` so clients fall back to stale-time refetches (`isCdcAway`) | |
 
 ### Flushes and messages
 

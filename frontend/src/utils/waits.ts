@@ -28,16 +28,3 @@ export const settleWithin = (ms: number, promise: Promise<unknown>): Promise<boo
     };
     promise.then(settled, settled);
   });
-
-/** Wait for the document to become visible (or immediately resolve if already visible). */
-export const whenVisible = (): Promise<void> =>
-  typeof document === 'undefined' || !document.hidden
-    ? Promise.resolve()
-    : new Promise((resolve) => {
-        const onChange = () => {
-          if (document.hidden) return;
-          document.removeEventListener('visibilitychange', onChange);
-          resolve();
-        };
-        document.addEventListener('visibilitychange', onChange);
-      });

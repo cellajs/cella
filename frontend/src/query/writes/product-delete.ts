@@ -2,6 +2,7 @@
 
 import { onlineManager, type UseMutationOptions } from '@tanstack/react-query';
 import i18n from 'i18next';
+import type { BatchRejections } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { isTKey } from '~/lib/i18n-locales';
@@ -10,23 +11,18 @@ import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutati
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import type { RowBase } from '~/query/lists/types';
+import type { ProductRow, RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
+import { deleteInBatches } from '~/query/writes/delete-in-batches';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
 
-interface ProductRow extends RowBase {
-  entityType: ProductEntityType;
-  organizationId: string;
-}
-
 interface ProductDeleteConfig<TVars> {
   keys: EntityKeys & { all: [ProductEntityType] };
   /** One request of at most `batchDeleteMax` rows: a longer delete calls it once per batch. */
-  send: (variables: TVars) => Promise<Pick<BatchRejections, 'rejectedIds'> & Partial<BatchRejections>>;
+  send: (variables: TVars) => Promise<BatchRejections>;
 }
 
 // Offline: cancels unsent creates whose rows are all being deleted and returns their ids.
@@ -60,7 +56,7 @@ export function removeDeletedRows(entityType: ProductEntityType, organizationId:
 export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>({
   keys,
   send,
-}: ProductDeleteConfig<TVars>): UseMutationOptions<BatchRejections, ApiError, TVars> {
+}: ProductDeleteConfig<TVars>): UseMutationOptions<Required<BatchRejections>, ApiError, TVars> {
   const [entityType] = keys.all;
   const handleError = createEntityError(entityType);
 

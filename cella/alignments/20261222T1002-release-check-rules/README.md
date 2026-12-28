@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: appTablesWithoutOrganizationKey, appRuntimePrivileges, grantAndVerify, verifyDatabase, organization_id, tenantPolicy
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The release checks keys, policies and privileges in the migrations' transaction
 

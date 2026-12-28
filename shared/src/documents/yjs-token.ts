@@ -2,8 +2,8 @@
 
 import { createPrivateKey, createPublicKey, hkdfSync, type KeyObject, sign, verify } from 'node:crypto';
 import { z } from 'zod';
-import { appConfig } from '../config-builder/app-config.ts';
 import { parseJson } from '../utils/parse-json.ts';
+import { yjsDocKeySchema } from './yjs-doc-key.ts';
 
 const delimiter = '.';
 const signatureBytes = 64;
@@ -12,11 +12,8 @@ const pkcs8Ed25519Prefix = Buffer.from('302e020100300506032b657004220420', 'hex'
 /** HKDF info label scoping derived key material to Yjs signing keys. */
 const keyDerivationInfo = 'yjs-token-ed25519';
 
-const yjsTokenPayloadSchema = z.object({
+const yjsTokenPayloadSchema = yjsDocKeySchema.extend({
   userId: z.string(),
-  entityType: z.enum(appConfig.productEntityTypes),
-  entityId: z.string(),
-  organizationId: z.string(),
   /** Expiry in epoch milliseconds. */
   exp: z.number(),
 });
