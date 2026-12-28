@@ -11,6 +11,7 @@ import { baseDb } from '#/db/db';
 import { tenantWriteById } from '#/db/tenant-transaction';
 import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import type { ServiceAccountId } from '#/db/utils/ids';
+import type { LtiContext } from '#/lib/lti-context';
 import { ltiClaims } from '#/lib/lti-vocabulary';
 import { createLtiContextChannel, ltiContextChannelType } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -19,7 +20,6 @@ import { keepBrowserKey, setEmbeddedSession } from '#/modules/auth/core/sessions
 import { issueHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { decodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { launchMembershipsUrl } from '#/modules/auth/flows/lti/helpers/platform-memberships';
-import type { LtiContext } from '#/modules/auth/flows/lti/lti-context';
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';

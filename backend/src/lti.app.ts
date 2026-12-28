@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { appConfig, type ChannelEntityType, type EntityActionType, type EntityRole, hierarchy } from 'shared';
+import type { LtiContext, LtiContextChannelFacts, LtiRoleFacts } from '#/lib/lti-context';
 import { isLisContextRole, isLisContextType, lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
-import type { LtiContext, LtiContextChannelFacts, LtiRoleFacts } from '#/modules/auth/flows/lti/lti-context';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import type { OrganizationMemberContext } from '#/modules/organization/operations/member-context';
