@@ -2,17 +2,20 @@
 
 import { inArray } from 'drizzle-orm';
 import { catchUpMyStream } from 'sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { defaultHeaders } from './fixtures';
 import { createTestOrganization, maintenanceDb } from './helpers';
-import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
+import { cleanupEntityHierarchy, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 describe('Catchup (lane-driven, sequence)', async () => {
+  assumeMemberAttachmentPolicy({ read: 'own' });
   const call = await createAppClient();
   let tenant: TestTenant;
   /** An organization in another tenant, with numbers of its own, that the caller has no part in. */
@@ -30,6 +33,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
       's:membership.changed': 3,
       's:channel.deleted': 2,
       'e:f:attachment': 42,
+      'e:m:attachment': 41,
       'e:c:attachment': 15,
       'e:c:h:attachment': 12,
       'm:c:admin': 1,
@@ -59,16 +63,22 @@ describe('Catchup (lane-driven, sequence)', async () => {
     expect(summary).not.toHaveProperty('entitySeqs');
   });
 
-  it('returns an org lane with its frontier (org member, unconditional read)', async () => {
-    const orgId = tenant.organization.id;
-    const result = await call(catchUpMyStream, {
-      body: { lanes: [{ organizationId: orgId, productType: 'attachment', cursor: 40 }] },
-      headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
-    });
+  it('returns the frontier to every reader, and the last move only to one a move can take a row from', async () => {
+    const { organization, user, sessionCookie } = tenant;
+    // A member reads only the attachments it created: another member's rows stand in for a channel the caller is not in.
+    const member = await createOrgUser(organization.id, 'catchup-member');
+    const plan = await seedAttachmentHome(organization, user.id);
+    onTestFinished(() => cleanupEntityHierarchy(maintenanceDb, plan));
+    await joinAttachmentHome(organization, plan, member.id);
 
-    expect(result.response.status).toBe(200);
-    const { lanes } = dataOf(result);
-    expect(lanes).toEqual([{ organizationId: orgId, productType: 'attachment', frontier: 42 }]);
+    const lanesOf = async (cookie: string) => {
+      const body = { lanes: [{ organizationId: organization.id, productType: 'attachment' as const, cursor: 40 }] };
+      return dataOf(await call(catchUpMyStream, { body, headers: { ...defaultHeaders, Cookie: cookie } })).lanes;
+    };
+
+    const lane = { organizationId: organization.id, productType: 'attachment', frontier: 42 };
+    expect(await lanesOf(sessionCookie)).toEqual([lane]);
+    expect(await lanesOf(member.sessionCookie)).toEqual([{ ...lane, lastMoveSeq: 41 }]);
   });
 
   it('leaves out a lane on an org the caller is no part of', async () => {

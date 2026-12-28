@@ -183,7 +183,10 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const logRecordExporter = options.logRecordExporter ?? logExporter;
   const loggerProvider = new LoggerProvider({
     resource,
-    processors: logRecordExporter ? [new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000 })] : [],
+    // The queue takes the named events of a large member import; a record past it is dropped without a log line.
+    processors: logRecordExporter
+      ? [new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000, maxQueueSize: 20_000 })]
+      : [],
   });
   // Each export holds one counts record: a collector rejecting it does not drop other records.
   const countsExporter =

@@ -67,11 +67,10 @@ const observeList = async (queryKey: QueryKey) => {
   return listFetch;
 };
 
-const updated = (subjectId: string, counter: number, jitterWindow?: number): StreamSignal => ({
+const updated = (subjectId: string, jitterWindow?: number): StreamSignal => ({
   type: 'channel.updated',
   organizationId: 'org-1',
   subjectId,
-  counter,
   ...(jitterWindow !== undefined && { jitterWindow }),
 });
 
@@ -104,7 +103,7 @@ describe('channel.updated', () => {
     const projects = await observeList(projectList);
     const organizations = await observeList(organizationList);
 
-    for (const [index, subjectId] of ['p1', 'p2', 'p3'].entries()) handleStreamSignal(updated(subjectId, index + 1));
+    for (const subjectId of ['p1', 'p2', 'p3']) handleStreamSignal(updated(subjectId));
 
     await vi.waitFor(() => expect(projects).toHaveBeenCalledTimes(2));
     await pause(200);
@@ -116,7 +115,7 @@ describe('channel.updated', () => {
   it("refetches the organization list on screen at this client's slot in the window its own update carries, past the burst wait", async () => {
     const organizations = await observeList(organizationList);
 
-    handleStreamSignal(updated('org-1', 1, 1_000));
+    handleStreamSignal(updated('org-1', 1_000));
 
     // The test client's slot in a window of 1 s lies past the burst wait.
     await pause(300);

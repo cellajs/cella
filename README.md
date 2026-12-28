@@ -81,7 +81,7 @@ As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed
 | backend | 1,250 | 40 | 0 | 3% | 59 |
 | cella | 300 | 111 | 0 | 37% | 40 |
 | shared | 210 | 26 | 0 | 13% | 24 |
-| cdc | 71 | 0 | 0 | 0% | 3 |
+| cdc | 70 | 0 | 0 | 0% | 3 |
 | yjs | 50 | 0 | 0 | 0% | 10 |
 | (root) | 16 | 2 | 0 | 13% | 12 |
 | sdk | 16 | 4 | 0 | 25% | 12 |

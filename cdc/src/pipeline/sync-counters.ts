@@ -14,7 +14,6 @@ import { resourceLimits } from '../constants';
 import { cdcDb, type Executor } from '../lib/db';
 import { fence, fenceMessagePrefix } from '../lib/fence';
 import { log } from '../lib/pino';
-import { replicationStatus } from '../lib/replication-health-status';
 import { replicationState } from '../lib/replication-state';
 import { sendHealthReport } from '../network/health-reporter';
 import type { CounterDeltas } from '../types';
@@ -177,7 +176,7 @@ export async function rebuildSyncCounters(reason: IncidentReason, details: Incid
  * @returns Differences found (empty when matching), or null if skipped or timed out.
  */
 export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
-  if (operations > 0 || fence.mode || replicationStatus() !== 'active') return null;
+  if (operations > 0 || fence.mode || !replicationState.subscribed) return null;
   operations += 1;
   const fenceId = randomUUID();
   let stored: CounterDeltas = new Map();

@@ -35,10 +35,9 @@ const unusedChannelColumns = Object.fromEntries(
   ownConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [ownConfig.entityIdColumnKeys[type], null]),
 );
 
-/** A project change as CDC sends it, with the counter of its signal; a row deleted by a cascade sends no signal. */
-const projectEvent = (action: 'update' | 'delete', id: string, counter: number) =>
+/** A project change as CDC sends it. */
+const projectEvent = (action: 'update' | 'delete', id: string) =>
   ({
-    signalCounters: { [action === 'delete' ? 'channel.deleted' : 'channel.updated']: counter },
     id: `activity-${action}-${id}`,
     type: action === 'delete' ? 'project.deleted' : 'project.updated',
     action,
@@ -56,18 +55,17 @@ const projectEvent = (action: 'update' | 'delete', id: string, counter: number) 
 const readersOf = (id: string) => ({ kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'project', id }) });
 
 describe('entities listeners: a channel below the organization is updated or deleted', () => {
-  it('signals each channel to its own readers only, never to every reader of the organization, with the counter its change gave the signal', async () => {
-    // An archive updates each channel inside it, each change with a counter of its own.
-    activityBus.emit(projectEvent('update', 'project-1', 5));
-    activityBus.emit(projectEvent('update', 'project-2', 6));
-    activityBus.emit(projectEvent('delete', 'project-1', 7));
+  it('signals each channel to its own readers only, never to every reader of the organization', async () => {
+    // An archive updates each channel inside it.
+    activityBus.emit(projectEvent('update', 'project-1'));
+    activityBus.emit(projectEvent('update', 'project-2'));
+    activityBus.emit(projectEvent('delete', 'project-1'));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    // A client that was away gets the counters at catchup and runs the handler of each type once.
     expect(vi.mocked(sendSignal).mock.calls).toEqual([
-      ['channel.updated', readersOf('project-1'), { organizationId: org, subjectId: 'project-1', counter: 5 }],
-      ['channel.updated', readersOf('project-2'), { organizationId: org, subjectId: 'project-2', counter: 6 }],
-      ['channel.deleted', readersOf('project-1'), { organizationId: org, subjectId: 'project-1', counter: 7 }],
+      ['channel.updated', readersOf('project-1'), { organizationId: org, subjectId: 'project-1' }],
+      ['channel.updated', readersOf('project-2'), { organizationId: org, subjectId: 'project-2' }],
+      ['channel.deleted', readersOf('project-1'), { organizationId: org, subjectId: 'project-1' }],
     ]);
   });
 });
@@ -75,7 +73,6 @@ describe('entities listeners: a channel below the organization is updated or del
 /** An organization row change as CDC sends it; its activity identifies the organization by the row's id. */
 const organizationEvent = (action: 'create' | 'update' | 'delete') =>
   ({
-    ...(action === 'update' && { signalCounters: { 'channel.updated': 4 } }),
     id: `activity-${action}-${org}`,
     type: `organization.${action}d`,
     action,
@@ -91,7 +88,7 @@ const organizationEvent = (action: 'create' | 'update' | 'delete') =>
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
 describe("entities listeners: an organization's own row changes", () => {
-  it('signals its update to every reader of the organization, with its counter, and its create and delete to nobody', async () => {
+  it('signals its update to every reader of the organization, and its create and delete to nobody', async () => {
     for (const action of ['create', 'update', 'delete'] as const) activityBus.emit(organizationEvent(action));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -100,7 +97,7 @@ describe("entities listeners: an organization's own row changes", () => {
       [
         'channel.updated',
         { kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'organization', id: org }) },
-        { organizationId: org, subjectId: org, counter: 4 },
+        { organizationId: org, subjectId: org },
       ],
     ]);
   });

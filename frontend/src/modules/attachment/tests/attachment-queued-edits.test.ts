@@ -29,9 +29,6 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 const { attachmentQueryKeys, attachmentsCanonicalOptions, useAttachmentCreateMutation, useAttachmentDeleteMutation, useAttachmentUpdateMutation } =
   await import('~/modules/attachment/query');
 const { fetchRange, writeServerRows } = await import('~/query/sync/sync-cache');
-const { handleStreamChange } = await import('~/query/sync/stream-changes');
-const { sourceId } = await import('~/query/writes/stx');
-const { userStore } = await import('~/modules/user/user-store');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
 const ctx = { organizationId: 'org-1' };
@@ -179,7 +176,6 @@ describe('a remote change of a row with a pending mutation', () => {
   });
 
   it('reads the list again after the server rejects a delete: the row put back missed what arrived while it was pending', async () => {
-    // The canonical key is the home list, or a filtered key where attachments also live below the organization.
     const canonical = attachmentsCanonicalOptions(ctx);
     queryClient.setQueryData(canonical.queryKey, { results: [attachment(att1), attachment(att2)], totalSize: 2 });
     // An active observer, like a screen showing the list, makes the read after the rejection run at once.
@@ -246,30 +242,19 @@ describe('the echo of the tab’s own write', () => {
     onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
     const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
     primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
-    userStore.setState({ user: { id: 'user-a' } as never });
-    onTestFinished(() => userStore.getState().reset());
     let respond = (_row: Attachment) => {};
     updateAttachment.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the response.
+    // The server gives the description a new HLC timestamp and derives the name; the range its stream change announces is read before the response.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',
-      stx: { mutationId: 'm-1', sourceId, fieldTimestamps: { description: '200:0000:aaaaa' } },
+      stx: { mutationId: 'm-1', sourceId: 'this-tab', fieldTimestamps: { description: '200:0000:aaaaa' } },
     });
-    handleStreamChange({
-      action: 'update',
-      productType: 'attachment',
-      ...ctx,
-      channelId: null,
-      path: ctx.organizationId,
-      rows: [{ subjectId: att1, seq: 3, stx: stored.stx, actorId: 'user-a' }],
-      overflow: null,
-      jitterWindow: null,
-      propagation: null,
-    });
+    listAttachments.mockResolvedValue({ results: [stored], totalSize: 1 });
+    await readRange();
     respond(stored);
     await settled('update');
 

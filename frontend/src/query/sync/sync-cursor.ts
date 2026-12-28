@@ -6,6 +6,7 @@ import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import { productTypeOf } from '~/query/lists/create-query-keys';
+import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, type SeqRange, seqOf } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import type { RowBase } from '~/query/lists/types';
@@ -68,6 +69,7 @@ export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'a
   const unread = (rows ?? []).filter((row) => cursor === undefined || (seqOf(row) ?? cursor + 1) > cursor);
 
   writeServerRows(range.productType, unread, range.organizationId);
+  patchEmbeddingHosts(range.productType, unread);
   for (const read of readsOf(range)) {
     read.organizationId = range.organizationId;
     for (const row of unread) if (read.queryKey[1] === 'list' || read.queryKey[2] === row.id) read.rows.set(row.id, row);
@@ -81,7 +83,7 @@ export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'a
   return unread;
 }
 
-/** Invalidates all cached queries for `lane` and optionally advances its cursor. */
+/** Invalidates all cached queries for `lane` and for the hosts that embed its rows, and optionally advances its cursor. */
 export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
   if (cursor !== undefined) setCursor(lane, cursor);
   for (const read of readsOf(lane)) read.missed = true;
@@ -95,6 +97,8 @@ export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: 
     refetchType,
     predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === lane.organizationId,
   });
+  // A host can be on screen while the lane of the rows it embeds is not.
+  invalidateEmbeddingHosts(lane.productType, lane.organizationId, refetchDueAt === null ? 'active' : 'none');
 }
 
 /** Records current membership roles and invalidates org lanes when roles change (range fetches cannot reflect permission shifts). */

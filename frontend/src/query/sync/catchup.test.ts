@@ -33,19 +33,6 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-// The deferral tests assert when propagation runs relative to the delta fetch.
-const propagateEmbeddingsSpy = vi.fn();
-vi.mock('~/query/lists/embedding-hosts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/query/lists/embedding-hosts')>();
-  return {
-    ...actual,
-    patchEmbeddingHosts: (hint: Parameters<typeof actual.patchEmbeddingHosts>[0]) => {
-      propagateEmbeddingsSpy(hint);
-      return actual.patchEmbeddingHosts(hint);
-    },
-  };
-});
-
 vi.mock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
 vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/me/memberships-cache')>()),
@@ -72,11 +59,12 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.
 
 stubLocalStorage();
 
-const { createEntityKeys } = await import('~/query/lists/create-query-keys');
+const { createEntityKeys, createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setLastMove, setSignalCounter, signalCounterOf, syncStore } =
   await import('~/query/sync/sync-store');
+const { getSyncTier } = await import('~/query/sync/on-screen');
 const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareLanesFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
@@ -115,6 +103,13 @@ const observeList = (queryKey: readonly unknown[]) => {
   const unsubscribe = new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
   return { listFetch, unsubscribe };
 };
+
+// Labels exist only in the mocked config's embeddings, hence the cast.
+const labelLane = { organizationId: 'org-1', productType: 'label' as ProductEntityType };
+const labelKeys = createProductKeys<Record<string, never>>(labelLane.productType);
+const attachmentKeys = createEntityKeys<Record<string, never>>('attachment');
+const label = (id: string, name: string, seq: number) => ({ id, organizationId: 'org-1', name, seq, updatedAt: `2026-01-0${seq}` });
+const hostList = (...labels: ReturnType<typeof label>[]) => ({ results: [{ id: 'att-1', organizationId: 'org-1', labels }], totalSize: 1 });
 
 describe('catchup processor (lane-driven)', () => {
   afterEach(() => {
@@ -215,29 +210,20 @@ describe('catchup processor (lane-driven)', () => {
     expect(rangeFetch).not.toHaveBeenCalled();
   });
 
-  it('refetches the hosts of the rows an embedding hint lists when the lane has no cached list to fetch a range for', async () => {
-    // Labels exist only in the mocked config's embeddings, hence the cast.
-    const label = 'label' as ProductEntityType;
-    const labelKeys = createEntityKeys<Record<string, never>>(label);
-    const attachmentKeys = createEntityKeys<Record<string, never>>('attachment');
+  it.each([
+    ['a cursor but no cached list to fetch a range for', 4],
+    ['no cursor', undefined],
+  ])('refetches the hosts of an embedded lane with %s: no range brings the rows they copied', async (_lane, cursor) => {
     registerEntityQueryKeys(labelKeys, vi.fn());
     registerEntityQueryKeys(attachmentKeys, vi.fn());
-    setCursor({ organizationId: 'org-1', productType: label }, 4);
+    if (cursor !== undefined) setCursor(labelLane, cursor);
     // The host's copy of the label and the label's detail, both from before the rename.
-    queryClient.setQueryData(attachmentKeys.list.org('org-1'), {
-      results: [{ id: 'att-1', organizationId: 'org-1', labels: [{ id: 'label-1', name: 'old' }] }],
-      totalSize: 1,
-    });
-    queryClient.setQueryData(labelKeys.detail.byId('label-1'), { id: 'label-1', organizationId: 'org-1', name: 'old' });
+    queryClient.setQueryData(attachmentKeys.list.org('org-1'), hostList(label('label-1', 'old', 3)));
+    queryClient.setQueryData(labelKeys.detail.byId('label-1'), label('label-1', 'old', 3));
 
-    await handleStreamCatchup({
-      organizations: { 'org-1': { signals: {}, propagation: [{ embeddedProductType: label, update: ['label-1'], remove: [] }] } },
-      lanes: [{ organizationId: 'org-1', productType: label, frontier: 9 }],
-      generation: 1,
-    });
+    await handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }], generation: 1 });
 
-    expect(cursorOf({ organizationId: 'org-1', productType: label })).toBe(9);
-    // Nothing fetched the renamed label and no range past the moved cursor lists it: its copies are invalidated here.
+    expect(cursorOf(labelLane)).toBe(9);
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
   });
@@ -346,49 +332,53 @@ describe('catchup → fetch prioritizer fold', () => {
     vi.clearAllMocks();
   });
 
-  it("holds a background org's catchup to its flush: the range fetch, the cursor and the propagation hint all wait for it", async () => {
-    const { getSyncTier } = await import('~/query/sync/on-screen');
+  /** Two labels a host copied, and a range that renames one and deletes the other. */
+  const missLabelChanges = (duringFetch = () => {}) => {
+    const rangeFetch = vi.fn(async () => {
+      duringFetch();
+      return { results: [label('label-1', 'renamed', 8), { ...label('label-2', 'gone', 9), deletedAt: '2026-01-09' }], totalSize: 2 };
+    });
+    registerEntityQueryKeys(labelKeys, rangeFetch);
+    registerEntityQueryKeys(attachmentKeys, vi.fn());
+    setCursor(labelLane, 4);
+    const labels = [label('label-1', 'old', 3), label('label-2', 'gone', 4)];
+    queryClient.setQueryData(labelKeys.list.org('org-1'), { results: labels, totalSize: 2 });
+    queryClient.setQueryData(attachmentKeys.list.org('org-1'), hostList(...labels));
+    return rangeFetch;
+  };
+  const catchUpLabels = () => handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }], generation: 1 });
+  const hostCopies = () =>
+    queryClient.getQueryData<ReturnType<typeof hostList>>(attachmentKeys.list.org('org-1'))?.results[0].labels.map(({ name }) => name);
+
+  it("holds a background org's catchup to its flush: the range fetch, the cursor and the copies in the hosts all wait for it", async () => {
     vi.mocked(getSyncTier).mockReturnValue({ min: 2000, max: 30_000 });
+    const rangeFetch = missLabelChanges();
 
-    const keys = createEntityKeys<Record<string, never>>('attachment');
-    const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
-    registerEntityQueryKeys(keys, rangeFetch);
-
-    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
-    queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
-
-    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [] };
-    const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
-    await handleStreamCatchup(response);
-
-    // The hint waits for the range that carries the fresh embedded rows, and the cursor for their ingestion.
+    await catchUpLabels();
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(propagateEmbeddingsSpy).not.toHaveBeenCalled();
-    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
+    expect(hostCopies()).toEqual(['old', 'gone']);
+    expect(cursorOf(labelLane)).toBe(4);
 
     await flushAllNow();
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
-    expect(propagateEmbeddingsSpy).toHaveBeenCalledExactlyOnceWith(hint);
-    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
+    expect(hostCopies()).toEqual(['renamed']);
+    expect(cursorOf(labelLane)).toBe(9);
   });
 
-  it('propagates at once for a viewing org, whose delta fetch was awaited inline', async () => {
-    const { getSyncTier } = await import('~/query/sync/on-screen');
+  it('must not put the fetched row in the hosts of a viewing org while an own edit of it that began during the fetch is pending', async () => {
     vi.mocked(getSyncTier).mockReturnValue({ min: 0, max: 0 });
+    missLabelChanges(() => {
+      const edit = queryClient.getMutationCache().build(queryClient, { mutationKey: labelKeys.update, mutationFn: () => new Promise(() => {}) });
+      void edit.execute({ id: 'label-1', ops: { name: 'own edit' } });
+      const edited = [label('label-1', 'own edit', 3), label('label-2', 'gone', 4)];
+      queryClient.setQueryData(labelKeys.list.org('org-1'), { results: edited, totalSize: 2 });
+      queryClient.setQueryData(attachmentKeys.list.org('org-1'), hostList(...edited));
+    });
 
-    const keys = createEntityKeys<Record<string, never>>('attachment');
-    const rangeFetch = vi.fn(async () => ({ results: [{ id: 'att-1', organizationId: 'org-1', seq: 9 }], totalSize: 1 }));
-    registerEntityQueryKeys(keys, rangeFetch);
+    await catchUpLabels();
 
-    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
-    queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
-
-    const hint = { embeddedProductType: 'attachment', update: ['host-1'], remove: [] };
-    const response = { ...okLaneResponse(9), organizations: { 'org-1': { signals: {}, propagation: [hint] } } } as CatchUpMyStreamResponse;
-    await handleStreamCatchup(response);
-
-    expect(rangeFetch).toHaveBeenCalledTimes(1);
-    expect(propagateEmbeddingsSpy).toHaveBeenCalledTimes(1);
+    expect(hostCopies()).toEqual(['own edit']);
+    expect(cursorOf(labelLane)).toBe(9);
   });
 });
 
@@ -404,43 +394,20 @@ describe('a durable signal heard live', () => {
     lanes: [],
     generation: 1,
   });
-  const deleted = (counter: number) => ({ type: 'channel.deleted', organizationId: 'org-1', subjectId: `project-${counter}`, counter });
-
-  it('is not run again at the next catchup', async () => {
-    setSignalCounter('org-1', 'channel.deleted', 3);
-
-    handleStreamSignal(deleted(4));
-    await handleStreamCatchup(signalsResponse(4));
-
-    expect(channelDeleted).toHaveBeenCalledExactlyOnceWith(deleted(4), { missed: false });
-  });
+  const deleted = { type: 'channel.deleted', organizationId: 'org-1', subjectId: 'project-5' };
 
   it('must not hide one missed across a stream break: the next catchup still runs it', async () => {
     setSignalCounter('org-1', 'channel.deleted', 3);
 
-    // Counter 4 went out while the stream was down; 5 arrives on the new stream.
-    handleStreamSignal(deleted(5));
+    // Change 4 went out while the stream was down; 5 arrives on the new stream.
+    handleStreamSignal(deleted);
     await handleStreamCatchup(signalsResponse(5));
 
     expect(channelDeleted.mock.calls).toEqual([
-      [deleted(5), { missed: false }],
+      [deleted, { missed: false }],
       [{ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true }],
     ]);
     expect(signalCounterOf('org-1', 'channel.deleted')).toBe(5);
-  });
-
-  it('must not take the counter of one whose live handler threw: the next catchup runs it again', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    setSignalCounter('org-1', 'channel.deleted', 3);
-    channelDeleted.mockImplementationOnce(() => {
-      throw new Error('handler failed');
-    });
-
-    handleStreamSignal(deleted(4));
-    await handleStreamCatchup(signalsResponse(4));
-
-    expect(channelDeleted).toHaveBeenLastCalledWith({ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true });
-    vi.mocked(console.error).mockRestore();
   });
 
   it('must not hide one after the sync counters were rebuilt, whose new count reaches the stored counter by coincidence', async () => {

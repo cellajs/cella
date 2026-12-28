@@ -100,71 +100,27 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
   });
 
   it('lists to each reader the rows it may read, also when that is not the first', async () => {
-    // A stale topic registration after membership removal: sending must still evaluate each row.
-    const moved = fakeSubscriber([membership(orgA, memberRole, 'moved-user')], 'moved-user', [orgA, orgB], orgB);
-    const adminB = fakeSubscriber([membership(orgB, 'admin', 'admin-b')], 'admin-b', [orgB], orgB);
-    for (const { subscriber } of [moved, adminB]) streamSubscriberManager.register(subscriber);
+    const author = fakeSubscriber([membership(orgA, memberRole, 'member-user')], 'member-user', [orgA], orgA);
+    const admin = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
+    for (const { subscriber } of [author, admin]) streamSubscriberManager.register(subscriber);
 
-    // Each may read one row only: judging the first row alone skips the moved user, and listing every row leaks one.
     await sendChange(
-      attachmentEvent(orgB, [
-        { seq: 20, rowData: attachmentRow('attachment-a', orgB) },
-        // Authored by the subscriber, so readable under both read:1 and read:'own'.
-        { seq: 21, rowData: attachmentRow('attachment-b', orgA, { createdBy: 'moved-user' }) },
+      attachmentEvent(orgA, [
+        { seq: 20, rowData: attachmentRow('attachment-a', orgA) },
+        { seq: 21, rowData: attachmentRow('attachment-b', orgA, { createdBy: 'member-user' }) },
       ]),
     );
 
-    expect(moved.received.map((change) => change.rows.map(({ subjectId }) => subjectId))).toEqual([['attachment-b']]);
-    expect(adminB.received.map((change) => change.rows.map(({ subjectId }) => subjectId))).toEqual([['attachment-a']]);
-  });
-
-  it("tells a reader of a one-row event that row's seq and the stx and writer of its write", async () => {
-    const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
-    streamSubscriberManager.register(member.subscriber);
-    const stx = { mutationId: 'mut-1', sourceId: 'tab-a', fieldTimestamps: {} };
-
-    await sendChange(attachmentEvent(orgA, [{ seq: 7, stx, actorId: 'writer-user', rowData: attachmentRow('attachment-1', orgA) }]));
-
-    // The browser tab that wrote the row recognises its own write by the stx and fetches nothing.
-    expect(member.received).toEqual([
+    expect(author.received).toEqual([expect.objectContaining({ afterSeq: 20, untilSeq: 21, rows: [{ subjectId: 'attachment-b', seq: 21 }] })]);
+    expect(admin.received).toEqual([
       expect.objectContaining({
-        rows: [{ subjectId: 'attachment-1', seq: 7, stx: { mutationId: 'mut-1', sourceId: 'tab-a' }, actorId: 'writer-user' }],
-      }),
-    ]);
-  });
-
-  it('tells a reader of an event of several rows each row with its own seq and write, in event order', async () => {
-    const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
-    streamSubscriberManager.register(member.subscriber);
-
-    // Sequence values of one audience need not be contiguous or in order: 21 belongs to another audience.
-    const rows = [22, 20, 23].map((seq) => ({ seq, actorId: `writer-${seq}`, rowData: attachmentRow(`attachment-${seq}`, orgA) }));
-    await sendChange(attachmentEvent(orgA, rows));
-
-    expect(member.received).toHaveLength(1);
-    expect(member.received[0].rows).toEqual(
-      [22, 20, 23].map((seq) => ({ subjectId: `attachment-${seq}`, seq, stx: null, actorId: `writer-${seq}` })),
-    );
-  });
-
-  it('gives deleted rows, which hold no seq, a notification without one, every row listed', async () => {
-    const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
-    streamSubscriberManager.register(member.subscriber);
-    const deleted = { type: 'attachment.deleted', action: 'delete' };
-
-    await sendChange(attachmentEvent(orgA, [{ rowData: attachmentRow('attachment-1', orgA) }], deleted));
-    const rows = ['attachment-2', 'attachment-3'].map((id) => ({ rowData: attachmentRow(id, orgA) }));
-    await sendChange(attachmentEvent(orgA, rows, deleted));
-
-    expect(member.received.map(({ action, rows }) => [action, rows.map(({ subjectId, seq }) => [subjectId, seq])])).toEqual([
-      ['delete', [['attachment-1', null]]],
-      [
-        'delete',
-        [
-          ['attachment-2', null],
-          ['attachment-3', null],
+        afterSeq: 19,
+        untilSeq: 21,
+        rows: [
+          { subjectId: 'attachment-a', seq: 20 },
+          { subjectId: 'attachment-b', seq: 21 },
         ],
-      ],
+      }),
     ]);
   });
 

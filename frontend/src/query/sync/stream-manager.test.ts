@@ -119,10 +119,10 @@ const changeFrame = (organizationId: string): StreamChange => ({
   organizationId,
   channelId: null,
   path: organizationId,
+  afterSeq: null,
+  untilSeq: null,
   rows: [],
-  overflow: null,
   jitterWindow: null,
-  propagation: null,
 });
 
 const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.flatMap(([message]) => (message.type === type ? [message] : []));
@@ -523,8 +523,10 @@ describe('a follower whose cursor passed a move it never heard of', () => {
 
     await h.manager.connect();
     expect(h.manager.store.getState().status).toBe('live');
-    const row = { subjectId: 'edited', seq: 9, stx: null, actorId: null };
-    tabs.receive({ type: 'stream-change', change: { ...changeFrame('org-1'), rows: [row] } });
+    tabs.receive({
+      type: 'stream-change',
+      change: { ...changeFrame('org-1'), afterSeq: 8, untilSeq: 9, rows: [{ subjectId: 'edited', seq: 9 }] },
+    });
     await vi.waitFor(() => expect(cursorOf(lane)).toBe(9));
     expect(listFetch).not.toHaveBeenCalled();
 

@@ -24,10 +24,10 @@ import type { EnrichedOrganization } from '~/modules/organization/types';
 import { cacheUpdate } from '~/query/lists/cache-mutations';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
 import { preserveIncluded } from '~/query/lists/preserve-included';
+import type { PageRequest } from '~/query/lists/read-whole-list';
 import type { ListFilters, ListPage, MutationData } from '~/query/types';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 

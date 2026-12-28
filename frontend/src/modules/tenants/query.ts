@@ -24,8 +24,8 @@ import { withStepUp } from '~/modules/auth/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData } from '~/query/types';
 
@@ -92,7 +92,7 @@ const connectionQueryKeys = {
 export const connectionsQueryOptions = (tenantId: string) =>
   queryOptions({
     queryKey: connectionQueryKeys.list(tenantId),
-    queryFn: () => fetchAllPages((page) => listConnections({ path: { tenantId }, query: page })),
+    queryFn: () => readWholeList((page) => listConnections({ path: { tenantId }, query: page })),
     meta: inPlaceErrorMeta(),
   });
 

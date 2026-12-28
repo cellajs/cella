@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { z } from '@hono/zod-openapi';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { ChangeEventType, EntityType, ProductEntityType } from 'shared';
-import { permissionRowDataSchema } from 'shared/sync/permission-row-data';
+import { type PermissionRowData, permissionRowDataSchema } from 'shared/sync/permission-row-data';
 import { apiSpanNames, remoteParentContext, type TraceContext } from 'shared/telemetry/tracing';
 import { otel } from '#/lib/tracing';
 import { activitySchema, type WireActivity } from '#/modules/activities/activities-schema';
@@ -17,19 +17,22 @@ export const perRowActivityColumns = { id: true, actorId: true, subjectId: true,
 /** One of the `perRowActivityColumns`. */
 export type PerRowActivityColumns = keyof typeof perRowActivityColumns;
 
-/** One product row: `seq` is its sequence value, `movedFrom` a moved row's permission fields before the move. */
-export const activityRowSchema = z.object({
+/** One product row as CDC sends it: `seq` is its sequence value, `movedFrom` a moved row's permission fields before the move. */
+export const messageRowSchema = z.object({
   activityId: activitySchema.shape.id,
   actorId: activitySchema.shape.actorId,
   changedFields: activitySchema.shape.changedFields,
   stx: activitySchema.shape.stx,
-  rowData: permissionRowDataSchema,
+  // Its channel id columns are the message's `ancestorIds`: a row cannot disagree with the place that decides who reads it.
+  rowData: permissionRowDataSchema.pick({ id: true, createdBy: true, deletedAt: true, publishedAt: true }),
   seq: z.number().optional(),
   movedFrom: permissionRowDataSchema.nullable().optional(),
 });
 
 /** One product row of an event, with the activity it was recorded as. */
-export type ActivityRow = z.infer<typeof activityRowSchema>;
+export interface ActivityRow extends Omit<z.infer<typeof messageRowSchema>, 'rowData'> {
+  rowData: PermissionRowData;
+}
 
 /** Fields every event carries; `trace` stays internal, for OTel correlation. */
 interface ActivityEventBase extends Omit<WireActivity, PerRowActivityColumns> {
@@ -40,12 +43,11 @@ interface ActivityEventBase extends Omit<WireActivity, PerRowActivityColumns> {
 export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, PerRowActivityColumns> {
   rowData: unknown;
   rows: null;
-  signalCounters?: Record<string, number>;
   /** The request that wrote the change; absent on a write no request made. */
   requestId?: string;
 }
 
-/** In-memory CDC event of product rows one audience may read; a row holds its permission fields and no content. */
+/** In-memory CDC event of product rows in one place: their channel ids are equal. A row holds its permission fields and no content. */
 export interface ProductActivityEvent extends ActivityEventBase {
   entityType: ProductEntityType;
   organizationId: string;

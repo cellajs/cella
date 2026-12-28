@@ -31,7 +31,7 @@ import { userQueryKeys } from '~/modules/user/query';
 import { userStore } from '~/modules/user/user-store';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { queryClient } from '~/query/query-client';
 import type { MutationData } from '~/query/types';
 
@@ -59,11 +59,11 @@ export const loadMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 
 export const meAuthorizedAppsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.authorizedApps,
-    queryFn: () => fetchAllPages((page) => listAuthorizedApps({ query: page })),
+    queryFn: () => readWholeList((page) => listAuthorizedApps({ query: page })),
   });
 
 export const meInvitationsQueryOptions = () =>
-  queryOptions({ queryKey: meKeys.invites, queryFn: () => fetchAllPages((page) => listMyInvitations({ query: page })) });
+  queryOptions({ queryKey: meKeys.invites, queryFn: () => readWholeList((page) => listMyInvitations({ query: page })) });
 
 export const useUpdateSelfMutation = () =>
   useMutation<User, ApiError, { body: UpdateMeData['body']; toastMessage?: string }>({
@@ -95,7 +95,7 @@ export const applyUpdatedSelf = (updatedUser: User) => {
 export const myMembershipsQueryOptions = () =>
   queryOptions({
     queryKey: meKeys.memberships,
-    queryFn: () => fetchAllPages((page) => listMyMemberships({ query: page })),
+    queryFn: () => readWholeList((page) => listMyMemberships({ query: page })),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

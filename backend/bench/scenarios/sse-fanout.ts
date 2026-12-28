@@ -10,7 +10,7 @@ import { editStored } from '../sync/product';
 
 /** VU indexes of subscribers with an open stream; an edit waits only for those open when it is sent. */
 const listening = new Set<number>();
-/** Edits by mutation id, until every subscriber that was listening has heard them. */
+/** The timed edit of each row by row id, until every subscriber that was listening has heard it. */
 const edits = new Map<string, { sentAt: number; waiting: Set<number> }>();
 
 /** Subscribers read each announcement in the slot the frontend's scheduler takes in the server's jitter window. */
@@ -37,13 +37,13 @@ export default defineScenario({
           mode: scenarioSettings.sseFanout.mode,
           metrics: vu,
           onChange(change, at) {
-            for (const row of change.rows) {
-              const edit = row.stx ? edits.get(row.stx.mutationId) : undefined;
+            for (const { subjectId } of change.rows ?? []) {
+              const edit = edits.get(subjectId);
               if (!edit?.waiting.delete(vu.index)) continue;
               vu.histogram('sync.heard_ms', at - edit.sentAt);
               if (edit.waiting.size > 0) continue;
               vu.histogram('sync.all_heard_ms', at - edit.sentAt);
-              edits.delete(row.stx?.mutationId ?? '');
+              edits.delete(subjectId);
             }
           },
         });
@@ -53,7 +53,7 @@ export default defineScenario({
           await vu.think(scenarioSettings.sseFanout.holdMs).catch(() => {});
         } finally {
           listening.delete(vu.index);
-          for (const [mutationId, edit] of edits) if (edit.waiting.delete(vu.index) && edit.waiting.size === 0) edits.delete(mutationId);
+          for (const [rowId, edit] of edits) if (edit.waiting.delete(vu.index) && edit.waiting.size === 0) edits.delete(rowId);
           // Makes a queued read before the VU ends, like a tab does when it hides.
           await client.disconnect({ flush: true });
         }
@@ -64,12 +64,15 @@ export default defineScenario({
       weight: 1,
       async vu(vu) {
         const { cookie, userIndex } = benchUser(vu.index);
+        const rowId = attachmentProduct.rowId(userIndex % attachmentProduct.total);
         for (let i = 0; i < 20; i++) {
           const edit = attachmentEdit(userIndex);
-          if (listening.size > 0) edits.set(edit.mutationId, { sentAt: performance.now(), waiting: new Set(listening) });
+          // The row's next frame belongs to an edit someone still waits for: a second edit of the row is not timed.
+          const timed = listening.size > 0 && !edits.has(rowId);
+          if (timed) edits.set(rowId, { sentAt: performance.now(), waiting: new Set(listening) });
           const res = await vu.http.patch(edit.path, { json: edit.json, headers: { cookie }, name: 'PATCH /attachments/:id' });
           if (editStored(res, edit.mutationId)) vu.counter('bench.rows_written');
-          else edits.delete(edit.mutationId);
+          else if (timed) edits.delete(rowId);
           await vu.think(500);
         }
       },

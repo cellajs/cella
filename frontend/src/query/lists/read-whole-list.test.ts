@@ -2,8 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
-import { readWholeList } from '~/query/lists/read-whole-list';
+import { fetchWithinRateLimit, type PageRequest, readWholeList } from '~/query/lists/read-whole-list';
 import type { ListPage } from '~/query/types';
 
 vi.mock('~/utils/waits', async (importOriginal) => {
@@ -63,7 +62,9 @@ function backend(
   });
 }
 
-const read = <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>, signal?: AbortSignal) => readWholeList(fetchPage, { list: 'row', signal });
+/** Reads as an export does: each page waits for the rate limit and tries again. */
+const read = async <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>, signal?: AbortSignal) =>
+  (await readWholeList((page) => fetchWithinRateLimit(() => fetchPage(page), signal), { list: 'row' })).results;
 
 /** Ids of rows that exist at both the start and the end of a read that `held` lacks. */
 const missed = (start: Row[], end: Row[], held: Row[]) => {

@@ -50,8 +50,6 @@ export {
 export { sharedErrorResponses } from '#/schemas/error-response-schemas';
 export { minimalBaseSchema } from '#/schemas/minimal-base';
 export {
-  type CatchupLane,
-  type CatchupOrganization,
   type StreamCatchupResponse,
   type StreamChange,
   type StreamErrorPayload,

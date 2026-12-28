@@ -35,7 +35,6 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 }));
 
 import { resourceLimits } from '../constants';
-import { replicationStatus } from '../lib/replication-health-status';
 import { replicationState } from '../lib/replication-state';
 import { gradeHealth } from '../network/health';
 
@@ -57,31 +56,6 @@ beforeEach(() => {
   Object.assign(world, { apiAwaySince: null, slotStatus: 'reserved', lagBytes: 0, eventLoopDelayMs: 0 });
   // A CDC process that reads: every case below takes one thing away from it.
   replicationState.subscribed = true;
-});
-
-describe('replicationStatus: the status CDC publishes', () => {
-  it.each([
-    { subscribed: true, away: false, status: 'active' },
-    { subscribed: false, away: false, status: 'stopped' },
-    { subscribed: true, away: true, status: 'paused' },
-    { subscribed: false, away: true, status: 'paused' },
-  ])('is $status when subscribed is $subscribed and the API away is $away', ({ subscribed, away, status }) => {
-    replicationState.subscribed = subscribed;
-    world.apiAwaySince = away ? new Date() : null;
-
-    expect(replicationStatus()).toBe(status);
-  });
-
-  it('must not stay paused once the API is back between two reads, while no subscription is open', () => {
-    replicationState.subscribed = false;
-    world.apiAwaySince = minutesAgo(10);
-    expect(replicationStatus()).toBe('paused');
-
-    // The socket alone keeps the away stamp: no second stamp is left behind to turn health unhealthy later.
-    world.apiAwaySince = null;
-    expect(replicationStatus()).toBe('stopped');
-    expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped'] });
-  });
 });
 
 describe('gradeHealth', () => {
@@ -153,10 +127,11 @@ describe('gradeHealth', () => {
 
   describe('degraded: it passes by itself', () => {
     it('reports the API away for less than five minutes', () => {
+      replicationState.subscribed = false;
       world.apiAwaySince = minutesAgo(4);
 
       expect(grade()).toEqual({ status: 'degraded', reasons: ['api_away'] });
-      expect(gradeHealth().details.replication).toBe('paused');
+      expect(gradeHealth().details.replication).toBe('stopped');
     });
 
     it('is degraded when it never connected to the API, and turns unhealthy after five minutes', () => {

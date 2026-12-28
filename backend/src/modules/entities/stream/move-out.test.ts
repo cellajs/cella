@@ -94,8 +94,7 @@ describe('sendMoveOuts', () => {
       productType: 'attachment',
       // Computed from movedFrom's ancestor ids; org-homed attachments resolve to the org id.
       channelId: org,
-      // No browser tab takes the frame for its echo: it carries no stx or writer, although the row has them.
-      rows: [{ subjectId: 'att-1', seq: 7, stx: null, actorId: null }],
+      rows: [{ subjectId: 'att-1', seq: null }],
     });
   });
 
@@ -140,10 +139,10 @@ describe('sendMoveOuts', () => {
     );
 
     expect(member.received).toHaveLength(1);
-    expect(member.received[0]).toMatchObject({ action: 'moveOut', rows: [{ subjectId: 'att-2', seq: 8 }] });
+    expect(member.received[0]).toMatchObject({ action: 'moveOut', rows: [{ subjectId: 'att-2', seq: null }] });
   });
 
-  it('sends each reader one frame for a reparent of 80 rows, listing them by id past the row cap', async () => {
+  it('sends each reader one frame for a reparent of 80 rows, which lists them up to the row cap and else tells the client to reread', async () => {
     const admins = ['admin-a', 'admin-b'].map((userId) => fakeSubscriber([organizationMembership(org, 'admin', userId)], userId));
     const author = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     for (const { subscriber } of [...admins, author]) streamSubscriberManager.register(subscriber);
@@ -158,13 +157,9 @@ describe('sendMoveOuts', () => {
     await sendMoveOuts(updateEvent(rows));
 
     for (const { received } of admins) {
-      expect(received).toEqual([
-        expect.objectContaining({ action: 'moveOut', channelId: org, rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids } }),
-      ]);
+      expect(received).toEqual([expect.objectContaining({ action: 'moveOut', channelId: org, afterSeq: null, untilSeq: null, rows: null })]);
     }
-    // 40 rows or all 80, by the member policy: one frame either way.
     expect(author.received).toHaveLength(1);
-    const named = [...author.received[0].rows.map(({ subjectId }) => subjectId), ...(author.received[0].overflow?.subjectIds ?? [])];
-    expect(named).toEqual(expect.arrayContaining(ids.slice(0, 40)));
+    expect(author.received[0].rows?.map(({ subjectId }) => subjectId)).toEqual(ids.slice(0, 40));
   });
 });

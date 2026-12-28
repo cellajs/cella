@@ -20,7 +20,7 @@ import { openInviteDialog } from '~/modules/memberships/invite/invite-users';
 import type { MembersTableProps } from '~/modules/memberships/members-table/members-table';
 import { fetchMembersForExport } from '~/modules/memberships/query';
 import type { Member, MembersSearch } from '~/modules/memberships/types';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
+import type { PageRequest } from '~/query/lists/read-whole-list';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 interface MembersTableBarProps extends Required<MembersTableProps>, BaseTableBarProps<Member, MembersSearch> {

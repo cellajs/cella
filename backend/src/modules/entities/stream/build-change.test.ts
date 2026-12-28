@@ -1,150 +1,66 @@
 // review:unreviewed
 
-import { generateId } from 'shared/utils/entity-id';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
+import { buildMoveOut, buildStreamChange } from './build-change';
+import { maxStreamChangeRows } from './frames';
 
-// The template declares no product embedding: the test adds one for a change to carry a hint.
-vi.mock('shared', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('shared')>();
-  return {
-    ...actual,
-    appConfig: {
-      ...actual.appConfig,
-      productEmbeddings: [{ embeddedProductType: 'attachment', hostProductType: 'attachment', hostColumn: 'attachments' }],
-    },
-  };
-});
+const org = 'org-build-change';
 
-const { buildStreamChange } = await import('./build-change');
-const { maxPendingStreamBytes, maxStreamChangeIds, maxStreamChangeRows } = await import('./frames');
-
-const org = 'org-hint';
-
-const row = (id: string, seq: number, deletedAt: string | null = null): ActivityRow => ({
+const row = (id: string, seq?: number): ActivityRow => ({
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
   stx: null,
-  rowData: { id, organizationId: org, deletedAt },
+  rowData: { id, organizationId: org },
   seq,
-  movedFrom: null,
 });
 
-const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
-  mockProductEvent({
-    type: `attachment.${action}d`,
-    action,
-    entityType: 'attachment',
-    resourceType: null,
-    organizationId: org,
-    rowData: null,
-    rows,
-    trace: null,
+const rowsOf = (count: number, seqOf: (index: number) => number | undefined) =>
+  Array.from({ length: count }, (_, index) => row(`a${index}`, seqOf(index)));
+
+const eventOf = (action: 'update' | 'delete', rows: ActivityRow[]) =>
+  mockProductEvent({ type: `attachment.${action}d`, action, entityType: 'attachment', organizationId: org, rows });
+
+/** A client fetches the range a frame gives, removes a listed row without a seq, and rereads the lane when it gets neither. */
+describe('buildStreamChange: the rows and the range of a frame', () => {
+  it.each([
+    ['rows out of order', [row('a1', 9), row('a2', 7)], { afterSeq: 6, untilSeq: 9 }],
+    ['one of two rows without a seq', [row('a1', 9), row('a2')], { afterSeq: 8, untilSeq: 9 }],
+    ['rows without a seq', [row('a1'), row('a2')], { afterSeq: null, untilSeq: null }],
+  ])('lists every row, and the range of those with a seq: %s', (_case, rows, range) => {
+    const listed = rows.map(({ rowData, seq }) => ({ subjectId: rowData.id, seq: seq ?? null }));
+    expect(buildStreamChange(eventOf('delete', rows))).toMatchObject({ ...range, rows: listed });
   });
 
-/** A client learns of a change to an embedded row only from the hint, which lists every row of the message. */
-describe('buildStreamChange: the propagation hint of an embedded product', () => {
-  it('lists the one row of a single-row message', () => {
-    expect(buildStreamChange(event('update', [row('a1', 7)])).propagation).toMatchObject({
-      embeddedProductType: 'attachment',
-      update: ['a1'],
-      remove: [],
+  it('lists as many rows as the cap, and past it none: the range alone', () => {
+    const seqOf = (index: number) => 100 + index * 2;
+
+    expect(buildStreamChange(eventOf('update', rowsOf(maxStreamChangeRows, seqOf))).rows).toHaveLength(maxStreamChangeRows);
+    expect(buildStreamChange(eventOf('update', rowsOf(maxStreamChangeRows + 1, seqOf)))).toMatchObject({
+      rows: null,
+      afterSeq: 99,
+      untilSeq: 100 + maxStreamChangeRows * 2,
     });
   });
 
-  it('must not name the first row only when a message holds several', () => {
-    const change = buildStreamChange(event('update', [row('a1', 7), row('a2', 8), row('a3', 9)]));
+  it('must not give a range past the cap that misses a row without a seq', () => {
+    const rows = rowsOf(maxStreamChangeRows + 1, (index) => (index === 0 ? undefined : index));
 
-    expect(change.propagation).toMatchObject({ update: ['a1', 'a2', 'a3'], remove: [] });
-    expect(change.rows.map(({ subjectId, seq }) => [subjectId, seq])).toEqual([
-      ['a1', 7],
-      ['a2', 8],
-      ['a3', 9],
-    ]);
-  });
-
-  it('removes every row of a soft delete, which arrives as a delete with a seq per row', () => {
-    const change = buildStreamChange(event('delete', [row('a1', 7, '2026-10-01T10:00:00.000Z'), row('a2', 8, '2026-10-01T10:00:00.000Z')]));
-
-    expect(change.propagation).toMatchObject({ update: [], remove: ['a1', 'a2'] });
-    expect(change.rows.map(({ subjectId, seq }) => [subjectId, seq])).toEqual([
-      ['a1', 7],
-      ['a2', 8],
-    ]);
-  });
-
-  it('removes every row of a delete', () => {
-    const change = buildStreamChange(event('delete', [row('a1', 0), row('a2', 0)]));
-
-    expect(change.propagation).toMatchObject({ update: [], remove: ['a1', 'a2'] });
+    expect(buildStreamChange(eventOf('delete', rows))).toMatchObject({ rows: null, afterSeq: null, untilSeq: null });
   });
 });
 
-/** A frame past the row cap stays under the pending limit, however large the transaction. */
-describe('buildStreamChange: a frame past the row cap', () => {
-  const many = (count: number, seq: (index: number) => number) => Array.from({ length: count }, (_, index) => row(`a${index}`, seq(index)));
+describe('buildMoveOut', () => {
+  it('gives no seq and no range, although the moved rows have a seq: the subscriber may read none of them', () => {
+    const moved = { ...row('a1', 7), movedFrom: { id: 'a1', organizationId: org } };
 
-  it('lists every row at the cap', () => {
-    const change = buildStreamChange(
-      event(
-        'update',
-        many(maxStreamChangeRows, (index) => index + 1),
-      ),
-    );
-
-    expect(change.rows).toHaveLength(maxStreamChangeRows);
-    expect(change.overflow).toBeNull();
-  });
-
-  it('identifies the range of a create past it, and no row or hint', () => {
-    const change = buildStreamChange(
-      event(
-        'create',
-        many(maxStreamChangeRows + 1, (index) => 100 + index * 2),
-      ),
-    );
-
-    expect(change).toMatchObject({ rows: [], propagation: null, overflow: { afterSeq: 99, untilSeq: 100 + maxStreamChangeRows * 2 } });
-  });
-
-  it('lists 25 deleted rows by id and no range, and 401 by none', () => {
-    const named = buildStreamChange(
-      event(
-        'delete',
-        many(maxStreamChangeRows + 5, () => 0),
-      ),
-    );
-    const unnamed = buildStreamChange(
-      event(
-        'delete',
-        many(maxStreamChangeIds + 1, () => 0),
-      ),
-    );
-
-    expect(named).toMatchObject({ rows: [], propagation: null, overflow: { afterSeq: null, untilSeq: null } });
-    expect(named.overflow?.subjectIds).toEqual(Array.from({ length: maxStreamChangeRows + 5 }, (_, index) => `a${index}`));
-    expect(unnamed.overflow).toEqual({ afterSeq: null, untilSeq: null, subjectIds: null });
-  });
-
-  it('weighs at most a quarter of the pending limit of a stream at the most ids it lists, as a frame of full rows does', () => {
-    // Entity ids are UUIDs: the id is the whole weight of a row here.
-    const rows = Array.from({ length: maxStreamChangeIds }, (_, index) => row(generateId(), index + 1));
-    const bytes = Buffer.byteLength(JSON.stringify(buildStreamChange(event('update', rows))));
-
-    expect(bytes).toBeLessThan(maxPendingStreamBytes / 4);
-
-    // A full row identifies its writer and its write by ids; the write's field timestamps stay off the frame.
-    const fieldTimestamps = { name: '1763456789012:0003:abcdefgh', description: '1763456789012:0004:abcdefgh' };
-    const full = Array.from({ length: maxStreamChangeRows }, (_, index) => ({
-      ...row(generateId(), index + 1),
-      actorId: generateId(),
-      stx: { mutationId: generateId(), sourceId: generateId(), fieldTimestamps },
-    }));
-    const fullChange = buildStreamChange(event('update', full));
-
-    expect(fullChange.rows[0].stx).toEqual({ mutationId: full[0].stx.mutationId, sourceId: full[0].stx.sourceId });
-    expect(Buffer.byteLength(JSON.stringify(fullChange))).toBeLessThan(maxPendingStreamBytes / 4);
+    expect(buildMoveOut(eventOf('update', [moved]), [moved])).toMatchObject({
+      action: 'moveOut',
+      afterSeq: null,
+      untilSeq: null,
+      rows: [{ subjectId: 'a1', seq: null }],
+    });
   });
 });

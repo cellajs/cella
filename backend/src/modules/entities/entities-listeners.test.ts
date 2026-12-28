@@ -162,8 +162,8 @@ describe('entities listeners: a product change on open streams', () => {
     await settle();
 
     expect(reader.sent.map((message) => JSON.parse(message.data))).toEqual([
-      expect.objectContaining({ action: 'update', rows: [expect.objectContaining({ subjectId: 'att-kept', seq: 4 })] }),
-      expect.objectContaining({ action: 'moveOut', rows: [expect.objectContaining({ subjectId: 'att-lost', seq: 6 })] }),
+      expect.objectContaining({ action: 'update', rows: [{ subjectId: 'att-kept', seq: 4 }] }),
+      expect.objectContaining({ action: 'moveOut', rows: [{ subjectId: 'att-lost', seq: null }] }),
     ]);
   });
 });
@@ -303,10 +303,10 @@ describe('entities listeners: an audience under sustained change', () => {
 
     const frames = reader.sent
       .filter(({ event }) => event === 'change')
-      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; overflow: unknown });
-    expect(frames.slice(changeBurst).map(({ rows, overflow }) => [rows.length, overflow])).toEqual([
-      [62, null],
-      [1, null],
+      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; afterSeq: number; untilSeq: number });
+    expect(frames.slice(changeBurst).map(({ rows, afterSeq, untilSeq }) => [rows.length, afterSeq, untilSeq])).toEqual([
+      [62, 0, 62],
+      [1, 62, 63],
     ]);
     expect(frames[changeBurst].rows[0]).toMatchObject({ subjectId: 'att-1', seq: 1 });
     expect(frames[changeBurst + 1].rows[0]).toMatchObject({ subjectId: 'att-63', seq: 63 });

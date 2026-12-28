@@ -8,7 +8,7 @@ import type { TraceContext } from 'shared/telemetry/tracing';
 import { isRecord } from 'shared/utils/as-record';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { serviceSecret } from '#/env';
-import { type ActivityEvent, activityBus, activityRowSchema, perRowActivityColumns } from '#/lib/activity-bus';
+import { type ActivityEvent, activityBus, messageRowSchema, perRowActivityColumns } from '#/lib/activity-bus';
 import { cdcReportStaleMs, type HealthStatus } from '#/lib/health-grades';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { resyncStreams } from '#/modules/entities/helpers/session-streams';
@@ -25,18 +25,19 @@ const messageTraceSchema = z.object({
   lsn: z.string().optional(),
 }) satisfies z.ZodType<TraceContext>;
 
-/** A CDC message: the product rows one audience may read, or the whole row of a change that is no product. */
+/** A CDC message: product rows with equal channel ids, or the whole row of a change that is no product. */
 const cdcMessageSchema = z.union([
   z.object({
     activity: activitySchema.omit(perRowActivityColumns).extend({ entityType: z.enum(appConfig.productEntityTypes), organizationId: z.string() }),
-    rows: z.array(activityRowSchema).min(1),
+    // The channel id columns the rows share, by column; a column the table lacks is absent.
+    ancestorIds: z.record(z.string(), z.string().nullable()),
+    rows: z.array(messageRowSchema).min(1),
     _trace: messageTraceSchema.optional(),
   }),
   z.object({
     activity: activitySchema.extend({ subjectId: z.string().nullable() }),
     rowData: rowDataSchema,
     movedFrom: rowDataSchema.nullable().optional(),
-    signalCounters: z.record(z.string(), z.number().int()).optional(),
     requestId: z.string().optional(),
     _trace: messageTraceSchema.optional(),
   }),
@@ -49,9 +50,13 @@ export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 
 function eventOf(message: CdcMessage): ActivityEvent {
   const trace = message._trace ?? null;
-  if ('rows' in message) return { ...message.activity, rows: message.rows, rowData: null, trace };
-  const { rowData, signalCounters, requestId } = message;
-  return { ...message.activity, rowData, rows: null, signalCounters, requestId, trace };
+  if ('rows' in message) {
+    const { activity, ancestorIds } = message;
+    const rows = message.rows.map((row) => ({ ...row, rowData: { ...ancestorIds, ...row.rowData, organizationId: activity.organizationId } }));
+    return { ...activity, rows, rowData: null, trace };
+  }
+  const { rowData, requestId } = message;
+  return { ...message.activity, rowData, rows: null, requestId, trace };
 }
 
 /** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */

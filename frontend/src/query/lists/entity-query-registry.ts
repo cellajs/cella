@@ -30,7 +30,7 @@ const entityQueryKeysRegistry = new Map<EntityType, EntityKeys>();
 const rangeFetchRegistry = new Map<EntityType, RangeFetch>();
 const equalityFilterKeysRegistry = new Map<EntityType, readonly string[]>();
 
-/** Canonical list data must use home keys: live sync placement and channel observation derive from their shape. */
+/** Canonical list data must use `home` or `all` keys: live sync placement and channel observation derive from their shape. */
 export function registerEntityQueryKeys<TKeys extends EntityKeys>(
   keys: TKeys,
   ...[rangeFetch]: TKeys['all'][0] extends ProductEntityType ? [RangeFetch] : [RangeFetch?]

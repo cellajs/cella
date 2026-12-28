@@ -148,10 +148,10 @@ describe('what the leader tells the other tabs', () => {
       organizationId: 'org-1',
       channelId: null,
       path: 'org-1',
+      afterSeq: null,
+      untilSeq: null,
       rows: [],
-      overflow: null,
       jitterWindow: null,
-      propagation: null,
     };
     const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
     const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 7 };

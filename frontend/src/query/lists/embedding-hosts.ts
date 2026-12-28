@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import type { StreamChange } from 'sdk';
 import { appConfig, type ProductEntityType } from 'shared';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
@@ -8,83 +7,80 @@ import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-que
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { forEachListQuery, isRow, mapListRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
+import { isTombstone } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 
-/** Patches stale embedded references in every host column that `productEmbeddings` declares for this product. */
-export function patchEmbeddingHosts(hint: NonNullable<StreamChange['propagation']>): void {
-  const { embeddedProductType, update, remove } = hint;
-  const embeddings = appConfig.productEmbeddings.filter((embedding) => embedding.embeddedProductType === embeddedProductType);
-  if (embeddings.length === 0 || (update.length === 0 && remove.length === 0)) return;
+const embeddingsOf = (embeddedProductType: ProductEntityType) =>
+  appConfig.productEmbeddings.filter((embedding) => embedding.embeddedProductType === embeddedProductType);
 
-  const updateSet = new Set(update);
-  const removeSet = new Set(remove);
-
-  // The caller guarantees the fresh embedded data is already cached.
-  const freshEmbedded = new Map<string, RowBase>();
-  for (const id of update) {
-    const data = findInCache<RowBase>(embeddedProductType, id);
-    if (data) freshEmbedded.set(id, data);
+/** Patches the hosts of rows a range fetch brought, once those rows are written to the cache: a tombstone leaves its hosts. */
+export function patchEmbeddingHosts(embeddedProductType: ProductEntityType, rows: RowBase[]): void {
+  if (embeddingsOf(embeddedProductType).length === 0) return;
+  const fresh = new Map<string, RowBase>();
+  const removedIds = new Set<string>();
+  for (const row of rows) {
+    if (isTombstone(row)) removedIds.add(row.id);
+    // The cached copy holds an own write still pending, which the fetched row lacks.
+    else fresh.set(row.id, findInCache<RowBase>(embeddedProductType, row.id) ?? row);
   }
-
-  for (const { hostProductType, hostColumn } of embeddings) patchHostCaches(hostProductType, hostColumn, updateSet, removeSet, freshEmbedded);
+  patchHosts(embeddedProductType, fresh, removedIds);
 }
 
-function patchHostCaches(
-  hostProductType: ProductEntityType,
-  hostColumn: string,
-  updateSet: Set<string>,
-  removeSet: Set<string>,
-  freshEmbedded: Map<string, RowBase>,
-): void {
-  if (!hasEntityQueryKeys(hostProductType)) return;
-
-  const keys = getEntityQueryKeys(hostProductType);
-
-  forEachListQuery(keys.list.base, (queryKey, data) => {
-    const patched = mapListRows(data, (items) => patchItems(items, hostColumn, updateSet, removeSet, freshEmbedded));
-    writeKeepingInvalidated(queryKey, () => patched);
-  });
-
-  for (const [queryKey, host] of queryClient.getQueriesData({ queryKey: keys.detail.base })) {
-    if (!isRow(host)) continue;
-    const patched = patchSingleHost(host, hostColumn, updateSet, removeSet, freshEmbedded);
-    writeKeepingInvalidated(queryKey, () => patched);
-  }
-}
-
-/** Patches the writer's cache ahead of the stream; an update's fresh row must already be cached. */
+/** Patches the hosts of rows this client changed or lost; an update's fresh row must already be cached. */
 export function patchEmbeddingHostsOf(embeddedProductType: ProductEntityType, ids: string[], kind: 'update' | 'remove'): void {
-  patchEmbeddingHosts({ embeddedProductType, update: kind === 'update' ? ids : [], remove: kind === 'remove' ? ids : [] });
+  const fresh = new Map<string, RowBase>();
+  for (const id of kind === 'update' ? ids : []) {
+    const row = findInCache<RowBase>(embeddedProductType, id);
+    if (row) fresh.set(id, row);
+  }
+  patchHosts(embeddedProductType, fresh, new Set(kind === 'remove' ? ids : []));
+}
+
+function patchHosts(embeddedProductType: ProductEntityType, fresh: Map<string, RowBase>, removedIds: Set<string>): void {
+  if (fresh.size === 0 && removedIds.size === 0) return;
+  for (const { hostProductType, hostColumn } of embeddingsOf(embeddedProductType)) {
+    if (!hasEntityQueryKeys(hostProductType)) continue;
+    const keys = getEntityQueryKeys(hostProductType);
+
+    forEachListQuery(keys.list.base, (queryKey, data) => {
+      const patched = mapListRows(data, (items) => patchItems(items, hostColumn, fresh, removedIds));
+      writeKeepingInvalidated(queryKey, () => patched);
+    });
+
+    for (const [queryKey, host] of queryClient.getQueriesData({ queryKey: keys.detail.base })) {
+      if (!isRow(host)) continue;
+      const patched = patchSingleHost(host, hostColumn, fresh, removedIds);
+      writeKeepingInvalidated(queryKey, () => patched);
+    }
+  }
 }
 
 /**
- * The hosts of an embedded product refetch: propagation cannot put back a stripped copy or apply an older row.
+ * The hosts of an embedded product refetch: a patch cannot put back a stripped copy or apply an older row.
  * @public
  */
-export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType, organizationId: string): void {
-  for (const embedding of appConfig.productEmbeddings) {
-    if (embedding.embeddedProductType !== embeddedProductType) continue;
-    if (!hasEntityQueryKeys(embedding.hostProductType)) continue;
-    const keys = getEntityQueryKeys(embedding.hostProductType);
-    void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId) });
+export function invalidateEmbeddingHosts(
+  embeddedProductType: ProductEntityType,
+  organizationId: string,
+  refetchType: 'active' | 'none' = 'active',
+): void {
+  for (const { hostProductType } of embeddingsOf(embeddedProductType)) {
+    if (!hasEntityQueryKeys(hostProductType)) continue;
+    const keys = getEntityQueryKeys(hostProductType);
+    void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId), refetchType });
     // Host detail keys omit `organizationId`; filter by cached row data.
     void queryClient.invalidateQueries({
       queryKey: keys.detail.base,
+      refetchType,
       predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === organizationId,
     });
   }
 }
 
-function patchItems(
-  items: RowBase[],
-  hostColumn: string,
-  updateSet: Set<string>,
-  removeSet: Set<string>,
-  freshEmbedded: Map<string, RowBase>,
-): RowBase[] {
+function patchItems(items: RowBase[], hostColumn: string, fresh: Map<string, RowBase>, removedIds: Set<string>): RowBase[] {
   let mutated = false;
   const result = items.map((item) => {
-    const patched = patchSingleHost(item, hostColumn, updateSet, removeSet, freshEmbedded);
+    const patched = patchSingleHost(item, hostColumn, fresh, removedIds);
     if (patched !== item) mutated = true;
     return patched;
   });
@@ -98,35 +94,29 @@ function isFresher(cached: Record<string, unknown>, fresh: RowBase): boolean {
 }
 
 /** Returns `host` itself when nothing changes. */
-function patchSingleHost(
-  host: RowBase,
-  hostColumn: string,
-  updateSet: Set<string>,
-  removeSet: Set<string>,
-  freshEmbedded: Map<string, RowBase>,
-): RowBase {
+function patchSingleHost(host: RowBase, hostColumn: string, fresh: Map<string, RowBase>, removedIds: Set<string>): RowBase {
   const record = asRecord(host);
   const embedded = record[hostColumn];
 
   // An id-array column holds no copy to refresh: only a removal patches it.
   if (Array.isArray(embedded) && embedded.every((item) => typeof item === 'string')) {
     const ids: string[] = embedded;
-    if (!ids.some((id) => removeSet.has(id))) return host;
-    return { ...host, [hostColumn]: ids.filter((id) => !removeSet.has(id)) };
+    if (!ids.some((id) => removedIds.has(id))) return host;
+    return { ...host, [hostColumn]: ids.filter((id) => !removedIds.has(id)) };
   }
 
   if (Array.isArray(embedded)) {
-    const needsPatch = embedded.some((item: { id?: string }) => item.id && (updateSet.has(item.id) || removeSet.has(item.id)));
+    const needsPatch = embedded.some((item: { id?: string }) => item.id && (fresh.has(item.id) || removedIds.has(item.id)));
     if (!needsPatch) return host;
 
     let replaced = false;
     const patched = embedded
-      .filter((item: { id?: string }) => !item.id || !removeSet.has(item.id))
+      .filter((item: { id?: string }) => !item.id || !removedIds.has(item.id))
       .map((item: { id?: string; updatedAt?: string }) => {
-        const fresh = item.id && updateSet.has(item.id) ? freshEmbedded.get(item.id) : undefined;
-        if (!fresh || !isFresher(item, fresh)) return item;
+        const freshRow = item.id ? fresh.get(item.id) : undefined;
+        if (!freshRow || !isFresher(item, freshRow)) return item;
         replaced = true;
-        return fresh;
+        return freshRow;
       });
 
     // With nothing changed, the host itself returns: a rewrite would make its query fresh with unchanged data.

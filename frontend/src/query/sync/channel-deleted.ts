@@ -7,7 +7,6 @@ import { invalidateMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { invalidateMemberQueries } from '~/modules/memberships/member-refresh';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
-import { invalidateEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { forEachListQuery, isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
@@ -64,10 +63,7 @@ export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal
 
   const productTypes = productTypesBelowChannels();
   const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
-  for (const productType of productTypes) {
-    invalidateEmbeddingHosts(productType, organizationId);
-    invalidateUndelivered(productType, organizationId, path, false);
-  }
+  for (const productType of productTypes) invalidateUndelivered(productType, organizationId, path, false);
 
   // Catchup handles recounts and membership refreshes for signals missed while disconnected.
   if (droppedIds.size === 0) return;

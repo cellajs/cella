@@ -2898,8 +2898,16 @@
             "type": "string",
             "description": "Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active."
           },
+          "afterSeq": {
+            "type": ["integer", "null"],
+            "description": "One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
+          },
+          "untilSeq": {
+            "type": ["integer", "null"],
+            "description": "Highest `seq` of the changed rows. `null` exactly when `afterSeq` is."
+          },
           "rows": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "object",
               "properties": {
@@ -2908,113 +2916,35 @@
                 },
                 "seq": {
                   "type": ["integer", "null"],
-                  "description": "Per-organization sequence number shared across product entity types. Set to `null` on deletes without a tombstone and on a change delivered again after its row left the table."
-                },
-                "stx": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "mutationId": {
-                          "type": "string",
-                          "maxLength": 36,
-                          "description": "Unique mutation ID"
-                        },
-                        "sourceId": {
-                          "type": "string",
-                          "maxLength": 64,
-                          "description": "Tab/instance identifier for echo prevention"
-                        }
-                      },
-                      "required": ["mutationId", "sourceId"]
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "actorId": {
-                  "type": ["string", "null"],
-                  "description": "Actor ID recorded for the write. A client treats the row as its own echo only when this matches the signed-in user."
+                  "description": "Per-organization sequence number shared across product entity types. Set to `null` when no row is left to fetch: a delete without a tombstone, a `moveOut`, and a change delivered again after its row left the table."
                 }
               },
-              "required": ["subjectId", "seq", "stx", "actorId"]
+              "required": ["subjectId", "seq"]
             },
-            "description": "Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave."
-          },
-          "overflow": {
-            "type": ["object", "null"],
-            "properties": {
-              "afterSeq": {
-                "type": ["integer", "null"]
-              },
-              "untilSeq": {
-                "type": ["integer", "null"]
-              },
-              "subjectIds": {
-                "type": ["array", "null"],
-                "items": {
-                  "type": "string"
-                },
-                "description": "Row IDs in commit order when at most 400 rows changed, or `null` above that limit (triggering a list refetch for deletes or `moveOut`)."
-              }
-            },
-            "required": ["afterSeq", "untilSeq", "subjectIds"],
-            "description": "Present when more readable rows changed than a single frame can enumerate, leaving `rows` and `propagation` empty. Provides the sequence range to fetch for creates and updates, or `null` bounds for deletes and `moveOut`."
+            "description": "Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none."
           },
           "jitterWindow": {
             "type": ["integer", "null"],
             "description": "Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds."
-          },
-          "propagation": {
-            "type": ["object", "null"],
-            "properties": {
-              "embeddedProductType": {
-                "type": "string",
-                "enum": ["attachment", "bundle"],
-                "description": "Embedded product type whose change triggered the propagation."
-              },
-              "update": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Embedded row IDs whose cached copies in host rows require a refresh."
-              },
-              "remove": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Deleted or soft-deleted embedded row IDs to remove from host rows."
-              }
-            },
-            "required": ["embeddedProductType", "update", "remove"],
-            "description": "Embedded-product propagation hint for cross-product cache invalidation."
           }
         },
-        "required": ["action", "productType", "organizationId", "channelId", "path", "rows", "overflow", "jitterWindow", "propagation"],
-        "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.",
+        "required": ["action", "productType", "organizationId", "channelId", "path", "afterSeq", "untilSeq", "rows", "jitterWindow"],
+        "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.",
         "example": {
           "action": "update",
           "productType": "attachment",
           "organizationId": "d00f807b-dcd4-4167-ba73-ee3fdf380db7",
           "channelId": "1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "path": "d00f807b-dcd4-4167-ba73-ee3fdf380db7/1d010285-4b76-4313-9edf-b8e38e2cac8f",
+          "afterSeq": 39,
+          "untilSeq": 40,
           "rows": [
             {
-              "subjectId": "173e5353-41f8-45b0-8808-1fcd2c8e83df",
-              "seq": 430,
-              "stx": {
-                "mutationId": "aeeb762f-2105-4211-842f-250beb5701cf",
-                "sourceId": "2244cc73-64fe-4d50-97ee-f520aebf873e"
-              },
-              "actorId": "74657fa7-bc05-4db4-ab58-cd1e4e45b973"
+              "subjectId": "4c1cf69d-cf07-4b90-9f83-9f22945d7043",
+              "seq": 40
             }
           ],
-          "overflow": null,
-          "jitterWindow": null,
-          "propagation": null
+          "jitterWindow": null
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -3031,10 +2961,6 @@
           "subjectId": {
             "type": ["string", "null"],
             "description": "ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization."
-          },
-          "counter": {
-            "type": "integer",
-            "description": "Monotonic per-organization counter for a durable signal after this change, matching catchup values. Omitted on ephemeral signals, older CDC releases, and duplicate deliveries."
           },
           "requestId": {
             "type": "string",
@@ -12347,38 +12273,6 @@
                             },
                             "description": "Monotonic counters keyed by signal type for comparison against locally stored values."
                           },
-                          "propagation": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "embeddedProductType": {
-                                  "type": "string",
-                                  "enum": ["attachment", "bundle"],
-                                  "description": "Embedded product type whose change triggered the propagation."
-                                },
-                                "update": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "description": "Embedded row IDs whose cached copies in host rows require a refresh."
-                                },
-                                "remove": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "description": "Deleted or soft-deleted embedded row IDs to remove from host rows."
-                                },
-                                "overflow": {
-                                  "type": "boolean",
-                                  "description": "Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization."
-                                }
-                              },
-                              "required": ["embeddedProductType", "update", "remove"]
-                            }
-                          },
                           "jitterWindow": {
                             "type": "integer",
                             "description": "Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately."
@@ -12386,7 +12280,7 @@
                         },
                         "required": ["signals"]
                       },
-                      "description": "Per-organization catchup state containing signal counters, optional propagation hints, and optional jitter window."
+                      "description": "Per-organization catchup state containing signal counters and optional jitter window."
                     },
                     "lanes": {
                       "type": "array",

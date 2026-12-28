@@ -62,11 +62,13 @@ describe('isPathOnScreen with sub-org channels', () => {
     const path = 'org-1/course-1/project-1/team-8';
     expect(isPathOnScreen('org-1', path)).toBe(false);
 
-    const unsubscribe = observe(taskKeys.list.home('org-1', 'team-8'));
-    expect(isPathOnScreen('org-1', path)).toBe(true);
+    for (const queryKey of [taskKeys.list.home('org-1', 'team-8'), taskKeys.list.all('org-1')]) {
+      const unsubscribe = observe(queryKey);
+      expect(isPathOnScreen('org-1', path)).toBe(true);
 
-    unsubscribe();
-    expect(isPathOnScreen('org-1', path)).toBe(false);
+      unsubscribe();
+      expect(isPathOnScreen('org-1', path)).toBe(false);
+    }
   });
 
   // A feed's key identifies the channel it reads below, never each home: the frames of its rows read on the background tier.

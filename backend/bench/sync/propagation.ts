@@ -26,7 +26,6 @@ const readerUser = 1;
 const probeRow = 0;
 
 interface Probe {
-  mutationId: string;
   value: string;
   sentAt: number;
   heardAt?: number;
@@ -74,7 +73,7 @@ export async function runPropagation(
     mode: 'immediate',
     metrics: vu,
     onChange(change, at) {
-      if (probe && probe.heardAt === undefined && change.rows.some((row) => row.stx?.mutationId === probe?.mutationId)) probe.heardAt = at;
+      if (probe && probe.heardAt === undefined && change.rows?.some(({ subjectId }) => subjectId === probeId)) probe.heardAt = at;
     },
     onRead(id, value, at) {
       if (probe && probe.visibleAt === undefined && id === probeId && value === probe.value) probe.visibleAt = at;
@@ -93,7 +92,7 @@ export async function runPropagation(
     for (let i = 0; i < skipped + measured; i++) {
       const value = `bench-propagation-${nanoid(8)}`;
       const edit = product.edit(probeRow, value, { sourceId, intentMs: Date.now() });
-      const current: Probe = { mutationId: edit.mutationId, value, sentAt: performance.now() };
+      const current: Probe = { value, sentAt: performance.now() };
       probe = current;
       const res = await http.patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` });
       const acceptedAt = performance.now();

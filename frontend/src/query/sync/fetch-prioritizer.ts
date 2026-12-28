@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
-import type { StreamChange } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { jitterHash } from 'shared/sync/jitter-hash';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
-import { patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
@@ -29,14 +27,12 @@ interface OwedRange extends LaneRange {
   dueAt: number;
   hasCreates: boolean;
   attempts: number;
-  propagations: NonNullable<StreamChange['propagation']>[];
 }
 
 interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
   /** Stream frame product path, organization id first. */
   path: string;
   jitterWindow?: number | null;
-  propagation?: StreamChange['propagation'];
 }
 
 // Pending ranges keyed by `groupOf`.
@@ -49,8 +45,6 @@ let listenersInstalled = false;
 // Includes generation so ranges from before a sync counter reset stay separate.
 const groupOf = ({ productType, organizationId, generation }: LaneRange | (Lane & Pick<LaneRange, 'generation'>)) =>
   `${generation}:${productType}:${organizationId}`;
-const groupNow = (productType: ProductEntityType, organizationId: string) =>
-  groupOf({ productType, organizationId, generation: syncStore.getState().generation });
 
 /** Deterministic offset within a server jitter window for one client and lane (0 when `windowMs <= 0`). */
 export function spreadMoment(spreadKey: string, windowMs: number): number {
@@ -67,7 +61,7 @@ function tierOf({ organizationId, paths }: Pick<OwedRange, 'organizationId' | 'p
 
 /** Enqueues an announced seq range for prioritized fetching (live when on screen). */
 export function enqueueRange(input: EnqueueInput): void {
-  const { productType, organizationId, path, afterSeq, untilSeq, hasCreates, propagation } = input;
+  const { productType, organizationId, path, afterSeq, untilSeq, hasCreates } = input;
   if (!hasEntityQueryKeys(productType)) return;
 
   if (untilSeq <= (cursorOf(input) ?? 0)) return;
@@ -81,7 +75,6 @@ export function enqueueRange(input: EnqueueInput): void {
     dueAt,
     hasCreates,
     attempts: 0,
-    propagations: propagation ? [propagation] : [],
   };
 
   const existing = dirty.get(key);
@@ -97,18 +90,6 @@ export function enqueueRange(input: EnqueueInput): void {
   armTimer();
 }
 
-/** Attaches a propagation hint to a pending range fetch; returns false if no range is queued. */
-export function attachPendingPropagation(
-  productType: ProductEntityType,
-  organizationId: string,
-  propagation: NonNullable<StreamChange['propagation']>,
-): boolean {
-  const entry = dirty.get(groupNow(productType, organizationId));
-  if (!entry) return false;
-  entry.propagations.push(propagation);
-  return true;
-}
-
 /** Flushes all pending ranges immediately (tests). */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) entry.dueAt = 0;
@@ -117,7 +98,7 @@ export function flushAllNow(): Promise<void> {
 
 /** Flushes one lane in a single attempt; returns `'requeued'` if the read rate limit is exhausted. */
 export async function flushLaneNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
-  const key = groupNow(productType, organizationId);
+  const key = groupOf({ productType, organizationId, generation: syncStore.getState().generation });
   const entry = dirty.get(key);
   if (!entry) return 'none';
   if (rateLimitWaitMs(0)) return 'requeued';
@@ -180,20 +161,13 @@ async function flushDue(): Promise<void> {
 }
 
 async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requeued'> {
-  const { productType, organizationId, untilSeq, propagations, generation } = pending;
+  const { productType, organizationId, untilSeq, generation } = pending;
   // Sync counters were reset while queued; `applyRange` would reject the response.
   if (generation !== syncStore.getState().generation) return 'fallback';
 
-  const propagate = () => {
-    for (const propagation of propagations) patchEmbeddingHosts(propagation);
-  };
-
   // Advance `afterSeq` to the latest cursor and skip if already covered.
   const range = { ...pending, afterSeq: cursorOf(pending) ?? pending.afterSeq };
-  if (untilSeq <= range.afterSeq) {
-    propagate();
-    return 'ok';
-  }
+  if (untilSeq <= range.afterSeq) return 'ok';
 
   let rows: RowBase[] | null = null;
   try {
@@ -211,7 +185,6 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
   if (rows) emitSyncedRows({ productType, organizationId, rows: written });
   else if (range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
-  propagate();
   return rows ? 'ok' : 'fallback';
 }
 
@@ -232,12 +205,11 @@ function requeue(entry: OwedRange, delayMs: number): void {
   armTimer();
 }
 
-function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'propagations'>): void {
+function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates'>): void {
   for (const path of from.paths) into.paths.add(path);
   into.afterSeq = Math.min(into.afterSeq, from.afterSeq);
   into.untilSeq = Math.max(into.untilSeq, from.untilSeq);
   into.hasCreates ||= from.hasCreates;
-  into.propagations.push(...from.propagations);
 }
 
 function promoteOnScreen(): void {

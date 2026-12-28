@@ -3,8 +3,8 @@
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { isPagedList, listRows } from '~/query/lists/list-data';
+import type { PageRequest } from '~/query/lists/read-whole-list';
 import type { ListPage, PageParam } from '~/query/types';
 
 /** Sets no `staleTime`: lists inherit the global default from `query-client.ts`. */

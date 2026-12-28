@@ -20,7 +20,7 @@ const tableSignals: Partial<Record<EntityType | ResourceType, DurableSignal[]>> 
 
 /**
  * CDC sends no change for rows a channel delete cascades to: this signal tells readers to drop the subtree.
- * An organization's delete sends none, and neither does a channel deleted with an ancestor (`flushSignals`).
+ * An organization's delete sends none. A channel deleted with an ancestor sends its own and moves no counter.
  */
 const channelDeleted: DurableSignal = { type: 'channel.deleted', actions: ['delete'], identifiesRow: true };
 
@@ -28,7 +28,7 @@ const channelDeleted: DurableSignal = { type: 'channel.deleted', actions: ['dele
 const channelUpdated: DurableSignal = { type: 'channel.updated', actions: ['update'], identifiesRow: true };
 
 /**
- * The durable signals a change moves; via catchup, a client that missed the live signal still runs its handler once.
+ * The durable signals a change moves; catchup runs a client's handler once more, also after a live signal it handled.
  * CDC imports this file: nothing of the API may be imported here.
  * @returns An empty list for a table without durable signals.
  */

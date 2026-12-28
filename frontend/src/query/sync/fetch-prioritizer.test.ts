@@ -7,7 +7,7 @@ import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { catchupLanes, cursorOf, keepOrgs, resetSyncCheckpoint, setCursor } from '~/query/sync/sync-store';
 
-// Mock the boundaries: the range fetch, tiers, propagation, router.
+// Mock the boundaries: the range fetch, tiers, router.
 const fetchRange = vi.fn();
 vi.mock('~/query/sync/sync-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/sync/sync-cache')>()),
@@ -17,10 +17,6 @@ vi.mock('~/query/sync/sync-cache', async (importOriginal) => ({
 const rangesFetched = () => fetchRange.mock.calls.map(([{ afterSeq, untilSeq }]) => ({ afterSeq, untilSeq }));
 const getSyncTier = vi.fn();
 vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: (...a: unknown[]) => getSyncTier(...a), isPathOnScreen: () => false }));
-const patchEmbeddingHosts = vi.fn();
-vi.mock('~/query/lists/embedding-hosts', () => ({
-  patchEmbeddingHosts: (...a: unknown[]) => patchEmbeddingHosts(...a),
-}));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/writes/stx')>()),
   sourceId: 'test-client',
@@ -170,15 +166,6 @@ describe('fetch-prioritizer', () => {
     expect(syncedRows).toHaveBeenCalledTimes(1);
     expect(syncedRows).toHaveBeenCalledWith({ productType: 'attachment', organizationId: 'org-1', rows });
     expect(undelivered).not.toHaveBeenCalled();
-  });
-
-  it('fires collected propagation hints after the flush', async () => {
-    const hint = { embeddedProductType: 'label', update: ['l1'], remove: [] };
-    enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, propagation: hint as never });
-
-    await flushAllNow();
-
-    expect(patchEmbeddingHosts).toHaveBeenCalledWith(hint);
   });
 
   it('skips ranges the client already has (untilSeq <= caught-up)', async () => {

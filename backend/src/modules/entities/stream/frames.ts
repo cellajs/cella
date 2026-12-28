@@ -13,11 +13,8 @@ export type StreamFrame = { event: 'change'; data: StreamChange } | { event: 'si
 /** Max buffered SSE bytes per subscriber before closing the stalled stream for client reconnect catchup. */
 export const maxPendingStreamBytes = 64 * 1024;
 
-/** Max rows serialized inline in a change frame (~14 KB, under a quarter of `maxPendingStreamBytes`). */
+/** Max rows a change frame lists (~5 KB, far under `maxPendingStreamBytes`); a frame of more rows lists none. */
 export const maxStreamChangeRows = 62;
-
-/** Max row ids listed when exceeding `maxStreamChangeRows` (~16 KB); larger frames omit ids. */
-export const maxStreamChangeIds = 400;
 
 const pendingStreamBytes = new WeakMap<SSEStreamingApi, number>();
 

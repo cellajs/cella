@@ -63,10 +63,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     mode: 'off',
     metrics: vu,
     onChange(change) {
-      if (frontier === null) return;
-      const last = frontier;
-      if (change.rows.some((row) => row.seq !== null && row.seq > last) || (change.overflow?.untilSeq ?? 0) > last)
-        vu.counter('sync.frames_after_revoke');
+      if (frontier !== null && change.untilSeq !== null && change.untilSeq > frontier) vu.counter('sync.frames_after_revoke');
     },
     onSignal(signal, at) {
       if (removedAt !== null && signalAt === null && signal.type === 'membership.changed' && signal.organizationId === benchOrgId) signalAt = at;

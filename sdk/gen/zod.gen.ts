@@ -347,7 +347,7 @@ export const zBundle = z.object({
 });
 
 /**
- * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
+ * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.
  */
 export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
@@ -355,34 +355,17 @@ export const zStreamChange = z.object({
   organizationId: z.string(),
   channelId: z.string().nullable(),
   path: z.string(),
-  rows: z.array(
-    z.object({
-      subjectId: z.string(),
-      seq: z.int().nullable(),
-      stx: z
-        .object({
-          mutationId: z.string().max(36),
-          sourceId: z.string().max(64),
-        })
-        .nullable(),
-      actorId: z.string().nullable(),
-    }),
-  ),
-  overflow: z
-    .object({
-      afterSeq: z.int().nullable(),
-      untilSeq: z.int().nullable(),
-      subjectIds: z.array(z.string()).nullable(),
-    })
+  afterSeq: z.int().nullable(),
+  untilSeq: z.int().nullable(),
+  rows: z
+    .array(
+      z.object({
+        subjectId: z.string(),
+        seq: z.int().nullable(),
+      }),
+    )
     .nullable(),
   jitterWindow: z.int().nullable(),
-  propagation: z
-    .object({
-      embeddedProductType: z.enum(['attachment', 'bundle']),
-      update: z.array(z.string()),
-      remove: z.array(z.string()),
-    })
-    .nullable(),
 });
 
 /**
@@ -392,7 +375,6 @@ export const zStreamSignal = z.object({
   type: z.string(),
   organizationId: z.string().nullable(),
   subjectId: z.string().nullable(),
-  counter: z.int().optional(),
   requestId: z.uuid().optional(),
   jitterWindow: z.int().optional(),
 });
@@ -2035,16 +2017,6 @@ export const zCatchUpMyStreamResponse = z.object({
     z.string(),
     z.object({
       signals: z.record(z.string(), z.int()),
-      propagation: z
-        .array(
-          z.object({
-            embeddedProductType: z.enum(['attachment', 'bundle']),
-            update: z.array(z.string()),
-            remove: z.array(z.string()),
-            overflow: z.boolean().optional(),
-          }),
-        )
-        .optional(),
       jitterWindow: z.int().optional(),
     }),
   ),

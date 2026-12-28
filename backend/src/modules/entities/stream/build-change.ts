@@ -1,64 +1,35 @@
 // review:unreviewed
 
-import { appConfig, hierarchy, pathHomeId } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
+import { hierarchy, pathHomeId } from 'shared';
 import type { ActivityRow } from '#/lib/activity-bus';
-import { maxStreamChangeIds, maxStreamChangeRows } from '#/modules/entities/stream/frames';
+import { maxStreamChangeRows } from '#/modules/entities/stream/frames';
 import { computeJitterWindow } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { StreamChange } from '#/schemas';
 
-function overflowOf(action: StreamChange['action'], entries: StreamChange['rows']): NonNullable<StreamChange['overflow']> {
-  const subjectIds = entries.length <= maxStreamChangeIds ? entries.map(({ subjectId }) => subjectId) : null;
-  if (action === 'delete') return { afterSeq: null, untilSeq: null, subjectIds };
-  let low = Number.POSITIVE_INFINITY;
-  let high = Number.NEGATIVE_INFINITY;
-  for (const { seq } of entries) {
-    if (seq === null) continue;
-    low = Math.min(low, seq);
-    high = Math.max(high, seq);
-  }
-  return { afterSeq: low - 1, untilSeq: high, subjectIds };
-}
-
 /**
  * Builds the change frame that every subscriber who may read these rows gets; it never carries row data.
- * @param rows - The event's rows that its subscribers may read.
+ * @param rows - The event's rows that its subscribers may read, at least one.
  */
 export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[] = event.rows): StreamChange {
-  const { entityType } = event;
-
-  // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not depend on it.
-  const channelId = hierarchy.resolveHomeId(entityType, asRecord(event));
-  const path = hierarchy.computeProductPath(entityType, asRecord(event)) ?? event.organizationId;
-
-  const entries = rows.map(({ rowData, seq, stx, actorId }) => ({
-    subjectId: rowData.id,
-    seq: seq ?? null,
-    stx: stx && { mutationId: stx.mutationId, sourceId: stx.sourceId },
-    actorId,
-  }));
-  const overflowed = entries.length > maxStreamChangeRows;
-
-  let propagation: StreamChange['propagation'] = null;
-  const embedded = appConfig.productEmbeddings.some(({ embeddedProductType }) => embeddedProductType === entityType);
-  if (embedded && !overflowed) {
-    // A host learns of an embedded change from this hint, or past the row cap from refetching its lists.
-    const ids = entries.map(({ subjectId }) => subjectId);
-    const [update, remove] = event.action === 'delete' ? [[], ids] : [ids, []];
-    propagation = { embeddedProductType: entityType, update, remove };
-  }
+  const { action, entityType, organizationId } = event;
+  const place = rows[0].rowData;
+  const listed = rows.length <= maxStreamChangeRows;
+  const seqs = rows.flatMap(({ seq }) => seq ?? []);
+  // A row without a `seq` is in no range: an unlisted one leaves the client only a read of the whole lane.
+  const hasRange = seqs.length > 0 && (listed || seqs.length === rows.length);
 
   return {
-    action: event.action,
+    action,
     productType: entityType,
-    organizationId: event.organizationId,
-    channelId,
-    path,
-    rows: overflowed ? [] : entries,
-    overflow: overflowed ? overflowOf(event.action, entries) : null,
-    jitterWindow: computeJitterWindow(event.organizationId),
-    propagation,
+    organizationId,
+    // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not depend on it.
+    channelId: hierarchy.resolveHomeId(entityType, place),
+    path: hierarchy.computeProductPath(entityType, place) ?? organizationId,
+    afterSeq: hasRange ? seqs.reduce((low, seq) => Math.min(low, seq)) - 1 : null,
+    untilSeq: hasRange ? seqs.reduce((high, seq) => Math.max(high, seq)) : null,
+    rows: listed ? rows.map(({ rowData, seq }) => ({ subjectId: rowData.id, seq: seq ?? null })) : null,
+    jitterWindow: computeJitterWindow(organizationId),
   };
 }
 
@@ -69,19 +40,18 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
  * @returns A frame under the rows' shared old path and home channel, else under the organization with no channel.
  */
 export function buildMoveOut(event: StreamProductEvent, rows: ActivityRow[]): StreamChange {
-  const base = buildStreamChange(event, rows);
   const oldPaths = [
     ...new Set(rows.map(({ movedFrom }) => (movedFrom && hierarchy.computeProductPath(event.entityType, movedFrom)) || event.organizationId)),
   ];
   const oldPath = oldPaths.length === 1 ? oldPaths[0] : undefined;
   return {
-    ...base,
+    // No range the subscriber may read holds these rows: the frame only removes.
+    ...buildStreamChange(
+      event,
+      rows.map((row) => ({ ...row, seq: undefined })),
+    ),
     action: 'moveOut',
     path: oldPath ?? event.organizationId,
     channelId: oldPath ? pathHomeId(oldPath) : null,
-    // The frame only removes: no browser tab takes it for its own echo, and there is no range to fetch.
-    rows: base.rows.map((entry) => ({ ...entry, stx: null, actorId: null })),
-    overflow: base.overflow && { ...base.overflow, afterSeq: null, untilSeq: null },
-    propagation: null,
   };
 }

@@ -53,6 +53,7 @@ describe('sendProductMessagesToApi', () => {
   }
   interface Sent {
     activity: Record<string, unknown>;
+    ancestorIds: Record<string, string | null>;
     rows: SentRow[];
   }
 
@@ -64,8 +65,8 @@ describe('sendProductMessagesToApi', () => {
     vi.clearAllMocks();
   });
 
-  it('sends the rows of one audience as one message, each row with its own seq', () => {
-    // Sequence values of one audience need not be contiguous: another audience may hold 11.
+  it('sends the rows of one place as one message, each row with its own seq', () => {
+    // Sequence values of one place need not be contiguous: another place may hold 11.
     sendProductMessagesToApi('attachment', [inOrg('org-a', 10), inOrg('org-a', 12), inOrg('org-a', 13)], trace);
 
     expect(wsClient.send).toHaveBeenCalledOnce();
@@ -84,20 +85,20 @@ describe('sendProductMessagesToApi', () => {
     expect(message).not.toHaveProperty('batchRows');
   });
 
-  it('splits the rows of two audiences into one message each, whatever their order', () => {
+  it('splits the rows of two places into one message each, whatever their order', () => {
     // Interleaved on purpose: grouping must not depend on input order.
     const rows = [inOrg('org-a', 10), inOrg('org-b', 5), inOrg('org-a', 11), inOrg('org-b', 6), inOrg('org-b', 7)];
     sendProductMessagesToApi('attachment', rows, trace);
 
     expect(wsClient.send).toHaveBeenCalledTimes(2);
-    const orgA = sent().find((message) => message.rows[0].rowData.organizationId === 'org-a');
-    const orgB = sent().find((message) => message.rows[0].rowData.organizationId === 'org-b');
+    const orgA = sent().find((message) => message.ancestorIds.organizationId === 'org-a');
+    const orgB = sent().find((message) => message.ancestorIds.organizationId === 'org-b');
     expect(orgA?.rows.map((row) => row.seq)).toEqual([10, 11]);
     expect(orgB?.rows.map((row) => row.seq)).toEqual([5, 6, 7]);
   });
 
-  it('gives each row of an audience its own activity, writer and stx, also when two writers share the message', () => {
-    // One flush groups the transactions of several writers: their rows share an audience and a message.
+  it('gives each row of a place its own activity, writer and stx, also when two writers share the message', () => {
+    // One flush groups the transactions of several writers: their rows share a place and a message.
     const first = inOrg('org-a', 10);
     first.activity = {
       ...first.activity,
@@ -122,9 +123,11 @@ describe('sendProductMessagesToApi', () => {
     const content = { createdBy: 'u1', name: 'secret', description: 'body', filename: 'secret.png' };
     sendProductMessagesToApi('attachment', [inOrg('org-a', 10, content), inOrg('org-b', 11, content), inOrg('org-b', 12)], trace);
 
-    const permissionFields = (seq: number, organizationId: string) => ({ id: `entity-${seq}`, organizationId, createdBy: 'u1' });
     // Ids, the author and the columns a permission reads stay; names and bodies never reach the wire.
-    expect(sent().map((message) => message.rows[0].rowData)).toEqual([permissionFields(10, 'org-a'), permissionFields(11, 'org-b')]);
+    expect(sent().map(({ ancestorIds, rows }) => [ancestorIds, rows[0].rowData])).toEqual([
+      [{ organizationId: 'org-a' }, { id: 'entity-10', createdBy: 'u1' }],
+      [{ organizationId: 'org-b' }, { id: 'entity-11', createdBy: 'u1' }],
+    ]);
     expect(JSON.stringify(sent())).not.toContain('secret');
   });
 

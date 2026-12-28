@@ -4,10 +4,9 @@ import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, syncAwayMarginDays } from 'shared';
 import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
-import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
-import { attachPendingPropagation, enqueueRange, flushLaneNow } from '~/query/sync/fetch-prioritizer';
+import { enqueueRange, flushLaneNow } from '~/query/sync/fetch-prioritizer';
 import { getSyncTier } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { invalidateLane, noteRoles, startOver } from '~/query/sync/sync-cursor';
@@ -57,8 +56,6 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     // A range fetch needs a cursor and a cached list, and lists no row that moved out of reach.
     if (cursor === undefined || rowsMoved || !hasAnyCachedList(lane)) {
       invalidateLane(lane, 'active', Math.max(cursor ?? 0, frontier));
-      const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
-      if (rowsMoved || hint?.update.length) invalidateEmbeddingHosts(productType, organizationId);
       const reason = cursor === undefined ? 'no start' : rowsMoved ? 'rows moved' : 'no cached list';
       console.debug(`[Catchup] Lane ${laneKey}: ${reason} → frontier taken, cached queries invalidated`);
       continue;
@@ -84,24 +81,11 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
 
   const organizationIds = Object.keys(organizations);
   for (const organizationId of organizationIds) {
-    const { signals, propagation } = organizations[organizationId];
-
-    // Unseen durable signal counters run their handler once in missed mode.
-    for (const [type, counter] of Object.entries(signals)) {
+    // A durable signal counter that changed since the last catchup runs its handler once in missed mode.
+    for (const [type, counter] of Object.entries(organizations[organizationId].signals)) {
       if (counter === signalCounterOf(organizationId, type)) continue;
       setSignalCounter(organizationId, type, counter);
       if (!isFirstCatchup) handleStreamSignal({ type, organizationId, subjectId: null }, true);
-    }
-
-    // Attach propagation hints to pending range fetches so host patches run after embedded rows arrive.
-    if (!isFirstCatchup && propagation?.length) {
-      for (const hint of propagation) {
-        if (hint.overflow) {
-          invalidateEmbeddingHosts(hint.embeddedProductType, organizationId);
-          continue;
-        }
-        if (!attachPendingPropagation(hint.embeddedProductType, organizationId, hint)) patchEmbeddingHosts(hint);
-      }
     }
   }
 

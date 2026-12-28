@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { type Access, appConfig, type EntityActionType, type EntityRole, hierarchy, type RowToCheck } from 'shared';
+import { type Access, appConfig, type EntityActionType, type RowToCheck } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { describe, expect, it, vi } from 'vitest';
-import { canReceiveProductEvent, readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
+import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
+import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { organizationMembership } from '#/modules/entities/stream/tests/stream-subscriber';
-import type { StreamProductEvent } from '#/modules/entities/stream/types';
-import { memberRole } from '../../../../tests/fixtures';
+import { adminRole, memberRole } from '../../../../tests/fixtures';
 
 // The template grants no `own` read: the mock adds an `own` read to reach the author re-check in `readerFrames`.
 vi.mock('shared', async (importOriginal) => {
@@ -25,9 +25,8 @@ vi.mock('shared', async (importOriginal) => {
   return { ...shared, checkAccessPerActor };
 });
 
-/** `readerFrames` must agree with `canReceiveProductEvent` on every (subscriber, row). */
-const orgs = ['org-el-a', 'org-el-b', 'org-el-c'];
-const users = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5'];
+const org = 'org-eligibility';
+const otherOrg = 'org-elsewhere';
 
 const nullAncestorScopes = Object.fromEntries(
   appConfig.channelEntityTypes
@@ -35,109 +34,64 @@ const nullAncestorScopes = Object.fromEntries(
     .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
 );
 
-const attachmentRow = (id: string, organizationId: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  organizationId,
-  ...nullAncestorScopes,
-  ...existingRowColumns('attachment'),
-  createdBy: 'author-user',
-  ...extra,
-});
-
-const attachmentEvent = (organizationId: string, rows: Record<string, unknown>[]): StreamProductEvent =>
-  // The cast covers the widened `type` string and the untyped channel columns of `nullAncestorScopes`.
-  ({
+/** An event of rows in one place, each with an author; `publishedAt: null` makes a row a draft. */
+const eventOf = (rows: { id: string; createdBy: string; publishedAt?: null }[]) =>
+  mockProductEvent({
     type: 'attachment.created',
     action: 'create',
     entityType: 'attachment',
-    resourceType: null,
-    tableName: 'attachments',
-    organizationId,
-    ...nullAncestorScopes,
-    rowData: null,
-    rows: rows.map((rowData, index) => ({ activityId: `act-${index}`, actorId: null, changedFields: null, stx: null, seq: index + 1, rowData })),
-    trace: null,
-  }) as unknown as StreamProductEvent;
-
-const batchRows = (subscribers: SubscriberAccess[], event: StreamProductEvent) => {
-  const named = new Map<SubscriberAccess, StreamProductEvent['rows']>();
-  for (const { rows, readers } of readerFrames(subscribers, event)) for (const reader of readers) named.set(reader, rows);
-  return subscribers.map((subscriber) => named.get(subscriber) ?? []);
-};
-
-const batchDecisions = (subscribers: SubscriberAccess[], event: StreamProductEvent): boolean[] =>
-  batchRows(subscribers, event).map((rows) => rows.length > 0);
-
-const singleRows = (subscriber: SubscriberAccess, event: StreamProductEvent) =>
-  event.rows.filter(({ rowData }) => canReceiveProductEvent(subscriber, event, rowData));
-
-describe('dispatch batch eligibility: deterministic splits', () => {
-  it('a malformed membership denies its holder without poisoning others in the SAME batch call', () => {
-    // Members read by `own`: only the row's author, user-1, reads it.
-    const event = attachmentEvent(orgs[0], [attachmentRow('att-1', orgs[0], { createdBy: 'user-1' })]);
-
-    const clean: SubscriberAccess = { userId: 'user-1', memberships: [organizationMembership(orgs[0], memberRole, 'user-1')] };
-    // A granting membership plus a malformed one: the engine fail-closes just this access.
-    const broken: SubscriberAccess = {
-      userId: 'user-2',
-      memberships: [
-        organizationMembership(orgs[0], memberRole, 'user-2'),
-        { ...organizationMembership(orgs[1], memberRole, 'user-2'), channelId: '' },
-      ],
-    };
-
-    // `broken` comes first: a naively shared class would leak its deny onto `clean`.
-    expect(batchDecisions([broken, clean], event)).toEqual([false, true]);
-    expect(singleRows(clean, event)).toHaveLength(1);
-    expect(singleRows(broken, event)).toEqual([]);
+    organizationId: org,
+    rows: rows.map((rowData, index) => ({
+      activityId: `act-${index}`,
+      actorId: null,
+      changedFields: null,
+      stx: null,
+      seq: index + 1,
+      rowData: { organizationId: org, ...nullAncestorScopes, ...existingRowColumns('attachment'), ...rowData },
+    })),
   });
-});
 
-/** Deterministic PRNG so a failure reproduces from the printed seed. */
-const mulberry32 = (seed: number) => {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/** The row ids each subscriber learns of, in the subscribers' order. */
+const idsPerSubscriber = (subscribers: SubscriberAccess[], event: ReturnType<typeof eventOf>) => {
+  const frames = readerFrames(subscribers, event);
+  return subscribers.map((subscriber) =>
+    frames.filter(({ readers }) => readers.includes(subscriber)).map(({ rows }) => rows.map(({ rowData }) => rowData.id)),
+  );
 };
 
-describe('dispatch batch eligibility: randomized parity sweep', () => {
-  it('the rows a batch lists === the rows independent single decisions allow, for every subscriber, across 300 random events', () => {
-    const SEED = 0xce11a;
-    const random = mulberry32(SEED);
-    const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];
-    const roles: EntityRole[] = [...hierarchy.getRoles('organization')];
+const subscriberOf = (userId: string, ...memberships: SubscriberAccess['memberships']): SubscriberAccess => ({ userId, memberships });
 
-    for (let iteration = 0; iteration < 300; iteration++) {
-      const eventOrg = pick(orgs);
-      const rowCount = 1 + Math.floor(random() * 4);
-      const rows = Array.from({ length: rowCount }, (_, i) =>
-        attachmentRow(`att-${iteration}-${i}`, random() < 0.7 ? eventOrg : pick(orgs), {
-          createdBy: random() < 0.2 ? null : pick(users),
-          ...(random() < 0.15 ? { publishedAt: null } : random() < 0.3 ? { publishedAt: '2026-07-01T00:00:00Z' } : {}),
-        }),
-      );
-      const event = attachmentEvent(eventOrg, rows);
+/** Every member may read their own rows only, and an organization admin all of them. */
+describe('readerFrames: who learns which row ids', () => {
+  const event = eventOf([
+    { id: 'by-author-1', createdBy: 'author' },
+    { id: 'by-removed', createdBy: 'removed' },
+    { id: 'by-author-2', createdBy: 'author' },
+    { id: 'draft-by-author', createdBy: 'author', publishedAt: null },
+  ]);
 
-      const subscribers: SubscriberAccess[] = Array.from({ length: 60 }, () => {
-        const userId = pick(users);
-        const membershipCount = Math.floor(random() * 4);
-        return {
-          userId,
-          memberships: Array.from({ length: membershipCount }, () => {
-            const membership = organizationMembership(pick(orgs), pick(roles), userId);
-            return random() < 0.05 ? { ...membership, channelId: '' } : membership;
-          }),
-        };
-      });
+  it('must not give a row id to a subscriber who may not read the row: an author gets their own rows only, and nobody a draft', () => {
+    const admin = subscriberOf('admin', organizationMembership(org, adminRole, 'admin'));
+    const author = subscriberOf('author', organizationMembership(org, memberRole, 'author'));
+    const member = subscriberOf('member', organizationMembership(org, memberRole, 'member'));
+    // The author of a row whose membership is gone, and an admin of another organization, on the topic all the same.
+    const removed = subscriberOf('removed');
+    const otherAdmin = subscriberOf('other-admin', organizationMembership(otherOrg, adminRole, 'other-admin'));
 
-      const batch = batchRows(subscribers, event);
-      for (const [index, subscriber] of subscribers.entries()) {
-        expect(batch[index], `seed=0x${SEED.toString(16)} iteration=${iteration} subscriber=${index}`).toEqual(singleRows(subscriber, event));
-      }
-    }
+    expect(idsPerSubscriber([member, removed, admin, otherAdmin, author], event)).toEqual([
+      [],
+      [],
+      [['by-author-1', 'by-removed', 'by-author-2']],
+      [],
+      [['by-author-1', 'by-author-2']],
+    ]);
+  });
+
+  it('must not let a malformed membership deny anyone but its holder', () => {
+    const malformed = { ...organizationMembership(otherOrg, memberRole, 'broken'), channelId: '' };
+    const broken = subscriberOf('broken', organizationMembership(org, adminRole, 'broken'), malformed);
+    const admin = subscriberOf('admin', organizationMembership(org, adminRole, 'admin'));
+
+    expect(idsPerSubscriber([broken, admin], event)).toEqual([[], [['by-author-1', 'by-removed', 'by-author-2']]]);
   });
 });

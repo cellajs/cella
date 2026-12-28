@@ -3,22 +3,22 @@
 import { appConfig, hierarchy } from 'shared';
 import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
-import { isFilterSegment } from '~/query/lists/create-query-keys';
+import { everyHome, isFilterSegment } from '~/query/lists/create-query-keys';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 
 // True when filters specify a channel below the organization; otherwise the list spans the org.
-function specifiesChannel(filters: Record<string, unknown>, organizationId: string): boolean {
+function specifiesChannel(filters: Record<string, unknown>): boolean {
   const channelKeys = hierarchy.channelTypes.flatMap((type) => (type === 'organization' ? [] : [appConfig.entityIdColumnKeys[type]]));
   return ['channelId', ...channelKeys].some((key) => {
     const value = filters[key];
-    return typeof value === 'string' && value !== '' && value !== organizationId;
+    return typeof value === 'string' && value !== '';
   });
 }
 
 // True when any active list query covers rows homed at `channelIds.at(-1)`.
-function isShownByMountedList(organizationId: string, channelIds: string[]): boolean {
+function isShownByMountedList(channelIds: string[]): boolean {
   const home = channelIds.at(-1);
   const pathIds = new Set<unknown>(channelIds);
   return queryClient
@@ -28,9 +28,9 @@ function isShownByMountedList(organizationId: string, channelIds: string[]): boo
       const [entityType, kind, ...segments] = queryKey;
       if (kind !== 'list' || !hasEntityQueryKeys(entityType)) return false;
       return segments.some((segment) => {
-        if (segment === home) return true;
+        if (segment === home || segment === everyHome) return true;
         if (!isFilterSegment(segment)) return false;
-        return Object.values(segment).some((value) => pathIds.has(value)) || !specifiesChannel(segment, organizationId);
+        return Object.values(segment).some((value) => pathIds.has(value)) || !specifiesChannel(segment);
       });
     });
 }
@@ -48,7 +48,7 @@ const tierBackground: SyncTier = backgroundTierMs;
 export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
   const [, ...channelIds] = path.split('/');
-  return channelIds.length === 0 || isShownByMountedList(organizationId, channelIds);
+  return channelIds.length === 0 || isShownByMountedList(channelIds);
 }
 
 /** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
