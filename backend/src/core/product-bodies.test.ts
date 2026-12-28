@@ -2,12 +2,10 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig, type ProductEntityType } from 'shared';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createUpdateSchema, productBodies } from '#/core/product-bodies';
 import { applyArrayDelta, arrayDeltaSchema } from '#/core/stx/array-delta';
-import { _resetHLC, compareHLC, maxClockSkewMs } from '#/core/stx/hlc';
-import { resolveServerFieldOps } from '#/core/stx/resolve-update';
 
 // The app's tables load with the app's hierarchy. The cases read a deep fixture type from the fixture, three channels
 // deep, also where the app has a type of that name (such as `project` or `task`).
@@ -58,27 +56,26 @@ describe('a body that specifies the id of a channel above its type', () => {
   });
 });
 
-const stx = (fieldTimestamps: Record<string, string>) => ({ mutationId: 'm1', sourceId: 's1', fieldTimestamps });
-const hlc = '100:0001:aaaaa';
-
-afterEach(() => _resetHLC());
+const stx = (fieldTimestamps: Record<string, unknown>) => ({ fieldTimestamps });
 
 describe('createUpdateSchema timestamps', () => {
   const schema = createUpdateSchema({ title: z.string() });
 
-  it('accepts a scalar op without an HLC, which counts as edited on arrival', () => {
-    expect(schema.parse({ ops: { title: 'x' }, stx: stx({}) }).ops).toEqual({ title: 'x' });
+  it('accepts a scalar op without a time, which counts as edited on arrival', () => {
+    for (const body of [{ ops: { title: 'x' }, stx: stx({}) }, { ops: { title: 'x' } }]) expect(schema.parse(body)).toEqual(body);
   });
 
-  it('rejects malformed and unrelated HLC entries', () => {
-    expect(() => schema.parse({ ops: { title: 'x' }, stx: stx({ title: 'invalid' }) })).toThrow(/Invalid HLC/);
-    expect(() => schema.parse({ ops: { title: 'x' }, stx: stx({ title: hlc, other: hlc }) })).toThrow(/does not match a scalar op/);
+  it('rejects malformed and unrelated times', () => {
+    for (const time of ['1735732800000:0001:aaaaa', 1.5, -1, null]) {
+      expect(schema.safeParse({ ops: { title: 'x' }, stx: stx({ title: time }) }).success, String(time)).toBe(false);
+    }
+    expect(() => schema.parse({ ops: { title: 'x' }, stx: stx({ title: 100, other: 100 }) })).toThrow(/does not match a scalar op/);
   });
 
-  it('accepts an AWSet delta without an HLC', () => {
+  it('accepts an AWSet delta without a time', () => {
     const deltaSchema = createUpdateSchema({ labels: arrayDeltaSchema(z.string()) });
     expect(deltaSchema.parse({ ops: { labels: { add: ['a'] } }, stx: stx({}) }).ops).toEqual({ labels: { add: ['a'], remove: [] } });
-    expect(() => deltaSchema.parse({ ops: { labels: { add: ['a'] } }, stx: stx({ labels: hlc }) })).toThrow(/does not match a scalar op/);
+    expect(() => deltaSchema.parse({ ops: { labels: { add: ['a'] } }, stx: stx({ labels: 100 }) })).toThrow(/does not match a scalar op/);
   });
 });
 
@@ -103,20 +100,5 @@ describe('arrayDeltaSchema', () => {
 
   it('keeps direct application idempotent when an unchecked caller supplies duplicates', () => {
     expect(applyArrayDelta([], { add: ['a', 'a'], remove: [] })).toEqual(['a']);
-  });
-});
-
-describe('resolveServerFieldOps', () => {
-  it('gives a server write an HLC timestamp newer than the stored one', () => {
-    // Ahead of the wall clock but inside the skew bound: the server's HLC timestamp must still come after this stored one.
-    const storedHLC = `${Date.now() + maxClockSkewMs / 2}:0007:aaaaa`;
-    const entity = { id: 'a1', title: 'old', stx: { mutationId: 'm0', sourceId: 's0', fieldTimestamps: { title: storedHLC } } };
-
-    const resolved = resolveServerFieldOps(entity, { title: 'new' });
-    expect(resolved.changed).toBe(true);
-    if (!resolved.changed) return;
-    expect(resolved.values).toEqual({ title: 'new' });
-    expect(resolved.stx.sourceId).toBe('server');
-    expect(compareHLC(resolved.stx.fieldTimestamps.title, storedHLC)).toBe(1);
   });
 });

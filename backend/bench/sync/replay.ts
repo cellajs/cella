@@ -3,7 +3,6 @@
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
-import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
 import { totalAttachments, totalUsers } from '../seeds/ids';
 import { createSyncClient, syncCounters, syncHistograms, waitFor } from './client';
@@ -48,23 +47,22 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
 
   try {
     for (const size of vu.short ? [10] : sizes) {
-      const sourceId = uuidv7();
-      const intentMs = Date.now();
+      // One edit per millisecond, the last one now: a time ahead of the server clock counts as now.
+      const firstEditAt = Date.now() - size;
       const queue: Queued[] = Array.from({ length: size }, (_, k) => {
         const row = k % product.total;
         const value = `bench-replay-${nanoid(8)}`;
-        return { row, value, ...product.edit(row, value, { sourceId, intentMs, counter: k }) };
+        return { row, ...product.edit(row, value, firstEditAt + k) };
       });
 
       const expected = new Map<string, string>();
       for (const { row, value } of queue) expected.set(product.rowId(row), value);
       const rivalRows = [...new Set(queue.map(({ row }) => row))].filter((_, i) => i % rivalEvery === 0);
-      const rivalSource = uuidv7();
       // CDC records a write only when it changes the field or the writer, not `updatedAt` alone (`parseUpdate`).
       const writerOf = new Map<number, string | undefined>();
       for (const row of rivalRows) {
         const value = `bench-rival-${nanoid(8)}`;
-        const edit = product.edit(row, value, { sourceId: rivalSource, intentMs: Date.now() });
+        const edit = product.edit(row, value);
         const res = await rivalClient.http.patch(edit.path, { json: edit.json, headers: { cookie: benchCookie(rivalUser) }, name: patchName });
         if (res.status !== 200) continue;
         vu.counter('bench.rows_written');

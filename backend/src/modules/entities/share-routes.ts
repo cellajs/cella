@@ -5,7 +5,7 @@ import { accessScopes, appConfig, type ProductEntityType } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { linkCodeBodySchema, shareBodySchema, shareResponseSchema, unshareBodySchema } from '#/modules/entities/share-schema';
+import { linkCodeBodySchema, shareBodySchema, shareResponseSchema } from '#/modules/entities/share-schema';
 import { organizationParamSchema, validIdSchema } from '#/schemas';
 
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
@@ -41,7 +41,7 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
       path: `/{${idParam}}/~unshare`,
       summary: `Unshare ${entityType}`,
       description: `Revokes the public share link for this ${entityType} and returns the updated ${entityType}. Requires update permission, also in an archived channel; succeeds idempotently if already unshared.`,
-      request: { params, body: jsonBody(unshareBodySchema) },
+      request: { params },
       responses: { 200: json('Share revoked', entitySchema) },
     }),
   });

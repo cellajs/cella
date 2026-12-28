@@ -12,7 +12,7 @@ import type { CapturedModel, CapturedType } from '#/tables';
 import { log } from '#/utils/logger';
 
 /** Activity columns that differ per row of a product event; a row carries its subject as `rowData.id`. */
-export const perRowActivityColumns = { id: true, actorId: true, subjectId: true, changedFields: true, stx: true, createdAt: true } as const;
+export const perRowActivityColumns = { id: true, actorId: true, subjectId: true, changedFields: true, createdAt: true } as const;
 
 /** One of the `perRowActivityColumns`. */
 export type PerRowActivityColumns = keyof typeof perRowActivityColumns;
@@ -22,7 +22,6 @@ export const messageRowSchema = z.object({
   activityId: activitySchema.shape.id,
   actorId: activitySchema.shape.actorId,
   changedFields: activitySchema.shape.changedFields,
-  stx: activitySchema.shape.stx,
   // Its channel id columns are the message's `ancestorIds`: a row cannot disagree with the place that decides who reads it.
   rowData: permissionRowDataSchema.pick({ id: true, createdBy: true, deletedAt: true, publishedAt: true }),
   seq: z.number().optional(),

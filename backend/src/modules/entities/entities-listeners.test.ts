@@ -56,7 +56,6 @@ const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityE
     rowData: organizationMembership(org, memberRole, userId),
     rows: null,
     trace: null,
-    stx: null,
   }) as unknown as ActivityEvent;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -126,7 +125,7 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
     tableName: 'attachments',
     organizationId: org,
     rowData: null,
-    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, stx: null, ...row })),
+    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, ...row })),
     trace: null,
   });
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]) => productEvent('update', rows);

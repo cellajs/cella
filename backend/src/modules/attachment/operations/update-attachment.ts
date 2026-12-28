@@ -16,13 +16,13 @@ import {
   type AttachmentResponse,
   type attachmentBatchUpdateBodySchema,
   attachmentBodies,
-  type attachmentUpdateStxBodySchema,
+  type attachmentUpdateBodySchema,
 } from '#/modules/attachment/attachment-schema';
 import { updateProductsOp } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
-type UpdateAttachmentInput = z.infer<typeof attachmentUpdateStxBodySchema>;
+type UpdateAttachmentInput = z.infer<typeof attachmentUpdateBodySchema>;
 
 /**
  * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.

@@ -64,7 +64,6 @@ const emitAttachmentDeleted = (org: { id: string }, authorId: string, home: Reco
       },
     ],
     trace: null,
-    stx: null,
   } as never);
 };
 

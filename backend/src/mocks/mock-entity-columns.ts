@@ -6,7 +6,6 @@ import { linkCodeLength } from 'shared/short-link';
 import type { ToolsConfig } from 'shared/tools-config';
 import { mockUuid } from '#/mocks/mock-ids';
 import { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
-import { mockStx } from '#/mocks/mock-stx';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { slugFromName } from '#/utils/slug';
 
@@ -56,7 +55,7 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
   const createdBy = options.createdBy === undefined ? mockUuid() : options.createdBy;
   return {
     ...mockTenantEntityColumns(entityType, options),
-    stx: options.stx ?? mockStx(),
+    stx: options.stx ?? { fieldTimestamps: {} },
     description: options.description === undefined ? faker.lorem.paragraph() : options.description,
     keywords: options.keywords ?? faker.lorem.words(3),
     createdBy,

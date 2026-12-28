@@ -14,7 +14,7 @@ vi.mock('~/query/lists/entity-query-registry', () => ({ getRegisteredProductEnti
 // Each case imports a new page: the hoisted mocks hand every page these same functions.
 const sink = vi.hoisted(() => ({
   catchUpMyStream: vi.fn(),
-  handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse) => Promise.resolve()),
+  handleStreamCatchup: vi.fn((_response: CatchUpMyStreamResponse, _signal?: AbortSignal) => Promise.resolve()),
   handleStreamChange: vi.fn(),
   handleStreamSignal: vi.fn(),
   setSyncHealth: vi.fn(),
@@ -173,7 +173,7 @@ afterEach(() => {
 });
 
 describe('StreamManager subscribe-then-snapshot', () => {
-  it('applies a change committed while catchup reads once, after the catchup: the stream opens first and catchup starts at its offset', async () => {
+  it('applies a change that arrives while catchup reads at once: the stream opens first and catchup starts at its offset', async () => {
     const h = await createHarness();
     await h.manager.connect();
 
@@ -182,44 +182,15 @@ describe('StreamManager subscribe-then-snapshot', () => {
 
     h.es.emit('offset');
     await tick();
-    // Committed between the catchup read and its response: must buffer, not process.
+    // Committed between the catchup read and its response.
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
-    expect(h.order).toEqual(['catchup-start']);
+    expect(h.order).toEqual(['catchup-start', 'process:a1']);
 
     h.resolveCatchup();
     await tick();
 
-    expect(h.order).toEqual(['catchup-start', 'catchup-done', 'process:a1']);
+    expect(h.order).toEqual(['catchup-start', 'process:a1', 'catchup-done']);
     expect(h.manager.store.getState().status).toBe('live');
-  });
-
-  it('covers a burst that overflows the buffer with one more catchup read, and ends the cycle when that read overflows as well', async () => {
-    /** Connects through a catchup whose first `bursts` reads each see more changes arrive than the buffer holds. */
-    const connectThroughBursts = async (bursts: number) => {
-      let reads = 0;
-      const h = await createHarness(() => {
-        reads++;
-        if (reads <= bursts) for (let i = 0; i < 501; i++) h.es.emit('change', JSON.stringify(changeFrame(`r${reads}-${i}`)));
-        return catchupAtOnce();
-      });
-      await h.manager.connect();
-      h.es.emit('offset');
-      await tick();
-      return { h, reads };
-    };
-
-    // The dropped batch is covered by the second catchup read.
-    const once = await connectThroughBursts(1);
-    expect(once.reads).toBe(2);
-    expect(sink.handleStreamChange).not.toHaveBeenCalled();
-    expect(once.h.manager.store.getState().status).toBe('live');
-    once.h.manager.disconnect();
-
-    // A burst that outlasts the second read ends the cycle, and no third read follows.
-    const twice = await connectThroughBursts(2);
-    expect(twice.reads).toBe(2);
-    expect(twice.h.manager.store.getState().status).toBe('error');
-    expect(twice.h.es.readyState).toBe(FakeEventSource.CLOSED);
   });
 });
 
@@ -325,7 +296,7 @@ describe('a catchup response, from the leader to its follower tabs', () => {
     await tick();
 
     expect(posted('catchup')).toEqual([{ type: 'catchup', response: catchupResponse }]);
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse, expect.any(AbortSignal));
     const postedAt = tabs.postToFollowers.mock.calls.findIndex(([message]) => message.type === 'catchup');
     expect(tabs.postToFollowers.mock.invocationCallOrder[postedAt]).toBeLessThan(sink.handleStreamCatchup.mock.invocationCallOrder[0]);
     expect(h.manager.store.getState().status).toBe('live');
@@ -339,7 +310,7 @@ describe('a catchup response, from the leader to its follower tabs', () => {
     await tick();
 
     expect(sink.catchUpMyStream).toHaveBeenCalledOnce();
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse, expect.any(AbortSignal));
 
     tabs.receive({ type: 'catchup', response: catchupResponse });
     await tick();
@@ -374,24 +345,22 @@ describe('StreamManager changes and signals in follower tabs', () => {
   const change = changeFrame('org-1');
   const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
 
-  it('passes a change on when the leader applies it: one that arrived during catchup follows the catchup response', async () => {
+  it('passes a change on when the leader applies it, also during catchup', async () => {
     const h = await createHarness();
     await h.manager.connect();
     h.es.emit('offset');
 
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
-    await tick();
-    expect(posted('stream-change')).toEqual([]);
-
-    h.resolveCatchup();
-    await tick();
     expect(posted('stream-change')).toEqual([{ type: 'stream-change', change: changeFrame('a1') }]);
 
+    await tick();
+    h.resolveCatchup();
+    await tick();
     h.es.emit('change', JSON.stringify(changeFrame('b1')));
-    expect(posted('stream-change').at(-1)).toEqual({ type: 'stream-change', change: changeFrame('b1') });
+
     const frames = tabs.postToFollowers.mock.calls.flatMap(([message]) => (message.type === 'sync-health' ? [] : [message.type]));
-    expect(frames).toEqual(['catchup', 'stream-change', 'stream-change']);
-    expect(h.order).toEqual(['catchup-start', 'catchup-done', 'process:a1', 'process:b1']);
+    expect(frames).toEqual(['stream-change', 'catchup', 'stream-change']);
+    expect(h.order).toEqual(['process:a1', 'catchup-start', 'catchup-done', 'process:b1']);
   });
 
   it('applies what the leader posted while it follows, and nothing once the tab left the app', async () => {

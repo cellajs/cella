@@ -146,7 +146,7 @@ export async function seedAttachment(client: pg.Client, id: string, plan: TestEn
     'application/pdf',
     '1024',
     JSON.stringify({ original: `authz/${id}.pdf` }),
-    JSON.stringify({ mutationId: id, sourceId: 'test', fieldTimestamps: {} }),
+    JSON.stringify({ fieldTimestamps: {} }),
     new Date().toISOString(),
   ];
   const placeholders = values.map((_, i) => `$${i + 1}`).join(', ');

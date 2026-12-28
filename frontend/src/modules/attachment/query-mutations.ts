@@ -7,7 +7,6 @@ import { appConfig, type EntityIdColumnKey, type HomeChannelType, hierarchy } fr
 import type { QueryOrgContext } from '~/query/types';
 import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/writes/mutation-variables';
 import type { QueuedUpdateItem } from '~/query/writes/send-queued-updates';
-import { createStxForUpdate } from '~/query/writes/stx';
 
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];
 /** Id keys of the ancestors below the organization that can home an attachment; null means org-homed. */
@@ -18,8 +17,7 @@ const homeIdKeys: readonly string[] = hierarchy
   .map((type) => appConfig.entityIdColumnKeys[type]);
 
 // Home id keys and `linkCard` keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
-export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'stx' | 'linkCard' | HomeIdKey> &
-  Partial<Pick<Attachment, 'linkCard' | HomeIdKey>>)[];
+export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'linkCard' | HomeIdKey> & Partial<Pick<Attachment, 'linkCard' | HomeIdKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
 export interface UpdateAttachmentVars {
   id: string;
@@ -30,9 +28,9 @@ export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
-export async function createAttachmentsMutationFn({ organizationId, data, stx }: CreateAttachmentVars) {
+export async function createAttachmentsMutationFn({ organizationId, data }: CreateAttachmentVars) {
   const body = data.map((item) => {
-    const row: Record<string, unknown> = { ...item, stx };
+    const row: Record<string, unknown> = { ...item };
     for (const key of [...homeIdKeys, 'linkCard']) if (row[key] == null) delete row[key];
     return zBatchCreateAttachmentsBody.element.parse(row);
   });
@@ -46,8 +44,8 @@ export const updateAttachmentMutationFn = async ({ organizationId, id, ops, stx 
 export const batchUpdateAttachmentsMutationFn = async ({ organizationId, items }: QueryOrgContext & { items: QueuedUpdateItem[] }) =>
   batchUpdateAttachments({ path: { organizationId }, body: zBatchUpdateAttachmentsBody.parse(items) });
 
-export const deleteAttachmentsMutationFn = async ({ organizationId, rows, stx }: DeleteAttachmentVars) =>
-  batchDeleteAttachments({ path: { organizationId }, body: { ids: rows.map((row) => row.id), stx } });
+export const deleteAttachmentsMutationFn = async ({ organizationId, rows }: DeleteAttachmentVars) =>
+  batchDeleteAttachments({ path: { organizationId }, body: { ids: rows.map((row) => row.id) } });
 
 /** Without `shareEndsAt`, a running share keeps its end date. */
 export interface ShareAttachmentVars extends QueryOrgContext {
@@ -55,10 +53,9 @@ export interface ShareAttachmentVars extends QueryOrgContext {
   shareEndsAt?: string | null;
 }
 
-// Creating the stx here creates it at the edit: a share never queues.
 // Its options hold no `syncWriteOptions`: the persister stores no share to replay.
 export const shareAttachmentMutationFn = async ({ organizationId, id, shareEndsAt }: ShareAttachmentVars) =>
-  shareAttachment({ path: { organizationId, attachmentId: id }, body: { shareEndsAt, stx: createStxForUpdate() } });
+  shareAttachment({ path: { organizationId, attachmentId: id }, body: { shareEndsAt } });
 
 export const unshareAttachmentMutationFn = async ({ organizationId, id }: QueryOrgContext & { id: string }) =>
-  unshareAttachment({ path: { organizationId, attachmentId: id }, body: { stx: createStxForUpdate() } });
+  unshareAttachment({ path: { organizationId, attachmentId: id } });

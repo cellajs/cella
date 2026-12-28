@@ -64,7 +64,7 @@ const attachmentEvent = (
     organizationId,
     ...nullAncestorScopes,
     rowData: null,
-    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}`, actorId: null, changedFields: null, stx: null, ...row })),
+    rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}`, actorId: null, changedFields: null, ...row })),
     trace: null,
     ...overrides,
   });

@@ -484,7 +484,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     // The deletion retires the document in its transaction: deleting the document row waits for the push's key share.
     const deleting = call(batchDeleteAttachments, {
       path: ownScope(),
-      body: { ids: [attachment.id], stx: { mutationId: generateId(), sourceId: 'yjs-http' } },
+      body: { ids: [attachment.id] },
       headers: headers(owner.sessionCookie),
     });
     await lockWaiters(1);

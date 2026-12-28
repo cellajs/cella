@@ -1,42 +1,15 @@
 // review:unreviewed
 
 import type { StxBase } from 'sdk';
-import { formatHlc } from 'shared/sync/hlc';
-import { uuidv7 } from 'uuidv7';
 import { serverNow } from '~/lib/server-clock';
 
-/** Unique per page load; carried as `stx.sourceId` to recognize this browser tab's echoes on the stream. */
-export const sourceId = uuidv7();
+let lastEditTime = 0;
 
-let lastTimestamp = 0;
-let lastCounter = 0;
-
-/** Format `millis:counter:source`; lexicographic comparison gives causal ordering. */
-function createHLC(): string {
-  const now = serverNow();
-  if (now > lastTimestamp) {
-    lastTimestamp = now;
-    lastCounter = 0;
-  } else {
-    lastCounter++;
-  }
-  return formatHlc(lastTimestamp, lastCounter, sourceId);
+/**
+ * One time for every field the mutation edits, later than the last one this browser tab gave.
+ * Build it when the edit is made: the time tells the server when, however long the write waits or is sent again.
+ */
+export function createStxForUpdate(scalarFieldNames: string[]): StxBase {
+  lastEditTime = Math.max(serverNow(), lastEditTime + 1);
+  return { fieldTimestamps: Object.fromEntries(scalarFieldNames.map((name) => [name, lastEditTime])) };
 }
-
-/** Every field of one mutation shares a single HLC, making the update atomic. */
-function createFieldTimestamps(fieldNames: string[]): Record<string, string> {
-  if (fieldNames.length === 0) return {};
-  const hlc = createHLC();
-  return Object.fromEntries(fieldNames.map((name) => [name, hlc]));
-}
-
-/** Creates carry no field timestamps: the server assigns the initial values. */
-export const createStxForCreate = (): StxBase => ({ mutationId: uuidv7(), sourceId, fieldTimestamps: {} });
-
-/** Build it when the edit is made: the HLC timestamps tell the server when, however long the write waits or is sent again. */
-export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
-  return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };
-}
-
-/** Deletes carry no field timestamps and share the create `stx` shape. */
-export const createStxForDelete = createStxForCreate;

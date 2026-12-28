@@ -52,7 +52,7 @@ interface TaskRow {
   name: string;
   description: string | null;
   summary?: string;
-  stx: { mutationId: string; sourceId: string; fieldTimestamps: Record<string, string> };
+  stx: { fieldTimestamps: Record<string, number> };
 }
 
 const keys = createEntityKeys<{ q?: string }>(task);
@@ -66,11 +66,11 @@ const row = (description: string | null, overrides: Partial<TaskRow> = {}): Task
   projectId: 'project-1',
   name: 'Task',
   description,
-  stx: { mutationId: 'm-1', sourceId: 'other-tab', fieldTimestamps: { description: 'T1' } },
+  stx: written({ description: 1 }),
   ...overrides,
 });
 
-const written = (fieldTimestamps: Record<string, string>) => ({ mutationId: 'm-2', sourceId: 'other-tab', fieldTimestamps });
+const written = (fieldTimestamps: Record<string, number>) => ({ fieldTimestamps });
 
 const listOf = (item: TaskRow) => ({ results: [item], totalSize: 1 });
 const detail = () => queryClient.getQueryData<TaskRow>(detailKey);
@@ -115,7 +115,7 @@ describe('a remote change of a row with a pending mutation', () => {
   it('stays out of every cache until the mutation settles', async () => {
     primeCaches(row('optimistic'));
     buildPendingUpdate('task-1');
-    serverReturns(row('server', { stx: written({ description: 'T2' }) }));
+    serverReturns(row('server', { stx: written({ description: 2 }) }));
 
     await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
 
@@ -129,7 +129,7 @@ describe('Yjs-owned fields on a server row', () => {
     async ({ withDetail }) => {
       primeCaches(row('older'), { withDetail });
       patchCollaborativeDescription(task, row('older'), 'newer');
-      // The relay has not materialized yet: the server row holds the older body under the primed row's HLC timestamp.
+      // The relay has not materialized yet: the server row holds the older body under the primed row's edit time.
       serverReturns(row('older'));
 
       await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
@@ -140,23 +140,23 @@ describe('Yjs-owned fields on a server row', () => {
     },
   );
 
-  it('takes the description from a server write of it, which carries a new HLC timestamp', async () => {
+  it('takes the description from a server write of it, which carries a new edit time', async () => {
     primeCaches(row('older'));
     patchCollaborativeDescription(task, row('older'), 'newer');
-    serverReturns(row('saved', { stx: written({ description: 'T2' }) }));
+    serverReturns(row('saved', { stx: written({ description: 2 }) }));
 
     await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
 
     for (const cached of [detail(), homeRow(), filteredRow()]) {
-      expect(cached).toMatchObject({ description: 'saved', stx: { fieldTimestamps: { description: 'T2' } } });
+      expect(cached).toMatchObject({ description: 'saved', stx: { fieldTimestamps: { description: 2 } } });
     }
   });
 
   it('keeps a patch on a row never edited since its create when another field is written meanwhile', async () => {
     primeCaches(row('created', { stx: written({}) }));
     patchCollaborativeDescription(task, row('created', { stx: written({}) }), 'edited');
-    // Another user's write of a different field: the stale row gives that field alone a new HLC timestamp.
-    serverReturns(row('created', { name: 'Reordered', stx: written({ name: 'T5' }) }));
+    // Another user's write of a different field: the stale row gives that field alone a new edit time.
+    serverReturns(row('created', { name: 'Reordered', stx: written({ name: 5 }) }));
 
     await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
 
@@ -175,7 +175,7 @@ describe('Yjs-owned fields on a server row', () => {
     expect(homeRow()?.description).toBe('server');
   });
 
-  it('guards a derived field by the description HLC timestamp', async () => {
+  it('guards a derived field by the description edit time', async () => {
     registerDescriptionColumns(task, { columns: ['summary'] });
     primeCaches(row('patched', { summary: 'patched summary' }));
     serverReturns(row('older', { summary: 'older summary' }));
@@ -183,7 +183,7 @@ describe('Yjs-owned fields on a server row', () => {
     await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
     expect(homeRow()).toMatchObject({ description: 'patched', summary: 'patched summary' });
 
-    serverReturns(row('saved', { summary: 'saved summary', stx: written({ description: 'T2' }) }));
+    serverReturns(row('saved', { summary: 'saved summary', stx: written({ description: 2 }) }));
     await readRange(task, 'org-1', { afterSeq: 5, untilSeq: 6 });
     expect(homeRow()).toMatchObject({ description: 'saved', summary: 'saved summary' });
     expect(detail()).toMatchObject({ description: 'saved', summary: 'saved summary' });

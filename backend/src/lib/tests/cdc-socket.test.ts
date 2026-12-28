@@ -52,7 +52,6 @@ const messageRow = (id: string, extra: { seq?: number; rowData?: Record<string, 
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
-  stx: null,
   rowData: { id },
   ...extra,
 });

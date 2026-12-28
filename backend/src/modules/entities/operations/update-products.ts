@@ -12,7 +12,6 @@ import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { partitionByPermission } from '#/permissions/split-by-permission';
-import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
@@ -138,10 +137,9 @@ export async function writeServerUpdate<K extends ProductEntityType>(
   txCtx: ActorContext,
   { entityType, table, entity }: ProductWrite<K>,
   ops: Record<string, unknown>,
-  stx: StxBase | undefined,
   columns: Record<string, unknown> = {},
 ): Promise<{ row: EntityModel<K>; written: boolean }> {
-  const resolved = resolveServerFieldOps(entity, ops, stx);
+  const resolved = resolveServerFieldOps(entity, ops);
   if (!resolved.changed) {
     requirePreconditionsChecked(txCtx, entityType);
     return { row: entity, written: false };

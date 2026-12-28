@@ -2,7 +2,6 @@
 
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
-import { formatHlc } from 'shared/sync/hlc';
 import { servedRow } from '#/db/utils/served-columns';
 import {
   generateMockEntityChannelIdColumns,
@@ -12,11 +11,11 @@ import {
   mockNanoid,
   mockProductColumns,
   mockShareColumns,
-  mockStx,
   withFakerSeed,
 } from '#/mocks';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
+import { mockStxBase } from '#/schemas/sync-transaction-mocks';
 
 export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
   withFakerSeed(key, () => {
@@ -78,16 +77,10 @@ export const mockCreateAttachmentsBody = () =>
   withFakerSeed('attachment:create-body', () => {
     const attachment = mockAttachment();
     const { id, name, filename, contentType, size, keys } = attachment;
-    return [{ id, name, filename, contentType, size, keys, ...homeIdsOf('attachment', attachment), stx: mockStx() }];
+    return [{ id, name, filename, contentType, size, keys, ...homeIdsOf('attachment', attachment) }];
   });
 
-/** Each changed field carries its HLC timestamp, `millis:counter:sourceHash`. */
-export const mockUpdateAttachmentBody = () =>
-  withFakerSeed('attachment:update-body', () => {
-    const stx = mockStx();
-    const fieldTimestamps = { name: formatHlc(1735732800000, 1, stx.sourceId) };
-    return { ops: { name: `${mockAttachment().name} (final)` }, stx: { ...stx, fieldTimestamps } };
-  });
+export const mockUpdateAttachmentBody = () => ({ ops: { name: `${mockAttachment().name} (final)` }, stx: mockStxBase() });
 
 export const mockBatchUpdateAttachmentsBody = () => [{ id: mockAttachment().id, ...mockUpdateAttachmentBody() }];
 

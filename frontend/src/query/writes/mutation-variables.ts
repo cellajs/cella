@@ -8,10 +8,9 @@ import type { DehydratedMutation, QueryOrgContext } from '~/query/types';
 /** A create of one or more rows, each under the id the client gave it. */
 export interface CreateVariables<TRow> extends QueryOrgContext {
   data: TRow[];
-  stx: StxBase;
 }
 
-/** An update of one row: `ops` holds the changed fields, `stx` their HLC timestamps. */
+/** An update of one row: `ops` holds the changed fields, `stx` when each scalar one was edited. */
 export interface UpdateVariables<TOps> extends QueryOrgContext {
   id: string;
   ops: TOps;
@@ -21,7 +20,6 @@ export interface UpdateVariables<TOps> extends QueryOrgContext {
 /** Delete payload carrying cached rows so their channel columns identify which lists to remove them from. */
 export interface DeleteVariables<TRow> extends QueryOrgContext {
   rows: TRow[];
-  stx: StxBase;
 }
 
 type Row = Record<string, unknown>;
@@ -34,8 +32,7 @@ export const createRowsOf = (variables: unknown): Row[] => (isRecord(variables) 
 interface QueuedUpdate extends Partial<QueryOrgContext> {
   id: string;
   ops: Row;
-  stx: Row;
-  fieldTimestamps: Record<string, string>;
+  fieldTimestamps: Record<string, number>;
 }
 
 const stringOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
@@ -43,14 +40,11 @@ const stringOrUndefined = (value: unknown): string | undefined => (typeof value 
 /** Null for variables that are not an update of one row. */
 export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
   if (!isRecord(variables) || typeof variables.id !== 'string') return null;
-  const stx = isRecord(variables.stx) ? variables.stx : {};
-  const fieldTimestamps = stxSchema.safeParse(stx).data?.fieldTimestamps ?? {};
   return {
     organizationId: stringOrUndefined(variables.organizationId),
     id: variables.id,
     ops: isRecord(variables.ops) ? variables.ops : {},
-    stx,
-    fieldTimestamps,
+    fieldTimestamps: stxSchema.safeParse(variables.stx).data?.fieldTimestamps ?? {},
   };
 }
 
@@ -63,51 +57,39 @@ export function rowIdsOf(variables: unknown): string[] {
 
 export const deletedIdsOf = (variables: unknown): string[] => (isRecord(variables) ? idsIn(rowsIn(variables.rows)) : []);
 
-/** Rewrites variables an older release queued into the shape the mutation reads now; null when it cannot. */
-type VariablesUpgrade = (variables: unknown, fromVersion: number) => unknown;
+/** Rewrites the variables an older release queued into the shape the mutation reads now, tested by that shape; null when it cannot. */
+type VariablesUpgrade = (variables: unknown) => unknown;
 
-const versions = new Map<string, { version: number; upgrade: VariablesUpgrade }>();
-const versionKey = (mutationKey: unknown) => JSON.stringify(mutationKey);
+const upgrades = new Map<string, VariablesUpgrade>();
 
-/** Call it beside the mutation defaults, before the restore: a later call misses the mutations already restored. */
-export function registerVariablesVersion(mutationKey: readonly unknown[], version: number, upgrade: VariablesUpgrade): void {
-  versions.set(versionKey(mutationKey), { version, upgrade });
+/** Runs on every restored mutation of the key. Call it beside the mutation defaults, before the restore: a later call misses the mutations already restored. */
+export function registerVariablesUpgrade(mutationKey: readonly unknown[], upgrade: VariablesUpgrade): void {
+  upgrades.set(JSON.stringify(mutationKey), upgrade);
 }
 
-const variablesVersionOf = (mutationKey: unknown): number => versions.get(versionKey(mutationKey))?.version ?? 1;
+/** An older release queued every write with ids and `millis:counter:source` strings in its `stx`; an update alone sends one, in milliseconds. */
+function withCurrentStx(variables: unknown): unknown {
+  if (!isRecord(variables)) return variables;
+  const { stx, ...rest } = variables;
+  if (!isRecord(stx) || !('ops' in rest)) return rest;
+  const times = isRecord(stx.fieldTimestamps) ? Object.entries(stx.fieldTimestamps) : [];
+  return { ...rest, stx: { fieldTimestamps: Object.fromEntries(times.map(([field, time]) => [field, Number.parseInt(String(time), 10)])) } };
+}
 
-/** Whether a newer release queued the mutation in a shape this one cannot read, as after a rollback. */
-export const isFromNewerRelease = ({ mutationKey, meta }: DehydratedMutation): boolean =>
-  (meta?.variablesVersion ?? 1) > variablesVersionOf(mutationKey);
-
-const stamped = (mutation: DehydratedMutation, variablesVersion: number): DehydratedMutation => ({
-  ...mutation,
-  meta: { ...mutation.meta, variablesVersion },
-});
-
-/** Stamps a queued mutation this release issued with its key's current version for the persister; one from a restore keeps the stamp of the shape it holds. */
-export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMutation =>
-  mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
-
-/** Upgrades a persisted mutation's variables to the current release version; returns null if unreadable or from a newer release. */
+/** Rewrites a stored mutation's variables into the shape this release sends; null when the upgrade of its key cannot read them. */
 export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
-  const stored = mutation.meta?.variablesVersion ?? 1;
-  const registered = versions.get(versionKey(mutation.mutationKey));
-  if (!registered || stored === registered.version) return stamped(mutation, stored);
-
-  const { variables } = mutation.state;
-  let upgraded: unknown = null;
-  if (stored < registered.version) {
+  const upgrade = upgrades.get(JSON.stringify(mutation.mutationKey));
+  let variables = withCurrentStx(mutation.state.variables);
+  if (upgrade) {
     try {
-      upgraded = registered.upgrade(variables, stored) ?? null;
+      variables = upgrade(variables) ?? null;
     } catch {
-      upgraded = null;
+      variables = null;
+    }
+    if (variables === null) {
+      console.warn(`[MutationVariables] Left out a queued ${String(mutation.mutationKey)}: its upgrade cannot read it`);
+      return null;
     }
   }
-  if (upgraded !== null) return { ...stamped(mutation, registered.version), state: { ...mutation.state, variables: upgraded } };
-
-  console.warn(
-    `[MutationVariables] Left out a queued ${String(mutation.mutationKey)} stored at variables version ${stored}: version ${registered.version} cannot read it`,
-  );
-  return null;
+  return { ...mutation, state: { ...mutation.state, variables } };
 }

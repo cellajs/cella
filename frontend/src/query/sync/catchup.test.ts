@@ -45,16 +45,12 @@ vi.mock('~/query/lists/route-organization', () => ({
 }));
 
 vi.mock('~/query/sync/on-screen', () => ({
-  // Viewing tier by default: catchup flushes inline.
+  // Viewing tier by default: a queued range is due at once.
   getSyncTier: vi.fn(() => ({ min: 0, max: 0 })),
   isPathOnScreen: () => true,
 }));
 
 // The real fetch prioritizer runs as the single fetch path; only its outward boundaries are mocked.
-vi.mock('~/query/writes/stx', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/query/writes/stx')>()),
-  sourceId: 'test-source',
-}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
 stubLocalStorage();
@@ -65,7 +61,6 @@ const { queryClient } = await import('~/query/query-client');
 const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setLastMove, setSignalCounter, signalCounterOf, syncStore } =
   await import('~/query/sync/sync-store');
 const { getSyncTier } = await import('~/query/sync/on-screen');
-const { isRefetchDue, msUntilRefetch } = await import('~/query/sync/sync-cursor');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareLanesFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
 const { refetchMemberships } = await import('~/modules/me/memberships-cache');
@@ -91,6 +86,12 @@ const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   organizationId: 'org-1',
   query: { afterSeq, untilSeq, maxPageSize: rangeChunkSize },
 });
+
+/** Processes a response and the ranges it queued. */
+const catchUp = async (response: CatchUpMyStreamResponse) => {
+  await handleStreamCatchup(response);
+  await flushAllNow();
+};
 
 const okLaneResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
@@ -131,13 +132,13 @@ describe('catchup processor (lane-driven)', () => {
     // The leader was at 5 when it sent the request this responds to.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(response);
+    await catchUp(response);
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(5, 6));
 
     // A follower's store and cache: it missed more than the leader did, and the same response is all it gets.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 2);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(response);
+    await catchUp(response);
 
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(2, 6));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(6);
@@ -152,8 +153,8 @@ describe('catchup processor (lane-driven)', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 4);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [], totalSize: 0 });
 
-    await handleStreamCatchup(okLaneResponse(9));
-    await handleStreamCatchup(okLaneResponse(9));
+    await catchUp(okLaneResponse(9));
+    await catchUp(okLaneResponse(9));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(4, 9));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
@@ -175,7 +176,7 @@ describe('catchup processor (lane-driven)', () => {
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
 
     // The reload's catchup.
-    await handleStreamCatchup(okLaneResponse(43));
+    await catchUp(okLaneResponse(43));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(42, 43));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
@@ -238,6 +239,8 @@ describe('catchup after the server rebuilt its sync counters', () => {
     vi.clearAllMocks();
   });
 
+  const rebuiltResponse = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
+
   const startOnOldCounters = () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
@@ -254,6 +257,8 @@ describe('catchup after the server rebuilt its sync counters', () => {
 
   it('must not fetch a range from a cursor of the old sync counters: it refetches what is cached once, at its share of the spread, and takes the frontier as its cursor', async () => {
     const { keys, rangeFetch, listFetch, unsubscribe } = startOnOldCounters();
+    // Still waiting in the background when the reset runs.
+    vi.mocked(getSyncTier).mockReturnValueOnce({ min: 8_000, max: 8_000 });
     enqueueRange({
       productType: 'attachment',
       organizationId: 'org-1',
@@ -263,10 +268,11 @@ describe('catchup after the server rebuilt its sync counters', () => {
       hasCreates: false,
     });
 
-    await handleStreamCatchup({ ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 });
-    // Every client hears of the rebuild at once: none refetches before its share of the spread.
+    void handleStreamCatchup(rebuiltResponse);
+    // Every client hears of the rebuild at once: none resets before its share of the spread.
     await vi.advanceTimersByTimeAsync(4_999);
     expect(listFetch).not.toHaveBeenCalled();
+    expect(syncStore.getState().generation).toBe(1);
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(listFetch).toHaveBeenCalledOnce();
@@ -279,13 +285,14 @@ describe('catchup after the server rebuilt its sync counters', () => {
 
   it('refetches once: the next catchup of the same sync counters repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldCounters();
-    const response = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
 
-    await handleStreamCatchup(response);
+    void handleStreamCatchup(rebuiltResponse);
+    // A follower hears it from its own catchup and from the leader.
+    void handleStreamCatchup(rebuiltResponse);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
 
-    await handleStreamCatchup(response);
+    void handleStreamCatchup(rebuiltResponse);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
     unsubscribe();
@@ -313,7 +320,7 @@ describe('catchup after the device was away longer than the activity window', ()
     const { listFetch, unsubscribe } = observeList(keys.list.org('org-1'));
 
     vi.setSystemTime(Date.now() + 91 * 24 * 60 * 60 * 1000);
-    await handleStreamCatchup({ ...okLaneResponse(52), generation: 1 });
+    await handleStreamCatchup(okLaneResponse(52));
     await vi.advanceTimersByTimeAsync(0);
     expect(listFetch).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(10_000);
@@ -376,6 +383,7 @@ describe('catchup → fetch prioritizer fold', () => {
     });
 
     await catchUpLabels();
+    await flushAllNow();
 
     expect(hostCopies()).toEqual(['own edit']);
     expect(cursorOf(labelLane)).toBe(9);
@@ -484,21 +492,23 @@ describe('catchup processor: a new generation', () => {
     tab.show();
     await vi.waitFor(() => expect(viewed.listFetch).toHaveBeenCalledTimes(2));
     expect(other.listFetch).toHaveBeenCalledOnce();
-    expect(isRefetchDue()).toBe(false);
     viewed.unsubscribe();
     other.unsubscribe();
   });
 
-  it('is due within the window the response carries, never the moment it arrives', async () => {
+  // A sign-out or a new stream ends the wait: the store may hold the checkpoint of the next user by then.
+  it('must not reset a store after the stream it came from closed during the wait', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     syncStore.setState({ generation: 1 });
+    const stream = new AbortController();
 
-    await handleStreamCatchup(generationResponse(2, 20_000));
+    const caughtUp = handleStreamCatchup(generationResponse(2, 20_000), stream.signal);
+    stream.abort();
+    await expect(caughtUp).rejects.toBe(stream.signal.reason);
+    await vi.advanceTimersByTimeAsync(20_000);
 
-    expect(isRefetchDue()).toBe(true);
-    expect(msUntilRefetch()).toBe(10_000);
-    await vi.advanceTimersByTimeAsync(10_000);
+    expect(syncStore.getState().generation).toBe(1);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });

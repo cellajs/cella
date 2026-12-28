@@ -117,7 +117,7 @@ describe('Cross-organization API isolation', async () => {
       attempt: (as) =>
         call(batchDeleteAttachments, {
           path: { organizationId: tenant.organization.id },
-          body: { ids: [attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
+          body: { ids: [attachmentB.id] },
           headers: headers(as),
         }),
       rejection: forbidden,
@@ -202,7 +202,7 @@ describe('Cross-organization API isolation', async () => {
 
       const deleted = await call(batchDeleteAttachments, {
         path: { organizationId: tenant.organization.id },
-        body: { ids: [own, attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
+        body: { ids: [own, attachmentB.id] },
         headers: headers(attacker),
       });
       expect(deleted.response.status).toBe(200);

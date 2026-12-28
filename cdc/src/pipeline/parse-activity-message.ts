@@ -40,7 +40,6 @@ export function parseAct(content: Uint8Array): Act | null {
     action: null,
     tableName: null,
     changedFields: null,
-    stx: null,
     changes: null,
   };
 }

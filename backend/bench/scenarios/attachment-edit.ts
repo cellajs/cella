@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 6d8a325c)
 
 import { defineScenario } from '@cellajs/cli/bench';
-import { attachmentEdit } from '../attachment-requests';
+import { attachmentEdit, attachmentProduct } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 import { editStored } from '../sync/product';
 
@@ -19,9 +19,9 @@ export default defineScenario({
   async vu(vu) {
     const { cookie, userIndex } = benchUser(vu.index);
     for (let i = 0; i < 20; i++) {
-      const { path, json, mutationId } = attachmentEdit(userIndex);
+      const { path, json, value } = attachmentEdit(userIndex);
       const res = await vu.http.patch(path, { json, headers: { cookie }, name: 'PATCH /attachments/:id' });
-      if (editStored(res, mutationId)) vu.counter('bench.rows_written');
+      if (editStored(res, attachmentProduct, value)) vu.counter('bench.rows_written');
       await vu.think(50);
     }
   },

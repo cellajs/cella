@@ -5,7 +5,6 @@ import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarc
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/app-error';
-import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { type MutationRows, onMutation } from '#/lib/mutation-bus';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -162,12 +161,11 @@ describe('Product batch parts', async () => {
   it('tombstones and dispatches the ids an app narrows to inside its own transaction', async () => {
     const [deleted, kept] = await insert(2);
     const ctx = await actorContext();
-    const stx = createServerStx();
     dispatched.deleted.length = 0;
 
     const tombstoned = await tenantWrite(ctx, async (txCtx) => {
       const { allowedIds } = await splitDeleteByPermission(txCtx, attachmentsTable, 'attachment', [deleted, kept]);
-      return tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx });
+      return tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept) });
     });
 
     expect(tombstoned.map(({ id }) => id)).toEqual([deleted]);

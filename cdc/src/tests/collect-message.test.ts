@@ -19,7 +19,6 @@ vi.mock('../pipeline/parse-message', () => ({
       type: 'task.updated',
       actorId: 'user-1',
       changedFields: null,
-      stx: null,
     },
     rowData: { id: 'gen-abc123' },
     oldRowData: null,

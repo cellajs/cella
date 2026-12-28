@@ -121,12 +121,10 @@ export const zActorRef = z.object({
 });
 
 /**
- * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
+ * Edit times of the scalar fields of a product row. Product updates send them for the fields they change, and the server merges concurrent edits by them.
  */
 export const zStxBase = z.object({
-  mutationId: z.string().max(36),
-  sourceId: z.string().max(64),
-  fieldTimestamps: z.record(z.string(), z.string().max(33)),
+  fieldTimestamps: z.record(z.string(), z.int().gte(0)),
 });
 
 /**
@@ -861,7 +859,7 @@ export const zUpdateAttachmentBody = z.object({
     name: z.string().max(255).optional(),
     description: z.string().max(1000000).optional(),
   }),
-  stx: zStxBase,
+  stx: zStxBase.optional(),
 });
 
 export const zUpdateAttachmentHeaders = z.object({
@@ -897,7 +895,6 @@ export const zBatchCreateAttachmentsBody = z
       convertedContentType: z.string().max(255).nullish(),
       linkCard: zLinkCard.and(z.unknown()).optional(),
       draft: z.boolean().optional(),
-      stx: zStxBase,
     }),
   )
   .min(1)
@@ -930,7 +927,7 @@ export const zBatchUpdateAttachmentsBody = z
       ops: z.object({
         name: z.string().max(255).optional(),
       }),
-      stx: zStxBase,
+      stx: zStxBase.optional(),
     }),
   )
   .min(1)
@@ -1005,12 +1002,6 @@ export const zReplaceAttachmentFileResponse = zAttachment;
 
 export const zBatchDeleteAttachmentsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zBatchDeleteAttachmentsPath = z.object({
@@ -1028,12 +1019,6 @@ export const zBatchDeleteAttachmentsResponse = z.object({
 
 export const zShareAttachmentBody = z.object({
   shareEndsAt: z.iso.datetime().max(64).nullish(),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zShareAttachmentHeaders = z.object({
@@ -1051,15 +1036,6 @@ export const zShareAttachmentPath = z.object({
 export const zShareAttachmentResponse = z.object({
   link: z.string(),
   attachment: zAttachment,
-});
-
-export const zUnshareAttachmentBody = z.object({
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zUnshareAttachmentHeaders = z.object({
@@ -1789,7 +1765,6 @@ export const zCreateBundleBody = z.object({
   volumeCount: z.int().gte(1).lte(10),
   fileCount: z.int().gte(0).lte(5000),
   totalBytes: z.int().gte(0).lte(40000000000),
-  stx: zStxBase,
 });
 
 export const zCreateBundlePath = z.object({
@@ -1906,12 +1881,6 @@ export const zNotifyBundleResponse = z.void();
 
 export const zBatchDeleteBundlesBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
-  stx: z
-    .object({
-      mutationId: z.string().max(36),
-      sourceId: z.string().max(64),
-    })
-    .optional(),
 });
 
 export const zBatchDeleteBundlesPath = z.object({

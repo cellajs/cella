@@ -3,7 +3,6 @@
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
-import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
 import { createSyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
@@ -39,10 +38,9 @@ async function backgroundLoad(vu: PropagationVu, product: BenchProduct, perSecon
     Array.from({ length: backgroundWriters }, async (_, w) => {
       const { http } = vu.client();
       const cookie = benchCookie(writerUser + 2 + w);
-      const sourceId = uuidv7();
       for (let i = 0; !stop.aborted; i++) {
         const row = probeRow + 1 + ((w + i * backgroundWriters) % (product.total - 1));
-        const edit = product.edit(row, `bench-load-${nanoid(8)}`, { sourceId, intentMs: Date.now() });
+        const edit = product.edit(row, `bench-load-${nanoid(8)}`);
         const started = performance.now();
         const res = await http
           .patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` })
@@ -87,11 +85,10 @@ export async function runPropagation(
 
   const { http } = vu.client();
   const cookie = benchCookie(writerUser);
-  const sourceId = uuidv7();
   try {
     for (let i = 0; i < skipped + measured; i++) {
       const value = `bench-propagation-${nanoid(8)}`;
-      const edit = product.edit(probeRow, value, { sourceId, intentMs: Date.now() });
+      const edit = product.edit(probeRow, value);
       const current: Probe = { value, sentAt: performance.now() };
       probe = current;
       const res = await http.patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` });

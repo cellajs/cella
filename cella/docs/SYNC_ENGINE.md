@@ -18,7 +18,7 @@ Only `product` rows sync; a `channel` is a container for products. The template 
 | **Lane** | One `(organization, productType)` sync scope; catchup authorizes and tracks each lane independently |
 | **Range fetch** | List request (`?afterSeq=X&untilSeq=Y`) returning rows in that sequence range, including tombstones |
 | **Tombstone** | Soft-deleted row stub (`id`, `seq`, channel IDs, no content) so offline clients learn about deletions |
-| **`stx`** | Sync metadata envelope on every product write: mutation ID, source ID, and per-field HLC timestamps |
+| **`stx`** | Edit time of each scalar field of a product row, in epoch milliseconds; an update sends it for the fields it changes |
 
 ## How a change flows
 
@@ -39,7 +39,7 @@ tab B ◀── SSE change event ─────────┘ (row IDs + seq +
 ```
 
 - **Permission filtering:** The API checks read access for each subscriber before sending any SSE event, using the same permission engine as REST.
-- **Self-echo skip:** Tab A recognizes its own write (`stx`) and skips fetching because the `PATCH` response already returned the saved row.
+- **Own changes:** Tab A fetches its own change like any other. A row with a write pending when the fetch starts, or saved during it, is left out.
 - **Same path on reconnect:** Catchup uses the exact same range fetch (cursor `3` and frontier `7` become `GET ?afterSeq=3&untilSeq=7`).
 
 ## Changes and signals
@@ -49,7 +49,7 @@ tab B ◀── SSE change event ─────────┘ (row IDs + seq +
 | Represents | A `product` row create, update, or delete | A registered non-product event (e.g. `membership.changed`, `channel.deleted`, `channel.updated`) |
 | Produced by | CDC from a committed row | API code after commit, or CDC from a captured table |
 | Sent to | Subscribers with read access to the row | One user, or readers of the affected row |
-| Missed while offline | Catchup fetches the sequence gap | **Durable** signals compare a server counter and run once; **ephemeral** signals are dropped |
+| Missed while offline | Catchup fetches the sequence gap | **Durable** signals compare a server counter and run, once more also after a live delivery; **ephemeral** signals are dropped |
 
 When a channel is deleted, its nested channels and products cascade-delete without per-row change events; readers receive a single `channel.deleted` signal instead.
 
@@ -72,7 +72,7 @@ Entries are keyed by permissions, organization roles, and token/API-key scopes, 
 
 ### Catchup and applying events
 
-On every stream connect, catchup refetches the user's memberships, posts one lane per organization and product type, and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
+On every stream connect, catchup refetches the user's memberships, posts one lane per organization and product type, and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, and drop `moveOut` rows.
 
 A lane has no cursor on a device's first connect, after a full reset, or when the user has just joined its organization. Catchup then sets the cursor to the frontier and invalidates the lane's cached queries, as they may have been fetched before that frontier.
 
@@ -103,7 +103,7 @@ Product mutations patch the cache optimistically, pause in IndexedDB when offlin
 
 ### Merge metadata
 
-Synced tables store the latest `stx` and a per-field hybrid logical clock (HLC) timestamp for deterministic last-writer-wins merges (array fields merge `{ add, remove }` deltas). Edits carry the client's server-adjusted clock so later edits win regardless of arrival order. Conflicts never return an error: losing fields are ignored, and missing or future timestamps default to server arrival time.
+Synced tables store in `stx` when each scalar field was last edited, in milliseconds, and the later edit wins (array fields merge `{ add, remove }` deltas). Edits carry the client's server-adjusted clock so later edits win regardless of arrival order. Conflicts never return an error: losing fields are ignored, and missing or future timestamps default to server arrival time.
 
 ## Resilience and multi-tab
 

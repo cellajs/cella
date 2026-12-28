@@ -27,7 +27,7 @@ function toSentActivity(activity: RecordedActivity): SentActivity {
 }
 
 /** Activity columns carried per product row. */
-type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
+type RowActivityColumns = 'actorId' | 'changedFields';
 
 /** Product row payload; `movedFrom` lets the API drop subscribers who lost access after a move. */
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
@@ -95,7 +95,7 @@ function ancestorIdsOf(rowData: CdcRowData): Record<string, string | null> {
 
 /** Builds one message from rows with equal `ancestorIdsOf`. */
 function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
-  const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, ...shared } = toSentActivity(rows[0].activity);
+  const { id, actorId, subjectId, changedFields, createdAt, organizationId, ...shared } = toSentActivity(rows[0].activity);
   // Product tables enforce NOT NULL on `organization_id`; a missing organizationId already fails delta planning.
   if (!organizationId) throw new Error(`A ${productType} activity without its organization`);
   return {
@@ -107,7 +107,6 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[],
         activityId: activity.id,
         actorId: activity.actorId,
         changedFields: activity.changedFields,
-        stx: activity.stx,
         rowData: { id, createdBy, deletedAt, publishedAt },
         seq,
         ...(movedFrom ? { movedFrom } : {}),

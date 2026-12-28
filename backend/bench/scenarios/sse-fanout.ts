@@ -71,7 +71,7 @@ export default defineScenario({
           const timed = listening.size > 0 && !edits.has(rowId);
           if (timed) edits.set(rowId, { sentAt: performance.now(), waiting: new Set(listening) });
           const res = await vu.http.patch(edit.path, { json: edit.json, headers: { cookie }, name: 'PATCH /attachments/:id' });
-          if (editStored(res, edit.mutationId)) vu.counter('bench.rows_written');
+          if (editStored(res, attachmentProduct, edit.value)) vu.counter('bench.rows_written');
           else if (timed) edits.delete(rowId);
           await vu.think(500);
         }

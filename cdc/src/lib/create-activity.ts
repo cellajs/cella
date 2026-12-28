@@ -3,7 +3,6 @@
 import { getTableName } from 'drizzle-orm';
 import type { ActivityAction, EntityHierarchy, ResourceType } from 'shared';
 import { actionToVerb, entityIdColumnKey, hierarchy, recordFromKeys } from 'shared';
-import { stxSchema } from 'shared/sync/stx';
 import type { ActivityKind } from '#/modules/activities/activities-db';
 import { getIsoDate } from '#/utils/iso-date';
 import type { CdcActivity } from '../pipeline/parse-message';
@@ -89,8 +88,6 @@ export function createActivity(
     createdAt: getIsoDate(),
     ...channelIds,
     changedFields,
-    // Channel rows have no `stx` column; malformed values fall back to null.
-    stx: stxSchema.safeParse(row.stx).data ?? null,
     kind: activityKindOf(tableMeta, h),
     outcome: 'success',
     // Overridden at commit when write provenance is present.

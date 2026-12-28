@@ -4,7 +4,6 @@ import { performance } from 'node:perf_hooks';
 import { insertSeedRows, type Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
 import pg from 'pg';
-import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
 import { dbUrl } from '../config';
 import { benchOrgId, benchOrgPath, totalUsers, userId } from '../seeds/ids';
@@ -86,9 +85,8 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
   const stop = new AbortController();
   const writer = (async () => {
     const { http } = vu.client();
-    const sourceId = uuidv7();
     for (let i = 0; !stop.signal.aborted; i++) {
-      const edit = product.edit(i % product.total, `bench-revocation-${nanoid(8)}`, { sourceId, intentMs: Date.now() });
+      const edit = product.edit(i % product.total, `bench-revocation-${nanoid(8)}`);
       const res = await http.patch(edit.path, {
         json: edit.json,
         headers: { cookie: benchCookie(writerUser) },

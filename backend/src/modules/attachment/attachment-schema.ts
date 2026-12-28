@@ -123,14 +123,14 @@ const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys
   }
 };
 
-export const attachmentCreateManyStxBodySchema = attachmentBodies.createItemSchema
+export const attachmentCreateManyBodySchema = attachmentCreateBodySchema
   .array()
   .min(1)
   .max(50)
   .superRefine(refineHomeIds('attachment'))
   .superRefine(refineLinkItems);
 
-export const attachmentUpdateStxBodySchema = attachmentBodies.updateBodySchema;
+export const attachmentUpdateBodySchema = attachmentBodies.updateBodySchema;
 
 export const attachmentBatchUpdateBodySchema = attachmentBodies.batchUpdateBodySchema;
 

@@ -5,7 +5,6 @@ import { activityActions, appConfig, changeEventTypes } from 'shared';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { entityTypeSchema } from '#/schemas';
-import { nullableStxBaseSchema } from '#/schemas/sync-transaction-schemas';
 
 const activityActionSchema = z.enum(activityActions);
 
@@ -37,7 +36,6 @@ export const activitySchema = z.object({
   tableName: z.string(),
   type: activityEventTypeSchema,
   changedFields: z.array(z.string()).nullable(),
-  stx: nullableStxBaseSchema,
 });
 
 export type WireActivity = z.infer<typeof activitySchema>;

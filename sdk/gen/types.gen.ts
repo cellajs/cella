@@ -214,22 +214,14 @@ export type ActorRef = {
 };
 
 /**
- * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
+ * Edit times of the scalar fields of a product row. Product updates send them for the fields they change, and the server merges concurrent edits by them.
  */
 export type StxBase = {
   /**
-   * Unique mutation ID
-   */
-  mutationId: string;
-  /**
-   * Tab/instance identifier for echo prevention
-   */
-  sourceId: string;
-  /**
-   * Per-field HLC timestamps recording when each changed scalar field was edited; newer timestamps win during merge. Omitted fields default to the arrival timestamp.
+   * Edit time of each changed scalar field, in epoch milliseconds. The later time wins during merge. A field without a time counts as edited on arrival, and so does one whose time lies ahead of the server clock.
    */
   fieldTimestamps: {
-    [key: string]: string;
+    [key: string]: number;
   };
 };
 
@@ -1313,7 +1305,7 @@ export type UpdateAttachmentData = {
        */
       description?: string;
     };
-    stx: StxBase;
+    stx?: StxBase;
   };
   headers?: {
     /**
@@ -1408,7 +1400,6 @@ export type BatchCreateAttachmentsData = {
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
      */
     draft?: boolean;
-    stx: StxBase;
   }>;
   path: {
     organizationId: string;
@@ -1507,7 +1498,7 @@ export type BatchUpdateAttachmentsData = {
        */
       name?: string;
     };
-    stx: StxBase;
+    stx?: StxBase;
   }>;
   path: {
     organizationId: string;
@@ -1742,16 +1733,6 @@ export type BatchDeleteAttachmentsData = {
      * One to 50 entity IDs.
      */
     ids: Array<string>;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   path: {
     organizationId: string;
@@ -1820,16 +1801,6 @@ export type ShareAttachmentData = {
      * Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration.
      */
     shareEndsAt?: string | null;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   headers?: {
     /**
@@ -1898,18 +1869,7 @@ export type ShareAttachmentResponses = {
 export type ShareAttachmentResponse = ShareAttachmentResponses[keyof ShareAttachmentResponses];
 
 export type UnshareAttachmentData = {
-  body: {
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
-  };
+  body?: never;
   headers?: {
     /**
      * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
@@ -1945,14 +1905,6 @@ export type UnshareAttachmentErrors = {
    * Precondition failed
    */
   412: PreconditionFailedError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
   /**
    * Too many requests
    */
@@ -4556,7 +4508,6 @@ export type CreateBundleData = {
     volumeCount: number;
     fileCount: number;
     totalBytes: number;
-    stx: StxBase;
   };
   path: {
     organizationId: string;
@@ -4946,16 +4897,6 @@ export type BatchDeleteBundlesData = {
      * One to 50 entity IDs.
      */
     ids: Array<string>;
-    stx?: {
-      /**
-       * Unique mutation ID
-       */
-      mutationId: string;
-      /**
-       * Tab/instance identifier for echo prevention
-       */
-      sourceId: string;
-    };
   };
   path: {
     organizationId: string;

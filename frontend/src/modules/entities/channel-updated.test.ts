@@ -31,10 +31,6 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
 }));
 vi.mock('~/query/lists/route-organization', () => ({ getRouteOrganizationId: () => 'org-1' }));
 vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
-vi.mock('~/query/writes/stx', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/query/writes/stx')>()),
-  sourceId: 'test-source',
-}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
 stubLocalStorage();

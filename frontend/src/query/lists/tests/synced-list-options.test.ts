@@ -89,7 +89,7 @@ describe('a list fetch that ends while rows have pending mutations', () => {
     expect(names(result)).toEqual(['edited:mine', 'other:server', 'uploaded:queued upload']);
   });
 
-  // A refetch that ran while the user's edit settled put the old row back; the echo moves no cursor to repair it.
+  // A refetch that ran while the user's edit settled put the old row back; the echo repairs it only once CDC delivers it.
   it('keeps the stored row of a mutation that settled while the read ran', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'mine')));
     const settle = pendingMutation('update', { id: 'edited', ops: { name: 'mine' } });

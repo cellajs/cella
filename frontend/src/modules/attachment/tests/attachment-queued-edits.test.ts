@@ -235,23 +235,22 @@ describe('a remote change of a row with a pending mutation', () => {
 });
 
 describe('the echo of the tab’s own write', () => {
-  // An echo that writes the stored HLC timestamps into the cached row makes the response's derived columns read as unwritten.
+  // An echo that writes the stored edit times into the cached row makes the response's derived columns read as unwritten.
   it('takes the columns the server derived from a new description when the echo arrives before the response', async () => {
     // The template's attachment derives no column from its description: `name` stands in for an app's title.
     registerDescriptionColumns('attachment', { columns: ['name'] });
     onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
-    const elsewhere = { mutationId: 'm-0', sourceId: 'elsewhere', fieldTimestamps: { description: '100:0000:aaaaa' } };
-    primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
+    primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: { fieldTimestamps: { description: 100 } } })]);
     let respond = (_row: Attachment) => {};
     updateAttachment.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server gives the description a new HLC timestamp and derives the name; the range its stream change announces is read before the response.
+    // The server gives the description a new edit time and derives the name; the range its stream change announces is read before the response.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',
-      stx: { mutationId: 'm-1', sourceId: 'this-tab', fieldTimestamps: { description: '200:0000:aaaaa' } },
+      stx: { fieldTimestamps: { description: 200 } },
     });
     listAttachments.mockResolvedValue({ results: [stored], totalSize: 1 });
     await readRange();

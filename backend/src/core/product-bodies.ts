@@ -76,23 +76,23 @@ const registeredTypes = new Set<string>();
 /** The product types whose module registered its bodies; the registry test compares them with the config. */
 export const productTypesWithBodies = (): ReadonlySet<string> => registeredTypes;
 
-/** At least one op, and no HLC timestamp but a scalar op's. */
-const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.RefinementCtx) => {
+/** At least one op, and no time but a scalar op's. */
+const checkOps = (val: { ops: Record<string, unknown>; stx?: StxBase }, ctx: z.RefinementCtx) => {
   if (Object.keys(val.ops).length === 0) {
     ctx.addIssue({ code: 'custom', message: 'At least one op must be provided', path: ['ops'] });
   }
 
-  for (const field of Object.keys(val.stx.fieldTimestamps)) {
+  for (const field of Object.keys(val.stx?.fieldTimestamps ?? {})) {
     if (!Object.hasOwn(val.ops, field) || isArrayDelta(val.ops[field])) {
       ctx.addIssue({ code: 'custom', message: `Timestamp "${field}" does not match a scalar op`, path: ['stx', 'fieldTimestamps', field] });
     }
   }
 };
 
-/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its HLC timestamp. */
+/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its time in `stx`. */
 export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
   const partialOps = z.object(opsShape).partial().describe('Fields to update; provide at least one field.');
-  return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
+  return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema.optional() }).superRefine(checkOps));
 }
 
 /** Shared batch-update response semantics appended to each route's `description`. */
@@ -104,7 +104,7 @@ const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T) =>
     .object({
       id: validUuidSchema.describe('ID of the item to update.'),
       ops: z.object(opsShape).partial().describe('Fields to update; provide at least one field.'),
-      stx: stxBaseSchema,
+      stx: stxBaseSchema.optional(),
     })
     .superRefine(checkOps)
     .array()
@@ -149,8 +149,6 @@ export function productBodies<
     for (const input of inputs) requireBlockFields(input, organizationId);
   };
   return {
-    /** One create item with its `stx`; the module bounds the request array with `.array().min().max()`. */
-    createItemSchema: options.createItem.extend({ stx: stxBaseSchema }),
     updateBodySchema: createUpdateSchema(options.fieldOps),
     /** A batch update's rows take no block field: one description may fill a whole request body. */
     batchUpdateBodySchema: createBatchUpdateBodySchema(omitKeys(options.fieldOps, blockFields)),
@@ -158,7 +156,7 @@ export function productBodies<
      * The create items without the embedded ids the writer does not read.
      * @throws AppError 400 for a block field that references media outside the request's organization.
      */
-    normalizeCreateItems: <T extends { stx: StxBase }>(ctx: ActorContext, items: T[]): Promise<T[]> => {
+    normalizeCreateItems: <T extends Record<string, unknown>>(ctx: ActorContext, items: T[]): Promise<T[]> => {
       requireRequestBlockFields(ctx, items);
       return keepReadableEmbeddedIds(ctx, embeddedKeys, items);
     },
@@ -166,10 +164,10 @@ export function productBodies<
      * Resolves the ops without the embedded ids the writer does not read.
      * @throws AppError 400 for a block field that references media outside the request's organization.
      */
-    resolveFieldOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, rawStx: StxBase) => {
+    resolveFieldOps: async <T extends Record<string, unknown>>(ctx: ActorContext, entity: StxRow, rawOps: T, stx?: StxBase) => {
       requireRequestBlockFields(ctx, [rawOps]);
       const [ops] = await keepReadableEmbeddedIds(ctx, embeddedKeys, [rawOps], entity);
-      return resolveFieldOps<T>(entity, ops, rawStx);
+      return resolveFieldOps<T>(entity, ops, stx);
     },
     /** Rejects (400) server-built `blockFields` referencing media outside `organizationId`. */
     requireBlockFields,

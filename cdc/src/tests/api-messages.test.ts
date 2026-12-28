@@ -97,26 +97,21 @@ describe('sendProductMessagesToApi', () => {
     expect(orgB?.rows.map((row) => row.seq)).toEqual([5, 6, 7]);
   });
 
-  it('gives each row of a place its own activity, writer and stx, also when two writers share the message', () => {
+  it('gives each row of a place its own activity and writer, also when two writers share the message', () => {
     // One flush groups the transactions of several writers: their rows share a place and a message.
     const first = inOrg('org-a', 10);
-    first.activity = {
-      ...first.activity,
-      actorId: 'writer-1',
-      changedFields: ['name'],
-      stx: { mutationId: 'mut-1', sourceId: 'tab-1', fieldTimestamps: {} },
-    };
+    first.activity = { ...first.activity, actorId: 'writer-1', changedFields: ['name'] };
     const second = inOrg('org-a', 11);
-    second.activity = { ...second.activity, actorId: 'writer-2', changedFields: ['description'], stx: null };
+    second.activity = { ...second.activity, actorId: 'writer-2', changedFields: ['description'] };
     sendProductMessagesToApi('attachment', [first, second], trace);
 
     const [message] = sent();
     expect(message.rows).toEqual([
-      expect.objectContaining({ activityId: 'act-10', actorId: 'writer-1', changedFields: ['name'], stx: first.activity.stx, seq: 10 }),
-      expect.objectContaining({ activityId: 'act-11', actorId: 'writer-2', changedFields: ['description'], stx: null, seq: 11 }),
+      expect.objectContaining({ activityId: 'act-10', actorId: 'writer-1', changedFields: ['name'], seq: 10 }),
+      expect.objectContaining({ activityId: 'act-11', actorId: 'writer-2', changedFields: ['description'], seq: 11 }),
     ]);
     expect(message.activity).toMatchObject({ type: 'attachment.created', action: 'create' });
-    for (const key of ['id', 'actorId', 'subjectId', 'changedFields', 'stx']) expect(message.activity).not.toHaveProperty(key);
+    for (const key of ['id', 'actorId', 'subjectId', 'changedFields']) expect(message.activity).not.toHaveProperty(key);
   });
 
   it('must not send the content of a row, of one row or of several', () => {

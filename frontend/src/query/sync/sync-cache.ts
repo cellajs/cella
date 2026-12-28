@@ -94,9 +94,22 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
+interface RangeUnderWay extends Lane {
+  /** Ids that left the lane while the range was fetched. */
+  goneIds: Set<string>;
+  /** True if the lane was invalidated while the range was fetched. */
+  missed: boolean;
+}
+
+const rangesUnderWay = new Set<RangeUnderWay>();
+
+/** The ranges of `lane` being fetched: a response can predate a removal that no range repeats. */
+export const rangesUnderWayOf = ({ organizationId, productType }: Lane): RangeUnderWay[] =>
+  [...rangesUnderWay].filter((range) => range.organizationId === organizationId && range.productType === productType);
+
 /**
- * Fetches the rows of one sequence range without writing to the query cache; leaves out rows this tab wrote while the fetch ran.
- * @returns null when the lane's queries must be fetched again: more rows than one chunk, or a rejection that no second try changes
+ * Fetches the rows of one sequence range without writing to the query cache; leaves out rows this tab wrote or dropped while the fetch ran.
+ * @returns null when the lane's queries must be fetched again: more rows than one chunk, a rejection that no second try changes, or a lane invalidated meanwhile
  * @throws a failure that a second try may change
  */
 export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RowBase[] | null> {
@@ -106,18 +119,22 @@ export async function fetchRange({ organizationId, productType, afterSeq, untilS
 
   const startedAt = Date.now();
   const pendingAtStart = rowIdsOfMutations(queryClient, productType, { status: 'pending' });
+  const underWay: RangeUnderWay = { organizationId, productType, goneIds: new Set(), missed: false };
+  rangesUnderWay.add(underWay);
   try {
     const { results } = await rangeFetch({ organizationId, query: { afterSeq, untilSeq, maxPageSize: rangeChunkSize } });
     console.debug(`[CacheOps] Range fetch: ${label} returned ${results.length} entities`);
     // A full chunk may stop short of the range.
-    if (results.length >= rangeChunkSize) return null;
+    if (results.length >= rangeChunkSize || underWay.missed) return null;
 
     // The response may predate the copy a write of this tab stored while the fetch ran.
     const succeeded = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
-    return results.filter(({ id }) => !pendingAtStart.has(id) && !succeeded.has(id));
+    return results.filter(({ id }) => !pendingAtStart.has(id) && !succeeded.has(id) && !underWay.goneIds.has(id));
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}`, error);
     if (error instanceof ApiError && error.status < 500 && !isRateLimited(error)) return null;
     throw error;
+  } finally {
+    rangesUnderWay.delete(underWay);
   }
 }

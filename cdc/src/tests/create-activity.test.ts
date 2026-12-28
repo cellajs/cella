@@ -33,7 +33,6 @@ describe('createActivity actor', () => {
   it('identifies no actor for a server-driven update, not the row creator', () => {
     const row = { id: 's1', organizationId: 'o1', createdBy: 'p-owner', updatedAt: '2026-11-27T10:00:00.000Z', updatedBy: null };
     const activity = createActivity(metaFor('service_accounts'), row, 'update');
-    // Identifying the creator as the actor makes the server's write an own echo to the creator's browser tab whose stx the row still holds.
     expect(activity.actorId).toBeNull();
   });
 

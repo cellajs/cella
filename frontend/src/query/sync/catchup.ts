@@ -6,13 +6,13 @@ import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
-import { enqueueRange, flushLaneNow } from '~/query/sync/fetch-prioritizer';
-import { getSyncTier } from '~/query/sync/on-screen';
+import { enqueueRange } from '~/query/sync/fetch-prioritizer';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { invalidateLane, noteRoles, startOver } from '~/query/sync/sync-cursor';
 import { emitRowsMissed } from '~/query/sync/sync-events';
 import { cursorOf, keepOrgs, type Lane, lastMoveOf, setLastMove, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
+import { pause } from '~/utils/waits';
 
 /** Refetches the memberships and tracks their organizations: catchup declares one lane per organization and product type. */
 export async function declareLanesFromMemberships(): Promise<void> {
@@ -22,9 +22,19 @@ export async function declareLanesFromMemberships(): Promise<void> {
   keepOrgs(new Set(memberships.map((membership) => membership.organizationId)));
 }
 
-/** Initializes lane cursors or fetches changes between each lane's cursor and the server frontier. */
-export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Promise<void> {
+/**
+ * Initializes lane cursors or queues the changes between each lane's cursor and the server frontier.
+ * @throws The reason of `signal` when it aborts the wait before a full reset.
+ */
+export async function handleStreamCatchup(response: CatchUpMyStreamResponse, signal?: AbortSignal): Promise<void> {
   const { organizations, lanes, generation } = response;
+  const { generation: known } = syncStore.getState();
+  if (known !== null && known !== generation) {
+    // Every client hears of the rebuild at once: each resets at its own moment of the widest jitter window.
+    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
+    await pause(Math.random() * jitterWindowMs, signal);
+  }
+  // Read after the wait: another catchup of this browser tab may have reset the store meanwhile.
   const held = syncStore.getState();
   // First catchup records frontiers only; route loaders just fetched fresh data.
   const isFirstCatchup = held.caughtUpAt === null;
@@ -34,9 +44,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   const away = held.caughtUpAt !== null && Date.now() - held.caughtUpAt > (appConfig.retention.deletedDays - syncAwayMarginDays) * dayMs;
   if (rebuilt || away) {
     console.debug(`[Catchup] ${rebuilt ? 'The sync counters were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
-    // Stagger full-reset refetches across the widest jitter window returned by the server.
-    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
-    startOver(rebuilt ? Math.random() * jitterWindowMs : 0);
+    startOver(lanes);
   }
   syncStore.setState({ generation, caughtUpAt: Date.now() });
 
@@ -61,7 +69,6 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
       continue;
     }
 
-    // Flush the active route organization synchronously so buffered stream changes drain onto a reconciled cache.
     enqueueRange({
       ...lane,
       path: organizationId,
@@ -71,12 +78,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
       jitterWindow: organizations[organizationId]?.jitterWindow,
     });
 
-    const gap = `gap=${frontier - cursor}`;
-    if (getSyncTier(organizationId, organizationId).min > 0) {
-      console.debug(`[Catchup] Lane ${laneKey}: ${gap} → enqueued`);
-      continue;
-    }
-    console.debug(`[Catchup] Lane ${laneKey}: ${gap} → ${await flushLaneNow(productType, organizationId)}`);
+    console.debug(`[Catchup] Lane ${laneKey}: gap=${frontier - cursor} → enqueued`);
   }
 
   const organizationIds = Object.keys(organizations);

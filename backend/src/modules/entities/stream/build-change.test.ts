@@ -12,7 +12,6 @@ const row = (id: string, seq?: number): ActivityRow => ({
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
-  stx: null,
   rowData: { id, organizationId: org },
   seq,
 });

@@ -217,7 +217,6 @@ describe('Share visitor read', async () => {
 
     const unshared = await call(unshareAttachment, {
       path: { organizationId: live.organization.id, attachmentId: renewedId },
-      body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
     expect(unshared.response.status).toBe(200);

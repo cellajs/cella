@@ -63,7 +63,7 @@ describe('Notification access', async () => {
       action: 'create',
       entityType: 'attachment',
       organizationId: tenant.organization.id,
-      rows: [{ activityId: `act:${generateId()}`, actorId: tenant.user.id, changedFields: null, stx: null, rowData: { id: subjectId } }],
+      rows: [{ activityId: `act:${generateId()}`, actorId: tenant.user.id, changedFields: null, rowData: { id: subjectId } }],
     }) as unknown as ProductActivityEvent;
 
   const fanOutMention = async () => {

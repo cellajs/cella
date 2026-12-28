@@ -46,10 +46,6 @@ vi.mock('~/modules/memberships/member-refresh', () => ({
 }));
 // The deleted project is not on screen: the invalidated lists refetch when opened.
 vi.mock('~/query/sync/on-screen', () => ({ isPathOnScreen: () => false }));
-vi.mock('~/query/writes/stx', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/query/writes/stx')>()),
-  sourceId: 'test-source',
-}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
 stubLocalStorage();
@@ -60,7 +56,6 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { onRowsMissed, onRowsRemoved } = await import('~/query/sync/sync-events');
 const { handleChannelDeleted } = await import('~/query/sync/channel-deleted');
-const { startOver } = await import('~/query/sync/sync-cursor');
 const { resetSyncCheckpoint } = await import('~/query/sync/sync-store');
 
 // The synthetic types exist only in this file's shared mock, hence the casts.
@@ -180,19 +175,5 @@ describe('channel.deleted', () => {
     for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isInvalidated(key)).toBe(true);
     expect(isInvalidated(notes)).toBe(false);
     expect(invalidateMemberships).not.toHaveBeenCalled();
-  });
-
-  it('missed while away, must not refetch a list when a start-over refetch is due', () => {
-    primeCache();
-    const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
-    // A new generation runs every durable signal once and makes the start-over refetch due.
-    startOver(10_000);
-    invalidated.mockClear();
-
-    handleChannelDeleted(signal({ subjectId: null }));
-
-    expect(invalidated).not.toHaveBeenCalled();
-    invalidated.mockRestore();
-    expect(invalidateMemberQueries).toHaveBeenCalledWith('org-1');
   });
 });

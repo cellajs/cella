@@ -1,22 +1,14 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { createStxForCreate, createStxForDelete, createStxForUpdate, sourceId } from '~/query/writes/stx';
+import { createStxForUpdate } from '~/query/writes/stx';
 
-// The stx shape the backend's stx schema validates (backend/src/schemas/sync-transaction-schemas.ts).
-describe('stx', () => {
-  it("gives each write a new mutation id and this tab's source, and an update a valid HLC timestamp per changed field", () => {
-    const create = createStxForCreate();
-    const update = createStxForUpdate(['name', 'status']);
-    const remove = createStxForDelete();
+describe('the edit times of an update', () => {
+  // The server and the description guard read an equal time as no later edit.
+  it('gives the fields of one edit one time, later than the edit before it, also within a millisecond', () => {
+    const [first, second] = [createStxForUpdate(['name', 'status']), createStxForUpdate(['name'])].map(({ fieldTimestamps }) => fieldTimestamps);
 
-    // The mutation id is the server's idempotency key: two writes never share one.
-    expect(new Set([create, createStxForCreate(), update, remove].map(({ mutationId }) => mutationId)).size).toBe(4);
-    for (const stx of [create, update, remove]) expect(stx.sourceId).toBe(sourceId);
-    expect(create.fieldTimestamps).toEqual({});
-    expect(remove.fieldTimestamps).toEqual({});
-    // `millis:counter:sourceHash`, the pattern the backend's `isValidHLC` accepts.
-    expect(Object.keys(update.fieldTimestamps)).toEqual(['name', 'status']);
-    for (const timestamp of Object.values(update.fieldTimestamps)) expect(timestamp).toMatch(/^\d+:\d{4,}:[0-9a-z]{5}$/);
+    expect(first.status).toBe(first.name);
+    expect(second.name).toBeGreaterThan(first.name);
   });
 });

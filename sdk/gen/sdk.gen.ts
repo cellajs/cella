@@ -752,7 +752,7 @@ export const getAttachment = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object} options.body.ops - `object`
- * @param {StxBase} options.body.stx - `StxBase`
+ * @param {StxBase=} options.body.stx - `StxBase` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
  */
 export const updateAttachment = <ThrowOnError extends boolean = true>(
@@ -889,7 +889,6 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
  * @param {batchDeleteAttachmentsData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string[]} options.body.ids - `string[]`
- * @param {object=} options.body.stx - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
  */
 export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
@@ -917,7 +916,6 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {string | null=} options.body.shareEndsAt - `string | null` (optional)
- * @param {object=} options.body.stx - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
  */
 export const shareAttachment = <ThrowOnError extends boolean = true>(
@@ -944,8 +942,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
  * @param {unshareAttachmentData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
- * @param {object=} options.body.stx - `object` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 429
  */
 export const unshareAttachment = <ThrowOnError extends boolean = true>(
   options: Options<UnshareAttachmentData, ThrowOnError>,
@@ -955,10 +952,6 @@ export const unshareAttachment = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/organizations/{organizationId}/attachments/{attachmentId}:unshare',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -2125,7 +2118,6 @@ export const listBundles = <ThrowOnError extends boolean = true>(
  * @param {integer} options.body.volumeCount - `integer`
  * @param {integer} options.body.fileCount - `integer`
  * @param {integer} options.body.totalBytes - `integer`
- * @param {StxBase} options.body.stx - `StxBase`
  * @returns Possible status codes: 200, 201, 400, 401, 403, 404, 409, 413, 415, 429
  */
 export const createBundle = <ThrowOnError extends boolean = true>(
@@ -2284,7 +2276,6 @@ export const notifyBundle = <ThrowOnError extends boolean = true>(
  * @param {batchDeleteBundlesData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string[]} options.body.ids - `string[]`
- * @param {object=} options.body.stx - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
  */
 export const batchDeleteBundles = <ThrowOnError extends boolean = true>(

@@ -4,30 +4,22 @@ import { and, type InferSelectModel, inArray, isNull, type SQL } from 'drizzle-o
 import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
-import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { deleteStamps } from '#/db/utils/stamps';
-import { stxWithIds } from '#/db/utils/stx-ids';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { CapturedModel } from '#/tables';
 import { splitDeleteByPermission } from '#/utils/idempotency';
 import { log } from '#/utils/logger';
 
-type DeleteStx = Pick<StxBase, 'mutationId' | 'sourceId'>;
-
-/** A product table with `auditColumns`, `tombstoneColumns` and `stx`. */
-type TombstoneTable = PgTable &
-  Record<'id' | 'organizationId' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy' | 'stx', PgColumn>;
+/** A product table with `auditColumns` and `tombstoneColumns`. */
+type TombstoneTable = PgTable & Record<'id' | 'organizationId' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy', PgColumn>;
 
 interface TombstoneProductsInput<T extends TombstoneTable> {
   entityType: ProductEntityType;
   table: T;
   /** Subset of ids the caller is permitted to delete. */
   ids: string[];
-  /** Sync transaction ids recorded on tombstoned rows. */
-  stx: DeleteStx;
   /** Override timestamp for `deletedAt` (defaults to now; used by expiry jobs). */
   at?: string;
   /** Extra SQL predicate each row must satisfy (used by expiry jobs). */
@@ -37,10 +29,10 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
 // Tombstones the existing rows among `ids` in the open transaction and dispatches `<entityType>.deleted`.
 const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
   txCtx: ActorContext,
-  { entityType, table, ids, stx, at, where }: TombstoneProductsInput<T>,
+  { entityType, table, ids, at, where }: TombstoneProductsInput<T>,
 ): Promise<InferSelectModel<T>[]> => {
   // Drizzle's generic `.update().set()` and `.returning()` lose column correlation with `T`.
-  const values = { ...deleteStamps(txCtx.var.actor.id, at), stx: stxWithIds(table.stx, stx) } as PgUpdateSetSource<T>;
+  const values = deleteStamps(txCtx.var.actor.id, at) as PgUpdateSetSource<T>;
   const rows = await txCtx.var.db
     .update(table)
     .set(values)
@@ -63,8 +55,6 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;
   table: T;
   ids: string[];
-  /** Client sync transaction ids (defaults to a generated server stx). */
-  stx?: DeleteStx;
   /** Optional callback executed inside the delete transaction with the tombstoned rows. */
   onDelete?: (txCtx: ActorContext, deleted: InferSelectModel<T>[]) => Promise<R>;
 }
@@ -76,13 +66,13 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
  */
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
-  { entityType, table, ids, stx = createServerStx(), onDelete }: DeleteProductsInput<T, R>,
+  { entityType, table, ids, onDelete }: DeleteProductsInput<T, R>,
 ): Promise<{ results: []; rejectedIds: string[]; onDeleteResult?: R }> {
   const { allowedIds, rejectedIds, onDeleteResult } = await tenantWrite(ctx, async (txCtx) => {
     // Locks target rows until the tombstone commits.
     const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
     if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
-    const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
+    const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds });
     return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };
   });
 

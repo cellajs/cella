@@ -6,7 +6,6 @@ import { accessScopes, type ConfigSwitch } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
-import { createServerStx } from '#/core/stx/create-server-stx';
 
 /** A tool as `tools/list` returns it. */
 export interface McpToolDescriptor {
@@ -46,28 +45,22 @@ const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => s
 /** Path param values `new URL` resolves or collapses: the call would run another route than its tool's. */
 const unroutableSegments = new Set(['', '.', '..']);
 
-/** `stx` is never model input: the server builds one before the route's schema validates the body. */
-function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
+/** `schema` without `stx`, which is never model input: a field sent without a time counts as edited on arrival. */
+function withoutStx(schema: z.ZodType): z.ZodType {
   if (isZodObject(schema) && 'stx' in schema.shape) {
     // Rebuild from shape because `.omit()` rejects refined objects; the route schema still validates the call.
     const { stx: _stx, ...shape } = schema.shape;
-    return {
-      mcpInputSchema: z.object(shape),
-      withServerStx: (value) => ({ ...(isRecord(value) && value), stx: createServerStx() }),
-    };
+    return z.object(shape);
   }
   if (schema instanceof z.ZodArray) {
-    const inner = splitStx(schema.element as z.ZodType);
-    if (inner.mcpInputSchema !== schema.element) {
+    const item = withoutStx(schema.element as z.ZodType);
+    if (item !== schema.element) {
       const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0])?.description;
-      const rebuilt = z.array(inner.mcpInputSchema);
-      return {
-        mcpInputSchema: arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt,
-        withServerStx: (value) => (Array.isArray(value) ? value.map(inner.withServerStx) : value),
-      };
+      const rebuilt = z.array(item);
+      return arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt;
     }
   }
-  return { mcpInputSchema: schema, withServerStx: (value) => value };
+  return schema;
 }
 
 /** JSON Schema for `tools/list`, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
@@ -124,16 +117,15 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   const media = route.request?.body?.content?.['application/json'];
   const jsonBody = media && 'schema' in media ? media.schema : undefined;
   const body = jsonBody instanceof z.ZodType ? jsonBody : undefined;
-  const mcpBody = body ? splitStx(body) : undefined;
-  const bodyIsObject = isZodObject(mcpBody?.mcpInputSchema);
+  const mcpBody = body ? withoutStx(body) : undefined;
   // A non-object body (a batch of items) nests under one key so it cannot collide with params or query.
-  const bodyKey = mcpBody && !bodyIsObject ? (mcpBody.mcpInputSchema instanceof z.ZodArray ? 'items' : 'body') : undefined;
+  const bodyKey = mcpBody && !isZodObject(mcpBody) ? (mcpBody instanceof z.ZodArray ? 'items' : 'body') : undefined;
 
   const inputSchema = z.object({
     ...params.shape,
     ...query.shape,
-    ...(bodyIsObject && isZodObject(mcpBody?.mcpInputSchema) ? mcpBody.mcpInputSchema.shape : {}),
-    ...(bodyKey && mcpBody ? { [bodyKey]: mcpBody.mcpInputSchema } : {}),
+    ...(isZodObject(mcpBody) ? mcpBody.shape : {}),
+    ...(bodyKey && mcpBody ? { [bodyKey]: mcpBody } : {}),
   });
   const paramKeys = Object.keys(params.shape);
   const queryKeys = Object.keys(query.shape);
@@ -168,7 +160,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !paramKeys.includes(key) && !queryKeys.includes(key)));
       const rawParams = pick(paramKeys);
       const rawQuery = pick(queryKeys);
-      const rawBody = mcpBody ? mcpBody.withServerStx(bodyKey ? rest[bodyKey] : rest) : undefined;
+      const rawBody = mcpBody && (bodyKey ? rest[bodyKey] : rest);
 
       const unroutable = paramKeys.find((key) => unroutableSegments.has(String(rawParams[key] ?? '')));
       if (unroutable) return { ok: false, type: 'invalid_request', detail: `${unroutable}: not an id` };

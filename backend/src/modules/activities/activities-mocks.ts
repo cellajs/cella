@@ -27,7 +27,6 @@ export const mockActivity = (key = 'activity:default', overrides?: Partial<Activ
       subjectId: mockUuid(),
       createdAt,
       changedFields: action === 'update' ? faker.helpers.arrayElements(['name', 'email', 'slug', 'description'], { min: 2, max: 4 }) : null,
-      stx: null,
       ...generateMockActivityChannelIdColumns(),
       kind: hierarchy.isProduct(entityType) ? 'content' : 'admin',
       outcome: 'success',

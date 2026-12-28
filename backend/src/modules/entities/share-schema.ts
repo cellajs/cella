@@ -3,7 +3,6 @@
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import { linkCodeLength } from 'shared/short-link';
-import { stxIdsSchema } from '#/schemas/sync-transaction-schemas';
 
 const shareEndsAtSchema = z.union([
   z
@@ -20,10 +19,7 @@ export const shareBodySchema = z.object({
     description:
       'Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration.',
   }),
-  stx: stxIdsSchema.optional(),
 });
-
-export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 
 /** The response of `~share`: the link, and the row as the write left it. */
 export const shareResponseSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>

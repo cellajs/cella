@@ -84,8 +84,8 @@ export const bundleRefreshOptions = ({ id, organizationId }: Pick<Bundle, 'id' |
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
 
-const sendDelete = ({ organizationId, rows, stx }: DeleteVariables<Bundle>) =>
-  batchDeleteBundles({ path: { organizationId }, body: { ids: rows.map((row) => row.id), stx } });
+const sendDelete = ({ organizationId, rows }: DeleteVariables<Bundle>) =>
+  batchDeleteBundles({ path: { organizationId }, body: { ids: rows.map((row) => row.id) } });
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 

@@ -38,7 +38,7 @@ export type SchemaKind = (typeof schemaKinds)[number];
 const schemaKindDescriptions: Record<SchemaKind, string> = {
   data: 'Top-level response schemas, including complete entity representations and schemas shared across multiple operations. Single-operation response schemas are documented inline unless they represent a standalone domain concept such as the signed-in user.',
   embedded:
-    'Nested schemas used only within other request or response objects, such as actor references, compact user or channel summaries, memberships, and write sync envelopes. Each embedded schema contains the subset of fields shared across embeddings; full entity schemas are listed under data.',
+    'Nested schemas used only within other request or response objects, such as actor references, compact user or channel summaries, memberships, and the edit times of a product row. Each embedded schema contains the subset of fields shared across embeddings; full entity schemas are listed under data.',
   stream: 'Event frame schemas emitted by the real-time stream: product row changes, non-row change signals, and terminal stream errors.',
   errors: 'Standard error response payloads returned by API operations, including status-specific error formats.',
 };

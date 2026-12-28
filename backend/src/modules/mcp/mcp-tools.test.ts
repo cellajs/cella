@@ -6,11 +6,12 @@ import { AppError } from '#/core/app-error';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
+import { stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
 import { buildMcpTools, getMcpTools, type McpTool } from './mcp-tools';
 
-const itemSchema = z.object({ name: z.string(), stx: z.object({ mutationId: z.string(), sourceId: z.string() }) });
+const itemSchema = z.object({ name: z.string(), stx: stxBaseSchema.optional() });
 
 const thingRoutes = createXRoutes(['things'], {
   listThings: xRoute({
@@ -95,19 +96,15 @@ describe('buildMcpTools', () => {
     for (const id of ['..', '.', '']) expect(await reject.call(ctx, { id }), JSON.stringify(id)).toEqual(rejected);
   });
 
-  it('nests an array body under items and rebuilds the sync transaction per item', async () => {
+  it('nests an array body under items, without the field times of an item', async () => {
     const create = named('createThings');
     expect(create.descriptor._meta.scope).toBe('attachment:write');
     expect(create.descriptor.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
-    expect(Object.keys((create.descriptor.inputSchema as { properties: object }).properties)).toEqual(['items']);
+    const { properties } = create.descriptor.inputSchema as { properties: { items: { items: { properties: object } } } };
+    expect(Object.keys(properties)).toEqual(['items']);
+    expect(Object.keys(properties.items.items.properties)).toEqual(['name']);
 
-    // A sync transaction the model sends is replaced by the server's own, item by item.
-    const outcome = await create.call(ctx, { items: [{ name: 'a', stx: { mutationId: 'model', sourceId: 'model' } }, { name: 'b' }] });
-    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
-    const body = outcome.output as { name: string; stx: { mutationId: string; sourceId: string } }[];
-    expect(body.map((item) => item.name)).toEqual(['a', 'b']);
-    expect(body.map((item) => item.stx.sourceId)).toEqual(['server', 'server']);
-    expect(body[0].stx.mutationId).not.toBe('model');
+    expect(await create.call(ctx, { items: [{ name: 'a' }, { name: 'b' }] })).toEqual({ ok: true, output: [{ name: 'a' }, { name: 'b' }] });
   });
 
   it("responds with the route's error type and message, and never with a server error's internals", async () => {

@@ -212,7 +212,7 @@ function workloadOn(tx: Tx, seed: number) {
   const edit = (values: Record<string, unknown>) => ({
     ...values,
     updatedAt: now(),
-    stx: { mutationId: newId(), sourceId: 'tab-1', fieldTimestamps: {} },
+    stx: { fieldTimestamps: { name: Date.now() } },
   });
 
   /** Runs a source transaction through CDC, whose cleanup writes come back as changes, like they do from the slot. */

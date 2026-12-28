@@ -64,7 +64,6 @@ export {
 export type { BatchResponseEmpty } from '#/schemas/success-response-schemas';
 export { batchResponseSchema, listPageSchema, productListResponseSchema } from '#/schemas/success-response-schemas';
 export {
-  idsWithStxBodySchema,
   type StxBase,
   /** @public */
   stxBaseSchema,

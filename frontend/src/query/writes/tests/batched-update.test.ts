@@ -21,7 +21,7 @@ const update = (id: string, name: string): UpdateVariables<Ops> => ({
   organizationId: 'org-1',
   id,
   ops: { name },
-  stx: { mutationId: `m-${name}`, sourceId: 'tab-1', fieldTimestamps: { name: '1710500000123:0000:abcde' } },
+  stx: { fieldTimestamps: { name: 1710500000123 } },
 });
 
 // The sender relies on a query-core scope keeping queued updates in issue order and showing them to `mutationFn`.
@@ -80,16 +80,12 @@ interface FoldOps {
 }
 type FoldRow = { id: string } & Record<string, unknown>;
 
-/** An update made at `millis`: its HLC timestamps decide each field on the server. */
+/** An update made at `millis`: its edit times decide each field on the server. */
 const editAt = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
   organizationId: 'org-1',
   id,
   ops,
-  stx: {
-    mutationId: `m-${millis}`,
-    sourceId: 'tab-1',
-    fieldTimestamps: Object.fromEntries(Object.keys(ops).flatMap((key) => (key === 'labels' ? [] : [[key, `${millis}:0000:abcde`]]))),
-  },
+  stx: { fieldTimestamps: Object.fromEntries(Object.keys(ops).flatMap((key) => (key === 'labels' ? [] : [[key, millis]]))) },
 });
 
 /** Queues `updates` behind a first update held in flight, then lets the queue run; returns what each settled with. */
@@ -106,7 +102,7 @@ async function runQueue(
     else sent.push(variables);
     return singleResponse(variables);
   });
-  const settled: { mutationId: string; data?: FoldRow; status?: number }[] = [];
+  const settled: { editedAt: number; data?: FoldRow; status?: number }[] = [];
   const issue = (variables: UpdateVariables<FoldOps>) =>
     new MutationObserver(client, {
       mutationKey: ['thing', 'update'],
@@ -114,7 +110,11 @@ async function runQueue(
       mutationFn: (vars: UpdateVariables<FoldOps>, context) =>
         sendQueuedUpdates(vars, context, { single, many, batchable: (ops) => !('note' in ops) }),
       onSettled: (data, error) =>
-        settled.push({ mutationId: variables.stx.mutationId, ...(data && { data }), ...(error instanceof ApiError && { status: error.status }) }),
+        settled.push({
+          editedAt: Object.values(variables.stx.fieldTimestamps)[0],
+          ...(data && { data }),
+          ...(error instanceof ApiError && { status: error.status }),
+        }),
     })
       .mutate(variables)
       .catch(() => {});
@@ -128,7 +128,7 @@ async function runQueue(
 }
 
 describe('sendQueuedUpdates, a row edited more than once while its edits wait', () => {
-  it('folds the edits of each row into one item, every field under the HLC timestamp of the edit that wrote it last', async () => {
+  it('folds the edits of each row into one item, every field under the time of the edit that wrote it last', async () => {
     const many = vi.fn(async ({ items }: { items: QueuedUpdateItem[] }) => ({
       results: items.map(({ id, ops }) => ({ id, ...ops })),
       rejectedIds: [],
@@ -148,17 +148,17 @@ describe('sendQueuedUpdates, a row edited more than once while its edits wait', 
         {
           id: 'row-a',
           ops: { name: 'A2', labels: { add: ['y'], remove: ['x'] } },
-          stx: { mutationId: 'm-12', sourceId: 'tab-1', fieldTimestamps: { name: '12:0000:abcde' } },
+          stx: { fieldTimestamps: { name: 12 } },
         },
-        { id: 'row-b', ops: { name: 'B1' }, stx: expect.objectContaining({ mutationId: 'm-11' }) },
+        { id: 'row-b', ops: { name: 'B1' }, stx: { fieldTimestamps: { name: 11 } } },
       ],
     ]);
     // Each edit settles with the row its request stored.
     const stored = { id: 'row-a', name: 'A2', labels: { add: ['y'], remove: ['x'] } };
     expect(settled).toEqual([
-      { mutationId: 'm-10', data: stored },
-      { mutationId: 'm-11', data: { id: 'row-b', name: 'B1' } },
-      { mutationId: 'm-12', data: stored },
+      { editedAt: 10, data: stored },
+      { editedAt: 11, data: { id: 'row-b', name: 'B1' } },
+      { editedAt: 12, data: stored },
     ]);
   });
 
@@ -171,13 +171,13 @@ describe('sendQueuedUpdates, a row edited more than once while its edits wait', 
 
     expect(many).not.toHaveBeenCalled();
     expect(sent.map(({ id, ops, stx }) => ({ id, ops, timestamps: stx.fieldTimestamps }))).toEqual([
-      { id: 'row-a', ops: { note: 'N1', name: 'A2' }, timestamps: { note: '10:0000:abcde', name: '11:0000:abcde' } },
-      { id: 'row-b', ops: { name: 'B1' }, timestamps: { name: '12:0000:abcde' } },
+      { id: 'row-a', ops: { note: 'N1', name: 'A2' }, timestamps: { note: 10, name: 11 } },
+      { id: 'row-b', ops: { name: 'B1' }, timestamps: { name: 12 } },
     ]);
-    expect(settled.map(({ mutationId, data }) => [mutationId, data?.id])).toEqual([
-      ['m-10', 'row-a'],
-      ['m-11', 'row-a'],
-      ['m-12', 'row-b'],
+    expect(settled.map(({ editedAt, data }) => [editedAt, data?.id])).toEqual([
+      [10, 'row-a'],
+      [11, 'row-a'],
+      [12, 'row-b'],
     ]);
   });
 
@@ -191,14 +191,14 @@ describe('sendQueuedUpdates, a row edited more than once while its edits wait', 
 
     expect(sent.map(({ ops }) => ops.name)).toEqual(['', 'A1', '']);
     expect(settled).toEqual([
-      { mutationId: 'm-10', data: { id: 'row-a', name: 'A1' } },
-      { mutationId: 'm-11', status: 422 },
+      { editedAt: 10, data: { id: 'row-a', name: 'A1' } },
+      { editedAt: 11, status: 422 },
     ]);
   });
 
   it('reports an edit another writer replaced, also when a later edit of the same field is rejected', async () => {
     const many = vi.fn(async () => ({ results: [], rejectedIds: [] }));
-    const stx = { mutationId: 'm-remote', sourceId: 'tab-2', fieldTimestamps: { name: '99:0000:other' } };
+    const stx = { fieldTimestamps: { name: 99 } };
     const { settled } = await runQueue([editAt('row-a', { name: 'A1' }, 10), editAt('row-a', { name: '' }, 11)], many, ({ id, ops }) => {
       if (ops.name === '') throw new ApiError({ status: 422, type: 'invalid_request' });
       return id === 'row-a' ? { id, name: 'Remote', stx } : { id, ...ops };

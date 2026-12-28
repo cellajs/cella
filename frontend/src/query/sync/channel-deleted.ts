@@ -12,7 +12,6 @@ import { forEachListQuery, isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { invalidateUndelivered } from '~/query/sync/fetch-prioritizer';
-import { isRefetchDue } from '~/query/sync/sync-cursor';
 import { emitRowsMissed, emitRowsRemoved } from '~/query/sync/sync-events';
 
 const productTypesBelowChannels = () =>
@@ -52,14 +51,13 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   return droppedIds;
 }
 
-/** Removes cached entries at or below a deleted channel and invalidates org lists (skips list invalidation if a full reset is due). */
+/** Removes cached entries at or below a deleted channel and invalidates org lists. */
 export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
   if (!organizationId) return;
   const droppedIds = subjectId ? dropChannel(organizationId, subjectId) : new Set<string>();
 
   // Cascade-deleted memberships and invitations require invalidation.
   invalidateMemberQueries(organizationId);
-  if (!subjectId && isRefetchDue()) return;
 
   const productTypes = productTypesBelowChannels();
   const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;

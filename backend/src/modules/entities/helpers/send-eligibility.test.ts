@@ -45,7 +45,6 @@ const eventOf = (rows: { id: string; createdBy: string; publishedAt?: null }[]) 
       activityId: `act-${index}`,
       actorId: null,
       changedFields: null,
-      stx: null,
       seq: index + 1,
       rowData: { organizationId: org, ...nullAncestorScopes, ...existingRowColumns('attachment'), ...rowData },
     })),

@@ -39,7 +39,7 @@ export const frameKvStorage = (name: string): StateStorage => ({
   removeItem: () => write(name, null),
 });
 
-/** Drains all frame mutation queues for the bound user in this browser tab; `stx` deduplicates concurrent replays. */
+/** Drains all frame mutation queues for the bound user in this browser tab; the server recognizes a write that two frames replay. */
 export function takeFrameQueues(): DehydratedMutation[] {
   if (!userPrefix) return [];
   return storedKeys(`${userPrefix}queue:`).flatMap((key) => {
