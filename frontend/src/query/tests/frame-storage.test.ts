@@ -36,8 +36,9 @@ async function launch(userId: string) {
   const { unsavedStore } = await import('~/modules/common/form/unsaved-store');
   const { getLocalUserDb } = await import('~/query/local-user-db');
   const { userStore } = await import('~/modules/user/user-store');
+  const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
   const { endSession } = await import('~/modules/auth/end-session');
-  queryClient.setMutationDefaults(['thing', 'update'], { mutationFn: () => new Promise(() => {}) });
+  queryClient.setMutationDefaults(['thing', 'update'], { ...syncWriteOptions, mutationFn: () => new Promise(() => {}) });
   (await import('~/query/local-user-storage')).initLocalUserStorage();
   // Cast: the storage reads the id alone.
   userStore.setState({ user: { id: userId } as never });
@@ -52,7 +53,7 @@ async function launch(userId: string) {
 const stored = () => Object.entries(tab).map(([key, value]) => `${key} ${value}`);
 
 describe('what a platform frame keeps of its person', () => {
-  const edit = { id: 'row-1', ops: { name: 'Unsent' }, stx: { mutationId: 'm-1' } };
+  const edit = { id: 'row-1', ops: { name: 'Unsent' } };
 
   beforeEach(async () => {
     for (const key of Object.keys(tab)) tab.removeItem(key);

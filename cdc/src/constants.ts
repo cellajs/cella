@@ -48,8 +48,6 @@ export const resourceLimits = {
     stuckUnhealthyMs: 10 * 60e3,
     /** Replication slot lag threshold for degraded health. */
     walLagDegradedBytes: 50 * 1024 * 1024,
-    /** Replication slot lag threshold to log a warning (once per crossing). */
-    walLagWarnBytes: 1 * 1024 * 1024 * 1024,
     /** Replication slot lag threshold for unhealthy status and dropping the slot on next subscribe. */
     walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,
   },

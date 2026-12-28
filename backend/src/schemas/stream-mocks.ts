@@ -32,4 +32,4 @@ export const mockStreamSignal = (key = 'stream-signal:default') =>
   }));
 
 /** The browser holds a newer session: the client reconnects with that session. */
-export const mockStreamError = () => ({ code: 'session_replaced' as const, message: 'Session replaced' });
+export const mockStreamError = () => ({ code: 'reconnect' as const, message: 'replaced' });

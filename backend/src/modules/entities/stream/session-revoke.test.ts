@@ -34,7 +34,7 @@ describe('session.revoked closes the streams bound to the ended sessions', () =>
     authEvents.emit('session.revoked', { userId: user, sessionIds: ['session-1'], reason: 'sign_out' });
     await vi.waitFor(() => expect(ended.aborted).toBe(true));
 
-    expect(ended.written).toEqual([errorEvent('unauthorized', 'Session revoked')]);
+    expect(ended.written).toEqual([errorEvent('unauthorized', 'sign_out')]);
     expect(registeredIds()).toEqual(['session-2']);
     expect(kept.written).toEqual([]);
     expect(kept.aborted).toBe(false);

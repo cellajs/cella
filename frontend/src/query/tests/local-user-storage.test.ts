@@ -23,6 +23,7 @@ const { onError } = await import('~/query/on-error');
 const { queryClient } = await import('~/query/query-client');
 const { flushPersister } = await import('~/query/persister');
 const { initLocalUserStorage, localUserStorageReady } = await import('~/query/local-user-storage');
+const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
 const { endSession } = await import('~/modules/auth/end-session');
 initLocalUserStorage();
 
@@ -57,12 +58,11 @@ const pausedInMemory = () =>
 
 interface QueuedEdit {
   name: string;
-  stx?: { mutationId: string };
 }
 
-/** Sends `variables` under a mutation key whose defaults hold `options`, as a module's `query.ts` sets them: the store keeps only such a write. */
+/** Sends `variables` as a sync write under a mutation key whose defaults hold `options`, as a module's `query.ts` sets them: the store keeps only such a write. */
 function sendEdit(variables: QueuedEdit, options: Pick<MutationObserverOptions<unknown, Error, QueuedEdit>, 'mutationFn' | 'retryDelay'>) {
-  queryClient.setMutationDefaults(['thing', 'queued'], options);
+  queryClient.setMutationDefaults(['thing', 'queued'], { ...syncWriteOptions, ...options });
   new MutationObserver<unknown, Error, QueuedEdit>(queryClient, { mutationKey: ['thing', 'queued'] }).mutate(variables).catch(() => {});
 }
 
@@ -161,7 +161,7 @@ describe('the per-user database follows who is signed in', () => {
     vi.stubGlobal('location', new URL('https://app.example/organization/attachments'));
     userStore.setState({ user: target as never });
     await localUserStorageReady();
-    const request = queueOfflineEdit({ name: 'offline edit', stx: { mutationId: 'm-1' } });
+    const request = queueOfflineEdit({ name: 'offline edit' });
     await vi.waitFor(() => expect(pausedInMemory()).toHaveLength(1));
     await persistCache();
 
@@ -194,7 +194,7 @@ describe('the per-user database follows who is signed in', () => {
     await localUserStorageReady();
     onlineManager.setOnline(false);
     sendEdit(
-      { name: 'offline edit', stx: { mutationId: 'm-2' } },
+      { name: 'offline edit' },
       {
         // A gateway's response waits out the probe's attempts, like the default backoff.
         retryDelay: (_failureCount, error) => (error instanceof NetworkError ? 0 : 800),
@@ -225,7 +225,7 @@ describe('the per-user database follows who is signed in', () => {
     onlineManager.setOnline(false);
     const deploy = { sends: 0, over: false };
     sendEdit(
-      { name: 'offline edit', stx: { mutationId: 'm-3' } },
+      { name: 'offline edit' },
       {
         retryDelay: 0,
         mutationFn: async () => {

@@ -15,11 +15,11 @@ import { emitRowsMissed } from '~/query/sync/sync-events';
 import { cursorOf, keepOrgs, type Lane, lastMoveOf, setLastMove, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
 
-/** Syncs tracked organizations with cached memberships so catchup declares one lane per org and product type. */
-export function declareLanesFromMemberships(): void {
-  const memberships = getCachedMemberships();
-  if (!memberships) return;
-
+/** Refetches the memberships and tracks their organizations: catchup declares one lane per organization and product type. */
+export async function declareLanesFromMemberships(): Promise<void> {
+  const memberships = await refetchMemberships();
+  // Before `keepOrgs` drops an organization the user left: its cached rows are invalidated while its roles are still known.
+  noteRoles(memberships);
   keepOrgs(new Set(memberships.map((membership) => membership.organizationId)));
 }
 
@@ -105,15 +105,15 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     }
   }
 
+  // Records the roles of a new organization or after a full reset; a live signal may have refetched the memberships since.
+  noteRoles(getCachedMemberships() ?? []);
+
   if (isFirstCatchup) {
-    noteRoles(getCachedMemberships() ?? []);
     console.debug(`[Catchup] First on this device: took the frontiers of ${lanes.length} lanes, ${organizationIds.length} orgs`);
     return;
   }
 
   invalidateChannelDetails(null, 'none');
-  noteRoles(await refetchMemberships());
-
   // Re-anchor derived counts after missed offline deltas.
   emitRowsMissed({ productTypes: getRegisteredProductEntityTypes() });
 }

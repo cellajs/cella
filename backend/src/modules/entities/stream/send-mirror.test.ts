@@ -168,22 +168,6 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
     ]);
   });
 
-  it('identifies a created or updated row only by its seq, which the client fetches it by, and a deleted row without one', async () => {
-    const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
-    streamSubscriberManager.register(member.subscriber);
-    // A change delivered again after its row left the table: CDC finds no seq to read back.
-    const gone = { rowData: attachmentRow('attachment-gone', orgA) };
-
-    await sendChange(attachmentEvent(orgA, [gone, { seq: 9, rowData: attachmentRow('attachment-1', orgA) }]));
-    await sendChange(attachmentEvent(orgA, [gone], { type: 'attachment.updated', action: 'update' }));
-    await sendChange(attachmentEvent(orgA, [gone], { type: 'attachment.deleted', action: 'delete' }));
-
-    expect(member.received.map(({ action, rows }) => [action, rows.map(({ subjectId, seq }) => [subjectId, seq])])).toEqual([
-      ['create', [['attachment-1', 9]]],
-      ['delete', [['attachment-gone', null]]],
-    ]);
-  });
-
   it('drops draft rows for everyone: author and admin included (defense-in-depth veto)', async () => {
     // The publication row filter keeps drafts out at the source; this veto is the backstop when that filter is missing.
     const author = fakeSubscriber([membership(orgA, memberRole, 'author-user')], 'author-user', [orgA], orgA);

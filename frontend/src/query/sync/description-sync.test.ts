@@ -41,9 +41,8 @@ const task = 'task' as ProductEntityType;
 
 /** Reads a range and writes its rows, as a flush does. */
 async function readRange(productType: ProductEntityType, organizationId: string, range: SeqRange) {
-  const result = await fetchRange({ organizationId, productType, ...range });
-  writeServerRows(productType, result.rows, organizationId);
-  return result;
+  const rows = await fetchRange({ organizationId, productType, ...range });
+  writeServerRows(productType, rows ?? [], organizationId);
 }
 
 interface TaskRow {
@@ -118,9 +117,8 @@ describe('a remote change of a row with a pending mutation', () => {
     buildPendingUpdate('task-1');
     serverReturns(row('server', { stx: written({ description: 'T2' }) }));
 
-    const { status } = await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
+    await readRange(task, 'org-1', { afterSeq: 4, untilSeq: 5 });
 
-    expect(status).toBe('ok');
     for (const cached of [detail(), homeRow(), filteredRow()]) expect(cached?.description).toBe('optimistic');
   });
 });

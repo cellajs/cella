@@ -10,8 +10,8 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaEntry, type PersistedQueryEntry } from '~/query/local-user-db';
 import { resetSyncCheckpoint, restoreSyncCheckpoint, type SyncCheckpoint, syncStore } from '~/query/sync/sync-store';
 import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
-import { hasDefaultMutationFn } from '~/query/writes/mutation-queue';
-import { hasStx, isFromNewerRelease, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
+import { hasDefaultMutationFn, isSyncWrite } from '~/query/writes/mutation-queue';
+import { isFromNewerRelease, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
 import { isReleaseStale, setReleaseStale } from '~/service-worker/app-update';
 import { onPageHide } from '~/utils/on-page-hide';
 
@@ -39,8 +39,7 @@ const dehydrateOptions = (client: QueryClient) =>
     // A sync write persists until it settles: cut off by a close, reload or lost session, it replays on restore.
     // Another pending mutation may hold streaming data the store cannot clone.
     shouldDehydrateMutation: (mutation) =>
-      hasDefaultMutationFn(client, mutation) &&
-      (mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables))),
+      hasDefaultMutationFn(client, mutation) && (mutation.state.isPaused || (mutation.state.status === 'pending' && isSyncWrite(mutation))),
     shouldDehydrateQuery: shouldPersistQuery,
   }) satisfies DehydrateOptions;
 
@@ -143,11 +142,8 @@ function resetTracker() {
   lastSyncCheckpoint = null;
 }
 
-/** The stored cache version: a missing one is this release's, and a string, from before the versions were numbered, is older than any. */
-function storedCacheVersion({ clientCacheVersion }: PersistedMetaEntry): number {
-  if (clientCacheVersion === undefined) return appConfig.clientCacheVersion;
-  return typeof clientCacheVersion === 'number' ? clientCacheVersion : 0;
-}
+/** The stored cache version: a missing one is this release's. */
+const storedCacheVersion = ({ clientCacheVersion }: PersistedMetaEntry): number => clientCacheVersion ?? appConfig.clientCacheVersion;
 
 /** Whether a newer release wrote the stored cache: its cache version is ahead of this release's. */
 const isStoreAhead = (meta: PersistedMetaEntry): boolean => storedCacheVersion(meta) > appConfig.clientCacheVersion;

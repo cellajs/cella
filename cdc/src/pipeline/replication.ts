@@ -15,7 +15,7 @@ import { replicationState } from '../lib/replication-state';
 import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
-import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
+import { acknowledgeStatus, collectMessage, flushHasFailed, resetBuffers } from './collect-message';
 import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './sync-counters';
 
 /** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
@@ -58,16 +58,14 @@ export function createReplicationClient(): LogicalReplicationService {
     log.debug('Replication connection error', { err: error });
   });
 
-  // Schedule idle check after messages from the current socket read run.
   client.on('heartbeat', (lsn: string) => {
     replicationState.lastKeepaliveLsn = lsn;
-    scheduleIdleCheck();
   });
 
-  // Keep `wal_sender_timeout` alive during long flushes without advancing LSN (0/0 before first ack).
+  // Keeps the connection inside `wal_sender_timeout` during long flushes, and moves the slot while CDC is idle.
   const statusTimer = setInterval(() => {
     if (replicationState.client !== client) return clearInterval(statusTimer);
-    void client.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
+    void acknowledgeStatus().catch(() => {});
   }, resourceLimits.replication.statusIntervalMs);
   statusTimer.unref?.();
 

@@ -72,7 +72,7 @@ Entries are keyed by permissions, organization roles, and token/API-key scopes, 
 
 ### Catchup and applying events
 
-On every stream connect, catchup posts the client's lanes and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
+On every stream connect, catchup refetches the user's memberships, posts one lane per organization and product type, and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
 
 A lane has no cursor on a device's first connect, after a full reset, or when the user has just joined its organization. Catchup then sets the cursor to the frontier and invalidates the lane's cached queries, as they may have been fetched before that frontier.
 

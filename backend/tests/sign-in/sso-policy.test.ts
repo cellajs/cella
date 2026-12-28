@@ -211,7 +211,7 @@ describe("the tenant's sign-in methods", async () => {
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
     expect(updated.response.status).toBe(200);
-    await expectClosedWith(stream, 'access_changed');
+    await expectClosedWith(stream, 'reconnect');
   });
 
   it("must not list the tenant's memberships to a session the policy rejects, which still reads its institution on the account page", async () => {

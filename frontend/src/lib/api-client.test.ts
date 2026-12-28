@@ -120,26 +120,6 @@ describe('API client read rate limit', () => {
     expect(held).toHaveBeenCalledExactlyOnceWith(10_000);
   });
 
-  // The record may be another reader's or of a count the API lost: held reads bring no response that corrects it.
-  it('lets one held GET ask again ahead of the window, and its response frees the others', async () => {
-    vi.useFakeTimers();
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce(readRejection(300))
-      .mockImplementation(async () => readResponse(999));
-    vi.stubGlobal('fetch', send);
-
-    const reads = [clientFetch?.('https://api.example/attachments')];
-    await vi.advanceTimersByTimeAsync(0);
-    reads.push(clientFetch?.('https://api.example/pages'), clientFetch?.('https://api.example/me'));
-    await vi.advanceTimersByTimeAsync(14_999);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(1001);
-    expect((await Promise.all(reads)).map((response) => response?.status)).toEqual([200, 200, 200]);
-    expect(send).toHaveBeenCalledTimes(4);
-  });
-
   it('fails a GET that a limiter of its route rejected at once, while the read rate limit is spent', async () => {
     vi.useFakeTimers();
     const searchRejection = Response.json(

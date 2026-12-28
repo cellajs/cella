@@ -4,10 +4,17 @@ import type { MutationFilters, MutationKey, MutationScope, QueryClient, QueryKey
 import type { ProductEntityType } from 'shared';
 import { isUpdateRequired } from '~/lib/api';
 import { queryClient } from '~/query/query-client';
+import { syncWriteRetry } from '~/query/writes/mutation-retry';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
 /** Serializes all sync writes in this browser tab in issue order; mutations in this scope must never await another scoped write. */
-export const syncWriteScope: MutationScope = { id: 'sync-writes' };
+const syncWriteScope: MutationScope = { id: 'sync-writes' };
+
+/** Makes a mutation a sync write: sent in order, stored until it settles and retried until the server decides it. Its own `onError` toasts. */
+export const syncWriteOptions = { scope: syncWriteScope, retry: syncWriteRetry, meta: { suppressGlobalErrorToast: true } };
+
+/** Whether the mutation spread `syncWriteOptions`: the server arbitrates the write when it is sent again. */
+export const isSyncWrite = ({ options }: { options: { scope?: MutationScope } }): boolean => options.scope?.id === syncWriteScope.id;
 
 /** Avoids depending on the generic `Mutation` type. */
 interface MutationLike {

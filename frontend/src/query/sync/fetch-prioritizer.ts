@@ -7,6 +7,7 @@ import { jitterHash } from 'shared/sync/jitter-hash';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
+import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
 import * as cacheOps from '~/query/sync/sync-cache';
@@ -108,7 +109,7 @@ export function attachPendingPropagation(
   return true;
 }
 
-/** Flushes all pending ranges immediately (on tab hide or in tests). */
+/** Flushes all pending ranges immediately (tests). */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) entry.dueAt = 0;
   return flushDue();
@@ -194,21 +195,24 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
     return 'ok';
   }
 
-  const result = await cacheOps.fetchRange(range);
-  if (result.status === 'error' && pending.attempts + 1 < maxFlushAttempts) {
-    requeue({ ...range, attempts: pending.attempts + 1 }, retryBaseMs * 2 ** pending.attempts);
-    return 'requeued';
+  let rows: RowBase[] | null = null;
+  try {
+    rows = await cacheOps.fetchRange(range);
+  } catch {
+    if (pending.attempts + 1 < maxFlushAttempts) {
+      requeue({ ...range, attempts: pending.attempts + 1 }, retryBaseMs * 2 ** pending.attempts);
+      return 'requeued';
+    }
   }
 
-  const fetched = result.status === 'ok';
-  const written = applyRange(range, fetched ? result.rows : null, refetchOf(range));
+  const written = applyRange(range, rows, refetchOf(range));
   if (!written) return 'fallback';
 
-  if (fetched) emitSyncedRows({ productType, organizationId, rows: written });
+  if (rows) emitSyncedRows({ productType, organizationId, rows: written });
   else if (range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
   propagate();
-  return fetched ? 'ok' : 'fallback';
+  return rows ? 'ok' : 'fallback';
 }
 
 const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: Iterable<string> }) =>
@@ -252,10 +256,8 @@ function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
 
-  // Flush pending lanes when hiding (before potential offline) and promote visible lanes on return.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void flushAllNow();
-    else promoteOnScreen();
+    if (!document.hidden) promoteOnScreen();
   });
 
   onlineManager.subscribe((online) => {

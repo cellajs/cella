@@ -56,7 +56,7 @@ export interface ShareAttachmentVars extends QueryOrgContext {
 }
 
 // Creating the stx here creates it at the edit: a share never queues.
-// Its variables carry no stx: the persister stores no share to replay.
+// Its options hold no `syncWriteOptions`: the persister stores no share to replay.
 export const shareAttachmentMutationFn = async ({ organizationId, id, shareEndsAt }: ShareAttachmentVars) =>
   shareAttachment({ path: { organizationId, attachmentId: id }, body: { shareEndsAt, stx: createStxForUpdate() } });
 

@@ -89,9 +89,6 @@ const stamped = (mutation: DehydratedMutation, variablesVersion: number): Dehydr
 export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMutation =>
   mutation.meta?.variablesVersion === undefined ? stamped(mutation, variablesVersionOf(mutation.mutationKey)) : mutation;
 
-/** Only a sync write carries an stx: the server arbitrates the write when it is sent again. */
-export const hasStx = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx);
-
 /** Upgrades a persisted mutation's variables to the current release version; returns null if unreadable or from a newer release. */
 export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
   const stored = mutation.meta?.variablesVersion ?? 1;

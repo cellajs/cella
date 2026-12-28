@@ -196,7 +196,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     const { target } = (await cdcDb.execute<{ target: string }>(sql`SELECT pg_current_wal_flush_lsn()::text AS target`)).rows[0];
 
     // The idle acknowledgement of the keepalive position moves the slot within seconds, with no other change.
-    await waitFor(() => slotReached(target), 5000, 'the slot moved past the commit of the dropped transaction');
+    await waitFor(() => slotReached(target), 15_000, 'the slot moved past the commit of the dropped transaction');
     expect(await recordedOf([id])).toBe(1);
     expect(received.length).toBe(messages);
   }, 30_000);

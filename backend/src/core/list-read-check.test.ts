@@ -18,10 +18,11 @@ const listApp = async () => {
   app.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
   app.onError((error, ctx) => ctx.json({ message: error.message }, 500));
   app.get('/rows/:type', async (ctx) => {
-    const filtered = ctx.req.query('filtered');
+    const { filtered, afterSeq, untilSeq } = ctx.req.query();
+    const range = afterSeq && untilSeq ? { afterSeq: Number(afterSeq), untilSeq: Number(untilSeq) } : {};
     if (filtered && hierarchy.isProduct(filtered)) listedProductsWhere({ var: { organizationId: 'org-1' } }, getEntityTable(filtered));
-    const read = async () => ({ items: [{ id: 'row-1', entityType: ctx.req.param('type') }], total: 1 });
-    return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0 }, read));
+    const read = async () => ({ items: [{ id: 'row-1', entityType: ctx.req.param('type'), seq: 5 }], total: 1 });
+    return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0, ...range }, read));
   });
   return app;
 };
@@ -43,6 +44,14 @@ describe('a list page of entity rows', () => {
   it('returns 200 once the request read the type through its readable-rows filter', async () => {
     const app = await listApp();
     expect((await app.request(`/rows/${productType}?filtered=${productType}`)).status).toBe(200);
+  });
+
+  it('returns a 500 for a range fetch whose operation ignored the range', async () => {
+    const app = await listApp();
+    const status = async (range: string) => (await app.request(`/rows/${productType}?filtered=${productType}&${range}`)).status;
+    expect(await status('afterSeq=4&untilSeq=5')).toBe(200);
+    expect(await status('afterSeq=5&untilSeq=7')).toBe(500);
+    expect(await status('afterSeq=1&untilSeq=4')).toBe(500);
   });
 
   it('never checks in production', async () => {

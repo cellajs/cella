@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { bundleLimits } from 'shared/bundle/limits';
-import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { productBodies } from '#/core/product-bodies';
 import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import type { UnservedColumnsOf } from '#/db/utils/served-columns';
@@ -84,9 +84,9 @@ const bundleCreateBodySchema = z.object({
     .max(bundleLimits.bytesPerVolume * bundleLimits.volumesPerBundle),
 });
 
-export const bundleContract = evolutionContract.product('bundle', { createItem: bundleCreateBodySchema, fieldOps: {} });
+export const bundleBodies = productBodies('bundle', { createItem: bundleCreateBodySchema, fieldOps: {} });
 
-export const bundleCreateBodyStxSchema = bundleContract.createItemSchema;
+export const bundleCreateBodyStxSchema = bundleBodies.createItemSchema;
 
 /** The path of one bundle in its organization. */
 export const bundleParamSchema = organizationParamSchema.extend({ bundleId: validIdSchema });

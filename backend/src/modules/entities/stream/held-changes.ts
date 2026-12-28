@@ -109,7 +109,6 @@ function endInterval(key: string, changes: HeldChanges): void {
  * Readers are decided when a frame is sent: a member removed while the change is held gets nothing.
  */
 export async function sendOrHoldChange(event: StreamProductEvent): Promise<void> {
-  if (event.rows.length === 0) return;
   if (closing || event.rows.length > maxStreamChangeRows || event.rows.some(({ movedFrom }) => movedFrom)) {
     await Promise.all([...heldBefore(event).flatMap(sendHeld), sendFrames(event)]);
     return;

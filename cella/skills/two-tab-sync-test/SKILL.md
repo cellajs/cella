@@ -63,7 +63,7 @@ A relay change in a worktree runs beside the main stack, with no stack of its ow
 
 Decision rule: **no console change line and the API's `cdc` component is not healthy** (its `reason` says why) → CDC (read its log), not the client; **no console change line otherwise** → SSE/leader/broadcast layer; **change but no fetch** → fetch prioritizer/cursor (check the cursor of the organization and product type in `syncStore`, `frontend/src/query/sync/sync-store.ts`); **fetch contains the row but UI unchanged** → cache-patch layer (`applyRange` in `frontend/src/query/sync/sync-cursor.ts`).
 
-`Became leader, reconnecting...` follows whenever a tab gains leadership with no open stream: at startup, or when the leader tab closed ([Client](../../docs/CLIENT.md#cold-start-to-live)). A tab with the changed rows on screen fetches at once while it is visible. A hidden tab reads them on the background tier, 2 to 30 s later, and Chromium throttles its timers to about 1 s: use generous assert windows.
+`Woken, reconnecting...` follows when a follower gains leadership because the leader tab closed, and when a failed stream reconnects early: the tab is shown or is back online ([Client](../../docs/CLIENT.md#cold-start-to-live)). A tab with the changed rows on screen fetches at once while it is visible. A hidden tab reads them on the background tier, 2 to 30 s later, and Chromium throttles its timers to about 1 s: use generous assert windows.
 
 Creates not propagating: check `writeServerRows` in `sync-cache.ts` first.
 

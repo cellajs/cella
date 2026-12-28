@@ -224,17 +224,6 @@ describe('FlushBuffer', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(acknowledged).toEqual(['0/1', '0/3']);
     });
-
-    it('reports when a flush left nothing pending', async () => {
-      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
-      const onDrained = vi.fn();
-      buffer.onDrained = onDrained;
-
-      await buffer.enqueue(transaction(1));
-      await buffer.flush();
-
-      expect(onDrained).toHaveBeenCalledOnce();
-    });
   });
 
   describe('a run between two flushes', () => {

@@ -169,7 +169,7 @@ describe('entities listeners: a product change on open streams', () => {
 });
 
 describe('entities listeners: a change that could not be sent', () => {
-  it("ends the organization's streams with resync: each client catches up on what it missed", async () => {
+  it("ends the organization's streams with reconnect: each client catches up on what it missed", async () => {
     vi.spyOn(log, 'error').mockImplementation(() => {});
     const broken = adminReader('broken-user');
     const reader = adminReader('reader-user');
@@ -179,12 +179,12 @@ describe('entities listeners: a change that could not be sent', () => {
     await settle();
 
     expect([broken.isEnded(), reader.isEnded()]).toEqual([true, true]);
-    expect(reader.sent.at(-1)).toMatchObject({ event: 'error', data: expect.stringContaining('resync') });
+    expect(reader.sent.at(-1)).toMatchObject({ event: 'error', data: expect.stringContaining('reconnect') });
   });
 });
 
 describe('entities listeners: CDC rebuilt its sync counters', () => {
-  it('ends every stream with resync when the generation moves, and leaves them alone while it stays', async () => {
+  it('ends every stream with reconnect when the generation moves, and leaves them alone while it stays', async () => {
     cdcReports(4);
     const first = fakeSubscriber('first-user');
     const second = fakeSubscriber('second-user');
@@ -198,7 +198,7 @@ describe('entities listeners: CDC rebuilt its sync counters', () => {
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
-      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'resync']]);
+      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'reconnect']]);
       expect(isEnded()).toBe(true);
     }
     expect(streamSubscriberManager.all()).toEqual([]);

@@ -12,7 +12,7 @@ import { recordAct } from '#/modules/activities/record-act';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
-import { type BundleResponse, bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
+import { type BundleResponse, bundleBodies, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -36,7 +36,7 @@ export async function createBundleOp(
   ctx: OrgContext,
   rawInput: z.infer<typeof bundleCreateBodyStxSchema>,
 ): Promise<{ bundle: BundleResponse; created: boolean }> {
-  const [{ stx, volumeCount, ...input }] = await bundleContract.normalizeCreateItems(ctx, [rawInput]);
+  const [{ stx, volumeCount, ...input }] = await bundleBodies.normalizeCreateItems(ctx, [rawInput]);
   const { organization } = ctx.var;
 
   const [replayed] = await findReplayedRows(ctx, bundlesTable, [input.id]);

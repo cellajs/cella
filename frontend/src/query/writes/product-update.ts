@@ -15,7 +15,7 @@ import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { mergeReturnedRow, type ReturnedRowOptions } from '~/query/writes/returned-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/send-queued-updates';
@@ -83,9 +83,8 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
 
   return {
     mutationKey: keys.update,
-    scope: syncWriteScope,
+    ...syncWriteOptions,
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
-    meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
       // Cancel in-flight detail fetches so they cannot overwrite the optimistic edit.
       await cancelKeepingInvalidated(keys.detail.byId(id));

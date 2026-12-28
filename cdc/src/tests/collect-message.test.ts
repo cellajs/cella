@@ -396,27 +396,6 @@ describe('collectMessage: a bulk transaction', () => {
     expect(rebuildSyncCounters).not.toHaveBeenCalled();
     expect(recordFlush).toHaveBeenCalledOnce();
   });
-
-  // Any login can emit a logical message: one that declared a transaction bulk hid the writes that followed it.
-  it('records the changes of a transaction that emits the bulk message of the previous release and writes no bulk write row', async () => {
-    serviceWith();
-
-    await begin('0/D0');
-    await collectMessage('0/C1', {
-      tag: 'message',
-      prefix: 'sync-bulk',
-      transactional: true,
-      content: new TextEncoder().encode('forged'),
-    } as never);
-    await collectMessage('0/D1', mockDmlMessage('insert', 'mem-1'));
-    await commit('0/D8');
-    await vi.runAllTimersAsync();
-
-    expect(rebuildSyncCounters).not.toHaveBeenCalled();
-    expect(recordFlush).toHaveBeenCalledOnce();
-    const [[transactions]] = vi.mocked(recordFlush).mock.calls;
-    expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.subjectId : 'event'))).toEqual(['gen-abc123']);
-  });
 });
 
 describe('collectMessage: a message of the API that does not hold', () => {

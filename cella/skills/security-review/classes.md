@@ -25,7 +25,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** the cookie MAC, attributes, injection through a name or attribute value, fixation at sign-in, the session cap, sign-out ending the stream and the cache entry, last-seen, session cache races.
 - **Advisories:** 5 (hono cookie name and attribute injection, NBSP prefix on read).
-- **Search:** start in `backend/src/modules/auth/core/sessions/`, `backend/src/middlewares/guard/` and `cella/docs/authentication/`; grep `hono/cookie`, `setAuthCookie`, `getAuthCookie`, `deleteAuthCookie`, `cookieSecrets`, `createSession`, `setUserSession`, `revokeSessions`, `closeSessions`, `loadCachedSession`, `dropCachedSessions`, `recheckStreamSessions`, `updateLastSeenAt`, `hashToken`, `safeEqual`, `Set-Cookie`.
+- **Search:** start in `backend/src/modules/auth/core/sessions/`, `backend/src/middlewares/guard/` and `cella/docs/authentication/`; grep `hono/cookie`, `setAuthCookie`, `getAuthCookie`, `deleteAuthCookie`, `cookieSecrets`, `createSession`, `setUserSession`, `revokeSessions`, `closeSessions`, `loadCachedSession`, `dropCachedSessions`, `closeStaleStreams`, `updateLastSeenAt`, `hashToken`, `safeEqual`, `Set-Cookie`.
 - **Holds:**
   - `cookie-integrity`: an unsigned cookie, a value signed for another cookie name, a past max age, a foreign secret.
   - `session-model`: a forged secret via a cached session id, the stored hash replayed as a cookie, an expired session via a warm cache, a failed lookup that must not sign out.
@@ -425,7 +425,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** integrity, cross-tenant write.
 - **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range fetches and tombstones, the `before` and `after` rows the yjs module compares on the mutation bus, outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
 - **Advisories:** none.
-- **Search:** start in `backend/src/core/stx/` and `backend/src/core/schema-evolution/`; grep `findReplayedRows`, `splitReplayedItems`, `buildCreateResponse`, `insertWithinTenantQuota`, `filterExistingProductIds`, `stxWithIds`, `resolveServerFieldOps`, `evolutionContract`.
+- **Search:** start in `backend/src/core/stx/` and `backend/src/core/product-bodies.ts`; grep `findReplayedRows`, `splitReplayedItems`, `buildCreateResponse`, `insertWithinTenantQuota`, `filterExistingProductIds`, `stxWithIds`, `resolveServerFieldOps`, `productBodies`.
 - **Holds:**
   - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`rejectedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
   - `attachment-overlapping-edits`: field timestamps of two edits while the row is held.

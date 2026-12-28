@@ -20,7 +20,7 @@ const sink = vi.hoisted(() => ({
   setSyncHealth: vi.fn(),
 }));
 vi.mock('sdk', () => ({ catchUpMyStream: sink.catchUpMyStream }));
-vi.mock('~/query/sync/catchup', () => ({ declareLanesFromMemberships: vi.fn(), handleStreamCatchup: sink.handleStreamCatchup }));
+vi.mock('~/query/sync/catchup', () => ({ declareLanesFromMemberships: () => Promise.resolve(), handleStreamCatchup: sink.handleStreamCatchup }));
 vi.mock('~/query/sync/stream-changes', () => ({ handleStreamChange: sink.handleStreamChange }));
 vi.mock('~/query/sync/stream-signals', () => ({ handleStreamSignal: sink.handleStreamSignal }));
 vi.mock('~/query/lists/sync-stale-state', async (importOriginal) => ({
@@ -181,6 +181,7 @@ describe('StreamManager subscribe-then-snapshot', () => {
     expect(h.order).toEqual([]); // catchup waits for the server offset
 
     h.es.emit('offset');
+    await tick();
     // Committed between the catchup read and its response: must buffer, not process.
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
     expect(h.order).toEqual(['catchup-start']);
@@ -242,6 +243,7 @@ describe('StreamManager leader promotion', () => {
 
     // The promoted tab goes through catchup to a live state backed by its own SSE.
     h.es.emit('offset');
+    await tick();
     h.resolveCatchup();
     await tick();
 
@@ -253,32 +255,20 @@ describe('StreamManager leader promotion', () => {
 const firstReconnectMs = 7_000;
 
 describe('StreamManager server-sent errors', () => {
-  const closedByServer = async (code: string) => {
+  it.each(['unauthorized', 'reconnect'])('closes the stream on %s and opens a new one after the backoff', async (code) => {
     vi.useFakeTimers();
     const h = await createHarness();
     await h.manager.connect();
     const closed = h.es;
+
     closed.emitServerError(code);
     expect(closed.readyState).toBe(FakeEventSource.CLOSED);
-    return h;
-  };
-
-  it.each(['session_replaced', 'access_changed'])('reconnects after %s: the browser still holds a session', async (code) => {
-    const h = await closedByServer(code);
+    expect(h.manager.store.getState().status).toBe('error');
 
     await vi.advanceTimersByTimeAsync(firstReconnectMs);
 
     expect(FakeEventSource.instances).toHaveLength(2);
     expect(h.es.readyState).toBe(FakeEventSource.OPEN);
-  });
-
-  it('stays closed after unauthorized: the session is gone, and the next request signs the user out', async () => {
-    const h = await closedByServer('unauthorized');
-
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-
-    expect(FakeEventSource.instances).toHaveLength(1);
-    expect(h.manager.store.getState().status).toBe('error');
   });
 });
 
@@ -390,6 +380,7 @@ describe('StreamManager changes and signals in follower tabs', () => {
     h.es.emit('offset');
 
     h.es.emit('change', JSON.stringify(changeFrame('a1')));
+    await tick();
     expect(posted('stream-change')).toEqual([]);
 
     h.resolveCatchup();
@@ -451,7 +442,7 @@ describe('the health of live delivery', () => {
   it('tells the follower tabs that the stream failed', async () => {
     const stream = await connectLive();
 
-    stream.emitServerError('internal');
+    stream.emitServerError('reconnect');
 
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: false, cdcAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: false, cdcAway: false } });
@@ -496,7 +487,11 @@ describe('a follower whose cursor passed a move it never heard of', () => {
     vi.doUnmock('~/query/sync/stream-changes');
     vi.doUnmock('~/query/sync/catchup');
     vi.doMock('~/modules/entities/channel-caches', () => ({ invalidateChannelDetails: vi.fn() }));
-    vi.doMock('~/modules/me/memberships-cache', () => ({ getCachedMemberships: () => null, refetchMemberships: () => Promise.resolve([]) }));
+    const memberships = [{ organizationId: 'org-1', channelId: 'org-1', role: 'member' }];
+    vi.doMock('~/modules/me/memberships-cache', () => ({
+      getCachedMemberships: () => memberships,
+      refetchMemberships: () => Promise.resolve(memberships),
+    }));
     vi.doMock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
     vi.doMock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
     tabs.setLeader(false);

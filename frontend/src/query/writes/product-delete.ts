@@ -15,7 +15,7 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteScope } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, isUnsent, removeQueuedUpdates, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { createRowsOf, type DeleteVariables } from '~/query/writes/mutation-variables';
 import { createStxForDelete } from '~/query/writes/stx';
 
@@ -67,9 +67,8 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
 
   return {
     mutationKey: keys.delete,
-    scope: syncWriteScope,
+    ...syncWriteOptions,
     mutationFn: (variables) => deleteInBatches(variables.rows, (rows) => send({ ...variables, rows })),
-    meta: { suppressGlobalErrorToast: true },
     onMutate: ({ organizationId, rows }) => removeDeletedRows(entityType, organizationId, rows),
     onError: (error) => handleError('delete', error),
     onSuccess: (result, { organizationId, rows }) => {

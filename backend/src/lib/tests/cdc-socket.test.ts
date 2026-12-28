@@ -288,10 +288,10 @@ describe('CDC socket: liveness', () => {
     vi.useFakeTimers();
   });
 
-  it('closes a connection that sent no message for 90 seconds', () => {
+  it('closes a connection that sent no message for 45 seconds', () => {
     const cdc = connect();
 
-    vi.advanceTimersByTime(89_999);
+    vi.advanceTimersByTime(44_999);
     expect(cdc.close).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
 

@@ -79,19 +79,11 @@ export function noteProcessedSignal(organizationId: string, type: string, counte
 
 type CatchupLane = NonNullable<CatchUpMyStreamData['body']['lanes']>[number];
 
-// Matches `streamCatchupBodySchema` max lane cap.
-const maxCatchupLanes = 256;
-
-export function catchupLanes(productTypes: readonly ProductEntityType[]): CatchupLane[] {
-  const lanes = Object.keys(syncStore.getState().orgs).flatMap((organizationId) =>
+export const catchupLanes = (productTypes: readonly ProductEntityType[]): CatchupLane[] =>
+  Object.keys(syncStore.getState().orgs).flatMap((organizationId) =>
     // Cursor 0 signals an uninitialized lane to the server.
     productTypes.map((productType) => ({ organizationId, productType, cursor: cursorOf({ organizationId, productType }) ?? 0 })),
   );
-  if (lanes.length > maxCatchupLanes) {
-    console.warn(`[SyncStore] Catchup lanes truncated ${lanes.length} → ${maxCatchupLanes}; sync coverage is partial`);
-  }
-  return lanes.slice(0, maxCatchupLanes);
-}
 
 /** Restores a persisted checkpoint if the store is still empty; returns false if already populated. */
 export function restoreSyncCheckpoint(stored: SyncCheckpoint | undefined): boolean {

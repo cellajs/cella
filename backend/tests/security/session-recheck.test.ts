@@ -57,7 +57,7 @@ describe('The stream recheck closes streams whose session no longer holds', () =
     vi.advanceTimersByTime(recheckIntervalMs);
 
     await expectClosedWith(revokedStream, 'unauthorized');
-    await expectClosedWith(replacedStream, 'session_replaced');
+    await expectClosedWith(replacedStream, 'reconnect');
     expectStillOpen(user.id, activeStream);
   });
 

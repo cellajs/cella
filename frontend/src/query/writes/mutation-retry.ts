@@ -3,7 +3,6 @@
 import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { ApiError, isGatewayError, isNetworkError, isTransient, isUpdateRequired } from '~/lib/api';
 import { reportNetworkFailure } from '~/lib/connectivity';
-import { hasStx } from '~/query/writes/mutation-variables';
 
 /** Outlasts the connectivity probe: the mutation pauses offline and is persisted before the retries run out. */
 const maxNetworkRetries = 3;
@@ -15,13 +14,10 @@ export const mutationRetry = (failureCount: number, error: unknown): boolean => 
 export const isUndecided = (error: unknown): boolean =>
   isTransient(error) || isUpdateRequired(error) || (error instanceof ApiError && error.type === 'write_conflict');
 
-/** Retries sync writes indefinitely while undecided so optimistic edits are not rolled back prematurely. */
-export function syncWriteRetry(variablesOf: () => unknown) {
-  return (failureCount: number, error: unknown): boolean => {
-    if (!hasStx(variablesOf())) return mutationRetry(failureCount, error);
-    if (isGatewayError(error)) void reportNetworkFailure();
-    return isUndecided(error);
-  };
+/** Retries a sync write past any count while undecided: its optimistic edit is not rolled back before the server decides. */
+export function syncWriteRetry(_failureCount: number, error: unknown): boolean {
+  if (isGatewayError(error)) void reportNetworkFailure();
+  return isUndecided(error);
 }
 
 /** Resolves when a pending write (or an earlier write in its scope) is held for a release update; never resolves if settled first. */

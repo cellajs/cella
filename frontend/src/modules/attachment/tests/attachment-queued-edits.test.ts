@@ -40,8 +40,8 @@ const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChann
 
 /** Reads the range after 0 and writes its rows, as a flush does. */
 async function readRange() {
-  const { rows } = await fetchRange({ organizationId: ctx.organizationId, productType: 'attachment', afterSeq: 0, untilSeq: 2 });
-  writeServerRows('attachment', rows, ctx.organizationId);
+  const rows = await fetchRange({ organizationId: ctx.organizationId, productType: 'attachment', afterSeq: 0, untilSeq: 2 });
+  writeServerRows('attachment', rows ?? [], ctx.organizationId);
 }
 
 /** The fields the mutation callbacks read, plus those a parsed create body requires. */

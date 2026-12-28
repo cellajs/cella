@@ -8,7 +8,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
+import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
@@ -118,7 +118,7 @@ describe('A tenant that no longer serves its members', async () => {
     const stream = await openStream(acme.ben.id, asSession(id, cookie));
 
     // Positive control: before the demo's end, the recheck leaves the stream open.
-    await recheckStreamSessions();
+    await closeStaleStreams(streamSubscriberManager.all());
     expectStillOpen(acme.ben.id, stream);
 
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -126,7 +126,7 @@ describe('A tenant that no longer serves its members', async () => {
       vi.useRealTimers();
     });
     vi.setSystemTime(Date.now() + 2 * hour);
-    await recheckStreamSessions();
-    await expectClosedWith(stream, 'access_changed');
+    await closeStaleStreams(streamSubscriberManager.all());
+    await expectClosedWith(stream, 'reconnect');
   });
 });

@@ -58,14 +58,19 @@ export async function settlePipeline(
   try {
     const started = Date.now();
     let caughtUpAt = started;
+    let recordedAt: number | null = null;
     let readings = 0;
     while (Date.now() - started < timeoutMs) {
       const lag = await readReplicationLag(pool);
       const snapshot = await readSnapshot(pool);
-      const reached = lag === 0 && (expectedActivities === undefined || snapshot.activities >= expectedActivities);
+      const recorded = expectedActivities === undefined || snapshot.activities >= expectedActivities;
+      // CDC acknowledges its own last writes on its status timer, seconds after it recorded the activities.
+      if (!recorded || expectedActivities === undefined) recordedAt = null;
+      else recordedAt ??= Date.now();
+      const reached = lag === 0 && recorded;
       if (!reached) readings = 0;
       else if (readings++ === 0) caughtUpAt = Date.now();
-      if (readings >= caughtUpReadings) return { snapshot, caughtUpMs: caughtUpAt - started };
+      if (readings >= caughtUpReadings) return { snapshot, caughtUpMs: (recordedAt ?? caughtUpAt) - started };
       await sleep(100);
     }
     return { snapshot: await readSnapshot(pool), caughtUpMs: null };

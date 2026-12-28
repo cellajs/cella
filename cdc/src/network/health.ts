@@ -15,17 +15,13 @@ type HealthDetails = {
   replication: ReplicationStatus;
   lastAckedLsn: string | null;
   apiAwaySince: string | null;
-  /** Whether Postgres reports the replication slot as active (null until first poll). */
-  slotActive: boolean | null;
   slotStatus: string | null;
   lagBytes: number | null;
   /** Elapsed ms since last source transaction commit (null until first transaction). */
   lagMs: number | null;
-  lastChangeAt: string | null;
   failure: ReplicationFailure | null;
   /** Setup validation errors; CDC does not subscribe while non-empty. */
   setupProblems: string[];
-  messagesSent: number;
   eventLoopDelayMs: number;
 };
 
@@ -47,7 +43,7 @@ function holding(rules: [holds: boolean, reason: string][]): string[] {
  */
 export function gradeHealth(): HealthGrade {
   const { failure, stuck, setupProblems, subscribed } = replicationState;
-  const { lagBytes, slotActive, slotStatus } = cdcMetrics;
+  const { lagBytes, slotStatus } = cdcMetrics;
   const apiAwayMs = wsClient.apiAwaySince ? Date.now() - wsClient.apiAwaySince.getTime() : null;
   const eventLoopDelayMs = getEventLoopDelayMs();
 
@@ -66,7 +62,6 @@ export function gradeHealth(): HealthGrade {
     // Between reconnects or while another CDC instance holds the slot during a deploy.
     [!subscribed && apiAwayMs === null && setupProblems.length === 0, 'replication_stopped'],
     [failure !== null, 'reading_again'],
-    [subscribed && slotStatus !== null && slotActive === false, 'slot_inactive'],
     [lagBytes !== null && lagBytes >= limits.walLagDegradedBytes && lagBytes < limits.walLagUnhealthyBytes, 'wal_lag_high'],
     [eventLoopDelayMs >= eventLoopDelayLimitsMs.degraded, 'event_loop_lag'],
   ]);
@@ -78,14 +73,11 @@ export function gradeHealth(): HealthGrade {
       replication: replicationStatus(),
       lastAckedLsn: replicationState.lastAckedLsn,
       apiAwaySince: wsClient.apiAwaySince?.toISOString() ?? null,
-      slotActive,
       slotStatus,
       lagBytes,
       lagMs: replicationState.lagMs,
-      lastChangeAt: replicationState.lastChangeAt?.toISOString() ?? null,
       failure,
       setupProblems,
-      messagesSent: wsClient.messagesSent,
       eventLoopDelayMs,
     },
   };
