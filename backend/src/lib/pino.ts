@@ -2,13 +2,10 @@
 
 import { createLog, createLogger } from 'shared/telemetry/pino';
 import { env } from '#/env';
-import { redactPaths } from '#/lib/redact-keys';
+import { secretLogKeys } from '#/lib/redact-keys';
 import { serviceTelemetry } from '#/lib/service-telemetry';
 
-/** Censored in every backend log line: secret columns and transport keys, plus the auth headers of a logged request. */
-export const backendRedactPaths = [...redactPaths, 'req.headers.authorization', 'req.headers.cookie', 'req.headers["x-embedded-session"]'];
-
-const loggerOptions = { level: env.PINO_LOG_LEVEL, service: serviceTelemetry, redactPaths: backendRedactPaths };
+const loggerOptions = { level: env.PINO_LOG_LEVEL, service: serviceTelemetry, secretKeys: secretLogKeys };
 
 /** Request logger: pino-pretty locally, JSON to stdout when deployed, the OTLP sink when one is set. */
 export const requestLogger = createLogger({

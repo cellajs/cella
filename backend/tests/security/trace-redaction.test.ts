@@ -3,6 +3,7 @@
 import { nanoid } from 'nanoid';
 import pino from 'pino';
 import { createOtelSDK } from 'shared/telemetry/otel';
+import { plainParams, redactText, secretParamPattern } from 'shared/telemetry/redact';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requestLogger } from '#/lib/pino';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
@@ -86,5 +87,40 @@ describe('telemetry redaction', () => {
       expect(logged).toHaveLength(tokenUrls.length);
       expectNoSecret(lines.join('\n'));
     });
+  });
+});
+
+const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
+
+/** A route author registers nothing: the name of a new parameter decides whether its value must be redacted. */
+describe('route parameters that read like a secret', () => {
+  it('must not keep the value of a path or query parameter whose name ends like a secret', async () => {
+    const { apiApp } = await import('#/routes');
+    const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'parameters', version: '0' } });
+    const canary = `canary${nanoid(16)}`;
+    const checked: string[] = [];
+    const kept: string[] = [];
+
+    for (const [path, item] of Object.entries(paths)) {
+      for (const method of httpMethods) {
+        for (const parameter of item[method]?.parameters ?? []) {
+          if ('$ref' in parameter || (parameter.in !== 'path' && parameter.in !== 'query')) continue;
+          const { name } = parameter;
+          if (!secretParamPattern.test(name) || plainParams.includes(name)) continue;
+          // The URL a request span and a log line hold, with the canary as this parameter's value.
+          const route = path.replace(/\{([^}]+)\}/g, (_match, key: string) => (parameter.in === 'path' && key === name ? canary : 'x'));
+          const url = `https://api.example${route}${parameter.in === 'query' ? `?page=2&${name}=${canary}` : ''}`;
+          checked.push(name);
+          if (redactText(url).includes(canary)) kept.push(`${parameter.in} parameter ${name} of ${method} ${path}`);
+        }
+      }
+    }
+
+    expect(
+      kept,
+      'list the route in secretPathTemplates or the key in sensitiveQueryKeys, or a plain parameter in plainParams (shared/src/telemetry/redact.ts)',
+    ).toEqual([]);
+    // Positive control: the sweep found the template's own token routes and callback keys.
+    expect(checked).toEqual(expect.arrayContaining(['token', 'code', 'state']));
   });
 });

@@ -38,8 +38,8 @@ import { serviceResource } from './otel-resource.ts';
 import type { OtlpSignal } from './otlp-sink.ts';
 import { type ObservedPool, registerPoolMetrics } from './pool-metrics.ts';
 import { registerProcessMetrics } from './process-metrics.ts';
+import { createRedactingLogRecordProcessor, createRedactingSpanProcessor } from './redacting-processors.ts';
 import type { ServiceTelemetry } from './service-name.ts';
-import { createRedactingSpanProcessor } from './tracing/redacting-span-processor.ts';
 
 const exportOffMsg = '[otel] telemetry export is off: set OTEL_EXPORTER_OTLP_ENDPOINT, or monitoring.otlpEndpoint and OTEL_EXPORTER_OTLP_HEADERS';
 
@@ -183,15 +183,20 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const logRecordExporter = options.logRecordExporter ?? logExporter;
   const loggerProvider = new LoggerProvider({
     resource,
-    // The queue takes the named events of a large member import; a record past it is dropped without a log line.
+    // Redaction runs first. The queue takes the named events of a large member import; a record past it is dropped without a log line.
     processors: logRecordExporter
-      ? [new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000, maxQueueSize: 20_000 })]
+      ? [
+          createRedactingLogRecordProcessor(),
+          new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000, maxQueueSize: 20_000 }),
+        ]
       : [],
   });
   // Each export holds one counts record: a collector rejecting it does not drop other records.
   const countsExporter =
     options.logRecordExporter ?? (exporterOptions && new OTLPLogExporter({ ...exporterOptions('logs'), timeoutMillis: countsExportTimeoutMs }));
-  const countsProvider = countsExporter && new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter: countsExporter })] });
+  const countsProvider =
+    countsExporter &&
+    new LoggerProvider({ resource, processors: [createRedactingLogRecordProcessor(), new SimpleLogRecordProcessor({ exporter: countsExporter })] });
 
   if (!traceExporter && spanProcessors.length === 0) {
     return {

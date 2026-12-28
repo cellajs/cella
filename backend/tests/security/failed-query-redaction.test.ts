@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { DrizzleQueryError } from 'drizzle-orm';
+import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -13,15 +13,40 @@ const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
   const { createLog, createLogger } = await import('shared/telemetry/pino');
+  const { secretLogKeys } = await import('#/lib/redact-keys');
   const logger = createLogger({
     level: 'info',
-    redactPaths: actual.backendRedactPaths,
+    secretKeys: secretLogKeys,
     destination: { write: (line: string) => logged.lines.push(line) },
   });
   return { ...actual, baseLog: createLog(logger) };
 });
 
-/** A failed query's error carries its bound values: the log line and span event keep only what the database said. */
+/** `paramsInErrors` stays off in `createPgConnection`: no exit has to take a bound value out of a failed query's error. */
+describe('failed queries at the source', () => {
+  it('must not put a bound value in the error of a failed query, on the client or in a transaction', async () => {
+    const { baseDb } = await import('#/db/db');
+    const { transactionOpenedWith } = await import('#/db/create-pg-connection');
+    // Built at run time: the test proves this value never reaches the error.
+    const secret = `leak_${nanoid(24)}`;
+    const failing = sql`select ${secret}::text from "no_such_table"`;
+
+    const failures: unknown[] = [
+      await baseDb.execute(failing).catch((error: unknown) => error),
+      await transactionOpenedWith(baseDb, 'BEGIN', (tx) => tx.execute(failing)).catch((error: unknown) => error),
+    ];
+
+    for (const failure of failures) {
+      if (!(failure instanceof DrizzleQueryError)) throw new Error('The failed query threw no DrizzleQueryError');
+      const { message, stack, params } = failure;
+      expect(JSON.stringify({ message, stack, params })).not.toContain(secret);
+      // Positive control: the error states the SQL with its placeholder.
+      expect(message).toContain('select $1::text from "no_such_table"');
+    }
+  });
+});
+
+/** A failed query's error holds its SQL: the log line and span event state what the database said. */
 describe('failed queries in telemetry', () => {
   const exported: ExportedSpan[] = [];
   // Built at run time: the test proves this value never leaves the process.

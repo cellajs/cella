@@ -15,27 +15,25 @@ export const collectingExporter = (spans: ReadableSpan[]): SpanExporter => ({
 });
 
 /** A logger built through `createLogger` like the services' loggers, that writes its lines to memory. */
-export const collectingLogger = (redactPaths: readonly string[]) => {
+export const collectingLogger = (secretKeys: Iterable<string> = []) => {
   const lines: string[] = [];
-  const logger = createLogger({ level: 'info', redactPaths, destination: { write: (line: string) => lines.push(line) } });
+  const logger = createLogger({ level: 'info', secretKeys: new Set(secretKeys), destination: { write: (line: string) => lines.push(line) } });
   return { logger, lines, parsed: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>) };
 };
 
-/** The error Drizzle throws for a failed query when the client sets `paramsInErrors`. */
+/** The error Drizzle throws for a failed query: its message is the SQL alone, since `paramsInErrors` stays off. */
 class DrizzleQueryError extends Error {
   query: string;
-  params: unknown[];
-  constructor(query: string, params: unknown[], cause: Error) {
-    super(`Failed query: ${query}\nparams: ${params}`);
+  constructor(query: string, cause: Error) {
+    super(`Failed query: ${query}`);
     this.name = 'DrizzleQueryError';
     this.query = query;
-    this.params = params;
     this.cause = cause;
   }
 }
 
 /**
- * A failed lookup by a secret value in the shape Drizzle throws; the value spans two lines of the message.
+ * A failed lookup by a secret value in the shape Drizzle throws.
  * The secret is built at run time: a test proves it never reaches the output.
  * @param cause - The database's error; it may quote the secret, like a unique violation's `detail`.
  */
@@ -45,5 +43,5 @@ export function failedLookup(
   const secret = `secret_${randomUUID()}`;
   const sql = 'select "id" from "sessions" where "sessions"."secret" = $1';
   const failure = cause(secret);
-  return { secret, sql, reason: failure.message, error: new DrizzleQueryError(sql, [`${secret}\nsecond line`], failure) };
+  return { secret, sql, reason: failure.message, error: new DrizzleQueryError(sql, failure) };
 }

@@ -5,6 +5,7 @@ import { logs } from '@opentelemetry/api';
 import { withoutFailedQuery } from '../telemetry/failed-query.ts';
 import type { OtelSDK } from '../telemetry/otel.ts';
 import { exceptionAttributes } from '../telemetry/otel-log-transport.ts';
+import { redactText } from '../telemetry/redact.ts';
 
 export interface GracefulShutdownOptions {
   /** Service name for log messages. */
@@ -29,7 +30,7 @@ type CrashEvent = 'uncaughtException' | 'unhandledRejection';
 async function reportCrash(name: string, event: CrashEvent, thrown: unknown, flush: () => Promise<void>) {
   const error = withoutFailedQuery(thrown);
   const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
-  process.stderr.write(`[${name}] ${label}: ${error instanceof Error ? error.stack : error}\n`);
+  process.stderr.write(`[${name}] ${label}: ${redactText(String(error instanceof Error ? error.stack : error))}\n`);
   try {
     logs.getLogger(name).emit({
       severityNumber: fatalSeverity,

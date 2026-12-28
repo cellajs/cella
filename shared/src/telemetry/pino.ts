@@ -9,16 +9,17 @@ import type { Severity } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
 import type { serviceEnvBase } from '../service/service-env.ts';
 import { isRecord } from '../utils/as-record.ts';
+import { parseJson } from '../utils/parse-json.ts';
 import { failedQueryReason, isFailedQueryMessage, replaceInStack } from './failed-query.ts';
 import type { OtelLogTransportOptions } from './otel-log-transport.ts';
-import { redactText, redactUrl } from './redact-url.ts';
+import { redactValues } from './redact.ts';
 import type { ServiceTelemetry } from './service-name.ts';
 
 interface CreateLoggerOptions {
   /** Absent, tests log nothing and other modes log at `info`. */
   level?: Severity | 'silent';
-  /** fast-redact paths redacted in every line (secret columns, transport keys); required for every logger. */
-  redactPaths: readonly string[];
+  /** Keys whose value is redacted at any depth of every line (secret columns, transport keys); required for every logger. */
+  secretKeys: ReadonlySet<string>;
   /** pino-pretty options over the console defaults; unused where the console writes JSON. */
   transportOptions?: Record<string, unknown>;
   /** Identifies the service for exported logs; outside tests they ship to its sink beside the console. */
@@ -27,43 +28,45 @@ interface CreateLoggerOptions {
   destination?: pino.DestinationStream;
 }
 
-/** Depth of nested causes that get redacted; deeper causes stay as the serializer wrote them. */
-const maxCauseDepth = 8;
-
 /** Database error fields that quote row or statement data (e.g. unique violation `detail`). */
 const valueQuotingFields = ['detail', 'where', 'internalQuery'] as const;
 
-/** Removes failed queries and URL secrets, in place, from the error nodes the serializer built and their causes. */
-const redactSerializedError = (error: unknown, depth = 0): void => {
-  if (!isRecord(error) || depth > maxCauseDepth) return;
+/** Rewrites, in place, the error nodes the serializer built: a failed query states the database's reason, and no node keeps a field that quotes row data. */
+const withoutRowData = (error: unknown): void => {
+  if (!isRecord(error)) return;
   const { message, stack } = error;
   if (typeof message !== 'string') return;
 
   if (isFailedQueryMessage(message)) {
     const reason = failedQueryReason(error.cause);
-    error.message = redactUrl(reason);
+    error.message = reason;
     if (typeof stack === 'string') error.stack = replaceInStack(stack, message, reason);
     delete error.query;
     delete error.params;
-  } else {
-    error.message = redactText(message);
   }
-  if (typeof error.stack === 'string') error.stack = redactText(error.stack);
   for (const field of valueQuotingFields) delete error[field];
 
-  redactSerializedError(error.cause, depth + 1);
-  if (Array.isArray(error.aggregateErrors)) {
-    for (const inner of error.aggregateErrors) redactSerializedError(inner, depth + 1);
-  }
+  withoutRowData(error.cause);
+  if (Array.isArray(error.aggregateErrors)) error.aggregateErrors.forEach(withoutRowData);
 };
 
-/** Pino's `errWithCause` output without failed-query values or URL secrets. */
+/** Pino's `errWithCause` output, without row data. */
 const serializeError = (err: unknown): unknown => {
   const serialized: unknown = pino.stdSerializers.errWithCause(err as Error);
   // Include `name` beside class (`type`) for consistent OTLP exception typing.
   if (err instanceof Error && serialized && typeof serialized === 'object' && !('name' in serialized)) Object.assign(serialized, { name: err.name });
-  redactSerializedError(serialized);
+  withoutRowData(serialized);
   return serialized;
+};
+
+/**
+ * A line as pino wrote it, with every string redacted and every secret key's value replaced.
+ * @throws When the line is no JSON object: an unredacted line must not reach a destination.
+ */
+const redactLine = (line: string, secretKeys: ReadonlySet<string>): string => {
+  const parsed = parseJson(line);
+  if (!isRecord(parsed)) throw new Error('A log line is no JSON object');
+  return `${JSON.stringify(redactValues(parsed, secretKeys))}\n`;
 };
 
 /** Path to the OTLP log transport (beside this file in source, or its own entry in service builds). */
@@ -78,10 +81,10 @@ const resolvable = (name: string) => {
   }
 };
 
-/** A service's pino logger: errors, URLs and `redactPaths` are redacted. */
+/** A service's pino logger: every line it writes is redacted, whatever built it. */
 export const createLogger = ({
   level,
-  redactPaths,
+  secretKeys,
   transportOptions,
   service,
   destination: injectedDestination,
@@ -123,11 +126,9 @@ export const createLogger = ({
     {
       level: level ?? (isTest ? 'silent' : 'info'),
       // An Error under `err` or `error` keeps its `cause` chain, where Drizzle puts the pg error.
-      serializers: {
-        err: serializeError,
-        error: serializeError,
-        url: (url: unknown) => (typeof url === 'string' ? redactUrl(url) : url),
-      },
+      serializers: { err: serializeError, error: serializeError },
+      // The one hook that receives a whole line: its message, its bindings and what the serializers and the mixin built.
+      hooks: { streamWrite: (line) => redactLine(line, secretKeys) },
       // The OTel transport links a record to its span only when it finds all three keys.
       mixin() {
         const spanContext = trace.getActiveSpan()?.spanContext();
@@ -135,7 +136,6 @@ export const createLogger = ({
       },
       // With OTel, `level` stays numeric for the transport to map to a severity.
       formatters: otelTarget ? {} : { level: (label) => ({ level: label.toUpperCase() }) },
-      redact: { paths: [...redactPaths], censor: '[REDACTED]' },
     },
     destination,
   );
@@ -198,8 +198,7 @@ export const createLog = (logger: pino.Logger): Log => {
         ...rest,
         ...(err !== undefined && { err: toError(err) }),
         ...(repeated && { repeated }),
-        // A message can quote a URL.
-        msg: redactUrl(msg),
+        msg,
       });
     };
 
@@ -215,6 +214,6 @@ export const createLog = (logger: pino.Logger): Log => {
 
 type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'PINO_LOG_LEVEL'>;
 
-/** A service's `Log`; pass the backend's `redactPaths` export so that the service redacts the keys the API does. */
-export const createServiceLog = (service: ServiceTelemetry, env: ServiceLogEnv, redactPaths: readonly string[]): Log =>
-  createLog(createLogger({ level: env.PINO_LOG_LEVEL, service, redactPaths }));
+/** A service's `Log`; pass the backend's `secretLogKeys` export so that the service redacts the keys the API does. */
+export const createServiceLog = (service: ServiceTelemetry, env: ServiceLogEnv, secretKeys: ReadonlySet<string>): Log =>
+  createLog(createLogger({ level: env.PINO_LOG_LEVEL, service, secretKeys }));

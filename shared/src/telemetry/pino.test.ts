@@ -10,7 +10,7 @@ import { createLog } from './pino.ts';
 
 describe('createLogger', () => {
   it('must not leak a secret via a logged key or a logged url', () => {
-    const { logger, lines, parsed } = collectingLogger(['token', '*.token']);
+    const { logger, lines, parsed } = collectingLogger(['token']);
 
     logger.info({
       msg: 'request',
@@ -33,7 +33,7 @@ describe('createLogger', () => {
   });
 
   it('must not log a token via a message or an error message', () => {
-    const { logger, lines, parsed } = collectingLogger([]);
+    const { logger, lines, parsed } = collectingLogger();
     // Built at run time: the test proves these values never reach a log line.
     const [codeSecret, pathSecret, causeSecret] = [randomUUID(), randomUUID(), randomUUID()];
     const cause = new Error(`GET https://app.example/me/unsubscribe?token=${causeSecret} returned 502`);
@@ -53,8 +53,31 @@ describe('createLogger', () => {
     });
   });
 
+  it('must not log a secret via a string under any key, a secret key at any depth or a message on the logger itself', () => {
+    const { logger, lines, parsed } = collectingLogger(['token']);
+    // Built at run time: the test proves these values never reach a log line.
+    const [textSecret, bodySecret, deepSecret, messageSecret, bindingSecret] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+
+    createLog(logger).warn('Federation code exchange failed', {
+      error: `request to https://idp.example/token?code=${textSecret} failed`,
+      response: { body: `redirected to /auth/invoke-token/magic/${bodySecret}` },
+      data: { user: { token: deepSecret, id: 'u1' } },
+    });
+    logger.child({ origin: `https://app.example/cb?state=${bindingSecret}` }).info({ a: 1 }, `GET /me/unsubscribe?token=${messageSecret}`);
+
+    const written = lines.join('\n');
+    for (const secret of [textSecret, bodySecret, deepSecret, messageSecret, bindingSecret]) expect(written).not.toContain(secret);
+    // Positive control: both lines are written, with the text around each secret and the values beside it.
+    const [first, second] = parsed();
+    expect(first).toMatchObject({
+      error: 'request to https://idp.example/token?code=[REDACTED] failed',
+      data: { user: { token: '[REDACTED]', id: 'u1' } },
+    });
+    expect(second).toMatchObject({ a: 1, msg: 'GET /me/unsubscribe?token=[REDACTED]', origin: 'https://app.example/cb?state=[REDACTED]' });
+  });
+
   it('redacts through the level facade the services log with', () => {
-    const { logger, parsed } = collectingLogger(['token', '*.token']);
+    const { logger, parsed } = collectingLogger(['token']);
 
     createLog(logger).warn('oauth callback failed', { token: 'facade_secret', url: '/cb?code=code_secret' });
 
@@ -66,7 +89,7 @@ describe('createLogger', () => {
   it('repeats a line whose span holds its exception apart: the `repeated` of another line of its message counts no crash', () => {
     vi.useFakeTimers();
     try {
-      const { logger, parsed } = collectingLogger([]);
+      const { logger, parsed } = collectingLogger();
       const log = createLog(logger);
       log.error('Error: server_error', { spanHoldsException: true });
       log.error('Error: server_error');
@@ -98,7 +121,7 @@ describe('trace link on exported logs', () => {
       spanProcessors: [{ onStart: () => {}, onEnd: () => {}, forceFlush: async () => {}, shutdown: async () => {} }],
     });
     otel.start();
-    const { logger, parsed } = collectingLogger([]);
+    const { logger, parsed } = collectingLogger();
 
     const spanContext = trace.getTracer('test').startActiveSpan('work', (span) => {
       logger.info({ msg: 'inside the span' });
@@ -139,25 +162,23 @@ describe('ids on exported logs', () => {
 describe('failed queries in log lines', () => {
   type LoggedError = { type?: string; message?: string; stack?: string; cause?: LoggedError } & Record<string, unknown>;
 
-  it('must not log the values of a failed query via its error', () => {
-    const { logger, lines, parsed } = collectingLogger([]);
-    const { secret, reason, sql, error } = failedLookup();
+  it.each(['err', 'error'])("states the database's reason for a failed query logged under `%s`, without its SQL", (key) => {
+    const { logger, lines, parsed } = collectingLogger();
+    const { reason, sql, error } = failedLookup();
 
-    createLog(logger).error('Unsubscribe failed', { err: error });
+    createLog(logger).error('Unsubscribe failed', { [key]: error, userId: 'u1' });
 
-    const written = lines.join('\n');
-    expect(written).not.toContain(secret);
-    expect(written).not.toContain(sql);
-    // Positive control: the line keeps what Postgres said, under the error's own name, with its cause.
-    const err = parsed()[0]?.err as LoggedError;
-    expect(err).toMatchObject({ type: 'DrizzleQueryError', message: reason, cause: { message: reason, code: '22021' } });
-    expect(err.stack).toMatch(/^DrizzleQueryError: invalid byte sequence .*\n {4}at /);
-    expect(err).not.toHaveProperty('params');
-    expect(err).not.toHaveProperty('query');
+    expect(lines.join('\n')).not.toContain(sql);
+    // The line keeps what Postgres said, under the error's own name, with its cause.
+    const [line] = parsed();
+    const logged = line?.[key] as LoggedError;
+    expect(logged).toMatchObject({ type: 'DrizzleQueryError', message: reason, cause: { message: reason, code: '22021' } });
+    expect(logged.stack).toMatch(/^DrizzleQueryError: invalid byte sequence .*\n {4}at /);
+    expect(line?.userId).toBe('u1');
   });
 
   it("must not log the values of a failed query via the database's detail", () => {
-    const { logger, lines, parsed } = collectingLogger([]);
+    const { logger, lines, parsed } = collectingLogger();
     const reason = 'duplicate key value violates unique constraint "emails_email_unique"';
     const { secret, error } = failedLookup((value) =>
       Object.assign(new Error(reason), {
@@ -169,38 +190,11 @@ describe('failed queries in log lines', () => {
       }),
     );
 
-    createLog(logger).error('Sign-up failed', { err: error });
+    createLog(logger).error('Sign-up failed', { err: new Error('Could not sign up', { cause: error }) });
 
     expect(lines.join('\n')).not.toContain(secret);
-    // Positive control: the reason, the code and the constraint stay.
+    // Positive control: the reason, the code and the constraint stay, also under a wrapping error.
     const err = parsed()[0]?.err as LoggedError;
-    expect(err).toMatchObject({ message: reason, cause: { message: reason, code: '23505', constraint: 'emails_email_unique' } });
-  });
-
-  it('must not log the values of a failed query via a wrapping error that took over its stack', () => {
-    const { logger, lines, parsed } = collectingLogger([]);
-    const { secret, reason, error } = failedLookup();
-    // An AppError built from `originalError` keeps that error's stack and the database error as its cause.
-    const wrapper = Object.assign(new Error('Could not sign in', { cause: error.cause }), { stack: error.stack });
-
-    createLog(logger).error('OAuth callback failed', { err: wrapper });
-
-    expect(lines.join('\n')).not.toContain(secret);
-    const err = parsed()[0]?.err as LoggedError;
-    expect(err).toMatchObject({ message: 'Could not sign in', cause: { message: reason } });
-    // Positive control: the stack frames survive.
-    expect(err.stack).toMatch(/Failed query: \[REDACTED\]\n {4}at /);
-  });
-
-  it('must not log the values of a failed query via an error logged under `error`', () => {
-    const { logger, lines, parsed } = collectingLogger([]);
-    const { secret, reason, error } = failedLookup();
-
-    createLog(logger).error('Digest failed for recipient', { error, userId: 'u1' });
-
-    expect(lines.join('\n')).not.toContain(secret);
-    const [line] = parsed();
-    expect(line?.error).toMatchObject({ type: 'DrizzleQueryError', message: reason });
-    expect(line?.userId).toBe('u1');
+    expect(err.cause).toMatchObject({ message: reason, cause: { message: reason, code: '23505', constraint: 'emails_email_unique' } });
   });
 });

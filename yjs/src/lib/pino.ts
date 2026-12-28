@@ -2,11 +2,11 @@
 
 import { createServiceLog } from 'shared/telemetry/pino';
 import { serviceName } from 'shared/telemetry/service-name';
-import { redactPaths } from '#/lib/redact-keys';
+import { secretLogKeys } from '#/lib/redact-keys';
 import { env } from '../env';
 
 /** Service identifier (`<slug>-yjs`) shared by the logger and OTel SDK. */
 export const serviceTelemetry = serviceName('yjs', env);
 
 /** The relay's logger with the backend's secret columns redacted. */
-export const log = createServiceLog(serviceTelemetry, env, redactPaths);
+export const log = createServiceLog(serviceTelemetry, env, secretLogKeys);

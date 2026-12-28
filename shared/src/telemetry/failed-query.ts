@@ -4,30 +4,23 @@ import { isRecord } from '../utils/as-record.ts';
 
 const failedQueryPrefix = 'Failed query: ';
 
-/** Stands for a failed query's SQL and values when the database's own reason is missing. */
-export const redactedFailedQuery = `${failedQueryPrefix}[REDACTED]`;
+/** Stands for the database's reason where the cause of a failed query states none. */
+const unknownReason = 'Failed query';
 
-/** Drizzle's `Failed query: <sql>` text, with params under `paramsInErrors`, up to the first stack frame. */
-const failedQueryPattern = /Failed query: [\s\S]*?(?=\n {4}at |$)/g;
-
-/** True for a `DrizzleQueryError` message, which holds the SQL and, under `paramsInErrors`, every bound value. */
+/**
+ * True for a `DrizzleQueryError` message: the SQL with its placeholders. It holds no bound value, since
+ * `createPgConnection` keeps Drizzle's `paramsInErrors` off.
+ */
 export const isFailedQueryMessage = (message: string): boolean => message.startsWith(failedQueryPrefix);
 
 /**
- * Redacts the SQL and values of every failed query a text quotes: the values can hold tokens and email addresses.
- * @returns The text as it is when it quotes no failed query.
- */
-export const redactFailedQuery = (text: string): string =>
-  text.includes(failedQueryPrefix) ? text.replace(failedQueryPattern, redactedFailedQuery) : text;
-
-/**
- * Extracts the database error reason from Drizzle's wrapped cause without SQL or bound values.
- * Falls back to `cause.code` when `message` is empty (e.g. multi-address connection failure).
+ * The database's reason for a failed query, read from the cause Drizzle wraps.
+ * @returns `cause.code` when `message` is empty (e.g. a multi-address connection failure).
  */
 export const failedQueryReason = (cause: unknown): string => {
-  if (!isRecord(cause)) return redactedFailedQuery;
+  if (!isRecord(cause)) return unknownReason;
   if (typeof cause.message === 'string' && cause.message) return cause.message;
-  return typeof cause.code === 'string' ? cause.code : redactedFailedQuery;
+  return typeof cause.code === 'string' ? cause.code : unknownReason;
 };
 
 /**
@@ -37,7 +30,10 @@ export const failedQueryReason = (cause: unknown): string => {
 export const replaceInStack = (stack: string, message: string, replacement: string): string =>
   message ? stack.split(message).join(replacement) : stack;
 
-/** A failed query rebuilt without its SQL and values, for logs and traces; any other value is returned as it is. */
+/**
+ * A failed query rebuilt with the database's reason as its message, for a span or a crash report: both keep an
+ * error's message and drop its cause. Any other value is returned as it is.
+ */
 export const withoutFailedQuery = (err: unknown): unknown => {
   if (!(err instanceof Error) || !isFailedQueryMessage(err.message)) return err;
   const reason = failedQueryReason(err.cause);

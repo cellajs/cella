@@ -17,7 +17,7 @@ import {
 import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
 import { appConfig } from 'shared';
 import { monitoringDsn } from 'shared/monitoring-dsn';
-import { redactUrl } from 'shared/telemetry/redact-url';
+import { redactValues } from 'shared/telemetry/redact';
 import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 import { env } from '~/env';
@@ -43,21 +43,6 @@ export const setPageSessionBaggage = (headers: Headers) => {
 
 /** The API and the authorization server, whose requests carry the page's trace: the consent page's requests go to the second. */
 const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
-
-/** A plain object or an array, as the SDK builds an event. */
-const isPlainContainer = (value: unknown): value is object =>
-  Array.isArray(value) || (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
-
-/** Redacts every string in place, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or a shared row's link code. */
-const scrubStrings = <T extends object>(target: T, seen = new WeakSet<object>()): T => {
-  if (seen.has(target)) return target;
-  seen.add(target);
-  for (const [key, value] of Object.entries(target)) {
-    if (typeof value === 'string') Reflect.set(target, key, redactUrl(value));
-    else if (isPlainContainer(value)) scrubStrings(value, seen);
-  }
-  return target;
-};
 
 /** Attributes the SDK quotes for a clicked or typed-in element; a label can show a member's name or an address. */
 const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
@@ -143,7 +128,9 @@ if (monitoringEnabled) {
     // Disable IP inference and cookies; only attach the id set by `identify`.
     dataCollection: { userInfo: false, cookies: false },
     // Skip `ApiError` because the backend already reports failed responses on the shared trace.
-    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubStrings(event)),
+    // Every string is redacted, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or a shared row's link code.
+    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : redactValues(event)),
+    beforeSendLog: (record) => redactValues(record),
     // Keep only warning and error console breadcrumbs.
     beforeBreadcrumb: (breadcrumb) =>
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : withoutLabels(breadcrumb),

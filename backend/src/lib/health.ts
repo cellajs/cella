@@ -49,7 +49,7 @@ async function gradeJobStore(): Promise<HealthComponent> {
       getBackendJobs().map(({ name }) => name),
     );
   } catch (err) {
-    // The diagnostics are public, and a failed query's message can carry its SQL: the log keeps it, redacted.
+    // The diagnostics are public, and a failed query's message is its SQL: the log line states the database's reason.
     log.error('Reading the job store for health failed', { err });
     return jobsUnreadable;
   }

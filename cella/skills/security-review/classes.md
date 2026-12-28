@@ -357,11 +357,11 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** secret exposure.
 - **Merges:** the secret-column registry, `DATA_ENCRYPTION_KEY` (TOTP secrets, the private JWK), the PII hash secret, the cookie MAC key, env-mode secrets, log redaction (`redact-keys.ts`), OTel attributes, error messages, request details in emails, the CDC row image, activities, the browser (the per-user database deleted on a hard sign-out; what a soft sign-out leaves; the service worker), `.env` in dev, seeds.
 - **Advisories:** 1 (otel `db.user` span attribute).
-- **Search:** grep `secretColumnsOf`, `redactPaths`, `redactUrl`, `createRedactingSpanProcessor`, `exposesServerMessages`, `hideIfServerError`, `data-encryption`, `hashIpForUser`, `hashDeviceIdForUser`, `hashToken`, `runtimeSecrets`, `strippedKeys`, `createActivity`, `changesOf`, `process.env`, `idbKvStorage`, `localUserStores`, `endSession`; `.env.example` lists every secret.
+- **Search:** grep `secretColumnsOf`, `secretLogKeys`, `redactText`, `redactValues`, `createRedactingSpanProcessor`, `createRedactingLogRecordProcessor`, `exposesServerMessages`, `hideIfServerError`, `data-encryption`, `hashIpForUser`, `hashDeviceIdForUser`, `hashToken`, `runtimeSecrets`, `strippedKeys`, `createActivity`, `changesOf`, `process.env`, `idbKvStorage`, `localUserStores`, `endSession`; `.env.example` lists every secret.
 - **Holds:**
   - `response-secrets`: seeds real secrets, requests routes, fails when a stored secret value or a secret-named key appears in any body at any depth.
-  - `trace-redaction`: a magic, invitation, unsubscribe or OAuth-callback token in a URL must not reach an exported span or the request log line.
-  - `failed-query-redaction`: a request value in a failed query must not reach a log, a span or a colliding database `detail`.
+  - `trace-redaction`: a magic, invitation, unsubscribe or OAuth-callback token in a URL must not reach an exported span or the request log line, and the value of a route parameter whose name ends like a secret must not pass `redactText`.
+  - `failed-query-redaction`: a bound value must not reach the error of a failed query, and a request value must not reach a log, a span or a colliding database `detail`.
   - `page-tokens`: a page token holds no readable position, and an altered or forged one, or one replayed with other params or on another list, returns 400 `invalid_page_token`.
   - `server-error-messages`: a failed query must not show in a 5xx outside development (development is the control).
   - `backend/src/env.test.ts`: a service mode boots without secrets of other modes; the API fails to boot without the Yjs key; short or empty cookie and unsubscribe secrets are rejected at boot; a rotated cookie list boots.
