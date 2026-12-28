@@ -27,11 +27,8 @@ async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Pro
   return new Map(result.rows.map((row) => [row.channel_id, row.counts]));
 }
 
-/**
- * Applies a flush delta plan and writes organization `seq` values, locking product rows in id order.
- * @returns Updated counter rows by channel id.
- */
-export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
+/** Applies a flush delta plan and writes organization `seq` values, locking product rows in id order. */
+export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<void> {
   const { organizationSequenceGroups, countDeltasByChannelId } = plan;
 
   // Reserve org sequence ranges, advance frontiers and last moves, and apply channel count deltas in one UPSERT.
@@ -86,5 +83,4 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
       `);
     }
   }
-  return written;
 }

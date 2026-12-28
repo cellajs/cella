@@ -105,7 +105,9 @@ export function channelJoinOptions<TVariables>(
       // Product lists of the channel read before the join hold none of its rows
       for (const type of hierarchy.getChildren(channelType)) {
         if (hierarchy.isProduct(type) && hasEntityQueryKeys(type)) {
-          context.client.invalidateQueries({ queryKey: getEntityQueryKeys(type).list.home(organizationId, channelId) });
+          const { list } = getEntityQueryKeys(type);
+          for (const queryKey of [list.home(organizationId, channelId), list.all(organizationId)])
+            void context.client.invalidateQueries({ queryKey });
         }
       }
     },

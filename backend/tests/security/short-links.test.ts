@@ -57,11 +57,11 @@ describe('Short links', async () => {
     };
 
     sharedId = await insert({ filename: 'plan.pdf', name: 'Plan', contentType: 'application/pdf' });
-    const request = (attachmentId: string) => ({
+    const target = (attachmentId: string) => ({
       path: { organizationId: live.organization.id, attachmentId },
-      body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
+    const request = (attachmentId: string) => ({ ...target(attachmentId), body: {} });
     const shared = await call(shareAttachment, request(sharedId));
     const stored = await storedOf(sharedId);
     code = stored.linkCode;
@@ -72,7 +72,7 @@ describe('Short links', async () => {
     plainId = await insert({ filename: 'budget.pdf', name: 'Budget', contentType: 'application/pdf' });
     const unsharedId = await insert({ filename: 'notes.pdf', name: 'Notes', contentType: 'application/pdf' });
     expect((await call(shareAttachment, request(unsharedId))).response.status).toBe(200);
-    expect((await call(unshareAttachment, request(unsharedId))).response.status).toBe(200);
+    expect((await call(unshareAttachment, target(unsharedId))).response.status).toBe(200);
 
     // A share as the database holds it.
     const insertShared = async (columns: Record<string, unknown> = {}) => codeOf(await insert({ name: 'Shared', shared: true, ...columns }));

@@ -130,8 +130,8 @@ and the renderers.
     comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which returns the organization's
     counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
     always adds. A list that always filters passes `exactTotal(countQuery)`.
-  - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
-    and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
+  - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table;
+    an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
     calls `splitDeleteByPermission` there, then `tombstoneProducts` with the ids it keeps.
   - **Single read** (`get-attachment.ts`).
@@ -166,7 +166,7 @@ and the renderers.
 - A type change of an array column with a default (`text[]` to `uuid[]`) needs a `DROP DEFAULT`
   before drizzle's `SET DATA TYPE … USING` and a `SET DEFAULT` after: Postgres does not cast the default.
 - A seed, if the user wants rows to look at: `backend/scripts/seeds/NN-<name>.seed.ts` from
-  `20-attachment.seed.ts`. Product inserts set `stx: mockStx()`.
+  `20-attachment.seed.ts`.
 
 ### Frontend: `frontend/src/modules/<name>/`
 
@@ -179,8 +179,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     reads the organization; an export of one channel specifies it. Without the registration the first stream
     event for the type throws, and product keys without `rangeFetch` fail the type check. A
     channel entity takes `createEntityKeys`.
-  - The canonical options (one list per parent channel, which sync keeps fresh, read whole through
-    `fetchAllPages((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
+  - The canonical options (one list per parent channel under `keys.list.home`, or one for the organization
+    under `keys.list.all`, which sync keeps fresh, read whole through `readWholeList((page) => …)`), the list options (`tokenPaging(limit, (page, signal) => …)`, whose
     key holds the table's `orderBy` as the route's search holds it, and whose fetch sends it unchanged)
     and the detail options, which spread `primedDetail<Row>('<name>', id)`. Each fetch spreads `page` into its
     query and ends in `.then(existingRows)`, which types its rows.
@@ -193,12 +193,12 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
-    (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
-    variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
+    (`~/query/writes/mutation-variables`), with an update's `stx` built when the edit is made and passed in
+    the variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
     `setQueryData`: an invalidated query then stays invalidated. No `onMutate` cancels a list fetch.
   - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/with-variables-from`):
-    its `mutate` takes what the caller knows, and `toVariables` adds the organization and the stx, which
-    the create builds with `createStxForCreate()`.
+    its `mutate` takes what the caller knows, and `toVariables` adds the organization, and for an update the `stx`
+    (`productUpdateVariables` builds it).
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
     `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
     options spread `...syncWriteOptions` (`~/query/writes/mutation-queue`), as the update's and the
@@ -212,9 +212,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
     batch route, the batch request: updates queued behind one go as one batch, a row's queued edits as
-    one update, and `batchable` sends ops with a block field alone. A column the server derives when
-    another one is written goes in `derivedKeys` (a description's columns come from
-    `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`
+    one update, and `batchable` sends ops with a block field alone. Columns derived from a description are
+    registered with `registerDescriptionColumns`. An update with needs of its own composes the same steps: `patchRow`
     and `writeReturnedRow`, and its `mutationFn` sends through `sendQueuedUpdates`
     (`~/query/writes/send-queued-updates`), which also tells the user when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
@@ -381,8 +380,8 @@ Rows that already exist need a data migration that gives them the new id column.
   row becomes a draft. Publishing is a route of its own: read the row with
   `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })`, return a published row as it is, and
   write any other with
-  `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() }, undefined)`
-  (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
+  `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() })`
+  (`entities/operations/update-products.ts`), which stores the edit times and dispatches `<name>.updated`
   with the fields it accepted.
 - **Range response cache** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
   `xCache: [rangeResponseCache('<name>')]`, as attachment does. Only for a list whose range response

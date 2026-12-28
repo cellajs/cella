@@ -3,7 +3,7 @@
 import { faker } from '@faker-js/faker';
 import { appConfig } from 'shared';
 import { servedRow } from '#/db/utils/served-columns';
-import { generateMockEntityChannelIdColumns, mockListPage, mockProductColumns, mockStx, mockUuid, withFakerSeed } from '#/mocks';
+import { generateMockEntityChannelIdColumns, mockListPage, mockProductColumns, mockUuid, withFakerSeed } from '#/mocks';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
@@ -55,7 +55,7 @@ export const mockBundlesPageResponse = (count = 2) => mockListPage(mockBundleRes
 export const mockCreateBundleBody = () =>
   withFakerSeed('bundle:create-body', () => {
     const { id, name, channel, fileCount, totalBytes } = mockBundle();
-    return { id, name, channel: { entityType: channel.entityType, id: channel.id }, volumeCount: 1, fileCount, totalBytes, stx: mockStx() };
+    return { id, name, channel: { entityType: channel.entityType, id: channel.id }, volumeCount: 1, fileCount, totalBytes };
   });
 
 export const mockStartBundleVolumeBody = () =>

@@ -20,8 +20,8 @@ vi.mock('../lib/db', () => {
   });
   return { cdcDb: { transaction: async (write: (tx: unknown) => Promise<void>) => write({ insert }) } };
 });
-vi.mock('../utils/apply-flush-deltas', () => ({ applyFlushDeltas: async () => new Map() }));
-vi.mock('../network/websocket-client', () => ({ wsClient: { whenConnected: async () => {}, send: () => {} } }));
+vi.mock('../utils/apply-flush-deltas', () => ({ applyFlushDeltas: async () => {} }));
+vi.mock('../network/websocket-client', () => ({ wsClient: { send: () => {} } }));
 vi.mock('../pipeline/send-named-events', () => ({ sendNamedEvents }));
 
 const { changeEventsOf, eventRecordOf, actEventsOf } = await import('../pipeline/export-changes');

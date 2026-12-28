@@ -195,7 +195,7 @@ describe('wsClient.send', () => {
 });
 
 describe('wsClient: waiting for the API', () => {
-  it('lets a flush wait until a connection opens', async () => {
+  it('resolves the wait once a connection opens', async () => {
     const wsClient = await freshClient();
     wsClient.connect();
     let connected = false;

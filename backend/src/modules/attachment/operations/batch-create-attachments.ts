@@ -4,14 +4,13 @@ import type { z } from '@hono/zod-openapi';
 import { uploadStorage } from 'shared/upload-visibility';
 import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { buildStx } from '#/core/stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
-import { type AttachmentResponse, attachmentBodies, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
+import { type AttachmentResponse, attachmentBodies, type attachmentCreateManyBodySchema } from '#/modules/attachment/attachment-schema';
 import { liesInUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
@@ -31,7 +30,7 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  */
 export async function batchCreateAttachmentsOp(
   ctx: OrgContext,
-  rawInput: z.infer<typeof attachmentCreateManyStxBodySchema>,
+  rawInput: z.infer<typeof attachmentCreateManyBodySchema>,
 ): Promise<{ results: AttachmentResponse[]; rejectedIds: string[]; created: boolean }> {
   const input = await attachmentBodies.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
@@ -51,7 +50,7 @@ export async function batchCreateAttachmentsOp(
 
   const createdAttachments = await tenantWrite(ctx, async (txCtx) => {
     const attachmentsToInsert: InsertAttachmentModel[] = [];
-    for (const [index, { stx, draft, ...att }] of fresh.entries()) {
+    for (const [index, { draft, ...att }] of fresh.entries()) {
       const values = {
         ...att,
         ...storage,
@@ -63,7 +62,6 @@ export async function batchCreateAttachmentsOp(
         createdAt: now,
         createdBy: ctx.var.actor.id,
         publishedAt: draft ? null : now,
-        stx: buildStx(stx),
       };
       // The ancestor columns come from the home channel's own row.
       const { columns: homeColumns } = await resolveRowHome(txCtx, 'attachment', att, values);

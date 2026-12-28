@@ -12,7 +12,7 @@ This page covers CDC: a service that reads committed Postgres changes via [logic
 CDC reads all tables in the backend's entity and resource table maps through one publication (`cdc_pub`) and **replication slot** (`cdc_slot`), grouping whole transactions into a commit-order **flush**:
 
 ```text
-Postgres WAL (`cdc_pub` / `cdc_slot`)
+API socket open → Postgres WAL (`cdc_pub` / `cdc_slot`)
         │
         ▼
 parse and normalize rows → buffer whole transaction → suppress cascade deletes
@@ -21,7 +21,7 @@ parse and normalize rows → buffer whole transaction → suppress cascade delet
 group complete transactions into a commit-order flush
         │
         ▼
-wait for API socket → persist activities, seq, and counters in one transaction
+persist activities, seq, and counters in one transaction
         │
         ▼
 forward batched messages to API → acknowledge last transaction's LSN
@@ -40,6 +40,8 @@ The API starts each write transaction with a logical provenance message (actor, 
 ## Internal API socket
 
 One WebSocket carries all changes (with full row payloads) from CDC to the API. Never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Product changes in a message lost to an API crash are recovered on client catchup. The notifications and system role emails that message would have caused are never sent.
+
+While the socket is closed CDC does not read, and the slot is not acknowledged, also when idle.
 
 ## Failure and recovery
 
@@ -61,7 +63,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | Flush fails (connection drop, lock/statement timeout, constraint error, lost API send) | | Stop client (`onFailed`) and replay from last ack after backoff (`subscribeWithReconnect`) | Still failing at WAL lag limit: drop slot (`findReplicationSlot`) and rebuild counters |
 | Change cannot be processed (rejected or unparseable) | | Replay from last ack, stall, report `unhealthy` (`stuck`) | Drop slot at WAL lag limit |
 | Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildSyncCounters`) |
-| API socket unreachable | Hold stream until reconnected (`whenConnected`) | In-flight send failure aborts flush and replays | |
+| API socket unreachable | Stop the subscription (`onAway`), wait for the socket (`whenConnected`) and read again from the last acknowledged LSN | In-flight send failure aborts flush and replays | |
 | Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
 | Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
 | API cannot parse a CDC message (e.g. during deploy) | | | Drop and log message (`cdcMessageSchema`); clients recover on next change or catchup |

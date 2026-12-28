@@ -16,7 +16,6 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
-import { msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
 
 /** Options for a standard or infinite background-fill query. */
@@ -38,8 +37,8 @@ const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is 
 
 // Primes offline caches once the stream is live, prioritizing the active route organization.
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
-  // Yield briefly to page requests, or wait for a scheduled full-reset refetch delay.
-  await sleep(Math.max(1000, msUntilRefetch()));
+  // Yield briefly to page requests.
+  await sleep(1000);
   await whenVisible();
   if (signal.aborted) return;
 

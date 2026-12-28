@@ -209,7 +209,6 @@ const api = (path, options = {}) =>
     headers: { origin: baseUrl },
   });
 const serverDescription = async (id) => String((await (await api(`/${id}`)).json()).description ?? '');
-const stx = () => ({ mutationId: randomUUID(), sourceId: randomUUID(), fieldTimestamps: {} });
 
 /** One experiment: a failure is recorded and the next one still runs. */
 async function experiment(name, run) {
@@ -293,7 +292,7 @@ try {
     const kept = lastMarker;
     lastMarker = marker('outside');
     blocks.push({ id: randomUUID(), type: 'paragraph', props: {}, content: [{ type: 'text', text: lastMarker, styles: {} }], children: [] });
-    const data = { ops: { description: JSON.stringify(blocks) }, stx: stx() };
+    const data = { ops: { description: JSON.stringify(blocks) } };
     const res = await api(`/${rowId}`, { method: 'PATCH', data });
     const inA = await pollFor(async () => (await editorText(editor)).includes(lastMarker), 10_000, 100);
     const inB = await pollFor(async () => (await editorText(peer.editor)).includes(lastMarker), 10_000, 100);
@@ -453,7 +452,7 @@ try {
     await me.page.waitForTimeout(1000);
     await typeAtEnd(me.page, editor, ` ${marker('doomed')}`);
     await me.page.waitForTimeout(1500);
-    const res = await api(':batch-delete', { method: 'POST', data: { ids: [doomedId], stx: stx() } });
+    const res = await api(':batch-delete', { method: 'POST', data: { ids: [doomedId] } });
     log('B', 'action', { did: 'delete', name: deleteRowName, status: res.status() });
     await me.page.waitForTimeout(3000);
     await blockRelayHttp(me.page, false);

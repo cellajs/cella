@@ -17,18 +17,16 @@ interface KvEntry {
 
 /** Persisted React Query entry stored individually for incremental diffing. */
 export interface PersistedQueryEntry extends DehydratedQuery {
-  /** `rq:<queryHash>`. */
+  /** `rq:<clientCacheVersion>:<queryHash>`. */
   id: string;
   /** Content hash of stored product rows; absent for non-product queries. */
   contentHash?: string;
 }
 
-/** React Query metadata entry: cache version/sync checkpoint (`rq`) or a browser tab's paused mutations (`rq:mut:<tabId>`). */
+/** React Query metadata entry: a cache version's sync checkpoint (`rq:<clientCacheVersion>`) or a browser tab's paused mutations (`rq:mut:<tabId>`). */
 export interface PersistedMetaEntry {
   key: string;
   timestamp: number;
-  /** `appConfig.clientCacheVersion` of the writer. */
-  clientCacheVersion?: number;
   mutations?: DehydratedState['mutations'];
   /** Sync checkpoint matching the last written cache snapshot. */
   sync?: SyncCheckpoint;

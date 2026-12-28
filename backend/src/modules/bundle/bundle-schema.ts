@@ -67,7 +67,7 @@ export type ServedBundle = Omit<BundleModel, UnservedColumnsOf<typeof bundlesTab
 /** A bundle as a write or a single read returns it: its writers as references. */
 export type BundleResponse = WithActorRefs<ServedBundle>;
 
-const bundleCreateBodySchema = z.object({
+export const bundleCreateBodySchema = z.object({
   id: validUuidSchema,
   name: validNameSchema,
   channel: bundleChannelSchema.omit({ name: true }),
@@ -85,8 +85,6 @@ const bundleCreateBodySchema = z.object({
 });
 
 export const bundleBodies = productBodies('bundle', { createItem: bundleCreateBodySchema, fieldOps: {} });
-
-export const bundleCreateBodyStxSchema = bundleBodies.createItemSchema;
 
 /** The path of one bundle in its organization. */
 export const bundleParamSchema = organizationParamSchema.extend({ bundleId: validIdSchema });

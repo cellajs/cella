@@ -22,8 +22,7 @@ vi.stubGlobal('sessionStorage', {
 
 const { flushPersister, resetPersister, restorePersistedCache, shouldPersistQuery } = await import('~/query/persister');
 const { bindLocalUserDb, getLocalUserDb, sweepLocalUserDbs } = await import('~/query/local-user-db');
-const { registerVariablesVersion } = await import('~/query/writes/mutation-variables');
-const { resetReleaseStale } = await import('~/service-worker/app-update');
+const { registerVariablesUpgrade } = await import('~/query/writes/mutation-variables');
 const { signInOfferQueryOptions, pendingMagicLinkQueryOptions, redeemedLinkQueryOptions } = await import('~/modules/auth/query');
 const { yjsTokenQueryOptions } = await import('~/modules/common/yjs/query');
 const { totpKeyQueryOptions } = await import('~/modules/auth/account/query');
@@ -37,12 +36,12 @@ const [productType] = appConfig.productEntityTypes;
 const productKey = (organizationId: string) => [productType, 'list', organizationId];
 const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`);
 const tabEntries = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();
-const storedSync = async () => (await getLocalUserDb()!.meta.get('rq'))?.sync;
-const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`rq:${JSON.stringify(queryKey)}`);
+const cacheKey = `rq:${appConfig.clientCacheVersion}`;
+const storedSync = async () => (await getLocalUserDb()!.meta.get(cacheKey))?.sync;
+const storedQuery = async (queryKey: unknown[]) => getLocalUserDb()!.queries.get(`${cacheKey}:${JSON.stringify(queryKey)}`);
 
 const storedWrite = (mutationKey: unknown[], variables: unknown): DehydratedMutation => ({
   mutationKey,
-  meta: { variablesVersion: 1 },
   state: {
     context: undefined,
     data: undefined,
@@ -60,6 +59,23 @@ const storedWrite = (mutationKey: unknown[], variables: unknown): DehydratedMuta
 const queueWrite = (client: QueryClient, mutationKey: unknown[], variables: unknown, meta?: QueryMeta) =>
   client.getMutationCache().build(client, { mutationKey, meta }, storedWrite(mutationKey, variables).state);
 
+const queuedVariables = (client: QueryClient) =>
+  client
+    .getMutationCache()
+    .getAll()
+    .map(({ state }) => state.variables);
+
+/** Stores this release's cache under the key of another cache version. */
+const moveCache = async (key: string) => {
+  const db = getLocalUserDb()!;
+  const queries = await db.queries.toArray();
+  const meta = (await db.meta.get(cacheKey))!;
+  await db.queries.clear();
+  await db.queries.bulkPut(queries.map((query) => ({ ...query, id: query.id.replace(cacheKey, key) })));
+  await db.meta.delete(cacheKey);
+  await db.meta.put({ ...meta, key });
+};
+
 /** Writes the changes the persister noted without waiting out the write throttle. */
 const save = () => flushPersister();
 
@@ -74,7 +90,6 @@ const reload = async (client = new QueryClient()) => {
 
 beforeEach(() => {
   bindLocalUserDb('u1');
-  resetReleaseStale();
   resetPersister();
 });
 
@@ -139,79 +154,45 @@ describe('the cache as the persister saves it and the bind restores it', () => {
         .getMutationCache()
         .getAll()
         .map(({ state, meta }) => [state.variables, meta]),
-    ).toEqual([[variables, { variablesVersion: 1 }]]);
+    ).toEqual([[variables, {}]]);
     logged.mockRestore();
   });
 
-  it('wipes the cached queries but keeps the queued writes when an older release wrote the cache', async () => {
+  it('deletes the caches of older releases and keeps the queued writes: one of a lower cache version, and one stored without a version', async () => {
     const client = await reload();
-    client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     client.setQueryData(['me'], { name: 'user' });
     queueWrite(client, [productType, 'create'], { title: 'offline edit' });
     await save();
     const db = getLocalUserDb()!;
-    // The meta entry of an older layout carried every query that was no product list: it goes with the bust.
-    await db.meta.put(Object.assign({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion - 1 }, { bundledQueries: [] }));
+    await moveCache(`rq:${appConfig.clientCacheVersion - 1}`);
+    await db.queries.put({ ...(await db.queries.toArray())[0], id: 'rq:["me"]' });
+    await db.meta.put({ key: 'rq', timestamp: Date.now() });
 
     const reloaded = await reload();
     expect(reloaded.getQueryCache().getAll()).toHaveLength(0);
-    expect(await db.meta.get('rq')).not.toHaveProperty('bundledQueries');
-    expect(
-      reloaded
-        .getMutationCache()
-        .getAll()
-        .map(({ state }) => state.variables),
-    ).toEqual([{ title: 'offline edit' }]);
-    expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion);
+    expect(await db.queries.count()).toBe(0);
+    expect((await db.meta.toArray()).map(({ key }) => key)).toEqual([`rq:mut:${thisTabId()}`]);
+    expect(queuedVariables(reloaded)).toEqual([{ title: 'offline edit' }]);
   });
 
-  it('restores and saves its queue alone when a newer release wrote the cache before it loaded, as after a rollback deploy', async () => {
-    const updateKey = [productType, 'update'];
-    registerVariablesVersion(updateKey, 1, () => null);
+  it('keeps a cache of its own beside the one a newer release stored, as after a rollback deploy, and restores the queued writes', async () => {
+    const newerKey = `rq:${appConfig.clientCacheVersion + 1}`;
     const client = await reload();
-    client.setQueryData(['me'], { name: 'user' });
-    queueWrite(client, updateKey, { id: 'p1' });
+    client.setQueryData(['me'], { name: 'newer' });
+    queueWrite(client, [productType, 'update'], { id: 'p1' });
     await save();
+    await moveCache(newerKey);
+
+    const rolledBack = await reload();
+    expect(rolledBack.getQueryData(['me'])).toBeUndefined();
+    expect(queuedVariables(rolledBack)).toEqual([{ id: 'p1' }]);
+    rolledBack.setQueryData(['me'], { name: 'older' });
+    await save();
+
+    expect((await reload()).getQueryData(['me'])).toEqual({ name: 'older' });
     const db = getLocalUserDb()!;
-    await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
-    const [own] = await tabEntries();
-    const unread = { ...storedWrite(updateKey, { rowId: 'p2' }), meta: { variablesVersion: 2 } };
-    await db.meta.put({ ...own, mutations: [...own.mutations!, unread] });
-
-    const reloaded = await reload();
-    expect(reloaded.getQueryData(['me'])).toBeUndefined();
-    expect(
-      reloaded
-        .getMutationCache()
-        .getAll()
-        .map(({ state }) => state.variables),
-    ).toEqual([{ id: 'p1' }]);
-    reloaded.setQueryData(['me'], { name: 'changed' });
-    queueWrite(reloaded, updateKey, { id: 'p3' });
-    await save();
-
-    expect((await storedQuery(['me']))?.state.data).toEqual({ name: 'user' });
-    const [entry] = await tabEntries();
-    expect(entry.mutations?.map(({ state }) => state.variables)).toEqual([{ rowId: 'p2' }, { id: 'p1' }, { id: 'p3' }]);
-  });
-
-  // An edit queued after a newer release wrote the cache survives a close of this tab.
-  it('keeps saving its queue, and nothing else, once a newer release wrote the cache', async () => {
-    const client = await reload();
-    client.setQueryData(['me'], { name: 'user' });
-    await save();
-    const db = getLocalUserDb()!;
-    await db.meta.put({ ...(await db.meta.get('rq'))!, clientCacheVersion: appConfig.clientCacheVersion + 1 });
-
-    queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
-    client.setQueryData(productKey('org-1'), [{ id: 'p1', name: 'offline edit' }]);
-    await save();
-
-    const [entry] = await tabEntries();
-    expect(entry.key).toBe(`rq:mut:${thisTabId()}`);
-    expect(entry.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1', ops: { name: 'offline edit' } }]);
-    expect((await db.meta.get('rq'))?.clientCacheVersion).toBe(appConfig.clientCacheVersion + 1);
-    expect(await storedQuery(productKey('org-1'))).toBeUndefined();
+    expect((await db.queries.get(`${newerKey}:["me"]`))?.state.data).toEqual({ name: 'newer' });
+    expect(await db.meta.get(newerKey)).toBeDefined();
   });
 
   it('stores a query that is no product list as an entry of its own, and restores it from there', async () => {
@@ -245,7 +226,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     queueWrite(client, [productType, 'update'], { id: 'p1', ops: { name: 'offline edit' } });
     await save();
     const db = getLocalUserDb()!;
-    await db.meta.put({ ...(await db.meta.get('rq'))!, timestamp: threeDaysAgo });
+    await db.meta.put({ ...(await db.meta.get(cacheKey))!, timestamp: threeDaysAgo });
 
     const reloaded = await reload();
     expect(reloaded.getQueryData(productKey('org-1'))).toEqual([{ id: 'p1' }]);
@@ -423,7 +404,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     setCursor({ organizationId: 'org-1', productType }, 500);
     await save();
     const db = getLocalUserDb()!;
-    const entry = await db.meta.get('rq');
+    const entry = await db.meta.get(cacheKey);
     if (!entry) throw new Error('not stored');
 
     // The other tab stores its copies, then this tab its entry again. A tab's own edit keeps the `seq` from before it.
@@ -475,7 +456,6 @@ describe('the queued writes of every tab', () => {
   // The restore deleted a dead tab's entry and stored its queue only at this tab's first write, up to a second later.
   it("keeps a dead tab's queue when this tab reloads before its first write", async () => {
     const db = getLocalUserDb()!;
-    await db.meta.put({ key: 'rq', timestamp: Date.now() });
     await db.meta.put({
       key: 'rq:mut:dead-tab',
       timestamp: Date.now() - 3 * 60 * 60 * 1000,
@@ -509,34 +489,17 @@ describe('the queued writes of every tab', () => {
 });
 
 describe('a queued write across a change of its variables shape', () => {
-  /** A delete whose module declares version 2: rows under `rows`, where version 1 held them under `tasks`. */
-  const versionedKey = [productType, 'delete'];
-
-  beforeEach(() => {
-    registerVariablesVersion(versionedKey, 2, (variables) => {
-      if (typeof variables !== 'object' || variables === null || !('tasks' in variables)) return null;
+  it('restores a queued delete an older release stored in the shape this release reads', async () => {
+    const deleteKey = [productType, 'delete'];
+    registerVariablesUpgrade(deleteKey, (variables) => {
+      if (typeof variables !== 'object' || variables === null || !('tasks' in variables)) return variables;
       const { tasks, ...rest } = variables;
       return { ...rest, rows: tasks };
     });
-  });
-
-  it('restores a queued delete stored without a variables version in the shape this release reads', async () => {
     const client = await reload();
-    client.setQueryData(['me'], { name: 'user' });
-    queueWrite(client, versionedKey, { organizationId: 'o', tasks: [{ id: 'p1' }] });
+    queueWrite(client, deleteKey, { organizationId: 'o', tasks: [{ id: 'p1' }], stx: { mutationId: 'm-1', sourceId: 'tab-1', fieldTimestamps: {} } });
     await save();
-    // The store as a release before versions left it: a queue without stamps.
-    const db = getLocalUserDb()!;
-    const [entry] = await tabEntries();
-    await db.meta.put({ ...entry, mutations: (entry.mutations ?? []).map(({ meta: _stamp, ...mutation }) => mutation) });
 
-    const restored = await reload();
-
-    expect(
-      restored
-        .getMutationCache()
-        .getAll()
-        .map(({ meta, state }) => ({ meta, state })),
-    ).toMatchObject([{ meta: { variablesVersion: 2 }, state: { variables: { organizationId: 'o', rows: [{ id: 'p1' }] } } }]);
+    expect(queuedVariables(await reload())).toEqual([{ organizationId: 'o', rows: [{ id: 'p1' }] }]);
   });
 });

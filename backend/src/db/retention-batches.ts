@@ -30,14 +30,12 @@ const notNamedBy = ({ table, column }: HostReference): string =>
 
 /**
  * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period, except rows homed at a kept home.
- * Assigns new `stx` ids to prevent the last writer's tab from treating the delete as an echo.
  */
 export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: UnreferencedRule, h: EntityHierarchy = hierarchy): string => {
   const homeId = h.homeIdSql(entityType, 'e');
   if (!homeId) throw new Error(`Owned embedding "${entityType}" has no home channel`);
   return `UPDATE ${table} t
-    SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
-        stx = t.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'retention')
+    SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
     WHERE t.deleted_at IS NULL AND t.id IN (
       SELECT e.id FROM ${table} e
       WHERE e.deleted_at IS NULL AND e.created_at < now() - ${intervalOf(lifecyclePeriods.unreferenced.period)}
@@ -52,8 +50,7 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
   const table = expiryTableOf(rule);
   const storage = storageColumnsOf(table);
   const update = `UPDATE ${table} t
-      SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
-          stx = t.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'retention')
+      SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
       FROM (
         SELECT d.ctid FROM ${table} d
         WHERE d.deleted_at IS NULL AND (${rule.aged({ after: intervalOf(rule.period) })})

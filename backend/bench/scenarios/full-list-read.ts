@@ -8,7 +8,7 @@ import { listCounters, listHistograms, runListRead } from '../sync/list-read';
 
 /** Reads the organization `seeds/large-list.bench.ts` seeds. */
 export default defineScenario({
-  description: 'what a fresh client pays to read a whole large list, as fetchAllPages does',
+  description: 'what a fresh client pays to read a whole large list, as readWholeList does',
   counters: listCounters,
   histograms: listHistograms,
   primary: 'sync.full_list_ms.p95',

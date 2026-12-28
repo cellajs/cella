@@ -20,7 +20,7 @@ import {
 import {
   attachmentBatchResponseSchema,
   attachmentBatchUpdateBodySchema,
-  attachmentCreateManyStxBodySchema,
+  attachmentCreateManyBodySchema,
   attachmentLinkKeysBodySchema,
   attachmentListQuerySchema,
   attachmentParamSchema,
@@ -28,11 +28,11 @@ import {
   attachmentPresignedUrlsBodySchema,
   attachmentReplaceFileBodySchema,
   attachmentSchema,
-  attachmentUpdateStxBodySchema,
+  attachmentUpdateBodySchema,
   presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
 import { visitorRejections } from '#/modules/entities/share-routes';
-import { batchResponseSchema, idsWithStxBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
+import { batchResponseSchema, idsBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
 export const attachmentTags = ['attachments', 'cella', 'product'];
@@ -61,7 +61,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Create attachments',
     description:
       "Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.",
-    request: { params: organizationParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
+    request: { params: organizationParamSchema, body: jsonBody(attachmentCreateManyBodySchema, mockCreateAttachmentsBody()) },
     responses: {
       200: json(replayedCreateLabel, attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
       201: json('Attachments created', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
@@ -99,7 +99,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xMcpTool: { entity: 'attachment' },
     summary: 'Update attachment',
     description: 'Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.',
-    request: { params: attachmentParamSchema, body: jsonBody(attachmentUpdateStxBodySchema, mockUpdateAttachmentBody()) },
+    request: { params: attachmentParamSchema, body: jsonBody(attachmentUpdateBodySchema, mockUpdateAttachmentBody()) },
     responses: { 200: json('Attachment updated', attachmentSchema) },
   }),
   linkAttachmentKeys: xRoute({
@@ -137,7 +137,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xMcpTool: { entity: 'attachment' },
     summary: 'Delete attachments',
     description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.',
-    request: { params: organizationParamSchema, body: jsonBody(idsWithStxBodySchema()) },
+    request: { params: organizationParamSchema, body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
   presignAttachmentUrls: xRoute({

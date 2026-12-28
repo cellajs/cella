@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
-import { catchUpMyStream, type StreamChange } from 'sdk';
+import { catchUpMyStream } from 'sdk';
 import { zCatchUpMyStreamResponse, zStreamChange, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
@@ -33,7 +33,6 @@ const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;
 const reconnectJitterMs = 2_000;
-const changeBufferCap = 500;
 const catchupTimeoutMs = 60_000;
 // Treat an open stream with no events or pings for this duration as dead.
 const streamSilenceMs = 2.5 * streamPingMs;
@@ -53,7 +52,7 @@ async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   // Broadcast before local processing so followers fetch gaps in parallel.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
-  await handleStreamCatchup(response);
+  await handleStreamCatchup(response, signal);
 }
 
 // Drops frames this release cannot parse (e.g., unknown product types from a newer server or leader tab).
@@ -75,9 +74,6 @@ class StreamManager {
   // Latest CDC reachability flag from stream pings, preserved across reconnects until the next ping.
   private cdcAway = false;
 
-  // Buffers changes during catchup (`null` when applying live, `'overflowed'` past `changeBufferCap`).
-  private buffer: StreamChange[] | 'overflowed' | null = null;
-
   readonly store = createStore<StreamStoreState>()(
     devtools((set) => ({ status: 'disconnected', setStatus: (status) => set({ status }) }), { name: streamName, enabled: isDebugMode }),
   );
@@ -90,7 +86,7 @@ class StreamManager {
     onlineManager.subscribe(() => this.wake());
   }
 
-  /** Subscribes before catchup: a change in the registration window reaches either the snapshot or the buffer. */
+  /** Subscribes before catchup: a change in the registration window reaches the snapshot or the stream. */
   async connect() {
     const { status } = this.store.getState();
     if (status === 'catching-up' || status === 'connecting' || status === 'live') return;
@@ -111,7 +107,7 @@ class StreamManager {
       console.debug(`[${streamName}] Not leader, listening to broadcasts only`);
       this.store.getState().setStatus('live');
       // The follower's own catchup reads what it missed before it listened.
-      this.settleFollowerCatchup(this.boundedCatchup());
+      this.settleFollowerCatchup(this.boundedCatchup(signal));
       return;
     }
 
@@ -131,7 +127,8 @@ class StreamManager {
     if (message.type === 'catchup') {
       const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
       if (!response) return;
-      this.settleFollowerCatchup(declareLanesFromMemberships().then(() => handleStreamCatchup(response)));
+      const signal = this.abortController?.signal;
+      this.settleFollowerCatchup(declareLanesFromMemberships().then(() => handleStreamCatchup(response, signal)));
     } else if (message.type === 'stream-change') {
       const change = readFrame(zStreamChange, message.change, 'change');
       if (change) handleStreamChange(change);
@@ -154,24 +151,10 @@ class StreamManager {
   private async runCatchupCycle(signal: AbortSignal, eventSource: EventSource) {
     try {
       this.store.getState().setStatus('catching-up');
-
-      for (let round = 0; ; round++) {
-        console.debug(`[${streamName}] Fetching catchup`);
-        await this.boundedCatchup();
-        if (signal.aborted || this.eventSource !== eventSource) return;
-        console.debug(`[${streamName}] Catchup complete`);
-
-        if (this.buffer !== 'overflowed') break;
-        if (round >= 1) throw new Error('Change buffer overflowed twice during catchup');
-        // A second catchup reads after every dropped change: no dropped change is lost.
-        this.buffer = [];
-        console.debug(`[${streamName}] Change buffer overflowed, re-running catchup`);
-      }
-
-      // The drain is synchronous: no change interleaves, and later arrivals apply directly.
-      const buffered = this.buffer ?? [];
-      this.buffer = null;
-      for (const change of buffered) this.applyChange(change);
+      console.debug(`[${streamName}] Fetching catchup`);
+      await this.boundedCatchup(signal);
+      if (signal.aborted || this.eventSource !== eventSource) return;
+      console.debug(`[${streamName}] Catchup complete`);
 
       this.forgetFailures();
       this.store.getState().setStatus('live');
@@ -181,10 +164,10 @@ class StreamManager {
     }
   }
 
-  // Aborts and rejects catchup if it exceeds `catchupTimeoutMs`.
-  private async boundedCatchup(): Promise<void> {
+  // Aborts and rejects catchup if it exceeds `catchupTimeoutMs`, or once `signal` aborts.
+  private async boundedCatchup(signal: AbortSignal): Promise<void> {
     const round = new AbortController();
-    const catchup = fetchAndProcessCatchup(round.signal);
+    const catchup = fetchAndProcessCatchup(AbortSignal.any([signal, round.signal]));
     if (await settleWithin(catchupTimeoutMs, catchup)) return catchup;
     round.abort();
     throw new Error(`Catchup took longer than ${catchupTimeoutMs / 1000}s`);
@@ -197,17 +180,10 @@ class StreamManager {
     this.handleStreamFailure('Reconnecting to catch up again');
   }
 
-  private applyChange(change: StreamChange) {
-    // Broadcast on apply so buffered changes reach followers after catchup in leader order.
-    postToFollowers({ type: 'stream-change', change });
-    handleStreamChange(change);
-  }
-
   private connectSSE(signal: AbortSignal) {
     // A stream that is still open here is replaced, and its watchdog goes with it.
     this.closeEventSource();
     this.store.getState().setStatus('connecting');
-    this.buffer = [];
     let catchupStarted = false;
     const eventSource = new EventSource(streamUrl(), { withCredentials: true });
     const noteActivity = () => {
@@ -219,26 +195,19 @@ class StreamManager {
       console.debug(`[${streamName}] SSE connected, waiting for offset...`);
     };
 
+    // A change and a signal are handled at once, also during catchup: a range starts at its lane's cursor.
     eventSource.addEventListener('change', (event) => {
       noteActivity();
       try {
         const change = readFrame(zStreamChange, parseJson(event.data), 'change');
         if (!change) return;
-
-        if (this.buffer === 'overflowed') return;
-        if (this.buffer) {
-          if (this.buffer.length >= changeBufferCap) this.buffer = 'overflowed';
-          else this.buffer.push(change);
-          return;
-        }
-
-        this.applyChange(change);
+        postToFollowers({ type: 'stream-change', change });
+        handleStreamChange(change);
       } catch (error) {
         console.debug(`[${streamName}] Failed to parse change:`, error);
       }
     });
 
-    // A signal is handled at once, also during catchup.
     eventSource.addEventListener('signal', (event) => {
       noteActivity();
       try {
@@ -332,8 +301,6 @@ class StreamManager {
 
   /** Closes the stream; only `connect()` or `reconnect()` opens it again. */
   disconnect() {
-    this.buffer = null;
-
     this.abortController?.abort();
     this.abortController = null;
 

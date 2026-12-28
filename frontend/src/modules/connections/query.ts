@@ -15,8 +15,8 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheRemove } from '~/query/lists/cache-mutations';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 
@@ -31,7 +31,7 @@ const ltiConnectionKeys = {
 export const ltiConnectionsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiConnectionKeys.list(path),
-    queryFn: () => fetchAllPages((page) => listLtiConnections({ path, query: page })),
+    queryFn: () => readWholeList((page) => listLtiConnections({ path, query: page })),
     meta: inPlaceErrorMeta(),
   });
 

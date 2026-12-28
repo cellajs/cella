@@ -2,11 +2,9 @@
 
 import { useEffect } from 'react';
 import type { CatchUpMyStreamResponse, StreamChange, StreamSignal } from 'sdk';
-import { appConfig } from 'shared';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import type { SyncHealth } from '~/query/lists/sync-stale-state';
 import { tabCoordinatorStore } from '~/query/sync/tab-coordinator-store';
-import { setReleaseStale } from '~/service-worker/app-update';
 
 const channelName = `${sharedNamePrefix}-tab-sync`;
 const leaderLockName = `${sharedNamePrefix}-tab-leader`;
@@ -20,15 +18,14 @@ export type LeaderMessage =
   | { type: 'catchup'; response: CatchUpMyStreamResponse }
   | { type: 'sync-health'; health: SyncHealth };
 
-// Broadcast on boot (and re-sent to older tabs) to detect cache version skew across releases.
+// Broadcast on boot: the leader replies with the health of its stream.
 interface TabAnnouncement {
   type: 'tab-announcement';
-  cacheVersion: number;
 }
 
 type BroadcastMessage = LeaderMessage | TabAnnouncement;
 
-const announcement: TabAnnouncement = { type: 'tab-announcement', cacheVersion: appConfig.clientCacheVersion };
+const announcement: TabAnnouncement = { type: 'tab-announcement' };
 
 let broadcastChannel: BroadcastChannel | null = null;
 let lockController: AbortController | null = null;
@@ -142,14 +139,6 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   const message = event.data;
 
   if (message.type === 'tab-announcement') {
-    const { cacheVersion } = message;
-    if (cacheVersion > appConfig.clientCacheVersion) {
-      // Newer release detected in another browser tab: mark stale and check for updates.
-      setReleaseStale();
-    } else if (cacheVersion < appConfig.clientCacheVersion) {
-      // Re-announce so the older browser tab detects version skew.
-      broadcastChannel?.postMessage(announcement);
-    }
     // Reply with current stream health for newly opened tabs.
     if (store.isLeader && lastSyncHealth) broadcastChannel?.postMessage({ type: 'sync-health', health: lastSyncHealth } satisfies BroadcastMessage);
     return;

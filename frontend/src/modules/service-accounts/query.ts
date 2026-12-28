@@ -17,7 +17,7 @@ import { withStepUp } from '~/modules/auth/step-up';
 import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { queryClient } from '~/query/query-client';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData, QueryOrgContext } from '~/query/types';
@@ -32,14 +32,14 @@ const serviceAccountKeys = {
 export const serviceAccountsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: serviceAccountKeys.list(path),
-    queryFn: () => fetchAllPages((page) => listServiceAccounts({ path, query: page })),
+    queryFn: () => readWholeList((page) => listServiceAccounts({ path, query: page })),
     meta: inPlaceErrorMeta(),
   });
 
 export const apiKeysQueryOptions = (path: QueryOrgContext, accountId: string) =>
   queryOptions({
     queryKey: serviceAccountKeys.apiKeys(path, accountId),
-    queryFn: () => fetchAllPages((page) => listApiKeys({ path: { ...path, serviceAccountId: accountId }, query: page })),
+    queryFn: () => readWholeList((page) => listApiKeys({ path: { ...path, serviceAccountId: accountId }, query: page })),
     meta: inPlaceErrorMeta(),
   });
 

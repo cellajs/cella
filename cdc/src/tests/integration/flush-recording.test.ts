@@ -56,8 +56,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId})`);
     await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), slug: `flush-${organizationId}` });
     home = await seedAttachmentHome(organizationId);
-    // No API in this test: the socket counts as open, and what CDC sends is collected.
-    vi.spyOn(wsClient, 'whenConnected').mockResolvedValue();
+    // No API in this test: what CDC sends is collected.
     vi.spyOn(wsClient, 'send');
   });
 
@@ -478,7 +477,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   });
 
-  it("records an organization's own update as about that organization, moves its `channel.updated` and no count, and hands the counter to the API", async () => {
+  it("records an organization's own update as about that organization, moves its `channel.updated` and no count, and hands it to the API", async () => {
     const storedOrganization = async () =>
       (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM organizations WHERE id = ${organizationId}`)).rows[0];
     const oldRow = await storedOrganization();
@@ -497,10 +496,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       // The counter moves on the organization's own row, and no count does: the recount counts no organization.
       const recorded = await counts();
       expect(recorded).toEqual({ ...before, 's:channel.updated': (before['s:channel.updated'] ?? 0) + 1 });
-      // The API sends the live signal with this counter: catchup returns it to a client that missed the signal.
-      expect(sent).toMatchObject([
-        { activity: { type: 'organization.updated', organizationId }, signalCounters: { 'channel.updated': recorded['s:channel.updated'] } },
-      ]);
+      expect(sent).toMatchObject([{ activity: { type: 'organization.updated', organizationId } }]);
     } finally {
       await cdcDb.delete(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
     }

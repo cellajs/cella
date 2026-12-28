@@ -4,7 +4,7 @@ import { faker } from '@faker-js/faker';
 import { appConfig, isSwitchOn } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
-import { mockStx, mockUuid, withFakerSeed } from '#/mocks';
+import { mockUuid, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -60,7 +60,6 @@ export const seedAttachmentRecord = (asset: SeedAsset, { organizationId, home }:
     publishedAt: createdAt,
     createdBy,
     updatedBy: createdBy,
-    stx: mockStx(),
     description,
     // The update operation derives keywords from the document
     keywords: description ? deriveDescription(description).keywords : '',

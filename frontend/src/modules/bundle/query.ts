@@ -15,9 +15,9 @@ import {
 import { zBundle } from 'sdk/zod.gen';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { existingRows } from '~/query/lists/infinite-query-options';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
@@ -43,7 +43,7 @@ export const bundlesCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
       queryKey: keys.list.home(organizationId),
-      queryFn: async () => fetchAllPages((page) => listBundles({ path: { organizationId }, query: page }).then(existingRows)),
+      queryFn: async () => readWholeList((page) => listBundles({ path: { organizationId }, query: page }).then(existingRows)),
     }),
   );
 
@@ -84,8 +84,8 @@ export const bundleRefreshOptions = ({ id, organizationId }: Pick<Bundle, 'id' |
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
 
-const sendDelete = ({ organizationId, rows, stx }: DeleteVariables<Bundle>) =>
-  batchDeleteBundles({ path: { organizationId }, body: { ids: rows.map((row) => row.id), stx } });
+const sendDelete = ({ organizationId, rows }: DeleteVariables<Bundle>) =>
+  batchDeleteBundles({ path: { organizationId }, body: { ids: rows.map((row) => row.id) } });
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 

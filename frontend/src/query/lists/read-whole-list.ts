@@ -1,16 +1,22 @@
 // review:unreviewed
 
-import { userReadFraction } from 'shared/sync/sync-pace';
+import { pageSizeCap, userReadFraction } from 'shared/sync/sync-pace';
 import { ApiError, isTransient } from '~/lib/api';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
 import { abortable, pause } from '~/utils/waits';
+
+/** At most one of `skip` and `pageToken` is set. */
+export interface PageRequest {
+  maxPageSize: number;
+  skip?: number;
+  pageToken?: string;
+}
 
 /** The last pass held fewer rows than `passTotal`; a pass the reader returns holds at least that many. */
 class IncompleteReadError extends Error {
   constructor(list: string, read: number, total: number) {
-    super(`Read ${read} of the ${total} rows ${list} lists`);
+    super(`${list} holds ${total} rows, its read ${read}`);
     this.name = 'IncompleteReadError';
   }
 }
@@ -22,9 +28,6 @@ class ShiftedReadError extends Error {
     this.name = 'ShiftedReadError';
   }
 }
-
-/** The backend reads at most 1000 rows per page; a list caps pages at its own largest page size. */
-const pageSize = 1000;
 
 /** Passes over one list at most: after a pass that lost its place or fell short, the list is read again. */
 const listPasses = 4;
@@ -61,25 +64,25 @@ interface ReadPage<T> extends ListPage<T> {
   positionLost?: true;
 }
 
-type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ReadPage<T>>;
+type FetchPage<T> = (page: PageRequest) => Promise<ReadPage<T>>;
 
 // Iterates one full pass using each page's `nextPageToken`, or `skip` when tokens are absent.
-async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ReadPage<T>> {
-  let request: PageRequest = { maxPageSize: pageSize };
+async function* listPages<T>(fetchPage: FetchPage<T>): AsyncGenerator<ReadPage<T>> {
+  let request: PageRequest = { maxPageSize: pageSizeCap };
   let fullPage = 0;
   let read = 0;
   for (let pages = 0; ; pages++) {
     if (pages >= maxPages) throw new Error(`A list kept growing: its read found no end in ${maxPages} pages`);
-    const page = await fetchWithinRateLimit(() => fetchPage(request, signal), signal);
+    const page = await fetchPage(request);
     yield page;
     read += page.results.length;
     if (pages === 0) fullPage = page.results.length;
     if (page.nextPageToken) {
-      request = { maxPageSize: pageSize, pageToken: page.nextPageToken };
+      request = { maxPageSize: pageSizeCap, pageToken: page.nextPageToken };
       continue;
     }
     if (page.results.length === 0 || page.results.length < fullPage || read >= page.totalSize) return;
-    request = { maxPageSize: pageSize, skip: read };
+    request = { maxPageSize: pageSizeCap, skip: read };
   }
 }
 
@@ -90,17 +93,17 @@ const idOf = (row: unknown) => (typeof row === 'object' && row !== null && 'id' 
 
 interface ReadWholeListOptions {
   /** Label identifying the list in error messages. */
-  list: string;
-  signal?: AbortSignal;
+  list?: string;
   /** Called after each page with the monotonic unique row count read so far. */
   onProgress?: (rows: number) => void;
 }
 
 /**
  * Every row, each `id` once; paged by `readListPage` in an order no edit changes, it misses no row that exists throughout.
- * @throws IncompleteReadError or ShiftedReadError when the last pass fails; the signal's reason once it aborts.
+ * A failed page fails the read: an export wraps `fetchPage` in `fetchWithinRateLimit` to wait and retry.
+ * @throws IncompleteReadError or ShiftedReadError when the last pass fails
  */
-export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, onProgress }: ReadWholeListOptions): Promise<T[]> {
+export async function readWholeList<T>(fetchPage: FetchPage<T>, { list = 'A list', onProgress }: ReadWholeListOptions = {}): Promise<ListPage<T>> {
   let reported = 0;
   for (let pass = 1; ; pass++) {
     const keyed = new Map<string, T>();
@@ -108,7 +111,7 @@ export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, 
     let lost = false;
     let first: number | undefined;
     let last = 0;
-    for await (const page of listPages(fetchPage, signal)) {
+    for await (const page of listPages(fetchPage)) {
       for (const row of page.results) {
         const id = idOf(row);
         if (id === null) unkeyed.push(row);
@@ -122,7 +125,7 @@ export async function readWholeList<T>(fetchPage: FetchPage<T>, { list, signal, 
     }
     const held = keyed.size + unkeyed.length;
     const total = passTotal(first ?? 0, last);
-    if (!lost && held >= total) return [...keyed.values(), ...unkeyed];
+    if (!lost && held >= total) return { results: [...keyed.values(), ...unkeyed], totalSize: held };
     if (pass >= listPasses) {
       if (held < total) throw new IncompleteReadError(list, held, total);
       throw new ShiftedReadError(list, pass);

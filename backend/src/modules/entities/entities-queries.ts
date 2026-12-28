@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type AnyColumn, and, count, eq, getTableName, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   appConfig,
@@ -214,31 +214,6 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
   const where = 'organizationId' in lookup ? lookupWhere(lookup.entityType, lookup.organizationId, identity) : and(identity, live);
   const [row] = await ctx.var.db.select({ id: table.id }).from(table).where(where).limit(1);
   return !!row;
-};
-
-interface FindRangeIdsOpts {
-  entityType: ProductEntityType;
-  afterSeq: number;
-  /** Caller's read permission predicate (`listedProductsWhere`). */
-  readWhere: SQL;
-  /** Maximum number of rows to return (unordered). */
-  limit: number;
-}
-
-/** Fetches the ids of rows sequenced after `afterSeq`, split into updated rows and tombstones. */
-export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
-  const table = getEntityTable(entityType);
-  const rows = await ctx.var.db
-    .select({ id: table.id, deletedAt: table.deletedAt })
-    .from(table)
-    .where(and(gt(table.seq, afterSeq), readWhere))
-    .limit(limit);
-
-  const updatedIds: string[] = [];
-  const deletedIds: string[] = [];
-  for (const row of rows) (row.deletedAt ? deletedIds : updatedIds).push(row.id);
-
-  return { updatedIds, deletedIds };
 };
 
 interface FindNamedFileKeysOpts {

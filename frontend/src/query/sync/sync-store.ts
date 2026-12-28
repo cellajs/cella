@@ -17,7 +17,7 @@ interface OrgCheckpoint {
   cursors: Partial<Record<ProductEntityType, number>>;
   /** `lastMoveSeq` per product type from the last catchup that returned one; absent before the first. */
   lastMoves: Partial<Record<ProductEntityType, number>>;
-  /** Latest processed durable signal counter per signal type. */
+  /** Durable signal counter per signal type from the last catchup. */
   signals: Record<string, number>;
   /** Sorted `channelId:role` snapshot from the last catchup. */
   roles?: string[];
@@ -70,12 +70,6 @@ export const setSignalCounter = (organizationId: string, type: string, counter: 
   updateOrg(organizationId, ({ signals }) => ({ signals: { ...signals, [type]: counter } }));
 
 export const setRoles = (organizationId: string, roles: string[]): void => updateOrg(organizationId, () => ({ roles }));
-
-/** Advances a durable signal counter only on consecutive live steps; gaps defer to catchup. */
-export function noteProcessedSignal(organizationId: string, type: string, counter: number): void {
-  if (syncStore.getState().orgs[organizationId] && signalCounterOf(organizationId, type) + 1 === counter)
-    setSignalCounter(organizationId, type, counter);
-}
 
 type CatchupLane = NonNullable<CatchUpMyStreamData['body']['lanes']>[number];
 

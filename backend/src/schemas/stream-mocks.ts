@@ -2,24 +2,23 @@
 
 import { faker } from '@faker-js/faker';
 import { mockUuid, withFakerSeed } from '#/mocks';
-import { mockStxBase } from '#/schemas/sync-transaction-mocks';
 
-/** An edit of one product row: its seq and the stx of the write. */
+/** An edit of one product row, with the range that holds its seq. */
 export const mockStreamChange = (key = 'stream-change:default') =>
   withFakerSeed(key, () => {
     const organizationId = mockUuid();
     const channelId = mockUuid();
-    const { mutationId, sourceId } = mockStxBase(`${key}:stx`);
+    const seq = faker.number.int({ min: 1, max: 500 });
     return {
       action: 'update' as const,
       productType: 'attachment' as const,
       organizationId,
       channelId,
       path: `${organizationId}/${channelId}`,
-      rows: [{ subjectId: mockUuid(), seq: faker.number.int({ min: 1, max: 500 }), stx: { mutationId, sourceId }, actorId: mockUuid() }],
-      overflow: null,
+      afterSeq: seq - 1,
+      untilSeq: seq,
+      rows: [{ subjectId: mockUuid(), seq }],
       jitterWindow: null,
-      propagation: null,
     };
   });
 

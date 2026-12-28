@@ -3,11 +3,10 @@
 import type { SSEStreamingApi } from 'hono/streaming';
 import {
   type Access,
-  appConfig,
-  type ChannelIdColumns,
   checkAccessPerActor,
   type EntityActionType,
   isUnpublishedDraft,
+  type ProductEntityType,
   type RowToCheck,
   rowToCheckFrom,
   sessionAccess,
@@ -37,42 +36,17 @@ export interface StreamSubscriber {
 /** Minimal subscriber fields needed for permission checks. */
 export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'memberships'>;
 
-const channelColumns = appConfig.channelEntityTypes.map((channelType) => appConfig.entityIdColumnKeys[channelType]);
-
-// Overlay channel id columns from `rowData` so moved rows are evaluated at their current location.
-function eventAtRowHome(event: StreamProductEvent, rowData: PermissionRowData): StreamProductEvent {
-  const overrides: Partial<ChannelIdColumns> = {};
-  for (const columnKey of channelColumns) {
-    if (columnKey in rowData) overrides[columnKey] = rowData[columnKey];
-  }
-  return { ...event, ...overrides, organizationId: rowData.organizationId };
-}
-
-// Cache key covering all permission inputs except `createdBy`.
-function decisionKey(rowData: PermissionRowData): string {
-  const place = channelColumns.filter((columnKey) => columnKey in rowData).map((columnKey) => [columnKey, rowData[columnKey]]);
-  return JSON.stringify([place, isUnpublishedDraft(rowData)]);
-}
-
-// Returns null for unpublished drafts or rows missing a required ancestor id.
-function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToCheck | null {
-  if (isUnpublishedDraft(row)) return null;
-
-  const scoped = eventAtRowHome(event, row);
-  try {
-    return rowToCheckFrom(scoped.entityType, scoped, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row });
-  } catch {
-    log.error('Malformed stream event: missing ancestor id', { entityType: scoped.entityType, subjectId: row.id });
-    return null;
-  }
-}
-
 // SSE subscribers always use sessions (never API keys or access tokens).
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
   return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
 }
 
-function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {
+/**
+ * Evaluates `action` permission on `row` for each subscriber; invalid memberships deny only that subscriber, and errors deny all.
+ * @returns Decisions aligned with `subscribers`.
+ */
+export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
+  const accesses = accessesOf(subscribers);
   try {
     return checkAccessPerActor(accesses, action, row);
   } catch {
@@ -82,62 +56,41 @@ function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): 
 }
 
 /**
- * Evaluates `action` permission on `row` for each subscriber; invalid memberships deny only that subscriber, and errors deny all.
- * @returns Decisions aligned with `subscribers`.
+ * Whether each access may read a product row; an unpublished draft reaches no stream, its author's included.
+ * @throws When the row cannot be checked: the caller's send fails, and the organization's streams close.
  */
-export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
-  return decide(accessesOf(subscribers), action, row);
-}
-
-// Evaluates read access on one product event row (or its pre-move `movedFrom` snapshot) for each access.
-function rowReadDecisions(accesses: Access[], event: StreamProductEvent, row: PermissionRowData): boolean[] {
-  const toCheck = rowToCheckOf(event, row);
-  if (!toCheck) return accesses.map(() => false);
-  return decide(accesses, 'read', toCheck);
+function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row: PermissionRowData): boolean[] {
+  if (isUnpublishedDraft(row)) return accesses.map(() => false);
+  return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row }));
 }
 
 /** Returns true if a single subscriber can read `row` from `event`. */
 export function canReceiveProductEvent(subscriber: SubscriberAccess, event: StreamProductEvent, row: PermissionRowData): boolean {
-  return rowReadDecisions(accessesOf([subscriber]), event, row)[0];
-}
-
-function getOrCreate<K, V>(map: Map<K, V>, key: K, create: () => V): V {
-  const value = map.get(key) ?? create();
-  map.set(key, value);
-  return value;
+  return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
 }
 
 /**
- * Groups event rows (in order) into shared frames by identical subscriber read sets.
- * Shares non-author decisions per `decisionKey` and re-evaluates only for matching authors (valid while `own` is the only author rule).
+ * The rows of one event each subscriber may read, drafts left out: all of them, or an author's own rows, or none.
+ * One decision covers every row because they share their channel ids, and `own` is the only condition on a row a session meets.
  */
 export function readerFrames<S extends SubscriberAccess>(
   subscribers: readonly S[],
   event: StreamProductEvent,
 ): { rows: ActivityRow[]; readers: S[] }[] {
-  const accesses = accessesOf(subscribers);
-  const byKey = new Map<string, { allowed: boolean[]; byAuthor: Map<number, boolean> }>();
-  const classOf = event.rows.map(({ rowData }) =>
-    getOrCreate(byKey, decisionKey(rowData), () => ({
-      allowed: rowReadDecisions(accesses, event, { ...rowData, createdBy: null }),
-      byAuthor: new Map(),
-    })),
-  );
-  const classes = [...byKey.values()];
-  const authors = new Set(event.rows.map(({ rowData }) => rowData.createdBy));
+  const rows = event.rows.filter(({ rowData }) => !isUnpublishedDraft(rowData));
+  if (rows.length === 0) return [];
 
-  const frames = new Map<string, { rows: ActivityRow[]; readers: S[] }>();
+  const accesses = accessesOf(subscribers);
+  const readsAll = rowReadDecisions(accesses, event.entityType, { ...rows[0].rowData, createdBy: null });
+  const rowsByAuthor = Map.groupBy(rows, ({ rowData }) => rowData.createdBy);
+
+  const frames = [{ rows, readers: subscribers.filter((_, index) => readsAll[index]) }];
   for (const [index, subscriber] of subscribers.entries()) {
-    const reads = ({ rowData }: ActivityRow, at: number): boolean => {
-      const { allowed, byAuthor } = classOf[at];
-      if (allowed[index] || rowData.createdBy !== subscriber.userId) return allowed[index];
-      return getOrCreate(byAuthor, index, () => rowReadDecisions([accesses[index]], event, rowData)[0]);
-    };
-    const signature = authors.has(subscriber.userId) ? `author:${index}` : classes.map(({ allowed }) => (allowed[index] ? '1' : '0')).join('');
-    const frame = getOrCreate(frames, signature, () => ({ rows: event.rows.filter(reads), readers: [] }));
-    frame.readers.push(subscriber);
+    const ownRows = readsAll[index] ? undefined : rowsByAuthor.get(subscriber.userId);
+    if (ownRows && rowReadDecisions([accesses[index]], event.entityType, ownRows[0].rowData)[0])
+      frames.push({ rows: ownRows, readers: [subscriber] });
   }
-  return [...frames.values()].filter(({ rows }) => rows.length > 0);
+  return frames;
 }
 
 /** Broadcasts readable rows from a product event to subscribers in its organization. */
@@ -168,8 +121,8 @@ export async function sendMoveOuts(event: StreamProductEvent): Promise<void> {
   const accesses = accessesOf(subscribers);
   const lost: number[][] = subscribers.map(() => []);
   for (const [at, { rowData, movedFrom }] of moved.entries()) {
-    const canReadOld = rowReadDecisions(accesses, event, movedFrom);
-    const canReadNew = rowReadDecisions(accesses, event, rowData);
+    const canReadOld = rowReadDecisions(accesses, event.entityType, movedFrom);
+    const canReadNew = rowReadDecisions(accesses, event.entityType, rowData);
     for (const index of subscribers.keys()) if (canReadOld[index] && !canReadNew[index]) lost[index].push(at);
   }
 

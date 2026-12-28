@@ -500,7 +500,7 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     });
 
     const stored = await db
-      .select({ id: attachmentsTable.id, deletedAt: attachmentsTable.deletedAt, deletedBy: attachmentsTable.deletedBy, stx: attachmentsTable.stx })
+      .select({ id: attachmentsTable.id, deletedAt: attachmentsTable.deletedAt, deletedBy: attachmentsTable.deletedBy })
       .from(attachmentsTable)
       .where(inArray(attachmentsTable.id, Object.values(rows)));
     // A tombstone a person made keeps its stamps: a run that moved them would put off its removal night after night.
@@ -510,8 +510,6 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     const collected = stored.filter((row) => row.deletedAt !== null && row.id !== rows.deletedByAPerson);
 
     expect(collected.map((row) => row.id).sort()).toEqual([rows.unnamed, rows.namedByDeletedHost, rows.namedElsewhere].sort());
-    // The run's own `sourceId`: a delete carrying the last writer's ids reads as an echo in that writer's tab.
-    for (const row of collected) expect(row.stx).toMatchObject({ sourceId: 'retention' });
   });
 
   // An app's direct uploads are homed at an upload target and its editor uploads deeper: a wrong condition deletes the first.
@@ -524,11 +522,11 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     const collected = await db.transaction(async (tx) => {
       await tx.execute(sql`CREATE TEMP TABLE retention_test_hosts (organization_id uuid, deleted_at timestamptz, files uuid[]) ON COMMIT DROP`);
       await tx.execute(sql`CREATE TEMP TABLE retention_test_files (id uuid, organization_id uuid, course_id uuid, course_section_id uuid,
-        project_id uuid, created_at timestamptz, deleted_at timestamptz, deleted_by uuid, updated_at timestamptz, updated_by uuid, stx jsonb) ON COMMIT DROP`);
-      await tx.execute(sql`INSERT INTO retention_test_files (id, organization_id, course_id, course_section_id, project_id, created_at, stx) VALUES
-        (${listed}, ${organizationId}, NULL, NULL, NULL, ${old}, '{}'),
-        (${inCourse}, ${organizationId}, ${courseId}, NULL, NULL, ${old}, '{}'),
-        (${inProject}, ${organizationId}, ${courseId}, ${sectionId}, ${projectId}, ${old}, '{}')`);
+        project_id uuid, created_at timestamptz, deleted_at timestamptz, deleted_by uuid, updated_at timestamptz, updated_by uuid) ON COMMIT DROP`);
+      await tx.execute(sql`INSERT INTO retention_test_files (id, organization_id, course_id, course_section_id, project_id, created_at) VALUES
+        (${listed}, ${organizationId}, NULL, NULL, NULL, ${old}),
+        (${inCourse}, ${organizationId}, ${courseId}, NULL, NULL, ${old}),
+        (${inProject}, ${organizationId}, ${courseId}, ${sectionId}, ${projectId}, ${old})`);
       await tx.execute(sql.raw(unreferencedBatchSql(keptRule, deepHierarchy)));
       const { rows } = await tx.execute<{ id: string }>(sql`SELECT id FROM retention_test_files WHERE deleted_at IS NOT NULL`);
       return rows.map(({ id }) => id);

@@ -156,7 +156,7 @@ describe('isReferenceStripWrite: in the update handler', () => {
   const stored = {
     ...taskRow('t1', { items: ['i1', 'i2'] }),
     updatedAt,
-    stx: { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: {} },
+    stx: { fieldTimestamps: {} },
   };
 
   /** The cast covers the relation of a pgoutput message: the handler reads only the two row images. */
@@ -175,7 +175,7 @@ describe('isReferenceStripWrite: in the update handler', () => {
       ...stored,
       items: ['i2'],
       updatedAt: '2026-10-01T10:05:00.000Z',
-      stx: { mutationId: 'm2', sourceId: 'tab-1', fieldTimestamps: {} },
+      stx: { fieldTimestamps: { items: 1 } },
     };
 
     const result = parseUpdate(metaOf('task'), update(edited));
@@ -184,7 +184,7 @@ describe('isReferenceStripWrite: in the update handler', () => {
   });
 
   it('must not take a column of the same name on another table for an embedding column', () => {
-    const before = { ...itemRow('i1'), items: ['x'], stx: { mutationId: 'm1', sourceId: 'tab-1' } };
+    const before = { ...itemRow('i1'), items: ['x'], stx: { fieldTimestamps: {} } };
     const after = { ...before, items: [] };
     const message = { tag: 'update', old: before, new: after } as unknown as Pgoutput.MessageUpdate;
 

@@ -3,7 +3,6 @@
 import { performance } from 'node:perf_hooks';
 import type { Vu } from '@cellajs/cli/bench';
 import { nanoid } from 'nanoid';
-import { uuidv7 } from 'uuidv7';
 import { benchCookie } from '../bench-user';
 import { createSyncClient, type SyncClient, syncCounters, syncHistograms, waitFor } from './client';
 import type { BenchProduct } from './product';
@@ -46,13 +45,12 @@ export async function runCatchup(
 
     const { http } = vu.client();
     const cookie = benchCookie(writerUser);
-    const sourceId = uuidv7();
     /** The last value written per row id: what every client must hold in the end. */
     const written = new Map<string, string>();
     for (let i = 0; i < writes; i++) {
       const row = i % Math.min(editedRows, product.total);
       const value = `bench-catchup-${nanoid(8)}`;
-      const edit = product.edit(row, value, { sourceId, intentMs: Date.now() });
+      const edit = product.edit(row, value);
       const res = await http.patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` });
       if (res.status !== 200) continue;
       vu.counter('bench.rows_written');

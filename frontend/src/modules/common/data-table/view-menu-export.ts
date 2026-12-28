@@ -9,7 +9,7 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import type { ViewMenuExport } from '~/modules/common/data-table/view-menu';
 import { countText } from '~/modules/common/search/count-text';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { readWholeList } from '~/query/lists/read-whole-list';
+import { fetchWithinRateLimit, readWholeList } from '~/query/lists/read-whole-list';
 
 /** The view menu's export entries and their runner; null without an export to show. */
 export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuExport<TRow> | undefined, columns: TableColumn<TRow>[] | undefined) {
@@ -34,9 +34,12 @@ export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuEx
     if (isExporting) return;
     setIsExporting(true);
     // A promise chain: the React Compiler rejects a `try` without `catch`
-    void readWholeList(exportOptions.fetchRows, { list: exportOptions.filename })
+    void readWholeList((page) => fetchWithinRateLimit(() => exportOptions.fetchRows(page)), { list: exportOptions.filename })
       // A short or failed read saves nothing: a CSV that misses rows reads as complete
-      .then(download, () => toaster.error(t('c:export.stopped.text')))
+      .then(
+        ({ results }) => download(results),
+        () => toaster.error(t('c:export.stopped.text')),
+      )
       .finally(() => setIsExporting(false));
   };
 

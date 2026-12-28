@@ -142,7 +142,7 @@ describe('Member escalation over HTTP', async () => {
       attempt: ({ org, attachment }, actor) =>
         call(batchDeleteAttachments, {
           path: { organizationId: org.id },
-          body: { ids: [attachment], stx: { mutationId: generateId(), sourceId: 'permission-enforcement' } },
+          body: { ids: [attachment] },
           headers: headers(actor),
         }),
       unchanged: async ({ attachment }) => expect((await attachmentRow(attachment)).deletedAt).toBeNull(),
@@ -175,7 +175,7 @@ describe('Member escalation over HTTP', async () => {
     const mine = await own.attachmentOf(own.member);
     const deleted = await call(batchDeleteAttachments, {
       path: { organizationId: own.org.id },
-      body: { ids: [mine], stx: { mutationId: generateId(), sourceId: 'permission-enforcement' } },
+      body: { ids: [mine] },
       headers: headers(own.member),
     });
     expect(deleted.response.status).toBe(200);

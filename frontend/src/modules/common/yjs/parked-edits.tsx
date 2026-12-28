@@ -107,7 +107,7 @@ export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
   });
 }
 
-// Refetches the entity so server data replaces cached unsaved text guarded by HLC timestamps.
+// Refetches the entity so server data replaces cached unsaved text guarded by its edit time.
 async function discardParked(entry: ParkedYDocEntry, toastId: string) {
   toaster.close(toastId);
   await forgetParked(entry).catch((error) => console.error('[yjs] Discarding parked edits failed:', error));

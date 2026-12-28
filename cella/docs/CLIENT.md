@@ -74,7 +74,7 @@ Creates and deletes are idempotent by row ID, and replayed updates resolve confl
 
 - **Expired session (401):** stays queued for the same user's next sign-in.
 - **Release mismatch (`update_required`):** stays queued until the tab updates to the new release ([A new release](#a-new-release)).
-- **Variable schema changes:** breaking shapes must register an upgrade via `registerVariablesVersion`, or older queued mutations replay unchanged.
+- **Variable schema changes:** breaking shapes must register an upgrade via `registerVariablesUpgrade`, which recognizes the old shape by its fields, or older queued mutations replay unchanged.
 
 ## Files and blobs
 
@@ -85,7 +85,7 @@ Attachment metadata lives in the query cache like any other product, while file 
 The persister snapshots the query cache into `localUserDb` and restores it on startup across tabs and restarts:
 
 - **Sync cursors:** Saved atomically with the queries they track; failed refetches keep cached data and restore as [invalidated](./SYNC_ENGINE.md#freshness).
-- **Cache versioning:** Guarded by `appConfig.clientCacheVersion` (enforced in CI on breaking OpenAPI changes). Older caches drop stored queries while keeping queued mutations; tabs that encounter a newer cache on disk stop writing queries, keep saving their own queue, and check for an app update.
+- **Cache versioning:** Guarded by `appConfig.clientCacheVersion` (enforced in CI on breaking OpenAPI changes). Each cache version is stored under its own keys: a release deletes older caches, leaves a newer one alone and keeps every queued mutation.
 - **Opt-out:** Mark any query with `meta: { persist: false }`.
 
 ## The per-user database

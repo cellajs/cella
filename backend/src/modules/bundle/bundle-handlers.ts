@@ -43,8 +43,8 @@ app.openapi(bundleRoutes.notifyBundle, async (ctx) => {
 });
 
 app.openapi(bundleRoutes.batchDeleteBundles, async (ctx) => {
-  const { ids, stx } = ctx.req.valid('json');
-  return ctx.json(await batchDeleteBundlesOp(ctx, ids, stx), 200);
+  const { ids } = ctx.req.valid('json');
+  return ctx.json(await batchDeleteBundlesOp(ctx, ids), 200);
 });
 
 export const bundleHandlers = app;

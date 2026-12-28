@@ -184,7 +184,7 @@ describe('channelBundleEntries channel sections', () => {
       createdBy: cleo,
       included: { membership: { role: 'admin' }, counts: { attachment: 9 } },
       organizationSlug: 'acme',
-      stx: { mutationId: 'm1' },
+      stx: { fieldTimestamps: {} },
     };
 
     const { entries, content } = await collectBundle(channelBundleEntries(scope, options()));

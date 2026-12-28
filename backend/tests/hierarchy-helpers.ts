@@ -126,7 +126,6 @@ export const attachmentBody = (
     size: 1024,
     keys: { original: `blob:http://localhost:3000/${id}` },
     ...homeColumns(plan),
-    stx: { mutationId: id, sourceId: 'test', fieldTimestamps: {} },
     ...fields,
   }) as BatchCreateAttachmentsData['body'][number];
 

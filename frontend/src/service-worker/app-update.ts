@@ -113,20 +113,3 @@ export async function checkForUpdate() {
 export function noteApiRelease(release: string | null): void {
   if (release && release !== __APP_VERSION__) void checkForUpdate();
 }
-
-let staleRelease = false;
-
-/** True once a newer release is detected in another browser tab or persisted store; blocks cache writes. */
-export const isReleaseStale = (): boolean => staleRelease;
-
-/** Marks this release stale and checks for an updated service worker. */
-export function setReleaseStale(): void {
-  if (staleRelease) return;
-  staleRelease = true;
-  void checkForUpdate();
-}
-
-/** Test-only: clears the sticky stale flag between tests. */
-export function resetReleaseStale(): void {
-  staleRelease = false;
-}

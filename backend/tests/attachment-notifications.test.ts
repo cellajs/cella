@@ -115,7 +115,6 @@ describe('Attachment mentions (template notification source)', async () => {
     activityId: `act:${generateId()}`,
     actorId: writer,
     changedFields,
-    stx: null,
     rowData: { id: subjectId, organizationId: tenant.organization.id },
   });
 
@@ -221,7 +220,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
     const withNulInStx = await call(updateAttachment, {
       path: { organizationId: tenant.organization.id, attachmentId },
-      body: { ops: { description: JSON.stringify([paragraphWithText('kept')]) }, stx: { ...updateStx(), mutationId: 'stx:\u0000' } },
+      body: { ops: { description: JSON.stringify([paragraphWithText('kept')]) }, stx: { fieldTimestamps: { 'description\u0000': Date.now() } } },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(withNulInStx.response.status).toBe(400);

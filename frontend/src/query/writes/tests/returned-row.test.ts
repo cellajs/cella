@@ -5,19 +5,23 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const { queryClient } = await import('~/query/query-client');
-const { mergeReturnedRow } = await import('../returned-row');
+const { createEntityKeys } = await import('~/query/lists/create-query-keys');
+const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
+const { writeReturnedRow } = await import('../product-update');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
 // The server derives `summary` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;
 registerDescriptionColumns(task, { columns: ['summary'] });
+const keys = createEntityKeys(task);
+registerEntityQueryKeys(keys, async () => ({ results: [], totalSize: 0 }));
 
-describe('mergeReturnedRow', () => {
-  const stx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '100:0001:aaaaa' } };
-  const serverStx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '200:0001:aaaaa' } };
+describe('writeReturnedRow', () => {
+  const stx = { fieldTimestamps: { description: 100 } };
   const cached = {
     id: 'e1',
     entityType: task,
+    organizationId: 'org-1',
     name: 'Typed meanwhile',
     status: 'open',
     description: 'old',
@@ -25,40 +29,35 @@ describe('mergeReturnedRow', () => {
     labels: ['mine'],
     stx,
     updatedAt: '2026-01-01',
-    updatedBy: 'u1',
   };
   const returned = {
-    id: 'e1',
-    entityType: task,
+    ...cached,
     name: 'Server name',
     status: 'done elsewhere',
     description: 'new',
     summary: 'new summary',
     labels: ['server'],
-    stx: serverStx,
+    stx: { fieldTimestamps: { description: 200 } },
     updatedAt: '2026-01-02',
-    updatedBy: 'u2',
   };
-  const merge = (server = returned) =>
-    mergeReturnedRow({
-      cached,
-      returned: server,
-      mutatedKeys: ['description', 'labels'],
-      derivedKeys: { name: ['slug'] },
-      skipKeys: ['labels'],
-    });
+  /** The cached row once the response of a settled write is written over it. */
+  const settle = (server = returned) => {
+    queryClient.setQueryData(keys.detail.byId('e1'), cached);
+    writeReturnedRow(server, { skipKeys: ['labels'] });
+    return queryClient.getQueryData(keys.detail.byId('e1'));
+  };
 
-  afterEach(() => queryClient.getMutationCache().clear());
+  afterEach(() => queryClient.clear());
 
   it('takes every field of the stored row once no other edit of the row is queued, but the skipped keys and a description the server did not write', () => {
     // `labels` is skipped like the stubbed relations of a lite response.
-    expect(merge()).toEqual({ ...returned, labels: ['mine'] });
+    expect(settle()).toEqual({ ...returned, labels: ['mine'] });
 
-    // A response that carries the cached copy's description HLC timestamp did not write it: a collaborative patch survives.
-    expect(merge({ ...returned, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
+    // A response that carries the cached copy's description time did not write it: a collaborative patch survives.
+    expect(settle({ ...returned, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
   });
 
-  it('takes from the response only what this mutation changed, the columns the server derived from it and the HLC timestamps while another edit of the row is queued, so its optimistic value survives', () => {
+  it('leaves the row as it is while another edit of it is queued, so its optimistic value survives', () => {
     queryClient.getMutationCache().build(
       queryClient,
       { mutationKey: ['task', 'update'] },
@@ -75,6 +74,6 @@ describe('mergeReturnedRow', () => {
       },
     );
 
-    expect(merge()).toEqual({ ...cached, description: 'new', summary: 'new summary', stx: serverStx, updatedAt: '2026-01-02', updatedBy: 'u2' });
+    expect(settle()).toEqual(cached);
   });
 });

@@ -22,6 +22,8 @@ export interface EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (
     filtered: TFiltered;
     /** One flat list per home channel; omit `homeChannelId` for rows homed in the organization. */
     home: (organizationId: string, homeChannelId?: string) => [EntityType, 'list', string, string];
+    /** One flat list of every row of the organization the caller can read, whatever its home channel. */
+    all: (organizationId: string) => [EntityType, 'list', string, string];
   };
   detail: { base: [EntityType, 'detail']; byId: (id: string) => [EntityType, 'detail', string] };
   create: [EntityType, 'create'];
@@ -32,7 +34,10 @@ export interface EntityKeys<TFiltered extends (...args: never[]) => QueryKey = (
 /** The only object segment of a list key is its filter set. */
 export const isFilterSegment = isRecord;
 
-/** Sync splices rows into home lists; a cross-home or server-filtered list uses a filtered key and is invalidated. */
+/** Stands in an `all` key where a `home` key holds its channel id. */
+export const everyHome = '*';
+
+/** Sync splices rows into `home` and `all` lists; a server-filtered list uses a filtered key and is invalidated. */
 export const createEntityKeys = <TFilters extends object>(
   entityType: EntityType,
 ): EntityKeys<(filters: TFilters) => [EntityType, 'list', TFilters]> => ({
@@ -42,6 +47,7 @@ export const createEntityKeys = <TFilters extends object>(
     org: (organizationId: string) => [entityType, 'list', organizationId],
     filtered: (filters: TFilters) => [entityType, 'list', filters],
     home: (organizationId: string, homeChannelId?: string) => [entityType, 'list', organizationId, homeChannelId ?? organizationId],
+    all: (organizationId: string) => [entityType, 'list', organizationId, everyHome],
   },
   detail: { base: [entityType, 'detail'], byId: (id: string) => [entityType, 'detail', id] },
   create: [entityType, 'create'],

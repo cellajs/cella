@@ -4,8 +4,8 @@ import '~/query/tests/query-client-env';
 import { InfiniteQueryObserver, infiniteQueryOptions, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
-import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
+import type { PageRequest } from '~/query/lists/read-whole-list';
 import type { ListPage } from '~/query/types';
 
 // A list restored from the persisted cache with a dead token toasted a 400 on its next page and stalled there.

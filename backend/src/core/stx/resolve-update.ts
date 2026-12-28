@@ -1,88 +1,55 @@
 // review:unreviewed
 
+import { isDeepStrictEqual } from 'node:util';
 import { type ArrayDelta, applyArrayDelta, isArrayDelta } from '#/core/stx/array-delta';
-import { buildStx } from '#/core/stx/build-stx';
-import { createServerStx } from '#/core/stx/create-server-stx';
-import { filterNoOpFields, resolveFieldConflicts } from '#/core/stx/field-versions';
-import { advanceClock, generateServerHLC, isAheadOfClock } from '#/core/stx/hlc';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
-/** A stored row of any product table, with the stx its fields were last written under. */
+/** A stored row of any product table, with the times its fields were last edited at. */
 export type StxRow = Record<string, unknown> & { stx: StxBase };
 
 type ResolveDeltas<T> = { [K in keyof T]: T[K] extends ArrayDelta | undefined ? string[] | Exclude<T[K], ArrayDelta> : T[K] };
 
-interface ResolvedUpdate<T extends Record<string, unknown>> {
-  changed: true;
-  values: Partial<ResolveDeltas<T>>;
-  acceptedFieldNames: (keyof T & string)[];
-  stx: StxBase;
-}
+type UpdateResult<T extends Record<string, unknown>> = { changed: true; values: Partial<ResolveDeltas<T>>; stx: StxBase } | { changed: false };
 
-type UpdateResult<T extends Record<string, unknown>> = ResolvedUpdate<T> | { changed: false };
-
-interface PreparedOps {
-  scalarOps: Record<string, unknown>;
-  deltaOps: Record<string, ArrayDelta>;
-}
-
-function prepareOps(entity: Record<string, unknown>, ops: Record<string, unknown>): PreparedOps {
-  const scalarOps: Record<string, unknown> = {};
-  const deltaOps: Record<string, ArrayDelta> = {};
-
-  for (const [key, value] of Object.entries(ops)) {
-    if (isArrayDelta(value)) deltaOps[key] = value;
-    else scalarOps[key] = value;
-  }
-
-  return { scalarOps: filterNoOpFields(entity, scalarOps), deltaOps };
-}
-
-function resolvePreparedOps<T extends Record<string, unknown>>(entity: StxRow, prepared: PreparedOps, stx: StxBase): UpdateResult<T> {
-  const acceptedFields = resolveFieldConflicts(prepared.scalarOps, stx.fieldTimestamps, entity.stx.fieldTimestamps);
-
-  const resolvedArrays: Record<string, string[]> = {};
-  for (const [key, delta] of Object.entries(prepared.deltaOps)) {
-    const current = Array.isArray(entity[key]) ? entity[key] : [];
-    const next = applyArrayDelta(current, delta);
-    if (next.length !== current.length || next.some((id, i) => id !== current[i])) resolvedArrays[key] = next;
-  }
-
-  const acceptedFieldNames = [...Object.keys(acceptedFields), ...Object.keys(resolvedArrays)];
-  if (acceptedFieldNames.length === 0) return { changed: false };
-
-  return {
-    changed: true,
-    values: { ...acceptedFields, ...resolvedArrays } as Partial<ResolveDeltas<T>>,
-    acceptedFieldNames: acceptedFieldNames as (keyof T & string)[],
-    stx: buildStx(stx, entity, acceptedFieldNames),
-  };
+/**
+ * The time to store for an edit of one field, or null when the edit loses to the stored one.
+ * It is later than the stored time even when both edits carry one time: clients keep a cached description while its time is equal.
+ * @param sent - Absent for a field edited on arrival; a time ahead of `now` counts as `now`.
+ * @param stored - Loses when it lies ahead of `now`, which only a clock that ran fast can have written.
+ */
+function mergedTime(sent: number | undefined, stored: unknown, now: number): number | null {
+  const time = Math.min(sent ?? now, now);
+  const held = typeof stored === 'number' ? stored : 0;
+  return held > now || time >= held ? Math.max(time, held + 1) : null;
 }
 
 /**
- * Resolves field operations. The HLC timestamp a scalar field was edited at orders it: it loses to an edit made later, whenever it arrives.
- * A field without one, or with one this server's clock has not reached, counts as edited now.
+ * Resolves field operations on a row the enclosing transaction holds locked. A set delta always applies. A scalar field loses to an
+ * edit of it made later, whenever it arrives. A field without a time counts as edited now.
  */
-export function resolveFieldOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx: StxBase): UpdateResult<T> {
-  const prepared = prepareOps(entity, ops);
-  const fieldTimestamps = { ...stx.fieldTimestamps };
-  const editedNow = Object.keys(prepared.scalarOps).filter((field) => !fieldTimestamps[field] || isAheadOfClock(fieldTimestamps[field], 0));
+export function resolveFieldOps<T extends Record<string, unknown>>(entity: StxRow, ops: T, stx?: StxBase): UpdateResult<T> {
+  const now = Date.now();
+  const values: Record<string, unknown> = {};
+  const fieldTimestamps = { ...entity.stx.fieldTimestamps };
 
-  if (editedNow.length > 0) {
-    for (const field of editedNow) {
-      const storedHLC = entity.stx.fieldTimestamps[field];
-      if (storedHLC) advanceClock(storedHLC);
+  for (const [field, op] of Object.entries(ops)) {
+    const current = entity[field];
+    if (isArrayDelta(op)) {
+      const held = Array.isArray(current) ? current : [];
+      const next = applyArrayDelta(held, op);
+      if (!isDeepStrictEqual(held, next)) values[field] = next;
+      continue;
     }
-    const timestamp = generateServerHLC(stx.sourceId);
-    for (const field of editedNow) fieldTimestamps[field] = timestamp;
+    if (isDeepStrictEqual(current, op)) continue;
+    const time = mergedTime(stx?.fieldTimestamps[field], fieldTimestamps[field], now);
+    if (time === null) continue;
+    values[field] = op;
+    fieldTimestamps[field] = time;
   }
 
-  return resolvePreparedOps<T>(entity, prepared, { ...stx, fieldTimestamps });
+  if (Object.keys(values).length === 0) return { changed: false };
+  return { changed: true, values: values as Partial<ResolveDeltas<T>>, stx: { fieldTimestamps } };
 }
 
-/**
- * Resolves a write the server makes itself: every changed scalar field counts as edited now.
- * @param baseStx Keeps a client's mutation and source ids for idempotency and echo recognition; a write no client asked for omits it.
- */
-export const resolveServerFieldOps = <T extends Record<string, unknown>>(entity: StxRow, ops: T, baseStx: StxBase = createServerStx()) =>
-  resolveFieldOps<T>(entity, ops, { ...baseStx, fieldTimestamps: {} });
+/** Resolves a write the server makes itself: every changed scalar field counts as edited now. */
+export const resolveServerFieldOps = <T extends Record<string, unknown>>(entity: StxRow, ops: T) => resolveFieldOps<T>(entity, ops);

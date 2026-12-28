@@ -9,7 +9,6 @@ import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { ActType } from '#/modules/activities/act-types';
 import type { ActivityDetails, SourceDetails } from '#/modules/activities/activity-messages';
-import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
 /** How an activity is filtered: `content` is a product row change, the other kinds sort every other activity. */
 export const activityKinds = ['content', 'access', 'admin', 'auth'] as const;
@@ -43,7 +42,6 @@ export const activitiesTable = defineTable(
     ...activityChannelColumns(),
     createdAt: isoTimestamp().defaultNow().notNull(),
     changedFields: jsonb().$type<string[]>(),
-    stx: jsonb().$type<StxBase>(),
     kind: varchar({ enum: activityKinds }).notNull(),
     outcome: varchar({ enum: activityOutcomes }).notNull(),
     source: varchar({ enum: activitySources }).notNull(),

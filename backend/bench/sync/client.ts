@@ -69,8 +69,8 @@ export function createSyncClient(options: SyncClientOptions) {
   const organizationId = options.organizationId ?? benchOrgId;
   const listPath = product.listPath(options.organizationPath ?? benchOrgPath);
   const listName = `GET ${product.listPath('')}`;
-  // The source of the client's own edits: a frame whose rows are all its own leads to no read.
-  const sourceId = uuidv7();
+  // Gives the client a spread moment of its own, as a browser tab has.
+  const tabId = uuidv7();
   const headers = { cookie };
 
   const rows = new Map<string, string>();
@@ -154,7 +154,7 @@ export function createSyncClient(options: SyncClientOptions) {
     if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
     const window = windowMs ?? defaultJitterWindowMs;
     const delay =
-      mode === 'immediate' || window <= 0 ? 0 : Math.min(jitterHash(`${sourceId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
+      mode === 'immediate' || window <= 0 ? 0 : Math.min(jitterHash(`${tabId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
     metrics.histogram('sync.reaction_delay_ms', delay);
     if (delay === 0) void drain();
     else timer = setTimeout(() => void drain(), delay);
@@ -163,20 +163,11 @@ export function createSyncClient(options: SyncClientOptions) {
   function onChange(change: StreamChange, at: number): void {
     if (change.productType !== product.type || change.organizationId !== organizationId) return;
     options.onChange?.(change, at);
-    // A `moveOut` frame only removes: its rows are in no range the client can read.
-    if (change.action === 'moveOut') {
-      for (const row of change.rows) rows.delete(row.subjectId);
-      return;
-    }
-    const seqs = change.rows.flatMap(({ seq }) => (seq === null ? [] : [seq]));
-    if (change.overflow?.untilSeq != null) seqs.push(change.overflow.untilSeq);
-    if (seqs.length === 0) return;
+    // A listed row without a `seq` has no row left to fetch. The bench causes no frame with neither rows nor a range.
+    for (const { subjectId, seq } of change.rows ?? []) if (seq === null) rows.delete(subjectId);
+    if (change.untilSeq === null) return;
     metrics.counter('sse.changes');
-    if (change.rows.length > 0 && change.rows.every((row) => row.stx?.sourceId === sourceId)) {
-      announced = Math.max(announced, ...seqs);
-      return;
-    }
-    announce(Math.max(...seqs), change.jitterWindow);
+    announce(change.untilSeq, change.jitterWindow);
   }
 
   function onEvent({ event, data }: SseEvent, opened: () => void): void {
@@ -256,7 +247,7 @@ export function createSyncClient(options: SyncClientOptions) {
     if (flush) await drain();
   }
 
-  /** Reads the whole list like `fetchAllPages` does and replaces the rows the client holds. */
+  /** Reads the whole list like `readWholeList` does, page after page by token, and replaces the rows the client holds. */
   async function readAll(pageSize = chunkSize): Promise<{ pages: number; firstPageMs: number; totalMs: number }> {
     const started = performance.now();
     const read = async (query: Record<string, string>) => {
@@ -267,12 +258,9 @@ export function createSyncClient(options: SyncClientOptions) {
       if (!res.ok) throw new Error(`${listName} returned ${res.status}`);
       return res.json() as { results: Row[]; nextPageToken?: string; totalSize: number };
     };
-    const first = await read({});
+    let last = await read({});
     const firstPageMs = performance.now() - started;
-    const size = first.results.length;
-    const remaining = first.nextPageToken && size > 0 ? Math.ceil((first.totalSize - size) / size) : 0;
-    const pages = [first, ...(await Promise.all(Array.from({ length: remaining }, (_, i) => read({ skip: String((i + 1) * size) }))))];
-    let last = pages[pages.length - 1];
+    const pages = [last];
     while (last.nextPageToken) {
       last = await read({ pageToken: last.nextPageToken });
       pages.push(last);
@@ -285,7 +273,6 @@ export function createSyncClient(options: SyncClientOptions) {
 
   return {
     rows,
-    sourceId,
     /** The sequence value up to which the client has read everything; null before its first catchup. */
     get cursor() {
       return cursor;

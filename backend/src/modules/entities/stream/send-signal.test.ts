@@ -73,19 +73,6 @@ describe('sendSignal: who hears it', () => {
     expect(otherOrg).toEqual([]);
   });
 
-  it('carries the counter a durable signal was given, and no counter field otherwise', async () => {
-    const frames = openStream('user-a');
-
-    await sendSignal(testSignalType, toUser('user-a'), { organizationId: org, counter: 5 });
-    await sendSignal(testSignalType, toUser('user-a'), { organizationId: org });
-
-    expect(frames.map(({ data }) => JSON.parse(data))).toEqual([
-      { type: 'signal-test.changed', organizationId: org, subjectId: null, counter: 5 },
-      { type: 'signal-test.changed', organizationId: org, subjectId: null },
-    ]);
-    expect(frames[1].data).not.toContain('counter');
-  });
-
   it('must not send a type no module declared for that audience', async () => {
     const frames = openStream('user-a');
 

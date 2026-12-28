@@ -44,5 +44,5 @@ export type ChannelListQuery = (params: ChannelListParams) => ChannelListQueryOp
 
 export type DehydratedQuery = DehydratedState['queries'][number];
 
-/** A queued mutation as the persister stores it: `meta.variablesVersion` is the version of its variables. */
+/** A queued mutation as the persister stores it. */
 export type DehydratedMutation = DehydratedState['mutations'][number];

@@ -4,7 +4,6 @@ import type { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { buildStx } from '#/core/stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
@@ -12,7 +11,7 @@ import { recordAct } from '#/modules/activities/record-act';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
-import { type BundleResponse, bundleBodies, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
+import { type BundleResponse, bundleBodies, type bundleCreateBodySchema } from '#/modules/bundle/bundle-schema';
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
@@ -34,9 +33,9 @@ export const activeBundlesPerCreator = 10;
  */
 export async function createBundleOp(
   ctx: OrgContext,
-  rawInput: z.infer<typeof bundleCreateBodyStxSchema>,
+  rawInput: z.infer<typeof bundleCreateBodySchema>,
 ): Promise<{ bundle: BundleResponse; created: boolean }> {
-  const [{ stx, volumeCount, ...input }] = await bundleBodies.normalizeCreateItems(ctx, [rawInput]);
+  const [{ volumeCount, ...input }] = await bundleBodies.normalizeCreateItems(ctx, [rawInput]);
   const { organization } = ctx.var;
 
   const [replayed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
@@ -55,7 +54,6 @@ export async function createBundleOp(
       organizationId: organization.id,
       createdAt: getIsoDate(),
       createdBy: ctx.var.actor.id,
-      stx: buildStx(stx),
     };
     const { columns: homeColumns } = await resolveRowHome(txCtx, 'bundle', {}, values);
     // Locked before the count: two creates by one person count one after the other.

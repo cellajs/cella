@@ -101,18 +101,17 @@ describe('Embedded ids and create homes', async () => {
     createItem: z.object({ id: z.string() }),
     fieldOps: { attachments: arrayDeltaSchema(z.string()) },
   });
-  const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
 
   it('must not keep an embedded id of a create that the writer cannot read', async () => {
-    const items = [{ id: generateId(), attachments: [hidden, readable], stx }];
+    const items = [{ id: generateId(), attachments: [hidden, readable] }];
     const kept = await tenantRead(await memberContext(), (readCtx) => hostContract.normalizeCreateItems(readCtx, items));
     expect(kept).toMatchObject([{ attachments: [readable] }]);
   });
 
   describe('an update', () => {
-    const entity = { attachments: [hidden], stx };
+    const entity = { attachments: [hidden], stx: { fieldTimestamps: {} } };
     const update = async (ops: Record<string, unknown>) =>
-      tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops, stx));
+      tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops));
     const add = (ids: string[]) => ({ add: ids, remove: [] });
 
     it('must not add an embedded id the writer cannot read, and keeps the ids the row holds', async () => {

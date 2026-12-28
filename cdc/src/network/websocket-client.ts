@@ -13,7 +13,7 @@ const wsOpen = 1;
 
 const apiUnreachable = () => new Error('The API is not reachable');
 
-/** Cap on WebSocket reconnect backoff while flushes wait. */
+/** Cap on WebSocket reconnect backoff while the API is away. */
 const maxReconnectDelayMs = 5_000;
 
 const baseReconnectDelayMs = 1_000;
@@ -36,8 +36,10 @@ class WebSocketClient {
   /** Start of current API outage; null while connected or before any failed attempt. */
   apiAwaySince: Date | null = null;
 
-  /** Invoked when a WebSocket connection opens, before releasing waiting flushes. */
+  /** Invoked when a WebSocket connection opens, before `whenConnected` resolves. */
   onOpen: (() => void) | null = null;
+  /** Invoked at the start of an API outage, not at a deliberate `close`. */
+  onAway: (() => void) | null = null;
 
   constructor(url: string) {
     this.url = url;
@@ -95,7 +97,7 @@ class WebSocketClient {
     return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
   }
 
-  /** Permanently closes the WebSocket connection and rejects all waiting flushes. */
+  /** Permanently closes the WebSocket connection and rejects a pending `whenConnected`. */
   close(): void {
     this.closedForGood = true;
     this.clearReconnect();
@@ -112,7 +114,8 @@ class WebSocketClient {
     // Preserve first disconnect timestamp across retry attempts.
     if (!this.apiAwaySince) {
       this.apiAwaySince = new Date();
-      log.warn('API away: flushes wait and the WAL keeps the changes');
+      log.warn('API away: CDC stops reading and the WAL keeps the changes');
+      this.onAway?.();
     }
 
     this.scheduleReconnect();

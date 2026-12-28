@@ -100,7 +100,6 @@ describe('Bundles', async () => {
       volumeCount,
       fileCount: 1,
       totalBytes: 1000,
-      stx: { mutationId: id, sourceId: 'test', fieldTimestamps: {} },
     };
     return { id, ...(await call(createBundle, { path: path(), body, headers: as(user) })) };
   };
@@ -342,8 +341,6 @@ describe('Bundles', async () => {
     expect(data.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
     expect(again.data).toMatchObject({ tusUrl: data.tusUrl, assemblyUrl: data.assemblyUrl });
     expect(sentAssemblies()).toHaveLength(1);
-    // The start writes fields only the server writes: the stored `stx` stays the create's.
-    expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'test' });
   });
 
   it('rejects a start while another start of the volume holds it', async () => {
@@ -427,7 +424,6 @@ describe('Bundles', async () => {
       activityId: `act:${generateId()}`,
       actorId: null,
       changedFields: null,
-      stx: null,
       rowData: { id, organizationId: organization.id },
     };
     const event = mockProductEvent({
@@ -630,7 +626,6 @@ describe('Bundles', async () => {
     expect(deletedAtOf('idleBuilding')).toEqual(expect.any(String));
     expect(deletedAtOf('readyRecently')).toBeNull();
     expect(deletedAtOf('busyBuilding')).toBeNull();
-    expect(stored.find((row) => row.id === ids.readyLongAgo)?.stx).toMatchObject({ sourceId: 'retention' });
 
     const queued = await maintenanceDb
       .select({ entityId: deletedStorageTable.entityId, storage: deletedStorageTable.storage })

@@ -16,7 +16,7 @@ import {
   resolveLinkCard,
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
-import { appConfig, hierarchy } from 'shared';
+import { appConfig } from 'shared';
 import type { AttachmentKind } from 'shared/file-kind';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
@@ -42,14 +42,14 @@ import {
 } from '~/modules/attachment/query-mutations';
 import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { levelOfDecibels, poolLevels } from '~/modules/common/waveform';
-import { shareFieldKeys, shareMutationOptions } from '~/modules/share/share-status';
+import { shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
 import { createProductKeys } from '~/query/lists/create-query-keys';
 import { setDetailQueryDefaults } from '~/query/lists/detail-query-defaults';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { findInCache, primedDetail } from '~/query/lists/find-in-list-cache';
 import { existingRows, tokenPaging } from '~/query/lists/infinite-query-options';
+import { readWholeList } from '~/query/lists/read-whole-list';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import type { OrgRow } from '~/query/lists/types';
@@ -59,11 +59,10 @@ import type { ListFilters, MutationData, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, syncWriteOptions } from '~/query/writes/mutation-queue';
-import { registerVariablesVersion } from '~/query/writes/mutation-variables';
+import { registerVariablesUpgrade } from '~/query/writes/mutation-variables';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
 import { productUpdateOptions, productUpdateVariables, writeReturnedRow } from '~/query/writes/product-update';
-import { createStxForCreate } from '~/query/writes/stx';
 import { withVariablesFrom } from '~/query/writes/with-variables-from';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
@@ -114,17 +113,11 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   );
 };
 
-/** When attachments can home below the organization, the org-wide list takes a filtered key that sync refetches. */
-const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((type) => type !== 'organization');
-
-const canonicalListKey = (organizationId: string) =>
-  orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId);
-
 export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
-      queryKey: canonicalListKey(organizationId),
-      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { organizationId }, query: page }).then(existingRows)),
+      queryKey: keys.list.all(organizationId),
+      queryFn: async () => readWholeList((page) => listAttachments({ path: { organizationId }, query: page }).then(existingRows)),
     }),
   );
 
@@ -223,7 +216,7 @@ export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, C
   mutationFn: createAttachmentsMutationFn,
   onMutate: ({ organizationId, data }) => {
     const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, organizationId }));
-    writeRows(optimisticAttachments, canonicalListKey(organizationId));
+    writeRows(optimisticAttachments);
     return { optimisticAttachments };
   },
   onError: (error, { organizationId }, context) => {
@@ -231,11 +224,7 @@ export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, C
     removeCreatedRows('attachment', organizationId, context?.optimisticAttachments);
   },
   onSuccess: ({ results }, { organizationId }, context) =>
-    writeCreatedRows('attachment', organizationId, {
-      stored: results,
-      optimistic: context?.optimisticAttachments,
-      spanningList: canonicalListKey(organizationId),
-    }),
+    writeCreatedRows('attachment', organizationId, { stored: results, optimistic: context?.optimisticAttachments }),
   onSettled: (_data, error, variables) => {
     if (error) invalidateOrgLists(variables.organizationId);
   },
@@ -260,7 +249,7 @@ export const resolveLinkCardOptions = mutationOptions<ResolveLinkCardResponse, A
 export const useAttachmentCreateMutation = (organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);
 
-  const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ organizationId, data, stx: createStxForCreate() });
+  const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ organizationId, data });
   return withVariablesFrom(mutation, toVariables);
 };
 
@@ -275,14 +264,14 @@ export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ attachment }) => writeReturnedRow(attachment, { mutatedKeys: shareFieldKeys }),
+    onSuccess: ({ attachment }) => writeReturnedRow(attachment),
   });
 
 export const useAttachmentUnshareMutation = () =>
   useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (attachment) => writeReturnedRow(attachment, { mutatedKeys: shareFieldKeys }),
+    onSuccess: (attachment) => writeReturnedRow(attachment),
   });
 
 export const useSharedAttachment = ({ linkCode }: VisitorViewProps) =>
@@ -333,8 +322,8 @@ queryClient.setMutationDefaults(keys.create, attachmentCreateOptions);
 queryClient.setMutationDefaults(keys.update, attachmentUpdateOptions);
 queryClient.setMutationDefaults(keys.delete, attachmentDeleteOptions);
 
-// Version 2 of a create sends each row's `size` as a byte count; a bundle of version 1 queued it as a string.
-registerVariablesVersion(keys.create, 2, (variables) => {
+// An older release queued each row's `size` as a string; a create sends a byte count.
+registerVariablesUpgrade(keys.create, (variables) => {
   if (typeof variables !== 'object' || variables === null || !('data' in variables) || !Array.isArray(variables.data)) return null;
   const data = variables.data.map((row: unknown) =>
     typeof row === 'object' && row !== null && 'size' in row && typeof row.size === 'string' ? { ...row, size: Number(row.size) } : row,

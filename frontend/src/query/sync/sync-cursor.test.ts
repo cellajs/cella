@@ -11,7 +11,8 @@ const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { syncedListOptions } = await import('~/query/lists/synced-list-options');
 const { queryClient } = await import('~/query/query-client');
-const { applyRange, invalidateLane, rangeOf, startOver } = await import('~/query/sync/sync-cursor');
+const { fetchRange } = await import('~/query/sync/sync-cache');
+const { applyRange, dropRows, invalidateLane, rangeOf, startOver } = await import('~/query/sync/sync-cursor');
 const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, syncStore } = await import('~/query/sync/sync-store');
 
 const lane = { organizationId: 'org-1', productType: 'attachment' as const };
@@ -74,13 +75,29 @@ describe('a change is in every cached query, or the query is invalidated', () =>
   it('drops a range of the old sync counters that returns after they were rebuilt', () => {
     const range = rangeTo(24, 20);
     queryClient.setQueryData(homeKey, list(row('a', 'old', 1)));
-    startOver(0);
+    startOver([{ ...lane, frontier: 16 }]);
     syncStore.setState({ generation: 2 });
-    setCursor(lane, 16);
 
     expect(applyRange(range, [row('a', 'of the old sync counters', 21)], 'active')).toBeNull();
     expect(cursorOf(lane)).toBe(16);
     expect(names()).toEqual(['a:old']);
+  });
+
+  it.each([
+    ['moved out of reach', () => dropRows(lane, ['a'])],
+    ['was deleted without a tombstone', () => invalidateLane(lane, 'none')],
+  ])('must not write a row back that %s while a range listing it was fetched', async (_case, meanwhile) => {
+    registerEntityQueryKeys(keys, async () => {
+      meanwhile();
+      return { results: [row('a', 'renamed', 2), row('b', 'b', 3)], totalSize: 2 };
+    });
+    queryClient.setQueryData(homeKey, list(row('b', 'b', 1)));
+
+    const range = rangeTo(3);
+    applyRange(range, await fetchRange(range), 'none');
+
+    expect(names()).toEqual(['b:b']);
+    expect(cursorOf(lane)).toBe(3);
   });
 
   it('gives an organization that left no cursor back', () => {

@@ -9,7 +9,6 @@ import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-blo
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { testDatabaseUrl } from 'shared/testing/test-db';
-import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { baseDb } from '#/db/db';
@@ -367,7 +366,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
     const { response } = await call(batchDeleteAttachments, {
       path: { organizationId: tenant.organization.id },
-      body: { ids: [attachment.id], stx: { mutationId: generateId(), sourceId: 'yjs-outside-write' } },
+      body: { ids: [attachment.id] },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(response.status).toBe(200);

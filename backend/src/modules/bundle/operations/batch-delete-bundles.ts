@@ -6,7 +6,6 @@ import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-sto
 import { cancelAssembly } from '#/lib/transloadit';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { deleteProductsOp } from '#/modules/entities/operations/delete-products';
-import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { log } from '#/utils/logger';
 
 /** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
@@ -29,12 +28,12 @@ async function clearBundleStorage(removed: BundleModel[]) {
 }
 
 /** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
-export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
+export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[]) {
   const {
     results,
     rejectedIds,
     onDeleteResult: removed = [],
-  } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, stx, onDelete: async (_txCtx, deleted) => deleted });
+  } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, onDelete: async (_txCtx, deleted) => deleted });
 
   await clearBundleStorage(removed);
   return { results, rejectedIds };

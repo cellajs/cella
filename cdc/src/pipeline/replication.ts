@@ -136,13 +136,15 @@ export async function runFullResets(slotCreated: boolean): Promise<void> {
 }
 
 /**
- * Reconnect loop until shutdown; each subscription starts at the slot's acknowledged LSN with empty buffers.
- * Unacknowledged changes replay idempotently.
+ * Reconnect loop until shutdown; each subscription starts at the slot's acknowledged LSN with empty buffers and
+ * lives while the socket to the API is open. Unacknowledged changes replay idempotently.
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
   { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = runFullResets }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
+  wsClient.onAway = () => void replicationState.client?.stop();
+
   while (!replicationState.stopping) {
     let client: LogicalReplicationService | null = null;
     try {
@@ -165,6 +167,8 @@ export async function subscribeWithReconnect(
 
       // Stop before creating a new client if shutdown began during setup.
       if (replicationState.stopping) break;
+      // The socket may have closed during setup, with no client to stop.
+      if (!wsClient.isConnected()) continue;
       client = createClient();
       replicationState.client = client;
 

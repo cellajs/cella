@@ -27,8 +27,6 @@ export const otel: OtelSDK = createOtelSDK({
   pool: { name: 'cdc', load: async () => (await import('./db')).cdcDb.$client },
 });
 
-const replicationStatusValues = { stopped: 0, paused: 1, active: 2 } as const;
-
 const meter = otel.meterProvider.getMeter('cdc-health');
 
 meter
@@ -56,12 +54,10 @@ meter
     result.observe(failure ? Math.round((Date.now() - Date.parse(failure.since)) / 1000) : 0);
   });
 
-meter
-  .createObservableGauge('cdc.replication.status', { description: 'Replication status (0=stopped, 1=paused, 2=active)' })
-  .addCallback(async (result) => {
-    const { replicationStatus } = await import('./replication-health-status');
-    result.observe(replicationStatusValues[replicationStatus()]);
-  });
+meter.createObservableGauge('cdc.replication.status', { description: 'Whether CDC reads the replication slot (0/1)' }).addCallback(async (result) => {
+  const { replicationState } = await import('./replication-state');
+  result.observe(replicationState.subscribed ? 1 : 0);
+});
 
 const tracer = trace.getTracer(serviceTelemetry.name);
 

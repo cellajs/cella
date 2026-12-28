@@ -38,7 +38,6 @@ const { patchEmbeddingHostsOf } = await import('~/query/lists/embedding-hosts');
 const { patchRow, writeReturnedRow } = await import('~/query/writes/product-update');
 const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
-const { createStxForDelete } = await import('~/query/writes/stx');
 
 // The synthetic 'label' and 'task' types exist only in this file's mock of `shared`, hence the casts.
 const labelType = 'label' as ProductEntityType;
@@ -138,7 +137,7 @@ describe('the write steps of an embedded product', () => {
     patchRow(labelType, 'l1', { name: 'patched' });
     expect(hostCopies()).toMatchObject([{ name: 'patched' }]);
 
-    writeReturnedRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
+    writeReturnedRow(labelRow('stored', '2999-01-01'));
     expect(hostCopies()).toMatchObject([{ name: 'stored' }]);
   });
 
@@ -146,7 +145,7 @@ describe('the write steps of an embedded product', () => {
     let respond: (value: { rejectedIds: string[] }) => void = () => {};
     const send = vi.fn(() => new Promise<{ rejectedIds: string[] }>((resolve) => (respond = resolve)));
     const mutation = queryClient.getMutationCache().build(queryClient, productDeleteOptions({ keys: labelKeys, send }));
-    const deleted = mutation.execute({ organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
+    const deleted = mutation.execute({ organizationId: org, rows: [labelRow('old', '2026-01-01')] });
 
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     expect(hostCopies()).toEqual([]);

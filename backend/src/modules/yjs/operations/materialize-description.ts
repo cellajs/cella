@@ -1,9 +1,7 @@
 // review:unreviewed
 
 import { nestsTooDeep } from 'shared/documents/document-limits';
-import { uuidv7 } from 'uuidv7';
 import { AppError } from '#/core/app-error';
-import { hlcAfter } from '#/core/stx/hlc';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -59,7 +57,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
   // The merge holds the stored value and never loses to it: an outside write it lacks gets 409.
-  const editedHLC = hlcAfter(row.stx.fieldTimestamps.description, Date.parse(input.editedAt), 'yjs-relay');
+  const storedAt: number | undefined = row.stx.fieldTimestamps.description;
+  const editedAt = Math.max(Date.parse(input.editedAt), (storedAt ?? 0) + 1);
 
   for (const editorId of input.editors) {
     const user = users.find((candidate) => candidate.id === editorId);
@@ -72,7 +71,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
       await yjsMaterializeWindow.run({ entityId: input.entityId, outsideWriteIds: input.outsideWriteIds }, () =>
         materializer(ctx, input.entityId, {
           ops: { description },
-          stx: { mutationId: uuidv7(), sourceId: 'yjs-relay', fieldTimestamps: { description: editedHLC } },
+          stx: { fieldTimestamps: { description: editedAt } },
         }),
       );
       return { sanitized };

@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { hashKey, type MutationFunctionContext } from '@tanstack/react-query';
-import { exceedsDeltaBound, foldUpdates } from 'shared/sync/fold-updates';
+import type { StxBase } from 'sdk';
+import { exceedsDeltaBound, type FieldOps, foldUpdates } from 'shared/sync/fold-updates';
 import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
@@ -15,15 +16,16 @@ type Row = Record<string, unknown>;
 export interface QueuedUpdateItem {
   id: string;
   ops: Row;
-  stx: Row;
+  stx: StxBase;
 }
 
-// Folded per-row payload and the queued mutation variable objects merged into it.
-interface RunEntry {
-  item: QueuedUpdateItem;
-  fieldTimestamps: Record<string, string>;
+// One row's folded edits and the queued mutation variable objects merged into them.
+interface RunEntry extends FieldOps {
+  id: string;
   members: object[];
 }
+
+const itemOf = ({ id, ops, fieldTimestamps }: RunEntry): QueuedUpdateItem => ({ id, ops, stx: { fieldTimestamps } });
 
 // Pre-resolved responses for queued updates already sent as part of an earlier batch.
 const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
@@ -65,18 +67,15 @@ function collectRun(
     if (!entry) {
       if (run.size > 0 && (run.size === batchUpdateMax || !allBatchable || !batchable(update.ops))) break;
       allBatchable = batchable(update.ops);
-      const item = { id: update.id, ops: update.ops, stx: update.stx };
-      run.set(update.id, { item, fieldTimestamps: update.fieldTimestamps, members: [queued] });
+      run.set(update.id, { id: update.id, ops: update.ops, fieldTimestamps: update.fieldTimestamps, members: [queued] });
       continue;
     }
 
-    const folded = foldUpdates({ ops: entry.item.ops, fieldTimestamps: entry.fieldTimestamps }, update);
+    const folded = foldUpdates(entry, update);
     const fits = !exceedsDeltaBound(folded.ops) && (run.size === 1 || batchable(folded.ops));
     if (!fits) break;
     allBatchable = allBatchable && batchable(folded.ops);
-    entry.item = { id: update.id, ops: folded.ops, stx: { ...update.stx, fieldTimestamps: folded.fieldTimestamps } };
-    entry.fieldTimestamps = folded.fieldTimestamps;
-    entry.members.push(queued);
+    run.set(update.id, { id: update.id, ...folded, members: [...entry.members, queued] });
   }
   return [...run.values()];
 }
@@ -113,11 +112,11 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   let rejected = new Set<string>();
   try {
     if (run.length === 1 || !many) {
-      // Cast: the folded ops and stx hold the fields and HLC timestamps of this row's own queued updates.
-      const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
+      // Cast: the folded ops and stx hold the fields and edit times of this row's own queued updates.
+      const row = await single({ ...variables, ...itemOf(run[0]) } as UpdateVariables<TOps>);
       rows.set(row.id, row);
     } else {
-      const response = await many({ organizationId, items: run.map(({ item }) => item) });
+      const response = await many({ organizationId, items: run.map(itemOf) });
       for (const row of response.results) rows.set(row.id, row);
       rejected = new Set(response.rejectedIds);
     }
@@ -134,13 +133,13 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     return sendSingle();
   }
 
-  for (const { item, members } of run) {
-    const row = rows.get(item.id);
-    if (row) reportReplacedFields(item, row);
-    for (const member of members) {
+  for (const entry of run) {
+    const row = rows.get(entry.id);
+    if (row) reportReplacedFields(itemOf(entry), row);
+    for (const member of entry.members) {
       if (member === variables) continue;
       if (row) handed.set(member, { row });
-      else if (rejected.has(item.id)) handed.set(member, { error: rejection() });
+      else if (rejected.has(entry.id)) handed.set(member, { error: rejection() });
     }
   }
 

@@ -22,7 +22,6 @@ import type {
   ExportServerRejection,
 } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
-import { createStxForCreate } from '~/query/writes/stx';
 import { pause } from '~/utils/waits';
 
 export const exportLevels: readonly ExportLevel[] = ['data', 'documents', 'files'];
@@ -127,7 +126,6 @@ async function handOver(
     volumeCount: volumes.length,
     fileCount: volumes.reduce((sum, { fileEntries }) => sum + fileEntries.length, 0),
     totalBytes: volumes.reduce((sum, { bytes }) => sum + bytes, 0),
-    stx: createStxForCreate(),
   };
 
   let bundle: Bundle;

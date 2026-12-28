@@ -27,11 +27,11 @@ describe('Product shares', async () => {
   const othersRowId = generateId();
   const demoRowId = generateId();
 
-  const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
+  const target = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
     path: { organizationId: tenant.organization.id, attachmentId },
-    body: {},
     headers: { ...defaultHeaders, Cookie: sessionCookie },
   });
+  const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({ ...target(tenant, attachmentId, sessionCookie), body: {} });
   const shareOf = async (id: string) => {
     const [row] = await maintenanceDb
       .select({ shared: attachmentsTable.shared, sharedBy: attachmentsTable.sharedBy, linkCode: attachmentsTable.linkCode })
@@ -79,11 +79,11 @@ describe('Product shares', async () => {
     expect(attachment).toMatchObject({ id: othersRowId, shared: true, linkCode });
     expect(attachment).not.toHaveProperty('sharedBy');
 
-    await expectRejection(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
+    await expectRejection(await call(unshareAttachment, target(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toEqual({ shared: true, sharedBy: uploader.id, linkCode });
 
     // The organization admin may update the row, and so ends the share.
-    const ended = await call(unshareAttachment, request(live, othersRowId, live.sessionCookie));
+    const ended = await call(unshareAttachment, target(live, othersRowId, live.sessionCookie));
     expect(ended.response.status).toBe(200);
     expect(ended.data).toMatchObject({ id: othersRowId, shared: false, shareEndsAt: null });
     // The row keeps its link, which now opens to its readers alone.
