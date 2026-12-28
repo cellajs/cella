@@ -59,7 +59,7 @@ afterEach(() => {
 describe('a change is in every cached query, or the query is invalidated', () => {
   it('writes the rows of a range again into a list that was being read', async () => {
     const changes = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
-    await readDuring(() => void applyRange(rangeTo(4), { rows: changes, complete: true }, 'active'));
+    await readDuring(() => void applyRange(rangeTo(4), changes, 'active'));
 
     expect(names()).toEqual(['a:renamed', 'c:created']);
     expect(isInvalidated()).toBe(false);
@@ -78,7 +78,7 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     syncStore.setState({ generation: 2 });
     setCursor(lane, 16);
 
-    expect(applyRange(range, { rows: [row('a', 'of the old sync counters', 21)], complete: true }, 'active')).toBeNull();
+    expect(applyRange(range, [row('a', 'of the old sync counters', 21)], 'active')).toBeNull();
     expect(cursorOf(lane)).toBe(16);
     expect(names()).toEqual(['a:old']);
   });
@@ -87,7 +87,7 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     const range = rangeTo(4);
     keepOrgs(new Set());
 
-    expect(applyRange(range, { rows: [], complete: true }, 'active')).toBeNull();
+    expect(applyRange(range, [], 'active')).toBeNull();
     expect(cursorOf(lane)).toBeUndefined();
   });
 
@@ -95,13 +95,13 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     keepOrgs(new Set());
     keepOrgs(new Set(['org-1']));
 
-    applyRange(rangeTo(9, 8), { rows: [], complete: true }, 'active');
+    applyRange(rangeTo(9, 8), [], 'active');
     expect(cursorOf(lane)).toBeUndefined();
   });
 
-  it('invalidates a cached detail with the lists when a range came back short', () => {
+  it('invalidates a cached detail with the lists when a range could not be fetched', () => {
     queryClient.setQueryData(keys.detail.byId('a'), row('a', 'old', 1));
-    applyRange(rangeTo(4), { rows: [], complete: false }, 'active');
+    applyRange(rangeTo(4), null, 'active');
 
     expect(isInvalidated(keys.detail.byId('a'))).toBe(true);
     expect(cursorOf(lane)).toBe(4);
@@ -117,7 +117,7 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     }).subscribe(() => {});
     expect(queryClient.getQueryState(detailKey)?.fetchStatus).toBe('fetching');
 
-    applyRange(rangeTo(4), { rows: [], complete: false }, 'none');
+    applyRange(rangeTo(4), null, 'none');
     close();
 
     expect(queryClient.getQueryState(detailKey)?.fetchStatus).toBe('idle');

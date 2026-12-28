@@ -17,6 +17,7 @@ import type {
   ConfigMode,
   DeepPartial,
   FederationConfig,
+  RequiredConfig,
   S3Config,
   ThemeConfig,
   ThemeEmailConfig,
@@ -190,3 +191,7 @@ export const appConfig: Config = {
   services,
   devPortOffset,
 };
+
+type _ConfigSatisfiesRequired = Config extends RequiredConfig ? true : never;
+const _configValid: _ConfigSatisfiesRequired = true;
+void _configValid;

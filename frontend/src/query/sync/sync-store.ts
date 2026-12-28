@@ -15,6 +15,8 @@ export interface Lane {
 interface OrgCheckpoint {
   /** Highest synced sequence per product type; absent before initial catchup. */
   cursors: Partial<Record<ProductEntityType, number>>;
+  /** `lastMoveSeq` per product type from the last catchup that returned one; absent before the first. */
+  lastMoves: Partial<Record<ProductEntityType, number>>;
   /** Latest processed durable signal counter per signal type. */
   signals: Record<string, number>;
   /** Sorted `channelId:role` snapshot from the last catchup. */
@@ -39,9 +41,12 @@ export const syncStore = createStore<SyncCheckpoint>()(devtools(() => emptyCheck
 export const cursorOf = ({ organizationId, productType }: Lane): number | undefined =>
   syncStore.getState().orgs[organizationId]?.cursors[productType];
 
+export const lastMoveOf = ({ organizationId, productType }: Lane): number | undefined =>
+  syncStore.getState().orgs[organizationId]?.lastMoves[productType];
+
 function updateOrg(organizationId: string, change: (org: OrgCheckpoint) => Partial<OrgCheckpoint>): void {
   syncStore.setState(({ orgs }) => {
-    const org = orgs[organizationId] ?? { cursors: {}, signals: {} };
+    const org = orgs[organizationId] ?? { cursors: {}, lastMoves: {}, signals: {} };
     return { orgs: { ...orgs, [organizationId]: { ...org, ...change(org) } } };
   });
 }
@@ -49,11 +54,14 @@ function updateOrg(organizationId: string, change: (org: OrgCheckpoint) => Parti
 export const setCursor = ({ organizationId, productType }: Lane, cursor: number): void =>
   updateOrg(organizationId, ({ cursors }) => ({ cursors: { ...cursors, [productType]: cursor } }));
 
+export const setLastMove = ({ organizationId, productType }: Lane, seq: number): void =>
+  updateOrg(organizationId, ({ lastMoves }) => ({ lastMoves: { ...lastMoves, [productType]: seq } }));
+
 /** Retains checkpoints only for `organizationIds`, initializing empty entries for new orgs. */
 export function keepOrgs(organizationIds: Set<string>): void {
   const { orgs } = syncStore.getState();
   if (Object.keys(orgs).length === organizationIds.size && [...organizationIds].every((id) => orgs[id])) return;
-  syncStore.setState({ orgs: Object.fromEntries([...organizationIds].map((id) => [id, orgs[id] ?? { cursors: {}, signals: {} }])) });
+  syncStore.setState({ orgs: Object.fromEntries([...organizationIds].map((id) => [id, orgs[id] ?? { cursors: {}, lastMoves: {}, signals: {} }])) });
 }
 
 export const signalCounterOf = (organizationId: string, type: string): number => syncStore.getState().orgs[organizationId]?.signals[type] ?? 0;

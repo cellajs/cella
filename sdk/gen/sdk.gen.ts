@@ -2407,7 +2407,7 @@ export const getMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Stream catchup
  *
- * Returns changes missed since the client's last sync: a frontier per declared lane (organization, product type, and cursor) and per-organization signal counters.
+ * Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per-organization signal counters.
  *
  * **POST /me/stream:catch-up** ·· [catchUpMyStream](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/me/stream:catch-up) ·· _entities · cella_
  *

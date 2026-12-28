@@ -22,7 +22,7 @@ import type { RowBase } from '~/query/lists/types';
 import { isTombstone, spliceRowsIntoLists } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { Lane } from '~/query/sync/sync-store';
-import { rowIdsOfMutations } from '~/query/writes/mutation-queue';
+import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 
 /** Removes cached detail queries for rows under `channelId` once unobserved. */
 export function removeEntityDetailsBelow(entityType: ProductEntityType, channelId: string): void {
@@ -114,17 +114,15 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
-// Non-`ok` or incomplete responses trigger lane invalidation; only `error` is retryable.
+// `ok` covers the whole range, also without a row at `untilSeq`; any other status invalidates the lane, and only `error` is retryable.
 interface RangeResult {
   status: 'ok' | 'overflow' | 'unsupported' | 'rejected' | 'error';
   rows: RowBase[];
-  /** True when the response includes rows through `untilSeq`. */
-  complete: boolean;
 }
 
-const failedRange = (status: Exclude<RangeResult['status'], 'ok'>): RangeResult => ({ status, rows: [], complete: false });
+const failedRange = (status: Exclude<RangeResult['status'], 'ok'>): RangeResult => ({ status, rows: [] });
 
-/** Fetches rows for a single sequence range without writing to the query cache. */
+/** Fetches rows for a single sequence range without writing to the query cache; leaves out rows this tab wrote while the fetch ran. */
 export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RangeResult> {
   const label = `${productType} after ${afterSeq} until ${untilSeq}`;
   const rangeFetch = getEntityRangeFetch(productType);
@@ -134,24 +132,29 @@ export async function fetchRange({ organizationId, productType, afterSeq, untilS
   }
 
   const range = { afterSeq, untilSeq };
+  const startedAt = Date.now();
+  const pendingAtStart = rowIdsOfMutations(queryClient, productType, { status: 'pending' });
   try {
-    const { results: rows } = await rangeFetch({ organizationId, query: { ...range, maxPageSize: rangeChunkSize } });
+    const { results } = await rangeFetch({ organizationId, query: { ...range, maxPageSize: rangeChunkSize } });
+    // The response may predate the copy a write of this tab stored while the fetch ran.
+    const succeeded = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
+    const rows = results.filter(({ id }) => !pendingAtStart.has(id) && !succeeded.has(id));
 
     // Backlogs exceeding one chunk fall back to list invalidation.
-    if (rows.length >= rangeChunkSize) {
+    if (results.length >= rangeChunkSize) {
       console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
       return failedRange('overflow');
     }
 
     // Reject out-of-range responses so the cursor never skips missed deletions.
-    const outside = rowOutsideRange(rows, range);
+    const outside = rowOutsideRange(results, range);
     if (outside) {
       console.warn(`[CacheOps] Range fetch: ${label} returned seq ${seqOf(outside)} → invalidation`);
       return failedRange('unsupported');
     }
 
     if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} returned ${rows.length} entities`);
-    return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
+    return { status: 'ok', rows };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
     // Non-429 4xx rejections are terminal for this lane.

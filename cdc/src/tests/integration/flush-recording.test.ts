@@ -231,6 +231,29 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(edited.seq).toBe(recorded.sequence);
   });
 
+  it('records the seq of the last move of a type, and a later plain edit leaves it unchanged', async () => {
+    const id = await insertAttachment();
+    await recordFlush([[await changeFor('insert', id, nextLsn())]]);
+    const rename = async (name: string) => {
+      const oldRow = await storedRow(id);
+      await cdcDb.execute(sql`UPDATE attachments SET name = ${name}, updated_at = now() WHERE id = ${id}`);
+      return changeFor('update', id, nextLsn(), oldRow);
+    };
+
+    // No template row can move: the parsed change gets the mark of one by hand.
+    const moved = await rename('moved');
+    moved.result.movedFrom = { id, organizationId };
+    await recordFlush([[moved]]);
+
+    const movedSeq = await seqOf(id);
+    expect(await counts()).toMatchObject({ 'e:f:attachment': movedSeq, 'e:m:attachment': movedSeq });
+
+    await recordFlush([[await rename('edited')]]);
+
+    expect(await seqOf(id)).toBe(movedSeq + 1);
+    expect(await counts()).toMatchObject({ 'e:f:attachment': movedSeq + 1, 'e:m:attachment': movedSeq });
+  });
+
   it('must not take an unchanged TOASTed value for a change of its column', async () => {
     const id = await insertAttachment();
     // Random text does not compress, so Postgres stores it out of line.

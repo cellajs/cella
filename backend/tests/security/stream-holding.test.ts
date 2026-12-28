@@ -20,7 +20,7 @@ import { cancelOpenStreams, expectClosedWith, expectReleased, insertSession, ope
 
 const gate = vi.hoisted(() => ({ held: null as Promise<void> | null, entered: 0 }));
 
-// Holds a connect after its guard and before it registers: a membership event in that gap reaches no subscriber.
+// Holds a connect after it registers and before `offset`: the memberships its guard read are older than a removal in that gap.
 vi.mock('#/modules/entities/stream/frames', async (importOriginal) => {
   const original = await importOriginal<typeof import('#/modules/entities/stream/frames')>();
   return {

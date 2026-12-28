@@ -12,7 +12,7 @@ import { getCountDeltas } from './count-deltas';
 /** Sequence groups per organization and merged count deltas for a flush. */
 export interface FlushDeltaPlan {
   organizationSequenceGroups: OrganizationSequenceGroup[];
-  /** Merged count deltas by channel id, excluding sequence and frontier keys. */
+  /** Merged count deltas by channel id, excluding sequence, frontier and last-move keys. */
   countDeltasByChannelId: CounterDeltas;
 }
 

@@ -23,8 +23,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | API stops or crashes while batching changes | Graceful shutdown flushes buffered changes (`sendHeldChangesOnStop`) | Crash drops buffered events; catchup fetches gap (`handleStreamCatchup`) | |
 | Read rate limit exhausted | Client pauses fetches and probes until budget recovers; queued ranges absorb incoming changes (`waitForReadRateLimit`, `flushGroup`) | | |
 | Range fetch fails (non-4xx) | Exponential backoff retry (`flushGroup`) | Cursor advances past range and lane queries invalidate (`applyRange`) | |
-| Range response misses last announced row (re-edited, unreadable, or cascade-deleted) | | Invalidate lane's cached queries (`applyRange`) | |
-| Unseen counts miss creates (incomplete range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
+| Unseen counts miss creates (failed range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
 | Write exceeds single-event cap | Create/update sends `overflow` range; delete/move-out lists IDs up to `maxStreamChangeIds` | Past ID cap, delete/move-out invalidates lists, recounts unseen, drops child details (`removeEntityDetailsBelow`). **Open finding:** stored files remain | |
 | Channel deleted while user only has access to a nested channel | | Offline: catchup sees signal counter and invalidates lists (`handleChannelDeleted`) | |
 | Durable signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`noteProcessedSignal`) | |
@@ -48,7 +47,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | Request hangs (packet drop or reload mid-flight) | Connectivity probe switches offline and pauses writes (`apiFetch`); in-flight `stx` writes persist and replay (`shouldDehydrateMutation`) | | |
 | Catchup hangs or fails | Timed out to stream failure path (`handleCatchupFailure`); never blocks writes | Rejected session ends stream as above | |
 | CDC stops reading WAL | | `cdc_away` pings re-enable stale-time refetches (`setSyncHealth`) | |
-| Frontier not provable (`opaque` lane) | | Each catchup invalidates lane queries, refetches visible ones (`handleStreamCatchup`), and refetches hosts of changed embedded rows (`invalidateEmbeddingHosts`) | |
+| Row moved out of a user's read access while offline, or its `moveOut` event was missed | | Catchup returns the lane's last move; a client that has not stored it invalidates lane queries, refetches visible ones (`handleStreamCatchup`), and refetches hosts (`invalidateEmbeddingHosts`) | |
 | Leader tab closes or Web Locks unavailable | Web Locks hands leadership to another tab, or tab self-elects directly (`initTabCoordinator`) | | |
 | Tab returns from public page while another tab leads | | Runs one catchup on connect (`connect`), dropping forwarded events meanwhile (`followLeader`) | |
 | Two tabs write conflicting cache snapshots | Cursors persist with a row hash (`flush` in persister) | Mismatched queries restore as invalidated (`restorePersistedCache`) | |

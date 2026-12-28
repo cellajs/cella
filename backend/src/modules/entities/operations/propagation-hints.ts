@@ -43,7 +43,7 @@ export async function buildPropagationHints(
       const frontier = frontiers[embeddedProductType] ?? 0;
       if (frontier <= clientCursor) continue;
 
-      const { updatedIds, deletedIds, untilSeq } = await tenantRead(
+      const { updatedIds, deletedIds } = await tenantRead(
         ctx,
         (readCtx) =>
           findRangeIds(readCtx, {
@@ -54,11 +54,12 @@ export async function buildPropagationHints(
           }),
         { organizationId },
       );
+      const changedCount = updatedIds.length + deletedIds.length;
       // No changed row the caller may read.
-      if (untilSeq === null) continue;
+      if (changedCount === 0) continue;
 
-      if (updatedIds.length + deletedIds.length > maxHintRows) hints.push({ embeddedProductType, update: [], remove: [], overflow: true, untilSeq });
-      else hints.push({ embeddedProductType, update: updatedIds, remove: deletedIds, untilSeq });
+      if (changedCount > maxHintRows) hints.push({ embeddedProductType, update: [], remove: [], overflow: true });
+      else hints.push({ embeddedProductType, update: updatedIds, remove: deletedIds });
     }
 
     if (hints.length > 0) organization.propagation = hints;

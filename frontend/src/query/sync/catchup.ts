@@ -10,9 +10,9 @@ import { queryClient } from '~/query/query-client';
 import { attachPendingPropagation, enqueueRange, flushLaneNow } from '~/query/sync/fetch-prioritizer';
 import { getSyncTier } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
-import { forgetOpaqueLanes, invalidateLane, noteOpaqueLane, noteRoles, startOver } from '~/query/sync/sync-cursor';
+import { invalidateLane, noteRoles, startOver } from '~/query/sync/sync-cursor';
 import { emitRowsMissed } from '~/query/sync/sync-events';
-import { cursorOf, keepOrgs, type Lane, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
+import { cursorOf, keepOrgs, type Lane, lastMoveOf, setLastMove, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
 
 /** Syncs tracked organizations with cached memberships so catchup declares one lane per org and product type. */
@@ -40,37 +40,27 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     startOver(rebuilt ? Math.random() * jitterWindowMs : 0);
   }
   syncStore.setState({ generation, caughtUpAt: Date.now() });
-  forgetOpaqueLanes();
 
-  for (const { organizationId, productType, status, frontier = 0 } of lanes) {
+  for (const { organizationId, productType, frontier = 0, lastMoveSeq } of lanes) {
     if (!hasEntityQueryKeys(productType)) continue;
     const lane = { organizationId, productType };
     const laneKey = `${organizationId}:${productType}`;
 
-    if (status === 'denied') {
-      console.debug(`[Catchup] Lane ${laneKey}: denied → dropped`);
-      continue;
-    }
-
-    if (status === 'opaque') {
-      noteOpaqueLane(lane);
-      const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
-      // Readable but without a complete seq frontier: refetch active lists and invalidate others.
-      invalidateLane(lane, 'active', hint && Math.max(cursorOf(lane) ?? 0, hint.untilSeq));
-      if (hint?.update.length) invalidateEmbeddingHosts(productType, organizationId);
-      console.debug(`[Catchup] Lane ${laneKey}: opaque → staleness fallback`);
-      continue;
-    }
-
     const cursor = cursorOf(lane);
-    if (cursor !== undefined && frontier <= cursor) continue;
+    // A later range moves the cursor past a missed move: only an unseen `lastMoveSeq` reveals it.
+    const unseenMove = lastMoveSeq !== undefined && lastMoveSeq !== lastMoveOf(lane);
+    if (unseenMove) setLastMove(lane, lastMoveSeq);
+    // A lane without a cursor holds no rows a move could have left behind.
+    const rowsMoved = unseenMove && cursor !== undefined;
+    if (!rowsMoved && cursor !== undefined && frontier <= cursor) continue;
 
-    // Without a cursor or any cached list, record the frontier and invalidate active queries.
-    if (cursor === undefined || !hasAnyCachedList(lane)) {
-      invalidateLane(lane, 'active', frontier);
-      console.debug(
-        `[Catchup] Lane ${laneKey}: ${cursor === undefined ? 'no start' : 'no cached list'} → frontier taken, cached queries invalidated`,
-      );
+    // A range fetch needs a cursor and a cached list, and lists no row that moved out of reach.
+    if (cursor === undefined || rowsMoved || !hasAnyCachedList(lane)) {
+      invalidateLane(lane, 'active', Math.max(cursor ?? 0, frontier));
+      const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
+      if (rowsMoved || hint?.update.length) invalidateEmbeddingHosts(productType, organizationId);
+      const reason = cursor === undefined ? 'no start' : rowsMoved ? 'rows moved' : 'no cached list';
+      console.debug(`[Catchup] Lane ${laneKey}: ${reason} → frontier taken, cached queries invalidated`);
       continue;
     }
 

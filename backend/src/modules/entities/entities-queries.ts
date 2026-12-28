@@ -225,28 +225,20 @@ interface FindRangeIdsOpts {
   limit: number;
 }
 
-/**
- * Fetches ids of rows sequenced after `afterSeq`, tombstones included.
- * @returns Updated ids, deleted ids, and the highest `seq` seen (null when empty).
- */
+/** Fetches the ids of rows sequenced after `afterSeq`, split into updated rows and tombstones. */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
   const rows = await ctx.var.db
-    .select({ id: table.id, deletedAt: table.deletedAt, seq: table.seq })
+    .select({ id: table.id, deletedAt: table.deletedAt })
     .from(table)
     .where(and(gt(table.seq, afterSeq), readWhere))
     .limit(limit);
 
   const updatedIds: string[] = [];
   const deletedIds: string[] = [];
-  let untilSeq: number | null = null;
+  for (const row of rows) (row.deletedAt ? deletedIds : updatedIds).push(row.id);
 
-  for (const row of rows) {
-    (row.deletedAt ? deletedIds : updatedIds).push(row.id);
-    untilSeq = Math.max(untilSeq ?? 0, row.seq);
-  }
-
-  return { updatedIds, deletedIds, untilSeq };
+  return { updatedIds, deletedIds };
 };
 
 interface FindNamedFileKeysOpts {

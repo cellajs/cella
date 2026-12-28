@@ -2042,7 +2042,6 @@ export const zCatchUpMyStreamResponse = z.object({
             update: z.array(z.string()),
             remove: z.array(z.string()),
             overflow: z.boolean().optional(),
-            untilSeq: z.int(),
           }),
         )
         .optional(),
@@ -2053,8 +2052,8 @@ export const zCatchUpMyStreamResponse = z.object({
     z.object({
       organizationId: z.string(),
       productType: z.enum(['attachment', 'bundle']),
-      status: z.enum(['ok', 'opaque', 'denied']),
       frontier: z.int().optional(),
+      lastMoveSeq: z.int().optional(),
     }),
   ),
   generation: z.int(),

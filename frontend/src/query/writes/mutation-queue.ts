@@ -28,7 +28,7 @@ export const hasDefaultMutationFn = (client: QueryClient, { options }: { options
 export const replaysAfterReload: NonNullable<MutationFilters['predicate']> = (mutation) =>
   (mutation.state.isPaused || isUpdateRequired(mutation.state.failureReason)) && hasDefaultMutationFn(queryClient, mutation);
 
-/** A list fetch that began at `since` (epoch ms) may predate the row such a write stored. */
+/** A list or range fetch that began at `since` (epoch ms) may predate the row such a write stored. */
 export const succeededSince = (mutation: MutationLike, since: number): boolean =>
   mutation.state.status === 'success' && mutation.state.submittedAt >= since;
 

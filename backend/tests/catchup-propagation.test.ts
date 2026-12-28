@@ -58,12 +58,15 @@ describe('Catchup propagation hints', async () => {
     return row.id as string;
   };
 
-  const hintsOf = async (as: { sessionCookie: string }, organizationId = organization.id) => {
+  const catchUp = async (as: { sessionCookie: string }, organizationId = organization.id) => {
     const lane = { organizationId, productType: 'attachment' as const, cursor };
     const caught = await call(catchUpMyStream, { body: { lanes: [lane] }, headers: { ...defaultHeaders, Cookie: as.sessionCookie } });
     expect(caught.response.status).toBe(200);
-    return dataOf(caught).organizations[organizationId]?.propagation;
+    return dataOf(caught);
   };
+
+  const hintsOf = async (as: { sessionCookie: string }, organizationId = organization.id) =>
+    (await catchUp(as, organizationId)).organizations[organizationId]?.propagation;
 
   beforeAll(async () => {
     organization = await createTestOrganization();
@@ -77,7 +80,8 @@ describe('Catchup propagation hints', async () => {
     readable = await insertAttachment(member.id, cursor + 1);
     hidden = await insertAttachment(admin.id, cursor + 2);
     removed = await insertAttachment(member.id, cursor + 3, { deletedAt: new Date().toISOString(), deletedBy: member.id });
-    await maintenanceDb.insert(channelCountersTable).values({ channelId: organization.id, counts: { 'e:f:attachment': cursor + 3 } });
+    const counts = { 'e:f:attachment': cursor + 3, 'e:m:attachment': cursor + 2 };
+    await maintenanceDb.insert(channelCountersTable).values({ channelId: organization.id, counts });
   });
 
   afterAll(async () => {
@@ -89,7 +93,7 @@ describe('Catchup propagation hints', async () => {
 
   // The client patches every host column its config declares: one hint per embedded product is the contract.
   it('must not list a changed row the caller cannot read in a hint, and lists the embedded product once however many hosts embed it', async () => {
-    expect(await hintsOf(member)).toEqual([{ embeddedProductType: 'attachment', update: [readable], remove: [removed], untilSeq: cursor + 3 }]);
+    expect(await hintsOf(member)).toEqual([{ embeddedProductType: 'attachment', update: [readable], remove: [removed] }]);
   });
 
   it('lists every changed row, the soft-deleted one as removed, to a caller who reads them all (positive control)', async () => {
@@ -98,14 +102,10 @@ describe('Catchup propagation hints', async () => {
     expect(hint?.remove).toEqual([removed]);
   });
 
-  it('tells the caller the highest position among the rows it may read, never that of a row it cannot', async () => {
-    const later = await insertAttachment(admin.id, cursor + 4);
-    onTestFinished(async () => {
-      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.id, later));
-    });
-
-    expect((await hintsOf(member))?.map(({ untilSeq }) => untilSeq)).toEqual([cursor + 3]);
-    expect((await hintsOf(admin))?.map(({ untilSeq }) => untilSeq)).toEqual([cursor + 4]);
+  it('returns the frontier to every reader, and the last move only to one a move can take a row from', async () => {
+    const lane = { organizationId: organization.id, productType: 'attachment', frontier: cursor + 3 };
+    expect((await catchUp(member)).lanes).toEqual([{ ...lane, lastMoveSeq: cursor + 2 }]);
+    expect((await catchUp(admin)).lanes).toEqual([lane]);
   });
 
   it('lists no row of an organization where more changed than one hint lists, and says so: the client refetches the host lists', async () => {
@@ -121,8 +121,6 @@ describe('Catchup propagation hints', async () => {
     await Promise.all(rows.map(insertAttachmentRow));
     await maintenanceDb.insert(channelCountersTable).values({ channelId: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
 
-    expect(await hintsOf(bulkAdmin, bulk.id)).toEqual([
-      { embeddedProductType: 'attachment', update: [], remove: [], overflow: true, untilSeq: expect.any(Number) },
-    ]);
+    expect(await hintsOf(bulkAdmin, bulk.id)).toEqual([{ embeddedProductType: 'attachment', update: [], remove: [], overflow: true }]);
   });
 });
