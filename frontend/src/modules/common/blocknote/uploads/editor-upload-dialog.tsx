@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type UploadTemplateId } from 'shared';
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { uploadTemplates } from 'shared/upload-templates';
 import { isSystemUploadTemplate } from 'shared/upload-visibility';
 import { fetchLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';

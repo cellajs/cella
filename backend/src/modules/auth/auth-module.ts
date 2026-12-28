@@ -11,7 +11,7 @@ import { authPasskeysHandlers } from '#/modules/auth/flows/passkeys/passkeys-han
 import { authSsoHandlers } from '#/modules/auth/flows/sso/sso-handlers';
 import { authStepUpHandlers } from '#/modules/auth/flows/step-up/step-up-handlers';
 import { authTotpsHandlers } from '#/modules/auth/flows/totps/totps-handlers';
-import { accountSecurityEmail, invitationAddressEmail, magicLinkEmail, ssoRequiredEmail, stepUpEmail, welcomeEmailTemplate } from '../../../emails';
+import { accountSecurityEmail, invitationAddressEmail, magicLinkEmail, ssoRequiredEmail, stepUpEmail } from '../../../emails';
 
 const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
 
@@ -50,5 +50,5 @@ defineBackendModule({
   ],
   // LTI login and launch are cross-site POSTs verified by a one-use nonce and frame state.
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],
-  emails: [magicLinkEmail, ssoRequiredEmail, stepUpEmail, accountSecurityEmail, invitationAddressEmail, welcomeEmailTemplate],
+  emails: [magicLinkEmail, ssoRequiredEmail, stepUpEmail, accountSecurityEmail, invitationAddressEmail],
 });

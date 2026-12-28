@@ -25,8 +25,8 @@ import { appConfig, hierarchy, policyMatrix } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiNrps } from '#/lib/lti-vocabulary';
+import { ltiContextTypes } from '#/lti.app';
 import { ltiMembershipsUrl } from '#/modules/lti-platform/helpers/launch-message';
-import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { minLtiMembersPage } from '#/modules/lti-platform/lti-platform-schema';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
@@ -61,11 +61,8 @@ import {
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
-vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal()),
-);
-vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
+vi.mock('#/lti.app', async (importOriginal) => {
+  const template = (await import('./lti-template-defaults')).templateLtiApp(await importOriginal());
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
 

@@ -16,7 +16,6 @@ import { countTenantsCreatedSince, findDemoTenant, findTenant, lockDemoCreation 
 import { isoDateAgo, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
-import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 const dbCtx = { var: { db: baseDb } };
 
@@ -37,7 +36,7 @@ export async function createDemoOp(ctx: RequestContext) {
   const expiresAt = isoDateIn(new TimeSpan(appConfig.retention.demoTenantDays, 'd'));
   const { user, tenant } = await createTenant({
     tenant: { kind: 'demo', expiresAt, restrictions: kindRestrictionsPatch('demo') },
-    organization: { name: `${appConfig.name} demo`, shortName: 'Demo', slug: `demo-${handle}`, welcomeText: defaultWelcomeText },
+    organization: { name: `${appConfig.name} demo`, shortName: 'Demo', slug: `demo-${handle}` },
     resolveCreator: async (txCtx) => {
       await lockDemoCreation(txCtx);
       const takenToday = await countTenantsCreatedSince(txCtx, { kind: 'demo', since: isoDateAgo(new TimeSpan(1, 'd')) });

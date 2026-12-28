@@ -141,7 +141,7 @@ commit; `--json` lists `{ path, status }` per file). Follow-up triage commits ma
 | The app's own file in a cella-owned folder (a seed, a test, a helper in `shared/src`) | Keep its plain name, with no entry: the upgrade merges only what the template ships, and `.app.` marks a file the template reads. |
 | Real fork axis on a cella-owned file | Every delta gets a `// fork:` marker. Pin only after auto-merge has mangled the file at least once. |
 | App identity (locales, release config, root docs) | Add to `ignored` (never merged). The brand needs no entry: `brand/` is pinned by name and `pnpm cella brand` writes the rest. |
-| Fork axis shared by several files | Extension-point request: ask upstream for an empty `<what>.app.<ext>` stub the fork fills (`env.app.ts`, `product-mocks.app.ts`), then drop the pins it replaces. |
+| Fork axis shared by several files | Extension-point request: ask upstream for an empty `<what>.app.<ext>` stub the fork fills (`env.app.ts`, `secret-columns.app.ts`), then drop the pins it replaces. |
 
 Target state per upgrade: `diverged 0`, `behind 0`, every `drifted` file has a designated action, and
 `pinned` did not grow except for documented temporary pins with an unwind condition. Every entry of

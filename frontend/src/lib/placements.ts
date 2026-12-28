@@ -65,6 +65,10 @@ export interface SlotContexts extends ChannelSlotContexts {
   'user.profile': UserProfileContext;
   /** The system admin panel's tab bar, which shows no entity. */
   'system.tabs': undefined;
+  /** Banners above every page of the app layout. */
+  'app.alerts': undefined;
+  /** Banners above every page of the public layout. */
+  'public.alerts': undefined;
 }
 
 interface SlotToolFields {

@@ -462,6 +462,63 @@ export type Bundle = {
 };
 
 /**
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
+ */
+export type Connection = {
+  id: string;
+  organizationId: string;
+  kind: 'sso' | 'lti';
+  federation: string | null;
+  issuer: string | null;
+  clientId: string | null;
+  claimValues: Array<string>;
+  name: string;
+  status: 'pending' | 'active' | 'disabled';
+  jitProvisioning: boolean;
+  config:
+    | {
+        /**
+         * Platform OIDC authorization endpoint used for LTI login.
+         */
+        authorizationEndpoint: string;
+        /**
+         * Platform token endpoint used for LTI Advantage services.
+         */
+        tokenEndpoint: string;
+        /**
+         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
+         */
+        authorizationServer?: string;
+        /**
+         * Platform JWKS URL used to verify signed launches.
+         */
+        jwksUri: string;
+        /**
+         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
+         */
+        pageOrigin?: string;
+        /**
+         * Platform product identifier, such as `canvas` or `moodle`.
+         */
+        productFamilyCode: string;
+        /**
+         * Platform version string.
+         */
+        version: string;
+      }
+    | {
+        /**
+         * Institution IdP entity IDs passed as `login_hint`.
+         */
+        idpEntityIds?: Array<string>;
+      };
+  createdAt: string;
+  createdBy: ActorRef | null;
+  updatedAt: string | null;
+  updatedBy: ActorRef | null;
+};
+
+/**
  * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
  */
 export type StreamChange = {
@@ -1015,63 +1072,6 @@ export type Tenant = {
     thumbnailUrl: string | null;
     entityType: 'organization';
   };
-};
-
-/**
- * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
- */
-export type Connection = {
-  id: string;
-  organizationId: string;
-  kind: 'sso' | 'lti';
-  federation: string | null;
-  issuer: string | null;
-  clientId: string | null;
-  claimValues: Array<string>;
-  name: string;
-  status: 'pending' | 'active' | 'disabled';
-  jitProvisioning: boolean;
-  config:
-    | {
-        /**
-         * Platform OIDC authorization endpoint used for LTI login.
-         */
-        authorizationEndpoint: string;
-        /**
-         * Platform token endpoint used for LTI Advantage services.
-         */
-        tokenEndpoint: string;
-        /**
-         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
-         */
-        authorizationServer?: string;
-        /**
-         * Platform JWKS URL used to verify signed launches.
-         */
-        jwksUri: string;
-        /**
-         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
-         */
-        pageOrigin?: string;
-        /**
-         * Platform product identifier, such as `canvas` or `moodle`.
-         */
-        productFamilyCode: string;
-        /**
-         * Platform version string.
-         */
-        version: string;
-      }
-    | {
-        /**
-         * Institution IdP entity IDs passed as `login_hint`.
-         */
-        idpEntityIds?: Array<string>;
-      };
-  createdAt: string;
-  createdBy: ActorRef | null;
-  updatedAt: string | null;
-  updatedBy: ActorRef | null;
 };
 
 export type ListAttachmentsData = {
@@ -5050,6 +5050,437 @@ export type BatchDeleteBundlesResponses = {
 
 export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof BatchDeleteBundlesResponses];
 
+export type ListConnectionsData = {
+  body?: never;
+  path: {
+    tenantId: string;
+  };
+  query?: {
+    /**
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
+     */
+    pageToken?: string;
+    /**
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
+     */
+    maxPageSize?: number;
+    /**
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
+     */
+    skip?: number;
+  };
+  url: '/tenants/{tenantId}/connections';
+};
+
+export type ListConnectionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListConnectionsError = ListConnectionsErrors[keyof ListConnectionsErrors];
+
+export type ListConnectionsResponses = {
+  /**
+   * Connections
+   */
+  200: {
+    results: Array<Connection>;
+    /**
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Exact count of matching results across all pages after applying filters.
+     */
+    totalSize: number;
+    /**
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnectionsResponses];
+
+export type CreateConnectionData = {
+  body: {
+    /**
+     * Federation key defined in `appConfig.federations`.
+     */
+    federation: 'surfconext';
+    /**
+     * Institution display name as listed in the federation metadata.
+     */
+    name: string;
+    /**
+     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
+     */
+    claimValues: Array<string>;
+    /**
+     * Institution IdP entity IDs passed as `login_hint`.
+     */
+    idpEntityIds: Array<string>;
+    status?: 'pending' | 'active' | 'disabled';
+    /**
+     * Allow institution members to join without an invitation; disabled by default.
+     */
+    jitProvisioning?: boolean;
+  };
+  path: {
+    tenantId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/connections';
+};
+
+export type CreateConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateConnectionError = CreateConnectionErrors[keyof CreateConnectionErrors];
+
+export type CreateConnectionResponses = {
+  /**
+   * Created connection
+   */
+  201: Connection;
+};
+
+export type CreateConnectionResponse = CreateConnectionResponses[keyof CreateConnectionResponses];
+
+export type DeleteConnectionData = {
+  body?: never;
+  path: {
+    tenantId: string;
+    connectionId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/connections/{connectionId}';
+};
+
+export type DeleteConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteConnectionError = DeleteConnectionErrors[keyof DeleteConnectionErrors];
+
+export type DeleteConnectionResponses = {
+  /**
+   * Connection deleted
+   */
+  204: void;
+};
+
+export type DeleteConnectionResponse = DeleteConnectionResponses[keyof DeleteConnectionResponses];
+
+export type UpdateConnectionData = {
+  body: {
+    /**
+     * Institution display name as listed in the federation metadata.
+     */
+    name?: string;
+    /**
+     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
+     */
+    claimValues?: Array<string>;
+    /**
+     * Institution IdP entity IDs passed as `login_hint`.
+     */
+    idpEntityIds?: Array<string>;
+    status?: 'pending' | 'active' | 'disabled';
+    /**
+     * Allow institution members to join without an invitation; disabled by default.
+     */
+    jitProvisioning?: boolean;
+  };
+  path: {
+    tenantId: string;
+    connectionId: string;
+  };
+  query?: never;
+  url: '/tenants/{tenantId}/connections/{connectionId}';
+};
+
+export type UpdateConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type UpdateConnectionError = UpdateConnectionErrors[keyof UpdateConnectionErrors];
+
+export type UpdateConnectionResponses = {
+  /**
+   * Updated connection
+   */
+  200: Connection;
+};
+
+export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
+
+export type ListLtiConnectionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
+     */
+    pageToken?: string;
+    /**
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
+     */
+    maxPageSize?: number;
+    /**
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
+     */
+    skip?: number;
+  };
+  url: '/organizations/{organizationId}/connections';
+};
+
+export type ListLtiConnectionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
+
+export type ListLtiConnectionsResponses = {
+  /**
+   * LTI connections
+   */
+  200: {
+    results: Array<Connection>;
+    /**
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Exact count of matching results across all pages after applying filters.
+     */
+    totalSize: number;
+    /**
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
+
+export type CreateLtiRegistrationLinkData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/connections:create-lti-registration-link';
+};
+
+export type CreateLtiRegistrationLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
+
+export type CreateLtiRegistrationLinkResponses = {
+  /**
+   * Registration link
+   */
+  200: {
+    /**
+     * Registration URL to paste into the LTI platform Dynamic Registration flow.
+     */
+    url: string;
+    /**
+     * Timestamp when the registration link expires if unused.
+     */
+    expiresAt: string;
+  };
+};
+
+export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
+
+export type DeleteLtiConnectionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    connectionId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/connections/{connectionId}';
+};
+
+export type DeleteLtiConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
+
+export type DeleteLtiConnectionResponses = {
+  /**
+   * Connection deleted
+   */
+  204: void;
+};
+
+export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
+
 export type CheckSlugData = {
   body: {
     slug: string;
@@ -5454,120 +5885,6 @@ export type ResolveLinkCardResponses = {
 };
 
 export type ResolveLinkCardResponse = ResolveLinkCardResponses[keyof ResolveLinkCardResponses];
-
-export type LocateLinkData = {
-  body?: never;
-  path: {
-    code: string;
-  };
-  query?: never;
-  url: '/links/{code}:locate';
-};
-
-export type LocateLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type LocateLinkError = LocateLinkErrors[keyof LocateLinkErrors];
-
-export type LocateLinkResponses = {
-  /**
-   * Link location
-   */
-  200: {
-    organizationId: string;
-    /**
-     * Type of the record's home channel (deepest populated ancestor)
-     */
-    channelType: 'organization';
-    channelId: string;
-    productType: 'attachment' | 'bundle';
-    /**
-     * ID of the record referenced by the code
-     */
-    subjectId: string;
-    /**
-     * ID of the record whose page displays the subject (the subject itself)
-     */
-    threadId: string;
-  };
-};
-
-export type LocateLinkResponse = LocateLinkResponses[keyof LocateLinkResponses];
-
-export type OpenShortLinkData = {
-  body?: never;
-  path: {
-    code: string;
-  };
-  query?: never;
-  url: '/links/{code}';
-};
-
-export type OpenShortLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type OpenShortLinkError = OpenShortLinkErrors[keyof OpenShortLinkErrors];
-
-export type OpenShortLinkResponses = {
-  /**
-   * Success
-   */
-  200: unknown;
-};
-
-export type OpenLabeledShortLinkData = {
-  body?: never;
-  path: {
-    code: string;
-    label: string;
-  };
-  query?: never;
-  url: '/links/{code}/{label}';
-};
-
-export type OpenLabeledShortLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type OpenLabeledShortLinkError = OpenLabeledShortLinkErrors[keyof OpenLabeledShortLinkErrors];
-
-export type OpenLabeledShortLinkResponses = {
-  /**
-   * Success
-   */
-  200: unknown;
-};
 
 export type StartLtiToolRegistrationData = {
   body: {
@@ -7253,41 +7570,6 @@ export type DeleteAuthorizedAppResponses = {
 
 export type DeleteAuthorizedAppResponse = DeleteAuthorizedAppResponses[keyof DeleteAuthorizedAppResponses];
 
-export type GetApiProtectedResourceMetadataData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/.well-known/oauth-protected-resource';
-};
-
-export type GetApiProtectedResourceMetadataErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GetApiProtectedResourceMetadataError = GetApiProtectedResourceMetadataErrors[keyof GetApiProtectedResourceMetadataErrors];
-
-export type GetApiProtectedResourceMetadataResponses = {
-  /**
-   * Protected resource metadata
-   */
-  200: ProtectedResourceMetadata;
-};
-
-export type GetApiProtectedResourceMetadataResponse = GetApiProtectedResourceMetadataResponses[keyof GetApiProtectedResourceMetadataResponses];
-
 export type InviteMembersData = {
   body: {
     emails: Array<string>;
@@ -8271,6 +8553,41 @@ export type ResubscribeNotificationsResponses = {
 };
 
 export type ResubscribeNotificationsResponse = ResubscribeNotificationsResponses[keyof ResubscribeNotificationsResponses];
+
+export type GetApiProtectedResourceMetadataData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/.well-known/oauth-protected-resource';
+};
+
+export type GetApiProtectedResourceMetadataErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type GetApiProtectedResourceMetadataError = GetApiProtectedResourceMetadataErrors[keyof GetApiProtectedResourceMetadataErrors];
+
+export type GetApiProtectedResourceMetadataResponses = {
+  /**
+   * Protected resource metadata
+   */
+  200: ProtectedResourceMetadata;
+};
+
+export type GetApiProtectedResourceMetadataResponse = GetApiProtectedResourceMetadataResponses[keyof GetApiProtectedResourceMetadataResponses];
 
 export type BatchCreateOrganizationsData = {
   body: [
@@ -9436,6 +9753,120 @@ export type RevokeApiKeyResponses = {
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
 
+export type LocateLinkData = {
+  body?: never;
+  path: {
+    code: string;
+  };
+  query?: never;
+  url: '/links/{code}:locate';
+};
+
+export type LocateLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type LocateLinkError = LocateLinkErrors[keyof LocateLinkErrors];
+
+export type LocateLinkResponses = {
+  /**
+   * Link location
+   */
+  200: {
+    organizationId: string;
+    /**
+     * Type of the record's home channel (deepest populated ancestor)
+     */
+    channelType: 'organization';
+    channelId: string;
+    productType: 'attachment' | 'bundle';
+    /**
+     * ID of the record referenced by the code
+     */
+    subjectId: string;
+    /**
+     * ID of the record whose page displays the subject (the subject itself)
+     */
+    threadId: string;
+  };
+};
+
+export type LocateLinkResponse = LocateLinkResponses[keyof LocateLinkResponses];
+
+export type OpenShortLinkData = {
+  body?: never;
+  path: {
+    code: string;
+  };
+  query?: never;
+  url: '/links/{code}';
+};
+
+export type OpenShortLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type OpenShortLinkError = OpenShortLinkErrors[keyof OpenShortLinkErrors];
+
+export type OpenShortLinkResponses = {
+  /**
+   * Success
+   */
+  200: unknown;
+};
+
+export type OpenLabeledShortLinkData = {
+  body?: never;
+  path: {
+    code: string;
+    label: string;
+  };
+  query?: never;
+  url: '/links/{code}/{label}';
+};
+
+export type OpenLabeledShortLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type OpenLabeledShortLinkError = OpenLabeledShortLinkErrors[keyof OpenLabeledShortLinkErrors];
+
+export type OpenLabeledShortLinkResponses = {
+  /**
+   * Success
+   */
+  200: unknown;
+};
+
 export type ListSubmissionsData = {
   body?: never;
   path?: never;
@@ -10180,437 +10611,6 @@ export type CreateDemoResponses = {
 };
 
 export type CreateDemoResponse = CreateDemoResponses[keyof CreateDemoResponses];
-
-export type ListConnectionsData = {
-  body?: never;
-  path: {
-    tenantId: string;
-  };
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-  };
-  url: '/tenants/{tenantId}/connections';
-};
-
-export type ListConnectionsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListConnectionsError = ListConnectionsErrors[keyof ListConnectionsErrors];
-
-export type ListConnectionsResponses = {
-  /**
-   * Connections
-   */
-  200: {
-    results: Array<Connection>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Exact count of matching results across all pages after applying filters.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnectionsResponses];
-
-export type CreateConnectionData = {
-  body: {
-    /**
-     * Federation key defined in `appConfig.federations`.
-     */
-    federation: 'surfconext';
-    /**
-     * Institution display name as listed in the federation metadata.
-     */
-    name: string;
-    /**
-     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
-     */
-    claimValues: Array<string>;
-    /**
-     * Institution IdP entity IDs passed as `login_hint`.
-     */
-    idpEntityIds: Array<string>;
-    status?: 'pending' | 'active' | 'disabled';
-    /**
-     * Allow institution members to join without an invitation; disabled by default.
-     */
-    jitProvisioning?: boolean;
-  };
-  path: {
-    tenantId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/connections';
-};
-
-export type CreateConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateConnectionError = CreateConnectionErrors[keyof CreateConnectionErrors];
-
-export type CreateConnectionResponses = {
-  /**
-   * Created connection
-   */
-  201: Connection;
-};
-
-export type CreateConnectionResponse = CreateConnectionResponses[keyof CreateConnectionResponses];
-
-export type DeleteConnectionData = {
-  body?: never;
-  path: {
-    tenantId: string;
-    connectionId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/connections/{connectionId}';
-};
-
-export type DeleteConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteConnectionError = DeleteConnectionErrors[keyof DeleteConnectionErrors];
-
-export type DeleteConnectionResponses = {
-  /**
-   * Connection deleted
-   */
-  204: void;
-};
-
-export type DeleteConnectionResponse = DeleteConnectionResponses[keyof DeleteConnectionResponses];
-
-export type UpdateConnectionData = {
-  body: {
-    /**
-     * Institution display name as listed in the federation metadata.
-     */
-    name?: string;
-    /**
-     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
-     */
-    claimValues?: Array<string>;
-    /**
-     * Institution IdP entity IDs passed as `login_hint`.
-     */
-    idpEntityIds?: Array<string>;
-    status?: 'pending' | 'active' | 'disabled';
-    /**
-     * Allow institution members to join without an invitation; disabled by default.
-     */
-    jitProvisioning?: boolean;
-  };
-  path: {
-    tenantId: string;
-    connectionId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/connections/{connectionId}';
-};
-
-export type UpdateConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type UpdateConnectionError = UpdateConnectionErrors[keyof UpdateConnectionErrors];
-
-export type UpdateConnectionResponses = {
-  /**
-   * Updated connection
-   */
-  200: Connection;
-};
-
-export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
-
-export type ListLtiConnectionsData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-  };
-  url: '/organizations/{organizationId}/connections';
-};
-
-export type ListLtiConnectionsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
-
-export type ListLtiConnectionsResponses = {
-  /**
-   * LTI connections
-   */
-  200: {
-    results: Array<Connection>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Exact count of matching results across all pages after applying filters.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
-
-export type CreateLtiRegistrationLinkData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/connections:create-lti-registration-link';
-};
-
-export type CreateLtiRegistrationLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
-
-export type CreateLtiRegistrationLinkResponses = {
-  /**
-   * Registration link
-   */
-  200: {
-    /**
-     * Registration URL to paste into the LTI platform Dynamic Registration flow.
-     */
-    url: string;
-    /**
-     * Timestamp when the registration link expires if unused.
-     */
-    expiresAt: string;
-  };
-};
-
-export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
-
-export type DeleteLtiConnectionData = {
-  body?: never;
-  path: {
-    organizationId: string;
-    connectionId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/connections/{connectionId}';
-};
-
-export type DeleteLtiConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
-
-export type DeleteLtiConnectionResponses = {
-  /**
-   * Connection deleted
-   */
-  204: void;
-};
-
-export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
 
 export type ListUsersData = {
   body?: never;

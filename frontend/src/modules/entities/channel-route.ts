@@ -6,15 +6,29 @@ import { asRecord } from 'shared/utils/as-record';
 import { type ChannelRoute, getChannelModule, getProductDeepLink, getProductModule, type ProductLocation } from '~/lib/entity-modules';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.app';
+import { getRouter } from '~/routes/-router-instance';
 
-/** A static map: the router types `to` from each literal `path`, which a runtime registry would widen to `string`. */
-export interface ChannelRouteEntry {
-  /**
-   * The tabbed layout route: its `beforeLoad` picks the tab from the channel's stored arrangement.
-   * Its params are `$organizationSlug` and, below the organization, the channel's own `$slug`.
-   */
-  path: string;
+/** `courseSection` as `course-section`. */
+type Kebab<T extends string> = T extends `${infer Head}${infer Rest}`
+  ? Rest extends Uncapitalize<Rest>
+    ? `${Uncapitalize<Head>}${Kebab<Rest>}`
+    : `${Uncapitalize<Head>}-${Kebab<Rest>}`
+  : T;
+
+type ChannelPath<T extends ChannelEntityType> = T extends 'organization'
+  ? '/@{$organizationSlug}/organization'
+  : `/@{$organizationSlug}/${Kebab<T>}/$slug`;
+
+/**
+ * A channel type's page: the tabbed layout route, whose `beforeLoad` picks the tab from the channel's stored arrangement.
+ * A channel type without its route file is a type error in `buildChannelRoute`: the router's `to` takes only paths it has.
+ * @public
+ */
+export function getChannelPath<T extends ChannelEntityType>(channelType: T): ChannelPath<T> {
+  const kebabType = channelType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  const path = channelType === 'organization' ? '/@{$organizationSlug}/organization' : `/@{$organizationSlug}/${kebabType}/$slug`;
+  // Cast: the type spells the same path from the literal, which a string built at runtime loses.
+  return path as ChannelPath<T>;
 }
 
 /** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
@@ -44,7 +58,7 @@ type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 
 /** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */
 function buildChannelRoute(entityType: ChannelEntityType, organizationSlug: string, slug: string): ChannelRoute {
   return {
-    to: channelRouteConfig[entityType].path,
+    to: getChannelPath(entityType),
     params: entityType === 'organization' ? { organizationSlug: slug } : { organizationSlug, slug },
     search: {},
   };
@@ -87,11 +101,11 @@ export function getChannelPageRoute({ organizationId, channelType, channelId }: 
   return buildChannelRoute(channelType, organizationId, channelId);
 }
 
-/** The params of the channel's own page, filled with ids, on its embedded path. */
+const isRoutePath = (path: string): path is NonNullable<EntityRoute['to']> => path in getRouter().routesByPath;
+
+/** The channel's page under `/embed`, which an LTI platform shows in its frame; the organization's for a channel type without one. */
 export function getEmbeddedChannelRoute({ organizationId, channelType, channelId }: ChannelLocation): EntityRoute {
-  const entries: Partial<Record<ChannelEntityType, (typeof embeddedChannelRouteConfig)[keyof typeof embeddedChannelRouteConfig]>> =
-    embeddedChannelRouteConfig;
-  const own = entries[channelType];
-  const page = own ? buildChannelRoute(channelType, organizationId, channelId) : buildChannelRoute('organization', organizationId, organizationId);
-  return { ...page, to: (own ?? embeddedChannelRouteConfig.organization).path };
+  const ownPath = `/embed${getChannelPath(channelType)}`;
+  if (isRoutePath(ownPath)) return { ...buildChannelRoute(channelType, organizationId, channelId), to: ownPath };
+  return { ...buildChannelRoute('organization', organizationId, organizationId), to: '/embed/@{$organizationSlug}/organization' };
 }

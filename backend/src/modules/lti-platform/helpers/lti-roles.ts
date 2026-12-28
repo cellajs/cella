@@ -12,8 +12,8 @@ import {
 } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { isLisRole } from '#/lib/lti-vocabulary';
+import { ltiContextTypes, ltiInstitutionRolesFor, ltiRolesFor } from '#/lti.app';
 import { linkContext } from '#/modules/lti-platform/helpers/context-channel';
-import { ltiContextTypes, ltiInstitutionRolesFor, ltiRolesFor } from '#/modules/lti-platform/launch-context.app';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 
 /** Every `can` the app-owned role functions may be called with: one per subset of the entity actions. */

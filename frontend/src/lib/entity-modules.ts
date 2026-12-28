@@ -34,6 +34,18 @@ export interface ChannelFetchParams extends QueryOrgContext {
   id: string;
 }
 
+/** A channel of the menu whose lists the background fill primes; an organization's `channelId` is its own id. */
+export interface BackgroundFillPlace {
+  organizationId: string;
+  channelType: ChannelEntityType;
+  channelId: string;
+}
+
+/** Options of a standard or infinite list query. */
+export interface BackgroundFillQuery extends QueryOptionsWithKey {
+  getNextPageParam?: unknown;
+}
+
 export interface ProductModuleConfig {
   entityType: ProductEntityType;
   /** Icon of this product's per-member stat column, shown when `appConfig.memberCountProductTypes` lists the type. */
@@ -46,6 +58,8 @@ export interface ProductModuleConfig {
   deepLinkHost?: ProductEntityType;
   /** How an export writes these rows; without one they take `defaultBundleSection`. */
   bundleSection?: BundleSection;
+  /** The canonical list the background fill primes for a channel; undefined for a channel without one of its own. Wrap the factory in an arrow, as `listQuery`. */
+  backgroundFill?: (place: BackgroundFillPlace) => BackgroundFillQuery | undefined;
   /** Where a deep link opens when the page that lists these rows is not their channel's page. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
   /** Visitor view for shared rows (reads only via `open<Type>Share` and `presignAttachmentShareUrls`). */
@@ -104,6 +118,10 @@ export function registerEntityModule({ name, channel, product }: EntityModule): 
 export const getChannelModule = (entityType: ChannelEntityType) => channels.get(entityType);
 
 export const getProductModule = (entityType: ProductEntityType) => products.get(entityType);
+
+/** The lists every product module primes for a channel. */
+export const getBackgroundFills = (place: BackgroundFillPlace): BackgroundFillQuery[] =>
+  [...products.values()].flatMap(({ backgroundFill }) => backgroundFill?.(place) ?? []);
 
 export const getMenuSection = (entityType: ChannelEntityType): MenuSectionOptions | undefined => menuSections.get(entityType);
 

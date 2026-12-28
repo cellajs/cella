@@ -28,7 +28,7 @@ function AppContent() {
         className="relative flex min-h-svh min-w-0 flex-1 flex-col max-sm:not-in-[.floating-nav]:min-h-[calc(100svh-4rem-var(--bottom-inset))]"
       >
         <main id={focusTargets.content} tabIndex={-1} className="focus-view-scope flex flex-1 flex-col focus:outline-hidden">
-          <Alerter mode="app" />
+          <Alerter slot="app.alerts" />
           <Outlet />
           <Suspense fallback={null}>
             <DebugCrash site="content" />

@@ -313,7 +313,15 @@ export interface MenuStructureItem<C extends string = string, S extends string =
   parentIdField?: string;
 }
 
-const singletonSlots = ['account.settings', 'account.preferences', 'home.sections', 'user.profile', 'system.tabs'] as const;
+const singletonSlots = [
+  'account.settings',
+  'account.preferences',
+  'home.sections',
+  'user.profile',
+  'system.tabs',
+  'app.alerts',
+  'public.alerts',
+] as const;
 
 export type SingletonSlot = (typeof singletonSlots)[number];
 

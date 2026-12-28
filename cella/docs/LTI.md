@@ -13,7 +13,7 @@ LTI lets a **platform** open an **LTI tool** inside an iframe, signed in as the 
 | --- | --- | --- |
 | Purpose | Hosts approved external tools as tabs inside channels | Runs embedded inside an LMS or another Cella app |
 | Enable via | `has.ltiPlatform` (allows framing any HTTPS origin) | `lti` sign-in method + allowed origins in `ltiFrameAncestors` |
-| Context mapping | `launch-context.app.ts` (channel types exposed as LTI contexts) | `lti-context-channel.app.ts` (platform contexts mapped to channel types or `none`) |
+| Context mapping | `ltiContextTypes` (channel types exposed as LTI contexts) | `ltiContextChannelType` (platform contexts mapped to channel types or `null`) |
 | Services needed | [OAuth service](./OAUTH.md) (signs launches, serves platform endpoints) | API + [jobs service](./JOBS.md) |
 | Outbound fetches | Tool JWKS only (stores tool URLs on registration) | Platform setup, JWKS and NRPS |
 
@@ -28,7 +28,7 @@ Both roles connect via LTI Dynamic Registration using a single pasted URL, scope
 Organization admins generate a short-lived, single-use registration link for the platform admin to paste. The app fetches the platform's configuration, registers itself (requesting user name, plus email only when `ltiAsksEmail` is set), and stores a per-connection signing key pair rotated on schedule by the jobs service without re-registration.
 
 - **Deployments & contexts:** A connection accepts any deployment signed by its platform so one context stays one channel. A context belongs to the connection that launched it first; re-registering the same platform only takes over contexts after the old connection is deleted.
-- **Launch link label:** [lti-link-label.app.ts](../../backend/src/modules/auth/flows/lti/lti-link-label.app.ts) returns the label registered with the launch link, which platforms show on its tab or navigation link (default: the app's name).
+- **Launch link label:** `ltiLinkLabel` in [lti.app.ts](../../backend/src/lti.app.ts) returns the label registered with the launch link, which platforms show on its tab or navigation link (default: the app's name).
 - **Canvas requirement:** Register from Canvas's user-facing domain (not its issuer/sign-in host) and add that same host to `ltiFrameAncestors`.
 - **Retries:** Registration links rejected locally (quota, invalid URL) can be retried; once the external platform has been called, a fresh link is required.
 
@@ -79,7 +79,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 
 ### As an LTI tool
 
-[lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts) maps platform context types to channel types or `none` (default: course, group, or untyped → organization; others like account navigation → `none`).
+`ltiContextChannelType` in [lti.app.ts](../../backend/src/lti.app.ts) maps platform context types to channel types or `null` (default: course, group, or untyped → organization; others like account navigation → `null`).
 
 - **Channel creation & role sync:** A context's first launch creates its channel, whatever the person's role, with the connection's service account as its creator. Each launch, the first included, gives the person only their mapped role and syncs it up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
 - **Organization membership & seats:** Provisioned users also join the organization at its lowest role (existing org roles are kept) and consume a tenant seat. Nested-context users see only their context channel ([What members see](./PERMISSIONS.md#what-members-see)).
@@ -88,7 +88,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 
 ### As a platform
 
-[launch-context.app.ts](../../backend/src/modules/lti-platform/launch-context.app.ts) declares which channel types are LTI contexts and maps roles to LIS roles (default: editors → Instructor, readers → Learner; backend startup fails if any non-empty role list lacks a valid LIS role).
+[lti.app.ts](../../backend/src/lti.app.ts) also declares which channel types are LTI contexts (`ltiContextTypes`) and maps roles to LIS roles (`ltiRolesFor`) (default: editors → Instructor, readers → Learner; backend startup fails if any non-empty role list lacks a valid LIS role).
 
 Role resolution follows the tab's audience: **members** tabs evaluate only the channel's own membership (ignoring ancestor admin roles), while **editors** tabs use full effective permissions. Institution roles come from organization membership (default: org editors → Administrator; omit if external tools treat institution admins as instructors everywhere).
 
@@ -107,7 +107,7 @@ As an LTI tool, Cella imports context members via NRPS before they ever launch. 
 
 Launches land on `/embed` (no app navigation or outbound links; framed only by `ltiFrameAncestors`). The page trades its one-use URL code for an in-memory session secret paired with an HttpOnly browser-key cookie. Neither works without the other.
 
-Embedded sessions are restricted strictly to the launching connection's tenant (never system admin), cap concurrent sessions per user (evicting oldest), and keep queued writes and drafts in tab `sessionStorage` instead of IndexedDB ([Client](./CLIENT.md#the-per-user-database)). Nested context channels register their embedded route in [routes-config.app.tsx](../../frontend/src/routes-config.app.tsx).
+Embedded sessions are restricted strictly to the launching connection's tenant (never system admin), cap concurrent sessions per user (evicting oldest), and keep queued writes and drafts in tab `sessionStorage` instead of IndexedDB ([Client](./CLIENT.md#the-per-user-database)). A nested context channel opens its own page under `frontend/src/routes/embed/`, or the organization's embedded page when it has none.
 
 ## Limitations
 

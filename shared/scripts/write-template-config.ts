@@ -166,7 +166,7 @@ interface ShapeEdit {
   typecheckOnly?: true;
 }
 
-/** The channel shape's table, in a folder the migration generator reads; the check writes it and removes the folder again. */
+/** The channel shape's table, in a folder the migration generator and `write-module-lists.ts` read; the check writes it and removes the folder again. */
 export const channelShapeTable = {
   file: 'backend/src/modules/shape-project/shape-project-db.ts',
   source: `import { uuid } from 'drizzle-orm/pg-core';
@@ -220,31 +220,16 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
     from: '  "organization": "Organization",\n',
     to: '  "organization": "Organization",\n  "project": "Project",\n  "project_other": "Projects",\n',
   },
+  // The shape's channel has no page
   {
-    file: 'backend/src/db/channel-tables.app.ts',
-    from: "import { organizationsTable } from '#/modules/organization/organization-db';",
-    to: "import { projectsTable } from '#/modules/shape-project/shape-project-db';\nimport { organizationsTable } from '#/modules/organization/organization-db';",
+    file: 'frontend/src/modules/entities/channel-route.ts',
+    from: "type ChannelPath<T extends ChannelEntityType> = T extends 'organization'",
+    to: 'type ChannelPath<T extends ChannelEntityType> = T extends ChannelEntityType',
   },
   {
-    file: 'backend/src/db/channel-tables.app.ts',
-    from: '{ organization: () => organizationsTable }',
-    to: '{ organization: () => organizationsTable, project: () => projectsTable }',
-  },
-  {
-    file: 'backend/src/modules/attachment/attachment-seed-homes.app.ts',
-    from: 'home: {} }));',
-    to: 'home: { projectId: org.id } }));',
-    typecheckOnly: true,
-  },
-  {
-    file: 'frontend/src/background-fill.app.ts',
-    from: '\n} satisfies Record<ChannelEntityType, (place: BackgroundFillPlace)',
-    to: '\n  project: () => [],\n} satisfies Record<ChannelEntityType, (place: BackgroundFillPlace)',
-  },
-  {
-    file: 'frontend/src/routes-config.app.tsx',
-    from: '\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;',
-    to: "\n  project: { path: '/@{$organizationSlug}/organization' },\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;\n\ndeclare module '~/lib/placements' {\n  interface ChannelEntityByType {\n    project: { entityType: 'project' };\n  }\n}",
+    file: 'frontend/src/lib/placements.ts',
+    from: '\nexport interface ChannelEntityByType {\n',
+    to: "\nexport interface ChannelEntityByType {\n  project: { entityType: 'project' };\n",
   },
 ];
 

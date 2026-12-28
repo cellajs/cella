@@ -12,12 +12,6 @@ const { getProductDeepLink, getChannelModule, getProductModule, findInCache } = 
   findInCache: vi.fn((): Record<string, unknown> | undefined => undefined),
 }));
 
-vi.mock('~/routes-config.app', () => ({
-  channelRouteConfig: {
-    organization: { path: '/@{$organizationSlug}/organization' },
-    project: { path: '/@{$organizationSlug}/project/$slug' },
-  },
-}));
 vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelModule, getProductModule }));
 vi.mock('~/query/lists/find-in-list-cache', () => ({ findInCache }));
 

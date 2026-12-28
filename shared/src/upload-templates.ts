@@ -101,13 +101,15 @@ const attachment = {
       width: 640,
       height: 800,
     },
+    // Fit, since the robot pads by default: a phone video's poster is portrait, as the tile that shows it is.
     thumb_video: {
       use: ':original',
       robot: '/video/thumbs',
       count: 1,
       format: 'png',
+      resize_strategy: 'fit',
       width: 640,
-      height: 360,
+      height: 640,
     },
     thumb_image: {
       use: 'filter_images',

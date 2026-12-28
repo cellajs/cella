@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { uploadTemplates } from '../config/transloadit-config.ts';
 import type { UploadTemplateId } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';
+import { uploadTemplates } from './upload-templates.ts';
 
 interface TemplateStorage {
   use: readonly string[];

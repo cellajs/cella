@@ -6,8 +6,8 @@ import { isSwitchOn } from 'shared';
 import { userReadFraction } from 'shared/sync/sync-pace';
 import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
-import { backgroundFillQueries } from '~/background-fill.app';
 import type { ApiError } from '~/lib/api';
+import { type BackgroundFillQuery, getBackgroundFills } from '~/lib/entity-modules';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys, membersListQueryOptions } from '~/modules/memberships/query';
@@ -18,18 +18,6 @@ import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
 import { msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
-
-/** Options for a standard or infinite background-fill query. */
-export interface BackgroundFillQuery {
-  queryKey: readonly unknown[];
-  getNextPageParam?: unknown;
-}
-
-/** Channel location passed to background-fill builders (for an org, `channelId` equals `organizationId`). */
-export interface BackgroundFillPlace {
-  organizationId: string;
-  channelId: string;
-}
 
 type SyncInfiniteCall = InfiniteQueryExecuteOptions<unknown, ApiError, unknown, QueryKey, unknown>;
 type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, QueryKey>;
@@ -92,9 +80,9 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   // Skip people lists when the user lacks permission (the API returns 403).
   const access = await currentAccess();
   const readsPeople = !access || canAccess(access, 'read', 'user', item);
-  const place = { organizationId, channelId: item.id };
-  const members = membersListQueryOptions({ ...place, channelType: item.entityType, limit: memberListLimit });
-  const fills: BackgroundFillQuery[] = [members, ...backgroundFillQueries[item.entityType](place)];
+  const place = { organizationId, channelType: item.entityType, channelId: item.id };
+  const members = membersListQueryOptions({ ...place, limit: memberListLimit });
+  const fills: BackgroundFillQuery[] = [members, ...getBackgroundFills(place)];
   const queries = fills.filter(({ queryKey }) => {
     const product = productTypeOf(queryKey);
     // Disabled product list routes return 404.

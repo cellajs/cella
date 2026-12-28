@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { canvasMembers, ltiNrps, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiLinkLabel } from '#/modules/auth/flows/lti/lti-link-label.app';
+import { ltiLinkLabel } from '#/lti.app';
 
 const ltiLoginUrl = () => `${appConfig.apiAuthUrl}/lti/login`;
 

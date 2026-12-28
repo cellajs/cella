@@ -3,8 +3,9 @@
 import { getTableName, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import type { DbOrTx } from '#/db/db';
-import { appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
+import { productTables } from '#/db/product-tables.gen';
 import { ident, inPublic } from '#/db/sql-objects';
+import { appRuntimePrivileges, appTenantTablesOutsideRls } from '#/db/tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';

@@ -6,7 +6,7 @@ import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';

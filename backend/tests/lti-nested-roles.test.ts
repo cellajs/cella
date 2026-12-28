@@ -39,8 +39,8 @@ vi.mock('shared', async (importOriginal) => {
   };
 });
 
-vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
+vi.mock('#/lti.app', async (importOriginal) => {
+  const template = (await import('./lti-template-defaults')).templateLtiApp(await importOriginal());
   return { ...template, ltiContextTypes: (channelType: string) => (channelType === 'courseSection' ? null : [lisContextTypes.group]) };
 });
 

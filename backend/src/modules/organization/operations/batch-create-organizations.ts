@@ -14,7 +14,6 @@ import { createTenant } from '#/modules/tenants/operations/create-tenant';
 import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';
 import { countTenantsCreatedBy, lockTenantCreation } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
-import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
  * Creates an organization in a `live` tenant of its own with its creator as admin, all in one tenant transaction.
@@ -35,7 +34,6 @@ export async function batchCreateOrganizationsOp(ctx: UserContext, [item]: z.inf
       shortName: item.name,
       slug: item.slug,
       languageCodes: [appConfig.defaultLanguageCode],
-      welcomeText: defaultWelcomeText,
       defaultLanguageCode: appConfig.defaultLanguageCode,
       // A draft holds its invitations until it is published
       ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),

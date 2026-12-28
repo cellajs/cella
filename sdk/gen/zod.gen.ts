@@ -347,6 +347,40 @@ export const zBundle = z.object({
 });
 
 /**
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
+ */
+export const zConnection = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  kind: z.enum(['sso', 'lti']),
+  federation: z.string().max(255).nullable(),
+  issuer: z.string().max(255).nullable(),
+  clientId: z.string().max(255).nullable(),
+  claimValues: z.array(z.string()),
+  name: z.string().max(255),
+  status: z.enum(['pending', 'active', 'disabled']),
+  jitProvisioning: z.boolean(),
+  config: z.union([
+    z.object({
+      authorizationEndpoint: z.string().max(2048),
+      tokenEndpoint: z.string().max(2048),
+      authorizationServer: z.string().max(2048).optional(),
+      jwksUri: z.string().max(2048),
+      pageOrigin: z.string().max(2048).optional(),
+      productFamilyCode: z.string().max(255),
+      version: z.string().max(255),
+    }),
+    z.object({
+      idpEntityIds: z.array(z.string().min(1).max(255)).optional(),
+    }),
+  ]),
+  createdAt: z.string(),
+  createdBy: zActorRef.nullable(),
+  updatedAt: z.string().nullable(),
+  updatedBy: zActorRef.nullable(),
+});
+
+/**
  * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
  */
 export const zStreamChange = z.object({
@@ -750,40 +784,6 @@ export const zTenant = z.object({
     thumbnailUrl: z.string().nullable(),
     entityType: z.enum(['organization']),
   }),
-});
-
-/**
- * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
- */
-export const zConnection = z.object({
-  id: z.uuid(),
-  organizationId: z.uuid(),
-  kind: z.enum(['sso', 'lti']),
-  federation: z.string().max(255).nullable(),
-  issuer: z.string().max(255).nullable(),
-  clientId: z.string().max(255).nullable(),
-  claimValues: z.array(z.string()),
-  name: z.string().max(255),
-  status: z.enum(['pending', 'active', 'disabled']),
-  jitProvisioning: z.boolean(),
-  config: z.union([
-    z.object({
-      authorizationEndpoint: z.string().max(2048),
-      tokenEndpoint: z.string().max(2048),
-      authorizationServer: z.string().max(2048).optional(),
-      jwksUri: z.string().max(2048),
-      pageOrigin: z.string().max(2048).optional(),
-      productFamilyCode: z.string().max(255),
-      version: z.string().max(255),
-    }),
-    z.object({
-      idpEntityIds: z.array(z.string().min(1).max(255)).optional(),
-    }),
-  ]),
-  createdAt: z.string(),
-  createdBy: zActorRef.nullable(),
-  updatedAt: z.string().nullable(),
-  updatedBy: zActorRef.nullable(),
 });
 
 export const zListAttachmentsPath = z.object({
@@ -1945,6 +1945,142 @@ export const zBatchDeleteBundlesResponse = z.object({
   rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
+export const zListConnectionsPath = z.object({
+  tenantId: z.uuid(),
+});
+
+export const zListConnectionsQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+});
+
+/**
+ * Connections
+ */
+export const zListConnectionsResponse = z.object({
+  results: z.array(zConnection),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zCreateConnectionBody = z.object({
+  federation: z.enum(['surfconext']),
+  name: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
+  claimValues: z
+    .array(
+      z
+        .string()
+        .min(4)
+        .max(255)
+        .regex(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/),
+    )
+    .min(1)
+    .max(20),
+  idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10),
+  status: z.enum(['pending', 'active', 'disabled']).optional(),
+  jitProvisioning: z.boolean().optional(),
+});
+
+export const zCreateConnectionPath = z.object({
+  tenantId: z.uuid(),
+});
+
+/**
+ * Created connection
+ */
+export const zCreateConnectionResponse = zConnection;
+
+export const zDeleteConnectionPath = z.object({
+  tenantId: z.uuid(),
+  connectionId: z.string().max(50),
+});
+
+/**
+ * Connection deleted
+ */
+export const zDeleteConnectionResponse = z.void();
+
+export const zUpdateConnectionBody = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
+    .optional(),
+  claimValues: z
+    .array(
+      z
+        .string()
+        .min(4)
+        .max(255)
+        .regex(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/),
+    )
+    .min(1)
+    .max(20)
+    .optional(),
+  idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10).optional(),
+  status: z.enum(['pending', 'active', 'disabled']).optional(),
+  jitProvisioning: z.boolean().optional(),
+});
+
+export const zUpdateConnectionPath = z.object({
+  tenantId: z.uuid(),
+  connectionId: z.string().max(50),
+});
+
+/**
+ * Updated connection
+ */
+export const zUpdateConnectionResponse = zConnection;
+
+export const zListLtiConnectionsPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+export const zListLtiConnectionsQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+});
+
+/**
+ * LTI connections
+ */
+export const zListLtiConnectionsResponse = z.object({
+  results: z.array(zConnection),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zCreateLtiRegistrationLinkPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Registration link
+ */
+export const zCreateLtiRegistrationLinkResponse = z.object({
+  url: z.string(),
+  expiresAt: z.string(),
+});
+
+export const zDeleteLtiConnectionPath = z.object({
+  organizationId: z.string().max(50),
+  connectionId: z.string().max(50),
+});
+
+/**
+ * Connection deleted
+ */
+export const zDeleteLtiConnectionResponse = z.void();
+
 export const zCheckSlugBody = z.object({
   slug: z
     .string()
@@ -2074,43 +2210,6 @@ export const zResolveLinkCardPath = z.object({
 export const zResolveLinkCardResponse = z.object({
   title: z.string(),
   card: zLinkCard,
-});
-
-export const zLocateLinkPath = z.object({
-  code: z
-    .string()
-    .max(14)
-    .regex(/^[0-9][a-z0-9]*$/),
-});
-
-/**
- * Link location
- */
-export const zLocateLinkResponse = z.object({
-  organizationId: z.string().max(50),
-  channelType: z.enum(['organization']),
-  channelId: z.string().max(50),
-  productType: z.enum(['attachment', 'bundle']),
-  subjectId: z.string().max(50),
-  threadId: z.string().max(50),
-});
-
-export const zOpenShortLinkPath = z.object({
-  code: z
-    .string()
-    .max(15)
-    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
-});
-
-export const zOpenLabeledShortLinkPath = z.object({
-  code: z
-    .string()
-    .max(15)
-    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
-  label: z
-    .string()
-    .max(11)
-    .regex(/^[a-zA-Z][1-9][0-9]*$/),
 });
 
 export const zStartLtiToolRegistrationBody = z.object({
@@ -2592,15 +2691,6 @@ export const zDeleteAuthorizedAppPath = z.object({
  */
 export const zDeleteAuthorizedAppResponse = z.void();
 
-export const zGetApiProtectedResourceMetadataPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Protected resource metadata
- */
-export const zGetApiProtectedResourceMetadataResponse = zProtectedResourceMetadata;
-
 export const zInviteMembersBody = z.object({
   emails: z.array(z.email().min(4).max(255)).min(1).max(50),
   role: z.enum(['admin', 'member']),
@@ -2967,6 +3057,15 @@ export const zResubscribeNotificationsQuery = z.object({
  * Category enabled
  */
 export const zResubscribeNotificationsResponse = z.void();
+
+export const zGetApiProtectedResourceMetadataPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Protected resource metadata
+ */
+export const zGetApiProtectedResourceMetadataResponse = zProtectedResourceMetadata;
 
 export const zBatchCreateOrganizationsBody = z.tuple([
   z.object({
@@ -3431,6 +3530,43 @@ export const zRevokeApiKeyPath = z.object({
  */
 export const zRevokeApiKeyResponse = zApiKey;
 
+export const zLocateLinkPath = z.object({
+  code: z
+    .string()
+    .max(14)
+    .regex(/^[0-9][a-z0-9]*$/),
+});
+
+/**
+ * Link location
+ */
+export const zLocateLinkResponse = z.object({
+  organizationId: z.string().max(50),
+  channelType: z.enum(['organization']),
+  channelId: z.string().max(50),
+  productType: z.enum(['attachment', 'bundle']),
+  subjectId: z.string().max(50),
+  threadId: z.string().max(50),
+});
+
+export const zOpenShortLinkPath = z.object({
+  code: z
+    .string()
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
+});
+
+export const zOpenLabeledShortLinkPath = z.object({
+  code: z
+    .string()
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
+  label: z
+    .string()
+    .max(11)
+    .regex(/^[a-zA-Z][1-9][0-9]*$/),
+});
+
 export const zListSubmissionsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
@@ -3667,142 +3803,6 @@ export const zUpdateTenantResponse = zTenant;
  * Existing demo
  */
 export const zCreateDemoResponse = zTenant;
-
-export const zListConnectionsPath = z.object({
-  tenantId: z.uuid(),
-});
-
-export const zListConnectionsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-});
-
-/**
- * Connections
- */
-export const zListConnectionsResponse = z.object({
-  results: z.array(zConnection),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  positionLost: z.literal(true).optional(),
-});
-
-export const zCreateConnectionBody = z.object({
-  federation: z.enum(['surfconext']),
-  name: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-  claimValues: z
-    .array(
-      z
-        .string()
-        .min(4)
-        .max(255)
-        .regex(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/),
-    )
-    .min(1)
-    .max(20),
-  idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10),
-  status: z.enum(['pending', 'active', 'disabled']).optional(),
-  jitProvisioning: z.boolean().optional(),
-});
-
-export const zCreateConnectionPath = z.object({
-  tenantId: z.uuid(),
-});
-
-/**
- * Created connection
- */
-export const zCreateConnectionResponse = zConnection;
-
-export const zDeleteConnectionPath = z.object({
-  tenantId: z.uuid(),
-  connectionId: z.string().max(50),
-});
-
-/**
- * Connection deleted
- */
-export const zDeleteConnectionResponse = z.void();
-
-export const zUpdateConnectionBody = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
-    .optional(),
-  claimValues: z
-    .array(
-      z
-        .string()
-        .min(4)
-        .max(255)
-        .regex(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/),
-    )
-    .min(1)
-    .max(20)
-    .optional(),
-  idpEntityIds: z.array(z.string().min(1).max(255)).min(1).max(10).optional(),
-  status: z.enum(['pending', 'active', 'disabled']).optional(),
-  jitProvisioning: z.boolean().optional(),
-});
-
-export const zUpdateConnectionPath = z.object({
-  tenantId: z.uuid(),
-  connectionId: z.string().max(50),
-});
-
-/**
- * Updated connection
- */
-export const zUpdateConnectionResponse = zConnection;
-
-export const zListLtiConnectionsPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-export const zListLtiConnectionsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-});
-
-/**
- * LTI connections
- */
-export const zListLtiConnectionsResponse = z.object({
-  results: z.array(zConnection),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  positionLost: z.literal(true).optional(),
-});
-
-export const zCreateLtiRegistrationLinkPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Registration link
- */
-export const zCreateLtiRegistrationLinkResponse = z.object({
-  url: z.string(),
-  expiresAt: z.string(),
-});
-
-export const zDeleteLtiConnectionPath = z.object({
-  organizationId: z.string().max(50),
-  connectionId: z.string().max(50),
-});
-
-/**
- * Connection deleted
- */
-export const zDeleteLtiConnectionResponse = z.void();
 
 export const zListUsersQuery = z.object({
   pageToken: z.string().max(2048).optional(),

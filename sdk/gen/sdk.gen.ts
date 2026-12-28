@@ -2302,6 +2302,181 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Get connections
+ *
+ * Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.
+ *
+ * **GET /tenants/{tenantId}/connections** ·· [listConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/connections) ·· _connections · cella_
+ *
+ * @param {listConnectionsData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string=} options.query.pageToken - `string` (optional)
+ * @param {integer=} options.query.maxPageSize - `integer` (optional)
+ * @param {integer=} options.query.skip - `integer` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const listConnections = <ThrowOnError extends boolean = true>(
+  options: Options<ListConnectionsData, ThrowOnError>,
+): RequestResult<ListConnectionsResponses, ListConnectionsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<ListConnectionsResponses, ListConnectionsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zListConnectionsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/connections',
+    ...options,
+  });
+
+/**
+ * Create connection
+ *
+ * Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.
+ *
+ * **POST /tenants/{tenantId}/connections** ·· [createConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/tenants/{tenantId}/connections) ·· _connections · cella_
+ *
+ * @param {createConnectionData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {enum} options.body.federation - `enum`
+ * @param {string} options.body.name - `string`
+ * @param {string[]} options.body.claimValues - `string[]`
+ * @param {string[]} options.body.idpEntityIds - `string[]`
+ * @param {enum=} options.body.status - `enum` (optional)
+ * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
+ * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
+ */
+export const createConnection = <ThrowOnError extends boolean = true>(
+  options: Options<CreateConnectionData, ThrowOnError>,
+): RequestResult<CreateConnectionResponses, CreateConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CreateConnectionResponses, CreateConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCreateConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/connections',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete connection
+ *
+ * Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.
+ *
+ * **DELETE /tenants/{tenantId}/connections/{connectionId}** ·· [deleteConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
+ *
+ * @param {deleteConnectionData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.connectionId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 429
+ */
+export const deleteConnection = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteConnectionData, ThrowOnError>,
+): RequestResult<DeleteConnectionResponses, DeleteConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteConnectionResponses, DeleteConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/connections/{connectionId}',
+    ...options,
+  });
+
+/**
+ * Update connection
+ *
+ * Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.
+ *
+ * **PATCH /tenants/{tenantId}/connections/{connectionId}** ·· [updateConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
+ *
+ * @param {updateConnectionData} options
+ * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.connectionId - `string`
+ * @param {string=} options.body.name - `string` (optional)
+ * @param {string[]=} options.body.claimValues - `string[]` (optional)
+ * @param {string[]=} options.body.idpEntityIds - `string[]` (optional)
+ * @param {enum=} options.body.status - `enum` (optional)
+ * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
+ */
+export const updateConnection = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateConnectionData, ThrowOnError>,
+): RequestResult<UpdateConnectionResponses, UpdateConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).patch<UpdateConnectionResponses, UpdateConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zUpdateConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/{tenantId}/connections/{connectionId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get LTI connections
+ *
+ * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
+ *
+ * **GET /organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/connections) ·· _connections · cella_
+ *
+ * @param {listLtiConnectionsData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string=} options.query.pageToken - `string` (optional)
+ * @param {integer=} options.query.maxPageSize - `integer` (optional)
+ * @param {integer=} options.query.skip - `integer` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const listLtiConnections = <ThrowOnError extends boolean = true>(
+  options: Options<ListLtiConnectionsData, ThrowOnError>,
+): RequestResult<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/connections',
+    ...options,
+  });
+
+/**
+ * Create LTI registration link
+ *
+ * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
+ *
+ * **POST /organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
+ *
+ * @param {createLtiRegistrationLinkData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiRegistrationLinkData, ThrowOnError>,
+): RequestResult<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/connections:create-lti-registration-link',
+    ...options,
+  });
+
+/**
+ * Delete LTI connection
+ *
+ * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
+ *
+ * **DELETE /organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
+ *
+ * @param {deleteLtiConnectionData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.connectionId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 429
+ */
+export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiConnectionData, ThrowOnError>,
+): RequestResult<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/connections/{connectionId}',
+    ...options,
+  });
+
+/**
  * Check slug
  *
  * Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.
@@ -2454,68 +2629,6 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  });
-
-/**
- * Locate link
- *
- * Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.
- *
- * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}:locate) ·· _short-links · cella_
- *
- * @param {locateLinkData} options
- * @param {string} options.path.code - `string`
- * @returns Possible status codes: 200, 400, 401, 404, 429
- */
-export const locateLink = <ThrowOnError extends boolean = true>(
-  options: Options<LocateLinkData, ThrowOnError>,
-): RequestResult<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zLocateLinkResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/links/{code}:locate',
-    ...options,
-  });
-
-/**
- * Open short link
- *
- * Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
- *
- * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
- *
- * @param {openShortLinkData} options
- * @param {string} options.path.code - `string`
- * @returns Possible status codes: 200, 400, 429
- */
-export const openShortLink = <ThrowOnError extends boolean = true>(
-  options: Options<OpenShortLinkData, ThrowOnError>,
-): RequestResult<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/links/{code}',
-    ...options,
-  });
-
-/**
- * Open labeled short link
- *
- * Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
- *
- * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
- *
- * @param {openLabeledShortLinkData} options
- * @param {string} options.path.code - `string`
- * @param {string} options.path.label - `string`
- * @returns Possible status codes: 200, 400, 429
- */
-export const openLabeledShortLink = <ThrowOnError extends boolean = true>(
-  options: Options<OpenLabeledShortLinkData, ThrowOnError>,
-): RequestResult<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/links/{code}/{label}',
-    ...options,
   });
 
 /**
@@ -3170,27 +3283,6 @@ export const deleteAuthorizedApp = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Protected resource metadata (API)
- *
- * Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.
- *
- * **GET /organizations/{organizationId}/.well-known/oauth-protected-resource** ·· [getApiProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=oauth-server#tag/oauth-server/GET/organizations/{organizationId}/.well-known/oauth-protected-resource) ·· _oauth-server · cella_
- *
- * @param {getApiProtectedResourceMetadataData} options
- * @param {string} options.path.organizationId - `string`
- * @returns Possible status codes: 200, 400, 404, 429
- */
-export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = true>(
-  options: Options<GetApiProtectedResourceMetadataData, ThrowOnError>,
-): RequestResult<GetApiProtectedResourceMetadataResponses, GetApiProtectedResourceMetadataErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<GetApiProtectedResourceMetadataResponses, GetApiProtectedResourceMetadataErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetApiProtectedResourceMetadataResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/.well-known/oauth-protected-resource',
-    ...options,
-  });
-
-/**
  * Invite members
  *
  * Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `rejectedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.
@@ -3608,6 +3700,27 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zResubscribeNotificationsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/notifications:resubscribe',
+    ...options,
+  });
+
+/**
+ * Protected resource metadata (API)
+ *
+ * Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.
+ *
+ * **GET /organizations/{organizationId}/.well-known/oauth-protected-resource** ·· [getApiProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=oauth-server#tag/oauth-server/GET/organizations/{organizationId}/.well-known/oauth-protected-resource) ·· _oauth-server · cella_
+ *
+ * @param {getApiProtectedResourceMetadataData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 200, 400, 404, 429
+ */
+export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = true>(
+  options: Options<GetApiProtectedResourceMetadataData, ThrowOnError>,
+): RequestResult<GetApiProtectedResourceMetadataResponses, GetApiProtectedResourceMetadataErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<GetApiProtectedResourceMetadataResponses, GetApiProtectedResourceMetadataErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetApiProtectedResourceMetadataResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/.well-known/oauth-protected-resource',
     ...options,
   });
 
@@ -4065,6 +4178,68 @@ export const revokeApiKey = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Locate link
+ *
+ * Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.
+ *
+ * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}:locate) ·· _short-links · cella_
+ *
+ * @param {locateLinkData} options
+ * @param {string} options.path.code - `string`
+ * @returns Possible status codes: 200, 400, 401, 404, 429
+ */
+export const locateLink = <ThrowOnError extends boolean = true>(
+  options: Options<LocateLinkData, ThrowOnError>,
+): RequestResult<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<LocateLinkResponses, LocateLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zLocateLinkResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/links/{code}:locate',
+    ...options,
+  });
+
+/**
+ * Open short link
+ *
+ * Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
+ *
+ * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
+ *
+ * @param {openShortLinkData} options
+ * @param {string} options.path.code - `string`
+ * @returns Possible status codes: 200, 400, 429
+ */
+export const openShortLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenShortLinkData, ThrowOnError>,
+): RequestResult<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenShortLinkResponses, OpenShortLinkErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    url: '/links/{code}',
+    ...options,
+  });
+
+/**
+ * Open labeled short link
+ *
+ * Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
+ *
+ * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
+ *
+ * @param {openLabeledShortLinkData} options
+ * @param {string} options.path.code - `string`
+ * @param {string} options.path.label - `string`
+ * @returns Possible status codes: 200, 400, 429
+ */
+export const openLabeledShortLink = <ThrowOnError extends boolean = true>(
+  options: Options<OpenLabeledShortLinkData, ThrowOnError>,
+): RequestResult<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<OpenLabeledShortLinkResponses, OpenLabeledShortLinkErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    url: '/links/{code}/{label}',
+    ...options,
+  });
+
+/**
  * Get list of submissions
  *
  * Lists all submissions across contact forms, info requests, and waitlist entries.
@@ -4372,181 +4547,6 @@ export const createDemo = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zCreateDemoResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/demos',
-    ...options,
-  });
-
-/**
- * Get connections
- *
- * Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.
- *
- * **GET /tenants/{tenantId}/connections** ·· [listConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/connections) ·· _connections · cella_
- *
- * @param {listConnectionsData} options
- * @param {string} options.path.tenantId - `string`
- * @param {string=} options.query.pageToken - `string` (optional)
- * @param {integer=} options.query.maxPageSize - `integer` (optional)
- * @param {integer=} options.query.skip - `integer` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const listConnections = <ThrowOnError extends boolean = true>(
-  options: Options<ListConnectionsData, ThrowOnError>,
-): RequestResult<ListConnectionsResponses, ListConnectionsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<ListConnectionsResponses, ListConnectionsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zListConnectionsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/connections',
-    ...options,
-  });
-
-/**
- * Create connection
- *
- * Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.
- *
- * **POST /tenants/{tenantId}/connections** ·· [createConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/tenants/{tenantId}/connections) ·· _connections · cella_
- *
- * @param {createConnectionData} options
- * @param {string} options.path.tenantId - `string`
- * @param {enum} options.body.federation - `enum`
- * @param {string} options.body.name - `string`
- * @param {string[]} options.body.claimValues - `string[]`
- * @param {string[]} options.body.idpEntityIds - `string[]`
- * @param {enum=} options.body.status - `enum` (optional)
- * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
- * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
- */
-export const createConnection = <ThrowOnError extends boolean = true>(
-  options: Options<CreateConnectionData, ThrowOnError>,
-): RequestResult<CreateConnectionResponses, CreateConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<CreateConnectionResponses, CreateConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zCreateConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/connections',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Delete connection
- *
- * Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.
- *
- * **DELETE /tenants/{tenantId}/connections/{connectionId}** ·· [deleteConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
- *
- * @param {deleteConnectionData} options
- * @param {string} options.path.tenantId - `string`
- * @param {string} options.path.connectionId - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 404, 429
- */
-export const deleteConnection = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteConnectionData, ThrowOnError>,
-): RequestResult<DeleteConnectionResponses, DeleteConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteConnectionResponses, DeleteConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/connections/{connectionId}',
-    ...options,
-  });
-
-/**
- * Update connection
- *
- * Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.
- *
- * **PATCH /tenants/{tenantId}/connections/{connectionId}** ·· [updateConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
- *
- * @param {updateConnectionData} options
- * @param {string} options.path.tenantId - `string`
- * @param {string} options.path.connectionId - `string`
- * @param {string=} options.body.name - `string` (optional)
- * @param {string[]=} options.body.claimValues - `string[]` (optional)
- * @param {string[]=} options.body.idpEntityIds - `string[]` (optional)
- * @param {enum=} options.body.status - `enum` (optional)
- * @param {boolean=} options.body.jitProvisioning - `boolean` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 413, 415, 429
- */
-export const updateConnection = <ThrowOnError extends boolean = true>(
-  options: Options<UpdateConnectionData, ThrowOnError>,
-): RequestResult<UpdateConnectionResponses, UpdateConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).patch<UpdateConnectionResponses, UpdateConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zUpdateConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/connections/{connectionId}',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Get LTI connections
- *
- * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
- *
- * **GET /organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/connections) ·· _connections · cella_
- *
- * @param {listLtiConnectionsData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string=} options.query.pageToken - `string` (optional)
- * @param {integer=} options.query.maxPageSize - `integer` (optional)
- * @param {integer=} options.query.skip - `integer` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const listLtiConnections = <ThrowOnError extends boolean = true>(
-  options: Options<ListLtiConnectionsData, ThrowOnError>,
-): RequestResult<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections',
-    ...options,
-  });
-
-/**
- * Create LTI registration link
- *
- * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
- *
- * **POST /organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
- *
- * @param {createLtiRegistrationLinkData} options
- * @param {string} options.path.organizationId - `string`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
-  options: Options<CreateLtiRegistrationLinkData, ThrowOnError>,
-): RequestResult<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections:create-lti-registration-link',
-    ...options,
-  });
-
-/**
- * Delete LTI connection
- *
- * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
- *
- * **DELETE /organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
- *
- * @param {deleteLtiConnectionData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.path.connectionId - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 404, 429
- */
-export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteLtiConnectionData, ThrowOnError>,
-): RequestResult<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/connections/{connectionId}',
     ...options,
   });
 

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
-import '#/modules.app'; // composition root: registers every backend module, whose route mounts are applied below
+import '#/modules.gen'; // composition root: registers every backend module, whose route mounts are applied below
 import { validateMountPath } from '#/core/x-routes';
 import { getBackendRoutes } from '#/lib/module';
 import { baseApp } from '#/server';

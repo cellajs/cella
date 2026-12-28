@@ -3,7 +3,7 @@
 import { and, eq, exists, inArray, lt } from 'drizzle-orm';
 import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { channelTypesBelowOrganization } from '#/db/retention-batches';
 import { writeTransaction } from '#/db/write-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';

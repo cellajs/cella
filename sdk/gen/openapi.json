@@ -481,6 +481,12 @@
       "x-kind": "module"
     },
     {
+      "name": "connections",
+      "description": "Endpoints for managing external identity connections, including federated SSO institutions (such as SURFconext) and registered LTI platforms. System admins configure tenant SSO connections and allowed institution domains, while organization admins register LTI connections via one-use links.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
       "name": "entities",
       "description": "Cross-entity endpoints for checking slug availability and delivering real-time entity sync streams and catch-up updates. The stream notifies signed-in clients of changes to readable entities and sends signals for other updates.",
       "x-parent": "cella",
@@ -489,12 +495,6 @@
     {
       "name": "link-cards",
       "description": "Endpoints for resolving URL metadata into link cards. The API fetches the target page once, copies its preview image and icon to public storage, and returns the cached card without exposing the origin page to readers.",
-      "x-parent": "cella",
-      "x-kind": "module"
-    },
-    {
-      "name": "short-links",
-      "description": "Short-link endpoints (`/+{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/+{code}/a7` are human-readable only and ignored during resolution.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -517,12 +517,6 @@
       "x-kind": "module"
     },
     {
-      "name": "oauth-server",
-      "description": "OAuth 2.0 and OIDC authorization server mounted under /oauth, issuing access tokens for the API and MCP endpoints. It runs either as a standalone service (SERVICE=oauth) or in-process under singleVM, with expired records pruned by nightly retention.",
-      "x-parent": "cella",
-      "x-kind": "module"
-    },
-    {
       "name": "memberships",
       "description": "Endpoints for managing user memberships in organizations and other channel entities, including roles, hierarchical context, and preferences such as hidden or muted state. Member routes address users by user ID, while membership routes address membership records by their own ID.",
       "x-parent": "cella",
@@ -537,6 +531,12 @@
     {
       "name": "notifications",
       "description": "Per-recipient notification inbox for mentions and addressed activity, along with scheduled daily and weekly email digests. Product modules opt in by registering notification sources, and records are automatically pruned by nightly retention.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
+      "name": "oauth-server",
+      "description": "OAuth 2.0 and OIDC authorization server mounted under /oauth, issuing access tokens for the API and MCP endpoints. It runs either as a standalone service (SERVICE=oauth) or in-process under singleVM, with expired records pruned by nightly retention.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -565,6 +565,12 @@
       "x-kind": "module"
     },
     {
+      "name": "short-links",
+      "description": "Short-link endpoints (`/+{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/+{code}/a7` are human-readable only and ignored during resolution.",
+      "x-parent": "cella",
+      "x-kind": "module"
+    },
+    {
       "name": "submissions",
       "description": "Endpoints for handling public form submissions, including contact messages, info requests, and waitlist entries, and for approving waitlist entries.",
       "x-parent": "cella",
@@ -579,12 +585,6 @@
     {
       "name": "tenants",
       "description": "Endpoints for managing tenants, the top-level Row-Level Security (RLS) isolation boundaries that hold quotas, rate limits, and authentication settings for an organization. Supports live, test, and temporary demo tenants, with scheduled cleanup removing expired demos and soft-deleted tenants after their retention period.",
-      "x-parent": "cella",
-      "x-kind": "module"
-    },
-    {
-      "name": "connections",
-      "description": "Endpoints for managing external identity connections, including federated SSO institutions (such as SURFconext) and registered LTI platforms. System admins configure tenant SSO connections and allowed institution domains, while organization admins register LTI connections via one-use links.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -2875,6 +2875,181 @@
         },
         "x-tags": ["data", "bundles", "cella"]
       },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["sso", "lti"]
+          },
+          "federation": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "issuer": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "clientId": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "claimValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "active", "disabled"]
+          },
+          "jitProvisioning": {
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "authorizationEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform OIDC authorization endpoint used for LTI login."
+                  },
+                  "tokenEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform token endpoint used for LTI Advantage services."
+                  },
+                  "authorizationServer": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
+                  },
+                  "jwksUri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform JWKS URL used to verify signed launches."
+                  },
+                  "pageOrigin": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
+                  },
+                  "productFamilyCode": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform product identifier, such as `canvas` or `moodle`."
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform version string."
+                  }
+                },
+                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  }
+                }
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "kind",
+          "federation",
+          "issuer",
+          "clientId",
+          "claimValues",
+          "name",
+          "status",
+          "jitProvisioning",
+          "config",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
+        "example": {
+          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
+          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
+          "kind": "sso",
+          "federation": "surfconext",
+          "issuer": null,
+          "clientId": null,
+          "claimValues": ["uu.nl"],
+          "name": "Utrecht University",
+          "status": "active",
+          "jitProvisioning": true,
+          "config": {
+            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
+          },
+          "createdBy": {
+            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
+            "kind": "user",
+            "name": "Celestino Cummings",
+            "slug": "celestino.cummings",
+            "thumbnailUrl": null
+          },
+          "updatedBy": null,
+          "createdAt": "2024-07-21T08:06:37.235Z",
+          "updatedAt": "2024-07-22T16:57:00.257Z"
+        },
+        "x-tags": ["data", "connections", "cella"]
+      },
       "StreamChange": {
         "type": "object",
         "properties": {
@@ -4677,181 +4852,6 @@
           }
         },
         "x-tags": ["data", "tenants", "cella"]
-      },
-      "Connection": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["sso", "lti"]
-          },
-          "federation": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "issuer": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "clientId": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "claimValues": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "active", "disabled"]
-          },
-          "jitProvisioning": {
-            "type": "boolean"
-          },
-          "config": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "authorizationEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform OIDC authorization endpoint used for LTI login."
-                  },
-                  "tokenEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform token endpoint used for LTI Advantage services."
-                  },
-                  "authorizationServer": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
-                  },
-                  "jwksUri": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform JWKS URL used to verify signed launches."
-                  },
-                  "pageOrigin": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
-                  },
-                  "productFamilyCode": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform product identifier, such as `canvas` or `moodle`."
-                  },
-                  "version": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform version string."
-                  }
-                },
-                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  }
-                }
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updatedAt": {
-            "type": ["string", "null"]
-          },
-          "updatedBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "kind",
-          "federation",
-          "issuer",
-          "clientId",
-          "claimValues",
-          "name",
-          "status",
-          "jitProvisioning",
-          "config",
-          "createdAt",
-          "createdBy",
-          "updatedAt",
-          "updatedBy"
-        ],
-        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
-        "example": {
-          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
-          "kind": "sso",
-          "federation": "surfconext",
-          "issuer": null,
-          "clientId": null,
-          "claimValues": ["uu.nl"],
-          "name": "Utrecht University",
-          "status": "active",
-          "jitProvisioning": true,
-          "config": {
-            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
-          },
-          "createdBy": {
-            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
-            "kind": "user",
-            "name": "Celestino Cummings",
-            "slug": "celestino.cummings",
-            "thumbnailUrl": null
-          },
-          "updatedBy": null,
-          "createdAt": "2024-07-21T08:06:37.235Z",
-          "updatedAt": "2024-07-22T16:57:00.257Z"
-        },
-        "x-tags": ["data", "connections", "cella"]
       }
     },
     "parameters": {}
@@ -11902,6 +11902,773 @@
         }
       }
     },
+    "/tenants/{tenantId}/connections": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listConnections",
+        "tags": ["connections", "cella"],
+        "summary": "Get connections",
+        "description": "Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
+            },
+            "required": false,
+            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
+            },
+            "required": false,
+            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
+            },
+            "required": false,
+            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
+            "name": "skip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connections",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
+                      "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
+                      "kind": "sso",
+                      "federation": "surfconext",
+                      "issuer": null,
+                      "clientId": null,
+                      "claimValues": ["uu.nl"],
+                      "name": "Utrecht University",
+                      "status": "active",
+                      "jitProvisioning": true,
+                      "config": {
+                        "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
+                      },
+                      "createdBy": {
+                        "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
+                        "kind": "user",
+                        "name": "Celestino Cummings",
+                        "slug": "celestino.cummings",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": null,
+                      "createdAt": "2024-07-21T08:06:37.235Z",
+                      "updatedAt": "2024-07-22T16:57:00.257Z"
+                    }
+                  ],
+                  "totalSize": 1
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Connection"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Exact count of matching results across all pages after applying filters."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "createConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Create connection",
+        "description": "Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "federation": {
+                    "type": "string",
+                    "description": "Federation key defined in `appConfig.federations`.",
+                    "enum": ["surfconext"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
+                    "description": "Institution display name as listed in the federation metadata."
+                  },
+                  "claimValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "hostname",
+                      "minLength": 4,
+                      "maxLength": 255,
+                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
+                  },
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["pending", "active", "disabled"]
+                  },
+                  "jitProvisioning": {
+                    "type": "boolean",
+                    "description": "Allow institution members to join without an invitation; disabled by default."
+                  }
+                },
+                "required": ["federation", "name", "claimValues", "idpEntityIds"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/connections/{connectionId}": {
+      "patch": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "updateConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Update connection",
+        "description": "Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "connectionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
+                    "description": "Institution display name as listed in the federation metadata."
+                  },
+                  "claimValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "hostname",
+                      "minLength": 4,
+                      "maxLength": 255,
+                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
+                  },
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["pending", "active", "disabled"]
+                  },
+                  "jitProvisioning": {
+                    "type": "boolean",
+                    "description": "Allow institution members to join without an invitation; disabled by default."
+                  }
+                }
+              }
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
+                    "description": "Institution display name as listed in the federation metadata."
+                  },
+                  "claimValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "hostname",
+                      "minLength": 4,
+                      "maxLength": 255,
+                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
+                  },
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["pending", "active", "disabled"]
+                  },
+                  "jitProvisioning": {
+                    "type": "boolean",
+                    "description": "Allow institution members to join without an invitation; disabled by default."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Delete connection",
+        "description": "Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "tenantId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "connectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Connection deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/connections": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listLtiConnections",
+        "tags": ["connections", "cella"],
+        "summary": "Get LTI connections",
+        "description": "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
+            },
+            "required": false,
+            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
+            },
+            "required": false,
+            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
+            },
+            "required": false,
+            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
+            "name": "skip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "LTI connections",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
+                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
+                      "kind": "lti",
+                      "federation": null,
+                      "issuer": "https://lms.example.com",
+                      "clientId": "10000000000123",
+                      "claimValues": [],
+                      "name": "lms.example.com",
+                      "status": "active",
+                      "jitProvisioning": false,
+                      "config": {
+                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
+                        "tokenEndpoint": "https://lms.example.com/oauth/token",
+                        "authorizationServer": "https://lms.example.com",
+                        "jwksUri": "https://lms.example.com/oauth/jwks",
+                        "productFamilyCode": "moodle",
+                        "version": "4.5"
+                      },
+                      "createdBy": {
+                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
+                        "kind": "user",
+                        "name": "Emiliano Herman",
+                        "slug": "emiliano.herman20",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": null,
+                      "createdAt": "2024-11-15T00:10:41.629Z",
+                      "updatedAt": "2024-11-25T17:43:39.303Z"
+                    }
+                  ],
+                  "totalSize": 1
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Connection"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Exact count of matching results across all pages after applying filters."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/connections:create-lti-registration-link": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "createLtiRegistrationLink",
+        "tags": ["connections", "cella"],
+        "summary": "Create LTI registration link",
+        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registration link",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
+                  "expiresAt": "2026-11-18T13:00:00.000Z"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "Registration URL to paste into the LTI platform Dynamic Registration flow."
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "description": "Timestamp when the registration link expires if unused."
+                    }
+                  },
+                  "required": ["url", "expiresAt"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/connections/{connectionId}": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteLtiConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Delete LTI connection",
+        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "connectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Connection deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}/channels:check-slug": {
       "post": {
         "security": [
@@ -12540,166 +13307,6 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/links/{code}:locate": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "locateLink",
-        "tags": ["short-links", "cella"],
-        "summary": "Locate link",
-        "description": "Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.",
-        "x-anonymous": true,
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 14,
-              "pattern": "^[0-9][a-z0-9]*$"
-            },
-            "required": true,
-            "name": "code",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Link location",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "organizationId": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "channelType": {
-                      "type": "string",
-                      "enum": ["organization"],
-                      "description": "Type of the record's home channel (deepest populated ancestor)"
-                    },
-                    "channelId": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "productType": {
-                      "type": "string",
-                      "enum": ["attachment", "bundle"]
-                    },
-                    "subjectId": {
-                      "type": "string",
-                      "maxLength": 50,
-                      "description": "ID of the record referenced by the code"
-                    },
-                    "threadId": {
-                      "type": "string",
-                      "maxLength": 50,
-                      "description": "ID of the record whose page displays the subject (the subject itself)"
-                    }
-                  },
-                  "required": ["organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/links/{code}": {
-      "get": {
-        "security": [],
-        "operationId": "openShortLink",
-        "tags": ["short-links", "cella"],
-        "summary": "Open short link",
-        "description": "Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 15,
-              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
-            },
-            "required": true,
-            "name": "code",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/links/{code}/{label}": {
-      "get": {
-        "security": [],
-        "operationId": "openLabeledShortLink",
-        "tags": ["short-links", "cella"],
-        "summary": "Open labeled short link",
-        "description": "Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 15,
-              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
-            },
-            "required": true,
-            "name": "code",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 11,
-              "pattern": "^[a-zA-Z][1-9][0-9]*$"
-            },
-            "required": true,
-            "name": "label",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -15778,52 +16385,6 @@
         }
       }
     },
-    "/organizations/{organizationId}/.well-known/oauth-protected-resource": {
-      "get": {
-        "security": [],
-        "operationId": "getApiProtectedResourceMetadata",
-        "tags": ["oauth-server", "cella"],
-        "summary": "Protected resource metadata (API)",
-        "description": "Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.",
-        "x-enabled-by": {
-          "service": "oauth"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Protected resource metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProtectedResourceMetadata"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/organizations/{organizationId}/members:invite": {
       "post": {
         "security": [
@@ -17796,6 +18357,52 @@
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/.well-known/oauth-protected-resource": {
+      "get": {
+        "security": [],
+        "operationId": "getApiProtectedResourceMetadata",
+        "tags": ["oauth-server", "cella"],
+        "summary": "Protected resource metadata (API)",
+        "description": "Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.",
+        "x-enabled-by": {
+          "service": "oauth"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Protected resource metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedResourceMetadata"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -20512,6 +21119,166 @@
         }
       }
     },
+    "/links/{code}:locate": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "locateLink",
+        "tags": ["short-links", "cella"],
+        "summary": "Locate link",
+        "description": "Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.",
+        "x-anonymous": true,
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 14,
+              "pattern": "^[0-9][a-z0-9]*$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizationId": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "channelType": {
+                      "type": "string",
+                      "enum": ["organization"],
+                      "description": "Type of the record's home channel (deepest populated ancestor)"
+                    },
+                    "channelId": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "productType": {
+                      "type": "string",
+                      "enum": ["attachment", "bundle"]
+                    },
+                    "subjectId": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "description": "ID of the record referenced by the code"
+                    },
+                    "threadId": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "description": "ID of the record whose page displays the subject (the subject itself)"
+                    }
+                  },
+                  "required": ["organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/links/{code}": {
+      "get": {
+        "security": [],
+        "operationId": "openShortLink",
+        "tags": ["short-links", "cella"],
+        "summary": "Open short link",
+        "description": "Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/links/{code}/{label}": {
+      "get": {
+        "security": [],
+        "operationId": "openLabeledShortLink",
+        "tags": ["short-links", "cella"],
+        "summary": "Open labeled short link",
+        "description": "Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 11,
+              "pattern": "^[a-zA-Z][1-9][0-9]*$"
+            },
+            "required": true,
+            "name": "label",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/submissions": {
       "post": {
         "security": [],
@@ -22183,773 +22950,6 @@
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/connections": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listConnections",
-        "tags": ["connections", "cella"],
-        "summary": "Get connections",
-        "description": "Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.",
-        "x-enabled-by": {
-          "authMethod": "sso"
-        },
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Connections",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-                      "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
-                      "kind": "sso",
-                      "federation": "surfconext",
-                      "issuer": null,
-                      "clientId": null,
-                      "claimValues": ["uu.nl"],
-                      "name": "Utrecht University",
-                      "status": "active",
-                      "jitProvisioning": true,
-                      "config": {
-                        "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
-                      },
-                      "createdBy": {
-                        "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
-                        "kind": "user",
-                        "name": "Celestino Cummings",
-                        "slug": "celestino.cummings",
-                        "thumbnailUrl": null
-                      },
-                      "updatedBy": null,
-                      "createdAt": "2024-07-21T08:06:37.235Z",
-                      "updatedAt": "2024-07-22T16:57:00.257Z"
-                    }
-                  ],
-                  "totalSize": 1
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Connection"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Create connection",
-        "description": "Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.",
-        "x-enabled-by": {
-          "authMethod": "sso"
-        },
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "federation": {
-                    "type": "string",
-                    "description": "Federation key defined in `appConfig.federations`.",
-                    "enum": ["surfconext"]
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
-                    "description": "Institution display name as listed in the federation metadata."
-                  },
-                  "claimValues": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "hostname",
-                      "minLength": 4,
-                      "maxLength": 255,
-                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
-                  },
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 10,
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": ["pending", "active", "disabled"]
-                  },
-                  "jitProvisioning": {
-                    "type": "boolean",
-                    "description": "Allow institution members to join without an invitation; disabled by default."
-                  }
-                },
-                "required": ["federation", "name", "claimValues", "idpEntityIds"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created connection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Connection"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/connections/{connectionId}": {
-      "patch": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "updateConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Update connection",
-        "description": "Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.",
-        "x-enabled-by": {
-          "authMethod": "sso"
-        },
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
-                    "description": "Institution display name as listed in the federation metadata."
-                  },
-                  "claimValues": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "hostname",
-                      "minLength": 4,
-                      "maxLength": 255,
-                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
-                  },
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 10,
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": ["pending", "active", "disabled"]
-                  },
-                  "jitProvisioning": {
-                    "type": "boolean",
-                    "description": "Allow institution members to join without an invitation; disabled by default."
-                  }
-                }
-              }
-            },
-            "application/merge-patch+json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$",
-                    "description": "Institution display name as listed in the federation metadata."
-                  },
-                  "claimValues": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "hostname",
-                      "minLength": 4,
-                      "maxLength": 255,
-                      "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 20,
-                    "description": "Institution domains asserted in the federation tenant claim; sign-in must match one of them."
-                  },
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 10,
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": ["pending", "active", "disabled"]
-                  },
-                  "jitProvisioning": {
-                    "type": "boolean",
-                    "description": "Allow institution members to join without an invitation; disabled by default."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated connection",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Connection"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Delete connection",
-        "description": "Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.",
-        "x-enabled-by": {
-          "authMethod": "sso"
-        },
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Connection deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/connections": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listLtiConnections",
-        "tags": ["connections", "cella"],
-        "summary": "Get LTI connections",
-        "description": "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "LTI connections",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
-                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
-                      "kind": "lti",
-                      "federation": null,
-                      "issuer": "https://lms.example.com",
-                      "clientId": "10000000000123",
-                      "claimValues": [],
-                      "name": "lms.example.com",
-                      "status": "active",
-                      "jitProvisioning": false,
-                      "config": {
-                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
-                        "tokenEndpoint": "https://lms.example.com/oauth/token",
-                        "authorizationServer": "https://lms.example.com",
-                        "jwksUri": "https://lms.example.com/oauth/jwks",
-                        "productFamilyCode": "moodle",
-                        "version": "4.5"
-                      },
-                      "createdBy": {
-                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
-                        "kind": "user",
-                        "name": "Emiliano Herman",
-                        "slug": "emiliano.herman20",
-                        "thumbnailUrl": null
-                      },
-                      "updatedBy": null,
-                      "createdAt": "2024-11-15T00:10:41.629Z",
-                      "updatedAt": "2024-11-25T17:43:39.303Z"
-                    }
-                  ],
-                  "totalSize": 1
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Connection"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/connections:create-lti-registration-link": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createLtiRegistrationLink",
-        "tags": ["connections", "cella"],
-        "summary": "Create LTI registration link",
-        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Registration link",
-            "content": {
-              "application/json": {
-                "example": {
-                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
-                  "expiresAt": "2026-11-18T13:00:00.000Z"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string",
-                      "description": "Registration URL to paste into the LTI platform Dynamic Registration flow."
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "description": "Timestamp when the registration link expires if unused."
-                    }
-                  },
-                  "required": ["url", "expiresAt"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/connections/{connectionId}": {
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteLtiConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Delete LTI connection",
-        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Connection deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

@@ -35,7 +35,7 @@ async function runStandalone(name: StandaloneService, load: () => Promise<Pick<B
 }
 
 async function appService(name: AppBackendServiceName) {
-  await import('#/modules.app');
+  await import('#/modules.gen');
   const service = (await import('#/lib/module')).getBackendServices().find((candidate) => candidate.name === name);
   if (!service) throw new Error(`No backend module declares the service ${name}: give its module a \`service\` of that name.`);
   return service;

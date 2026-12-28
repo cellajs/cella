@@ -4,7 +4,7 @@ import type { HttpResponse } from '@cellajs/cli/bench';
 import { getTableName } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { productTables } from '#/db/product-tables.app';
+import { productTables } from '#/db/product-tables.gen';
 
 /** The parts of an edit's HLC timestamp: who made it, and when, which may be long before it is sent. */
 interface EditTimestamp {

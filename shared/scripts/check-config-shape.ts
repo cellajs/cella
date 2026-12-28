@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-27, b5266eee)
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { config } from '../config/config.default.ts';
 import { localDatabasePort } from '../src/local-database.ts';
@@ -32,6 +32,8 @@ const templatePath = join(configDir, 'config.template.ts');
 const specPath = join(repoRoot, 'backend/openapi.cache.json');
 const tablePath = join(repoRoot, channelShapeTable.file);
 const drizzleDir = join(repoRoot, 'backend/drizzle');
+/** What `pnpm sdk` writes: the SDK, and the module lists that take in the channel shape's table. */
+const generatedPaths = ['sdk/gen', ...globSync('backend/src/**/*.gen.ts', { cwd: repoRoot })];
 
 const run = (command: string, args: string[]) => execFileSync(command, args, { cwd: repoRoot, env: testDatabaseEnv, stdio: 'inherit' });
 
@@ -76,7 +78,7 @@ const writeChannelShape = (edits: typeof channelShapeEdits) => {
 /** Typechecks the repo with a new app's config; `--tests` also runs `suites`. */
 const checkTemplateShape = () => {
   const suites = ['tests/sign-in', 'tests/connections.test.ts', 'tests/sso-federation-client.test.ts'];
-  withRestoredPaths(['shared/config', 'sdk/gen'], () => {
+  withRestoredPaths(['shared/config', ...generatedPaths], () => {
     const spec = existsSync(specPath) ? readFileSync(specPath) : null;
 
     try {
@@ -113,45 +115,48 @@ const checkAppShape = () => {
   const ownDatabase = Boolean(process.env.CI || process.env.DATABASE_TEST_PORT);
   const edits = ownDatabase ? channelShapeEdits.filter((edit) => !edit.typecheckOnly) : [];
   if (!ownDatabase) console.info('Without a channel below the organization: set `DATABASE_TEST_PORT` to a database of your own to add it.');
-  withRestoredPaths(ownDatabase ? ['shared/config', ...edits.map(({ file }) => file), 'backend/drizzle', 'sdk/gen'] : ['shared/config'], () => {
-    startTestDatabase();
-    const defaultPath = join(configDir, 'config.default.ts');
-    writeFileSync(defaultPath, applyLeaves(readFileSync(defaultPath, 'utf8'), appShapeLeaves, 'config.default.ts'));
-    rmSync(templatePath);
-    const permissionsPath = join(configDir, appShapePermissionsEdit.file);
-    const permissions = readFileSync(permissionsPath, 'utf8');
-    if (!permissions.includes(appShapePermissionsEdit.from)) {
-      throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
-    }
-    writeFileSync(permissionsPath, permissions.replace(appShapePermissionsEdit.from, appShapePermissionsEdit.to));
-    const spec = existsSync(specPath) ? readFileSync(specPath) : null;
-    if (ownDatabase) writeChannelShape(edits);
-    // The shape's channel has no module: the test that asks every channel type for its update route stays out.
-    const channelOptions = ownDatabase ? ['--testNamePattern', '^(?!.*must update every channel type)'] : [];
-    try {
-      if (ownDatabase) {
-        run('pnpm', ['sdk']);
-        run('pnpm', ['generate', '--name', shapeMigrationName]);
+  withRestoredPaths(
+    ownDatabase ? ['shared/config', ...edits.map(({ file }) => file), 'backend/drizzle', ...generatedPaths] : ['shared/config'],
+    () => {
+      startTestDatabase();
+      const defaultPath = join(configDir, 'config.default.ts');
+      writeFileSync(defaultPath, applyLeaves(readFileSync(defaultPath, 'utf8'), appShapeLeaves, 'config.default.ts'));
+      rmSync(templatePath);
+      const permissionsPath = join(configDir, appShapePermissionsEdit.file);
+      const permissions = readFileSync(permissionsPath, 'utf8');
+      if (!permissions.includes(appShapePermissionsEdit.from)) {
+        throw new Error(`${appShapePermissionsEdit.file} no longer holds \`${appShapePermissionsEdit.from}\`: adjust write-template-config.ts.`);
       }
-      run('pnpm', ['exec', 'cross-env', 'TEST_SUITE=core', 'vitest', 'run', '--silent=passed-only', ...channelOptions, ...vitestOptions]);
-    } catch {
-      // The command has printed its failures.
-      failed = true;
-    } finally {
-      if (ownDatabase) {
-        rmSync(dirname(tablePath), { recursive: true, force: true });
-        for (const folder of readdirSync(drizzleDir))
-          if (folder.endsWith(`_${shapeMigrationName}`)) rmSync(join(drizzleDir, folder), { recursive: true });
-        if (spec) writeFileSync(specPath, spec);
-        else rmSync(specPath, { force: true });
+      writeFileSync(permissionsPath, permissions.replace(appShapePermissionsEdit.from, appShapePermissionsEdit.to));
+      const spec = existsSync(specPath) ? readFileSync(specPath) : null;
+      if (ownDatabase) writeChannelShape(edits);
+      // The shape's channel has no module: the test that asks every channel type for its update route stays out.
+      const channelOptions = ownDatabase ? ['--testNamePattern', '^(?!.*must update every channel type)'] : [];
+      try {
+        if (ownDatabase) {
+          run('pnpm', ['sdk']);
+          run('pnpm', ['generate', '--name', shapeMigrationName]);
+        }
+        run('pnpm', ['exec', 'cross-env', 'TEST_SUITE=core', 'vitest', 'run', '--silent=passed-only', ...channelOptions, ...vitestOptions]);
+      } catch {
+        // The command has printed its failures.
+        failed = true;
+      } finally {
+        if (ownDatabase) {
+          rmSync(dirname(tablePath), { recursive: true, force: true });
+          for (const folder of readdirSync(drizzleDir))
+            if (folder.endsWith(`_${shapeMigrationName}`)) rmSync(join(drizzleDir, folder), { recursive: true });
+          if (spec) writeFileSync(specPath, spec);
+          else rmSync(specPath, { force: true });
+        }
       }
-    }
-  });
+    },
+  );
 };
 
 /** Typechecks the repo with a channel below the organization that holds every attachment, as most apps have. */
 const checkChannelShape = () => {
-  withRestoredPaths([...channelShapeEdits.map(({ file }) => file), 'sdk/gen'], () => {
+  withRestoredPaths([...channelShapeEdits.map(({ file }) => file), ...generatedPaths], () => {
     const spec = existsSync(specPath) ? readFileSync(specPath) : null;
     try {
       writeChannelShape(channelShapeEdits);

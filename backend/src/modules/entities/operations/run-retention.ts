@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { getMaintenanceDb } from '#/db/db';
 import { retentionBatches } from '#/db/retention-batches';
-import { appRetentionSteps } from '#/db/retention-steps.app';
+import { appRetentionSteps } from '#/db/tables.app';
 import { writeTransaction } from '#/db/write-transaction';
 import { deleteExpiredChannels } from '#/modules/entities/operations/delete-expired-channels';
 import { deleteQuietTenants } from '#/modules/tenants/operations/delete-quiet-tenants';

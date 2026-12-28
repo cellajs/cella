@@ -23,7 +23,7 @@ Channel, membership, and account tables rely solely on application checks. On pr
 
 Every table with `organization_id` is under RLS (product tables, `yjs_documents` and `yjs_updates` in the template) unless an allowlist lists it. Channel, membership, and account tables have no RLS and rely on guards and permissions.
 
-A table outside RLS is allowlisted with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/product-tables.app.ts`); release verification requires the tenant policy on every other table with `organization_id`. Every table with a foreign key to an organization or a tenant-scoped table must carry its own `organization_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
+A table outside RLS is allowlisted with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/tables.app.ts`); release verification requires the tenant policy on every other table with `organization_id`. Every table with a foreign key to an organization or a tenant-scoped table must carry its own `organization_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
 
 ## Tenant helpers
 

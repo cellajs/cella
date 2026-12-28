@@ -1,5 +1,8 @@
 /* review:reviewed by:flipvanhaaren (2026-12-12, b4897441) */
 
+/* The backdrop of the auth, marketing and thumbnail pages. An app sets its own gradients in `tailwind.app.css`, by the
+   selectors here: `--rich-gradient-image` for both themes, `--dark-gradient-image` and `--dark-gradient-glow`. */
+
 /* The gradient lives in a variable so .rich-veil can paint it a second time, above whatever sits on the backdrop. */
 .rich-gradient {
   --rich-gradient-image:
@@ -51,14 +54,19 @@
   opacity: 0.8;
 }
 
-.rich-gradient.dark-gradient:after {
-  opacity: 1;
-  background: rgba(0, 0, 0, 1);
-  background-image:
+.dark-gradient {
+  --dark-gradient-image:
     linear-gradient(to bottom left, rgba(0, 0, 0, 0), rgba(255, 255, 255, 0.2)),
     linear-gradient(to top left, rgba(0, 0, 0, 0), rgba(49, 49, 230, 0.3)),
     linear-gradient(to bottom right, rgba(0, 0, 0, 0), rgba(156, 39, 228, 0.2)),
     linear-gradient(to top right, rgba(0, 0, 0, 0), rgba(254, 185, 24, 0.3));
+  --dark-gradient-glow: radial-gradient(circle 120vh at 40% 120%, rgba(59, 17, 37, 0.6), rgba(255, 255, 255, 0));
+}
+
+.rich-gradient.dark-gradient:after {
+  opacity: 1;
+  background: rgba(0, 0, 0, 1);
+  background-image: var(--dark-gradient-image);
 }
 
 .dark .dark-gradient:after {
@@ -66,7 +74,7 @@
 }
 
 .rich-gradient.dark-gradient:before {
-  background-image: radial-gradient(circle 120vh at 40% 120%, rgba(59, 17, 37, 0.6), rgba(255, 255, 255, 0));
+  background-image: var(--dark-gradient-glow);
 }
 
 /* Veil between a rich gradient's backdrop decoration (the auth page's morph animation) and the content: two soft

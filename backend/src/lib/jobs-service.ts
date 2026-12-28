@@ -9,7 +9,7 @@ import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
 import { baseLog } from '#/lib/pino';
 import { registerPostgresMetrics } from '#/lib/postgres-metrics';
-import '#/modules.app'; // composition root: registers every backend module, whose jobs and queues this service runs
+import '#/modules.gen'; // composition root: registers every backend module, whose jobs and queues this service runs
 
 /** How long the service waits for the migrate companion to install the job store before giving up. */
 const installWaitMs = 5 * 60 * 1000;

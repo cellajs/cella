@@ -6,7 +6,7 @@ import { appConfig } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
 import { describe, expect, it } from 'vitest';
 import { getEmailTemplates } from '#/lib/module';
-import '#/modules.app'; // composition root: registers every module's email templates
+import '#/modules.gen'; // composition root: registers every module's email templates
 import enBackend from '../../../shared/locales/en/backend.json';
 import { emailI18n } from '../../emails/email-i18n';
 import { emailFrame } from '../../emails/frame';
