@@ -10,9 +10,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-  # In UTC, on the default branch alone: GitHub schedules no other branch, and runs late when it is busy.
-  schedule:
-    - cron: '17 3 * * *'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,7 +17,7 @@ concurrency:
 
 jobs:
   lint:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ !github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -143,7 +140,7 @@ jobs:
 
   # ~2 min on every PR: a break only a deploy would meet fails here, not at the release deploy.
   frontend-build:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ !github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -166,7 +163,7 @@ jobs:
 
   # CI's only typecheck, and the bundles' only build and boot before the release deploy (0.12.1 failed there); ~2 min.
   build-services:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ !github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -217,8 +214,8 @@ jobs:
   # `cella/upgrade/` is the branch prefix `pnpm cella upgrade` opens, where upstream changes first meet an app's code.
   test:
     # Same-repo branches only: another repository's PR specifies its own branch and could spoof a prefix to run the suites.
-    # The docker-images job repeats the pull request half of this condition.
-    if: github.event_name == 'schedule' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
+    # The docker-images job repeats this condition.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -264,17 +261,10 @@ jobs:
       - name: Run the ${{ matrix.suite }} suite
         run: ${{ matrix.run }}
 
-      # Reported until the frontend query core imports no feature module. A count never fails the run.
-      - name: Count value import cycles
-        if: github.event_name == 'schedule' && matrix.suite == 'runtime'
-        run: |
-          count=$(pnpm --silent biome lint --config-path=biome.types.jsonc --only=suspicious/noImportCycles --reporter=github 2>/dev/null | grep -c noImportCycles || true)
-          echo "Value import cycles: $count" >> "$GITHUB_STEP_SUMMARY"
-
   # Apps track `main`: the core suites run on an app-shaped config before a template PR merges.
   # Skipped in a private repository: an app, whose check has no `config.template.ts` and would bill minutes for nothing.
   app-shape:
-    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private && !github.event.pull_request.draft }}
+    if: ${{ !github.event.repository.private && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -294,8 +284,9 @@ jobs:
         run: pnpm shape:check app --maxWorkers=100%
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
+  # A private repository skips it on a feature PR, where it mostly finds nothing to build and still bills a minute.
   docker-images:
-    if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
+    if: ${{ (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) && (!github.event.repository.private || startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -377,7 +368,8 @@ jobs:
       - app-shape
       - docker-images
       - release-applied
-    runs-on: ubuntu-latest
+    # One core at a third of the price per minute, for a job of a few seconds. GitHub ends its jobs after 15 minutes.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: A job above failed or was cancelled
