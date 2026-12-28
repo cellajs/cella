@@ -276,12 +276,6 @@ describe('a channel delete that takes rows with it', () => {
     });
   });
 
-  it('counts a row whose delete arrived before the delete of its channel', async () => {
-    const [channelDelete] = await commitChanges([change('item', 'delete', itemRow('i1')), change('project', 'delete', projectRow)]);
-
-    expect(counts(channelDelete).o1).toEqual({ 'e:c:item': -1 });
-  });
-
   it('must not take a soft-deleted row off a second time', async () => {
     const [channelDelete] = await commitChanges([
       change('project', 'delete', projectRow),

@@ -86,11 +86,11 @@ and the renderers.
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
   `auditShape`, `tombstoneShape` and `stx`, named with `.openapi('<Name>', …)`), then
-  `<name>Contract = evolutionContract.product('<name>', { createItem, fieldOps, blockFields })`.
+  `<name>Bodies = productBodies('<name>', { createItem, fieldOps, blockFields })`.
   `blockFields` lists the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
-  - **Create** (`batch-create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
+  - **Create** (`batch-create-attachments.ts`): normalize the items with `await <name>Bodies.normalizeCreateItems(ctx, items)`,
     which also rejects a block field with media of another organization.
     `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
     per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
@@ -101,7 +101,7 @@ and the renderers.
     `buildCreateResponse` returns the rows, `rejectedIds`, and `created`: the response status is 201 only when this
     request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
-    transaction: the merge starts from a locked row. `<name>Contract.resolveFieldOps` checks the block fields
+    transaction: the merge starts from a locked row. `<name>Bodies.resolveFieldOps` checks the block fields
     of the ops and merges them. The `/{<name>Id}` routes
     take an `ETag` and `If-Match` from `createXRoute` and that read checks it: the lock holds the row until the
     write commits. The update query takes no version condition, and a read for a write action without the
@@ -201,12 +201,13 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     the create builds with `createStxForCreate()`.
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
     `writeCreatedRows` and rolls back with `removeCreatedRows` (`~/query/writes/product-create`). Its
-    options specify `scope: syncWriteScope` (`~/query/writes/mutation-queue`), as the update's and the
-    delete's do: every sync write of a browser tab goes in that one queue, and a `mutationFn` never
-    waits for another sync write. They set `meta: { suppressGlobalErrorToast: true }` and toast
-    through `createEntityError('<name>')`.
-  - A create whose form can close before the response, as an offline one, adds `unsavedFormMeta(formId)`
-    (`~/modules/common/form/rejected-values`) to that `meta`, and its `onError` returns rejected values to
+    options spread `...syncWriteOptions` (`~/query/writes/mutation-queue`), as the update's and the
+    delete's do: every sync write of a browser tab goes in one queue, is stored until it settles and
+    is retried until the server decides it. A `mutationFn` never waits for another sync write. They
+    toast through `createEntityError('<name>')`.
+  - A create whose form can close before the response, as an offline one, sets
+    `meta: { ...syncWriteOptions.meta, ...unsavedFormMeta(formId) }` (`~/modules/common/form/rejected-values`)
+    after the spread, and its `onError` returns rejected values to
     the form `unsavedFormIdOf(meta)` identifies through `restoreRejectedValues`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a

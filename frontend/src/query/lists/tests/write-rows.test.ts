@@ -58,14 +58,14 @@ describe('spliceRowsIntoLists: canonical-home policy', () => {
     expect(home()).toMatchObject({ results: [{ id: 'a' }], totalSize: 1 });
     // The search list did not gain the row: its server-side filter cannot be checked here.
     expect(filtered()?.pages[0]).toEqual({ results: [], totalSize: 0 });
-    expect(inserted).toEqual({ seen: new Set(), spliced: new Set(['a']), sawFilteredList: true });
+    expect(inserted).toEqual(new Set());
 
     queryClient.setQueryData(filteredKey, { pages: [{ results: [row('a', { name: 'old' })], totalSize: 1 }], pageParams: [{ page: 0 }] });
     const updated = spliceRowsIntoLists('attachment', orgId, [row('a', { name: 'new' })]);
 
     expect(home()).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
     expect(filtered()?.pages[0]).toMatchObject({ results: [{ id: 'a', name: 'new' }], totalSize: 1 });
-    expect(updated.seen).toEqual(new Set(['a']));
+    expect(updated).toEqual(new Set(['a']));
   });
 });
 

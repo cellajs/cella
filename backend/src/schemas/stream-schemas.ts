@@ -32,7 +32,7 @@ const streamChangeRowSchema = z.object({
     .int()
     .nullable()
     .describe(
-      'Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table.',
+      'Per-organization sequence number shared across product entity types. Set to `null` on deletes without a tombstone and on a change delivered again after its row left the table.',
     ),
   stx: z.union([stxIdsSchema, z.null()]),
   actorId: z
@@ -132,15 +132,17 @@ export const streamSignalSchema = z
 
 export type StreamSignal = z.infer<typeof streamSignalSchema>;
 
-/** Why a stream ends; `resync` means CDC corrected or rebuilt its sync counters and catchup returns the new generation. */
+/** The last frame of a stream the server closes. */
 export const streamErrorSchema = z
   .object({
-    code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
-    message: z.string(),
+    code: z
+      .enum(['unauthorized', 'reconnect'])
+      .describe('`unauthorized`: the session or its user is gone, and the next connect returns 401. `reconnect`: the session may still hold.'),
+    message: z.string().describe('Why the server closed the stream, for the console.'),
   })
   .openapi('StreamError', {
     description:
-      'Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.',
+      'Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.',
     example: mockStreamError(),
     'x-tags': schemaTags('stream', 'entities', 'cella'),
   });
@@ -163,7 +165,7 @@ export type CatchupLane = z.infer<typeof catchupLaneSchema>;
 export const streamCatchupBodySchema = z.object({
   lanes: z
     .array(catchupLaneSchema)
-    .max(256)
+    .max(2000)
     .optional()
     .openapi({ description: 'Client-declared sync lanes, each specifying an organization, product type, and cursor.' }),
 });

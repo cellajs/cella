@@ -8,7 +8,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { productBodies } from '#/core/product-bodies';
 import { arrayDeltaSchema } from '#/core/stx/array-delta';
 import { tenantRead } from '#/db/tenant-transaction';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -97,7 +97,7 @@ describe('Embedded ids and create homes', async () => {
   });
 
   // The template's attachment holds no id array: this test's contract declares one for the host column.
-  const hostContract = evolutionContract.product('attachment', {
+  const hostContract = productBodies('attachment', {
     createItem: z.object({ id: z.string() }),
     fieldOps: { attachments: arrayDeltaSchema(z.string()) },
   });

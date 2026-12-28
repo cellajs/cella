@@ -145,10 +145,8 @@ export async function sendChange(event: StreamProductEvent): Promise<void> {
   const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
   if (subscribers.length === 0) return;
 
-  // Skip create/update rows without `seq` (redeliveries of deleted rows that clients cannot fetch).
-  const fetchable = event.action === 'delete' ? event.rows : event.rows.filter(({ seq }) => seq !== undefined);
   await Promise.all(
-    readerFrames(subscribers, { ...event, rows: fetchable }).map(({ rows, readers }) => {
+    readerFrames(subscribers, event).map(({ rows, readers }) => {
       log.trace('Sending stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
       return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows) });
     }),

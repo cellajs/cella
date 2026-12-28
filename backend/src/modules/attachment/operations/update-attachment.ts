@@ -15,7 +15,7 @@ import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import {
   type AttachmentResponse,
   type attachmentBatchUpdateBodySchema,
-  attachmentContract,
+  attachmentBodies,
   type attachmentUpdateStxBodySchema,
 } from '#/modules/attachment/attachment-schema';
 import { updateProductsOp } from '#/modules/entities/operations/update-products';
@@ -34,7 +34,7 @@ async function writeAttachmentUpdate(
   entity: AttachmentModel,
   { ops: rawOps, stx }: UpdateAttachmentInput,
 ): Promise<AttachmentModel | null> {
-  const resolved = await attachmentContract.resolveFieldOps(txCtx, entity, rawOps, stx);
+  const resolved = await attachmentBodies.resolveFieldOps(txCtx, entity, rawOps, stx);
   // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;
 

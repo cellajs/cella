@@ -176,7 +176,6 @@ describe('catchup processor (lane-driven)', () => {
     await handleStreamCatchup(okLaneResponse(42));
 
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(refetchMemberships).not.toHaveBeenCalled();
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(42);
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
 
@@ -184,7 +183,6 @@ describe('catchup processor (lane-driven)', () => {
     await handleStreamCatchup(okLaneResponse(43));
 
     expect(rangeFetch).toHaveBeenCalledExactlyOnceWith(rangeRequest(42, 43));
-    expect(refetchMemberships).toHaveBeenCalledOnce();
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(43);
   });
 
@@ -546,15 +544,18 @@ describe('catchup after the roles of this user changed while away', () => {
   const membership = (organizationId: string, channelId: string, role = 'member') => ({ organizationId, channelId, role }) as MembershipBase;
   const caughtUp = { organizations: {}, lanes: [], generation: 1 };
 
+  const catchUpWith = async (memberships: MembershipBase[]) => {
+    queryClient.setQueryData(meKeys.memberships, { results: memberships, totalSize: memberships.length });
+    vi.mocked(refetchMemberships).mockResolvedValueOnce(memberships);
+    await declareLanesFromMemberships();
+    await handleStreamCatchup(caughtUp);
+  };
   /** A device whose cached rows were read under `roles`, restored and caught up by a later load. */
   const loadAgain = async (memberships: MembershipBase[]) => {
     const stored = syncStore.getState();
     resetSyncCheckpoint();
     restoreSyncCheckpoint(stored);
-    // The route loader reads the memberships before the catchup.
-    queryClient.setQueryData(meKeys.memberships, { results: memberships, totalSize: memberships.length });
-    vi.mocked(refetchMemberships).mockResolvedValueOnce(memberships);
-    await handleStreamCatchup(caughtUp);
+    await catchUpWith(memberships);
   };
   const isInvalidated = (organizationId: string) => queryClient.getQueryState(attachments.list.org(organizationId))?.isInvalidated;
   const before = [membership('org-1', 'org-1'), membership('org-1', 'project-1'), membership('org-2', 'org-2')];
@@ -562,9 +563,7 @@ describe('catchup after the roles of this user changed while away', () => {
   beforeEach(async () => {
     resetSyncCheckpoint();
     registerEntityQueryKeys(attachments);
-    queryClient.setQueryData(meKeys.memberships, { results: before, totalSize: before.length });
-    declareLanesFromMemberships();
-    await handleStreamCatchup(caughtUp);
+    await catchUpWith(before);
     for (const organizationId of ['org-1', 'org-2']) queryClient.setQueryData(attachments.list.org(organizationId), { results: [], totalSize: 0 });
   });
 
@@ -577,6 +576,7 @@ describe('catchup after the roles of this user changed while away', () => {
   it.each([
     ['gained', [...before, membership('org-1', 'project-2')]],
     ['lost', before.filter(({ channelId }) => channelId !== 'project-1')],
+    ['lost with the organization', before.filter(({ organizationId }) => organizationId !== 'org-1')],
     ['changed', before.map((held) => (held.channelId === 'project-1' ? membership('org-1', 'project-1', 'admin') : held))],
   ])('invalidates the lists of the organization where a role was %s, and once', async (_change, memberships) => {
     await loadAgain(memberships);
@@ -588,25 +588,24 @@ describe('catchup after the roles of this user changed while away', () => {
   });
 });
 
-// The cached memberships decide the organization lanes of a first catchup.
+// The memberships decide the organization lanes of a catchup, whatever the cached ones hold.
 describe('declareLanesFromMemberships', () => {
   afterEach(() => {
     queryClient.clear();
     resetSyncCheckpoint();
   });
 
-  const orgMemberships = (...organizationIds: string[]) => ({
-    results: organizationIds.map((organizationId) => ({ organizationId, channelId: organizationId })),
-    totalSize: organizationIds.length,
-  });
+  // Test mock: the fields the declaration reads.
+  const orgMemberships = (...organizationIds: string[]) =>
+    organizationIds.map((organizationId) => ({ organizationId, channelId: organizationId }) as MembershipBase);
 
-  it('gives an organization the store has not seen its entry, so a first catchup declares its lane', () => {
+  it('gives an organization the store has not seen its entry, so the catchup declares its lane', async () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
-    queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1', 'org-2'));
+    vi.mocked(refetchMemberships).mockResolvedValueOnce(orgMemberships('org-1', 'org-2'));
     // A new client: nothing stored, so a request built now would declare no lane at all.
     expect(catchupLanes(['attachment'])).toEqual([]);
 
-    declareLanesFromMemberships();
+    await declareLanesFromMemberships();
 
     expect(catchupLanes(['attachment'])).toEqual([
       { organizationId: 'org-1', productType: 'attachment', cursor: 0 },
@@ -614,12 +613,12 @@ describe('declareLanesFromMemberships', () => {
     ]);
   });
 
-  it('must not put the cursor of a known organization back', () => {
+  it('must not put the cursor of a known organization back', async () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
-    queryClient.setQueryData(['me', 'memberships'], orgMemberships('org-1'));
+    vi.mocked(refetchMemberships).mockResolvedValueOnce(orgMemberships('org-1'));
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 7);
 
-    declareLanesFromMemberships();
+    await declareLanesFromMemberships();
 
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(7);
   });

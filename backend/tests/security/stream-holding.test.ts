@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
-import { batchDeleteMembers } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { generateId } from 'shared/utils/entity-id';
@@ -11,16 +10,15 @@ import { activityBus } from '#/lib/activity-bus';
 import { maxPendingStreamBytes } from '#/modules/entities/stream/frames';
 import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { adminRole, defaultHeaders } from '../fixtures';
+import { adminRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
 import { joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 import { cancelOpenStreams, expectClosedWith, expectReleased, insertSession, openStream, openUnreadStream, readStream } from './session-helpers';
 
 const gate = vi.hoisted(() => ({ held: null as Promise<void> | null, entered: 0 }));
 
-// Holds a connect after it registers and before `offset`: the memberships its guard read are older than a removal in that gap.
+// Holds a connect before `offset`: the memberships its guard read are older than a removal in that gap.
 vi.mock('#/modules/entities/stream/frames', async (importOriginal) => {
   const original = await importOriginal<typeof import('#/modules/entities/stream/frames')>();
   return {
@@ -76,9 +74,7 @@ const changedRowsOf = (stream: { events: { event: string; data: string }[] }) =>
   changesOf(stream).flatMap((e) => (JSON.parse(e.data) as { rows: unknown[] }).rows);
 
 /** A stalled client or a connect across its user's removal must not keep server memory or the organization's frames. */
-describe('The stream lets go of what its client cannot hold', async () => {
-  const call = await createAppClient();
-
+describe('The stream lets go of what its client cannot hold', () => {
   it('must not let a stalled stream hold more than the pending-bytes ceiling', async () => {
     const org = await createTestOrganization();
     const [stalled, reader] = [await createOrgUser(org.id, 'stalled'), await createOrgUser(org.id, 'reader')];
@@ -117,39 +113,15 @@ describe('The stream lets go of what its client cannot hold', async () => {
     const connecting = apiApp.request('http://localhost/me/stream', { headers: removedSession.headers });
     await vi.waitFor(() => expect(gate.entered).toBe(entered + 1));
 
-    // CDC delivers the membership delete while the connect holds.
-    const [membership] = await db
-      .select()
-      .from(membershipsTable)
-      .where(and(eq(membershipsTable.userId, removed.id), eq(membershipsTable.organizationId, org.id)));
-    const deleted = await call(batchDeleteMembers, {
-      path: { organizationId: org.id },
-      query: { channelId: org.id, channelType: 'organization' },
-      body: { ids: [removed.id] },
-      headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
-    });
-    expect(deleted.response.status).toBe(200);
-    activityBus.emit({
-      id: generateId(),
-      type: 'membership.deleted',
-      action: 'delete',
-      resourceType: 'membership',
-      entityType: null,
-      tableName: 'memberships',
-      subjectId: membership.id,
-      organizationId: org.id,
-      rowData: membership,
-      rows: null,
-      trace: null,
-      stx: null,
-    } as never);
+    // A removal between the guard's read and the registration: no membership event reaches the stream.
+    await db.delete(membershipsTable).where(and(eq(membershipsTable.userId, removed.id), eq(membershipsTable.organizationId, org.id)));
 
     gate.held = null;
     release();
     const response = await connecting;
     expect(response.status).toBe(200);
     const removedStream = readStream(response, removedSession.id);
-    await expectClosedWith(removedStream, 'access_changed');
+    await expectClosedWith(removedStream, 'reconnect');
 
     emitAttachmentDeleted(org, admin.id, plan.channelIdColumns);
     await vi.waitFor(() => expect(changesOf(adminStream).length).toBe(1));

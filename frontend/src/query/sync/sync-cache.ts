@@ -7,15 +7,7 @@ import { ApiError, isRateLimited } from '~/lib/api';
 import { guardYjsOwnedFields } from '~/modules/common/description/description-columns';
 import { removeDetailQueriesOnceUnobserved, writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
-import {
-  getEntityQueryKeys,
-  getEntityRangeFetch,
-  getEqualityFilterKeys,
-  rangeChunkSize,
-  rowOutsideRange,
-  type SeqRange,
-  seqOf,
-} from '~/query/lists/entity-query-registry';
+import { getEntityQueryKeys, getEntityRangeFetch, getEqualityFilterKeys, rangeChunkSize, type SeqRange } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { isRow, listRows } from '~/query/lists/list-data';
 import type { RowBase } from '~/query/lists/types';
@@ -85,21 +77,9 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
     writeKeepingInvalidated<RowBase>(keys.detail.byId(row.id), (old) => old && { ...old, ...guarded });
   }
 
-  const { seen, spliced, sawFilteredList } = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...toApply], (entity, cachedItem) =>
+  const seen = spliceRowsIntoLists(entityType, organizationId, [...tombstones, ...toApply], (entity, cachedItem) =>
     guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
   );
-
-  // Warn if a new row matched no home list and no filtered list exists to invalidate.
-  if (!sawFilteredList) {
-    for (const row of toApply) {
-      const homeChannelId = hierarchy.resolveHomeId(entityType, row);
-      if (!homeChannelId || seen.has(row.id) || spliced.has(row.id)) continue;
-      console.warn(
-        `[CacheOps] New ${entityType} row ${row.id} reached no list cache: ` +
-          `no canonical home list ${JSON.stringify(keys.list.home(organizationId, homeChannelId))} and no filtered list to invalidate.`,
-      );
-    }
-  }
 
   // Invalidate filtered lists that might now include a newly modified row.
   for (const query of queryClient.getQueryCache().findAll({ queryKey: keys.list.org(organizationId) })) {
@@ -114,50 +94,30 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
-// `ok` covers the whole range, also without a row at `untilSeq`; any other status invalidates the lane, and only `error` is retryable.
-interface RangeResult {
-  status: 'ok' | 'overflow' | 'unsupported' | 'rejected' | 'error';
-  rows: RowBase[];
-}
-
-const failedRange = (status: Exclude<RangeResult['status'], 'ok'>): RangeResult => ({ status, rows: [] });
-
-/** Fetches rows for a single sequence range without writing to the query cache; leaves out rows this tab wrote while the fetch ran. */
-export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RangeResult> {
+/**
+ * Fetches the rows of one sequence range without writing to the query cache; leaves out rows this tab wrote while the fetch ran.
+ * @returns null when the lane's queries must be fetched again: more rows than one chunk, or a rejection that no second try changes
+ * @throws a failure that a second try may change
+ */
+export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RowBase[] | null> {
   const label = `${productType} after ${afterSeq} until ${untilSeq}`;
   const rangeFetch = getEntityRangeFetch(productType);
-  if (!rangeFetch) {
-    console.debug(`[CacheOps] No range fetch for ${label}, falling back to invalidation`);
-    return failedRange('unsupported');
-  }
+  if (!rangeFetch) throw new Error(`${productType} registers no range fetch`);
 
-  const range = { afterSeq, untilSeq };
   const startedAt = Date.now();
   const pendingAtStart = rowIdsOfMutations(queryClient, productType, { status: 'pending' });
   try {
-    const { results } = await rangeFetch({ organizationId, query: { ...range, maxPageSize: rangeChunkSize } });
+    const { results } = await rangeFetch({ organizationId, query: { afterSeq, untilSeq, maxPageSize: rangeChunkSize } });
+    console.debug(`[CacheOps] Range fetch: ${label} returned ${results.length} entities`);
+    // A full chunk may stop short of the range.
+    if (results.length >= rangeChunkSize) return null;
+
     // The response may predate the copy a write of this tab stored while the fetch ran.
     const succeeded = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
-    const rows = results.filter(({ id }) => !pendingAtStart.has(id) && !succeeded.has(id));
-
-    // Backlogs exceeding one chunk fall back to list invalidation.
-    if (results.length >= rangeChunkSize) {
-      console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
-      return failedRange('overflow');
-    }
-
-    // Reject out-of-range responses so the cursor never skips missed deletions.
-    const outside = rowOutsideRange(results, range);
-    if (outside) {
-      console.warn(`[CacheOps] Range fetch: ${label} returned seq ${seqOf(outside)} → invalidation`);
-      return failedRange('unsupported');
-    }
-
-    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} returned ${rows.length} entities`);
-    return { status: 'ok', rows };
+    return results.filter(({ id }) => !pendingAtStart.has(id) && !succeeded.has(id));
   } catch (error) {
-    console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
-    // Non-429 4xx rejections are terminal for this lane.
-    return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'rejected' : 'error');
+    console.warn(`[CacheOps] Range fetch failed for ${label}`, error);
+    if (error instanceof ApiError && error.status < 500 && !isRateLimited(error)) return null;
+    throw error;
   }
 }

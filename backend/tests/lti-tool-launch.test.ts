@@ -25,7 +25,8 @@ import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
+import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
+import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
@@ -524,13 +525,13 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await vi.waitFor(() => expect(stream.ended() || stream.events.some(({ event }) => event === 'ping')).toBe(true));
     expectStillOpen(userId, stream);
 
-    await recheckStreamSessions();
+    await closeStaleStreams(streamSubscriberManager.all());
     expectStillOpen(userId, stream);
 
     // Attack: an open stream of a disabled connection's session would keep delivering while requests are rejected with 401.
     await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
-    await recheckStreamSessions();
-    await expectClosedWith(stream, 'access_changed');
+    await closeStaleStreams(streamSubscriberManager.all());
+    await expectClosedWith(stream, 'reconnect');
   });
 
   // Attack: a query token is easier to carry off than a header. Only the stream reads it: EventSource sends no header.

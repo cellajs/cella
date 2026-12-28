@@ -15,7 +15,7 @@ import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
 import { catchUpMyStreamOp } from '#/modules/entities/operations/catch-up-my-stream';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
-import { membershipsChangedSince, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
+import { closeStaleStreams, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { log } from '#/utils/logger';
@@ -105,7 +105,11 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     await writeOffset(stream);
     if (stream.aborted) return;
 
-    if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
+    // A member removed while the stream connected would keep receiving row ids: a failed check closes the stream too.
+    await closeStaleStreams([subscriber]).catch((error) => {
+      log.error('Failed to check a stream that connected', { error, userId: user.id });
+      return closeStreams([{ subscriber, reason: 'check_failed' }]);
+    });
 
     // Flag unreachable CDC in pings so clients fall back to stale-time polling.
     await keepAlive(stream, () => (cdcSocket.isCdcAway() ? cdcAwayPing : ''));

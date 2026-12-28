@@ -7,7 +7,7 @@ import { watchUnstoredYDocs } from '~/modules/common/yjs/connection-state';
 import { listUnsavedYDocs } from '~/modules/common/yjs/stored-docs';
 import { type LocalUserDatabase, watchLocalUserDb } from '~/query/local-user-db';
 import { countStoredWrites } from '~/query/persister';
-import { hasStx } from '~/query/writes/mutation-variables';
+import { isSyncWrite } from '~/query/writes/mutation-queue';
 
 /** What the user's database holds and no server does. One transaction reads it: edits parked meanwhile are in one table or the other. */
 export const readUnsaved = (db: LocalUserDatabase) =>
@@ -25,7 +25,7 @@ export function useUnsavedCount(): number | undefined {
   const [stored, setStored] = useState<typeof nothingStored>();
   const [unstoredIds, setUnstoredIds] = useState<string[]>();
   // A browser tab without a database holds its writes in memory alone.
-  const pendingWrites = useIsMutating({ predicate: ({ state }) => hasStx(state.variables) });
+  const pendingWrites = useIsMutating({ predicate: isSyncWrite });
 
   useEffect(() => watchLocalUserDb(readUnsaved, nothingStored, setStored), []);
   useEffect(() => watchUnstoredYDocs(setUnstoredIds), []);

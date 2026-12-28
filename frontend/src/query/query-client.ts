@@ -5,7 +5,7 @@ import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
-import { mutationRetry, retryDelayMs, syncWriteRetry } from '~/query/writes/mutation-retry';
+import { mutationRetry, retryDelayMs } from '~/query/writes/mutation-retry';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
 const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
@@ -23,15 +23,6 @@ export const defaultStaleTime = 30 * 1000;
 /** Cached data never goes stale by age while offline. */
 const offlineStaleTime = Number.POSITIVE_INFINITY;
 const defaultGcTime = 7 * 24 * 60 * 60 * 1000;
-
-/** Swaps the default retry for `syncWriteRetry`, which reads the variables query-core never passes to `retry`. */
-function retrySyncWrites(client: QueryClient): void {
-  client.getMutationCache().subscribe((event) => {
-    if (event.type !== 'added' || event.mutation.options.retry !== mutationRetry) return;
-    const { mutation } = event;
-    mutation.setOptions({ ...mutation.options, retry: syncWriteRetry(() => mutation.state.variables) });
-  });
-}
 
 /** Kept across HMR: the cache survives a module update. */
 export const queryClient: QueryClient =
@@ -71,7 +62,6 @@ function applyOnlineState(online: boolean): void {
 
 // Subscribed once per page load; the HMR-preserved client keeps its subscription.
 if (!import.meta.hot?.data?.listenersAttached) {
-  retrySyncWrites(queryClient);
   onlineManager.subscribe(applyOnlineState);
   // `onlineManager` starts online before any browser event: prime it with what the browser reports now.
   onlineManager.setOnline(navigator.onLine);

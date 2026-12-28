@@ -21,7 +21,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | Missed SSE events (stream drop, API restart, slow consumer closed) | | Catchup fetches each lane's sequence gap (`handleStreamCatchup`) | |
 | Change event fails to send or tab fails to process it | | API closes org streams for catchup (`sendFrames`); tab refetches lane (`handleStreamChange`) | **Open finding (none):** access-check failure drops event silently until next event or catchup (`decide`) |
 | API stops or crashes while batching changes | Graceful shutdown flushes buffered changes (`sendHeldChangesOnStop`) | Crash drops buffered events; catchup fetches gap (`handleStreamCatchup`) | |
-| Read rate limit exhausted | Client pauses fetches and probes until budget recovers; queued ranges absorb incoming changes (`waitForReadRateLimit`, `flushGroup`) | | |
+| Read rate limit exhausted | Client pauses reads until the rate limit window ends; queued ranges absorb incoming changes (`waitForReadRateLimit`, `flushGroup`) | | |
 | Range fetch fails (non-4xx) | Exponential backoff retry (`flushGroup`) | Cursor advances past range and lane queries invalidate (`applyRange`) | |
 | Unseen counts miss creates (failed range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
 | Write exceeds single-event cap | Create/update sends `overflow` range; delete/move-out lists IDs up to `maxStreamChangeIds` | Past ID cap, delete/move-out invalidates lists, recounts unseen, drops child details (`removeEntityDetailsBelow`). **Open finding:** stored files remain | |
@@ -34,18 +34,18 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Membership changes during stream connect | Re-reads memberships after registration; closes with `access_changed` (`membershipsChangedSince`) | | |
-| Membership changes while live or offline | Sends `membership.changed`; client refetches memberships and invalidates org queries with changed roles (`noteRoles`) | Offline/closed tab: handled at end of next catchup | |
-| Membership added for unregistered org | When sync store lacks org, `membership.changed` refetches memberships, then reconnects (`reconnectOpenStream`); catchup declares lanes from those memberships | | |
-| Session expires or tenant access/sign-in methods change | Per-minute check (`startStreamSessionRecheck`) or tenant change (`closeOrganizationStreams`) closes stream | | |
+| Membership changes during stream connect | Re-reads session and memberships after registration; closes with `reconnect` (`closeStaleStreams`) | | |
+| Membership changes while live or offline | Sends `membership.changed`; client refetches memberships and invalidates org queries with changed roles (`noteRoles`) | Offline/closed tab: the next catchup refetches memberships first and compares roles (`declareLanesFromMemberships`) | |
+| Membership added for unregistered org | When sync store lacks org, `membership.changed` reconnects; catchup refetches memberships and declares lanes from them (`declareLanesFromMemberships`) | | |
+| Session expires, tenant access/sign-in methods change, or a membership event was missed | Per-minute check (`closeStaleStreams`) or tenant change (`closeOrganizationStreams`) closes stream | | |
 
 ### Stream and browser tabs
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Stream errors, closes, or goes silent | Watchdog reconnects with backoff, or immediately on online/tab takeover (`handleStreamFailure`) | Rejected session stops stream until sign-in, visibility, or forced reconnect (`endForRejectedSession`) | |
-| Request hangs (packet drop or reload mid-flight) | Connectivity probe switches offline and pauses writes (`apiFetch`); in-flight `stx` writes persist and replay (`shouldDehydrateMutation`) | | |
-| Catchup hangs or fails | Timed out to stream failure path (`handleCatchupFailure`); never blocks writes | Rejected session ends stream as above | |
+| Stream errors, closes, or goes silent | Watchdog reconnects with backoff, or immediately when the tab is shown, leads or is back online (`handleStreamFailure`, `wake`) | | |
+| Request hangs (packet drop or reload mid-flight) | Connectivity probe switches offline and pauses writes (`apiFetch`); in-flight sync writes persist and replay (`shouldDehydrateMutation`) | | |
+| Catchup hangs or fails | Timed out to stream failure path (`handleCatchupFailure`); never blocks writes | | |
 | CDC stops reading WAL | | `cdc_away` pings re-enable stale-time refetches (`setSyncHealth`) | |
 | Row moved out of a user's read access while offline, or its `moveOut` event was missed | | Catchup returns the lane's last move; a client that has not stored it invalidates lane queries, refetches visible ones (`handleStreamCatchup`), and refetches hosts (`invalidateEmbeddingHosts`) | |
 | Leader tab closes or Web Locks unavailable | Web Locks hands leadership to another tab, or tab self-elects directly (`initTabCoordinator`) | | |
@@ -58,9 +58,9 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Sync counters rebuilt | | | API closes streams with `resync`; clients reset state, run durable signals once, refetch over jitter window (`startOver`) |
+| Sync counters rebuilt | | | API closes streams with `reconnect`; clients reset state, run durable signals once, refetch over jitter window (`startOver`) |
 | Device offline past tombstone retention | | | Resets and refetches immediately (`startOver`) |
-| Create/update arrives after row deleted | API drops event (`sendChange`) | | |
+| Create/update arrives after row deleted | Frame has no `seq`; client fetches nothing (`handleProductChange`) | | |
 | Unknown change or signal type from newer release | Skipped safely (`readFrame`, `handleStreamSignal`) | | |
 
 ### Range response cache

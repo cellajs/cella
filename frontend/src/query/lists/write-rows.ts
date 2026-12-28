@@ -4,7 +4,6 @@ import type { QueryKey } from '@tanstack/react-query';
 import { appConfig, type EntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { cacheUpdate, type ListChanges, writeKeepingInvalidated, writeListChanges } from '~/query/lists/cache-mutations';
-import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
 import type { OrgRow, RowBase } from '~/query/lists/types';
@@ -30,31 +29,20 @@ function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   return false;
 }
 
-interface SpliceResult {
-  /** Rows already present in at least one scanned list cache, by id. */
-  seen: Set<string>;
-  /** Rows newly inserted into their canonical home list, by id. */
-  spliced: Set<string>;
-  /** True after scanning a filtered list, which the caller invalidates: its server filter cannot run locally. */
-  sawFilteredList: boolean;
-}
-
-/** Splices distinct rows into matching org lists: tombstones and moved rows are removed, matches update in place, and new rows enter only their canonical home list. */
+/** Splices distinct rows into matching org lists: tombstones and moved rows are removed, matches update in place, and new rows enter only their canonical home list. Returns the ids of rows that a list held. */
 export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,
   entities: RowBase[],
   rowFor: (entity: RowBase, cachedItem: RowBase | undefined) => RowBase = (entity) => entity,
-): SpliceResult {
-  const result: SpliceResult = { seen: new Set(), spliced: new Set(), sawFilteredList: false };
-  if (entities.length === 0) return result;
+): Set<string> {
+  const seen = new Set<string>();
+  if (entities.length === 0) return seen;
 
   const listPrefix = getEntityQueryKeys(entityType).list.org(organizationId);
   const homed = entities.map((entity) => ({ entity, homeChannelId: hierarchy.resolveHomeId(entityType, entity) }));
 
   for (const [queryKey, queryData] of queryClient.getQueriesData({ queryKey: listPrefix })) {
-    result.sawFilteredList ||= queryKey.slice(2).some(isFilterSegment);
-
     if (!isListPage(queryData) && !isPagedList(queryData)) continue;
     const cachedItems = new Map(listRows<RowBase>(queryData).map((item) => [item.id, item]));
     const changes: ListChanges = { remove: [], update: [], create: [] };
@@ -64,17 +52,16 @@ export function spliceRowsIntoLists(
       if (isTombstone(entity) || (cachedItem && hasParentChannelChanged(cachedItem, entity))) {
         changes.remove.push(entity);
       } else if (cachedItem) {
-        result.seen.add(entity.id);
+        seen.add(entity.id);
         changes.update.push(rowFor(entity, cachedItem));
       } else if (homeChannelId && matchesCanonicalHome(queryKey, organizationId, homeChannelId)) {
-        result.spliced.add(entity.id);
         changes.create.push(rowFor(entity, undefined));
       }
     }
     writeListChanges(queryKey, changes);
   }
 
-  return result;
+  return seen;
 }
 
 /** Updates existing cached list and detail entries in place without inserting or moving rows across lists. */

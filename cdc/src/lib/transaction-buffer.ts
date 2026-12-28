@@ -139,7 +139,7 @@ export class TransactionBuffer {
   }
 
   /**
-   * Flushes kept changes on COMMIT after a second pass for child deletes preceding their parent.
+   * Hands kept changes to the flush buffer on COMMIT.
    * @param commitEndLsn - Commit end LSN acknowledged once flushed.
    * @returns Discarded transaction summary for counter rebuild, or null if handed off normally.
    */
@@ -150,15 +150,13 @@ export class TransactionBuffer {
       this.reset();
       return discarded;
     }
-    // Suppress child deletes that appeared before their parent channel delete in WAL order.
-    const kept: PendingChange[] = [];
-    for (const change of this.keptChanges) {
-      if (this.isCascadedDelete(change.result)) this.countCascadedDelete(change.result);
-      else kept.push({ ...change, commitEndLsn });
-    }
-    const suppressedCount = this.suppressedCount + this.keptChanges.length - kept.length;
-    if (suppressedCount > 0) {
-      log.info('Suppressed cascaded deletes', { suppressedCount, keptCount: kept.length, deletedChannelIds: [...this.deletedChannelIds] });
+    const kept: PendingChange[] = this.keptChanges.map((change) => ({ ...change, commitEndLsn }));
+    if (this.suppressedCount > 0) {
+      log.info('Suppressed cascaded deletes', {
+        suppressedCount: this.suppressedCount,
+        keptCount: kept.length,
+        deletedChannelIds: [...this.deletedChannelIds],
+      });
     }
     this.attachCascadeCounts(kept);
     const provenance = this.transaction?.provenance;

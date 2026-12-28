@@ -125,8 +125,8 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     // One Set-Cookie per cookie name (RFC 6265bis 4.1.1): the new session's cookie replaces the old one.
     expect(response.headers.getSetCookie().filter((line) => line.startsWith(`${authCookieName('session')}=`))).toHaveLength(1);
 
-    // This browser carries on with the mfa session the response set: the client reconnects on `session_replaced`.
-    await expectClosedWith(currentStream, 'session_replaced');
+    // This browser carries on with the mfa session the response set: the client reconnects.
+    await expectClosedWith(currentStream, 'reconnect');
     await expectClosedWith(otherStream, 'unauthorized');
     await expectSignedOut(current.cookie, 'session_revoked');
     await expectSignedOut(otherRegular.cookie, 'session_revoked');
@@ -191,7 +191,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
       const later = await signIn(user, deviceId);
 
       // The browser now holds the later session, so the client reconnects with it.
-      await expectClosedWith(earlierStream, 'session_replaced');
+      await expectClosedWith(earlierStream, 'reconnect');
       await expectSignedOut(earlier.cookie, 'session_revoked');
       expect(await sessionRow(earlier.id)).toMatchObject({ revocationReason: 'replaced', revokedBy: null });
 

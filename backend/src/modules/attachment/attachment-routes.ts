@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { batchUpdateMax } from 'shared/sync/sync-pace';
-import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
+import { batchUpdateTerms } from '#/core/product-bodies';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { rangeResponseCache } from '#/middlewares/range-response-cache';

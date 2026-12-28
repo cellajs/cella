@@ -398,10 +398,10 @@ export const zStreamSignal = z.object({
 });
 
 /**
- * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.
  */
 export const zStreamError = z.object({
-  code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
+  code: z.enum(['unauthorized', 'reconnect']),
   message: z.string(),
 });
 
@@ -2023,7 +2023,7 @@ export const zCatchUpMyStreamBody = z.object({
         cursor: z.int().gte(0),
       }),
     )
-    .max(256)
+    .max(2000)
     .optional(),
 });
 

@@ -39,7 +39,7 @@ The API starts each write transaction with a logical provenance message (actor, 
 
 ## Internal API socket
 
-One WebSocket carries all changes (with full row payloads) from CDC to the API. Never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Any message lost during an API crash is recovered on client catchup.
+One WebSocket carries all changes (with full row payloads) from CDC to the API. Never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Product changes in a message lost to an API crash are recovered on client catchup. The notifications and system role emails that message would have caused are never sent.
 
 ## Failure and recovery
 

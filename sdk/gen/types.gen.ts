@@ -485,7 +485,7 @@ export type StreamChange = {
   rows: Array<{
     subjectId: string;
     /**
-     * Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table.
+     * Per-organization sequence number shared across product entity types. Set to `null` on deletes without a tombstone and on a change delivered again after its row left the table.
      */
     seq: number | null;
     stx: {
@@ -565,10 +565,16 @@ export type StreamSignal = {
 };
 
 /**
- * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.
  */
 export type StreamError = {
-  code: 'unauthorized' | 'session_replaced' | 'access_changed' | 'resync';
+  /**
+   * `unauthorized`: the session or its user is gone, and the next connect returns 401. `reconnect`: the session may still hold.
+   */
+  code: 'unauthorized' | 'reconnect';
+  /**
+   * Why the server closed the stream, for the console.
+   */
   message: string;
 };
 

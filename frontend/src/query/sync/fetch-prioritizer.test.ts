@@ -51,7 +51,7 @@ describe('fetch-prioritizer', () => {
     registerEntityQueryKeys(createEntityKeys('attachment'));
     resetSyncCheckpoint();
     keepOrgs(new Set(['org-1']));
-    fetchRange.mockResolvedValue({ status: 'ok', rows: [] });
+    fetchRange.mockResolvedValue([]);
     getSyncTier.mockReturnValue(background);
   });
 
@@ -70,7 +70,7 @@ describe('fetch-prioritizer', () => {
 
     // Seqs 4 and 5 were never announced, and the row at 7 is not this user's to read.
     const rows = [{ id: 'a5' }];
-    fetchRange.mockResolvedValue({ status: 'ok', rows });
+    fetchRange.mockResolvedValue(rows);
     cacheList();
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 7 });
     await flushAllNow();
@@ -93,37 +93,37 @@ describe('fetch-prioritizer', () => {
     expect(catchupLanes(['attachment'])).toEqual([{ organizationId: 'org-1', productType: 'attachment', cursor: 7 }]);
   });
 
-  it.each(['overflow', 'error'] as const)(
-    'ends a range whose fetch reports %s in invalidated lists, one recount request and a cursor moved on, and emits no rows',
-    async (status) => {
-      const syncedRows = vi.fn();
-      const undelivered = vi.fn();
-      const offSynced = onSyncedRows(syncedRows);
-      const offUndelivered = onRowsMissed(undelivered);
-      fetchRange.mockResolvedValue({ status, rows: [] });
-      setCursor({ organizationId: 'org-1', productType: 'attachment' }, 0);
-      cacheList();
-      enqueueRange({ ...base, afterSeq: 0, untilSeq: 9, hasCreates: true });
+  it.each([
+    ['returns null', async () => null],
+    ['keeps failing', () => Promise.reject(new Error('network down'))],
+  ])('ends a range whose fetch %s in invalidated lists, one recount request and a cursor moved on, and emits no rows', async (_case, fetch) => {
+    const syncedRows = vi.fn();
+    const undelivered = vi.fn();
+    const offSynced = onSyncedRows(syncedRows);
+    const offUndelivered = onRowsMissed(undelivered);
+    fetchRange.mockImplementation(fetch);
+    setCursor({ organizationId: 'org-1', productType: 'attachment' }, 0);
+    cacheList();
+    enqueueRange({ ...base, afterSeq: 0, untilSeq: 9, hasCreates: true });
 
-      // One attempt per flush: a failing fetch is retried before it falls back, so the range cannot loop.
-      for (let attempt = 0; attempt < 3; attempt++) await flushAllNow();
-      offSynced();
-      offUndelivered();
+    // One attempt per flush: a failing fetch is retried before it falls back, so the range cannot loop.
+    for (let attempt = 0; attempt < 3; attempt++) await flushAllNow();
+    offSynced();
+    offUndelivered();
 
-      expect(isListInvalidated()).toBe(true);
-      expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
-      expect(syncedRows).not.toHaveBeenCalled();
-      // The range held a create: the seen module recounts on this event.
-      expect(undelivered).toHaveBeenCalledExactlyOnceWith({ productTypes: ['attachment'] });
-    },
-  );
+    expect(isListInvalidated()).toBe(true);
+    expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(9);
+    expect(syncedRows).not.toHaveBeenCalled();
+    // The range held a create: the seen module recounts on this event.
+    expect(undelivered).toHaveBeenCalledExactlyOnceWith({ productTypes: ['attachment'] });
+  });
 
   it('keeps one range fetch in flight per product type and organization: changes announced during it join one fetch from the cursor it moved to', async () => {
     getSyncTier.mockReturnValue(onScreen);
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
     fetchRange.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
-      return { status: 'ok', rows: [] };
+      return [];
     });
 
     enqueueRange({ ...base, afterSeq: 3, untilSeq: 4 });
@@ -159,7 +159,7 @@ describe('fetch-prioritizer', () => {
     const offSynced = onSyncedRows(syncedRows);
     const offUndelivered = onRowsMissed(undelivered);
     const rows = [{ id: 'a1' }, { id: 'a2' }];
-    fetchRange.mockResolvedValue({ status: 'ok', rows });
+    fetchRange.mockResolvedValue(rows);
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, hasCreates: true });
     enqueueRange({ ...base, afterSeq: 6, untilSeq: 9, hasCreates: true });
 

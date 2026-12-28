@@ -58,7 +58,7 @@ import { queryClient } from '~/query/query-client';
 import type { ListFilters, MutationData, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
+import { invalidateIfLastMutation, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
@@ -219,9 +219,8 @@ type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 /** Callbacks read the organization from the variables: `onMutate` does not run again on an offline replay. */
 export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
   mutationKey: keys.create,
-  scope: syncWriteScope,
+  ...syncWriteOptions,
   mutationFn: createAttachmentsMutationFn,
-  meta: { suppressGlobalErrorToast: true },
   onMutate: ({ organizationId, data }) => {
     const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, organizationId }));
     writeRows(optimisticAttachments, canonicalListKey(organizationId));

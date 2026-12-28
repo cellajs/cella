@@ -11,7 +11,7 @@ import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
-import { type AttachmentResponse, attachmentContract, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
+import { type AttachmentResponse, attachmentBodies, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
 import { liesInUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
@@ -33,7 +33,7 @@ export async function batchCreateAttachmentsOp(
   ctx: OrgContext,
   rawInput: z.infer<typeof attachmentCreateManyStxBodySchema>,
 ): Promise<{ results: AttachmentResponse[]; rejectedIds: string[]; created: boolean }> {
-  const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
+  const input = await attachmentBodies.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 
   const { replayed, fresh } = await splitReplayedItems(ctx, attachmentsTable, input);

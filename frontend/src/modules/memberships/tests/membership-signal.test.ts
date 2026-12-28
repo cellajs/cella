@@ -6,12 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { listMyMemberships, reconnect } = vi.hoisted(() => ({ listMyMemberships: vi.fn(), reconnect: vi.fn() }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), listMyMemberships }));
-vi.mock('~/query/sync/stream-manager', () => ({ streamManager: { reconnect, store: { getState: () => ({ status: 'live' }) } } }));
+vi.mock('~/query/sync/stream-manager', () => ({ streamManager: { reconnect } }));
 
 const { queryClient } = await import('~/query/query-client');
 const { keepOrgs, resetSyncCheckpoint } = await import('~/query/sync/sync-store');
 const { meKeys } = await import('~/modules/me/query');
-const { getCachedMemberships } = await import('~/modules/me/memberships-cache');
 const { noteOwnWrite } = await import('~/lib/own-writes');
 const { noteReturnedMembership } = await import('~/modules/memberships/member-refresh');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
@@ -58,15 +57,8 @@ describe('membership.changed', () => {
     expect(membershipsInvalidated()).toBe(true);
   });
 
-  // Catchup declares its lanes from the cached memberships: without the organization, changes made during the join are missed.
-  it('reconnects for a joined organization once the cached memberships hold it', async () => {
-    listMyMemberships.mockResolvedValue({ results: [{ organizationId: 'org-2' }], totalSize: 1 });
-    const cachedAtReconnect: (string[] | undefined)[] = [];
-    reconnect.mockImplementation(() => cachedAtReconnect.push(getCachedMemberships()?.map(({ organizationId }) => organizationId)));
-
+  it('reconnects for an organization the stream has no registration for', () => {
     handleStreamSignal(membershipChanged('request-other', 'org-2'));
-
-    await vi.waitFor(() => expect(reconnect).toHaveBeenCalled());
-    expect(cachedAtReconnect).toEqual([['org-2']]);
+    expect(reconnect).toHaveBeenCalledOnce();
   });
 });

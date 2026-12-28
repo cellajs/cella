@@ -9,7 +9,7 @@ import { requireReadableRows } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import type { SliceRows } from '#/db/utils/list-total';
 import { decryptData, encryptData } from '#/utils/data-encryption';
-import { seqRangeOf } from '#/utils/seq-range';
+import { type SeqRange, seqRangeOf } from '#/utils/seq-range';
 
 /** Where a page starts in its list, and how many rows to read from there. */
 export interface PageSlice {
@@ -73,13 +73,21 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
   }
 };
 
+/** Rejects a range fetch whose list operation ignored the range: the client's cursor would move past deletions it never received. */
+const requireRowsInRange = (items: unknown[], { afterSeq, untilSeq }: SeqRange): void => {
+  const outside = items.some((row) => isRecord(row) && typeof row.seq === 'number' && (row.seq <= afterSeq || row.seq > untilSeq));
+  if (!outside) return;
+  const message = 'A range fetch returned rows outside its range: filter the list with seqRangeFetch (backend/src/utils/seq-range).';
+  throw new AppError(500, 'server_error', 'error', { message });
+};
+
 /**
  * One page of a list (AEP-158); a range fetch (`afterSeq`, `untilSeq`) is a sync chunk and returns no token.
  * Read by token without a skip, a page sets `positionLost` unless the previous page's last rows sit together in order:
  * existing rows may have been skipped.
  * @param ctx the request, whose path a token is bound to
  * @throws AppError 400 `invalid_page_token`
- * @throws AppError 500 in development and tests for entity rows read through no readable-rows filter (`requireReadableRows`)
+ * @throws AppError 500 in development and tests for entity rows read through no readable-rows filter (`requireReadableRows`), or outside the range
  */
 export async function readListPage<T, E extends object = object>(
   ctx: { req: { path: string } },
@@ -88,9 +96,13 @@ export async function readListPage<T, E extends object = object>(
 ) {
   const { pageToken, maxPageSize, skip, include: _include, ...params } = query;
 
-  if (seqRangeOf(query)) {
+  const range = seqRangeOf(query);
+  if (range) {
     const { items, total, ...rest } = await read({ offset: 0, limit: maxPageSize });
-    if (checksAuthoringRules) requireReadableRows(items);
+    if (checksAuthoringRules) {
+      requireReadableRows(items);
+      requireRowsInRange(items, range);
+    }
     return { ...rest, results: items, totalSize: total };
   }
 

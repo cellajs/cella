@@ -2908,7 +2908,7 @@
                 },
                 "seq": {
                   "type": ["integer", "null"],
-                  "description": "Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table."
+                  "description": "Per-organization sequence number shared across product entity types. Set to `null` on deletes without a tombstone and on a change delivered again after its row left the table."
                 },
                 "stx": {
                   "anyOf": [
@@ -3060,17 +3060,19 @@
         "properties": {
           "code": {
             "type": "string",
-            "enum": ["unauthorized", "session_replaced", "access_changed", "resync"]
+            "enum": ["unauthorized", "reconnect"],
+            "description": "`unauthorized`: the session or its user is gone, and the next connect returns 401. `reconnect`: the session may still hold."
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "Why the server closed the stream, for the console."
           }
         },
         "required": ["code", "message"],
-        "description": "Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.",
+        "description": "Sent as an `error` event on `/me/stream` immediately before the server closes the stream. A client reconnects after its backoff on either code.",
         "example": {
-          "code": "session_replaced",
-          "message": "Session replaced"
+          "code": "reconnect",
+          "message": "replaced"
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -12306,7 +12308,7 @@
                       },
                       "required": ["organizationId", "productType", "cursor"]
                     },
-                    "maxItems": 256,
+                    "maxItems": 2000,
                     "description": "Client-declared sync lanes, each specifying an organization, product type, and cursor."
                   }
                 }

@@ -23,15 +23,8 @@ describe('syncWriteRetry', () => {
   ];
 
   it('sends a sync write past any count until the server decides it, and takes any other response as final', () => {
-    const retry = syncWriteRetry(() => ({ id: 'task-1', stx: { mutationId: 'm-1' } }));
-    for (const error of undecided) expect([0, 3, 50].map((failureCount) => retry(failureCount, error))).toEqual([true, true, true]);
-    for (const status of [403, 404, 409, 422, 500]) expect(retry(0, new ApiError({ status }))).toBe(false);
-  });
-
-  it('keeps the bounded network retry for a write without an stx', () => {
-    const retry = syncWriteRetry(() => ({ email: 'someone@example.com' }));
-    expect([0, 2, 3].map((failureCount) => retry(failureCount, undecided[0]))).toEqual([true, true, false]);
-    for (const error of undecided.slice(1)) expect(retry(0, error)).toBe(false);
+    for (const error of undecided) expect([0, 3, 50].map((failureCount) => syncWriteRetry(failureCount, error))).toEqual([true, true, true]);
+    for (const status of [403, 404, 409, 422, 500]) expect(syncWriteRetry(0, new ApiError({ status }))).toBe(false);
   });
 
   it('waits as long as a rate limit specifies', () => {

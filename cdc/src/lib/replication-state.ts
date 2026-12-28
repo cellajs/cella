@@ -39,8 +39,6 @@ class ReplicationStateManager {
 
   /** Elapsed ms since the last source transaction commit (null until first transaction). */
   lagMs: number | null = null;
-  /** Timestamp of the last kept change (null until first change). */
-  lastChangeAt: Date | null = null;
 
   /** True when failing longer than `stuckUnhealthyMs`. */
   get stuck(): boolean {

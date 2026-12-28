@@ -9,7 +9,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { serviceSecret } from '#/env';
 import { type ActivityEvent, activityBus, activityRowSchema, perRowActivityColumns } from '#/lib/activity-bus';
-import type { HealthStatus } from '#/lib/health-grades';
+import { cdcReportStaleMs, type HealthStatus } from '#/lib/health-grades';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { resyncStreams } from '#/modules/entities/helpers/session-streams';
 import { log } from '#/utils/logger';
@@ -53,9 +53,6 @@ function eventOf(message: CdcMessage): ActivityEvent {
   const { rowData, signalCounters, requestId } = message;
   return { ...message.activity, rowData, rows: null, signalCounters, requestId, trace };
 }
-
-/** CDC reports its health several times within this span: a connection silent this long is dead. */
-const idleTimeoutMs = 90_000;
 
 /** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */
 export function cdcSecretRejection(presented: string | string[] | undefined): string | undefined {
@@ -210,7 +207,7 @@ class CdcSocket {
     this.idleTimer = setTimeout(() => {
       log.warn('CDC WebSocket idle timeout, closing connection');
       this.currentConnection?.close(1000, 'Idle timeout');
-    }, idleTimeoutMs);
+    }, cdcReportStaleMs);
   }
 
   private cleanup(): void {
