@@ -9,10 +9,6 @@
       "nursery": {
         "noFloatingPromises": "error",
         "noUselessTypeAssertion": "error"
-      },
-      // Counted by the nightly run, which never fails on it.
-      "suspicious": {
-        "noImportCycles": "warn"
       }
     }
   },
