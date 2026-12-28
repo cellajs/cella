@@ -75,8 +75,8 @@ import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
-vi.mock('#/lti.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLtiApp(await importOriginal());
+vi.mock('#/lti.app', async () => {
+  const { templateLtiApp: template } = await import('./lti-template-defaults');
   return { ...template, ltiContextRole: vi.fn(template.ltiContextRole) };
 });
 

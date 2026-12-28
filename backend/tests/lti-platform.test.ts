@@ -31,7 +31,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
-vi.mock('#/lti.app', async (importOriginal) => (await import('./lti-template-defaults')).templateLtiApp(await importOriginal()));
+vi.mock('#/lti.app', async () => (await import('./lti-template-defaults')).templateLtiApp);
 
 // The app takes both LTI roles: the round trip registers it with itself.
 setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });

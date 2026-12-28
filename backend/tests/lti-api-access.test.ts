@@ -61,8 +61,8 @@ import {
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
-vi.mock('#/lti.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLtiApp(await importOriginal());
+vi.mock('#/lti.app', async () => {
+  const { templateLtiApp: template } = await import('./lti-template-defaults');
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
 

@@ -20,7 +20,7 @@ import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type Tes
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
-vi.mock('#/lti.app', async (importOriginal) => (await import('./lti-template-defaults')).templateLtiApp(await importOriginal()));
+vi.mock('#/lti.app', async () => (await import('./lti-template-defaults')).templateLtiApp);
 
 overrideConfig(appConfig.has, { ltiPlatform: true });
 

@@ -65,8 +65,8 @@ import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The context mapping behaves as the template's until a test gives contexts a channel below the organization.
-vi.mock('#/lti.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLtiApp(await importOriginal());
+vi.mock('#/lti.app', async () => {
+  const { templateLtiApp: template } = await import('./lti-template-defaults');
   return {
     ...template,
     ltiContextChannelType: vi.fn(template.ltiContextChannelType),
