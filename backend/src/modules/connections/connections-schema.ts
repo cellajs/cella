@@ -5,7 +5,7 @@ import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';
-import { connectionKinds, connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
+import { connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
 import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
 import { organizationParamSchema, tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
@@ -46,8 +46,6 @@ export type ConnectionConfig =
 export const connectionSchema = z
   .object({
     ...createSelectSchema(connectionsTable, {
-      kind: z.enum(connectionKinds),
-      status: z.enum(connectionStatuses),
       claimValues: z.array(z.string()),
       // LTI first: the SSO shape has only optional members and would also match an LTI config.
       config: z.union([ltiConnectionConfigSchema, ssoConnectionConfigSchema]),
@@ -64,13 +62,8 @@ export const connectionSchema = z
 /** The path of one connection of a tenant. */
 export const connectionParamSchema = tenantParamSchema.extend({ connectionId: validIdSchema });
 
-/** The path of one connection of an organization. */
-export const organizationConnectionParamSchema = organizationParamSchema.extend({ connectionId: validIdSchema });
-
-export const ltiRegistrationLinkSchema = z.object({
-  url: z.string().describe('Registration URL to paste into the LTI platform Dynamic Registration flow.'),
-  expiresAt: z.string().describe('Timestamp when the registration link expires if unused.'),
-});
+/** The path of one LTI connection of an organization. */
+export const ltiConnectionParamSchema = organizationParamSchema.extend({ ltiConnectionId: validIdSchema });
 
 export const createConnectionBodySchema = z.object({
   federation: federationKeySchema,

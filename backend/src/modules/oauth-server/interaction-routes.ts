@@ -36,11 +36,6 @@ const redirectTarget = (redirectUri: string) => {
   return url.href;
 };
 
-/** Response body returned with 401 when no user session is active. */
-interface SignedOutConsentDetails extends Omit<ConsentDetails, 'user'> {
-  user: null;
-}
-
 /** Creates the Hono app serving consent interaction routes under `/oauth/interaction/:uid`. */
 export function createInteractionRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
@@ -54,14 +49,10 @@ export function createInteractionRoutes(provider: Provider): Hono<Env> {
 
   app.get('/oauth/interaction/:uid', (c) => c.redirect(`${appConfig.frontendUrl}/auth/consent?uid=${c.req.param('uid')}`));
 
-  app.get('/oauth/interaction/:uid/details', async (c) => {
-    const { signedIn, details } = await loadInteraction(provider, c);
-    return c.json(details, signedIn ? 200 : 401);
-  });
+  app.get('/oauth/interaction/:uid/details', async (c) => c.json((await loadInteraction(provider, c)).details));
 
   app.post('/oauth/interaction/:uid/consent', async (c) => {
     const { signedIn, details, interaction, clientId } = await loadInteraction(provider, c);
-    if (!signedIn) throw new AppError(401, 'no_session', 'warn');
     const { user, session } = signedIn;
     const decision = decisionBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!decision.success) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'Invalid body' } });
@@ -124,18 +115,17 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
   const requested = accessScopes.parse(String(interaction.params.scope ?? '')).filter((scope) => accessScopes.offered.includes(scope));
 
   const signedIn = await findSession(c);
-  const user = signedIn?.user ?? null;
-  const rejection = user ? await grantRejection({ userId: user.id, clientId, organizationId: resource.organizationId }) : null;
+  if (!signedIn) throw new AppError(401, 'no_session', 'warn');
+  const { user } = signedIn;
+  const rejection = await grantRejection({ userId: user.id, clientId, organizationId: resource.organizationId });
   // User was deleted after session lookup; restart from sign-in.
   if (rejection === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
   // Omit organization name for users outside the organization.
   const organization =
-    user && rejection !== 'not_a_member'
-      ? await findConsentOrganizationName({ var: { db: baseDb } }, { organizationId: resource.organizationId })
-      : null;
+    rejection === 'not_a_member' ? null : await findConsentOrganizationName({ var: { db: baseDb } }, { organizationId: resource.organizationId });
 
-  const shown: Omit<ConsentDetails, 'user'> = {
+  const details: ConsentDetails = {
     // For CIMD clients, show only the URL host and omit logos to prevent spoofing and viewer IP leaks.
     client:
       clientKindOf(client) === 'cimd'
@@ -143,11 +133,9 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
         : { id: clientId, name: client.clientName ?? clientId, logoUri: shownLogo(client.logoUri), kind: 'registered' },
     redirectHost: redirectTarget(String(interaction.params.redirect_uri)),
     scopes: requested,
-    resource,
     organization,
-    prompt: { name: interaction.prompt.name, reasons: interaction.prompt.reasons },
+    user: { name: user.name },
     rejection,
   };
-  const details: ConsentDetails | SignedOutConsentDetails = user ? { ...shown, user: { id: user.id, name: user.name } } : { ...shown, user: null };
   return { signedIn, details, interaction, clientId };
 }

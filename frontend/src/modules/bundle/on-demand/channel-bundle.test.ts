@@ -2,11 +2,11 @@
 
 import '~/query/tests/query-client-env';
 import { appConfig } from 'shared';
-import { collectBundle, finishBundle } from 'shared/bundle/finish-bundle';
 import { browserZipEntries, browserZipLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { collectBundle, finishBundle } from '~/modules/bundle/on-demand/finish-bundle';
 import type { BundleSection, ExportLevel } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 

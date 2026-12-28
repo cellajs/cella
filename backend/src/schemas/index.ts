@@ -8,7 +8,7 @@ export {
   channelRefSchema,
   cookieSchema,
   csvQuerySchema,
-  entityTypeSchema,
+  dateTimeSchema,
   /** @public */
   fullResponseQuerySchema,
   type IncludeOption,
@@ -53,16 +53,18 @@ export {
   type StreamCatchupResponse,
   type StreamChange,
   type StreamErrorPayload,
+  type StreamPing,
   type StreamSignal,
   streamCatchupBodySchema,
   streamCatchupResponseSchema,
 } from '#/schemas/stream-schemas';
-/**
- * An app's batch delete responds with it.
- * @public
- */
-export type { BatchResponseEmpty } from '#/schemas/success-response-schemas';
-export { batchResponseSchema, listPageSchema, productListResponseSchema } from '#/schemas/success-response-schemas';
+export {
+  type BatchRejections,
+  batchRejectionsSchema,
+  batchResponseSchema,
+  listPageSchema,
+  productListResponseSchema,
+} from '#/schemas/success-response-schemas';
 export {
   type StxBase,
   /** @public */

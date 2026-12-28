@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: lti_connection_limit, lti_member_limit, forbidden_auth_method, operations/delete-attachments, operations/create-attachments, operations/delete-memberships, operations/get-members, operations/get-users, operations/mark-read, 'forbidden'
 generate: false
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An operation function follows its operationId, and a lookup says how it looks
 

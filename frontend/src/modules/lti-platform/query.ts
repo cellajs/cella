@@ -35,23 +35,17 @@ import {
   updateLtiResourceLink,
   updateServiceAccount,
 } from 'sdk';
-import type { ChannelEntityType } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
+import type { OrgChannel } from '~/modules/entities/types';
 import type { LtiTab } from '~/modules/lti-platform/types';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import { queryClient } from '~/query/query-client';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
-
-export interface ResourceLinkChannel {
-  id: string;
-  entityType: ChannelEntityType;
-  organizationId?: string | null;
-}
 
 const ltiPlatformKeys = {
   installations: (path: QueryOrgContext) => ['lti-platform', 'installations', path.organizationId] as const,
@@ -79,10 +73,10 @@ export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
     meta: inPlaceErrorMeta(),
   });
 
-const channelPath = (channel: ResourceLinkChannel) => ({ organizationId: channelOrganizationId(channel) });
+const channelPath = (channel: OrgChannel) => ({ organizationId: channelOrganizationId(channel) });
 
 /** LTI resource links placed in a channel, in creation order. */
-export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
+export const ltiResourceLinksQueryOptions = (channel: OrgChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.resourceLinks(channelOrganizationId(channel), channel.id),
     queryFn: () =>
@@ -92,7 +86,7 @@ export const ltiResourceLinksQueryOptions = (channel: ResourceLinkChannel) =>
   });
 
 /** For a user who may update the channel: each approved LTI tool with its tab in the channel, if any, oldest first. */
-export const ltiTabsQueryOptions = (channel: ResourceLinkChannel) =>
+export const ltiTabsQueryOptions = (channel: OrgChannel) =>
   queryOptions({
     queryKey: ltiPlatformKeys.tabs(channelOrganizationId(channel), channel.id),
     queryFn: () =>
@@ -224,7 +218,7 @@ export const useDeleteLtiResourceLinkMutation = () =>
 export const useStartLtiLaunchMutation = () =>
   useMutation<StartLtiLaunchResponse, ApiError, MutationData<StartLtiLaunchData>>({
     mutationKey: ltiPlatformKeys.startLaunch,
-    mutationFn: ({ path }) => startLtiLaunch({ path }),
+    mutationFn: ({ path, query }) => startLtiLaunch({ path, query }),
     meta: { suppressGlobalErrorToast: true },
     // A 403, 404 or 409 means the tab was removed or closed meanwhile: refetching the tab bars takes the tab off
     onError: (error, { path }) => {

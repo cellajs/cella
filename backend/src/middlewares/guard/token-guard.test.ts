@@ -27,7 +27,8 @@ const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => to
 const metadata = resourceMetadataUrl({ type: 'mcp', organizationId: orgId });
 const resource = resourceUri({ type: 'mcp', organizationId: orgId });
 
-const claims = { organization_id: orgId, scope: 'attachment:read', actor_kind: 'user', gid: 'grant1', client_id: 'app' };
+const userClaims = { actor_kind: 'user', gid: 'grant1', auth_method: null, connection_id: null, amr: [] };
+const claims = { ...userClaims, organization_id: orgId, scope: 'attachment:read', client_id: 'app' };
 
 interface Forgery {
   /** The signing key; the server's current key unless given. */

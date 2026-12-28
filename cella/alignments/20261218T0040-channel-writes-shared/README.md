@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: writeChannelUpdate, toCreatedChannelResponses, channelCreateOptions, updateOrganization, publishOrganization
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A channel's update, its create answer and its place in cached lists are shared
 

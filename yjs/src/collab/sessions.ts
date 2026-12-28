@@ -287,13 +287,11 @@ export function claimAwarenessClient(
   return 'relay';
 }
 
-const rejectionCodes = { 'too-large': yjsRejections.TooLarge, 'too-deep': yjsRejections.TooDeep } as const;
-
-/** Encodes a `Rejection` protocol frame (`None` when null). */
+/** Encodes a `Rejection` protocol frame (0 when null). */
 export function encodeRejection(rejection: YjsRejection | null): Uint8Array {
   return encoding.encode((encoder) => {
     encoding.writeVarUint(encoder, yjsMessageTypes.Rejection);
-    encoding.writeVarUint(encoder, rejection ? rejectionCodes[rejection] : yjsRejections.None);
+    encoding.writeVarUint(encoder, rejection ? yjsRejections[rejection] : 0);
   });
 }
 

@@ -55,7 +55,7 @@ export function describeRetention(): RetentionSchedule {
     const hasFiles = storageColumnsOf(table).length > 0;
     const hasDocument = hierarchy.isProduct(entityType) && getYjsMaterializer(entityType) !== undefined;
     const storage = hasFiles || hasDocument ? { storage: { files: hasFiles, document: hasDocument, job: job('deleted-storage-cleanup') } } : {};
-    if (hierarchy.getKind(entityType) === 'user') return { entityType, kind: 'account', ...storage };
+    if (entityType === 'user') return { entityType, kind: 'account', ...storage };
     if (entityType === 'organization') {
       return {
         entityType,

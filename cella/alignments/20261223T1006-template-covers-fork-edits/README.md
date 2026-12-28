@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: quietChannelTypes, sampleValues, takeQuery
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Edits apps made to the retention job, five backend tests, knip, vitest and search are in the template
 

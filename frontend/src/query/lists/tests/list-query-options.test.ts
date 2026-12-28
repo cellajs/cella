@@ -25,10 +25,10 @@ describe('included parts on mount', () => {
   });
 
   it('refetches a fresh list missing an asked-for part, and only then', () => {
-    const askingForBoth = organizationsListQueryOptions({ include: 'counts,members' }).refetchOnMount as (query: unknown) => unknown;
+    const askingForBoth = organizationsListQueryOptions({ include: ['counts', 'members'] }).refetchOnMount as (query: unknown) => unknown;
 
     expect(organizationsListQueryOptions({}).refetchOnMount).toBe(true);
-    expect(organizationsListQueryOptions({ include: 'membership' }).refetchOnMount).toBe(true);
+    expect(organizationsListQueryOptions({ include: ['membership'] }).refetchOnMount).toBe(true);
     expect(askingForBoth(cached([{ included: {} }]))).toBe('always');
     expect(askingForBoth(cached([{ included: { counts: {} } }]))).toBe('always');
     expect(askingForBoth(cached([{ included: { counts: {}, members: [] } }]))).toBe(true);
@@ -40,6 +40,6 @@ describe('export fetchers', () => {
   it('ask for the parts their export columns read: counts and MFA for members', async () => {
     await fetchMembersForExport({ ...channel, role: memberRole }, { maxPageSize: 1000 });
 
-    expect(vi.mocked(sdk.listMembers).mock.lastCall?.[0]).toMatchObject({ query: { include: 'counts,mfa', channelId: 'org-1' }, path });
+    expect(vi.mocked(sdk.listMembers).mock.lastCall?.[0]).toMatchObject({ query: { include: ['counts', 'mfa'], channelId: 'org-1' }, path });
   });
 });

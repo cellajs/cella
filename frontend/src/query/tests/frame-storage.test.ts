@@ -10,6 +10,14 @@ vi.mock('~/lib/embedded-context', async () => {
   const { appConfig } = await import('shared');
   return { isEmbedded: true, sharedNamePrefix: `embedded-${appConfig.slug}`, embeddedSessionSecret: () => 'token' };
 });
+// The page is in view: the test environment has no `document` to observe.
+vi.mock('~/lib/page-visibility', () => ({
+  isPageVisible: () => true,
+  onPageVisibilityChange: () => () => {},
+  whenPageVisible: async () => {},
+  whenPageOpened: async () => {},
+  pageVisibilityKnown: async () => {},
+}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { matches: [] } }) }));
 stubLocalStorage();
 Object.assign(window, { location: { reload: vi.fn() } });

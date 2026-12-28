@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, seenBatchMax } from 'shared';
+import { appConfig } from 'shared';
+import { seenBatchMax } from 'shared/api-constants';
 import { validIdSchema } from '#/schemas';
 
 /** A batch of product ids the user has seen. */

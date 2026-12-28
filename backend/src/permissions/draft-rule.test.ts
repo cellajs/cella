@@ -66,8 +66,8 @@ describe('the channel draft rule', () => {
 
   it('rejects a row of a type with drafts that lacks publishedAt, which would read as published', () => {
     const { publishedAt: _, ...narrowed } = project(null).fields ?? {};
-    const row = { ...project(null), fields: narrowed };
-    expect(() => getDecision(rules, actorWith([]), row)).toThrow(/publishedAt/);
+    const reader = actorWith([membership('courseSection', 'section-1', 'student')]);
+    for (const fields of [narrowed, undefined]) expect(() => getDecision(rules, reader, { ...project(null), fields })).toThrow(/publishedAt/);
   });
 
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {

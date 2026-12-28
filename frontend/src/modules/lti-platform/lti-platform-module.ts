@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { defineFrontendModule } from '~/lib/module';
+import '~/modules/lti-platform/lti-frame-store';
 
 defineFrontendModule({
   name: 'lti-platform',

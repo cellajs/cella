@@ -22,7 +22,7 @@ import { findOrganizationById } from '#/modules/organization/organization-querie
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRejectionError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
-import { archiveClosesJoin } from '#/permissions/archive';
+import { isChannelOrAncestorArchived } from '#/permissions/archive';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
@@ -63,7 +63,7 @@ const acceptInvitation = async (ctx: InvitationDecisionContext, read: Invitation
     const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, organizationId });
     if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: channelType });
     // The invitation waits for the unarchive.
-    if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
+    if (await isChannelOrAncestorArchived(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
 
     // Already a member, by the rows just locked: the invitation is spent, and the membership keeps its role.
     const alreadyMember = held.some((m) => m.channelId === channelId);

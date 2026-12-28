@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: nothing
 grep: parent_membership_required, outside_parent, invite_state_outside_parent, menuParentType, menuNestedTypes, menuParentOf, deleteNestedMemberships
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A nested channel takes any member
 

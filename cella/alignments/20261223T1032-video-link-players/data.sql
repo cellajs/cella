@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- A stored link card keeps only what its renders read: `kind` replaces `type`, and the title stays in the row's name.
 UPDATE "attachments" SET "link_card" = jsonb_build_object(
   'url', "link_card" -> 'url',

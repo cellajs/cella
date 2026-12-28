@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- At the top of the generated migration, before its first statement: the generated
 -- `ADD CONSTRAINT "organizations_slug_key"` and `"organizations_slug_check"` fail on a duplicate or mixed-case slug.
 -- Before the slug key and check: an organization's slug is its name in the URL, lowercase, unique across tenants and never

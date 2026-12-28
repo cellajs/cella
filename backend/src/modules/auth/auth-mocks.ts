@@ -8,7 +8,7 @@ import { TimeSpan } from '#/utils/time-span';
 export const mockPasskeyChallengeResponse = (key = 'passkey-challenge:default') =>
   withFakerSeed(key, () => ({
     challenge: faker.string.alphanumeric(43),
-    credentials: [{ id: faker.string.alphanumeric(32), transports: ['hybrid' as const, 'internal' as const] }],
+    credentials: [{ id: faker.string.alphanumeric(32), transports: ['hybrid', 'internal'] }],
   }));
 
 export const mockPasskeyResponse = (key = 'passkey:default') =>

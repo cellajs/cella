@@ -2,10 +2,17 @@
 
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
+import { schemaTags } from '#/core/schema-tags';
+import { mockBatchRejectionsResponse } from '#/mocks/mock-batch-response';
 import { tombstoneKeys } from '#/utils/seq-range';
 
-/** A list whose count is not exact passes a `totalSize` with its own description. */
-const totalSizeSchema = z.int().min(0).describe('Exact count of matching results across all pages after applying filters.');
+/** A list whose count differs passes a `totalSize` with its own description. */
+const totalSizeSchema = z
+  .int()
+  .min(0)
+  .describe(
+    'Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.',
+  );
 
 /** A page of a list (AEP-132, AEP-158). */
 export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalSizeSchema) =>
@@ -13,6 +20,7 @@ export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalS
     results: z.array(schema),
     nextPageToken: z.string().optional().describe('Opaque token to pass as `pageToken` for the next page. Omitted on the last page.'),
     totalSize,
+    totalCapped: z.literal(true).optional().describe('Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.'),
     positionLost: z
       .literal(true)
       .optional()
@@ -28,7 +36,7 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
     .object({ ...Object.fromEntries(Object.entries(schema.shape).filter(([key]) => kept.has(key))), deletedAt: z.string() })
     .describe('Soft-deleted row containing only positioning and identity fields with `deletedAt`, without row content.');
   const totalSize = totalSizeSchema.describe(
-    'Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.',
+    'Count of matching results across all pages after filters, exact unless `totalCapped` is set. For a range fetch, the number of rows in the returned slice.',
   );
   const page = listPageSchema(z.union([schema, tombstone]), totalSize);
   return page.extend({
@@ -36,16 +44,24 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   });
 };
 
-/** `results` holds rows of `itemSchema`, and must be empty when no `itemSchema` is passed. */
-export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
-  z.object({
-    results: itemSchema ? z.array(itemSchema) : z.array(z.unknown()).max(0),
+/** The result of a batch operation that returns no rows. */
+export const batchRejectionsSchema = z
+  .object({
     rejectedIds: z.array(z.string()).describe('IDs rejected by the batch operation.'),
     rejectionReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of rejection reason codes to rejected IDs.'),
+  })
+  .openapi('BatchRejections', {
+    description:
+      'IDs rejected by a batch operation, grouped by reason code when the operation gives reasons. Batch operations that return no rows respond with this object, and all others extend it with `results`.',
+    example: mockBatchRejectionsResponse(),
+    'x-tags': schemaTags('data', 'entities', 'cella'),
   });
 
-/**
- * The result of a batch operation that returns no rows, containing rejected IDs and optional rejection reasons.
- * @public
- */
-export type BatchResponseEmpty = z.infer<ReturnType<typeof batchResponseSchema<z.ZodNever>>>;
+export type BatchRejections = z.infer<typeof batchRejectionsSchema>;
+
+/** The result of a batch operation that returns rows of `itemSchema`. */
+export const batchResponseSchema = <T extends z.ZodType>(itemSchema: T) =>
+  batchRejectionsSchema
+    .extend({ results: z.array(itemSchema) })
+    // `extend` copies the docs fields of `BatchRejections`, whose example has no `results`.
+    .openapi({ description: 'Rows returned by the batch operation, with the IDs it rejected.', example: undefined, 'x-tags': undefined });

@@ -1,17 +1,17 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn, type ProductEntityType } from 'shared';
+import { type ChannelEntityType, entityIdColumnKey, hierarchy, isSwitchOn, type ProductEntityType } from 'shared';
 import { type BundleEntry, type BundleFileEntry, isFileEntry, safeFileName, safePath, takenPaths, uniquePath } from 'shared/bundle/entries';
-import { jsonLinesParts } from 'shared/bundle/finish-bundle';
 import { dataPartBytes } from 'shared/bundle/limits';
 import { type BundleManifest, type BundleManifestContent, bundleReservedPaths } from 'shared/bundle/manifest';
-import { csvValue, spreadsheetCsv } from 'shared/bundle/spreadsheet-csv';
 import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelModule } from '~/lib/entity-modules';
 import { fetchAllRows } from '~/modules/bundle/on-demand/fetch-all-rows';
+import { jsonLinesParts } from '~/modules/bundle/on-demand/finish-bundle';
 import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
+import { csvValue, spreadsheetCsv } from '~/modules/bundle/spreadsheet-csv';
 import type {
   BundleManifestChannel,
   BundleSection,
@@ -118,14 +118,14 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
     const listQuery = getChannelListQuery(entityType);
     if (!listQuery) continue;
     const parentType = hierarchy.getParent(entityType);
-    const parentColumn = parentType ? appConfig.entityIdColumnKeys[parentType] : null;
+    const parentColumn = parentType ? entityIdColumnKey(parentType) : null;
     const rows = await readChannelList(listQuery, scope.organizationId, signal).catch((error) => {
       if (isForbidden(error)) return [];
       throw error;
     });
     for (const row of rows) {
       // An organization's lists hold its channels alone
-      if (scope.entityType !== 'organization' && !hierarchy.isAtOrInside(entityType, asRecord(row), scope.id)) continue;
+      if (scope.entityType !== 'organization' && !hierarchy.isAtOrInside(entityType, row, scope.id)) continue;
       channels.set(row.id, { channel: { entityType, id: row.id, name: row.name, parentId: parentColumn && stringField(row, parentColumn) }, row });
     }
   }
@@ -145,10 +145,10 @@ async function manifestChannels(
     const channelTypes = hierarchy.getOrderedAncestors(productType).filter((type) => hierarchy.isChannel(type) && below.has(type));
     for (const row of rows) {
       for (const entityType of channelTypes) {
-        const id = stringField(row, appConfig.entityIdColumnKeys[entityType]);
+        const id = stringField(row, entityIdColumnKey(entityType));
         if (!id || channels.has(id) || unnamed.has(id)) continue;
         const parentType = hierarchy.getParent(entityType);
-        unnamed.set(id, { entityType, parentId: parentType ? stringField(row, appConfig.entityIdColumnKeys[parentType]) : null });
+        unnamed.set(id, { entityType, parentId: parentType ? stringField(row, entityIdColumnKey(parentType)) : null });
       }
     }
   }
@@ -179,8 +179,9 @@ export async function* channelBundleEntries(
   const channelId = scope.entityType === 'organization' ? undefined : scope.id;
 
   // Export archives are their creator's copies of the channel, never part of it
-  const productTypes = appConfig.productEntityTypes.filter(
-    (entityType) => entityType !== 'bundle' && isSwitchOn({ product: entityType }) && hierarchy.hasAncestor(entityType, scope.entityType),
+  const productTypes = hierarchy.productTypes.filter(
+    (entityType) =>
+      entityType !== 'bundle' && isSwitchOn({ product: entityType }) && hierarchy.getOrderedAncestors(entityType).includes(scope.entityType),
   );
   const rowsByType = new Map<ProductEntityType, RowBase[]>();
   const typesLeftOut: BundleManifestContent['typesLeftOut'] = [];

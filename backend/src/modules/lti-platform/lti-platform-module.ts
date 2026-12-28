@@ -1,13 +1,7 @@
 // review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
-import {
-  ltiLaunchHandlers,
-  ltiMemberHandlers,
-  ltiPlatformHandlers,
-  ltiResourceLinkHandlers,
-  ltiTabHandlers,
-} from '#/modules/lti-platform/lti-platform-handlers';
+import { ltiMemberHandlers, ltiPlatformHandlers, ltiResourceLinkHandlers, ltiTabHandlers } from '#/modules/lti-platform/lti-platform-handlers';
 
 defineBackendModule({
   name: 'lti-platform',
@@ -22,6 +16,5 @@ defineBackendModule({
     { path: '/organizations/:organizationId/lti-tabs', app: ltiTabHandlers },
     { path: '/organizations/:organizationId/lti-resource-links', app: ltiResourceLinkHandlers },
     { path: '/organizations/:organizationId/lti-members', app: ltiMemberHandlers },
-    { path: '/lti-launches', app: ltiLaunchHandlers },
   ],
 });

@@ -1,13 +1,13 @@
 // review:unreviewed
 
 import pg from 'pg';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findOrphanedLogs, retireDocument } from '../../data/storage';
 import { cleanupSeed, seedOrg } from './seed';
 
-const entityType = appConfig.productEntityTypes[0];
+const entityType = hierarchy.productTypes[0];
 
 // Two tenants test that the sweep crosses a tenant boundary the RLS policy would otherwise hide.
 const orgs = { a: '00000000-0000-4000-a000-000000000021', b: '00000000-0000-4000-a000-000000000022' };

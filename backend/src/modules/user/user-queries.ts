@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import { and, count, desc, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { executeNamed } from '#/db/prepared';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -99,13 +99,13 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
     .limit(limit)
     .offset(offset);
 
-  const totalQuery = db
-    .select({ total: count() })
+  const rows = db
+    .select({ id: usersTable.id })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
     .leftJoin(systemRolesTable, systemRoleJoin)
     .where(where);
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
+  return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
 };
 
 /** Matches proven addresses only: every `emailsTable` row is a proven, unique address. */

@@ -71,13 +71,13 @@ describe('API client error responses', () => {
     expect(setDown).toHaveBeenLastCalledWith(false);
   });
 
-  // The consent page sends a 401 to sign-in; the details route returns a 401 with a details object that has no type.
-  it('reads a failed consent request the same way, keeping the status of a body without a type', async () => {
+  // The consent page sends a 401 to sign-in.
+  it('reads a failed consent request the same way', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html><body>Bad Gateway</body></html>', { status: 502 })));
     await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 502, type: 'service_unavailable' });
 
-    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ client: { id: 'client-1' } }, { status: 401 })));
-    await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 401 });
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ type: 'no_session', status: 401 }, { status: 401 })));
+    await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 401, type: 'no_session' });
   });
 });
 

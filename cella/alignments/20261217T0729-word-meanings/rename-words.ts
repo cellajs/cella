@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 /**
  * Codemod: renames the exports whose words carried several meanings, and re-points the import paths of the files

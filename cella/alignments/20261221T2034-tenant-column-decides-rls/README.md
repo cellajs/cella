@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: appRlsTables
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A table with a tenant_id is under RLS unless an allowlist lists it
 

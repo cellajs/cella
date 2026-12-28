@@ -31,7 +31,6 @@ import { Route as ShareEntityTypeRouteImport } from './share.$entityType'
 import { Route as AppAtChar123organizationSlugChar125IndexRouteImport } from './_app/@{$organizationSlug}/index'
 import { Route as AppAtChar123organizationSlugChar125OrganizationRouteRouteImport } from './_app/@{$organizationSlug}/organization/route'
 import { Route as AppLinkCodeRouteImport } from './_app/link.$code'
-import { Route as AppSystemToolRouteImport } from './_app/system/$tool'
 import { Route as AppSystemSubmissionsRouteImport } from './_app/system/submissions'
 import { Route as AppSystemTenantsRouteImport } from './_app/system/tenants'
 import { Route as AppSystemUsersRouteImport } from './_app/system/users'
@@ -54,7 +53,7 @@ import { Route as PublicDocsSchemasRouteImport } from './_public/docs/schemas'
 import { Route as PublicLegalIndexRouteImport } from './_public/legal.index'
 import { Route as PublicLegalSubjectRouteImport } from './_public/legal.$subject'
 import { Route as EmbedAtChar123organizationSlugChar125OrganizationRouteImport } from './embed/@{$organizationSlug}/organization'
-import { Route as AppAtChar123organizationSlugChar125OrganizationToolRouteImport } from './_app/@{$organizationSlug}/organization/$tool'
+import { Route as AppAtChar123organizationSlugChar125OrganizationLtiTabRouteImport } from './_app/@{$organizationSlug}/organization/$ltiTab'
 import { Route as AppAtChar123organizationSlugChar125OrganizationAttachmentsRouteImport } from './_app/@{$organizationSlug}/organization/attachments'
 import { Route as AppAtChar123organizationSlugChar125OrganizationMembersRouteImport } from './_app/@{$organizationSlug}/organization/members'
 import { Route as AppAtChar123organizationSlugChar125OrganizationSettingsRouteImport } from './_app/@{$organizationSlug}/organization/settings'
@@ -174,11 +173,6 @@ const AppLinkCodeRoute = AppLinkCodeRouteImport.update({
   path: '/link/$code',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppSystemToolRoute = AppSystemToolRouteImport.update({
-  id: '/$tool',
-  path: '/$tool',
-  getParentRoute: () => AppSystemRouteRoute,
-} as any)
 const AppSystemSubmissionsRoute = AppSystemSubmissionsRouteImport.update({
   id: '/submissions',
   path: '/submissions',
@@ -291,10 +285,10 @@ const EmbedAtChar123organizationSlugChar125OrganizationRoute =
     path: '/organization',
     getParentRoute: () => EmbedAtChar123organizationSlugChar125RouteRoute,
   } as any)
-const AppAtChar123organizationSlugChar125OrganizationToolRoute =
-  AppAtChar123organizationSlugChar125OrganizationToolRouteImport.update({
-    id: '/$tool',
-    path: '/$tool',
+const AppAtChar123organizationSlugChar125OrganizationLtiTabRoute =
+  AppAtChar123organizationSlugChar125OrganizationLtiTabRouteImport.update({
+    id: '/$ltiTab',
+    path: '/$ltiTab',
     getParentRoute: () =>
       AppAtChar123organizationSlugChar125OrganizationRouteRoute,
   } as any)
@@ -362,7 +356,6 @@ export interface FileRoutesByFullPath {
   '/share/$entityType': typeof ShareEntityTypeRoute
   '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
-  '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
@@ -386,7 +379,7 @@ export interface FileRoutesByFullPath {
   '/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs/': typeof PublicDocsIndexRoute
   '/legal/': typeof PublicLegalIndexRoute
-  '/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/@{$organizationSlug}/organization/$ltiTab': typeof AppAtChar123organizationSlugChar125OrganizationLtiTabRoute
   '/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
   '/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
   '/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
@@ -412,7 +405,6 @@ export interface FileRoutesByTo {
   '/share/$entityType': typeof ShareEntityTypeRoute
   '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
-  '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
   '/system/tenants': typeof AppSystemTenantsRoute
   '/system/users': typeof AppSystemUsersRoute
@@ -436,7 +428,7 @@ export interface FileRoutesByTo {
   '/@{$organizationSlug}': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs': typeof PublicDocsIndexRoute
   '/legal': typeof PublicLegalIndexRoute
-  '/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/@{$organizationSlug}/organization/$ltiTab': typeof AppAtChar123organizationSlugChar125OrganizationLtiTabRoute
   '/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
   '/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
   '/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
@@ -468,7 +460,6 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/_app/link/$code': typeof AppLinkCodeRoute
-  '/_app/system/$tool': typeof AppSystemToolRoute
   '/_app/system/submissions': typeof AppSystemSubmissionsRoute
   '/_app/system/tenants': typeof AppSystemTenantsRoute
   '/_app/system/users': typeof AppSystemUsersRoute
@@ -492,7 +483,7 @@ export interface FileRoutesById {
   '/_app/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/_public/docs/': typeof PublicDocsIndexRoute
   '/_public/legal/': typeof PublicLegalIndexRoute
-  '/_app/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/_app/@{$organizationSlug}/organization/$ltiTab': typeof AppAtChar123organizationSlugChar125OrganizationLtiTabRoute
   '/_app/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
   '/_app/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
   '/_app/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
@@ -522,7 +513,6 @@ export interface FileRouteTypes {
     | '/share/$entityType'
     | '/@{$organizationSlug}/organization'
     | '/link/$code'
-    | '/system/$tool'
     | '/system/submissions'
     | '/system/tenants'
     | '/system/users'
@@ -546,7 +536,7 @@ export interface FileRouteTypes {
     | '/@{$organizationSlug}/'
     | '/docs/'
     | '/legal/'
-    | '/@{$organizationSlug}/organization/$tool'
+    | '/@{$organizationSlug}/organization/$ltiTab'
     | '/@{$organizationSlug}/organization/attachments'
     | '/@{$organizationSlug}/organization/members'
     | '/@{$organizationSlug}/organization/settings'
@@ -572,7 +562,6 @@ export interface FileRouteTypes {
     | '/share/$entityType'
     | '/@{$organizationSlug}/organization'
     | '/link/$code'
-    | '/system/$tool'
     | '/system/submissions'
     | '/system/tenants'
     | '/system/users'
@@ -596,7 +585,7 @@ export interface FileRouteTypes {
     | '/@{$organizationSlug}'
     | '/docs'
     | '/legal'
-    | '/@{$organizationSlug}/organization/$tool'
+    | '/@{$organizationSlug}/organization/$ltiTab'
     | '/@{$organizationSlug}/organization/attachments'
     | '/@{$organizationSlug}/organization/members'
     | '/@{$organizationSlug}/organization/settings'
@@ -627,7 +616,6 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/@{$organizationSlug}/organization'
     | '/_app/link/$code'
-    | '/_app/system/$tool'
     | '/_app/system/submissions'
     | '/_app/system/tenants'
     | '/_app/system/users'
@@ -651,7 +639,7 @@ export interface FileRouteTypes {
     | '/_app/@{$organizationSlug}/'
     | '/_public/docs/'
     | '/_public/legal/'
-    | '/_app/@{$organizationSlug}/organization/$tool'
+    | '/_app/@{$organizationSlug}/organization/$ltiTab'
     | '/_app/@{$organizationSlug}/organization/attachments'
     | '/_app/@{$organizationSlug}/organization/members'
     | '/_app/@{$organizationSlug}/organization/settings'
@@ -824,13 +812,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLinkCodeRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/system/$tool': {
-      id: '/_app/system/$tool'
-      path: '/$tool'
-      fullPath: '/system/$tool'
-      preLoaderRoute: typeof AppSystemToolRouteImport
-      parentRoute: typeof AppSystemRouteRoute
-    }
     '/_app/system/submissions': {
       id: '/_app/system/submissions'
       path: '/submissions'
@@ -985,11 +966,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedAtChar123organizationSlugChar125OrganizationRouteImport
       parentRoute: typeof EmbedAtChar123organizationSlugChar125RouteRoute
     }
-    '/_app/@{$organizationSlug}/organization/$tool': {
-      id: '/_app/@{$organizationSlug}/organization/$tool'
-      path: '/$tool'
-      fullPath: '/@{$organizationSlug}/organization/$tool'
-      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationToolRouteImport
+    '/_app/@{$organizationSlug}/organization/$ltiTab': {
+      id: '/_app/@{$organizationSlug}/organization/$ltiTab'
+      path: '/$ltiTab'
+      fullPath: '/@{$organizationSlug}/organization/$ltiTab'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationLtiTabRouteImport
       parentRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRoute
     }
     '/_app/@{$organizationSlug}/organization/attachments': {
@@ -1045,7 +1026,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren {
-  AppAtChar123organizationSlugChar125OrganizationToolRoute: typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  AppAtChar123organizationSlugChar125OrganizationLtiTabRoute: typeof AppAtChar123organizationSlugChar125OrganizationLtiTabRoute
   AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute: typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
   AppAtChar123organizationSlugChar125OrganizationMembersRoute: typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
   AppAtChar123organizationSlugChar125OrganizationSettingsRoute: typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
@@ -1053,8 +1034,8 @@ interface AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren {
 
 const AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren: AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren =
   {
-    AppAtChar123organizationSlugChar125OrganizationToolRoute:
-      AppAtChar123organizationSlugChar125OrganizationToolRoute,
+    AppAtChar123organizationSlugChar125OrganizationLtiTabRoute:
+      AppAtChar123organizationSlugChar125OrganizationLtiTabRoute,
     AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute:
       AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute,
     AppAtChar123organizationSlugChar125OrganizationMembersRoute:
@@ -1087,14 +1068,12 @@ const AppAtChar123organizationSlugChar125RouteRouteWithChildren =
   )
 
 interface AppSystemRouteRouteChildren {
-  AppSystemToolRoute: typeof AppSystemToolRoute
   AppSystemSubmissionsRoute: typeof AppSystemSubmissionsRoute
   AppSystemTenantsRoute: typeof AppSystemTenantsRoute
   AppSystemUsersRoute: typeof AppSystemUsersRoute
 }
 
 const AppSystemRouteRouteChildren: AppSystemRouteRouteChildren = {
-  AppSystemToolRoute: AppSystemToolRoute,
   AppSystemSubmissionsRoute: AppSystemSubmissionsRoute,
   AppSystemTenantsRoute: AppSystemTenantsRoute,
   AppSystemUsersRoute: AppSystemUsersRoute,

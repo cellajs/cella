@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: .migration.ts, SideEffectProducer, scripts/migrations, quotedTable
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A side-effect producer is one function in a file named for its block
 

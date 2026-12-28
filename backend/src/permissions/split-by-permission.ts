@@ -6,7 +6,7 @@ import type { ActorContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
-import { archiveClosesFor } from '#/permissions/archive';
+import { isBlockedByArchiveFor } from '#/permissions/archive';
 
 /**
  * Splits `ids` into `allowedIds` and `rejectedIds` without distinguishing missing, out-of-scope, archived, or denied rows.
@@ -44,7 +44,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   // UUID columns match case-insensitively; compare requested ids in lowercase to match stored rows.
   const allowed = new Set(
     entities
-      .filter((entity, i) => !archiveClosesFor(ctx, action, rows[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
+      .filter((entity, i) => !isBlockedByArchiveFor(ctx, action, rows[i]) && decisions.every((results) => results.get(entity.id)?.allowed))
       .map((entity) => entity.id),
   );
   const allowedIds: string[] = [];

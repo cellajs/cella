@@ -8,25 +8,13 @@ import type { RowBase } from '~/query/lists/types';
 // Synthetic app with an embedding: the template configures none.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
-  const hierarchy = actual
-    .createEntityHierarchy(roles)
-    .user()
-    .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: [roles.member] })
-    .product('task', { parent: 'project' })
-    .product('label', { parent: 'project' })
-    .build();
+  const { wideHierarchy: hierarchy } = await import('shared/testing/wide-fixture');
   return {
     ...actual,
     appConfig: {
-      channelEntityTypes: hierarchy.channelTypes,
-      entityIdColumnKeys: hierarchy.idColumnKeys,
       productEmbeddings: [{ embeddedProductType: 'label', hostProductType: 'task', hostColumn: 'labels' }],
     },
     hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
   };
 });
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), error: vi.fn() } }));

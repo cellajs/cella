@@ -3,7 +3,7 @@
 import '~/query/tests/query-client-env';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { hierarchy, isProduct } from 'shared';
+import { hierarchy } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({ user: { id: 'user-1' } as { id: string } | null }));
@@ -42,7 +42,7 @@ function canWith(memberships: { channelType: string; channelId: string; role: st
 
 const organization = { id: 'org-1', entityType: 'organization' as const, createdBy: null };
 const on = (role: string) => [{ channelType: 'organization', channelId: organization.id, role }];
-const product = hierarchy.getOrderedDescendants('organization').find(isProduct);
+const product = hierarchy.getOrderedDescendants('organization').find(hierarchy.isProduct);
 
 afterEach(() => {
   queryClient.clear();

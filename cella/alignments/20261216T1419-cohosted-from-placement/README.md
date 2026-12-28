@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: tests
 grep: coHosted
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The deploy description states no coHosted flag
 

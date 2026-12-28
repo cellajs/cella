@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { and, count, eq, getColumns, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, eq, getColumns, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
@@ -68,11 +68,11 @@ export async function findServiceAccountsPage(ctx: DbContext, { organizationId, 
     .orderBy(...creationOrder(serviceAccountsTable, 'desc'))
     .limit(limit)
     .offset(offset);
-  const totalQuery = ctx.var.db
-    .select({ total: count() })
+  const rows = ctx.var.db
+    .select({ id: serviceAccountsTable.id })
     .from(serviceAccountsTable)
     .where(and(...where));
-  return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
+  return resolveListTotal(itemsQuery, cappedTotal(ctx.var.db, rows), { limit, offset });
 }
 
 /** The only way to insert a service account: its `actors` row of kind `service` goes first, in one transaction. */

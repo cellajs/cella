@@ -1,8 +1,9 @@
 // review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
+import type { ProductLocation } from 'shared/notification-link';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChannelRoute, ProductLocation } from '~/lib/entity-modules';
+import type { ChannelRoute } from '~/lib/entity-modules';
 import { getProductRoute } from '~/modules/entities/channel-route';
 
 const { getProductDeepLink, getChannelModule, getProductModule, findInCache } = vi.hoisted(() => ({

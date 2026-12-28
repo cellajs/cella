@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { index, unique, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, roles } from 'shared';
+import { hierarchy, nonEmpty, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import {
@@ -17,7 +17,7 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
 /** `draft` waits unsent for its channel's publish; `declined` bars re-inviting the address until swept. */
-export const invitationStatuses = ['draft', 'pending', 'declined'] as const;
+const invitationStatuses = ['draft', 'pending', 'declined'] as const;
 export type InvitationStatus = (typeof invitationStatuses)[number];
 
 /** Invitations to a channel; an accept replaces the row with a membership. */
@@ -26,7 +26,7 @@ export const invitationsTable = defineTable(
   {
     ...auditColumns(),
     id: uuid().primaryKey().$defaultFn(generateId),
-    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: nonEmpty(hierarchy.channelTypes) }).notNull(),
     channelId: uuid().notNull(),
     email: varchar({ length: maxLength.field }).notNull(),
     userId: uuid()

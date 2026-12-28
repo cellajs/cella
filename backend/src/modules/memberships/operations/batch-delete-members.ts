@@ -53,5 +53,5 @@ export async function batchDeleteMembersOp(ctx: UserContext & OrgContext, { user
     log.info('Memberships deleted', { count: targets.length, userIds: targets.map((target) => target.userId) });
   }
 
-  return { results: [], rejectedIds };
+  return { rejectedIds };
 }

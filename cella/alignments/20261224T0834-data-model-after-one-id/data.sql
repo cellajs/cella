@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- PART 1. At the top of the generated migration, before its first statement.
 -- A counter row whose key is no uuid belongs to no channel.
 DELETE FROM "channel_counters"

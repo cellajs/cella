@@ -1,4 +1,7 @@
-// review:unreviewed
+// review:reviewed
+
+// Fractional ordering: an item goes midway between its neighbors' order values. When repeated inserts use up the gap, the caller rebalances.
+// Lists are ascending by default, lowest order on top. In a descending one, such as a board column, a drop on a target's top edge takes a higher order.
 
 /** Default gap between items when no neighbor exists. */
 export const orderGap = 10;

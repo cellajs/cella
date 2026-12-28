@@ -4,51 +4,39 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import type { TraceContext } from 'shared/telemetry/tracing';
+import { healthStatusSchema } from 'shared/health-status';
 import { isRecord } from 'shared/utils/as-record';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { serviceSecret } from '#/env';
-import { type ActivityEvent, activityBus, messageRowSchema, perRowActivityColumns } from '#/lib/activity-bus';
-import { cdcReportStaleMs, type HealthStatus } from '#/lib/health-grades';
+import { type ActivityEvent, activityBus, messageRowSchema, messageTraceSchema } from '#/lib/activity-bus';
+import { cdcReportStaleMs } from '#/lib/health-grades';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { resyncStreams } from '#/modules/entities/helpers/session-streams';
+import { productEntityTypeSchema } from '#/schemas/common-schemas';
 import { log } from '#/utils/logger';
 import { safeEqual } from '#/utils/safe-equal';
-
-const rowDataSchema = z.record(z.string(), z.unknown());
-
-const messageTraceSchema = z.object({
-  traceId: z.string(),
-  spanId: z.string(),
-  traceFlags: z.number().optional(),
-  cdcTimestamp: z.number(),
-  lsn: z.string().optional(),
-}) satisfies z.ZodType<TraceContext>;
 
 /** A CDC message: product rows with equal channel ids, or the whole row of a change that is no product. */
 const cdcMessageSchema = z.union([
   z.object({
-    activity: activitySchema.omit(perRowActivityColumns).extend({ entityType: z.enum(appConfig.productEntityTypes), organizationId: z.string() }),
+    activity: activitySchema.pick({ type: true, action: true }).extend({ entityType: productEntityTypeSchema, organizationId: z.string() }),
     // The channel id columns the rows share, by column; a column the table lacks is absent.
     ancestorIds: z.record(z.string(), z.string().nullable()),
     rows: z.array(messageRowSchema).min(1),
     _trace: messageTraceSchema.optional(),
   }),
   z.object({
-    activity: activitySchema.extend({ subjectId: z.string().nullable() }),
-    rowData: rowDataSchema,
-    movedFrom: rowDataSchema.nullable().optional(),
+    activity: activitySchema,
+    rowData: z.record(z.string(), z.unknown()),
     requestId: z.string().optional(),
     _trace: messageTraceSchema.optional(),
   }),
 ]);
 
-export type CdcMessage = z.infer<typeof cdcMessageSchema>;
-
 /** A message as CDC builds it, before the parse. */
 export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 
-function eventOf(message: CdcMessage): ActivityEvent {
+function eventOf(message: z.infer<typeof cdcMessageSchema>): ActivityEvent {
   const trace = message._trace ?? null;
   if ('rows' in message) {
     const { activity, ancestorIds } = message;
@@ -72,7 +60,7 @@ export function cdcSecretRejection(presented: string | string[] | undefined): st
 
 /** CDC's health report; only `status` and `reasons` are required: a report from another release must still parse. */
 const cdcHealthReportSchema = z.object({
-  status: z.enum(['healthy', 'degraded', 'unhealthy'] satisfies HealthStatus[]),
+  status: healthStatusSchema,
   /** Stable identifiers of why CDC is not healthy; empty when healthy. */
   reasons: z.array(z.string()),
   /** Diagnosis for a person; `failure` is the failure CDC reads again from. */

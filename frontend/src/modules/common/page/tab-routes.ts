@@ -2,13 +2,12 @@
 
 import { type AnyRoute, type HistoryState, type LinkComponentProps, redirect, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
-import { appConfig, type ChannelEntityType, isChannel } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import type { SlotToolsConfig } from 'shared/tools-config';
 import { isRecord } from 'shared/utils/as-record';
 import {
   type DataTab,
   dataTabOrder,
-  getTools,
   isPlacementHidden,
   moreTabIds,
   type PlacementDescriptor,
@@ -30,21 +29,20 @@ export type PageTab = TabLabel & {
 
 const tabPath = (route: AnyRoute) => route.fullPath as PageTab['path'];
 
-const toolTabParams = (toolId: string) => ((prev: Record<string, string>) => ({ ...prev, tool: toolId })) as PageTab['params'];
+const dataTabParams = (ltiTab: string) => ((prev: Record<string, string>) => ({ ...prev, ltiTab })) as PageTab['params'];
 
 export interface NavTabOptions extends PlacementListOptions {
   dataTabs?: readonly DataTab[];
 }
 
-export interface TabLocation {
-  toolId: string | undefined;
-  leafPath: string | undefined;
-}
-
 // Cast: generated FileRoutesById is a closed interface without index signature
 const getRoutesById = () => getRouter().routesById as unknown as Record<string, AnyRoute>;
 
-const getChildRoutes = (route: AnyRoute): AnyRoute[] => (Array.isArray(route.children) ? route.children : []);
+/** The layout's child routes: its tabs, and the `$ltiTab` route that opens data tabs. */
+function getChildRoutes(parentRouteId: string): AnyRoute[] {
+  const children: unknown = getRoutesById()[parentRouteId]?.children;
+  return Array.isArray(children) ? children : [];
+}
 
 const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options?.staticData?.tabsSlot;
 
@@ -61,7 +59,7 @@ export function showsTabsInMenu(parentRouteId: string): boolean {
   const slot = getTabsSlot(parentRouteId);
   if (!slot) return false;
   const [entityType, surface] = slot.split('.');
-  return surface === 'tabs' && isChannel(entityType) && showsChannelTabsInMenu(entityType);
+  return surface === 'tabs' && hierarchy.isChannel(entityType) && showsChannelTabsInMenu(entityType);
 }
 
 interface NavCandidate extends PlacementDescriptor {
@@ -70,25 +68,15 @@ interface NavCandidate extends PlacementDescriptor {
   params: PageTab['params'];
 }
 
-const toolParam = (params: unknown) => (isRecord(params) && typeof params.tool === 'string' ? params.tool : undefined);
+const dataTabParam = (params: unknown) => (isRecord(params) && typeof params.ltiTab === 'string' ? params.ltiTab : undefined);
 
-/** The tab a location opens: the `$tool` param identifies a tool tab, otherwise the leaf path matches a route tab. */
-export const findActiveTab = <T extends { id: string; path: PageTab['path'] }>(tabs: T[], { toolId, leafPath }: TabLocation) =>
-  toolId ? tabs.find((tab) => tab.id === toolId) : tabs.find((tab) => tab.path === leafPath);
+const findDataTabRoute = (parentRouteId: string) => getChildRoutes(parentRouteId).find((route) => route.path === '$ltiTab');
 
-/** The layout's `$tool` child route, which opens its registry tabs and data tabs. */
-const getToolHost = (parentRouteId: string): AnyRoute | undefined => {
-  const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
-  return parentRoute && getChildRoutes(parentRoute).find((route) => route.path === '$tool');
-};
+export const hostsDataTabs = (parentRouteId: string): boolean => !!findDataTabRoute(parentRouteId);
 
-export const hostsDataTabs = (parentRouteId: string): boolean => !!getToolHost(parentRouteId);
-
-/** The child route whose `navTab` declares `tabId`; a tool or data tab has none. */
-const findTabRoute = (parentRouteId: string, tabId: string): AnyRoute | undefined => {
-  const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
-  return parentRoute && getChildRoutes(parentRoute).find((route) => route.options?.staticData?.navTab?.id === tabId);
-};
+/** The child route whose `navTab` declares `tabId`; a data tab has none. */
+const findTabRoute = (parentRouteId: string, tabId: string) =>
+  getChildRoutes(parentRouteId).find((route) => route.options?.staticData?.navTab?.id === tabId);
 
 /** A sheet renders a route tab's component outside its match: the route may load or guard nothing, and validate search only with `localSearchInSheet`. */
 export function rendersOutsideRoute(parentRouteId: string, tabId: string): boolean {
@@ -109,7 +97,7 @@ export function splitMoreTabs(parentRouteId: string, tabs: PageTab[], slotConfig
   return { bar: tabs.filter((tab) => !inMore(tab)), more: tabs.filter(inMore) };
 }
 
-/** A route tab's component; undefined for a tool or data tab, which the slot's tab host renders. */
+/** A route tab's component; undefined for a data tab. */
 export const tabRouteComponent = (parentRouteId: string, tabId: string) => findTabRoute(parentRouteId, tabId)?.options.component;
 
 /** History state of an open tab sheet; `backgroundBelow`: the entry below shows the same tab without it, so closing steps back. */
@@ -136,45 +124,26 @@ export function keepTabSheet(state: HistoryState): HistoryState {
   return tabSheet ? { tabSheet: { ...tabSheet, backgroundBelow: false } } : {};
 }
 
-/** Every tab a surface declares, ungated and unordered; `resolveNavTabs` gates and orders them. */
+/** Every tab the layout's child routes declare, ungated and unordered; `resolveNavTabs` gates and orders them. */
 export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
-  const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
-  if (!parentRoute) return [];
-
-  const children = getChildRoutes(parentRoute);
-  const slot = parentRoute.options?.staticData?.tabsSlot;
-
-  const routeCandidates = children
-    .map((route): NavCandidate | null => {
-      const navTab = route.options?.staticData?.navTab;
-      if (!navTab) return null;
-      return { ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true };
-    })
-    .filter((tab) => tab !== null);
-
-  const hostChild = getToolHost(parentRouteId);
-  const registryCandidates: NavCandidate[] =
-    slot && hostChild
-      ? getTools(slot).map((tool) => ({
-          ...tool,
-          path: tabPath(hostChild),
-          params: toolTabParams(tool.id),
-        }))
-      : [];
-
-  return [...routeCandidates, ...registryCandidates];
+  return getChildRoutes(parentRouteId).flatMap((route) => {
+    const navTab = route.options?.staticData?.navTab;
+    return navTab ? [{ ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true }] : [];
+  });
 }
 
+const findRouteTab = (parentRouteId: string, leafPath: string | undefined) => getNavTabCandidates(parentRouteId).find((tab) => tab.path === leafPath);
+
 function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[]) {
-  const hostChild = getToolHost(parentRouteId);
-  if (!hostChild) return [];
+  const dataTabRoute = findDataTabRoute(parentRouteId);
+  if (!dataTabRoute) return [];
   return dataTabs.map(({ id, title }) => ({
     id,
     text: title,
     order: dataTabOrder,
     locked: true,
-    path: tabPath(hostChild),
-    params: toolTabParams(id),
+    path: tabPath(dataTabRoute),
+    params: dataTabParams(id),
   }));
 }
 
@@ -198,11 +167,11 @@ export function resolveChannelTabs(entityType: ChannelEntityType, channelParams:
   const routeId = getTabsRouteId(`${entityType}.tabs`);
   if (!routeId) return [];
 
-  const toolHost = getToolHost(routeId);
-  const toolPath = toolHost && tabPath(toolHost);
+  const dataTabRoute = findDataTabRoute(routeId);
+  const dataTabPath = dataTabRoute && tabPath(dataTabRoute);
   return resolveNavTabs(routeId, options).map((tab) => ({
     ...tab,
-    params: tab.path === toolPath ? { ...channelParams, tool: tab.id } : channelParams,
+    params: tab.path === dataTabPath ? { ...channelParams, ltiTab: tab.id } : channelParams,
   }));
 }
 
@@ -215,9 +184,8 @@ export interface TabGuardMatch {
   params: unknown;
 }
 
-/** The tab a leaf match opens: a `$tool` param identifies a tool or data tab, which no route declares. */
 const tabIdAt = (parentRouteId: string, leaf: TabGuardMatch): string | undefined =>
-  toolParam(leaf.params) ?? findActiveTab(getNavTabCandidates(parentRouteId), { toolId: undefined, leafPath: leaf.fullPath })?.id;
+  dataTabParam(leaf.params) ?? findRouteTab(parentRouteId, leaf.fullPath)?.id;
 
 /** The location on screen when its tab belongs to the same channel and is no More menu tab: the sheet opens over it. */
 function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: string, slotConfig?: SlotToolsConfig) {
@@ -259,9 +227,10 @@ export function guardNavTabs(
   if (!slot) return;
 
   const fromBareParent = deepest.routeId === parentRouteId;
-  let needsLanding = fromBareParent;
+  // Without the LTI platform no path is a data tab's
+  let needsLanding = fromBareParent || (!appConfig.has.ltiPlatform && dataTabParam(deepest.params) !== undefined);
   if (!needsLanding) {
-    const target = findActiveTab(getNavTabCandidates(parentRouteId), { toolId: toolParam(deepest.params), leafPath: deepest.fullPath });
+    const target = findRouteTab(parentRouteId, deepest.fullPath);
     // Allowed actions are undefined when the memberships cannot be read: the server then decides on `requires`.
     const notAllowed = !!target?.requires && !!options.allowedActions && !options.allowedActions.includes(target.requires);
     needsLanding = target !== undefined && (isPlacementHidden(slot, target, options) || notAllowed);
@@ -283,23 +252,23 @@ export function guardNavTabs(
 }
 
 /** The landing tab while an arrangement hides the current one; allowed actions read empty while memberships load and never count. */
-export function navTabRedirectTarget(parentRouteId: string, location: TabLocation, options: NavTabOptions = {}): PageTab | undefined {
-  const active = findActiveTab(getNavTabCandidates(parentRouteId), location);
+export function navTabRedirectTarget(parentRouteId: string, leafPath: string | undefined, options: NavTabOptions = {}): PageTab | undefined {
+  const active = findRouteTab(parentRouteId, leafPath);
   const slot = getTabsSlot(parentRouteId);
   const hidden = slot !== undefined && active !== undefined && isPlacementHidden(slot, active, options);
   return hidden ? resolveLandingTab(parentRouteId, options) : undefined;
 }
 
 /** Primitives only: the leaf match object is new on every navigation. */
-export function useTabLocation(): TabLocation {
+export function useTabLocation(): { dataTabId: string | undefined; leafPath: string | undefined } {
   const leafPath = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath });
-  const toolId = useRouterState({ select: (state) => toolParam(state.matches.at(-1)?.params) });
-  return { toolId, leafPath };
+  const dataTabId = useRouterState({ select: (state) => dataTabParam(state.matches.at(-1)?.params) });
+  return { dataTabId, leafPath };
 }
 
-export function useNavTabRedirect(parentRouteId: string, location: TabLocation, options: NavTabOptions = {}): void {
+export function useNavTabRedirect(parentRouteId: string, leafPath: string | undefined, options: NavTabOptions = {}): void {
   const navigate = useNavigate();
-  const target = navTabRedirectTarget(parentRouteId, location, options);
+  const target = navTabRedirectTarget(parentRouteId, leafPath, options);
 
   const targetId = target?.id;
   const redirect = useEffectEvent(() => {

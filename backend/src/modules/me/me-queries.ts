@@ -1,23 +1,19 @@
 // review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
-import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
 import { writeTransaction } from '#/db/write-transaction';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
-
-interface DeleteMyMembershipOpts {
-  userId: string;
-  channelType: ChannelEntityType;
-  channelId: string;
-}
 
 /**
  * Deletes the user's membership of a channel, plus those below it for an organization.
  * @returns Every membership it deleted; none when the user holds no membership of the channel.
  */
-export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, channelId }: DeleteMyMembershipOpts) => {
+export const deleteMyMembership = async (
+  ctx: DbContext,
+  { userId, channelType, channelId }: Pick<MembershipModel, 'userId' | 'channelType' | 'channelId'>,
+) => {
   const ofChannel = and(
     eq(membershipsTable.userId, userId),
     eq(membershipsTable.channelType, channelType),

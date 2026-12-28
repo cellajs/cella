@@ -5,7 +5,7 @@ caughtBy: tests
 grep: getLeastPrivilegedRole
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The side effects run on a table the same migration created
 

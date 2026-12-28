@@ -2,7 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { BatchCreateAttachmentsData } from 'sdk';
-import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import { type ChannelEntityType, entityIdColumnKey, hierarchy } from 'shared';
 import { memberRoleIn } from 'shared/testing/member-policy';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -12,6 +12,7 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { buildInsertableProduct } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { getEntityTable } from '#/tables';
 
 const quoteIdent = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
@@ -37,7 +38,7 @@ export async function seedEntityHierarchy(
     );
     // The slug takes the id's random tail: a uuidv7 starts with a timestamp that rows seeded together share.
     await db.execute(sql`
-      INSERT INTO ${sql.raw(quoteIdent(row.tableName))}
+      INSERT INTO ${getEntityTable(row.channelType)}
         (id, entity_type, name, slug, created_by, ${ancestorNames})
       VALUES (
         ${row.id}, ${row.channelType}, ${`${opts.slugPrefix} ${row.channelType}`},
@@ -51,7 +52,7 @@ export async function seedEntityHierarchy(
 /** Delete seeded context rows, children before parents. */
 export async function cleanupEntityHierarchy(db: ExecutableDb, ...plans: TestEntityHierarchyPlan[]): Promise<void> {
   for (const row of plans.flatMap((plan) => plan.seedChannelRows).reverse()) {
-    await db.execute(sql`DELETE FROM ${sql.raw(quoteIdent(row.tableName))} WHERE id = ${row.id}`);
+    await db.execute(sql`DELETE FROM ${getEntityTable(row.channelType)} WHERE id = ${row.id}`);
   }
 }
 
@@ -82,10 +83,7 @@ export async function joinAttachmentHome(
 ) {
   if (plan.seedChannelRows.length === 0) return;
   const rows = plan.seedChannelRows.map((row) => ({
-    ...Object.fromEntries([
-      ...row.ancestorColumns.map((column) => [column.idKey, column.id]),
-      [appConfig.entityIdColumnKeys[row.channelType], row.id],
-    ]),
+    ...Object.fromEntries([...row.ancestorColumns.map((column) => [column.idKey, column.id]), [entityIdColumnKey(row.channelType), row.id]]),
     id: generateId(),
     organizationId: org.id,
     channelType: row.channelType,
@@ -107,9 +105,9 @@ export async function joinAttachmentHome(
 export function homeColumns(plan: TestEntityHierarchyPlan): Record<string, string> {
   const home = hierarchy
     .getOrderedAncestors(plan.entityType)
-    .find((type) => type !== 'organization' && plan.channelIdColumns[appConfig.entityIdColumnKeys[type]]);
+    .find((type) => type !== 'organization' && plan.channelIdColumns[entityIdColumnKey(type)]);
   if (!home) return {};
-  const key = appConfig.entityIdColumnKeys[home];
+  const key = entityIdColumnKey(home);
   return { [key]: plan.channelIdColumns[key] };
 }
 

@@ -2,9 +2,9 @@
 
 import { redirect } from '@tanstack/react-router';
 import { locateLink } from 'sdk';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
+import type { ProductLocation } from 'shared/notification-link';
 import { type ProductRowLocation, productLocationOf } from 'shared/product-location';
-import type { ProductLocation } from '~/lib/entity-modules';
 import { getProductRoute } from '~/modules/entities/channel-route';
 import type { LinkedRow } from '~/modules/entities/product-link';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
@@ -23,7 +23,7 @@ export async function redirectToLocation(location: ProductLocation): Promise<nev
 
 /** The location of the cached row that holds `code`; a row made on this device holds no code until the server responds. */
 const findCachedLocation = (code: string): ProductRowLocation | undefined => {
-  for (const productType of appConfig.productEntityTypes) {
+  for (const productType of hierarchy.productTypes) {
     const row = findInCache<LinkedRow>(productType, (item) => item.linkCode === code);
     if (row) return productLocationOf(productType, row);
   }

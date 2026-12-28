@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: compiler
 grep: createTenant, useSelfCreateTenantMutation, selfCreateTenantOp, findOrphanTenant, holdsUnboundFoothold, organizationListHandlers, organizations:batch-create
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A tenant is created with its organization in one request
 

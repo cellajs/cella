@@ -195,14 +195,10 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
 });
 
 describe('the counters of channel.deleted and channel.updated (getCountDeltas)', () => {
-  const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') =>
-    getCountDeltas(
-      tableMetaOf('entity', type),
-      mockCdcActivity({ action, organizationId }),
-      { id: `${type}-1` },
-      { id: `${type}-1`, organizationId },
-      h,
-    );
+  const channelChange = (type: string, action: CdcActivity['action'], organizationId: string | null = 'o1') => {
+    const row = { ...courseStreamRow, id: `${type}-1`, organizationId };
+    return getCountDeltas(tableMetaOf('entity', type), mockCdcActivity({ action, organizationId }), row, row, h);
+  };
   const signalBumps = (deltas: ReturnType<typeof getCountDeltas>) =>
     deltas.filter((delta) => Object.keys(delta.deltas).some((key) => key.startsWith('s:')));
 

@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Releases
 
 This page explains how merged work becomes a version, changelog, and production deploy via [Conventional Commits](https://www.conventionalcommits.org) and [release-please](https://github.com/googleapis/release-please).

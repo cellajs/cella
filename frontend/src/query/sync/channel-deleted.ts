@@ -2,7 +2,6 @@
 
 import type { StreamSignal } from 'sdk';
 import { type EntityType, hierarchy } from 'shared';
-import { asRecord } from 'shared/utils/as-record';
 import { invalidateMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { invalidateMemberQueries } from '~/modules/memberships/member-refresh';
@@ -21,7 +20,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] 
   const keys = getEntityQueryKeys(entityType);
   const found = new Map<string, RowBase>();
   const collect = (row: RowBase) => {
-    if (hierarchy.isAtOrInside(entityType, asRecord(row), channelId)) found.set(row.id, row);
+    if (hierarchy.isAtOrInside(entityType, row, channelId)) found.set(row.id, row);
   };
   forEachListQuery(keys.list.base, (_, data) => {
     for (const row of listRows(data)) collect(row);

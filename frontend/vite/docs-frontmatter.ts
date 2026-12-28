@@ -3,9 +3,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
-import { isRecord } from 'shared/utils/as-record';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
+import type { z } from 'zod';
+import { type DocFrontmatter, type DocsConfig, docFrontmatterSchema, docsConfigSchema } from '../src/modules/page/docs-schema.ts';
 import { createUpdatedAtResolver, type UpdatedAtResolver } from './git-updated-at.ts';
 import { type LlmsOptions, type LlmsPage, llmsFiles } from './llms-txt.ts';
 
@@ -37,9 +38,17 @@ export interface DocHeading {
   text: string;
   depth: number;
 }
-export interface DocPageEntry {
-  frontmatter: unknown;
+/** Who reviewed a page's body, from the review markers of the files that hold it. */
+export type DocReview = { status: 'unreviewed' } | { status: 'partly' | 'reviewed'; reviewers: string[]; date: string };
+interface DocPageEntry {
+  frontmatter: DocFrontmatter;
+  review: DocReview;
   headings: DocHeading[];
+}
+/** `config` is the root `index.mdx`, null without one; `pages` holds every other page by its path. */
+export interface DocsIndex {
+  config: DocsConfig | null;
+  pages: Record<string, DocPageEntry>;
 }
 /** A plaintext body paragraph anchored to its nearest heading (null = intro before the first). */
 export interface DocSection {
@@ -164,9 +173,12 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   return { headings, sections };
 }
 
-function parseFrontmatter(source: string): unknown {
+/** Throws on frontmatter that `schema` rejects: a malformed page fails the build. */
+function parseFrontmatter<T>(schema: z.ZodType<T>, file: string, source: string): T {
   const match = frontmatterPattern.exec(source);
-  return match ? parse(match[1]) : {};
+  const result = schema.safeParse(match ? parse(match[1]) : {});
+  if (!result.success) throw new Error(`Docs content: invalid frontmatter in ${file}: ${result.error.message}`);
+  return result.data;
 }
 
 /** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
@@ -182,25 +194,16 @@ function stampedReview(source: string) {
 }
 
 /** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
-function withReview(frontmatter: unknown, bodies: string[]): unknown {
-  const record = isRecord(frontmatter) ? frontmatter : {};
+function pageReview(bodies: string[]): DocReview {
   const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
-  if (!stamped.length) return { ...record, review: { status: 'unreviewed' } };
+  if (!stamped.length) return { status: 'unreviewed' };
   const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
   const reviewers = [...new Set(stamped.flatMap((review) => review.reviewers))];
-  const date = stamped
+  const [date] = stamped
     .map((review) => review.date)
     .sort()
-    .at(-1);
-  return { ...record, review: { status: whole ? 'reviewed' : 'partly', reviewers, date } };
-}
-
-/** Page `updatedAt`: newest of the frontmatter stamp and the Git dates of the page and its imported documents. */
-function withUpdatedAt(frontmatter: unknown, files: string[], resolver: UpdatedAtResolver): unknown {
-  const record: Record<string, unknown> = isRecord(frontmatter) ? frontmatter : {};
-  const stamped = typeof record.updatedAt === 'string' ? record.updatedAt : undefined;
-  const updatedAt = resolver.resolve(files, stamped);
-  return updatedAt ? { ...record, updatedAt } : frontmatter;
+    .reverse();
+  return { status: whole ? 'reviewed' : 'partly', reviewers, date };
 }
 
 function importTargets(file: string, source: string): string[] {
@@ -242,7 +245,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
     const sectionEntries: (readonly [string, DocSection[]])[] = [];
     const sizeEntries: (readonly [string, DocSize])[] = [];
     const pages: LlmsPage[] = [];
-    let config = '';
+    let config: DocsConfig | null = null;
 
     for (const file of collectPages(contentDir)) {
       const source = readFileSync(file, 'utf8');
@@ -252,34 +255,33 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       const key = `/src/content/docs/${relative}`;
       // Each imported document is read once for the review, the structure, the size and the llms copy.
       const imported = imports.filter((target) => existsSync(target)).map((target) => ({ file: target, source: readFileSync(target, 'utf8') }));
+      sizeEntries.push([key, pageSize([source, ...imported.map((entry) => entry.source)])] as const);
+      // The root index is the docs config and the landing body, not a page.
+      if (/^index\.mdx?$/.test(relative)) {
+        config = parseFrontmatter(docsConfigSchema, relative, source);
+        continue;
+      }
+
+      const frontmatter = parseFrontmatter(docFrontmatterSchema, relative, source);
       // A wrapper page renders an imported repo doc as its body: the doc's edits and review are the page's.
-      const parsed = parseFrontmatter(source);
-      const dated = resolver ? withUpdatedAt(parsed, [file, ...imports], resolver) : parsed;
-      const frontmatter = withReview(dated, imported.length ? imported.map((entry) => entry.source) : [source]);
+      if (resolver) frontmatter.updatedAt = resolver.resolve([file, ...imports], frontmatter.updatedAt);
+      const review = pageReview(imported.length ? imported.map((entry) => entry.source) : [source]);
       const own = extractStructure(source);
       const importedStructures = imported.map((entry) => extractStructure(entry.source, { stripLeadingH1: true }));
       const headings = [...own.headings, ...importedStructures.flatMap((structure) => structure.headings)];
       const sections = [...own.sections, ...importedStructures.flatMap((structure) => structure.sections)];
-      entries.push([key, { frontmatter, headings }] as const);
-      sizeEntries.push([key, pageSize([source, ...imported.map((entry) => entry.source)])] as const);
-      pages.push({ relative, frontmatter: parsed, body: pageBody(source), imported });
-      if (/^index\.mdx?$/.test(relative)) config = JSON.stringify(parsed);
+      entries.push([key, { frontmatter, review, headings }] as const);
+      pages.push({ relative, frontmatter, body: pageBody(source), imported });
 
-      // Draft and hidden pages, and the root index (docs config and landing body), never reach the search corpus.
-      if (/^index\.mdx?$/.test(relative) || (isRecord(frontmatter) && (frontmatter.draft || frontmatter.hidden))) continue;
+      // Draft and hidden pages never reach the search corpus.
+      if (frontmatter.draft || frontmatter.hidden) continue;
       // Bare anchor ids: consumers navigate via hashes, which drop the DOM prefix.
       const bareSections = sections.map((s) => ({ ...s, headingId: s.headingId ? s.headingId.replace(headingIdPrefix, '') : null }));
       sectionEntries.push([key, bareSections] as const);
     }
 
-    return {
-      index: Object.fromEntries(entries),
-      sections: Object.fromEntries(sectionEntries),
-      sizes: Object.fromEntries(sizeEntries),
-      pages,
-      config,
-      targets,
-    };
+    const index: DocsIndex = { config, pages: Object.fromEntries(entries) };
+    return { index, sections: Object.fromEntries(sectionEntries), sizes: Object.fromEntries(sizeEntries), pages, targets };
   };
 
   // One walk serves the three virtual modules and the llms files; a dev rebuild clears the cache.
@@ -323,7 +325,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       const initial = indexed();
       let index = JSON.stringify(initial.index);
       let sizes = JSON.stringify(initial.sizes);
-      let config = initial.config;
+      let config = JSON.stringify(initial.index.config);
       // Imported repo docs live outside the frontend root, and bundled dev watches no file of the root: both need an explicit watch.
       server.watcher.add([contentDir, ...initial.targets]);
 
@@ -338,7 +340,7 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
         try {
           next = indexed();
         } catch (error) {
-          // Half-typed front matter is no YAML yet: the last good index serves until the next save.
+          // Half-typed front matter does not parse yet: the last good index serves until the next save.
           cache = previous;
           server.config.logger.error(`[docs-frontmatter] ${error instanceof Error ? error.message : String(error)}`);
           return;
@@ -367,11 +369,12 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
         index = serialized;
         const mod = moduleGraph.getModuleById(frontmatterResolvedId);
         if (mod) moduleGraph.invalidateModule(mod);
-        if (next.config === config) {
+        const nextConfig = JSON.stringify(next.index.config);
+        if (nextConfig === config) {
           hot.send({ type: 'custom', event: 'docs:index', data: next.index });
           return;
         }
-        config = next.config;
+        config = nextConfig;
         hot.send({ type: 'full-reload' });
       };
 

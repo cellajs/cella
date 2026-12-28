@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from 'shared';
-import { releaseHeader } from 'shared/release-header';
+import { releaseHeader } from 'shared/api-constants';
 
 const repoRoot = join(import.meta.dirname, '../../..');
 

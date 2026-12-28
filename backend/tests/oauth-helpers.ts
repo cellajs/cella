@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { and, eq } from 'drizzle-orm';
 import type Provider from 'oidc-provider';
 import { type CreateServiceAccountData, createServiceAccount } from 'sdk';
+import { zRedeemLtiHandoffResponse } from 'sdk/zod.gen';
 import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/embedded-session';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -129,7 +130,7 @@ export async function embeddedSessionOf(fetchApp: AppFetch, finished: Response) 
   const cookie = browserKeyCookieOf(finished)?.pair ?? '';
   const redeemed = await redeemHandoff(fetchApp, handoffCodeOf(finished), cookie);
   expect(redeemed.status).toBe(200);
-  const { token } = (await redeemed.json()) as { token: string };
+  const { token } = zRedeemLtiHandoffResponse.parse(await redeemed.json());
   return { cookie, token };
 }
 
@@ -272,11 +273,7 @@ export async function authorizationCode(
     jar.absorb(response);
     const next = response.headers.get('location');
     if (!next) throw new Error(`Authorization stopped at ${location} with ${response.status}`);
-    const again = /\/oauth\/interaction\/([^/?]+)$/.exec(next)?.[1];
-    if (again) {
-      const why = await fetch(`${origin}/oauth/interaction/${again}/details`, { headers: { Cookie: jar.header() } });
-      throw new Error(`Provider asked for another interaction: ${JSON.stringify(((await why.json()) as { prompt: unknown }).prompt)}`);
-    }
+    if (/\/oauth\/interaction\/[^/?]+$/.test(next)) throw new Error(`Provider asked for another interaction: ${next}`);
     if (next.startsWith(input.redirectUri)) {
       const params = new URL(next).searchParams;
       if (params.get('state') !== state) throw new Error('state mismatch');

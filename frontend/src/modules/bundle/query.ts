@@ -34,9 +34,7 @@ export const bundleQueryKeys = keys;
 /** Outside `keys.delete`: a key under it would also take the delete's defaults. */
 const discardKey = ['bundle', 'discard'] as const;
 
-interface BundlePath extends QueryOrgContext {
-  bundleId: string;
-}
+type BundlePath = StartBundleVolumeData['path'];
 
 /** The organization's bundles the caller created and can read. */
 export const bundlesCanonicalOptions = ({ organizationId }: QueryOrgContext) =>

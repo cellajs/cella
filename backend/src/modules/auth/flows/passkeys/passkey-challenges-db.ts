@@ -8,7 +8,7 @@ import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
 /** Challenge purpose; a response only matches a challenge with the same purpose. */
-const passkeyChallengePurposes = ['registration', 'authentication', 'mfa', 'step-up'] as const;
+export const passkeyChallengePurposes = ['registration', 'authentication', 'mfa', 'step-up'] as const;
 export type PasskeyChallengePurpose = (typeof passkeyChallengePurposes)[number];
 
 /**

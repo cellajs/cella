@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, gt, isNull, lte, or, type SQL } from 'drizzle-orm';
-import { boolean, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { getIsoDate } from '#/utils/iso-date';
@@ -18,9 +18,12 @@ export const shareColumns = () => ({
   shareEndsAt: isoTimestamp(),
 });
 
-/** A product table with `shareColumns`. */
+/** A product table with `shareColumns`; the columns a share is decided on carry their data type into a select. */
 export type ShareTable = PgTable &
-  Record<'id' | 'organizationId' | 'updatedAt' | 'updatedBy' | 'linkCode' | 'shared' | 'sharedBy' | 'shareEndsAt', PgColumn>;
+  Record<'organizationId' | 'updatedAt' | 'updatedBy' | 'linkCode' | 'shared' | 'sharedBy', PgColumn> & {
+    id: AnyPgColumn<{ data: string; notNull: true }>;
+    shareEndsAt: AnyPgColumn<{ data: string; notNull: false }>;
+  };
 
 /** Whether the table spreads `shareColumns`. */
 export const hasShareColumns = (table: PgTable): table is ShareTable => 'sharedBy' in table;

@@ -4,7 +4,7 @@ clientCacheBump: true
 caughtBy: compiler
 grep: TabDialog, useTabDialog, JoinedButton, tabDialog
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A channel page's More button opens its tabs in a sheet and holds the membership rows
 

@@ -29,6 +29,16 @@ describe('parseMessage: removed tombstones', () => {
 });
 
 describe('parseMessage: updates', () => {
+  // A hierarchy change adds an ancestor column: a throw for the changes written before it would stall the replication.
+  it('reads an ancestor column that a change predates as null, and as no move', () => {
+    const stored = { id: 'att-1', name: 'Report' };
+    const parsed = parseMessage(dmlMessage('update', 'attachments', { ...stored, name: 'Renamed' }, stored));
+
+    const noAncestors = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((ancestor) => [entityIdColumnKey(ancestor), null]));
+    expect(parsed?.rowData).toMatchObject(noAncestors);
+    expect(parsed?.movedFrom).toBeNull();
+  });
+
   // A write that changes no field still moves updated_at and the `stx`.
   it('records no activity for an update of only updatedAt and the `stx`, and the fields of the diff for any other', () => {
     const stored = attachmentRow({

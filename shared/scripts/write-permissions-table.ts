@@ -2,7 +2,8 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appConfig, buildPolicyIndex, hierarchy, policyMatrix, resolveHierarchy, visitorViews } from '../index.ts';
+import { appConfig, buildPolicyIndex, hierarchy, policyMatrix, visitorViews } from '../index.ts';
+import { decidingChannels } from '../src/permissions/engine/resolve-hierarchy.ts';
 
 const row = (...cells: readonly string[]) => `| ${cells.join(' | ')} |`;
 
@@ -15,10 +16,9 @@ const table = (title: string, header: readonly string[], rows: readonly string[]
 
 /** Renders `permissions.gen.md` one fact per line: a widened cell shows as one changed line. */
 function renderPermissionsTable(): string {
-  const { orderedChannels } = resolveHierarchy();
-  const cells = appConfig.entityTypes.flatMap((entityType) => {
+  const cells = hierarchy.allTypes.flatMap((entityType) => {
     const index = buildPolicyIndex(policyMatrix, entityType);
-    return orderedChannels(entityType).flatMap((channelType) =>
+    return decidingChannels(hierarchy, entityType).flatMap((channelType) =>
       hierarchy
         .getRoles(channelType)
         .flatMap((role) =>
@@ -32,7 +32,7 @@ function renderPermissionsTable(): string {
         ),
     );
   });
-  const channels = appConfig.channelEntityTypes;
+  const channels = hierarchy.channelTypes;
 
   return [
     '# Permissions',
@@ -52,19 +52,19 @@ function renderPermissionsTable(): string {
       channels.flatMap((channelType) =>
         hierarchy
           .getRoles(channelType)
-          .filter((role) => hierarchy.elevatedRoles.has(`${channelType}:${role}`))
+          .filter((role) => hierarchy.isElevated(channelType, role))
           .map((role) => [channelType, role]),
       ),
     ),
     ...table(
       'Shares',
       ['Entity'],
-      appConfig.productEntityTypes.filter((entityType) => visitorViews[entityType]).map((entityType) => [entityType]),
+      hierarchy.productTypes.filter((entityType) => visitorViews[entityType]).map((entityType) => [entityType]),
     ),
     ...table(
       'Drafts',
       ['Entity', 'Before the publish'],
-      appConfig.entityTypes
+      hierarchy.allTypes
         .filter((entityType) => hierarchy.canDraft(entityType))
         .map((entityType) => [
           entityType,

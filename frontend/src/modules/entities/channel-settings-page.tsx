@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, Suspense } from 'react';
-import { appConfig, type ChannelEntityType } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import {
   channelSlotConfig,
@@ -37,7 +37,7 @@ export function useChannelPlacementOptions(entity: EnrichedChannel): Pick<Placem
   const allowedActions: PlacementAction[] = [
     ...appConfig.entityActions.filter((action) => can(action, channelType, entity)),
     ...(canIgnoringArchive('update', channelType, entity) ? (['archive'] as const) : []),
-    ...appConfig.productEntityTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
+    ...hierarchy.productTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
   ];
 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
@@ -62,9 +62,10 @@ export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: Cha
 
   return (
     <AsideLayout
-      className="my-4"
+      // The bar above is the tab bar, or in a sheet its header. Aside and sections stop below it where they start.
+      className="my-4 [--bar-height:var(--sticky-stack-nav,calc(3.5rem+1px))] [&_[id^=spy-]]:scroll-mt-[calc(var(--bar-height)-3rem)]"
       aside={
-        <div className="sticky top-15 z-10 mt-2 max-h-[calc(100dvh-3.75rem)] overflow-y-auto p-1">
+        <div className="sticky top-[calc(var(--bar-height)+1.5rem)] z-10 mt-2 max-h-[calc(100dvh-var(--bar-height)-1.5rem)] overflow-y-auto p-1">
           <PageAside tabs={sections} className="pb-2" />
         </div>
       }

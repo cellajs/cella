@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
 import { type ApiError, locateLink, shareAttachment, unshareAttachment } from 'sdk';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { maintenanceDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
+import { readOpenApiDocument } from '../openapi-document';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
@@ -157,16 +158,15 @@ describe('Short links', async () => {
   });
 
   it("serves no channel's code: no channel table holds one and no channel schema holds one", async () => {
-    const tables = appConfig.channelEntityTypes.map((type) => getTableName(getEntityTable(type)));
+    const tables = hierarchy.channelTypes.map((type) => getTableName(getEntityTable(type)));
     const { rows } = await maintenanceDb.execute<{ table_name: string }>(
       sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'code' AND table_name IN ${tables}`,
     );
     expect(rows).toEqual([]);
 
-    const { components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'channel codes', version: '0' } });
-    const schemas: Record<string, { $ref?: string; properties?: Record<string, { $ref?: string; enum?: unknown[] }> }> = components?.schemas ?? {};
+    const { schemas } = await readOpenApiDocument();
     const channelSchemas = Object.entries(schemas).filter(([, schema]) =>
-      appConfig.channelEntityTypes.some((type) => type === schema.properties?.entityType?.enum?.[0]),
+      hierarchy.channelTypes.some((type) => type === schema.properties?.entityType?.enum?.[0]),
     );
     expect(channelSchemas.length).toBeGreaterThan(0);
     for (const [name, schema] of channelSchemas) expect(schema.properties, name).not.toHaveProperty('code');

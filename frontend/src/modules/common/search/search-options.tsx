@@ -15,6 +15,7 @@ import { Chip } from '~/modules/ui/chip';
 import { ComboboxGroup, ComboboxGroupLabel, ComboboxItem, ComboboxSeparator } from '~/modules/ui/combobox';
 import { Kbd } from '~/modules/ui/kbd';
 import { cn } from '~/utils/cn';
+import { formatCount } from '~/utils/format-count';
 
 /** Nothing stays selected in a chips field's combobox, and each list does its own matching. */
 export const searchComboboxProps = { value: null, filter: () => true, itemToStringLabel: () => '' };
@@ -91,7 +92,7 @@ function SearchOptionRow({ group, isBeside = false }: { group: SearchOptionGroup
               option.label
             )}
             {option.count !== undefined && (
-              <span className={cn('text-muted-foreground text-xs tabular-nums', !group.isIconOnly && 'ml-1')}>{option.count}</span>
+              <span className={cn('text-muted-foreground text-xs tabular-nums', !group.isIconOnly && 'ml-1')}>{formatCount(option.count)}</span>
             )}
           </ComboboxItem>
         ))}
@@ -160,7 +161,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
             </span>
             {/* Labels the filter, whose heading is out of view here; a match icon already marks it */}
             {!group.matchIcon && <span className="text-muted-foreground shrink-0 text-xs">{group.label}</span>}
-            {option.count !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{option.count}</span>}
+            {option.count !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{formatCount(option.count)}</span>}
           </ComboboxItem>
         ))}
         {recentMatches.length > 0 && <ComboboxSeparator />}

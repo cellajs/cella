@@ -46,7 +46,7 @@ export const yjsRoutes = createXRoutes(['yjs', 'cella'], {
     xRateLimiter: [yjsHttpLimiter],
     summary: 'Push Yjs update',
     description:
-      "Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.",
+      "Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.",
     request: { params: organizationParamSchema, body: jsonBody(yjsPushBodySchema) },
     responses: { 200: json('Saved', yjsPushResponseSchema), ...errors(409) },
   }),

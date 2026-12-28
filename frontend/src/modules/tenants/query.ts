@@ -18,7 +18,7 @@ import {
   updateConnection,
   updateTenant,
 } from 'sdk';
-import { appConfig, type TenantKind } from 'shared';
+import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
@@ -36,9 +36,6 @@ const tenantQueryKeys = {
   update: ['tenant', 'update'] as const,
 };
 
-/** Kinds as `csvQuerySchema` reads them; an empty list sends nothing and the API lists its default kinds. */
-const tenantKindsParam = (kinds: TenantKind[] = []) => (kinds.length ? kinds.join(',') : undefined);
-
 export const tenantsListQueryOptions = (params: TenantsRouteSearchParams & { limit?: number }) => {
   const {
     q = tenantsSearchDefaults.q,
@@ -49,11 +46,10 @@ export const tenantsListQueryOptions = (params: TenantsRouteSearchParams & { lim
     limit = appConfig.pageSizes.users,
   } = params;
   const filters = { q, status, kind, orderBy };
-  const query = { ...filters, kind: tenantKindsParam(kind) };
 
   return infiniteQueryOptions({
     queryKey: tenantQueryKeys.list.filtered(filters),
-    ...tokenPaging(limit, (page, signal) => listTenants({ query: { ...query, ...page }, signal })),
+    ...tokenPaging(limit, (page, signal) => listTenants({ query: { ...filters, ...page }, signal })),
   });
 };
 
@@ -88,7 +84,7 @@ const connectionQueryKeys = {
   delete: ['connection', 'delete'] as const,
 };
 
-/** The tenant's connections: the institutions whose members sign in through a federation. */
+/** The tenant's SSO connections: the institutions whose members sign in through a federation. */
 export const connectionsQueryOptions = (tenantId: string) =>
   queryOptions({
     queryKey: connectionQueryKeys.list(tenantId),

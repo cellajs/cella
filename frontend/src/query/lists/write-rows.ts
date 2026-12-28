@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type EntityType, hierarchy } from 'shared';
+import { type EntityType, entityIdColumnKey, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { cacheUpdate, type ListChanges, writeKeepingInvalidated, writeListChanges } from '~/query/lists/cache-mutations';
 import { everyHome } from '~/query/lists/create-query-keys';
@@ -22,8 +22,8 @@ export function isTombstone(row: RowBase & { deletedAt?: string | null }): boole
 function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   const cachedRow = asRecord(cached);
   const incomingRow = asRecord(incoming);
-  for (const entityType of appConfig.channelEntityTypes) {
-    const key = appConfig.entityIdColumnKeys[entityType];
+  for (const entityType of hierarchy.channelTypes) {
+    const key = entityIdColumnKey(entityType);
     if (typeof cachedRow[key] === 'string' && typeof incomingRow[key] === 'string' && cachedRow[key] !== incomingRow[key]) return true;
   }
   return false;

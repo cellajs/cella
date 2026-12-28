@@ -13,7 +13,7 @@ import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'v
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/app-error';
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
-import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
+import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiPreloadParam, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
 import { createLtiContextChannel, ltiContextChannelType, ltiContextTypes } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -62,7 +62,7 @@ import {
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { expectClosedWith, expectStillOpen, readStream } from './security/session-helpers';
-import { createAppClient } from './test-client';
+import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The context mapping behaves as the template's until a test gives contexts a channel below the organization.
@@ -138,13 +138,15 @@ describe('LTI launch at the app as an LTI tool', async () => {
   type Connected = Awaited<ReturnType<typeof connect>>;
 
   async function login(connected: Connected) {
-    const query = new URLSearchParams({
+    const body = new URLSearchParams({
       iss: connected.issuer,
       client_id: connected.clientId,
       login_hint: 'hint',
       lti_storage_target: '_parent',
     });
-    const page = await fetchApp(`/auth/lti/login?${query}`);
+    // By form POST, as Canvas and Moodle send it; the app's own platform sends a GET (`launchLtiTab`).
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Origin: new URL(connected.issuer).origin };
+    const page = await fetchApp('/auth/lti/login', { method: 'POST', headers, body });
     const exchange = pageExchange(await page.text());
     const next = new URL(exchange.next ?? '');
     return { page, exchange, nonce: next.searchParams.get('nonce') ?? '', state: next.searchParams.get('state') ?? '', value: exchange.value ?? '' };
@@ -448,7 +450,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
 
     const me = (headers: Record<string, string>) => fetchApp('/me', { headers });
-    const userOf = async (headers: Record<string, string>) => ((await (await me(headers)).json()) as { user: { id: string } }).user;
+    const userOf = async (headers: Record<string, string>) => dataOf(await call(getMe, { headers })).user;
     const embeddedUser = await userOf(embeddedHeaders({ token: embedded.token, cookie: both }));
     expect(embeddedUser.id).not.toBe(member.id);
     expect((await userOf({ Cookie: both })).id).toBe(member.id);
@@ -474,7 +476,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await created.json()).toMatchObject({ type: 'anonymous_session_restricted' });
 
     const deleted = await call(deleteLtiConnection, {
-      path: { organizationId: connected.org.id, connectionId: connected.connection.id },
+      path: { organizationId: connected.org.id, ltiConnectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: member.sessionCookie },
     });
     expect(deleted.response.status).toBe(204);
@@ -587,7 +589,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const unredeemed = (await launch(connected, {}, connected.platform, { Cookie: hereKey })).response;
     const admin = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const deleted = await call(deleteLtiConnection, {
-      path: { organizationId: connected.org.id, connectionId: connected.connection.id },
+      path: { organizationId: connected.org.id, ltiConnectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });
     expect(deleted.response.status).toBe(204);
@@ -940,7 +942,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       (await db.select().from(identitiesTable).where(eq(identitiesTable.organizationId, first.org.id))).map(({ userId }) => userId).sort();
     const people = await accounts();
 
-    const path = { organizationId: first.org.id, connectionId: first.connection.id };
+    const path = { organizationId: first.org.id, ltiConnectionId: first.connection.id };
     const deleted = await call(deleteLtiConnection, { path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } });
     expect(deleted.response.status).toBe(204);
     expect(await courses()).toEqual([expect.objectContaining({ id: course.id, connectionId: null, membershipsUrl })]);
@@ -1014,7 +1016,43 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   /** A channel type right below the organization for contexts to become: an app-shaped config has one, the template none. */
-  const channelBelowOrganization = appConfig.channelEntityTypes.find((type) => hierarchy.getParent(type) === 'organization');
+  const channelBelowOrganization = hierarchy.channelTypes.find((type) => hierarchy.getParent(type) === 'organization');
+
+  // Attack: a platform page nobody opened gives a person an account, a seat or a course through its preloads.
+  it('writes nothing for a preload, and signs in only a member whom a launch set up in that course', async () => {
+    const connected = await connect(await fakePlatform('platform-a'));
+    const seatless = await createTestUser(`lti-${nanoid(8)}@example.com`);
+    await db.insert(identitiesTable).values({
+      userId: seatless.id,
+      kind: 'lti',
+      organizationId: connected.org.id,
+      provider: connected.issuer,
+      subject: 'lms-seatless',
+      email: null,
+    });
+    expect((await launch(connected, { sub: 'lms-known' })).response.status).toBe(303);
+    const written = async () => ({
+      identities: await db.select().from(identitiesTable),
+      memberships: await db.select().from(membershipsTable),
+      contexts: await db.select().from(ltiContextsTable),
+    });
+    const before = await written();
+    const preload = { [ltiClaims.custom]: { [ltiPreloadParam]: 'true' } };
+
+    const notSetUp = [
+      { sub: 'lms-stranger' },
+      { sub: 'lms-seatless' },
+      { sub: 'lms-known', [ltiClaims.context]: { id: 'course-2', title: 'Course two' } },
+      { sub: 'lms-stranger', [ltiClaims.context]: undefined },
+    ];
+    for (const changes of notSetUp)
+      await expectRejectionPage((await launch(connected, { ...changes, ...preload })).response, 403, 'lti_launch_not_set_up');
+    const known = await launch(connected, { sub: 'lms-known', name: 'Another name', ...preload });
+    expect(known.response.status).toBe(303);
+    expect(await written()).toEqual(before);
+    const { data } = await call(getMe, { headers: embeddedHeaders(await embeddedSessionOf(fetchApp, known.response)) });
+    expect(data).toMatchObject({ user: { id: before.identities.find(({ subject }) => subject === 'lms-known')?.userId } });
+  });
 
   // Runs on an app-shaped config: the template has no channel below the organization.
   // Attack: a Learner who sets a context up gains more than its lowest role, or the grants its creator holds.
@@ -1088,18 +1126,21 @@ describe('LTI launch at the app as an LTI tool', async () => {
       platformSide.admin.sessionCookie,
     );
 
-    expect(initiation.action).toBe(`${appConfig.apiAuthUrl}/lti/login?lti_storage_target=_parent`);
+    expect(initiation).toMatchObject({ action: `${appConfig.apiAuthUrl}/lti/login`, fields: { lti_storage_target: '_parent' } });
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
     expect(authResponse.action).toBe(ltiLaunchUrl());
     expect(get).toMatchObject({ subject: 'lti.get_data', key: put.key });
-    return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished };
+    /** Launches the tab again as a page does before the person opens it. */
+    const launchAhead = async () =>
+      (await launchLtiTab(oauth.issuer, { platformSide, resourceLinkId, preload: true }, platformSide.admin.sessionCookie)).finished;
+    return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished, launchAhead };
   }
 
   it('launches itself: a tab in one tenant opens the other tenant as an embedded session of a new account', async () => {
     const oauth: TestOauthServer = await startTestOauthServer();
     try {
-      const { toolSide, platformSide, connection, finished } = await launchItself(oauth);
+      const { toolSide, platformSide, connection, finished, launchAhead } = await launchItself(oauth);
 
       expect(finished.status).toBe(303);
       expect(finished.headers.get('Location')?.split('#')[0]).toBe(
@@ -1123,6 +1164,11 @@ describe('LTI launch at the app as an LTI tool', async () => {
       const me = await call(getMe, { headers: embeddedHeaders(await embeddedSessionOf(fetchApp, finished)) });
       expect(me.data).toMatchObject({ user: { id: identity.userId, isAnonymous: true } });
       expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, identity.userId))).toHaveLength(1);
+
+      // Contract: the platform's `preload` reaches the tool through the login hint and a custom claim.
+      expect((await launchAhead()).status).toBe(303);
+      await db.delete(membershipsTable).where(eq(membershipsTable.userId, identity.userId));
+      await expectRejectionPage(await launchAhead(), 403, 'lti_launch_not_set_up');
     } finally {
       await oauth.close();
     }

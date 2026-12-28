@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
-import { appConfig, type ProductEntityType, visitorViews } from 'shared';
+import { hierarchy, type ProductEntityType, visitorViews } from 'shared';
 import { functionSql, inPublic, literal } from '#/db/sql-objects';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock } from './combine-side-effects';
@@ -41,8 +41,8 @@ const lookupFunctionSql = (name: string, where: string, types: readonly ProductE
  * Neither opens a row: the read under the tenant it returns decides.
  */
 export function sideEffect(): SideEffectBlock {
-  const shareable = appConfig.productEntityTypes.filter((type) => visitorViews[type]);
-  const linked = appConfig.productEntityTypes;
+  const shareable = hierarchy.productTypes.filter((type) => visitorViews[type]);
+  const linked = hierarchy.productTypes;
 
   const migrationSql = `-- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
 ${lookupFunctionSql(findSharedRowFunctionName, 'link_code = p_code AND shared', shareable, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}

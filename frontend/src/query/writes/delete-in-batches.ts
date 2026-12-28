@@ -1,21 +1,13 @@
 // review:unreviewed
 
-import { batchDeleteMax } from 'shared/sync/sync-pace';
-
-/** Rejected row ids and per-reason groupings returned by a batch delete. */
-export interface BatchRejections {
-  rejectedIds: string[];
-  rejectionReasons: Record<string, string[]>;
-}
+import type { BatchRejections } from 'sdk';
+import { batchDeleteMax } from 'shared/api-constants';
 
 // Tracks completed batches per `items` array so retries resume where the previous attempt stopped.
-const progressByItems = new WeakMap<object, BatchRejections & { count: number }>();
+const progressByItems = new WeakMap<object, Required<BatchRejections> & { count: number }>();
 
 /** Sends `items` sequentially in chunks of `batchDeleteMax` and aggregates rejections; retries resume mid-array. */
-export async function deleteInBatches<TItem>(
-  items: TItem[],
-  send: (batch: TItem[]) => Promise<Pick<BatchRejections, 'rejectedIds'> & Partial<BatchRejections>>,
-): Promise<BatchRejections> {
+export async function deleteInBatches<TItem>(items: TItem[], send: (batch: TItem[]) => Promise<BatchRejections>): Promise<Required<BatchRejections>> {
   const progress = progressByItems.get(items) ?? { count: 0, rejectedIds: [], rejectionReasons: {} };
   progressByItems.set(items, progress);
 

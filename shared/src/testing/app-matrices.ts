@@ -1,9 +1,10 @@
-// review:unreviewed
+// review:reviewed
 
 import type { EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry, type EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import { configurePermissions, type PermissionRules, type PolicyCallback, type RowToCheck } from '../permissions/index.ts';
 import type { TestCells } from './policies.ts';
+import { makeWideHierarchy } from './wide-fixture.ts';
 
 // Hierarchies copied from apps: only such hierarchies produce in-between, home-only and conditional read grants.
 
@@ -18,7 +19,7 @@ export interface MatrixFixture {
 
 const rulesOver = <C extends string, R extends string>(hierarchy: EntityHierarchy, callback: MatrixCallback<C, R>): PermissionRules => ({
   // The matrix builder is typed by the template's entities and roles; the fixture vocabulary is cast to them.
-  ...configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
+  ...configurePermissions(hierarchy.allTypes as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
 });
 
@@ -31,19 +32,9 @@ export const matrixRow = (input: {
   fields: Record<string, unknown>;
 }): RowToCheck => ({ ...input }) as RowToCheck;
 
-const projectsRoles = createRoleRegistry(['admin', 'member', 'guest', 'participant'] as const);
-
-/** Workspaces and projects side by side under the organization; only organization admins are elevated. */
+/** The wide hierarchy, workspaces and projects side by side under the organization; only organization admins are elevated. */
 export const projectsMatrixFixture: MatrixFixture = (() => {
-  const hierarchy = createEntityHierarchy(projectsRoles)
-    .user()
-    .organization({ roles: ['admin', 'member', 'participant'], elevated: ['admin'] })
-    .channel('workspace', { parent: 'organization', roles: ['admin', 'member', 'guest'] })
-    .channel('project', { parent: 'organization', roles: ['admin', 'member', 'guest'] })
-    .product('task', { parent: 'project' })
-    .product('label', { parent: 'project' })
-    .product('attachment', { parent: 'project' })
-    .build();
+  const hierarchy = makeWideHierarchy({ organization: ['admin'] });
 
   const rules = rulesOver<'organization' | 'workspace' | 'project', 'admin' | 'member' | 'guest'>(
     hierarchy,
@@ -102,7 +93,6 @@ const coursesRoles = createRoleRegistry(['admin', 'staff', 'student', 'guest', '
 /** A course, section and project chain with products at any depth; staff are elevated on courses and sections. */
 export const coursesMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(coursesRoles)
-    .user()
     .organization({ roles: ['admin', 'staff', 'participant'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
     .channel('course', { parent: 'organization', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })
     .channel('courseSection', { parent: 'course', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })

@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
-import { cdcAwayPing } from 'shared/sync/cdc-away-ping';
+import { appConfig } from 'shared';
 import { tenantPartOf } from 'shared/tenant-part';
 import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
@@ -17,7 +17,8 @@ import { catchUpMyStreamOp } from '#/modules/entities/operations/catch-up-my-str
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { closeStaleStreams, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
-import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import { organizationTopic, reconnectSpreadMs, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import type { StreamPing } from '#/schemas';
 import { log } from '#/utils/logger';
 
 const app = new OpenAPIHono<Env>();
@@ -37,7 +38,7 @@ app.openapi(entityRoutes.unarchiveChannel, async (ctx) => {
 
 // Single-process stream caps; 429 triggers standard client reconnect backoff.
 const maxStreamsPerUser = 10;
-const maxStreamSubscribers = 5000;
+const maxStreamSubscribers = appConfig.maxStreamsPerProcess;
 // Cap anonymous/memberless streams so they cannot exhaust capacity for members.
 const maxOutsiderStreamSubscribers = maxStreamSubscribers / 10;
 // Per-tenant cap so one tenant cannot exhaust all process stream slots.
@@ -111,8 +112,9 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       return closeStreams([{ subscriber, reason: 'check_failed' }]);
     });
 
-    // Flag unreachable CDC in pings so clients fall back to stale-time polling.
-    await keepAlive(stream, () => (cdcSocket.isCdcAway() ? cdcAwayPing : ''));
+    // Each ping tells the facts of its moment: unreachable CDC, and the spread for a reconnect by the streams open now.
+    const ping = (): StreamPing => ({ cdcAway: cdcSocket.isCdcAway(), reconnectSpreadMs: reconnectSpreadMs() });
+    await keepAlive(stream, () => JSON.stringify(ping()));
   });
 });
 

@@ -17,14 +17,14 @@ import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 export function UsersTable() {
   const { search, setSearch } = useSearchParams({ schema: usersSearchSchema, from: '/_app/system/users' });
 
-  const { q, role, accounts, orderBy } = search;
+  const { q, role, includeAnonymous, orderBy } = search;
 
   const columnState = useUsersColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = usersListQueryOptions(search);
   const list = useInfiniteRows(queryOptions);
-  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined, accounts: [] } });
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined, includeAnonymous: undefined } });
   const selection = useRowSelection(list.rows);
   const openUserId = useUrlSheetValue('userSheetId');
 
@@ -32,7 +32,7 @@ export function UsersTable() {
     <>
       <UsersTableBar
         queryKey={queryOptions.queryKey}
-        searchVars={{ q, role, accounts, orderBy }}
+        searchVars={{ q, role, includeAnonymous, orderBy }}
         {...{ selection, columnState, filters, setSearch }}
       />
       <SearchScope q={q}>

@@ -23,7 +23,7 @@ export function UsersTableBar({ selection, queryKey, searchVars, filters, setSea
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
-  const { role, accounts } = searchVars;
+  const { role, includeAnonymous } = searchVars;
 
   const roleFilters = useRoleSearchFilter({
     roles: appConfig.systemRoles,
@@ -32,12 +32,11 @@ export function UsersTableBar({ selection, queryKey, searchVars, filters, setSea
   });
 
   // Anonymous accounts stay out until asked for; one filter option toggles them.
-  const includesAnonymous = accounts.includes('anonymous');
-  const toggleAnonymous = () => setSearch({ accounts: includesAnonymous ? [] : ['anonymous'] });
-  const anonymousOption = { value: 'anonymous', label: t('c:anonymous_accounts'), isSelected: includesAnonymous };
+  const toggleAnonymous = () => setSearch({ includeAnonymous: includeAnonymous ? undefined : true });
+  const anonymousOption = { value: 'anonymous', label: t('c:anonymous_accounts'), isSelected: !!includeAnonymous };
   const searchFilters = {
     groups: [...roleFilters.groups, { key: 'accounts', label: t('c:account'), options: [anonymousOption], onToggle: toggleAnonymous }],
-    chips: [...roleFilters.chips, ...(includesAnonymous ? [{ key: 'anonymous', label: anonymousOption.label, onRemove: toggleAnonymous }] : [])],
+    chips: [...roleFilters.chips, ...(includeAnonymous ? [{ key: 'anonymous', label: anonymousOption.label, onRemove: toggleAnonymous }] : [])],
   };
 
   const confirmDelete = () =>

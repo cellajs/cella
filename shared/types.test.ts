@@ -5,28 +5,28 @@ import type { deepHierarchy } from './src/testing/deep-fixture.ts';
 import type { wideHierarchy } from './src/testing/wide-fixture.ts';
 import type { AncestorOf, HomeChannelOf, NullableAncestorOf } from './types.ts';
 
-type DeepParents = typeof deepHierarchy._parentMap;
-type DeepNullables = typeof deepHierarchy._nullableMap;
-type WideParents = typeof wideHierarchy._parentMap;
+type DeepEntity = typeof deepHierarchy._channel | typeof deepHierarchy._product;
+type DeepProduct = typeof deepHierarchy._product;
+type WideEntity = typeof wideHierarchy._channel | typeof wideHierarchy._product;
 
 // The template declares no channel below the organization: an app's deeper hierarchy runs these arms, checked here.
 describe('hierarchy types with channels below the organization', () => {
   it('walks the ancestors of a channel and of products at two depths', () => {
-    expectTypeOf<AncestorOf<DeepParents, 'project'>>().toEqualTypeOf<'courseSection' | 'course' | 'organization'>();
-    expectTypeOf<AncestorOf<DeepParents, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course' | 'organization'>();
-    expectTypeOf<AncestorOf<WideParents, 'task'>>().toEqualTypeOf<'project' | 'organization'>();
-    expectTypeOf<AncestorOf<DeepParents, 'organization'>>().toBeNever();
-    expectTypeOf<AncestorOf<DeepParents, 'user'>>().toBeNever();
+    expectTypeOf<AncestorOf<DeepEntity, 'project'>>().toEqualTypeOf<'courseSection' | 'course' | 'organization'>();
+    expectTypeOf<AncestorOf<DeepEntity, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course' | 'organization'>();
+    expectTypeOf<AncestorOf<WideEntity, 'task'>>().toEqualTypeOf<'project' | 'organization'>();
+    expectTypeOf<AncestorOf<DeepEntity, 'organization'>>().toBeNever();
+    expectTypeOf<AncestorOf<DeepEntity, 'user'>>().toBeNever();
   });
 
   it('homes a product at the channels between it and the organization', () => {
-    expectTypeOf<HomeChannelOf<DeepParents, 'task'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
-    expectTypeOf<HomeChannelOf<WideParents, 'task'>>().toEqualTypeOf<'project'>();
+    expectTypeOf<HomeChannelOf<DeepEntity, 'task'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
+    expectTypeOf<HomeChannelOf<WideEntity, 'task'>>().toEqualTypeOf<'project'>();
   });
 
   it('lists the ancestors a variable-depth row may leave unset', () => {
-    expectTypeOf<NullableAncestorOf<DeepNullables, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
-    expectTypeOf<NullableAncestorOf<DeepNullables, 'task'>>().toBeNever();
-    expectTypeOf<NullableAncestorOf<DeepNullables, 'project'>>().toBeNever();
+    expectTypeOf<NullableAncestorOf<DeepProduct, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
+    expectTypeOf<NullableAncestorOf<DeepProduct, 'task'>>().toBeNever();
+    expectTypeOf<NullableAncestorOf<DeepProduct, 'project'>>().toBeNever();
   });
 });

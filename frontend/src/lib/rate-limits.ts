@@ -1,15 +1,15 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, cf6daf60)
 
-import { readRateLimit } from 'shared/sync/sync-pace';
 import { pause } from '~/utils/waits';
 
 // Latest server read rate-limit state; `resetsAt` is the rate-limit window end (epoch ms).
-let lastReport = { left: readRateLimit.points, resetsAt: 0 };
+let lastReport = { leftFraction: 1, resetsAt: 0 };
 
-// Parses the `read` bucket from `RateLimit`; a 429 includes only the limiter that rejected it.
+// Parses the `read` limiter's quota and what is left of it; a 429 includes only the limiter that rejected it.
 const readReport = ({ headers }: Response) => {
   const [, left, seconds] = headers.get('ratelimit')?.match(/"read";r=(\d+);t=(\d+)/) ?? [];
-  return left && seconds ? { left: Number(left), resetsAt: Date.now() + Number(seconds) * 1000 } : null;
+  const [, quota] = headers.get('ratelimit-policy')?.match(/"read";q=(\d+)/) ?? [];
+  return left && seconds && quota ? { leftFraction: Number(left) / Number(quota), resetsAt: Date.now() + Number(seconds) * 1000 } : null;
 };
 
 export const noteRateLimit = (response: Response) => {
@@ -17,11 +17,11 @@ export const noteRateLimit = (response: Response) => {
 };
 
 /** True only when the shared read rate limiter rejected the request (false for route-specific 429s). */
-export const isReadRejection = (response: Response) => response.status === 429 && readReport(response)?.left === 0;
+export const isReadRejection = (response: Response) => response.status === 429 && readReport(response)?.leftFraction === 0;
 
-/** Milliseconds until remaining read quota exceeds `share` of the budget; 0 before the first report. */
+/** Milliseconds until more than the fraction `share` of the read quota is left; 0 before the first report. */
 export const rateLimitWaitMs = (share: number) => {
-  if (lastReport.left > readRateLimit.points * share) return 0;
+  if (lastReport.leftFraction > share) return 0;
   return Math.max(0, lastReport.resetsAt - Date.now());
 };
 

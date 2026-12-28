@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: recordSecurityEvent, securityEvents, SecurityEventTypes, record-security-event, security-event-types
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A security event is an act
 

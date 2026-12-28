@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: tableContent, tableCell, getColspan, getRowspan
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A table in a description is a block table, whose cells hold blocks
 

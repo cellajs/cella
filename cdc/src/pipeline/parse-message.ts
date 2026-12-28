@@ -6,7 +6,7 @@ import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { unsentActivityColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../lib/create-activity';
-import { changesOf, convertRowKeys, isTombstone, stripRowData } from '../lib/row-image';
+import { changesOf, isTombstone, rowImageOf, stripRowData } from '../lib/row-image';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 import { parseUpdate } from './parse-update';
@@ -28,7 +28,7 @@ export interface ParseMessageResult {
 }
 
 function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {
-  const rowData = convertRowKeys(row ?? {}, tableMeta.columnNameMap);
+  const rowData = rowImageOf(tableMeta, row ?? {});
   const activity = createActivity(tableMeta, rowData, action);
   activity.changes = action === 'create' ? changesOf(tableMeta, null, rowData) : changesOf(tableMeta, rowData, null);
   return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: null, tableMeta };

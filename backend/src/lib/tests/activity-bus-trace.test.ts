@@ -3,7 +3,6 @@
 import { context, propagation, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { createOtelSDK } from 'shared/telemetry/otel';
-import { apiSpanNames } from 'shared/telemetry/tracing';
 import { collectingExporter } from 'shared/testing/telemetry';
 import { afterAll, describe, expect, it } from 'vitest';
 import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
@@ -23,13 +22,13 @@ describe('activity bus receive span', () => {
     const exported: ReadableSpan[] = [];
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
-    const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331', traceFlags: 1, cdcTimestamp: Date.now() };
+    const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331', traceFlags: 1 };
 
     activityBus.emit(eventWith(sender));
     activityBus.emit(eventWith(null));
     await otel.shutdown();
 
-    const [joined, alone] = exported.filter((span) => span.name === apiSpanNames.activityBusReceive);
+    const [joined, alone] = exported.filter((span) => span.name === 'sync.activitybus.receive');
     expect(joined?.spanContext().traceId).toBe(sender.traceId);
     expect(joined?.parentSpanContext?.spanId).toBe(sender.spanId);
     // Positive control: a message without a context starts a trace of its own.

@@ -64,7 +64,6 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
   const { maxFileBytes } = appConfig.uploads;
   const uppy: CustomUppy = new Uppy({
     restrictions: { ...restrictions, maxFileSize: maxFileBytes, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileBytes },
-    meta: { offlineUploaded: !hasCloudUpload },
     onBeforeFileAdded: (file) => (rejectsWithoutCloud() ? false : onBeforeFileAdded(file)),
     onBeforeUpload: (files) => {
       // The connection can drop between adding a file and uploading it
@@ -108,9 +107,11 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
     uppy.on('transloadit:complete', async (assembly) => {
       // Skip offline assemblies (already marked correctly)
       if (assembly.assembly_id?.startsWith('offline_')) return;
-      if (assembly.ok !== 'ASSEMBLY_COMPLETED') return;
+      if (assembly.ok === 'ASSEMBLY_COMPLETED') return recordUploadsStored(assembly);
 
-      await recordUploadsStored(assembly);
+      // The files of a canceled assembly fail as an assembly error fails them: the event says it ended, not that it stored them.
+      for (const file of uppy.getFiles()) uppy.emit('upload-error', file, new Error(t('c:upload_failed')));
+      await recordUploadsFailed(assembly, `Assembly ended as ${assembly.ok ?? assembly.error ?? 'unknown'}`);
     });
 
     uppy.on('transloadit:assembly-error', async (assembly, error) => {

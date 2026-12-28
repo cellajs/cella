@@ -10,9 +10,9 @@ declare const __PKG_VERSION__: string;
 /** True outside production mode; gates devtools-only branches at build time. */
 declare const __DEV_TOOLS__: boolean;
 
-/** Build-time frontmatter + headings index of docs pages (vite/docs-frontmatter.ts). */
+/** Build-time docs config and frontmatter + headings index of docs pages (vite/docs-frontmatter.ts). */
 declare module 'virtual:docs-frontmatter' {
-  export const docsIndex: Record<string, import('../vite/docs-frontmatter').DocPageEntry>;
+  export const docsIndex: import('../vite/docs-frontmatter').DocsIndex;
 }
 
 /** Build-time search corpus: plaintext paragraphs per docs page, each anchored to its nearest heading. */

@@ -236,7 +236,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     const { status } = await post(internalPort, '/internal/yjs/materialize', materializeBody('written by the relay'), {
       'x-yjs-relay-secret': serviceSecret('YJS_RELAY_SECRET'),
     });
-    expect(status).toBe(200);
+    expect(status).toBe(204);
     expect((await attachment.read())?.description).toContain('written by the relay');
   });
 });

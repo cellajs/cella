@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: setQueryDefaults, registerDescriptionColumns, deriveDescriptionFields, removeQueuedUpdates, refusalReasons
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Product queries: detail defaults in one call, derived columns in the optimistic patch, a delete that cleans up after itself
 

@@ -7,5 +7,5 @@ import { deleteSubmissionsByIds } from '#/modules/submissions/submissions-querie
 export async function batchDeleteSubmissionsOp(ctx: UserContext, ids: string[]) {
   const deleted = new Set((await deleteSubmissionsByIds(ctx, { ids })).map(({ id }) => id));
 
-  return { results: [], rejectedIds: ids.filter((id) => !deleted.has(id)) };
+  return { rejectedIds: ids.filter((id) => !deleted.has(id)) };
 }

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: modules/shell/with-suspense, modules/shell/use-cut-text-title, publicLayoutBeforeLoad, SkipPageEnter, page-enter-curtain
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The app shell keeps what it mounts or starts
 

@@ -5,7 +5,7 @@ caughtBy: tests
 grep: CREATE FUNCTION, CREATE OR REPLACE FUNCTION, CREATE TRIGGER, CREATE OR REPLACE TRIGGER, CREATE CONSTRAINT TRIGGER, allImmutabilityTables, allAdminOnlyWriteTables, allImmutabilityFunctionsSQL, immutableKeysTriggerName, adminOnlyWriteTriggerName, adminOnlyTruncateTriggerName, membershipRuleTriggers, deletionQueueTriggers, replacedStorageTriggers, assignNumberFunctionName
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Functions and triggers are written through one kit, and the release rejects any other
 

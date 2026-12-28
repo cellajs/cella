@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: broughtAlongRole, broughtAlong, brought_along, validateBroughtAlongRoleOpensNothing, broughtAlongOrganizationRole, organizationMembershipBroughtAlong, endBroughtAlongMemberships, clearBroughtAlong
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An organization membership stays once given
 

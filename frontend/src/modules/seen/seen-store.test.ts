@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { appConfig, type ProductEntityType, seenBatchMax } from 'shared';
+import { appConfig, type ProductEntityType } from 'shared';
+import { seenBatchMax } from 'shared/api-constants';
 import { describe, expect, it, vi } from 'vitest';
 
 const resolvers = vi.hoisted((): (() => void)[] => []);

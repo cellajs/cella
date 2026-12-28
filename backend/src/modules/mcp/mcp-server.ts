@@ -4,6 +4,7 @@ import { appConfig, isSwitchOn } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { OrgContext, RequestContext } from '#/core/context';
 import { toClientError } from '#/lib/error-handler';
+import { type JsonRpcResponse, jsonRpcMessageSchema } from '#/modules/mcp/mcp-schema';
 import type { McpTool } from '#/modules/mcp/mcp-tools';
 
 /** Implemented revisions, newest first: those that open with `initialize`, never the stateless 2026-07-28. */
@@ -12,20 +13,6 @@ export const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26'] as co
 /** Whether a client-requested protocol revision is supported by this server. */
 export const isProtocolVersion = (version: unknown): version is (typeof protocolVersions)[number] =>
   protocolVersions.some((supported) => supported === version);
-
-export interface JsonRpcMessage {
-  jsonrpc: '2.0';
-  id?: string | number | null;
-  method: string;
-  params?: Record<string, unknown>;
-}
-
-export interface JsonRpcResponse {
-  jsonrpc: '2.0';
-  id: string | number | null;
-  result?: unknown;
-  error?: { code: number; message: string; data?: unknown };
-}
 
 /** Thrown by `tools/call` when the tool's route rejects the token's scope; the handler returns an RFC 6750 challenge. */
 export class InsufficientScopeError extends Error {
@@ -41,13 +28,6 @@ export class InsufficientScopeError extends Error {
 }
 
 const serverInfo = { name: `${appConfig.name} MCP`, version: appConfig.apiVersion };
-
-const isJsonRpcMessage = (message: unknown): message is JsonRpcMessage =>
-  isRecord(message) &&
-  message.jsonrpc === '2.0' &&
-  typeof message.method === 'string' &&
-  (message.params === undefined || isRecord(message.params)) &&
-  (message.id === undefined || message.id === null || typeof message.id === 'string' || typeof message.id === 'number');
 
 /** The id of a message that is not a request, when it can be read (JSON-RPC 2.0 §5: otherwise null). */
 const readableId = (message: unknown): string | number | null =>
@@ -66,12 +46,12 @@ export async function handleMcpMessage(
   appTools: readonly McpTool[],
 ): Promise<JsonRpcResponse | null> {
   if (isJsonRpcResponse(message)) return null;
-  if (!isJsonRpcMessage(message)) return { jsonrpc: '2.0', id: readableId(message), error: { code: -32600, message: 'Invalid Request' } };
+  const { data: request } = jsonRpcMessageSchema.safeParse(message);
   // A request id is a string or a number; without one the message is a notification, and a null id is neither.
-  if (message.id === null) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
-  if (message.id === undefined) return null;
+  if (!request || request.id === null) return { jsonrpc: '2.0', id: readableId(message), error: { code: -32600, message: 'Invalid Request' } };
+  if (request.id === undefined) return null;
 
-  const id = message.id;
+  const { id, method, params } = request;
   // Disabled routes return 404 to all callers and are omitted from available tools.
   const tools = appTools.filter(({ enabledBy }) => !enabledBy || isSwitchOn(enabledBy));
   const respond = (result: unknown): JsonRpcResponse => ({ jsonrpc: '2.0', id, result });
@@ -81,10 +61,10 @@ export async function handleMcpMessage(
     error: { code, message: msg, ...(data !== undefined && { data }) },
   });
 
-  switch (message.method) {
+  switch (method) {
     case 'initialize': {
       // Unsupported revisions receive the newest supported revision; the client may reject it.
-      const requested = message.params?.protocolVersion;
+      const requested = params?.protocolVersion;
       return respond({
         protocolVersion: isProtocolVersion(requested) ? requested : protocolVersions[0],
         capabilities: { tools: { listChanged: false } },
@@ -105,12 +85,12 @@ export async function handleMcpMessage(
       return respond({ tools: tools.map((tool) => tool.descriptor) });
 
     case 'tools/call': {
-      const name = typeof message.params?.name === 'string' ? message.params.name : undefined;
+      const name = typeof params?.name === 'string' ? params.name : undefined;
       if (!name) return fail(-32602, 'Invalid params: missing tool name');
 
       const tool = tools.find((candidate) => candidate.name === name);
       if (!tool) return fail(-32602, `Unknown tool: ${name}`);
-      const args = message.params?.arguments;
+      const args = params?.arguments;
       if (args !== undefined && !isRecord(args)) return fail(-32602, 'Invalid params: arguments must be an object');
 
       const outcome = await tool.call(ctx, args).catch((error: unknown) => {
@@ -128,6 +108,6 @@ export async function handleMcpMessage(
     }
 
     default:
-      return fail(-32601, `Method not found: ${message.method}`);
+      return fail(-32601, `Method not found: ${method}`);
   }
 }

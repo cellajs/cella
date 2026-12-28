@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ProductEntityType } from 'shared';
+import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 import type { Env, OrgContext } from '#/core/context';
 import { getProductModule } from '#/lib/module';
 import type { StxBase } from '#/schemas';
@@ -20,7 +20,7 @@ export function getYjsMaterializer(entityType: ProductEntityType): YjsMaterializ
 
 /** Warns when Yjs is enabled with no registered materializer, which would reject all materialize calls. */
 export function warnWhenNoYjsMaterializer(): void {
-  if (appConfig.services.yjs.enabled && !appConfig.productEntityTypes.some(getYjsMaterializer)) {
+  if (appConfig.services.yjs.enabled && !hierarchy.productTypes.some(getYjsMaterializer)) {
     console.warn(
       '[yjs] services.yjs.enabled is true but no backend module declares a product yjsMaterializer: collaborative descriptions will not be materialized',
     );

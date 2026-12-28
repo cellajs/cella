@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { yjsHttpChunkBytes, yjsMaxOutsideWriteIds } from '#/modules/yjs/helpers/yjs-log';
+import { yjsHttpChunkBytes } from 'shared/documents/yjs-protocol';
+import { yjsMaxOutsideWriteIds } from '#/modules/yjs/helpers/yjs-log';
 import { maxLength, productEntityTypeSchema, validIdSchema, validUuidSchema } from '#/schemas';
 
 const base64urlLength = (bytes: number) => Math.ceil((bytes * 4) / 3);

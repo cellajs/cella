@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { inArray, sql } from 'drizzle-orm';
-import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy, resolveHierarchy, toColumnName } from 'shared';
+import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy, entityIdColumnKey, resolveHierarchy } from 'shared';
 import { type ChannelSlot, storableSlots } from 'shared/placements';
 import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { ActorContext, DbContext } from '#/core/context';
@@ -20,12 +20,12 @@ export function ancestorIdsToRead(
   known: ReadonlyMap<string, ToolsConfig>,
   entityHierarchy: EntityHierarchy = appHierarchy,
 ): Map<ChannelEntityType, string[]> {
-  const { hierarchy } = resolveHierarchy(entityHierarchy);
+  const hierarchy = resolveHierarchy(entityHierarchy);
   const toRead = new Map<ChannelEntityType, string[]>();
   for (const type of hierarchy.getOrderedAncestors(entityType)) {
     const ids = new Set<string>();
     for (const row of rows) {
-      const id = row[hierarchy.idColumnKeys[type]];
+      const id = row[entityIdColumnKey(type)];
       if (typeof id === 'string' && !known.has(id)) ids.add(id);
     }
     if (ids.size) toRead.set(type, [...ids]);
@@ -40,12 +40,12 @@ export function inheritedLayer(
   configs: ReadonlyMap<string, ToolsConfig>,
   entityHierarchy: EntityHierarchy = appHierarchy,
 ): ToolsConfig {
-  const { hierarchy } = resolveHierarchy(entityHierarchy);
+  const hierarchy = resolveHierarchy(entityHierarchy);
   const ancestorConfigs = hierarchy
     .getOrderedAncestors(entityType)
     .toReversed()
     .map((type) => {
-      const id = row[hierarchy.idColumnKeys[type]];
+      const id = row[entityIdColumnKey(type)];
       return typeof id === 'string' ? configs.get(id) : undefined;
     });
 
@@ -67,10 +67,9 @@ export async function getInheritedToolsConfigs(
   const { organization } = ctx.var;
   if (organization) known.set(organization.id, organization.toolsConfig);
 
-  const toolsConfigColumn = sql.identifier(toColumnName('toolsConfig'));
   const selects = [...ancestorIdsToRead(entityType, rows, known)].map(([type, ids]) => {
     const table = channelTables[type]();
-    return sql`SELECT ${table.id} AS id, ${toolsConfigColumn} AS "toolsConfig" FROM ${table} WHERE ${inArray(table.id, ids)}`;
+    return sql`SELECT ${table.id} AS id, ${table.toolsConfig} AS "toolsConfig" FROM ${table} WHERE ${inArray(table.id, ids)}`;
   });
   if (selects.length) {
     const { rows: ancestors } = await ctx.var.db.execute<{ id: string; toolsConfig: ToolsConfig }>(sql.join(selects, sql` UNION ALL `));

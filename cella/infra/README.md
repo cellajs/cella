@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Deployment config
 
 This directory holds your deployment description, Pulumi stack files, and release targets for Scaleway. The deploy engine itself ships in [@cellajs/cli](https://github.com/cellajs/cella-cli/tree/main/src/infra) and runs via `pnpm cella infra`.

@@ -6,14 +6,14 @@ import type { Access, ChannelEntityType, EntityRole } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { lastPostedAtOrder, type MemberCountReads, memberCountsSelect } from '#/modules/memberships/helpers/member-counts';
 import { membershipBaseSelect } from '#/modules/memberships/helpers/select';
 import { deleteOpenInvitationsOfRemoved } from '#/modules/memberships/invitations-queries';
-import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
+import { type InsertMembershipModel, type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import type { memberListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
@@ -26,13 +26,8 @@ import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schem
 import { getOrderColumns } from '#/utils/order-column';
 import { searchWhere } from '#/utils/text-search-where';
 
-interface CountMembershipsByChannelOpts {
-  channelType: ChannelEntityType;
-  channelId: string;
-}
-
 /** The number of memberships of one channel. */
-export const countMembershipsByChannel = async (ctx: DbContext, { channelType, channelId }: CountMembershipsByChannelOpts) => {
+export const countMembershipsByChannel = async (ctx: DbContext, { channelType, channelId }: Pick<MembershipModel, 'channelType' | 'channelId'>) => {
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
     .from(membershipsTable)
@@ -295,13 +290,13 @@ export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts)
     .offset(offset);
 
   // The total counts an id-only query: `include=counts` never runs its subqueries channel-wide.
-  const totalQuery = db
+  const rows = db
     .select({ id: usersTable.id })
     .from(usersTable)
     .innerJoin(membershipsTable, eq(membershipsTable.userId, usersTable.id))
     .where(and(...membersFilters, search));
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(totalQuery.as('members'))), { limit, offset });
+  return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
 };
 
 interface FindMemberPreviewsByChannelsOpts {
@@ -375,6 +370,25 @@ export const findMembershipsByUserIds = async (ctx: DbContext, { userIds }: { us
     .select()
     .from(membershipsTable)
     .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.organizationId)));
+
+/** A user's memberships in one organization, as `<membership id>:<role>` pairs joined by commas. */
+export interface OrganizationGrants {
+  userId: string;
+  organizationId: string;
+  grants: string;
+}
+
+/** What `findMembershipsByUserIds` counts, as one row per user and organization: the stream recheck reads it for every open stream. */
+export const findGrantsByUserIds = async (ctx: DbContext, { userIds }: { userIds: string[] }): Promise<OrganizationGrants[]> =>
+  ctx.var.db
+    .select({
+      userId: membershipsTable.userId,
+      organizationId: membershipsTable.organizationId,
+      grants: sql<string>`string_agg(${membershipsTable.id}::text || ':' || ${membershipsTable.role}, ',')`,
+    })
+    .from(membershipsTable)
+    .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.organizationId)))
+    .groupBy(membershipsTable.userId, membershipsTable.organizationId);
 
 interface TenantMembersOpts {
   organizationId: string;

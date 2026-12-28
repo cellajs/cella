@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type Access, appConfig, type EntityActionType, type RowToCheck } from 'shared';
+import { type Access, type EntityActionType, entityIdColumnKey, hierarchy, type RowToCheck } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { describe, expect, it, vi } from 'vitest';
 import { readerFrames, type SubscriberAccess } from '#/modules/entities/helpers/send-to-stream';
@@ -28,11 +28,7 @@ vi.mock('shared', async (importOriginal) => {
 const org = 'org-eligibility';
 const otherOrg = 'org-elsewhere';
 
-const nullAncestorScopes = Object.fromEntries(
-  appConfig.channelEntityTypes
-    .filter((channelType) => channelType !== 'organization')
-    .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
-);
+const nullAncestorScopes = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((channelType) => [entityIdColumnKey(channelType), null]));
 
 /** An event of rows in one place, each with an author; `publishedAt: null` makes a row a draft. */
 const eventOf = (rows: { id: string; createdBy: string; publishedAt?: null }[]) =>

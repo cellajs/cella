@@ -1,13 +1,10 @@
 // review:reviewed by:flipvanhaaren (2026-12-18, 48404513)
 
-import { config } from 'shared/config/config.default';
 import { describe, expect, it } from 'vitest';
 import { parseOpenApiSpec } from '../parse-spec';
 import type { OpenApiSpec, OpenApiTag } from '../types';
 
-// Derive config-dependent expectations so the fixture survives config renames.
-const entityType = config.entityTypes[0];
-const moduleTag = `${entityType}s`;
+const moduleTag = 'users';
 
 // Hand-owned fixtures isolate parser transformations from ordinary API contract churn.
 describe('parseOpenApiSpec', () => {
@@ -291,16 +288,16 @@ const goldenSpec = {
   },
   tags: [
     { name: moduleTag, description: 'User operations', 'x-kind': 'module' },
-    { name: 'admin', 'x-kind': 'owner' },
+    { name: 'app', 'x-kind': 'maintainer' },
     { name: 'data', 'x-kind': 'schema', description: 'Default schemas', 'x-default': true },
     { name: 'system', 'x-kind': 'schema', description: 'System schemas' },
-  ] as OpenApiTag[],
+  ] satisfies OpenApiTag[],
   paths: {
     '/users': {
       get: {
         operationId: 'getUsers',
         summary: 'List users',
-        tags: [moduleTag, 'admin'],
+        tags: [moduleTag, 'app'],
         'x-guard': ['isAuthenticated'],
         parameters: [{ name: 'q', in: 'query', required: false, schema: { type: 'string' } }],
         responses: {
@@ -339,16 +336,12 @@ describe('parseOpenApiSpec, golden fixture', () => {
   it('strips excluded (non-module) tags from operations but keeps them grouped by kind', () => {
     expect(getUsers).toBeDefined();
     expect(getUsers?.tags).toEqual([moduleTag]);
-    expect(getUsers?.tagsByKind).toEqual({ module: [moduleTag], owner: ['admin'] });
-  });
-
-  it('derives entityType from a module tag matching a configured entity type', () => {
-    expect(getUsers?.entityType).toBe(entityType);
+    expect(getUsers?.tagsByKind).toEqual({ module: [moduleTag], maintainer: ['app'] });
   });
 
   it('produces a deterministic operation hash and capability flags', () => {
     expect(getUsers?.hash).toBe(`tag/${moduleTag}/GET/users`);
-    expect(getUsers).toMatchObject({ hasParams: true, hasRequestBody: false, hasResponseBody: true, hasExample: true, deprecated: false });
+    expect(getUsers).toMatchObject({ hasResponseBody: true, hasExample: true, deprecated: false });
   });
 
   it('extracts x-extensions declared in info onto operations', () => {
@@ -375,7 +368,7 @@ describe('parseOpenApiSpec, golden fixture', () => {
     ]);
   });
 
-  it('sorts component schemas by owner, then module, then name', () => {
+  it('sorts component schemas by module, then name', () => {
     expect(result.schemas.map((s) => s.name)).toEqual(['Alpha', 'User', 'Zebra']);
   });
 

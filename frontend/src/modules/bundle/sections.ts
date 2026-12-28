@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
-import { blocksToMarkdown, escapeMarkdownText } from 'shared/bundle/blocks-to-markdown';
 import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entries';
 import { countDescriptionBlocks } from 'shared/documents/derive-description-core';
 import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { getChannelModule, getProductModule } from '~/lib/entity-modules';
+import { blocksToMarkdown, escapeMarkdownText } from '~/modules/bundle/blocks-to-markdown';
 import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 

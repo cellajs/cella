@@ -10,7 +10,7 @@ import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHostsOf } from '~/query/lists/embedding-hosts';
 import { findInCache } from '~/query/lists/find-in-list-cache';
-import type { RowBase } from '~/query/lists/types';
+import type { ProductRow, RowBase } from '~/query/lists/types';
 import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
@@ -19,13 +19,6 @@ import { invalidateIfLastMutation, isQueued, rowIdsOfMutations, syncWriteOptions
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/send-queued-updates';
 import { createStxForUpdate } from '~/query/writes/stx';
-
-interface ProductRow extends RowBase {
-  entityType: ProductEntityType;
-  organizationId: string;
-  stx?: unknown;
-  updatedAt?: string | null;
-}
 
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };

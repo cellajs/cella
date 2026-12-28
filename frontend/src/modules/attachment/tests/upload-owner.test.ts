@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   /** The stored key of each attachment row the server holds, null for a row created offline. */
   rows: new Map<string, string | null>(),
   rejectedLinks: [] as number[],
+  assemblyOk: 'ASSEMBLY_COMPLETED',
 }));
 
 vi.mock('@uppy/transloadit', async () => {
@@ -40,7 +41,8 @@ vi.mock('@uppy/transloadit', async () => {
         user_meta: { attachmentId: file.meta.attachmentId },
       }));
       // A test mock: the assembly carries only the fields the upload paths read
-      const assembly = { ok: 'ASSEMBLY_COMPLETED', assembly_id: `assembly-${run}`, uploads, results: { ':original': uploads } };
+      const results = fake.assemblyOk === 'ASSEMBLY_COMPLETED' ? { ':original': uploads } : {};
+      const assembly = { ok: fake.assemblyOk, assembly_id: `assembly-${run}`, uploads, results };
       this.uppy.emit('transloadit:complete', assembly as unknown as AssemblyResponse);
     };
   }
@@ -90,9 +92,19 @@ describe('a file uploaded online', () => {
   beforeEach(async () => {
     await attachmentsDb.blobs.clear();
     fake.assemblies.length = 0;
+    fake.holdFirstAssembly = null;
+    fake.assemblyOk = 'ASSEMBLY_COMPLETED';
     fake.rows.clear();
     fake.rejectedLinks.length = 0;
   });
+
+  it('fails when Transloadit cancels its assembly, and the file waits on the device', async () => {
+    fake.assemblyOk = 'ASSEMBLY_CANCELED';
+
+    await expect(uploadAttachmentFiles([new File(['png'], 'shot.png', { type: 'image/png' })], 'org-1')).rejects.toThrow();
+
+    await vi.waitUntil(async () => (await storedBlob())?.uploadStatus === 'failed', patience);
+  }, 40_000);
 
   it('is uploaded once when the upload service runs while it uploads, and its link is never rejected', async () => {
     let releaseFirstAssembly = () => {};

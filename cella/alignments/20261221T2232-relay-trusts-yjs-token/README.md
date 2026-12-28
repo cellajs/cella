@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: authorizeDocument, AccessDenied, Access denied, partialBlocksToFragment
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The Yjs relay trusts the token the API signs: edit rules live in `authorizeYjsEditor` alone
 

@@ -1,13 +1,10 @@
 // review:unreviewed
 
-import { getRouteApi, Outlet } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { FocusViewContainer } from '~/modules/common/focus-view';
-import { SlotTabHost } from '~/modules/common/page/slot-tab-host';
 import { PageTabNav } from '~/modules/common/page/tab-nav';
 import { ScrollReset } from '~/modules/common/scroll-reset';
 import { SimpleHeader } from '~/modules/common/simple-header';
-
-const systemToolApi = getRouteApi('/_app/system/$tool');
 
 export function SystemPage() {
   return (
@@ -24,9 +21,4 @@ export function SystemPage() {
       </ScrollReset>
     </>
   );
-}
-
-export function SystemToolComponent() {
-  const { tool } = systemToolApi.useParams();
-  return <SlotTabHost slot="system.tabs" toolId={tool} context={undefined} />;
 }

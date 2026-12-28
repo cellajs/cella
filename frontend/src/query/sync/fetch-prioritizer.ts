@@ -3,7 +3,9 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { jitterHash } from 'shared/sync/jitter-hash';
+import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { uuidv7 } from 'uuidv7';
+import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
@@ -18,6 +20,8 @@ import { getRouter } from '~/routes/-router-instance';
 const jitterKey = uuidv7();
 // Default jitter window when the server omits one.
 const defaultJitterWindowMs = 15_000;
+// A lane's pace is this part of its frame's jitter window: 2 ms per open stream that got the frame.
+const paceShare = 0.1;
 // Max retries for transient fetch errors before falling back to invalidation.
 const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
@@ -26,6 +30,8 @@ interface OwedRange extends LaneRange {
   /** Product paths from merged frames (organization first); fetched live if any path is on screen. */
   paths: Set<string>;
   dueAt: number;
+  /** The mean time the lane waits after this range's read before it reads again, in ms. */
+  paceMs: number;
   hasCreates: boolean;
   attempts: number;
 }
@@ -33,13 +39,15 @@ interface OwedRange extends LaneRange {
 interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
   /** Stream frame product path, organization id first. */
   path: string;
-  jitterWindow?: number | null;
+  jitterWindow?: number;
 }
 
 // Pending ranges keyed by `groupOf`.
 const dirty = new Map<string, OwedRange>();
 // Groups with a fetch in flight: changes arriving meanwhile join the group's next fetch.
 const busyGroups = new Set<string>();
+// The earliest next read per group, set as a read starts: a lane on screen reads a first change at once, later ones at its pace.
+const nextReadAt = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listenersInstalled = false;
 
@@ -47,9 +55,9 @@ let listenersInstalled = false;
 const groupOf = ({ productType, organizationId, generation }: LaneRange | (Lane & Pick<LaneRange, 'generation'>)) =>
   `${generation}:${productType}:${organizationId}`;
 
-/** Deterministic offset within a server jitter window for one client and lane (0 when `windowMs <= 0`). */
+/** Deterministic offset within a server jitter window for one client and lane (0 when `windowMs <= 0`), never past the background tier. */
 export function spreadMoment(spreadKey: string, windowMs: number): number {
-  return windowMs > 0 ? jitterHash(`${jitterKey}:${spreadKey}`) % windowMs : 0;
+  return windowMs > 0 ? jitterHash(`${jitterKey}:${spreadKey}`) % Math.min(windowMs, backgroundTierMs.max) : 0;
 }
 
 function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {
@@ -69,11 +77,13 @@ export function enqueueRange(input: EnqueueInput): void {
 
   const range = rangeOf(organizationId, productType, { afterSeq, untilSeq });
   const key = groupOf(range);
-  const dueAt = Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, input.jitterWindow ?? defaultJitterWindowMs);
+  const windowMs = input.jitterWindow ?? defaultJitterWindowMs;
+  const dueAt = Math.max(Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, windowMs), nextReadAt.get(key) ?? 0);
   const entry: OwedRange = {
     ...range,
     paths: new Set([path]),
     dueAt,
+    paceMs: Math.min(windowMs * paceShare, backgroundTierMs.max),
     hasCreates,
     attempts: 0,
   };
@@ -100,6 +110,7 @@ export function flushAllNow(): Promise<void> {
 /** Clears all pending ranges and timers (tests). */
 export function resetFetchPrioritizer(): void {
   dirty.clear();
+  nextReadAt.clear();
   if (timer) {
     clearTimeout(timer);
     timer = null;
@@ -158,6 +169,8 @@ async function flushGroup(pending: OwedRange): Promise<void> {
   if (untilSeq <= range.afterSeq) return;
 
   let rows: RowBase[] | null = null;
+  // Drawn per read: readers who got one frame together read the next ones at different moments.
+  nextReadAt.set(groupOf(pending), Date.now() + pending.paceMs * (0.5 + Math.random()));
   try {
     rows = await cacheOps.fetchRange(range);
   } catch {
@@ -191,8 +204,9 @@ function requeue(entry: OwedRange, delayMs: number): void {
   armTimer();
 }
 
-function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates'>): void {
+function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'paceMs'>): void {
   for (const path of from.paths) into.paths.add(path);
+  into.paceMs = from.paceMs;
   into.afterSeq = Math.min(into.afterSeq, from.afterSeq);
   into.untilSeq = Math.max(into.untilSeq, from.untilSeq);
   into.hasCreates ||= from.hasCreates;
@@ -202,8 +216,9 @@ function promoteOnScreen(): void {
   const now = Date.now();
   let changed = false;
   for (const entry of dirty.values()) {
-    if (now < entry.dueAt && tierOf(entry).min === 0) {
-      entry.dueAt = now;
+    const promotedAt = Math.max(now, nextReadAt.get(groupOf(entry)) ?? 0);
+    if (promotedAt < entry.dueAt && tierOf(entry).min === 0) {
+      entry.dueAt = promotedAt;
       changed = true;
     }
   }
@@ -214,8 +229,8 @@ function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
 
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) promoteOnScreen();
+  onPageVisibilityChange(() => {
+    if (isPageVisible()) promoteOnScreen();
   });
 
   onlineManager.subscribe((online) => {

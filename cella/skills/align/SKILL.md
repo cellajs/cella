@@ -121,8 +121,8 @@ declared with `.channel` the twin of `organization`; files pair by role with the
   its diff changes. A change a later commit in the range rewrites is checked once, against the
   template file at `$new`.
 - **Skip**: a commit or hunk that changes only tests, stories or comments, and a change with no
-  counterpart in the app, such as attachment's file handling or what the organization does as the
-  spine (tenants, the lobby).
+  counterpart in the app, such as attachment's file handling or what the organization alone does
+  as the one channel per tenant (tenants, the lobby).
 - **Finding**: a pattern change the twin has not followed, confirmed by opening the app file; grep
   the app's other modules of that kind for the same old form. Not a finding: what typecheck
   reports, what an alignment's steps cover, a twin that reaches the same result under its own name.

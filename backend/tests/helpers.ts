@@ -111,7 +111,7 @@ const problemMembers = new Set(Object.keys(apiErrorSchema.shape));
 export const membersOf = (error: unknown) =>
   Object.fromEntries(Object.entries((error ?? {}) as ErrorResponse).filter(([member]) => !problemMembers.has(member)));
 
-/** Sends a request past the SDK and reads raw JSON: SDK parsing would hide a field the schema does not declare. */
+/** Sends a request past the SDK and reads raw JSON, for a path or a body the SDK's types do not take. */
 export async function rawJsonRequest(path: string, cookie: string, init: { method?: string; body?: unknown } = {}) {
   const { apiApp } = await import('#/routes');
   const response = await apiApp.request(path, {

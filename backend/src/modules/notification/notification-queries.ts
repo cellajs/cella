@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { and, asc, count, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
-import { type Access, appConfig, sessionAccess } from 'shared';
+import { and, asc, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { type Access, hierarchy, sessionAccess } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -13,11 +13,10 @@ import {
   type DigestFrequency,
   defaultPreferences,
   type InsertNotificationModel,
-  type NotificationPreferencesModel,
   notificationPreferencesTable,
   notificationsTable,
 } from '#/modules/notification/notification-db';
-import { notificationRowSchema } from '#/modules/notification/notification-schema';
+import { notificationRowSchema, type UpdatePreferencesInput } from '#/modules/notification/notification-schema';
 import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -69,7 +68,8 @@ export async function findNotificationsByUser(ctx: DbContext, { unreadOnly, offs
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(notificationsTable).where(where)), { limit, offset });
+  const rows = db.select({ id: notificationsTable.id }).from(notificationsTable).where(where);
+  return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
 }
 
 /** Counts the user's unread rows the inbox lists. */
@@ -109,7 +109,7 @@ export async function findPreferences(ctx: DbContext, { userId }: { userId: stri
 
 interface UpdatePreferencesOpts {
   userId: string;
-  values: Partial<Pick<NotificationPreferencesModel, 'mentionEmails' | 'commentEmails' | 'digest'>>;
+  values: UpdatePreferencesInput;
 }
 
 /** Writes the given preferences as their user; a user without a row gets one with the defaults for the rest. */
@@ -193,7 +193,7 @@ export async function findChannelsMinimal(ctx: DbContext, { channelIds }: { chan
   const unique = [...new Set(channelIds)];
 
   await Promise.all(
-    appConfig.channelEntityTypes.map(async (channelType) => {
+    hierarchy.channelTypes.map(async (channelType) => {
       const table = getEntityTable(channelType);
       const rows = await ctx.var.db.select(minimalBaseColumns(table)).from(table).where(inArray(table.id, unique));
       for (const row of rows) channels.set(row.id, toMinimalBase(channelType, row));

@@ -7,12 +7,18 @@ import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { env } from '#/env';
-import { ltiClaims, ltiNrps } from '#/lib/lti-vocabulary';
+import { ltiClaims, ltiNrps, ltiPreloadParam } from '#/lib/lti-vocabulary';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { spendHandoffToken } from '#/modules/auth/core';
 import { linkContext, ltiTabBlockReason } from '#/modules/lti-platform/helpers/context-channel';
 import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
-import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
+import {
+  launchCustom,
+  launchNamesRoleService,
+  launchOrigins,
+  launchTargetLinkUri,
+  readLaunchHint,
+} from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { ltiIssuerUrl, releasedClaims } from '#/modules/lti-platform/helpers/platform-offer';
 import { findLtiLaunchTarget, findLtiRegistration, type LaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
@@ -68,19 +74,19 @@ const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (request.prompt !== 'none') throw new LaunchError('invalid_request', 'prompt must be none');
   const { login_hint: loginHint, lti_message_hint: messageHint } = request;
   if (!loginHint || !messageHint || !isUuid(loginHint)) throw new LaunchError('login_required', noLaunchMatches);
-  return { nonce: request.nonce, loginHint, messageHint };
+  return { nonce: request.nonce, loginHint, ...readLaunchHint(messageHint) };
 };
 
 interface LaunchRecordRef {
   loginHint: string;
-  messageHint: string;
+  rawToken: string;
   clientId: string;
   sessionId: string;
 }
 
 /** Consumes the launch handoff token only for the originating session. */
-const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }: LaunchRecordRef) => {
-  const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken: messageHint, id: loginHint, sessionId }).catch((err) => {
+const spendLaunchRecord = async ({ loginHint, rawToken, clientId, sessionId }: LaunchRecordRef) => {
+  const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken, id: loginHint, sessionId }).catch((err) => {
     if (err instanceof AppError && err.status === 401) return null;
     throw err;
   });
@@ -111,13 +117,13 @@ const requireLaunchAllowed = async ({ personId, target }: { personId: string; ta
 };
 
 /** Builds LTI 1.3 resource link launch claims (sections 5.3 and 5.4); timestamps are added during signing. */
-const launchClaims = async ({ nonce, target, personId }: { nonce: string; target: LaunchTarget; personId: string }) => {
+const launchClaims = async ({ nonce, target, personId, preload }: { nonce: string; target: LaunchTarget; personId: string; preload: boolean }) => {
   const { account, installation, client, resourceLink } = target;
   const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
 
   const context = linkContext(resourceLink);
   const roles = ltiLaunchRoles({ personId, memberships, link: resourceLink, channel });
-  const custom = launchCustom(client);
+  const custom = { ...launchCustom(client), ...(preload && { [ltiPreloadParam]: 'true' }) };
   const readsMembers = installation.grantedScopes.includes(ltiNrps.accessScope);
 
   return {
@@ -178,14 +184,14 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   });
 
   try {
-    const { nonce, loginHint, messageHint } = requireValidAuthenticationRequest(request);
+    const { nonce, loginHint, rawToken, preload } = requireValidAuthenticationRequest(request);
     if (!sessionId) {
       if (request.resubmitted) throw new LaunchError('login_required', noLaunchMatches, 'no session in this browser');
       return resubmission(request);
     }
-    const { personId, target } = await spendLaunchRecord({ loginHint, messageHint, clientId: registration.id, sessionId });
-    const idToken = await signLtiIdToken(await launchClaims({ nonce, target, personId }));
-    log.info('LTI launch', { clientId: registration.id, resourceLinkId: target.resourceLink.id, installationId: target.account.id });
+    const { personId, target } = await spendLaunchRecord({ loginHint, rawToken, clientId: registration.id, sessionId });
+    const idToken = await signLtiIdToken(await launchClaims({ nonce, target, personId, preload }));
+    log.info('LTI launch', { clientId: registration.id, resourceLinkId: target.resourceLink.id, installationId: target.account.id, preload });
     return formResponse({ id_token: idToken });
   } catch (err) {
     if (!(err instanceof LaunchError)) throw err;

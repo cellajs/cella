@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: ShareLinkForm, sharedQuerySchema
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A share dialog opens through `openShareDialog`, and `?shared=true` lists only the shares that open now
 

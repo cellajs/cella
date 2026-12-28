@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { appConfig, type Theme } from 'shared';
+import { isEmbedded } from '~/lib/embedded-context';
 import { type Contrast, type Mode, uiStore } from '~/modules/common/ui-store';
 
 const root = document.documentElement;
@@ -34,8 +35,17 @@ function setBrandColor(theme: Theme) {
   root.style.setProperty('--brand', color);
 }
 
+/** The browser hands a frame the color scheme of the platform's iframe element, live: it wins over the mode stored here. */
+function followPlatformMode() {
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const follow = () => uiStore.getState().setMode(dark.matches ? 'dark' : 'light');
+  follow();
+  dark.addEventListener('change', follow);
+}
+
 /** Applies the stored appearance and follows the store, in this tab and others; runs once before the first render. */
 export function initThemer() {
+  if (isEmbedded) followPlatformMode();
   const { mode, theme, contrast } = uiStore.getState();
   setModeClass(mode);
   setBrandColor(theme);
@@ -47,6 +57,7 @@ export function initThemer() {
     if (state.contrast !== prev.contrast) setContrastAttribute(state.contrast);
   });
 
+  if (isEmbedded) return;
   // A store in another tab or same-origin frame updates this store only through a `storage` event
   window.addEventListener('storage', (event) => {
     if (event.key === uiStore.persist.getOptions().name) void uiStore.persist.rehydrate();

@@ -2,7 +2,7 @@
 breaking: false
 clientCacheBump: false
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Membership and invitation writes dispatch on the mutation bus
 

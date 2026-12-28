@@ -146,8 +146,7 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
     const locked = await lockHeldClaim(txCtx, ctx, claim);
     if (!locked) return undefined;
     const { bundle, current } = locked;
-    const { assemblyId, statusUrl, tusUrl } = assembly;
-    const recorded: BundleAssembly = { tokenHash: claim.token.hash, assemblyId, statusUrl, tusUrl };
+    const recorded: BundleAssembly = { ...assembly, tokenHash: claim.token.hash };
     const volumes = bundle.volumes.with(claim.volume - 1, { ...current, status: 'uploading' });
     return writeStart(txCtx, bundle, { volumes, assemblies: { ...bundle.assemblies, [claim.volume]: recorded } });
   });

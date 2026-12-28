@@ -7,14 +7,14 @@ import type { Binding, RowToCheck } from './types.ts';
  * Rejects a blank id or an entity type unknown to `entityHierarchy`.
  * @throws Error identifying `Row[index]`
  */
-export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityHierarchy: Pick<EntityHierarchy, 'getKind'>): void => {
+export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityHierarchy: Pick<EntityHierarchy, 'allTypes'>): void => {
   const prefix = index !== undefined ? `Row[${index}]` : 'Row';
 
   if (!row.entityType) {
     throw new Error(`[Permission] ${prefix} missing entityType`);
   }
 
-  if (!entityHierarchy.getKind(row.entityType)) {
+  if (!entityHierarchy.allTypes.includes(row.entityType)) {
     throw new Error(`[Permission] ${prefix} has invalid entityType: ${row.entityType}`);
   }
 

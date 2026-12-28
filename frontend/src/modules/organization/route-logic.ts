@@ -29,7 +29,7 @@ export const organizationLayoutBeforeLoad = async ({ params, cause }: Organizati
     findInCache: findOrganizationByIdOrSlug,
     detailQueryOptions: organizationQueryOptions,
     // The list is filtered by read grants: the slug of an organization the user may not read resolves to nothing
-    fetchBySlug: async (slug) => (await listOrganizations({ query: { slug, include: 'counts' } })).results.at(0),
+    fetchBySlug: async (slug) => (await listOrganizations({ query: { slug, include: ['counts'] } })).results.at(0),
     // Preloads and in-route param changes reuse a stale organization; a fresh entry revalidates it
     cause,
   });

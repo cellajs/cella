@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Runbooks
 
 Operational procedures for [Scaleway](https://www.scaleway.com/en/docs/) deployments via `pnpm cella infra`.

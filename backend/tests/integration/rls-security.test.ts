@@ -15,6 +15,7 @@ import { buildInsertableProduct } from '#/mocks';
 import { findSubjectRows, type NotificationSource } from '#/modules/notification/notification-sources';
 import { findUnseenCountsByUser } from '#/modules/seen/seen-queries';
 import { entityTables, getEntityTable } from '#/tables';
+import { cleanupEntityHierarchy, seedEntityHierarchy } from '../hierarchy-helpers';
 
 // Deterministic ids so cleanup can target the rows; a tenant's id is its organization's.
 const userAId = '00000000-0000-4000-a000-000000000001';
@@ -36,35 +37,8 @@ let seenByAvailable = false;
 
 const quoteIdent = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 
-async function seedEntityHierarchy(plan: TestEntityHierarchyPlan, createdBy: string, slugPrefix: string) {
-  for (const row of plan.seedChannelRows) {
-    // Every ancestor id column is NOT NULL on channel tables.
-    const ancestorNames = sql.join(
-      row.ancestorColumns.map((column) => sql.raw(quoteIdent(column.columnName))),
-      sql`, `,
-    );
-    const ancestorValues = sql.join(
-      row.ancestorColumns.map((column) => sql`${column.id}`),
-      sql`, `,
-    );
-    await maintenanceDb.execute(sql`
-      INSERT INTO ${sql.raw(quoteIdent(row.tableName))}
-        (id, entity_type, name, slug, created_by, ${ancestorNames})
-      VALUES
-        (${row.id}, ${row.channelType}, ${`RLS ${row.channelType}`}, ${`${slugPrefix}-${row.channelType}-${row.id.slice(0, 8)}`}, ${createdBy}, ${ancestorValues})
-      ON CONFLICT (id) DO NOTHING
-    `);
-  }
-}
-
-async function cleanupEntityHierarchy(executor: Pick<typeof maintenanceDb, 'execute'>, ...plans: TestEntityHierarchyPlan[]) {
-  for (const row of plans.flatMap((plan) => plan.seedChannelRows).reverse()) {
-    await executor.execute(sql`DELETE FROM ${sql.raw(quoteIdent(row.tableName))} WHERE id = ${row.id}`);
-  }
-}
-
 /** Product entities are the RLS-subject tables: one tenant policy each. */
-const rlsProductTypes = appConfig.productEntityTypes;
+const rlsProductTypes = hierarchy.productTypes;
 
 interface RlsProductFixture {
   entityType: ProductEntityType;
@@ -198,7 +172,7 @@ async function setupTestData() {
   `);
 
   for (const { fixture } of activeRlsProducts) {
-    await seedEntityHierarchy(fixture.plan, userAId, `rls-a-${Date.now()}`);
+    await seedEntityHierarchy(maintenanceDb, fixture.plan, { createdBy: userAId, slugPrefix: `rls-a-${Date.now()}` });
   }
 
   await maintenanceDb.execute(sql`
@@ -565,22 +539,12 @@ const rlsSuiteReady = await (async () => {
     // Every column identifying a channel below the organization carries the organization in its foreign key.
     type ChannelRow = TestEntityHierarchyPlan['seedChannelRows'][number];
     // Typed wide: with no channel below the organization the filter infers `never`.
-    const subOrganizationTypes: ChannelRow['channelType'][] = appConfig.channelEntityTypes.filter((type) => type !== 'organization');
+    const subOrganizationTypes: readonly ChannelRow['channelType'][] = hierarchy.channelTypesBelowOrganization;
 
     /** A channel row of `channelType` under `organizationId`, with a plan that seeds its ancestors and then the row. */
     const channelOfType = (channelType: ChannelRow['channelType'], organizationId: string) => {
       const plan = buildTestEntityHierarchyPlan({ entityType: channelType, organizationId, makeChannelId: () => randomUUID() });
-      const [parent] = plan.sqlChannelColumns;
-      const row: ChannelRow = {
-        channelType,
-        id: randomUUID(),
-        tableName: getTableName(entityTables[channelType]),
-        parentChannelType: parent.channelType,
-        parentId: parent.id,
-        parentIdKey: parent.idKey,
-        parentColumnName: parent.columnName,
-        ancestorColumns: plan.sqlChannelColumns,
-      };
+      const row: ChannelRow = { channelType, id: randomUUID(), ancestorColumns: plan.sqlChannelColumns };
       return { row, plan: { ...plan, seedChannelRows: [...plan.seedChannelRows, row] } };
     };
 
@@ -651,10 +615,10 @@ const rlsSuiteReady = await (async () => {
         const insert = (channelId: string) => {
           const ancestorColumns = local.row.ancestorColumns.map((ancestor) => (ancestor === column ? { ...ancestor, id: channelId } : ancestor));
           const seedChannelRows = [{ ...local.row, id: randomUUID(), ancestorColumns }];
-          return seedEntityHierarchy({ ...local.plan, seedChannelRows }, userAId, 'rls-fk');
+          return seedEntityHierarchy(maintenanceDb, { ...local.plan, seedChannelRows }, { createdBy: userAId, slugPrefix: 'rls-fk' });
         };
         // No move: the immutability trigger freezes a channel's ancestor ids.
-        return referenceCase(local.row.tableName, column.columnName, column.channelType, insert, null);
+        return referenceCase(getTableName(entityTables[local.row.channelType]), column.columnName, column.channelType, insert, null);
       }),
     );
 
@@ -740,8 +704,8 @@ const rlsSuiteReady = await (async () => {
       beforeAll(async () => {
         if (!rolesAvailable || !requiredTablesAvailable) return;
         for (const { foreign, local } of channelPairs.values()) {
-          await seedEntityHierarchy(foreign.plan, userBId, 'rls-fk-b');
-          await seedEntityHierarchy(local.plan, userAId, 'rls-fk-a');
+          await seedEntityHierarchy(maintenanceDb, foreign.plan, { createdBy: userBId, slugPrefix: 'rls-fk-b' });
+          await seedEntityHierarchy(maintenanceDb, local.plan, { createdBy: userAId, slugPrefix: 'rls-fk-a' });
         }
       });
 
@@ -784,11 +748,13 @@ const rlsSuiteReady = await (async () => {
 
     const seededChannelRowIdsByTable = new Map<string, string>([
       ['organizations', organizationAId],
-      ...iterableRlsProducts.flatMap(([, fixture]) => fixture.plan.seedChannelRows.map((row) => [row.tableName, row.id] as const)),
+      ...iterableRlsProducts.flatMap(([, fixture]) =>
+        fixture.plan.seedChannelRows.map((row) => [getTableName(entityTables[row.channelType]), row.id] as const),
+      ),
     ]);
 
     // Only target rows this suite seeds; a channel adds the ids of the channels above it.
-    const channelCases: ImmutableEntityCase[] = appConfig.channelEntityTypes.flatMap((entityType) => {
+    const channelCases: ImmutableEntityCase[] = hierarchy.channelTypes.flatMap((entityType) => {
       const tableName = getTableName(entityTables[entityType as keyof typeof entityTables]);
       const rowId = seededChannelRowIdsByTable.get(tableName);
       if (!rowId) return [];
@@ -799,7 +765,7 @@ const rlsSuiteReady = await (async () => {
     const seededProductRowIdsByTable = new Map<string, string>(iterableRlsProducts.map(([, fixture]) => [fixture.table, fixture.rowId]));
 
     // Product entities add organization_id.
-    const orgProductCases: ImmutableEntityCase[] = appConfig.productEntityTypes.flatMap((entityType) => {
+    const orgProductCases: ImmutableEntityCase[] = hierarchy.productTypes.flatMap((entityType) => {
       const tableName = getTableName(entityTables[entityType as keyof typeof entityTables]);
       const rowId = seededProductRowIdsByTable.get(tableName);
       if (!rowId) return [];

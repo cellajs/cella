@@ -1,8 +1,10 @@
 // review:unreviewed
 
 import type { YjsDocKey } from 'shared';
+import { yjsHttpChunkBytes } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import { ApiError, isUpdateRequired } from '~/lib/api';
+import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 import { pullYjsDiff, pushYjsDiff, type ServerEndReason } from '~/modules/common/yjs/query';
 import type { StoreProof } from '~/modules/common/yjs/store-writer';
 import type { ParkReason } from '~/query/local-user-db';
@@ -14,11 +16,6 @@ const httpPullMs = 10_000;
 // Debounce and max-wait bounds for batching local edits into one HTTP push.
 const httpPushDebounceMs = 500;
 const httpPushMaxWaitMs = 2_000;
-/**
- * Max unencoded push chunk size, keeping base64url payloads under the 1 MB API body limit.
- * @testSeam
- */
-export const httpChunkBytes = 512 * 1024;
 // Minimum interval between focus/visibility-triggered pulls.
 const httpPullGapMs = 2_000;
 // Exponential backoff bounds (rate limiter counts requests per minute).
@@ -66,7 +63,7 @@ function classify(error: unknown): Failure {
 const retryDelay = (attempt: number) => Math.min(httpRetryMs * 2 ** attempt, httpRetryMaxMs);
 
 // Groups updates into chunks up to `cap` bytes; larger updates wait for the 2 MB WebSocket limit.
-function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: Uint8Array[]; oversize: number } {
+function batchUpdates(updates: Uint8Array[], cap = yjsHttpChunkBytes): { batches: Uint8Array[]; oversize: number } {
   const batches: Uint8Array[] = [];
   let oversize = 0;
   let group: Uint8Array[] = [];
@@ -111,12 +108,12 @@ export class HttpLink {
   private pullTimer: ReturnType<typeof setInterval> | undefined;
   private readonly backoffs = new Set<() => void>();
 
-  // `held` when the handshake diff exceeds `httpChunkBytes`.
+  // `held` when the handshake diff exceeds `yjsHttpChunkBytes`.
   private handshake: 'pending' | 'proven' | 'held' = 'pending';
   private serverVector: Uint8Array | undefined;
 
   private queued: Uint8Array[] = [];
-  // True when a queued edit exceeds `httpChunkBytes` and must wait for WebSocket.
+  // True when a queued edit exceeds `yjsHttpChunkBytes` and must wait for WebSocket.
   private oversized = false;
   private posting = false;
   private inFlight = 0;
@@ -145,7 +142,7 @@ export class HttpLink {
       this.entered = true;
       this.pullTimer = setInterval(this.pullForEditor, httpPullMs);
       window.addEventListener('focus', this.handleFocus);
-      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      this.stopWatchingVisibility = onPageVisibilityChange(this.handleVisibilityChange);
       void this.pump(count);
       return true;
     })();
@@ -165,7 +162,7 @@ export class HttpLink {
     clearInterval(this.pullTimer);
     this.pullTimer = undefined;
     window.removeEventListener('focus', this.handleFocus);
-    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.stopWatchingVisibility?.();
     for (const cancel of this.backoffs) cancel();
     this.backoffs.clear();
   }
@@ -287,7 +284,7 @@ export class HttpLink {
     }
     let proof = this.port.handshakeProof();
     let update = Y.encodeStateAsUpdate(this.doc, this.serverVector);
-    if (update.length > httpChunkBytes) {
+    if (update.length > yjsHttpChunkBytes) {
       for (const batch of batchUpdates(backlog).batches) {
         if (!(await this.post(batch, count)) || !this.isCurrent(count)) return false;
       }
@@ -296,7 +293,7 @@ export class HttpLink {
       if (!(await this.pullUntilResponded(count))) return false;
       proof = this.port.handshakeProof();
       update = Y.encodeStateAsUpdate(this.doc, this.serverVector);
-      if (update.length > httpChunkBytes) {
+      if (update.length > yjsHttpChunkBytes) {
         if (count === this.enterCount) this.handshake = 'held';
         return false;
       }
@@ -350,14 +347,15 @@ export class HttpLink {
 
   // Only poll while an editor is actively observing in a visible tab.
   private readonly pullForEditor = () => {
-    if (this.active && this.port.watched() && document.visibilityState === 'visible') void this.pullOnce(this.enterCount);
+    if (this.active && this.port.watched() && isPageVisible()) void this.pullOnce(this.enterCount);
   };
 
   private readonly handleFocus = () => {
     if (Date.now() - this.lastPullAt >= httpPullGapMs) this.pullForEditor();
   };
 
+  private stopWatchingVisibility: (() => void) | undefined;
   private readonly handleVisibilityChange = () => {
-    if (document.visibilityState === 'visible') this.handleFocus();
+    if (isPageVisible()) this.handleFocus();
   };
 }

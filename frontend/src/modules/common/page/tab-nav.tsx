@@ -9,7 +9,6 @@ import type { PageHeaderContent } from '~/modules/common/page/header';
 import { useTabIndicator } from '~/modules/common/page/tab-indicator';
 import { TabNavItem, TabNavShell } from '~/modules/common/page/tab-nav-shell';
 import {
-  findActiveTab,
   hostsDataTabs,
   type NavTabOptions,
   type PageTab,
@@ -23,7 +22,7 @@ import { useScrollResetOnNavigate } from '~/modules/common/scroll-reset';
 import { getHasNavigated } from '~/routes/-nav-transition';
 
 interface PageTabNavProps extends NavTabOptions {
-  /** The route whose children (`staticData.navTab`) and tabs slot make the tabs. */
+  /** The route whose children (`staticData.navTab`) are the tabs. */
   parentRouteId: string;
   header?: PageHeaderContent;
   /** At the end of the bar, only where the route shows data tabs. */
@@ -32,8 +31,8 @@ interface PageTabNavProps extends NavTabOptions {
 }
 
 export function PageTabNav({ parentRouteId, header, end, className, ...placementOptions }: PageTabNavProps) {
-  const location = useTabLocation();
-  useNavTabRedirect(parentRouteId, location, placementOptions);
+  const { dataTabId, leafPath } = useTabLocation();
+  useNavTabRedirect(parentRouteId, leafPath, placementOptions);
 
   if (showsTabsInMenu(parentRouteId)) return null;
 
@@ -42,7 +41,7 @@ export function PageTabNav({ parentRouteId, header, end, className, ...placement
   return (
     <LinkTabNav
       tabs={tabs}
-      activeId={findActiveTab(tabs, location)?.id}
+      activeId={dataTabId ?? tabs.find((tab) => tab.path === leafPath)?.id}
       header={header}
       end={hostsDataTabs(parentRouteId) ? end : undefined}
       className={className}

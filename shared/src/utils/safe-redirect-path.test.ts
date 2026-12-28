@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { describe, expect, it } from 'vitest';
 import { safeRedirectPath as safe } from './safe-redirect-path.ts';

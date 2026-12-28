@@ -3,7 +3,7 @@ breaking: false
 clientCacheBump: false
 grep: usage.day, ApiKeyRefusal, appExportedChanges, export-changes.app
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Request spans record their rejection, role and request id, and CDC and the backend send named events
 

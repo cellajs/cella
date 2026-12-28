@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: shareCode, share_code, shareConstraints, shareCodeLength, shareLinkPath, productShareLink, presentShareCode, shareLinkLimiter, spreadSecretColumns, share-links
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A row has one link: a share opens its short link to visitors, and the share code goes
 

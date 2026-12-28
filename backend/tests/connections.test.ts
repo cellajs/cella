@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { clearSessionCache } from '#/middlewares/guard/session-cache';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
+import { connectionsTable } from '#/modules/connections/connections-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { defaultHeaders } from './fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection, linkIdentity } from './helpers';
@@ -147,6 +148,29 @@ describe('connections, managed per tenant by system admins', async () => {
     const left = await db.select().from(identitiesTable).where(eq(identitiesTable.userId, student.id));
     expect(left).toEqual([{ ...launched, connectionId: null }]);
     await expectRejection(await call(deleteConnection, { path, headers }), 404, 'not_found');
+  });
+
+  // Bug: the list returned the tenant's LTI connections too, and the delete ended one its organization's admins manage.
+  it("leaves the tenant's LTI connections out of its list and its delete", async () => {
+    const headers = await adminHeaders();
+    const organization = await createTestOrganization();
+    const values = {
+      organizationId: organization.id,
+      kind: 'lti',
+      issuer: 'https://lms.test',
+      clientId: nanoid(8),
+      name: 'lms',
+      status: 'active',
+    } as const;
+    const [lti] = await db
+      .insert(connectionsTable)
+      .values({ ...values, privateJwk: 'a key the check needs, never decrypted' })
+      .returning();
+
+    expect(dataOf(await call(listConnections, { path: { tenantId: organization.id }, headers })).results).toEqual([]);
+    const path = { tenantId: organization.id, connectionId: lti.id };
+    await expectRejection(await call(deleteConnection, { path, headers }), 404, 'not_found');
+    expect(await db.$count(connectionsTable, eq(connectionsTable.id, lti.id))).toBe(1);
   });
 
   it('returns 404 for a tenant that does not exist', async () => {

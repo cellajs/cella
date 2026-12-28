@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: idbKvStorage, frameKvStorage, extraLocalUserStores, skipHydration
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A per-user store registers itself with `localUserPersist`
 

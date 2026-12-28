@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: tableBarFilters, useRowSelection, barFilters
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A list builds its filters once
 

@@ -7,11 +7,12 @@ import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
-import { servedColumns } from '#/db/utils/served-columns';
+import type { UnservedColumnsOf } from '#/db/utils/served-columns';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { knownAuthMethods, stepUpProofs } from '#/modules/auth/core/auth-methods';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { usersTable } from '#/modules/user/user-db';
+import { pick } from '#/utils/pick';
 
 /**
  * `mfa` when the sign-in proved a second factor (`steppedUpVia` at creation), `regular` otherwise.
@@ -81,17 +82,11 @@ export const sessionsTable = defineTable(
   ],
 );
 
-// `revokedBy` stays in the table for the audit trail: a response identifies no writer by its raw id.
-const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(sessionsTable);
-/** Every column but the secrets and `revokedBy`: what any response may carry. */
-export const servedSessionColumns = responseColumns;
-
-const { id, userId, kind, authMethod, connectionId, createdAt, expiresAt } = servedSessionColumns;
 /** The columns of {@link SessionFacts}. */
-export const sessionFactColumns = { id, userId, kind, authMethod, connectionId, createdAt, expiresAt };
+export const sessionFactColumns = pick(sessionsTable, ['id', 'userId', 'kind', 'authMethod', 'connectionId', 'createdAt', 'expiresAt']);
 
-/** A session row as {@link servedSessionColumns} reads it. */
-export type SessionModel = Omit<typeof sessionsTable.$inferSelect, 'secretHash' | 'steppedUpSecretHash' | 'browserKeyHash' | 'revokedBy'>;
+/** A session row as a response carries it. */
+export type SessionModel = Omit<typeof sessionsTable.$inferSelect, UnservedColumnsOf<typeof sessionsTable>>;
 
 /** What the guards know about a session: fixed when it was created, so the auth cache may hold them until it ends. */
 export type SessionFacts = Pick<SessionModel, keyof typeof sessionFactColumns>;

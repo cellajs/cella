@@ -22,6 +22,7 @@ export const actorRefSchema = z
     'x-tags': schemaTags('embedded', 'actors', 'cella'),
   });
 
+/** A union because zod-to-openapi emits a contradictory `allOf` for `.nullable()` refs. */
 export const nullableActorRefSchema = z.union([actorRefSchema, z.null()]);
 
 export type ActorRef = z.infer<typeof actorRefSchema>;

@@ -3,6 +3,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Suspense } from 'react';
+import { FocusViewContainer } from '~/modules/common/focus-view';
 import { PageSpinner } from '~/modules/common/spinner';
 import { useCan } from '~/modules/entities/use-can';
 import { MembersTable } from '~/modules/memberships/members-table/members-table';
@@ -16,13 +17,13 @@ export function EmbeddedOrganizationComponent() {
   const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
   const can = useCan();
   return (
-    <div className="container pt-4">
+    <FocusViewContainer className="gap-0 pt-4">
       <h1 className="mb-4 text-lg font-medium">{organization.name}</h1>
       {can('read', 'user', organization) && (
         <Suspense fallback={<PageSpinner />}>
           <MembersTable key={organization.id} channel={organization} />
         </Suspense>
       )}
-    </div>
+    </FocusViewContainer>
   );
 }

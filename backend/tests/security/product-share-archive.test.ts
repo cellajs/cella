@@ -15,13 +15,13 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, orgContextOf, type TestTenant } from './helpers';
 
-// No archive closes an organization, where the template homes its shareable type: this mock lets an archive close it.
+// No archive blocks an organization, where the template homes its shareable type: this mock lets an archive block it.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   return {
     ...actual,
-    archiveCloses: (...[action, row, archivedIds, overrides]: Parameters<typeof actual.archiveCloses>) =>
-      actual.archiveCloses(action, row, archivedIds, overrides) ||
+    isBlockedByArchive: (...[action, row, archivedIds, overrides]: Parameters<typeof actual.isBlockedByArchive>) =>
+      actual.isBlockedByArchive(action, row, archivedIds, overrides) ||
       (action !== 'read' && actual.hierarchy.isProduct(row.entityType) && archivedIds.has(row.channelIds.organization ?? '')),
   };
 });

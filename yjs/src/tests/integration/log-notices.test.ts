@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { appConfig, type YjsDocKey } from 'shared';
+import { hierarchy, type YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeLogNotice, type LogNotice, yjsLogChannel } from '#/modules/yjs/helpers/yjs-log';
@@ -21,7 +21,7 @@ const { appendUpdate, findDocument } = await import('../../data/storage');
 const organizationId = '00000000-0000-4000-a000-0000000000c1';
 const userId = '00000000-0000-4000-a000-0000000000c2';
 
-const docOf = (): YjsDocKey => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), organizationId });
+const docOf = (): YjsDocKey => ({ entityType: hierarchy.productTypes[0], entityId: randomUUID(), organizationId });
 
 let admin: pg.Client;
 let listener: pg.Client;

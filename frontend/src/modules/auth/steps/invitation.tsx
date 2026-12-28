@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { type GetSignInOfferResponse, sendMagicLink } from 'sdk';
+import { type GetRedeemedLinkResponse, type GetSignInOfferResponse, sendMagicLink } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { ApiError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
@@ -12,7 +12,6 @@ import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
 import { useSsoAlternatives } from '~/modules/auth/sso-method';
-import type { RedeemedLink } from '~/modules/auth/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
@@ -20,7 +19,13 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
 /** Landing step for a signed-out visitor holding an invitation. */
-export function InvitationStep({ tokenData, federations }: { tokenData: RedeemedLink; federations?: GetSignInOfferResponse['federations'] }) {
+export function InvitationStep({
+  tokenData,
+  federations,
+}: {
+  tokenData: GetRedeemedLinkResponse;
+  federations?: GetSignInOfferResponse['federations'];
+}) {
   const { t } = useTranslation();
   const { redirect } = useSearch({ from: '/_public/auth/authenticate' });
 

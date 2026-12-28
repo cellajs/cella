@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { StxBase } from 'sdk';
-import { stxSchema } from 'shared/sync/stx';
+import { zStxBase } from 'sdk/zod.gen';
 import { isRecord } from 'shared/utils/as-record';
 import type { DehydratedMutation, QueryOrgContext } from '~/query/types';
 
@@ -44,7 +44,7 @@ export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
     organizationId: stringOrUndefined(variables.organizationId),
     id: variables.id,
     ops: isRecord(variables.ops) ? variables.ops : {},
-    fieldTimestamps: stxSchema.safeParse(variables.stx).data?.fieldTimestamps ?? {},
+    fieldTimestamps: zStxBase.safeParse(variables.stx).data?.fieldTimestamps ?? {},
   };
 }
 

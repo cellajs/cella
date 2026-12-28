@@ -48,7 +48,7 @@ interface HomeHierarchy {
 
 /** Possible home channel types below the organization, deepest first. */
 const homeLevels = (entityType: string, hierarchy: EntityHierarchy) => {
-  const homes = resolveHierarchy(hierarchy).hierarchy.possibleHomeChannels(entityType);
+  const homes = resolveHierarchy(hierarchy).getPossibleHomeChannels(entityType);
   return { levels: homes.filter((type) => type !== 'organization'), organizationIsHome: homes.includes('organization') };
 };
 
@@ -131,20 +131,12 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
 
-  const ancestors = hierarchy.getOrderedAncestors(entityType).filter((type) => type !== 'organization');
-  const stamped: Record<string, string | null> = Object.fromEntries(ancestors.map((type) => [entityIdColumnKey(type), null]));
-
   const homeType = homeLevels(entityType, hierarchy).levels.find((type) => hasId(input, type));
   const home = homeType ? { type: homeType, entity: await readHome(ctx, input[entityIdColumnKey(homeType)] as string, homeType) } : null;
-  if (home) {
-    const homeRow: Record<string, unknown> = home.entity;
-    stamped[entityIdColumnKey(home.type)] = home.entity.id;
-    for (const ancestor of hierarchy.getOrderedAncestors(home.type)) {
-      if (ancestor === 'organization') break;
-      const id = homeRow[entityIdColumnKey(ancestor)];
-      stamped[entityIdColumnKey(ancestor)] = typeof id === 'string' ? id : null;
-    }
-  }
+  // A row without a home channel below the organization is homed at the organization.
+  const ids = hierarchy.resolveAncestorIdsAt(entityType, home?.type ?? 'organization', home?.entity ?? { id: row.organizationId });
+  if (!ids) throw new Error(`[product-home] ${entityType} has no ancestor ${home?.type}`);
+  const { organizationId: _, ...stamped } = ids;
 
   requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }));
   // Casts: columns and home are built dynamically per hierarchy level.

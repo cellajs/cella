@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: createLtiContextChannel, ltiContextRole, setsUpLtiContext, lti_context_not_set_up
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The first launch into an LTI context sets it up, whatever the person's role
 

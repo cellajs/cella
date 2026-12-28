@@ -2,9 +2,10 @@
 
 import { z } from '@hono/zod-openapi';
 import { maxLength } from '#/db/utils/constraints';
-import { isFetchableUrl } from '#/lib/guarded-fetch';
-import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiImportIssues } from '#/modules/auth/flows/lti/lti-contexts-db';
+import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
+import { fetchableUrlSchema, isFetchableUrl } from '#/lib/guarded-fetch';
+import { canvasMembers, lisRoleUri, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
+import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { orderByQuerySchema, pageQuerySchema, validDomainSchema, validUuidSchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 
@@ -21,16 +22,24 @@ export const ltiIdSchema = z.string().min(1).max(255);
 /** A profile claim, kept only when it fits a column; a longer or empty one is dropped. */
 export const profileClaim = z.string().min(1).max(maxLength.field).optional().catch(undefined);
 
-const platformUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
+/** What a platform releases of a person, in a launch and in a member list alike. */
+export const ltiPersonClaimsSchema = z.object({ name: profileClaim, given_name: profileClaim, family_name: profileClaim, email: profileClaim });
+
+/** A person's LIS roles, each as its full URI. */
+export const ltiRolesSchema = z
+  .array(z.string().max(maxLength.url))
+  .max(100)
+  .transform((roles) => roles.map(lisRoleUri));
+
 const memberListSchema = z.array(z.string().max(maxLength.field)).max(100);
 
 /** A platform's OpenID configuration with the members the spec requires; unknown members are dropped. */
 export const ltiPlatformConfigurationSchema = z.object({
   issuer: z.string().max(maxLength.field).refine(isFetchableUrl),
-  authorization_endpoint: platformUrlSchema,
-  registration_endpoint: platformUrlSchema,
-  jwks_uri: platformUrlSchema,
-  token_endpoint: platformUrlSchema,
+  authorization_endpoint: fetchableUrlSchema,
+  registration_endpoint: fetchableUrlSchema,
+  jwks_uri: fetchableUrlSchema,
+  token_endpoint: fetchableUrlSchema,
   authorization_server: z.string().max(maxLength.url).optional(),
   token_endpoint_auth_methods_supported: memberListSchema,
   token_endpoint_auth_signing_alg_values_supported: memberListSchema,
@@ -56,12 +65,6 @@ export const ltiRegistrationResponseSchema = z.object({ client_id: z.string().mi
 /** An opaque value a platform hands over, such as a login or message hint; Canvas's message hint is a signed token. */
 const platformValueSchema = z.string().max(4096).optional();
 
-/** An ID token: a few kilobytes, more with many custom parameters. */
-const idTokenSchema = z
-  .string()
-  .max(32 * 1024)
-  .optional();
-
 /** Login initiation params (Security Framework 1.1, 5.1.1.1); the login handler rejects missing fields. */
 export const ltiLoginParamsSchema = z.object({
   iss: z.string().max(maxLength.field).optional().describe('LTI platform issuer identifier.'),
@@ -79,7 +82,12 @@ export const ltiLoginParamsSchema = z.object({
 
 /** What a platform posts to the launch URL (Security Framework 1.1, 5.1.1.3): an ID token, or an error. */
 export const ltiLaunchFormSchema = z.object({
-  id_token: idTokenSchema.describe('Signed LTI launch ID token.'),
+  /** A few kilobytes, more with many custom parameters. */
+  id_token: z
+    .string()
+    .max(32 * 1024)
+    .optional()
+    .describe('Signed LTI launch ID token.'),
   state: z.string().max(maxLength.url).optional().describe('State parameter sent in the login initiation request.'),
   error: z
     .string()
@@ -90,11 +98,9 @@ export const ltiLaunchFormSchema = z.object({
 });
 
 /** What the launch page posts to the finish route: the platform's launch, and the value the frame kept for it. */
-export const ltiFinishFormSchema = z.object({
-  id_token: idTokenSchema,
-  state: z.string().max(maxLength.url).optional(),
-  storage_value: z.string().max(maxLength.field).optional(),
-});
+export const ltiFinishFormSchema = ltiLaunchFormSchema
+  .pick({ id_token: true, state: true })
+  .extend({ storage_value: z.string().max(maxLength.field).optional() });
 
 /** The one-use code a finished launch hands the embedded page, to redeem for its session token. */
 export const ltiHandoffBodySchema = z.object({ code: z.string().max(maxLength.field) });
@@ -126,21 +132,31 @@ export const listLtiContextsQuerySchema = pageQuerySchema.extend({
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc'),
 });
 
-export const ltiContextSchema = z.object({
-  id: z.string(),
-  connectionId: z.string().nullable().describe('LTI connection that last launched this context, or null if deleted.'),
-  contextId: z.string().describe('Platform identifier for the LTI context.'),
-  label: z.string().nullable().describe('Short context label from the platform, such as a course code.'),
-  title: z.string().nullable(),
-  channel: channelBaseSchema,
-  membershipsUrl: z.string().nullable().describe('Platform NRPS memberships URL from the last launch that provided one, or null.'),
-  importRanAt: z.string().nullable().describe('Timestamp of the last member import, or null before the first run.'),
-  importFoundCount: z.int().nullable().describe('Number of users found on the platform during the last member import.'),
-  importIssue: z
-    .enum(ltiImportIssues)
-    .nullable()
-    .describe(
+/** The columns of an LTI context that a response carries. */
+export const ltiContextRowSchema = describeFields(
+  createSelectSchema(ltiContextsTable).pick({
+    id: true,
+    connectionId: true,
+    contextId: true,
+    label: true,
+    title: true,
+    membershipsUrl: true,
+    importRanAt: true,
+    importFoundCount: true,
+    importIssue: true,
+    createdAt: true,
+  }),
+  {
+    connectionId: 'LTI connection that last launched this context, or null if deleted.',
+    contextId: 'Platform identifier for the LTI context.',
+    label: 'Short context label from the platform, such as a course code.',
+    membershipsUrl: 'Platform NRPS memberships URL from the last launch that provided one, or null.',
+    importRanAt: 'Timestamp of the last member import, or null before the first run.',
+    importFoundCount: 'Number of users found on the platform during the last member import.',
+    importIssue:
       'Reason the last member import did not complete, or null if all members were synced. Covers re-registration required, rejected platform URL, rejected scope/token/member list, retryable or exhausted failure, page cap or member limit exceeded, or inactive connection, organization, or channel.',
-    ),
-  createdAt: z.string().describe('Timestamp when the first launch recorded this context.'),
-});
+    createdAt: 'Timestamp when the first launch recorded this context.',
+  },
+);
+
+export const ltiContextSchema = ltiContextRowSchema.extend({ channel: channelBaseSchema });

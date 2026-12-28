@@ -2,9 +2,10 @@
 
 import { sql } from 'drizzle-orm';
 import { boolean, jsonb, text, varchar } from 'drizzle-orm/pg-core';
-import { type ChannelEntityType, hierarchy } from 'shared';
+import type { ChannelEntityType } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import { maxLength } from '#/db/utils/constraints';
+import { channelPathSql } from '#/db/utils/path-column';
 import { channelPublishedColumn } from '#/db/utils/published-column';
 import { tenantEntityColumns } from '#/db/utils/tenant-entity-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -24,5 +25,5 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   /** Tool arrangement per slot, stored sparse: a missing slot renders the manifest defaults. */
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
   /** Root-first ID path, generated from the row's own id and its ancestor id columns. */
-  path: text().generatedAlwaysAs(sql.raw(hierarchy.pathColumnSql(entityType))),
+  path: text().generatedAlwaysAs(sql.raw(channelPathSql(entityType))),
 });

@@ -5,7 +5,7 @@ import { PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormProvider, useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ApiKey, CreateServiceAccountResponse, ServiceAccount } from 'sdk';
+import type { ApiKey, CreateApiKeyResponse, ServiceAccount } from 'sdk';
 import { zCreateServiceAccountBody } from 'sdk/zod.gen';
 import { hierarchy } from 'shared';
 import type { z } from 'zod';
@@ -35,12 +35,10 @@ const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
-/** A key from the create response, the only response that carries its plaintext. */
-type CreatedApiKey = NonNullable<CreateServiceAccountResponse['apiKey']>;
-
 interface CreateApiKeyFormProps {
   organization: EnrichedOrganization;
-  onCreated: (apiKey: CreatedApiKey) => void;
+  /** Gets the key from the create response, the only response that carries its plaintext. */
+  onCreated: (apiKey: CreateApiKeyResponse) => void;
 }
 
 function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
@@ -146,7 +144,7 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
     );
     if (!steppedUp) return;
 
-    const onCreated = ({ id, secret }: CreatedApiKey) => {
+    const onCreated = ({ id, secret }: CreateApiKeyResponse) => {
       setSecrets((prev) => ({ ...prev, [id]: secret }));
       setOpenTile([id]);
     };

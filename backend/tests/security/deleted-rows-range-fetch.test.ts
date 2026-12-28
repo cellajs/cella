@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
+import { buildPolicyIndex, entityIdColumnKey, hierarchy, policyMatrix } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -26,7 +26,7 @@ const placingKeys = (entityType: string) =>
     'createdAt',
     'publishedAt',
     'deletedAt',
-    ...hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]),
+    ...hierarchy.getOrderedAncestors(entityType).map((type) => entityIdColumnKey(type)),
   ]);
 
 /** A range fetch gives a reader who joined after a delete only a tombstone of the deleted row, never its content. */

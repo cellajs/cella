@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
 import { ltiNrps } from '#/lib/lti-vocabulary';
-import { autoPostPage, launchRejectionPage } from '#/modules/lti-platform/helpers/launch-pages';
-import { ltiLaunchRoutes, ltiMemberRoutes, ltiPlatformRoutes, ltiResourceLinkRoutes, ltiTabRoutes } from '#/modules/lti-platform/lti-platform-routes';
+import { ltiMemberRoutes, ltiPlatformRoutes, ltiResourceLinkRoutes, ltiTabRoutes } from '#/modules/lti-platform/lti-platform-routes';
 import {
   approveLtiInstallationOp,
   deleteLtiInstallationOp,
@@ -21,7 +19,7 @@ import {
   listLtiTabsOp,
   updateLtiResourceLinkOp,
 } from '#/modules/lti-platform/operations/lti-resource-links';
-import { buildLtiLaunchInitiationOp, startLtiLaunchOp } from '#/modules/lti-platform/operations/start-lti-launch';
+import { startLtiLaunchOp } from '#/modules/lti-platform/operations/start-lti-launch';
 import { startLtiToolRegistrationOp } from '#/modules/lti-platform/operations/start-lti-tool-registration';
 import { readListPage, sliceOf } from '#/utils/list-page';
 
@@ -88,24 +86,10 @@ resourceLinks.openapi(ltiResourceLinkRoutes.deleteLtiResourceLink, async (ctx) =
 });
 
 resourceLinks.openapi(ltiResourceLinkRoutes.startLtiLaunch, async (ctx) =>
-  ctx.json(await startLtiLaunchOp(ctx, ctx.req.valid('param').ltiResourceLinkId), 200),
+  ctx.json(await startLtiLaunchOp(ctx, ctx.req.valid('param').ltiResourceLinkId, ctx.req.valid('query')), 200),
 );
 
 export const ltiResourceLinkHandlers = resourceLinks;
-
-const launches = new OpenAPIHono<Env>();
-
-// A 401 carries a rejection page too: the frame shows the outcome either way.
-launches.openapi(ltiLaunchRoutes.initiateLtiLaunchLogin, async (ctx) => {
-  try {
-    return autoPostPage(ctx, await buildLtiLaunchInitiationOp(ctx.req.valid('query').token));
-  } catch (err) {
-    if (!(err instanceof AppError) || err.status !== 401) throw err;
-    return launchRejectionPage(ctx, err);
-  }
-});
-
-export const ltiLaunchHandlers = launches;
 
 const members = new OpenAPIHono<Env>();
 

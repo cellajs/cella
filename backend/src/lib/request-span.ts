@@ -3,7 +3,6 @@
 import { type Attributes, trace } from '@opentelemetry/api';
 import { decodeJwt } from 'jose';
 import { appConfig } from 'shared';
-import { pageOrganizationHeader } from 'shared/page-organization';
 import type { Env, GuardVariables, RequestContext } from '#/core/context';
 import { type UsageDays, usageDays } from '#/middlewares/active-days';
 import type { ProofType } from '#/modules/activities/activities-db';
@@ -16,9 +15,21 @@ const userAgentMaxLength = 512;
 
 const readMethods = new Set(['GET', 'HEAD']);
 
-/** A read for an organization not its page's; a request without `pageOrganizationHeader` is none. */
-const isBackgroundRead = (method: string, pageOrganizationId: string | undefined, organizationId: string): boolean =>
-  pageOrganizationId !== undefined && pageOrganizationId !== organizationId && readMethods.has(method);
+/**
+ * A read for an organization other than its page's, by the `/@<slug>` path in its `Referer`.
+ * A `Referer` that is missing or cut to its origin counts as the person's read: retention ends an organization nobody was active in.
+ */
+export const isBackgroundRead = (
+  method: string,
+  referer: string | undefined,
+  { id, slug }: Pick<GuardVariables['organization'], 'id' | 'slug'>,
+): boolean => {
+  const firstSegment = URL.parse(referer ?? '')
+    ?.pathname.toLowerCase()
+    .split('/')[1];
+  if (!firstSegment || !readMethods.has(method)) return false;
+  return firstSegment !== `@${slug}` && firstSegment !== `@${id}`;
+};
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
@@ -118,8 +129,8 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
-  const { organizationId, tenant, organization, user, proof }: ActingAs = ctx.var;
-  const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
+  const { organizationId, tenant, organization, user, proof }: ActingAs & { organization?: Pick<GuardVariables['organization'], 'slug'> } = ctx.var;
+  const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header('referer'), organization);
   // A rejection behind a redirect counts by its own status: it is no usage and stamps no active day.
   const { rejection, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
   const status = rejection?.status ?? ctx.res.status;

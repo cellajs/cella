@@ -15,7 +15,6 @@ const roles = createRoleRegistry([adminRole, memberRole] as const);
 type Role = typeof adminRole | typeof memberRole;
 const organizationOf = (elevated: Role[]) =>
   createEntityHierarchy(roles)
-    .user()
     .organization({ roles: [adminRole, memberRole], elevated })
     .build();
 

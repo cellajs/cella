@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: setupProblems, processingLatency
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A health component is a status and a reason
 

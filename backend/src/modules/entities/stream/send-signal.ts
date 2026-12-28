@@ -5,7 +5,7 @@ import { accessDecisions, type StreamSubscriber } from '#/modules/entities/helpe
 import type { Audience } from '#/modules/entities/stream/audiences';
 import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { isDeclaredSignal } from '#/modules/entities/stream/signal-registry';
-import { computeJitterWindow, organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import { jitterWindowFor, organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamSignal } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -27,7 +27,7 @@ function audienceSubscribers(audience: Audience): StreamSubscriber[] {
 export async function sendSignal(
   type: StreamSignalType,
   audience: Audience,
-  about: { organizationId?: string | null; subjectId?: string | null; requestId?: string | null },
+  about: { organizationId?: string | null; subjectId?: string | null; channelId?: string; requestId?: string | null },
 ): Promise<void> {
   if (!isDeclaredSignal(type, audience.kind)) {
     log.error('Signal rejected: no module declared this type for this audience', { type, audience: audience.kind });
@@ -37,9 +37,9 @@ export async function sendSignal(
   if (subscribers.length === 0) return;
 
   const signal: StreamSignal = { type, organizationId: about.organizationId ?? null, subjectId: about.subjectId ?? null };
+  if (about.channelId) signal.channelId = about.channelId;
   if (about.requestId) signal.requestId = about.requestId;
-  if (audience.kind === 'readers' && audience.row.entityType === 'organization' && audience.row.id) {
-    signal.jitterWindow = computeJitterWindow(audience.row.id);
-  }
+  // Readers refresh what the signal is about: each at its own moment of a window that grows with their number.
+  if (audience.kind === 'readers') signal.jitterWindow = jitterWindowFor(subscribers.length);
   await sendToSubscribers(subscribers, { event: 'signal', data: signal });
 }

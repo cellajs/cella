@@ -8,6 +8,7 @@ import { AppError } from '#/core/app-error';
 import { requireReadableRows } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import type { SliceRows } from '#/db/utils/list-total';
+import type { pageQuerySchema } from '#/schemas/common-schemas';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { type SeqRange, seqRangeOf } from '#/utils/seq-range';
 
@@ -18,15 +19,11 @@ export interface PageSlice {
 }
 
 /** The paging params as `pageQuerySchema` parses them, and the range bounds of a product list. */
-interface PageQuery {
-  pageToken?: string;
-  maxPageSize: number;
-  skip: number;
-  /** The fields each row carries; changing them keeps a token valid: the rows and their order stay the same. */
-  include?: readonly string[];
-  afterSeq?: number;
-  untilSeq?: number;
-}
+type PageQuery = z.infer<typeof pageQuerySchema> &
+  Partial<SeqRange> & {
+    /** The fields each row carries; changing them keeps a token valid: the rows and their order stay the same. */
+    include?: readonly string[];
+  };
 
 /** Rows before a token's position a page rereads, to find the previous page's last rows after earlier rows left. */
 const anchorReach = 10;
@@ -110,7 +107,7 @@ export async function readListPage<T, E extends object = object>(
   const position = pageToken ? openPageToken(pageToken, purpose) : { offset: 0, anchors: [] };
   const reach = skip || !position.anchors.length ? 0 : Math.min(anchorReach, position.offset);
   const start = position.offset + skip - reach;
-  const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
+  const { items, total, totalCapped, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
   if (checksAuthoringRules) requireReadableRows(items);
 
   const isAnchor = (row: unknown) => {
@@ -132,6 +129,7 @@ export async function readListPage<T, E extends object = object>(
     results,
     nextPageToken: page.length > maxPageSize ? sealPageToken(next, purpose) : undefined,
     totalSize: total,
+    ...(totalCapped && { totalCapped }),
     ...(positionLost && { positionLost: true as const }),
   };
 }

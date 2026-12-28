@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
-import { type EntityType, isProduct, type ProductEntityType } from 'shared';
+import { type EntityType, hierarchy, type ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 
 const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined);
@@ -9,7 +9,7 @@ const keyHead = (key: unknown): string | undefined => (Array.isArray(key) && typ
 /** The product whose synced rows a key holds, which only its `list` and `detail` keys do. */
 export function productTypeOf(key: unknown): ProductEntityType | undefined {
   const head = keyHead(key);
-  return isProduct(head) && Array.isArray(key) && (key[1] === 'list' || key[1] === 'detail') ? head : undefined;
+  return hierarchy.isProduct(head) && Array.isArray(key) && (key[1] === 'list' || key[1] === 'detail') ? head : undefined;
 }
 
 /** The default `TFiltered` fits both `createEntityKeys` and `createProductKeys`, whose filtered builders differ. */

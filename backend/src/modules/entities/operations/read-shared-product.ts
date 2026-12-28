@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getColumns } from 'drizzle-orm';
 import { type Access, checkAccess, type ProductEntityType, rowToCheck } from 'shared';
 import { isSwitchOn } from 'shared/config-switch';
 import type { DbContext, TenantDbContext } from '#/core/context';
@@ -32,27 +32,23 @@ export async function visitorShareRead<T>(
   return undefined;
 }
 
+/** A whole shared row, whose other columns depend on its entity type. */
+export type SharedRow = Record<string, unknown> & { id: string; shareEndsAt: string | null };
+
 /**
  * The shared row holding the link code the visitor presents, or undefined unless the permission engine lets the visitor read the row.
  * The row comes whole, for the server's own use: a visitor reads only the row's visitor view.
  */
-export async function readSharedRow(
-  readCtx: TenantDbContext,
-  entityType: ProductEntityType,
-  access: Access,
-): Promise<(Record<string, unknown> & { id: string }) | undefined> {
+export async function readSharedRow(readCtx: TenantDbContext, entityType: ProductEntityType, access: Access): Promise<SharedRow | undefined> {
   const code = 'visitor' in access ? access.linkCode : undefined;
   if (!code || !isSwitchOn({ product: entityType })) return undefined;
 
   const table = shareTableOf(entityType);
-  const [row]: Record<string, unknown>[] = await readCtx.var.db
-    .select()
+  const rows: SharedRow[] = await readCtx.var.db
+    .select({ ...getColumns(table), id: table.id, shareEndsAt: table.shareEndsAt })
     .from(table)
     .where(and(eq(table.linkCode, code), eq(table.shared, true), eq(table.organizationId, readCtx.var.organizationId)))
     .limit(1);
-  const rowId = row?.id;
-  if (typeof rowId !== 'string') return undefined;
-
-  const opened = checkAccess(access, 'read', rowToCheck(entityType, { ...row, id: rowId })).allowed;
-  return opened ? { ...row, id: rowId } : undefined;
+  const row = rows.at(0);
+  return row && checkAccess(access, 'read', rowToCheck(entityType, row)).allowed ? row : undefined;
 }

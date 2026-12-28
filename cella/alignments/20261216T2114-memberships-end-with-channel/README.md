@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: memberships-listeners, end-brought-along-memberships, endBroughtAlongMemberships
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A channel's delete ends the memberships it brought along in its own commit
 

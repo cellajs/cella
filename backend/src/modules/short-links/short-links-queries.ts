@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 
 /**
@@ -12,10 +12,7 @@ export const findSharedRows = async (ctx: DbContext, code: string) => {
   const { rows } = await ctx.var.db.execute<{ organization_id: string; entity_type: string }>(
     sql`SELECT organization_id, entity_type FROM public.find_shared_row(${code})`,
   );
-  return rows.flatMap((row) => {
-    const entityType = appConfig.productEntityTypes.find((type) => type === row.entity_type);
-    return entityType ? [{ organizationId: row.organization_id, entityType }] : [];
-  });
+  return rows.flatMap((row) => (hierarchy.isProduct(row.entity_type) ? [{ organizationId: row.organization_id, entityType: row.entity_type }] : []));
 };
 
 /**
@@ -26,8 +23,7 @@ export const findLinkedRows = async (ctx: DbContext, code: string) => {
   const { rows } = await ctx.var.db.execute<{ organization_id: string; entity_type: string; id: string }>(
     sql`SELECT organization_id, entity_type, id FROM public.find_linked_row(${code})`,
   );
-  return rows.flatMap((row) => {
-    const entityType = appConfig.productEntityTypes.find((type) => type === row.entity_type);
-    return entityType ? [{ organizationId: row.organization_id, entityType, id: row.id }] : [];
-  });
+  return rows.flatMap((row) =>
+    hierarchy.isProduct(row.entity_type) ? [{ organizationId: row.organization_id, entityType: row.entity_type, id: row.id }] : [],
+  );
 };

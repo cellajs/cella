@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: roleFromClaims, role-from-claims, capFederationRole
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A federation gives the least role
 

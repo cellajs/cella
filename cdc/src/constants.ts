@@ -3,6 +3,9 @@
 /** Publication CDC reads, created over captured tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';
 
+/** Replication slot CDC reads unless `CDC_SLOT_NAME` specifies another. */
+export const defaultCdcSlotName = 'cdc_slot';
+
 /** Limits and timings for replication, retries, sync counters, buffers, and health. */
 export const resourceLimits = {
   replication: {

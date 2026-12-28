@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: BackButton, SourceButtons, usableSources, onBack, onCrop, isPassedEndRefusal, useAudioRecorder, useUppyUpload, share.last_day, share.with_anyone, share.people_with_access, use_recording, use_image, use_video, retake, capture_failed, files_summary
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Share and upload dialogs pick with segments, and a closed upload dialog keeps its files
 

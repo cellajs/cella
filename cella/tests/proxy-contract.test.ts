@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

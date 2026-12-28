@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Failure modes
 
 Engineering reference mapping sync failure modes to their recovery tier, owning function, and open findings.
@@ -44,10 +44,10 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Stream errors, closes, or goes silent | Watchdog reconnects with backoff, or immediately when the tab is shown, leads or is back online (`handleStreamFailure`, `wake`) | | |
+| Stream errors, closes, or goes silent | Watchdog reconnects with backoff, immediately when the tab is shown or leads, and at a random moment of the reconnect spread once back online (`handleStreamFailure`, `wake`) | | |
 | Request hangs (packet drop or reload mid-flight) | Connectivity probe switches offline and pauses writes (`apiFetch`); in-flight sync writes persist and replay (`shouldDehydrateMutation`) | | |
 | Catchup hangs or fails | Timed out to stream failure path (`handleCatchupFailure`); never blocks writes | | |
-| CDC stops reading WAL | | `cdc_away` pings re-enable stale-time refetches (`setSyncHealth`) | |
+| CDC stops reading WAL | | `cdcAway` pings re-enable stale-time refetches (`setSyncHealth`) | |
 | Row moved out of a user's read access while offline, or its `moveOut` event was missed | | Catchup returns the lane's last move; a client that has not stored it invalidates lane queries, refetches visible ones (`handleStreamCatchup`), and refetches hosts (`invalidateLane`) | |
 | Leader tab closes or Web Locks unavailable | Web Locks hands leadership to another tab, or tab self-elects directly (`initTabCoordinator`) | | |
 | Tab returns from public page while another tab leads | | Runs one catchup on connect (`connect`), dropping forwarded events meanwhile (`followLeader`) | |
@@ -62,13 +62,3 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | Device offline past tombstone retention | | | Resets and refetches immediately (`startOver`) |
 | Create/update arrives after row deleted | Frame has no `seq`; client fetches nothing (`handleProductChange`) | | |
 | Unknown change or signal type from newer release | Skipped safely (`readFrame`, `handleStreamSignal`) | | |
-
-### Range response cache
-
-| Failure | Normal path | Recovery | Full reset |
-| --- | --- | --- | --- |
-| Cached response predates a write | Tenant writes increment `tenantWriteCount`; older responses are never served (`rangeResponseCache`) | | |
-| Reader loses access or changes role | Auth/permission guards run first; hits match exact permission cache key (`permissionCacheKeyOf`) | | |
-| Per-user filtered list query | Any param beyond `afterSeq`, `untilSeq`, `maxPageSize` bypasses cache (`rangeFetchParams`) | | |
-| Single client replays range fetch | Bounded hits per cached response before falling back to route and limiter (`maxServesPerEntry`) | | |
-| Row written outside API tenant transactions (CDC/jobs) | | Serves stale row until TTL expires (`rangeCacheTtlMs`) | **Open finding (none):** tab keeps stale row until row changes again (mitigated by one API process) |

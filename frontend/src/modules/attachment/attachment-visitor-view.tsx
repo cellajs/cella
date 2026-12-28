@@ -3,7 +3,7 @@
 import { DownloadIcon, FileClockIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
+import type { LinkCard, OpenAttachmentShareResponse, PresignAttachmentShareUrlsResponse } from 'sdk';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
@@ -33,7 +33,7 @@ export function AttachmentVisitorView(share: VisitorViewProps) {
 }
 
 /** A shared link holds no file to sign: the card in the response is all a visitor needs. */
-function SharedLink({ title, linkCard }: { title: string; linkCard: NonNullable<OpenAttachmentShareResponse['linkCard']> }) {
+function SharedLink({ title, linkCard }: { title: string; linkCard: LinkCard }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <h1 className="sr-only">{title}</h1>

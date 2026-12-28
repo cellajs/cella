@@ -18,7 +18,6 @@ import {
   organizationPublishResponseSchema,
   organizationSchema,
   organizationUpdateBodySchema,
-  organizationWithMembershipSchema,
 } from '#/modules/organization/organization-schema';
 import { batchResponseSchema, includeQuerySchema, listPageSchema, organizationParamSchema } from '#/schemas';
 
@@ -33,7 +32,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
       "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
     request: { body: jsonBody(organizationCreateBodySchema) },
     responses: {
-      201: json('Organization created', batchResponseSchema(organizationWithMembershipSchema), mockBatchOrganizationsResponse()),
+      201: json('Organization created', batchResponseSchema(organizationSchema), mockBatchOrganizationsResponse()),
       ...errors(409),
     },
   }),

@@ -13,7 +13,8 @@ interface AsideAnchorProps {
 /** Marks section `id` for the scroll spy; the last one leaves room to scroll to the top. */
 export function AsideAnchor({ id, className, children }: AsideAnchorProps) {
   return (
-    <div className={cn('last:mb-12 md:last:mb-[70vh]', className)}>
+    // `relative`: in a sheet the anchor would otherwise stay put while the section scrolls.
+    <div className={cn('relative last:mb-12 md:last:mb-[70vh]', className)}>
       <div id={spyAnchorId(id)} className="absolute -mt-16 h-16 w-[.05rem]" />
       {children}
     </div>

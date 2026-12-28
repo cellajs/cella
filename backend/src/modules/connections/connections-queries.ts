@@ -6,7 +6,7 @@ import type { ActorId, ServiceAccountId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
-  type ConnectionKind,
+  type ConnectionModel,
   connectionsTable,
   type InsertConnectionModel,
   isLtiConnection,
@@ -23,22 +23,19 @@ import { pick } from '#/utils/pick';
 /** Every column but the private key. */
 const connectionColumns = servedColumns(connectionsTable);
 
-interface FindConnectionsByTenantOpts {
-  organizationId: string;
-  /** Every kind when left out. */
-  kind?: ConnectionKind;
-}
-
-/** The tenant's connections, oldest first, without private keys; a `pending` LTI connection is left out. */
-export const findConnectionsByTenant = async (ctx: DbContext, { organizationId, kind }: FindConnectionsByTenantOpts): Promise<ServedConnection[]> =>
+/** The tenant's connections of one kind, oldest first, without private keys; a `pending` LTI connection is left out. */
+export const findConnectionsByTenant = async (
+  ctx: DbContext,
+  { organizationId, kind }: Pick<ConnectionModel, 'organizationId' | 'kind'>,
+): Promise<ServedConnection[]> =>
   ctx.var.db
     .select(connectionColumns)
     .from(connectionsTable)
     .where(
       and(
         eq(connectionsTable.organizationId, organizationId),
-        kind ? eq(connectionsTable.kind, kind) : undefined,
-        or(ne(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')),
+        eq(connectionsTable.kind, kind),
+        kind === 'lti' ? ne(connectionsTable.status, 'pending') : undefined,
       ),
     )
     .orderBy(...creationOrder(connectionsTable, 'asc'));

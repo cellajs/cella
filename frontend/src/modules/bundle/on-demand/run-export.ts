@@ -2,14 +2,14 @@
 
 import type { Bundle, StartBundleVolumeResponse } from 'sdk';
 import { type BundleEntry, isFileEntry, safeFileName, utf8Length } from 'shared/bundle/entries';
-import { collectBundle, finishBundle } from 'shared/bundle/finish-bundle';
 import { browserZipLimits, bundleLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
-import type { BundleVolume } from 'shared/bundle/volumes';
 import { generateId } from 'shared/utils/entity-id';
 import { ApiError, isGatewayError, isNetworkError } from '~/lib/api';
 import { captureHandledError } from '~/lib/monitoring';
+import { collectBundle, finishBundle } from '~/modules/bundle/on-demand/finish-bundle';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
+import type { BundleVolume } from '~/modules/bundle/on-demand/volumes';
 import { ZipRejectedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type {

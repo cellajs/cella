@@ -7,8 +7,7 @@ import type { OrgContext, UserContext } from '#/core/context';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { withActorRef } from '#/modules/actors/actor-refs';
-import { membershipShownTo } from '#/modules/memberships/helpers/select';
+import { membershipShownTo, toMembershipBase } from '#/modules/memberships/helpers/select';
 import { findMembershipByIdInOrg, updateMembership } from '#/modules/memberships/memberships-queries';
 import { memberSettingKeys, type membershipUpdateBodySchema } from '#/modules/memberships/memberships-schema';
 import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
@@ -75,5 +74,5 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
 
   log.info('Membership updated', { userId: updatedMembership.userId, membershipId: updatedMembership.id });
 
-  return withActorRef(ctx, membershipShownTo(updatedMembership, actorId));
+  return membershipShownTo(toMembershipBase(updatedMembership), actorId);
 }

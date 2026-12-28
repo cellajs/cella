@@ -5,7 +5,6 @@ import {
   type ChannelEntityType,
   checkAccess,
   hierarchy,
-  isProduct,
   readGrants,
   readsWholeChannel,
   recordFromKeys,
@@ -42,7 +41,7 @@ export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<
     entities: recordFromKeys(descendants, (type) => countOf(`${entityCountPrefix}${type}`)),
     entitiesSelf: recordFromKeys(descendants, (type) => countOf(`${entityCountHomePrefix}${type}`)),
     activity: recordFromKeys(
-      descendants.filter((descendant) => isProduct(descendant)),
+      descendants.filter((descendant) => hierarchy.isProduct(descendant)),
       (type): { created: number | null; updated: number | null } => ({
         created: counts[`${lastCreatedPrefix}${type}`] ?? null,
         updated: counts[`${lastUpdatedPrefix}${type}`] ?? null,

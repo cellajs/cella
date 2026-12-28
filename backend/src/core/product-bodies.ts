@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig, type ProductEntityType } from 'shared';
-import { batchUpdateMax } from 'shared/sync/sync-pace';
+import { batchUpdateMax } from 'shared/api-constants';
 import type { ActorContext } from '#/core/context';
 import { registerFieldOperations, requireNoAncestorColumns } from '#/core/openapi-validation';
 import { isArrayDelta } from '#/core/stx/array-delta';
@@ -89,11 +89,15 @@ const checkOps = (val: { ops: Record<string, unknown>; stx?: StxBase }, ctx: z.R
   }
 };
 
-/** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its time in `stx`. */
-export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
-  const partialOps = z.object(opsShape).partial().describe('Fields to update; provide at least one field.');
-  return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema.optional() }).superRefine(checkOps));
-}
+/** One row's `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its time in `stx`. */
+const updateShape = <T extends z.ZodRawShape>(opsShape: T) => ({
+  ops: z.object(opsShape).partial().describe('Fields to update; provide at least one field.'),
+  stx: stxBaseSchema.optional(),
+});
+
+/** Update schema for `{ ops, stx }`. */
+export const createUpdateSchema = <T extends z.ZodRawShape>(opsShape: T) =>
+  registerFieldOperations(z.object(updateShape(opsShape)).superRefine(checkOps));
 
 /** Shared batch-update response semantics appended to each route's `description`. */
 export const batchUpdateTerms = 'Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.';
@@ -101,11 +105,7 @@ export const batchUpdateTerms = 'Rows the caller may not update are listed in `r
 /** A product's batch update body: its rows, each the single update's `{ ops, stx }` with the id of a different row. */
 const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T) =>
   z
-    .object({
-      id: validUuidSchema.describe('ID of the item to update.'),
-      ops: z.object(opsShape).partial().describe('Fields to update; provide at least one field.'),
-      stx: stxBaseSchema.optional(),
-    })
+    .object({ id: validUuidSchema.describe('ID of the item to update.'), ...updateShape(opsShape) })
     .superRefine(checkOps)
     .array()
     .min(1)

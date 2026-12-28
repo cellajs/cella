@@ -1,8 +1,9 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
+import type { GenExtensionValueMetadata } from 'sdk/docs-types';
 import type { GuardEnv, GuardContext as Guarded } from '#/core/context';
-import type { ExtensionType, ExtensionValueMetadata, SecurityRequirement, XMiddlewareHandler } from '#/core/openapi-extensions';
+import type { ExtensionType, SecurityRequirement, XMiddlewareHandler } from '#/core/openapi-extensions';
 import type { RateLimitPolicy } from '#/middlewares/rate-limiter/types';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
 
@@ -38,7 +39,7 @@ type XMiddlewareOpts<P extends readonly Guarded[], Q extends readonly Guarded[]>
 );
 
 /** Per extension type, by middleware function name. */
-const extensionValueMetadata = new Map<ExtensionType, Map<string, ExtensionValueMetadata>>();
+const extensionValueMetadata = new Map<ExtensionType, Map<string, GenExtensionValueMetadata>>();
 
 /** What every `xMiddleware` documented, for the spec's `x-extensions`. */
 export const getExtensionValueMetadata = () => extensionValueMetadata;
@@ -59,7 +60,7 @@ export const xMiddleware = <const P extends readonly Guarded[] = [], const Q ext
   const policy = options.type === 'x-rate-limiter' ? options.policy : undefined;
 
   if (description && type) {
-    const values = extensionValueMetadata.get(type) ?? new Map<string, ExtensionValueMetadata>();
+    const values = extensionValueMetadata.get(type) ?? new Map<string, GenExtensionValueMetadata>();
     values.set(functionName, { name, description, policy });
     extensionValueMetadata.set(type, values);
   }

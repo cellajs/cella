@@ -70,7 +70,12 @@ export function mockParseResult(
     type: `${type}.${overrides.action === 'delete' ? 'deleted' : 'created'}` as CdcActivity['type'],
   });
 
-  return { activity, rowData: { id: activity.subjectId ?? 'unknown' }, oldRowData: null, tableMeta: tableMetaOf(kind, type) };
+  const rowData = {
+    ...recordFromKeys(channelIdColumnKeys, () => null),
+    organizationId: activity.organizationId,
+    id: activity.subjectId ?? 'unknown',
+  };
+  return { activity, rowData, oldRowData: null, tableMeta: tableMetaOf(kind, type) };
 }
 
 type Row = Record<string, unknown> & { id?: string };

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { type ChannelEntityType, hierarchy, isProduct, recordFromKeys } from 'shared';
+import { type ChannelEntityType, hierarchy, recordFromKeys } from 'shared';
 import { withFakerSeed } from '#/mocks/faker-seed';
 import { generateMockMembershipCounts } from '#/mocks/mock-membership-counts';
 import { mockRefDate } from '#/mocks/mock-timestamps';
@@ -9,7 +9,7 @@ import { mockRefDate } from '#/mocks/mock-timestamps';
 /** Counts for the channel's configured descendants, matching `channelIncludedSchema`. */
 export const generateMockChannelCounts = (channelType: ChannelEntityType, key: string) => {
   const descendants = hierarchy.getOrderedDescendants(channelType);
-  const productDescendants = descendants.filter(isProduct);
+  const productDescendants = descendants.filter(hierarchy.isProduct);
 
   const entities = withFakerSeed(`${key}:entities`, () => recordFromKeys(descendants, () => faker.number.int({ min: 0, max: 500 })));
 

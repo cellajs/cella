@@ -13,7 +13,7 @@ interface Req {
 const { batchCreateAttachments, updateAttachment, batchDeleteAttachments, listAttachments } = vi.hoisted(() => ({
   batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; rejectedIds: string[] }> => ({ results: [], rejectedIds: [] })),
   updateAttachment: vi.fn(async (_req: Req): Promise<unknown> => ({})),
-  batchDeleteAttachments: vi.fn(async (_req: Req): Promise<unknown> => ({ results: [], rejectedIds: [] })),
+  batchDeleteAttachments: vi.fn(async (_req: Req): Promise<unknown> => ({ rejectedIds: [] })),
   listAttachments: vi.fn(async (_req: unknown): Promise<unknown> => ({ results: [], totalSize: 0 })),
 }));
 
@@ -142,7 +142,7 @@ describe('a delete of a row whose create is queued offline', () => {
     });
     batchDeleteAttachments.mockImplementation(async () => {
       order.push('delete');
-      return { results: [], rejectedIds: [] };
+      return { rejectedIds: [] };
     });
     await goOnline();
     await settled('delete');
@@ -167,7 +167,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
     expect(homeList().map(({ id }) => id)).toEqual([att2]);
 
-    batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [] }));
+    batchDeleteAttachments.mockImplementation(async () => ({ rejectedIds: [] }));
     await goOnline();
     await settled('delete');
 
@@ -189,7 +189,7 @@ describe('a remote change of a row with a pending mutation', () => {
     listAttachments.mockResolvedValue({ results: [renamed], totalSize: 1 });
     await readRange();
 
-    batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [att1] }));
+    batchDeleteAttachments.mockImplementation(async () => ({ rejectedIds: [att1] }));
     // The list fetch returns the stored rows, existing ones only (`existingRows`).
     listAttachments.mockResolvedValue({ results: [renamed, attachment(att2, { deletedAt: null })], totalSize: 2 });
     await goOnline();

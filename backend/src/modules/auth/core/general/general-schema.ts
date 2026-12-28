@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, roles } from 'shared';
+import { roles } from 'shared';
 import { federationRefSchema } from '#/modules/auth/core/federations/federations-schema';
-import { validEmailSchema } from '#/schemas';
+import { channelEntityTypeSchema, validEmailSchema } from '#/schemas';
 
 export const emailBodySchema = z.object({ email: validEmailSchema });
 
@@ -23,7 +23,7 @@ export const redeemedLinkSchema = z.object({
   /** What the invitation assigns, for the signed-in user to confirm before accepting with their own account. */
   invitation: z
     .object({
-      channelType: z.enum(appConfig.channelEntityTypes),
+      channelType: channelEntityTypeSchema,
       /** Where the channel is, so an accept opens it through the notification link. */
       organizationId: z.string(),
       channelId: z.string(),

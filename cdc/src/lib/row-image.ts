@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { type PermissionRowData, permissionRowDataSchema } from 'shared/sync/permission-row-data';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 
@@ -12,13 +13,24 @@ function snakeToCamel(str: string): string {
  * Maps a pgoutput row to camelCase keys using `columnNameMap` with `snakeToCamel` fallback.
  * @throws If the row lacks a string `id`.
  */
-export function convertRowKeys(row: RowData, columnNameMap: Map<string, string>): CdcRowData {
+function convertRowKeys(row: RowData, columnNameMap: Map<string, string>): CdcRowData {
   const result: RowData = {};
   for (const [key, value] of Object.entries(row)) {
     result[columnNameMap.get(key) ?? snakeToCamel(key)] = value;
   }
   if (typeof result.id !== 'string') throw new Error(`convertRowKeys: row missing "id" field`);
   return { ...result, id: result.id };
+}
+
+/**
+ * `convertRowKeys` for a captured table's row, with null for an ancestor id column it lacks: a change written before
+ * the migration that added the column still waits in the WAL, and its row had no such ancestor.
+ */
+export function rowImageOf(tableMeta: TableMeta, row: RowData): CdcRowData {
+  const image = convertRowKeys(row, tableMeta.columnNameMap);
+  if (tableMeta.kind !== 'entity') return image;
+  for (const ancestor of hierarchy.getOrderedAncestors(tableMeta.type)) image[entityIdColumnKey(ancestor)] ??= null;
+  return image;
 }
 
 /** Returns string value for `key` on a camelCase row, or null. */

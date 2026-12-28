@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, hierarchy, MissingAncestorError, rowToCheck, rowToCheckFrom } from 'shared';
+import { entityIdColumnKey, hierarchy, MissingAncestorError, rowToCheck, rowToCheckFrom } from 'shared';
 import { describe, expect, it } from 'vitest';
 
 describe('shared rowToCheckFrom', () => {
@@ -9,7 +9,7 @@ describe('shared rowToCheckFrom', () => {
   if (!productWithAncestors) throw new Error('No product entity types with ancestors found: hierarchy config may be empty');
 
   const ancestors = hierarchy.getOrderedAncestors(productWithAncestors);
-  const ancestorIdKeys = ancestors.map((a) => appConfig.entityIdColumnKeys[a]);
+  const ancestorIdKeys = ancestors.map((a) => entityIdColumnKey(a));
 
   const fullAncestorChannelIds = () => Object.fromEntries(ancestorIdKeys.map((key) => [key, `test-${key}`]));
 
@@ -52,7 +52,7 @@ describe('rowToCheck: carries the row', () => {
   const product = hierarchy.productTypes.find((t) => hierarchy.getOrderedAncestors(t).length > 0);
   if (!product) throw new Error('No product entity types with ancestors found');
 
-  const ancestorIds = Object.fromEntries(hierarchy.getOrderedAncestors(product).map((a) => [appConfig.entityIdColumnKeys[a], `test-${a}`]));
+  const ancestorIds = Object.fromEntries(hierarchy.getOrderedAncestors(product).map((a) => [entityIdColumnKey(a), `test-${a}`]));
 
   const entity = { ...ancestorIds, id: 'e1', createdBy: 'u1', linkCode: 'code-1', name: 'irrelevant' };
 

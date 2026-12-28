@@ -26,8 +26,8 @@ export const uploadAttachmentFiles = async (files: File[], organizationId: strin
 
       uppy
         .on('transloadit:complete', (assembly) => {
-          // A failed assembly reaches the assembly-error listener
-          if (assembly.error) return;
+          // A failed or canceled assembly reaches the error listeners
+          if (assembly.ok !== 'ASSEMBLY_COMPLETED') return;
           const attachments = parseUploadedAttachments(uploadResultsOf<'attachment'>(assembly), organizationId);
           if (attachments.length !== files.length) return reject(new Error('Upload returned fewer files than it was given'));
           resolve(attachments.sort((a, b) => rowIds.indexOf(a.id) - rowIds.indexOf(b.id)));

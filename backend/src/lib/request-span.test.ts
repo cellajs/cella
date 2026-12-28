@@ -1,8 +1,27 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { requestSpanAttributes } from '#/lib/request-span';
+import { isBackgroundRead, requestSpanAttributes } from '#/lib/request-span';
 import { adminRole, memberRole } from '../../tests/fixtures';
+
+// Retention ends an organization nobody was active in: a read whose page is unknown must count as the person's.
+describe('isBackgroundRead', () => {
+  const organization = { id: '019a8f2c-7d41-7a3b-9c12-5e6f7a8b9c0d', slug: 'acme' };
+
+  it.each([
+    ["a read from the organization's page", 'GET', 'https://app.example/@acme/organization/members?q=jane', false],
+    ['a read from its page by id', 'GET', `https://app.example/@${organization.id}`, false],
+    ['a read from its page in capitals', 'GET', 'https://app.example/@Acme', false],
+    ["a read from another organization's page", 'GET', 'https://app.example/@acme-two/organization', true],
+    ['a read from a page outside any organization', 'GET', 'https://app.example/home', true],
+    ["a write from another organization's page", 'POST', 'https://app.example/@other', false],
+    ['a read without a Referer', 'GET', undefined, false],
+    ['a read whose Referer is cut to its origin', 'GET', 'https://app.example/', false],
+    ['a read whose Referer is no URL', 'GET', 'not a url', false],
+  ])('%s', (_name, method, referer, background) => {
+    expect(isBackgroundRead(method, referer, organization)).toBe(background);
+  });
+});
 
 // A monitor reads these names to count usage per organization and day, and the users an error reached.
 describe('requestSpanAttributes', () => {

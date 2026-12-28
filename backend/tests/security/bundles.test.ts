@@ -530,7 +530,7 @@ describe('Bundles', async () => {
   it("must not give a member or another admin the organization's bundle totals and newest activity times", async () => {
     await create();
     const counts = async (user: { sessionCookie: string }) => {
-      const query = { include: 'counts' };
+      const query = { include: ['counts' as const] };
       const read = dataOf(await call(getOrganization, { path: path(), query, headers: as(user) }));
       const list = dataOf(await call(listOrganizations, { query, headers: as(user) }));
       return [read.included.counts, list.results.find((row) => row.id === organization.id)?.included.counts];

@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { isRecord } from 'shared/utils/as-record';
+import { frameRequestSubjects } from '~/lib/embedded-messages';
 
 /** Values the framed LTI tool put, by origin and then by key; they last as long as the frame. */
 export type PlatformStorage = Map<string, Map<string, string>>;
@@ -16,7 +17,7 @@ interface StorageReply {
   targetOrigin: string;
 }
 
-const supportedSubjects = ['lti.capabilities', 'lti.put_data', 'lti.get_data'];
+const storageSubjects = ['lti.capabilities', 'lti.put_data', 'lti.get_data'];
 
 /** Limits per origin, never below the draft's 500 keys and 4096 bytes; a byte count sums keys and values in UTF-8. */
 export const storageCapacity = { keys: 500, bytes: 64 * 1024, origins: 10 };
@@ -41,9 +42,11 @@ export function replyToStorageMessage(event: Pick<MessageEvent, 'data' | 'origin
   });
   const replyError = (code: string, message: string) => reply({ error: { code, message } });
 
-  if (!supportedSubjects.includes(subject)) return replyError('unsupported_subject', `${subject} is not supported`);
+  if (!storageSubjects.includes(subject)) return replyError('unsupported_subject', `${subject} is not supported`);
   if (typeof messageId !== 'string' && typeof messageId !== 'number') return replyError('bad_request', 'message_id is required');
-  if (subject === 'lti.capabilities') return reply({ supported_messages: supportedSubjects.map((supported) => ({ subject: supported })) });
+  if (subject === 'lti.capabilities') {
+    return reply({ supported_messages: [...storageSubjects, ...frameRequestSubjects].map((supported) => ({ subject: supported })) });
+  }
 
   const { key, value } = data;
   if (typeof key !== 'string' || !key) return replyError('bad_request', 'key must be a non-empty string');

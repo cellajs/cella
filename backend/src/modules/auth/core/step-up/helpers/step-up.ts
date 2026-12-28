@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { isAuthMethodEnabled } from 'shared';
-import type { StepUpProof } from '#/modules/auth/core/auth-methods';
+import { type FactorMethod, factorMethods, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { TimeSpan } from '#/utils/time-span';
 
 /** What a user can offer to step up; `enroll` sets up a new factor and steps the session up with it. */
@@ -22,10 +22,8 @@ export type StepUpKind = (typeof stepUpKinds)[number];
 /** How long a sign-in or a step-up counts as a fresh proof of presence. */
 export const stepUpWindow = new TimeSpan(10, 'm');
 
-type Factor = Extract<StepUpMethod, 'passkey' | 'totp'>;
-
 /** The second-factor methods the app has on: a factor of another method counts for nothing. */
-export const countingFactorMethods = (): Factor[] => (['passkey', 'totp'] as const).filter((method) => isAuthMethodEnabled(method));
+export const countingFactorMethods = (): FactorMethod[] => factorMethods.filter((method) => isAuthMethodEnabled(method));
 
 export interface StepUpState {
   /** The session proved its user's presence within the window, or at any time for `system`, well enough for the step-up kind. */
@@ -33,7 +31,7 @@ export interface StepUpState {
   /** What the user can offer to step up for the step-up kind. */
   methods: StepUpMethod[];
   /** The second factor that proves the session now, by a step-up or by its sign-in; null without one. */
-  factor: Factor | null;
+  factor: FactorMethod | null;
   /** The step-up stamp that proves presence; null when the sign-in proves it, or nothing does. */
   proof: StepUpProof | null;
   /** When the proving step-up stamp or sign-in was made, an ISO timestamp; null while not stepped up, and for `system`. */

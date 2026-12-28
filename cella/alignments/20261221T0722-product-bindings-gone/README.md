@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: productBindings, boundRowsWhere, findBoundHosts, lockBoundHostsOf, boundCounter, isBoundRow, boundHostIdOf
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Product bindings and bound rows are gone
 

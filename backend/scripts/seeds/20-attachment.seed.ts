@@ -36,13 +36,13 @@ export interface AttachmentSeedHome {
 
 /** Every channel of the nearest type an attachment cannot do without, in the organizations; in id order, which a re-seed repeats. */
 export const attachmentHomesIn = async (organizations: { id: string }[]): Promise<AttachmentSeedHome[]> => {
-  const homeType = hierarchy.possibleHomeChannels('attachment').at(-1) ?? 'organization';
+  const homeType = hierarchy.getPossibleHomeChannels('attachment').at(-1) ?? 'organization';
   const organizationIds = new Set(organizations.map(({ id }) => id));
   const table = getEntityTable(homeType);
   const channels: Record<string, unknown>[] = await db.select().from(table).orderBy(asc(table.id));
 
   return channels.flatMap((channel) => {
-    const ids = hierarchy.ancestorIdsHomedAt('attachment', homeType, channel);
+    const ids = hierarchy.resolveAncestorIdsAt('attachment', homeType, channel);
     const organizationId = ids?.organizationId;
     if (!ids || !organizationId || !organizationIds.has(organizationId)) return [];
     const { organizationId: _, ...home } = ids;

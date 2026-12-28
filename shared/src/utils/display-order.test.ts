@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { describe, expect, it } from 'vitest';
 import { defaultOrder, getEdgeOrder, getOrderBetween, getRelativeOrder, orderGap } from './display-order.ts';

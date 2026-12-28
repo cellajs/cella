@@ -3,9 +3,10 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { PgoutputPlugin } from 'pg-logical-replication';
-import { appConfig, hierarchy } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { buildTestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
+import { getEntityTable } from '#/tables';
 import { cdcPublicationName } from '../../constants';
 import { env } from '../../env';
 import { cdcDb } from '../../lib/db';
@@ -59,7 +60,7 @@ export async function seedAttachmentHome(organizationId: string): Promise<Attach
       sql`, `,
     );
     await cdcDb.execute(sql`
-      INSERT INTO ${sql.identifier(row.tableName)} (id, entity_type, name, slug, ${ancestorNames})
+      INSERT INTO ${getEntityTable(row.channelType)} (id, entity_type, name, slug, ${ancestorNames})
       VALUES (${row.id}, ${row.channelType}, ${`home ${row.channelType}`}, ${`home-${row.id}`}, ${ancestorValues})
     `);
   }
@@ -68,7 +69,7 @@ export async function seedAttachmentHome(organizationId: string): Promise<Attach
   const columns = Object.fromEntries(
     plan.sqlChannelColumns
       .filter(({ channelType }) => channelType !== 'organization')
-      .map(({ channelType, id }) => [appConfig.entityIdColumnKeys[channelType], nullable.has(channelType) ? null : id]),
+      .map(({ channelType, id }) => [entityIdColumnKey(channelType), nullable.has(channelType) ? null : id]),
   );
 
   const remove = async () => {
@@ -77,7 +78,7 @@ export async function seedAttachmentHome(organizationId: string): Promise<Attach
     await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_id IN (${channelIds})`);
     // Children before parents.
     for (const row of [...plan.seedChannelRows].reverse())
-      await cdcDb.execute(sql`DELETE FROM ${sql.identifier(row.tableName)} WHERE id = ${row.id}`);
+      await cdcDb.execute(sql`DELETE FROM ${getEntityTable(row.channelType)} WHERE id = ${row.id}`);
   };
 
   return { columns, remove };

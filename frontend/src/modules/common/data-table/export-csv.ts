@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { spreadsheetCsv } from 'shared/bundle/spreadsheet-csv';
+import { spreadsheetCsv } from '~/modules/bundle/spreadsheet-csv';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { downloadFile } from '~/utils/download-file';
 

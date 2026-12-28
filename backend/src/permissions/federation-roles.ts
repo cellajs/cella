@@ -11,28 +11,23 @@ const roleCells = (policies: PolicyMatrix, roleKey: string, types: readonly Enti
   );
 
 const administeredBy = (channelType: string, role: string, entityHierarchy: EntityHierarchy, policies: PolicyMatrix) => {
-  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy(entityHierarchy);
-  const cells = roleCells(policies, `${channelType}:${role}`, channelEntityTypes, ['update', 'delete']);
-  return resolved.elevatedRoles.has(`${channelType}:${role}`) ? ['elevated', ...cells] : cells;
+  const resolved = resolveHierarchy(entityHierarchy);
+  const cells = roleCells(policies, `${channelType}:${role}`, resolved.channelTypes, ['update', 'delete']);
+  return resolved.isElevated(channelType, role) ? ['elevated', ...cells] : cells;
 };
 
 /**
  * Whether `role` in a `channelType` channel is not elevated and holds no `update` or `delete` cell on a channel type.
  * Such a role manages no members either: a membership write needs `update` on its channel.
  */
-export const administersNothing = (
-  channelType: string,
-  role: string,
-  entityHierarchy: EntityHierarchy = hierarchy,
-  policies: PolicyMatrix = policyMatrix,
-) => administeredBy(channelType, role, entityHierarchy, policies).length === 0;
+export const administersNothing = (channelType: string, role: string) => administeredBy(channelType, role, hierarchy, policyMatrix).length === 0;
 
 /**
  * Rejects a config whose least privileged organization role administers anything: a federation gives that role.
  * @throws Error stating the role and what it administers.
  */
 export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
-  const least = resolveHierarchy(entityHierarchy).hierarchy.getLeastPrivilegedRole('organization');
+  const least = resolveHierarchy(entityHierarchy).getLeastPrivilegedRole('organization');
   const administered = administeredBy('organization', least, entityHierarchy, policies);
   if (!administered.length) return;
   throw new Error(

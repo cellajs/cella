@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { bigint, bytea, index, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy, nonEmpty } from 'shared';
 import { tenantPolicy } from '#/db/rls-helpers';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
@@ -12,7 +12,7 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 export const yjsDocumentsTable = defineTable(
   'yjs_documents',
   {
-    entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
+    entityType: varchar({ length: 50, enum: nonEmpty(hierarchy.productTypes) }).notNull(),
     entityId: uuid().notNull(),
     organizationId: uuid().notNull(),
     state: bytea().notNull(),
@@ -34,7 +34,7 @@ export const yjsUpdatesTable = defineTable(
   'yjs_updates',
   {
     id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
-    entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
+    entityType: varchar({ length: 50, enum: nonEmpty(hierarchy.productTypes) }).notNull(),
     entityId: uuid().notNull(),
     organizationId: uuid().notNull(),
     /** The update's sender, credited with the materialized write; null for an outside write. */

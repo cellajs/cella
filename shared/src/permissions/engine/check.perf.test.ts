@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
+import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
+import { existingRowColumns } from '../../testing/existing-row-columns.ts';
 import { appRules } from '../check-access.ts';
 import { configurePermissions } from '../policy-matrix.ts';
 import { getDecision } from './check.ts';
@@ -25,7 +26,7 @@ interface TestMembership {
   projectId: string | null;
 }
 
-const { policyMatrix } = configurePermissions(appConfig.entityTypes, ({ entityType, channels }) => {
+const { policyMatrix } = configurePermissions(hierarchy.allTypes, ({ entityType, channels }) => {
   switch (entityType) {
     case 'organization':
       channels.organization[adminRole]({ create: 1, read: 1, update: 1, delete: 1 });
@@ -59,6 +60,7 @@ const createRows = (count: number): RowToCheck[] =>
     entityType: 'attachment' as const,
     id: `attachment${i}`,
     channelIds: { organization: `org${i % 20}` },
+    fields: existingRowColumns('attachment'),
   }));
 
 const measureAverage = (fn: () => void, runs = 10): number => {

@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: presign-share-urls, presignAttachmentShareUrls
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # One presign route signs the files of every shared type
 

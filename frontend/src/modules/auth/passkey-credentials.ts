@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import {
-  type AuthenticationResponseJSON,
   browserSupportsWebAuthnAutofill,
   bufferToBase64URLString,
   type PublicKeyCredentialRequestOptionsJSON,
@@ -9,9 +8,9 @@ import {
   startRegistration,
   WebAuthnAbortService,
 } from '@simplewebauthn/browser';
-import { generatePasskeyChallenge, generateStepUpPasskeyChallenge } from 'sdk';
+import { generatePasskeyChallenge, generateStepUpPasskeyChallenge, type SignInWithPasskeyData } from 'sdk';
 import { appConfig } from 'shared';
-import { passkeyAlgorithms } from 'shared/passkeys';
+import { passkeyAlgorithms } from 'shared/api-constants';
 import type { PasskeyChallengeBody, PasskeyCredential, PasskeyVerifyPurpose } from '~/modules/auth/types';
 import { getCurrentUser } from '~/modules/user/user-store';
 
@@ -32,7 +31,7 @@ const requestOptions = (challenge: string, credentials?: PasskeyCredential[]): P
 export const isConditionalMediationAvailable = (): Promise<boolean> => browserSupportsWebAuthnAutofill();
 
 /** Passkey autofill: the passkey the user picks identifies the account. */
-export const startConditionalMediation = async (onCredential: (data: ConditionalMediationResult) => void, signal: AbortSignal) => {
+export const startConditionalMediation = async (onCredential: (body: SignInWithPasskeyData['body']) => void, signal: AbortSignal) => {
   const { challenge } = await getChallenge({ purpose: 'authentication' });
 
   // The ceremony is managed by @simplewebauthn's singleton abort service; forward external aborts
@@ -46,11 +45,6 @@ export const startConditionalMediation = async (onCredential: (data: Conditional
 
   onCredential({ assertion, purpose: 'authentication' });
 };
-
-export interface ConditionalMediationResult {
-  assertion: AuthenticationResponseJSON;
-  purpose: 'authentication';
-}
 
 export const getPasskeyRegistrationCredential = async () => {
   // The user's passkeys, so an authenticator that holds one already will not register a second.

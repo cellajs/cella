@@ -182,6 +182,14 @@ export const zAttachment = z.object({
 });
 
 /**
+ * IDs rejected by a batch operation, grouped by reason code when the operation gives reasons. Batch operations that return no rows respond with this object, and all others extend it with `results`.
+ */
+export const zBatchRejections = z.object({
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
+});
+
+/**
  * Common fields shared by all channel entities (such as organizations), which own memberships and roles. Used when a response references a channel without its full details, such as on an invitation.
  */
 export const zChannelBase = z.object({
@@ -397,7 +405,7 @@ export const zStreamChange = z.object({
       }),
     )
     .nullable(),
-  jitterWindow: z.int().nullable(),
+  jitterWindow: z.int(),
 });
 
 /**
@@ -407,8 +415,17 @@ export const zStreamSignal = z.object({
   type: z.string(),
   organizationId: z.string().nullable(),
   subjectId: z.string().nullable(),
+  channelId: z.string().optional(),
   requestId: z.uuid().optional(),
   jitterWindow: z.int().optional(),
+});
+
+/**
+ * Sent as a `ping` event on `/me/stream` when the stream opens and at a fixed interval after. A client treats a stream without events as ended.
+ */
+export const zStreamPing = z.object({
+  cdcAway: z.boolean(),
+  reconnectSpreadMs: z.int(),
 });
 
 /**
@@ -505,7 +522,7 @@ export const zUploadToken = z.object({
     .object({
       auth: z.object({
         key: z.string(),
-        expires: z.string().optional(),
+        expires: z.string(),
         max_size: z.int().gte(0),
         max_number_of_files: z.int().gte(0),
       }),
@@ -529,18 +546,7 @@ export const zMembershipBase = z.object({
 });
 
 /**
- * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
- */
-export const zInviteOutcome = z.object({
-  email: z.email().min(4).max(255),
-  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined']),
-  invitedAt: z.string().optional(),
-  declinedAt: z.string().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-});
-
-/**
- * User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
+ * User channel membership with role and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
  */
 export const zMembership = z.object({
   id: z.uuid(),
@@ -549,13 +555,20 @@ export const zMembership = z.object({
   userId: z.uuid(),
   role: z.enum(['admin', 'member']),
   organizationId: z.uuid(),
-  createdAt: z.string(),
-  createdBy: zActorRef.nullable(),
-  updatedAt: z.string().nullable(),
-  updatedBy: zActorRef.nullable(),
   hidden: z.boolean().optional(),
   muted: z.boolean().optional(),
   displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
+});
+
+/**
+ * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
+ */
+export const zInviteOutcome = z.object({
+  email: z.email().min(4).max(255),
+  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined']),
+  invitedAt: z.string().optional(),
+  declinedAt: z.string().optional(),
+  role: z.enum(['admin', 'member']).optional(),
 });
 
 /**
@@ -681,8 +694,8 @@ export const zServiceAccount = z.object({
   status: z.enum(['pending', 'active', 'disabled']),
   bindings: z.array(
     z.object({
-      channelType: z.enum(['organization']),
       channelId: z.string().max(50),
+      channelType: z.enum(['organization']),
       organizationId: z.string().max(50),
       role: z.enum(['admin', 'member']),
     }),
@@ -783,7 +796,11 @@ export const zListAttachmentsQuery = z.object({
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
   shared: z.enum(['true', 'false']).optional(),
-  kinds: z.string().max(2048).optional(),
+  kinds: z
+    .array(z.enum(['image', 'video', 'audio', 'pdf', 'document', 'spreadsheet', 'presentation', 'text', 'json', 'archive', 'link', 'file']))
+    .max(12)
+    .optional()
+    .default([]),
 });
 
 /**
@@ -805,6 +822,7 @@ export const zListAttachmentsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -825,19 +843,19 @@ export const zPresignAttachmentUrlsPath = z.object({
 });
 
 /**
- * Presigned URLs
+ * Rows returned by the batch operation, with the IDs it rejected.
  */
-export const zPresignAttachmentUrlsResponse = z.object({
-  results: z.array(
-    z.object({
-      attachmentId: z.uuid(),
-      variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
-      url: z.string(),
-    }),
-  ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zPresignAttachmentUrlsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(
+      z.object({
+        attachmentId: z.uuid(),
+        variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
+        url: z.string(),
+      }),
+    ),
+  }),
+);
 
 export const zGetAttachmentHeaders = z.object({
   'If-None-Match': z.string().max(255).optional(),
@@ -893,7 +911,7 @@ export const zBatchCreateAttachmentsBody = z
       }),
       groupId: z.uuid().nullish(),
       convertedContentType: z.string().max(255).nullish(),
-      linkCard: zLinkCard.and(z.unknown()).optional(),
+      linkCard: zLinkCard.optional(),
       draft: z.boolean().optional(),
     }),
   )
@@ -905,16 +923,16 @@ export const zBatchCreateAttachmentsPath = z.object({
 });
 
 export const zBatchCreateAttachmentsResponse = z.union([
-  z.object({
-    results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-  }),
-  z.object({
-    results: z.array(zAttachment),
-    rejectedIds: z.array(z.string()),
-    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-  }),
+  zBatchRejections.and(
+    z.object({
+      results: z.array(zAttachment),
+    }),
+  ),
+  zBatchRejections.and(
+    z.object({
+      results: z.array(zAttachment),
+    }),
+  ),
 ]);
 
 /**
@@ -938,15 +956,16 @@ export const zBatchUpdateAttachmentsPath = z.object({
 });
 
 /**
- * Attachments
+ * Rows returned by the batch operation, with the IDs it rejected.
  */
-export const zBatchUpdateAttachmentsResponse = z.object({
-  results: z.array(zAttachment),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchUpdateAttachmentsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(zAttachment),
+  }),
+);
 
 export const zLinkAttachmentKeysBody = z.object({
+  convertedContentType: z.string().max(255).nullish(),
   keys: z.object({
     original: z.string().max(2048),
     preview: z.string().max(2048).optional(),
@@ -954,7 +973,6 @@ export const zLinkAttachmentKeysBody = z.object({
     converted: z.string().max(2048).optional(),
     waveform: z.string().max(2048).optional(),
   }),
-  convertedContentType: z.string().max(255).nullish(),
 });
 
 export const zLinkAttachmentKeysHeaders = z.object({
@@ -972,6 +990,8 @@ export const zLinkAttachmentKeysPath = z.object({
 export const zLinkAttachmentKeysResponse = zAttachment;
 
 export const zReplaceAttachmentFileBody = z.object({
+  filename: z.string().max(255),
+  convertedContentType: z.string().max(255).nullable(),
   keys: z.object({
     original: z.string().max(2048),
     preview: z.string().max(2048).optional(),
@@ -980,10 +1000,8 @@ export const zReplaceAttachmentFileBody = z.object({
     waveform: z.string().max(2048).optional(),
   }),
   replacesKey: z.string().max(2048),
-  filename: z.string().max(255),
   contentType: z.string().max(255),
   size: z.int().gte(0),
-  convertedContentType: z.string().max(255).nullable(),
 });
 
 export const zReplaceAttachmentFileHeaders = z.object({
@@ -1011,11 +1029,7 @@ export const zBatchDeleteAttachmentsPath = z.object({
 /**
  * Success
  */
-export const zBatchDeleteAttachmentsResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchDeleteAttachmentsResponse = zBatchRejections;
 
 export const zShareAttachmentBody = z.object({
   shareEndsAt: z.iso.datetime().max(64).nullish(),
@@ -1061,11 +1075,11 @@ export const zOpenAttachmentShareBody = z.object({
  */
 export const zOpenAttachmentShareResponse = z.object({
   id: z.uuid(),
-  name: z.string(),
-  filename: z.string(),
-  contentType: z.string(),
-  convertedContentType: z.string().nullable(),
-  size: z.int(),
+  name: z.string().max(255),
+  filename: z.string().max(255),
+  contentType: z.string().max(255),
+  convertedContentType: z.string().max(255).nullable(),
+  size: z.int().gte(-9007199254740991).lte(9007199254740991),
   linkCard: zLinkCard.nullable(),
   variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform'])),
 });
@@ -1085,19 +1099,19 @@ export const zPresignAttachmentShareUrlsBody = z.object({
 });
 
 /**
- * Presigned URLs
+ * Rows returned by the batch operation, with the IDs it rejected.
  */
-export const zPresignAttachmentShareUrlsResponse = z.object({
-  results: z.array(
-    z.object({
-      attachmentId: z.uuid(),
-      variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
-      url: z.string(),
-    }),
-  ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zPresignAttachmentShareUrlsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(
+      z.object({
+        attachmentId: z.uuid(),
+        variant: z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform']),
+        url: z.string(),
+      }),
+    ),
+  }),
+);
 
 /**
  * Sign-in offer
@@ -1226,38 +1240,38 @@ export const zRevokeMySessionsBody = z.object({
 });
 
 /**
- * Sessions revoked
+ * Rows returned by the batch operation, with the IDs it rejected.
  */
-export const zRevokeMySessionsResponse = z.object({
-  results: z.array(
-    z.object({
-      id: z.uuid(),
-      kind: z.enum(['regular', 'mfa']),
-      userId: z.uuid(),
-      deviceName: z.string().max(255).nullable(),
-      deviceType: z.enum(['desktop', 'mobile']),
-      deviceOs: z.string().max(255).nullable(),
-      deviceOsVersion: z.string().max(255).nullable(),
-      browser: z.string().max(255).nullable(),
-      authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
-      connectionId: z.uuid().nullable(),
-      ipHash: z.string().max(64).nullable(),
-      ipSubnetHash: z.string().max(64).nullable(),
-      ipRegionCode: z.string().max(2).nullable(),
-      ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
-      ipAsnName: z.string().max(255).nullable(),
-      deviceIdHash: z.string().max(64).nullable(),
-      createdAt: z.string(),
-      expiresAt: z.string(),
-      revokedAt: z.string().nullable(),
-      revocationReason: z.enum(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed']).nullable(),
-      steppedUpAt: z.string().nullable(),
-      steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
-    }),
-  ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zRevokeMySessionsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(
+      z.object({
+        id: z.uuid(),
+        kind: z.enum(['regular', 'mfa']),
+        userId: z.uuid(),
+        deviceName: z.string().max(255).nullable(),
+        deviceType: z.enum(['desktop', 'mobile']),
+        deviceOs: z.string().max(255).nullable(),
+        deviceOsVersion: z.string().max(255).nullable(),
+        browser: z.string().max(255).nullable(),
+        authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
+        connectionId: z.uuid().nullable(),
+        ipHash: z.string().max(64).nullable(),
+        ipSubnetHash: z.string().max(64).nullable(),
+        ipRegionCode: z.string().max(2).nullable(),
+        ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
+        ipAsnName: z.string().max(255).nullable(),
+        deviceIdHash: z.string().max(64).nullable(),
+        createdAt: z.string(),
+        expiresAt: z.string(),
+        revokedAt: z.string().nullable(),
+        revocationReason: z.enum(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed']).nullable(),
+        steppedUpAt: z.string().nullable(),
+        steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
+      }),
+    ),
+  }),
+);
 
 export const zRevokeUserSessionsPath = z.object({
   userId: z.string().max(50),
@@ -1379,7 +1393,6 @@ export const zCreatePasskeyBody = z.object({
       publicKey: z.string().max(16384).optional(),
     }),
     authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-    clientExtensionResults: z.unknown().optional(),
     type: z.enum(['public-key']),
   }),
   nameOnDevice: z.string().max(255),
@@ -1415,7 +1428,7 @@ export const zDeletePasskeyPath = z.object({
 export const zDeletePasskeyResponse = z.void();
 
 export const zGeneratePasskeyChallengeBody = z.object({
-  purpose: z.enum(['authentication', 'mfa', 'registration']),
+  purpose: z.enum(['registration', 'authentication', 'mfa']),
 });
 
 /**
@@ -1426,7 +1439,7 @@ export const zGeneratePasskeyChallengeResponse = z.object({
   credentials: z.array(
     z.object({
       id: z.string(),
-      transports: z.array(z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb'])).optional(),
+      transports: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -1446,7 +1459,6 @@ export const zSignInWithPasskeyBody = z.object({
         .optional(),
     }),
     authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-    clientExtensionResults: z.unknown().optional(),
     type: z.enum(['public-key']),
   }),
   purpose: z.enum(['authentication', 'mfa']),
@@ -1625,7 +1637,6 @@ export const zStepUpBody = z.object({
           .optional(),
       }),
       authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-      clientExtensionResults: z.unknown().optional(),
       type: z.enum(['public-key']),
     })
     .optional(),
@@ -1654,7 +1665,7 @@ export const zGenerateStepUpPasskeyChallengeResponse = z.object({
   credentials: z.array(
     z.object({
       id: z.string(),
-      transports: z.array(z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb'])).optional(),
+      transports: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -1683,15 +1694,14 @@ export const zListLtiContextsQuery = z.object({
 export const zListLtiContextsResponse = z.object({
   results: z.array(
     z.object({
-      id: z.string(),
-      connectionId: z.string().nullable(),
-      contextId: z.string(),
-      label: z.string().nullable(),
-      title: z.string().nullable(),
-      channel: zChannelBase,
-      membershipsUrl: z.string().nullable(),
+      id: z.uuid(),
+      connectionId: z.uuid().nullable(),
+      contextId: z.string().max(255),
+      label: z.string().max(255).nullable(),
+      title: z.string().max(255).nullable(),
+      membershipsUrl: z.string().max(2048).nullable(),
       importRanAt: z.string().nullable(),
-      importFoundCount: z.int().nullable(),
+      importFoundCount: z.int().gte(-2147483648).lte(2147483647).nullable(),
       importIssue: z
         .enum([
           'register_again',
@@ -1709,10 +1719,12 @@ export const zListLtiContextsResponse = z.object({
         ])
         .nullable(),
       createdAt: z.string(),
+      channel: zChannelBase,
     }),
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -1748,6 +1760,7 @@ export const zListBundlesResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -1822,7 +1835,7 @@ export const zStartBundleVolumePath = z.object({
 export const zStartBundleVolumeResponse = z.object({
   tusUrl: z.string(),
   assemblyUrl: z.string(),
-  bundle: zBundle.and(z.unknown()),
+  bundle: zBundle,
 });
 
 export const zRefreshBundleHeaders = z.object({
@@ -1890,11 +1903,7 @@ export const zBatchDeleteBundlesPath = z.object({
 /**
  * Success
  */
-export const zBatchDeleteBundlesResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchDeleteBundlesResponse = zBatchRejections;
 
 export const zListConnectionsPath = z.object({
   tenantId: z.uuid(),
@@ -1913,6 +1922,7 @@ export const zListConnectionsResponse = z.object({
   results: z.array(zConnection),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2007,6 +2017,7 @@ export const zListLtiConnectionsResponse = z.object({
   results: z.array(zConnection),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2024,7 +2035,7 @@ export const zCreateLtiRegistrationLinkResponse = z.object({
 
 export const zDeleteLtiConnectionPath = z.object({
   organizationId: z.string().max(50),
-  connectionId: z.string().max(50),
+  ltiConnectionId: z.string().max(50),
 });
 
 /**
@@ -2067,11 +2078,7 @@ export const zArchiveChannelPath = z.object({
  *
  * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
-export const zArchiveChannelResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zArchiveChannelResponse = zBatchRejections;
 
 export const zUnarchiveChannelBody = z.object({
   channelType: z.unknown(),
@@ -2088,18 +2095,14 @@ export const zUnarchiveChannelPath = z.object({
  *
  * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
-export const zUnarchiveChannelResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zUnarchiveChannelResponse = zBatchRejections;
 
 /**
  * SSE stream started
  *
- * Each `change`, `signal`, or `error` event carries one of these frames as its data.
+ * Each `change`, `signal`, `ping`, or `error` event carries one of these frames as its data.
  */
-export const zGetMyStreamResponse = z.union([zStreamChange, zStreamSignal, zStreamError]);
+export const zGetMyStreamResponse = z.union([zStreamChange, zStreamSignal, zStreamPing, zStreamError]);
 
 export const zCatchUpMyStreamBody = z.object({
   lanes: z
@@ -2122,7 +2125,7 @@ export const zCatchUpMyStreamResponse = z.object({
     z.string(),
     z.object({
       signals: z.record(z.string(), z.int()),
-      jitterWindow: z.int().optional(),
+      jitterWindow: z.int(),
     }),
   ),
   lanes: z.array(
@@ -2137,7 +2140,10 @@ export const zCatchUpMyStreamResponse = z.object({
 });
 
 export const zResolveLinkCardBody = z.object({
-  url: z.string().max(2048),
+  url: z
+    .string()
+    .max(2048)
+    .regex(/^https:\/\//),
   refresh: z.boolean().optional(),
 });
 
@@ -2154,7 +2160,7 @@ export const zResolveLinkCardResponse = z.object({
 });
 
 export const zStartLtiToolRegistrationBody = z.object({
-  registrationUrl: z.string().max(2048),
+  registrationUrl: z.url().max(2048),
 });
 
 export const zStartLtiToolRegistrationPath = z.object({
@@ -2187,6 +2193,7 @@ export const zListLtiInstallationsResponse = z.object({
   results: z.array(zLtiInstallation),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2211,9 +2218,9 @@ export const zListLtiInstallationTabsResponse = z.object({
       id: z.string(),
       channelType: z.enum(['organization']),
       channelId: z.string(),
-      channelName: z.string(),
       enabled: z.boolean(),
       audience: z.enum(['members', 'editors']),
+      channelName: z.string(),
       blockReason: z
         .enum([
           'lti_tab_switched_off',
@@ -2223,13 +2230,12 @@ export const zListLtiInstallationTabsResponse = z.object({
           'lti_tab_channel_archived',
         ])
         .nullable(),
-      archived: z.boolean(),
-      isLtiContext: z.boolean(),
       deletable: z.boolean(),
     }),
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2286,9 +2292,9 @@ export const zListLtiTabsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
+  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
 });
 
 /**
@@ -2324,6 +2330,7 @@ export const zListLtiTabsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2335,9 +2342,9 @@ export const zListLtiResourceLinksQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
+  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
 });
 
 /**
@@ -2347,6 +2354,7 @@ export const zListLtiResourceLinksResponse = z.object({
   results: z.array(zLtiResourceLink),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2396,6 +2404,13 @@ export const zStartLtiLaunchPath = z.object({
   ltiResourceLinkId: z.string().max(50),
 });
 
+export const zStartLtiLaunchQuery = z.object({
+  preload: z
+    .union([z.enum(['true', 'false']), z.boolean()])
+    .optional()
+    .default('false'),
+});
+
 /**
  * Launch started
  */
@@ -2441,10 +2456,6 @@ export const zListLtiMembersResponse = z.object({
   ),
 });
 
-export const zInitiateLtiLaunchLoginQuery = z.object({
-  token: z.string().max(2048),
-});
-
 export const zGetMcpProtectedResourceMetadataPath = z.object({
   organizationId: z.string().max(50),
 });
@@ -2459,6 +2470,38 @@ export const zReceiveMcpMessageBody = z.union([z.array(z.unknown()).max(20), z.u
 export const zReceiveMcpMessagePath = z.object({
   organizationId: z.string().max(50),
 });
+
+export const zReceiveMcpMessageResponse = z.union([
+  z.union([
+    z.object({
+      jsonrpc: z.enum(['2.0']),
+      id: z.union([z.string(), z.number()]).nullable(),
+      result: z.unknown().optional(),
+      error: z
+        .object({
+          code: z.int(),
+          message: z.string(),
+          data: z.unknown().optional(),
+        })
+        .optional(),
+    }),
+    z.array(
+      z.object({
+        jsonrpc: z.enum(['2.0']),
+        id: z.union([z.string(), z.number()]).nullable(),
+        result: z.unknown().optional(),
+        error: z
+          .object({
+            code: z.int(),
+            message: z.string(),
+            data: z.unknown().optional(),
+          })
+          .optional(),
+      }),
+    ),
+  ]),
+  z.unknown(),
+]);
 
 /**
  * User deleted
@@ -2538,6 +2581,7 @@ export const zListMyInvitationsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2594,6 +2638,7 @@ export const zListMyMembershipsResponse = z.object({
   results: z.array(zMembershipBase),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2620,6 +2665,7 @@ export const zListAuthorizedAppsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2650,19 +2696,7 @@ export const zInviteMembersQuery = z.object({
  * Invitation outcomes per email
  */
 export const zInviteMembersResponse = z.object({
-  results: z.array(
-    z.object({
-      id: z.uuid(),
-      channelType: z.enum(['organization']),
-      channelId: z.uuid(),
-      userId: z.uuid(),
-      role: z.enum(['admin', 'member']),
-      organizationId: z.uuid(),
-      hidden: z.boolean().optional(),
-      muted: z.boolean().optional(),
-      displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
-    }),
-  ),
+  results: z.array(zMembership),
   outcomes: z.array(zInviteOutcome),
   rejectedEmails: z.array(z.email().min(4).max(255)),
   draft: z.boolean(),
@@ -2706,11 +2740,7 @@ export const zBatchDeleteMembersQuery = z.object({
 /**
  * Success
  */
-export const zBatchDeleteMembersResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchDeleteMembersResponse = zBatchRejections;
 
 export const zUpdateMembershipBody = z.object({
   role: z.enum(['admin', 'member']).optional(),
@@ -2767,8 +2797,12 @@ export const zListMembersQuery = z.object({
     .optional()
     .default('lastSeenAt desc'),
   role: z.enum(['admin', 'member']).optional(),
-  include: z.string().max(2048).optional(),
-  userIds: z.string().max(2048).optional(),
+  include: z
+    .array(z.enum(['counts', 'membership', 'members', 'mfa']))
+    .max(50)
+    .optional()
+    .default([]),
+  userIds: z.array(z.uuid()).max(50).optional().default([]),
 });
 
 /**
@@ -2779,17 +2813,7 @@ export const zListMembersResponse = z.object({
     zUserBase.and(
       z.object({
         lastSeenAt: z.string().nullable(),
-        membership: z.object({
-          id: z.uuid(),
-          channelType: z.enum(['organization']),
-          channelId: z.uuid(),
-          userId: z.uuid(),
-          role: z.enum(['admin', 'member']),
-          organizationId: z.uuid(),
-          hidden: z.boolean().optional(),
-          muted: z.boolean().optional(),
-          displayOrder: z.number().gte(-140737488355328).lte(140737488355327).optional(),
-        }),
+        membership: zMembership,
         counts: z
           .object({
             memberships: z.record(z.string(), z.unknown()),
@@ -2807,6 +2831,7 @@ export const zListMembersResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2829,18 +2854,19 @@ export const zListInvitationsQuery = z.object({
 export const zListInvitationsResponse = z.object({
   results: z.array(
     z.object({
-      id: z.string(),
-      email: z.email().min(4).max(255),
+      id: z.uuid(),
+      email: z.string().max(255),
       role: z.enum(['admin', 'member']),
       status: z.enum(['draft', 'pending', 'declined']),
       createdAt: z.string(),
       emailedAt: z.string().nullable(),
-      linkExpiresAt: z.string().nullable(),
       createdBy: zActorRef,
+      linkExpiresAt: z.string().nullable(),
     }),
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -2929,6 +2955,7 @@ export const zListNotificationsResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
   unreadCount: z.int().gte(0),
 });
@@ -3029,58 +3056,13 @@ export const zBatchCreateOrganizationsBody = z.tuple([
 ]);
 
 /**
- * Organization created
+ * Rows returned by the batch operation, with the IDs it rejected.
  */
-export const zBatchCreateOrganizationsResponse = z.object({
-  results: z.array(
-    zOrganization.and(
-      z.object({
-        included: z
-          .object({
-            membership: zMembershipBase,
-            counts: z
-              .object({
-                membership: z
-                  .object({
-                    admin: z.number(),
-                    member: z.number(),
-                    pending: z.number().optional(),
-                    total: z.number(),
-                  })
-                  .optional(),
-                entities: z.object({
-                  attachment: z.number().optional(),
-                  bundle: z.number().optional(),
-                }),
-                entitiesSelf: z.object({
-                  attachment: z.number().optional(),
-                  bundle: z.number().optional(),
-                }),
-                activity: z.object({
-                  attachment: z
-                    .object({
-                      created: z.number().nullable(),
-                      updated: z.number().nullable(),
-                    })
-                    .optional(),
-                  bundle: z
-                    .object({
-                      created: z.number().nullable(),
-                      updated: z.number().nullable(),
-                    })
-                    .optional(),
-                }),
-              })
-              .optional(),
-            members: z.array(zUserMinimalBase).optional(),
-          })
-          .optional(),
-      }),
-    ),
-  ),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchCreateOrganizationsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(zOrganization),
+  }),
+);
 
 export const zCheckOrganizationSlugBody = z.object({
   slug: z
@@ -3125,7 +3107,11 @@ export const zListOrganizationsQuery = z.object({
     .union([z.enum(['true', 'false']), z.boolean()])
     .optional()
     .default('false'),
-  include: z.string().max(2048).optional(),
+  include: z
+    .array(z.enum(['counts', 'membership', 'members', 'mfa']))
+    .max(50)
+    .optional()
+    .default([]),
   slug: z
     .string()
     .min(2)
@@ -3141,6 +3127,7 @@ export const zListOrganizationsResponse = z.object({
   results: z.array(zOrganization),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -3167,7 +3154,11 @@ export const zGetOrganizationPath = z.object({
 });
 
 export const zGetOrganizationQuery = z.object({
-  include: z.string().max(2048).optional(),
+  include: z
+    .array(z.enum(['counts', 'membership', 'members', 'mfa']))
+    .max(50)
+    .optional()
+    .default([]),
 });
 
 /**
@@ -3210,7 +3201,11 @@ export const zUpdateOrganizationBody = z.object({
   color: z.string().max(255).nullish(),
   thumbnailUrl: z.string().max(2048).nullish(),
   bannerUrl: z.string().max(2048).nullish(),
-  websiteUrl: z.string().max(2048).nullish(),
+  websiteUrl: z
+    .string()
+    .max(2048)
+    .regex(/^https:\/\//)
+    .nullish(),
   welcomeText: z.string().max(1000000).nullish(),
   chatSupport: z.boolean().optional(),
   organizationFlags: z.record(z.string(), z.unknown()).optional(),
@@ -3331,6 +3326,7 @@ export const zListServiceAccountsResponse = z.object({
   results: z.array(zServiceAccount),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -3416,6 +3412,7 @@ export const zListApiKeysResponse = z.object({
   results: z.array(zApiKey),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -3539,6 +3536,7 @@ export const zListSubmissionsResponse = z.object({
   results: z.array(zSubmission),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -3560,11 +3558,7 @@ export const zApproveSubmissionsBody = z.object({
 /**
  * Success
  */
-export const zApproveSubmissionsResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zApproveSubmissionsResponse = zBatchRejections;
 
 export const zBatchDeleteSubmissionsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
@@ -3573,11 +3567,7 @@ export const zBatchDeleteSubmissionsBody = z.object({
 /**
  * Success
  */
-export const zBatchDeleteSubmissionsResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchDeleteSubmissionsResponse = zBatchRejections;
 
 export const zBatchDeleteUsersBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
@@ -3586,11 +3576,7 @@ export const zBatchDeleteUsersBody = z.object({
 /**
  * Success
  */
-export const zBatchDeleteUsersResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  rejectedIds: z.array(z.string()),
-  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
+export const zBatchDeleteUsersResponse = zBatchRejections;
 
 export const zGetUserPath = z.object({
   userId: z.string().max(255),
@@ -3601,7 +3587,11 @@ export const zGetUserQuery = z.object({
     .union([z.enum(['true', 'false']), z.boolean()])
     .optional()
     .default('false'),
-  include: z.string().max(2048).optional(),
+  include: z
+    .array(z.enum(['counts', 'membership', 'members', 'mfa']))
+    .max(50)
+    .optional()
+    .default([]),
 });
 
 /**
@@ -3653,7 +3643,7 @@ export const zSendNewsletterBody = z.object({
     .array(z.enum(['admin', 'member']))
     .min(1)
     .max(2),
-  subject: z.string().max(255),
+  subject: z.string().min(1).max(255),
   content: z.string().max(1000000),
 });
 
@@ -3688,7 +3678,11 @@ export const zListTenantsQuery = z.object({
     .optional()
     .default('createdAt desc'),
   status: z.enum(['active', 'suspended', 'deleted']).optional(),
-  kind: z.string().max(2048).optional(),
+  kind: z
+    .array(z.enum(['live', 'test', 'demo']))
+    .max(3)
+    .optional()
+    .default([]),
 });
 
 /**
@@ -3698,6 +3692,7 @@ export const zListTenantsResponse = z.object({
   results: z.array(zTenant),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 
@@ -3801,6 +3796,7 @@ export const zListUsersResponse = z.object({
   ),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
   positionLost: z.literal(true).optional(),
 });
 

@@ -2,13 +2,13 @@
 
 import { getTableName } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { entityTables } from '#/tables';
 
 /** Every product entity table needs a composite `(organization_id, seq)` index so range fetches scan it. */
 describe('every product entity table has the (organization_id, seq) index', () => {
-  const productTables = Object.entries(entityTables).filter(([type]) => (appConfig.productEntityTypes as readonly string[]).includes(type));
+  const productTables = Object.entries(entityTables).filter(([type]) => hierarchy.isProduct(type));
 
   it('covers at least one product table (guard against registry drift)', () => {
     expect(productTables.length).toBeGreaterThan(0);

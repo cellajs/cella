@@ -11,7 +11,6 @@ import { usersTable } from '#/modules/user/user-db';
 import { mockUserResponse } from '#/modules/user/user-mocks';
 import {
   booleanTransformSchema,
-  languageSchema,
   listQuerySchema,
   maxLength,
   orderByQuerySchema,
@@ -24,7 +23,7 @@ import { userBaseSchema } from '#/schemas/user-schema-base';
 const userFlagKeys = objectKeys(appConfig.defaultUserFlags);
 export const userFlagsSchema = z.object(recordFromKeys(userFlagKeys, () => z.boolean()));
 
-export const userSchema = createSelectSchema(usersTable, { email: z.email().nullable(), languageCode: languageSchema, userFlags: userFlagsSchema })
+export const userSchema = createSelectSchema(usersTable, { email: z.email().nullable(), userFlags: userFlagsSchema })
   // A profile, which holds no writers: who last changed it stays in the database.
   .omit({ updatedBy: true })
   .extend({
@@ -60,8 +59,6 @@ export const userUpdateBodySchema = createInsertSchema(usersTable, {
   slug: validSlugSchema,
   thumbnailUrl: validCDNUrlSchema.nullable(),
   bannerUrl: validCDNUrlSchema.nullable(),
-  languageCode: languageSchema,
-  contrast: z.enum(usersTable.contrast.enumValues),
   description: z.string().max(maxLength.html).nullable(),
 })
   .pick({

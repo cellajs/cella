@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
-import { appConfig, hierarchy } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { activityBus } from '#/lib/activity-bus';
 import { maxPendingStreamBytes } from '#/modules/entities/stream/frames';
 import { streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { streamChangeSchema } from '#/schemas/stream-schemas';
 import { adminRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
 import { joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
@@ -40,7 +41,7 @@ afterEach(async () => {
 const emitAttachmentDeleted = (org: { id: string }, authorId: string, home: Record<string, string | null>) => {
   const id = generateId();
   // The stream routes a frame by the row's ancestor columns, null for an ancestor below the row's home
-  const ancestorColumns = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [appConfig.entityIdColumnKeys[type], null]));
+  const ancestorColumns = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [entityIdColumnKey(type), null]));
   activityBus.emit({
     id: generateId(),
     type: 'attachment.deleted',
@@ -70,7 +71,7 @@ const emitAttachmentDeleted = (org: { id: string }, authorId: string, home: Reco
 const changesOf = (stream: { events: { event: string; data: string }[] }) => stream.events.filter((e) => e.event === 'change');
 
 const changedRowsOf = (stream: { events: { event: string; data: string }[] }) =>
-  changesOf(stream).flatMap((e) => (JSON.parse(e.data) as { rows: unknown[] }).rows);
+  changesOf(stream).flatMap((e) => streamChangeSchema.parse(JSON.parse(e.data)).rows ?? []);
 
 /** A stalled client or a connect across its user's removal must not keep server memory or the organization's frames. */
 describe('The stream lets go of what its client cannot hold', () => {

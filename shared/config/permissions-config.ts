@@ -1,12 +1,12 @@
 // review:reviewed by:flipvanhaaren (2026-12-27, a0366894)
 
-import { appConfig } from '../src/config-builder/app-config.ts';
 import { configurePermissions } from '../src/permissions/policy-matrix.ts';
 import { unhandled } from '../src/utils/unhandled.ts';
+import { hierarchy } from './hierarchy-config.ts';
 
 // Access policies per entity type: `1` = allowed, `0`/omitted = denied (@see cella/docs/PERMISSIONS.md).
 
-export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(appConfig.entityTypes, ({ entityType, channels, visitorView }) => {
+export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(hierarchy.allTypes, ({ entityType, channels, visitorView }) => {
   switch (entityType) {
     case 'organization':
       // Org creation is gated by tenant quota, not this policy.

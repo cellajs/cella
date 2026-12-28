@@ -4,7 +4,7 @@ import { type HealthComponent, type HealthStatus, worstStatus } from 'shared/hea
 import { eventLoopDelayLimitsMs } from 'shared/service/event-loop-monitor';
 import type { CdcHealthReport } from '#/lib/cdc-socket';
 
-export { type HealthComponent, type HealthStatus, worstStatus } from 'shared/health-status';
+export { type HealthComponent, worstStatus } from 'shared/health-status';
 
 /** Grade a Node service's own runtime from event-loop lag. */
 export function gradeEventLoop(eventLoopDelayMs: number): HealthStatus {

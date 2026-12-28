@@ -49,12 +49,12 @@ const operationMiddleware =
   };
 
 /**
- * Checks a 2xx JSON response against its response schema; a cached range response was checked when first served.
+ * Checks a 2xx JSON response against its response schema.
  * @throws AppError 500 `server_error` listing undeclared response members.
  */
 const requireDeclaredResponse = async (ctx: RequestContext, operationId: string) => {
   const { res } = ctx;
-  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Cache')) return;
+  if (res.status < 200 || res.status >= 300) return;
   if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
   const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
   if (message) throw new AppError(500, 'server_error', 'error', { message });
@@ -236,13 +236,6 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
       throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at boot.`);
     requireNoAncestorColumns(target.entityType, 'update body', Object.keys(schema.shape));
   }
-  if (config.xCache?.length && (existing.length > 0 || target)) {
-    const [skipped, fix] =
-      existing.length > 0
-        ? ['its own middleware', 'move that check into xGuard, which runs ahead of xCache, or drop xCache']
-        : ['its precondition check (ETag and If-Match)', 'drop xCache from a route for one entity'];
-    throw new Error(`[routes] ${route}: xCache serves a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
-  }
 
   if (!authGuard?.__provides?.some((key) => key === 'actor' || key === 'public')) {
     throw new Error(
@@ -312,7 +305,6 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
 
   // Strip extension props from route config (carried by middleware, `x-*` keys, and `security`).
   const {
-    xCache: _cache,
     xGuard: _guard,
     xAnonymous: _anonymous,
     xRateLimiter: _rateLimiter,

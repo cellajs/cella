@@ -2,6 +2,7 @@
 
 import { getOpenApiMetadata } from '@asteasolutions/zod-to-openapi';
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
+import type { GenOperationExtensions } from 'sdk/docs-types';
 import { accessScopes, type ConfigSwitch } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
@@ -101,7 +102,7 @@ async function toOutcome(response: Response): Promise<McpToolOutcome> {
   return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
 }
 
-function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?: ConfigSwitch }, spec: XMcpTool): McpTool {
+function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExtensions, spec: XMcpTool): McpTool {
   const name = route.operationId;
   if (!name) throw new Error(`[MCP] The tool route ${route.method} ${route.path} has no operationId`);
 
@@ -191,7 +192,7 @@ export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
   for (const definition of app.openAPIRegistry.definitions) {
     if (definition.type !== 'route') continue;
-    const route = definition.route as RouteConfig & { 'x-mcp-tool'?: XMcpTool; 'x-enabled-by'?: ConfigSwitch };
+    const route: RouteConfig & GenOperationExtensions = definition.route;
     const spec = route['x-mcp-tool'];
     if (!spec) continue;
     const tool = buildTool(app, route, spec);

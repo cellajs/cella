@@ -27,7 +27,7 @@ export function OrganizationsGrid({ user }: { user: UserBase }) {
 
   const search: OrganizationsListParams = { ...baseSearch, memberUserId };
 
-  const queryOptions = organizationsListQueryOptions({ ...search, include: 'counts,members' });
+  const queryOptions = organizationsListQueryOptions({ ...search, include: ['counts', 'members'] });
 
   const filters = tableBarFilters({ searchVars: baseSearch, setSearch, reset: { q: '' } });
 

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ConfigSwitch } from 'shared';
+import type { GenOperationExtensions } from 'sdk/docs-types';
 import { describe, expect, it } from 'vitest';
 import { authMagicLinkRoutes } from '#/modules/auth/flows/magic/magic-routes';
 import { authPasskeysRoutes } from '#/modules/auth/flows/passkeys/passkeys-routes';
@@ -11,7 +11,7 @@ import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 const methodRoutes = { totp: authTotpsRoutes, passkey: authPasskeysRoutes, magic: authMagicLinkRoutes, sso: authSsoRoutes };
 const reachableWhileOff = new Set(['deletePasskey', 'deleteTotp']);
 
-const switchOf = (route: object) => (route as { 'x-enabled-by'?: ConfigSwitch })['x-enabled-by'];
+const switchOf = (route: GenOperationExtensions) => route['x-enabled-by'];
 
 describe('auth routes name their sign-in method as their switch', () => {
   for (const [method, routes] of Object.entries(methodRoutes)) {
@@ -22,7 +22,7 @@ describe('auth routes name their sign-in method as their switch', () => {
   }
 
   it('leaves factor deletion reachable while its method is off', () => {
-    const routes = { ...authPasskeysRoutes, ...authTotpsRoutes };
-    for (const name of reachableWhileOff) expect(switchOf(routes[name as keyof typeof routes])).toBeUndefined();
+    const routes: Record<string, object> = { ...authPasskeysRoutes, ...authTotpsRoutes };
+    for (const name of reachableWhileOff) expect(switchOf(routes[name])).toBeUndefined();
   });
 });

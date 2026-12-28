@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: image-editor-options, getImageEditorOptions, cropOnPick, onCrop, save_crop, ImageEditor, file-editor:complete, @uppy/image-editor
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Pictures are drawn on and cropped in the attachment viewer, and Uppy's image editor is gone
 

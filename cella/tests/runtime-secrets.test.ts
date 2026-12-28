@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -13,7 +13,7 @@ const workerEnvBaseSource = readSource('shared/src/service/service-env.ts');
 
 // By the service that builds the image, with every file its env schema extends or spreads.
 const envSources: Readonly<Record<string, string>> = {
-  backend: `${readSource('backend/src/env.ts')}\n${readSource('backend/src/env.app.ts')}`,
+  backend: `${workerEnvBaseSource}\n${readSource('backend/src/env.ts')}\n${readSource('backend/src/env.app.ts')}`,
   cdc: `${workerEnvBaseSource}\n${readSource('cdc/src/env.ts')}`,
   yjs: `${workerEnvBaseSource}\n${readSource('yjs/src/env.ts')}`,
 };

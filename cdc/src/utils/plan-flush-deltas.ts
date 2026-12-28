@@ -51,7 +51,7 @@ export function organizationOf({ result: { tableMeta, activity, rowData } }: Pic
 }
 
 /** Suppresses row-identifying durable signals for channels deleted in the same flush as an ancestor. */
-function flushSignals(changes: PendingChange[], h: EntityHierarchy = hierarchy): (change: PendingChange) => DurableSignal[] {
+function flushSignals(changes: PendingChange[], h: EntityHierarchy): (change: PendingChange) => DurableSignal[] {
   const isChannelDelete = ({ result: { tableMeta, activity } }: PendingChange) => activity.action === 'delete' && h.isChannel(tableMeta.type);
   const deletedChannelIds = new Set(changes.filter(isChannelDelete).map(({ result }) => result.rowData.id));
   return (change) => {

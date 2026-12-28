@@ -2,7 +2,7 @@
 
 import { getRouteApi, useLocation } from '@tanstack/react-router';
 import { Suspense } from 'react';
-import { isProduct } from 'shared';
+import { hierarchy } from 'shared';
 import { getProductModule } from '~/lib/entity-modules';
 import { PageSpinner } from '~/modules/common/spinner';
 import { linkCodeFrom } from '~/modules/share/link-code';
@@ -17,7 +17,7 @@ const route = getRouteApi('/share/$entityType');
 export function SharePage() {
   const { entityType } = route.useParams();
   const linkCode = useLocation({ select: (location) => linkCodeFrom(location.hash) });
-  const productType = isProduct(entityType) ? entityType : undefined;
+  const productType = hierarchy.isProduct(entityType) ? entityType : undefined;
   const View = productType && getProductModule(productType)?.visitorView;
 
   return (

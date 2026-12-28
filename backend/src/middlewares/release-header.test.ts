@@ -2,7 +2,7 @@
 
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import { releaseHeader } from 'shared/release-header';
+import { releaseHeader } from 'shared/api-constants';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';

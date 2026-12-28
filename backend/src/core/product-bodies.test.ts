@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { appConfig, type ProductEntityType } from 'shared';
+import { hierarchy, type ProductEntityType } from 'shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createUpdateSchema, productBodies } from '#/core/product-bodies';
@@ -21,7 +21,7 @@ vi.mock('shared', async (importOriginal) => {
   const isChannel = (type: string) => owner(type).isChannel(type);
   const isProduct = (type: string) => owner(type).isProduct(type);
   const routed = { getOrderedAncestors: { value: getOrderedAncestors }, isChannel: { value: isChannel }, isProduct: { value: isProduct } };
-  return { ...shared, isChannel, isProduct, hierarchy: Object.create(app, routed) };
+  return { ...shared, hierarchy: Object.create(app, routed) };
 });
 
 beforeAll(() => {
@@ -30,7 +30,7 @@ beforeAll(() => {
 
 /** A body that sets a share column would open a row past the checks of `~share`. */
 describe('a product body that specifies a share column', () => {
-  const [entityType] = appConfig.productEntityTypes;
+  const [entityType] = hierarchy.productTypes;
   const createItem = z.object({ id: z.string(), name: z.string() });
 
   it.each(['shared', 'sharedBy', 'shareEndsAt'])('rejects %s in a create item or in field operations', (column) => {

@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import type { Log } from '../telemetry/pino.ts';
 import type { ServiceTelemetry } from '../telemetry/service-name.ts';

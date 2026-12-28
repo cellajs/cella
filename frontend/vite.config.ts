@@ -18,7 +18,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import rootPkg from '../package.json' with { type: 'json' };
-import { type AppServiceConfig, appBackendServicePaths, appConfig, servicePaths } from '../shared/index.ts';
+import { appConfig, servicePaths } from '../shared/index.ts';
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shortLinkPath } from '../shared/src/short-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
@@ -86,11 +86,9 @@ const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-res
 /** Proxy key for a service path as a whole first segment: `/apiary` stays the app's. Vite reads a `^` key as a regex over path and query. */
 const segmentKey = (path: string) => `^${escapeRegExp(path)}(?:[/?]|$)`;
 
-const appServiceProxies = Object.fromEntries(
-  objectKeys(appBackendServicePaths).map((slug) => {
-    const { port }: AppServiceConfig = appConfig.services[slug];
-    return [segmentKey(appBackendServicePaths[slug]), { target: `http://localhost:${port}` }] as const;
-  }),
+/** Each service's path to its port; the API's and the relay's entries in `server.proxy` replace theirs. */
+const serviceProxies = Object.fromEntries(
+  objectKeys(servicePaths).map((slug) => [segmentKey(servicePaths[slug]), { target: `http://localhost:${appConfig.services[slug].port}` }]),
 );
 
 /** Milliseconds a proxied request waits for the API's port. Past them the proxy forwards it, and Vite logs the rejection. */
@@ -122,6 +120,7 @@ export default defineConfig({
     strictPort: true,
     // Same origin in development: each service serves under its own prefix and needs no path rewrite.
     proxy: {
+      ...serviceProxies,
       [segmentKey(servicePaths.backend)]: {
         target: `http://localhost:${appConfig.services.backend.port}`,
         // A page open while the API starts or restarts waits for it: a rejected request shows the page its down alert.
@@ -138,9 +137,6 @@ export default defineConfig({
       // Production's Caddy redirects a short link to the same path under the API's links.
       [shortLinkPath]: { target: `http://localhost:${appConfig.services.backend.port}`, rewrite: (path) => `${servicePaths.backend}/links${path}` },
       [segmentKey(servicePaths.yjs)]: { target: `ws://localhost:${appConfig.services.yjs.port}`, ws: true },
-      [segmentKey(servicePaths.mcp)]: { target: `http://localhost:${appConfig.services.mcp.port}` },
-      [segmentKey(servicePaths.oauth)]: { target: `http://localhost:${appConfig.services.oauth.port}` },
-      ...appServiceProxies,
       ...metadataProxy('oauth-authorization-server', servicePaths.oauth, appConfig.services.oauth.port),
       ...metadataProxy('oauth-protected-resource', servicePaths.backend, appConfig.services.backend.port),
       ...metadataProxy('oauth-protected-resource', servicePaths.mcp, appConfig.services.mcp.port),

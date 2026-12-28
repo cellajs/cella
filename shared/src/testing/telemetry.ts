@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 import { randomUUID } from 'node:crypto';
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace';

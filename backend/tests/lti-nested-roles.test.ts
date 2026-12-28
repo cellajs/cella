@@ -25,8 +25,6 @@ vi.mock('shared', async (importOriginal) => {
   return {
     ...actual,
     hierarchy: nested,
-    isChannel: nested.isChannel,
-    isProduct: nested.isProduct,
     rowToCheck: (entityType: string, entity: Record<string, unknown> & { id: string }) => ({
       entityType,
       id: entity.id,

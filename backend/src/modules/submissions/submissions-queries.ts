@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import { and, count, eq, getColumns, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
+import { and, eq, getColumns, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
-import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
+import { cappedTotal, resolveListTotal } from '#/db/utils/list-total';
 import { writeTransaction } from '#/db/write-transaction';
-import { type SubmissionModel, submissionsTable } from '#/modules/submissions/submissions-db';
+import { type InsertSubmissionModel, submissionsTable } from '#/modules/submissions/submissions-db';
 import type { submissionListQuerySchema } from '#/modules/submissions/submissions-schema';
 import { emailsTable } from '#/modules/user/emails-db';
 import type { OrderBy } from '#/schemas/common-schemas';
@@ -19,14 +19,8 @@ const { emailedAt, approvedAt, approvedBy, ...submissionColumns } = getColumns(s
 
 const submissionOrderColumns = pick(submissionsTable, ['id', 'email', 'createdAt', 'kind']);
 
-interface InsertSubmissionOpts {
-  email: string;
-  kind: SubmissionModel['kind'];
-  message?: string | null;
-}
-
 /** Returns undefined for a duplicate waitlist or info submission: same kind, same address in any case. */
-export const insertSubmission = async (ctx: DbContext, { email, kind, message }: InsertSubmissionOpts) => {
+export const insertSubmission = async (ctx: DbContext, { email, kind, message }: Pick<InsertSubmissionModel, 'email' | 'kind' | 'message'>) => {
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db.insert(submissionsTable).values({ email, kind, message }).onConflictDoNothing().returning(submissionColumns),
   );
@@ -56,7 +50,8 @@ export const findSubmissionsPage = async (ctx: DbContext, { q, field, direction,
     .limit(limit)
     .offset(offset);
 
-  return resolveListTotal(itemsQuery, exactTotal(db.select({ total: count() }).from(submissionsTable).where(filter)), { limit, offset });
+  const rows = db.select({ id: submissionsTable.id }).from(submissionsTable).where(filter);
+  return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
 };
 
 /** Deletes submissions by id. */

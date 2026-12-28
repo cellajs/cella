@@ -1,14 +1,9 @@
 // review:unreviewed
 
 import { getRandomValues } from 'node:crypto';
-import {
-  type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-} from '@simplewebauthn/server';
+import { verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { appConfig } from 'shared';
-import { passkeyAlgorithms } from 'shared/passkeys';
+import { passkeyAlgorithms } from 'shared/api-constants';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
@@ -21,12 +16,7 @@ import {
   insertPasskeyChallenge,
   updatePasskeyCounter,
 } from '#/modules/auth/flows/passkeys/passkeys-queries';
-import {
-  type PasskeyTransport,
-  passkeyTransportSchema,
-  type WebAuthnAssertion,
-  type WebAuthnAttestation,
-} from '#/modules/auth/flows/passkeys/passkeys-schema';
+import type { WebAuthnAssertion, WebAuthnAttestation } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { isoDateIn } from '#/utils/iso-date';
@@ -58,8 +48,6 @@ interface IssuePasskeyChallengeOpts {
   userId?: string;
 }
 
-const isPasskeyTransport = (transport: string): transport is PasskeyTransport => passkeyTransportSchema.safeParse(transport).success;
-
 /**
  * Hands this browser a new challenge for `purpose` and drops its previous one; the row stores only the hash.
  * @returns The challenge (32 random bytes, base64url) and `userId`'s passkeys with their reported transports.
@@ -75,10 +63,7 @@ export const issuePasskeyChallenge = async (ctx: RequestContext, { purpose, user
   setAuthCookie(ctx, 'passkey-challenge', challenge, challengeLifetime);
 
   const passkeys = userId ? await findPasskeyCredentialsByUser(dbCtx, { userId }) : [];
-  const credentials = passkeys.map(({ credentialId, transports }) => {
-    const known = transports?.filter(isPasskeyTransport) ?? [];
-    return known.length ? { id: credentialId, transports: known } : { id: credentialId };
-  });
+  const credentials = passkeys.map(({ credentialId, transports }) => (transports ? { id: credentialId, transports } : { id: credentialId }));
   return { challenge, credentials };
 };
 
@@ -108,8 +93,8 @@ export const verifyPasskeyRegistration = async (ctx: RequestContext, attestation
   const challenge = await spendPasskeyChallenge(ctx, 'registration', userId);
 
   const { verified, registrationInfo } = await verifyRegistrationResponse({
-    // The request schema types `clientExtensionResults` as unknown, the library as extension outputs it never reads.
-    response: attestation as RegistrationResponseJSON,
+    // The library's type requires extension outputs, which it never reads.
+    response: { ...attestation, clientExtensionResults: {} },
     expectedChallenge: challenge,
     expectedOrigin,
     expectedRPID: relyingPartyId,
@@ -157,8 +142,7 @@ export const verifyPasskeyAssertion = async (ctx: RequestContext, { assertion, p
 
   // The library throws for most mismatches and returns false for a bad signature.
   const { verified, authenticationInfo } = await verifyAuthenticationResponse({
-    // The same gap as the registration's: `clientExtensionResults`.
-    response: assertion as AuthenticationResponseJSON,
+    response: { ...assertion, clientExtensionResults: {} },
     expectedChallenge: challenge,
     expectedOrigin,
     expectedRPID: relyingPartyId,

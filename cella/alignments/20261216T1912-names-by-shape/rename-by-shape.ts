@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed
 
 /**
  * Codemod: names say their shape and their unit, as the "Names by shape" rule in `cella/AGENTS.md` asks.

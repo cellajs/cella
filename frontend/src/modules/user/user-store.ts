@@ -11,7 +11,6 @@ import { isDebugMode } from '~/env';
 import { isEmbedded, sharedNamePrefix } from '~/lib/embedded-context';
 import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 import { uiStore } from '~/modules/common/ui-store';
-import type { MeUser } from '~/modules/me/types';
 
 /** Every tab of the browser shares this `localStorage` key. */
 export const userStorageKey = `${sharedNamePrefix}-user`;
@@ -39,10 +38,10 @@ const mirrorContrast = (contrast?: User['contrast']) => uiStore.getState().setCo
 
 interface UserStoreState {
   /** `null` while signed out; set by the authenticated route guard. */
-  user: MeUser | null;
+  user: User | null;
   isSystemAdmin: boolean;
   /** The last user signed in on this browser, kept after sign-out. */
-  lastUser: Pick<MeUser, 'id' | 'email'> | null;
+  lastUser: Pick<User, 'id' | 'email'> | null;
   /** The session `/me` last returned; an anonymous session past `expiresAt` signs nobody in. */
   session: Me['session'] | null;
   setMe: (me: Me) => void;
@@ -107,13 +106,13 @@ const signedOutMessage =
   'read `useUserStore((state) => state.user)` and handle null elsewhere.';
 
 /** Throws while signed out: only components under the route guard may call it. */
-export const useCurrentUser = (): MeUser => {
+export const useCurrentUser = (): User => {
   const user = useUserStore((state) => state.user);
   if (!user) throw new Error(signedOutMessage);
   return user;
 };
 
-export const getCurrentUser = (): MeUser => {
+export const getCurrentUser = (): User => {
   const { user } = useUserStore.getState();
   if (!user) throw new Error(signedOutMessage);
   return user;

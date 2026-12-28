@@ -9,18 +9,10 @@ import type { OrgRow, RowBase } from '~/query/lists/types';
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const roles = actual.createRoleRegistry(['member'] as const);
-  const hierarchy = actual
-    .createEntityHierarchy(roles)
-    .user()
-    .organization({ roles: roles.all })
-    .product('attachment', { parent: 'organization' })
-    .build();
+  const hierarchy = actual.createEntityHierarchy(roles).organization({ roles: roles.all }).product('attachment', { parent: 'organization' }).build();
   return {
     ...actual,
-    appConfig: { channelEntityTypes: hierarchy.channelTypes, entityIdColumnKeys: hierarchy.idColumnKeys },
     hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
   };
 });
 

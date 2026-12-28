@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 2f576890)
 
 import pg from 'pg';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { createPgConnection } from '#/db/create-pg-connection';
 import { awaitSyncCounterResult, requestSyncCounters } from '#/modules/entities/sync-requests';
@@ -25,7 +25,7 @@ const caughtUpReadings = 3;
 async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
   const activities = await pool.query<{ total: number }>(
     'SELECT count(*)::int AS total FROM activities WHERE organization_id = $1 AND entity_type = ANY($2)',
-    [benchOrgId, appConfig.productEntityTypes],
+    [benchOrgId, hierarchy.productTypes],
   );
   const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_id = $1', [benchOrgId]);
   const totals = await pool.query<{ transactions: number; walBytes: number }>(

@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { BirdIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { GenExtensionDefinition, GenOperationSummary } from 'sdk/docs-types';
+import type { GenExtensionDefinition, GenOperationSummary, GenTagsByKind } from 'sdk/docs-types';
 import { CellLabel } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
@@ -23,12 +23,12 @@ import { isModifiedClick } from '~/utils/is-modified-click';
 import { upperFirst } from '~/utils/upper-first';
 
 /** Tag kinds whose columns start hidden to keep the default table narrow; the columns menu shows them. */
-const hiddenTagKinds = new Set(['maintainer', 'entity']);
+const hiddenTagKinds = new Set<keyof GenTagsByKind>(['maintainer', 'entity']);
 
 /** Extensions that decide whether a request gets through: their cells take the content color, the others stay muted. */
 const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
 
-export const useOperationsColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: string[] = []) => {
+export const useOperationsColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: (keyof GenTagsByKind)[] = []) => {
   const { t, i18n } = useTranslation();
 
   const extensionColumns: TableColumn<GenOperationSummary>[] = extensions.map((ext) => ({

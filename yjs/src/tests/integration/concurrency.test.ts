@@ -2,7 +2,7 @@
 
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { appConfig, type YjsDocKey } from 'shared';
+import { hierarchy, type YjsDocKey } from 'shared';
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -61,7 +61,7 @@ const readLog = async (doc: YjsDocKey) => (await findDocument(doc))?.rows ?? [];
 
 const organizationId = '00000000-0000-4000-a000-000000000031';
 const userId = '00000000-0000-4000-a000-0000000000e2';
-const entityType = appConfig.productEntityTypes[0];
+const entityType = hierarchy.productTypes[0];
 const ids = {
   burst: '40000000-0000-4000-a000-000000000001',
   pull: '40000000-0000-4000-a000-000000000002',

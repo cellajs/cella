@@ -12,23 +12,16 @@ import type {
   SlotArrangement,
   SlotOf,
 } from '../src/config-builder/types.ts';
-import { nonEmpty } from '../src/config-builder/utils.ts';
-import { hierarchy } from './hierarchy-config.ts';
+import type { hierarchy } from './hierarchy-config.ts';
 
 export { hierarchy, roles } from './hierarchy-config.ts';
 
 export const config = {
-  entityTypes: nonEmpty(hierarchy.allTypes),
-
-  channelEntityTypes: nonEmpty(hierarchy.channelTypes),
-
-  productEntityTypes: nonEmpty(hierarchy.productTypes),
-
   /** Product entity types tracked for seen/unseen counts, grouped by parent channel. */
   seenTrackedProductTypes: ['attachment'] as const,
 
   /** Channels whose attachments table allows direct uploads (empty when attachments only come from host embeddings). */
-  attachmentUploadTargets: ['organization'] as const,
+  attachmentUploadTargets: ['organization'] as const satisfies readonly (typeof hierarchy.channelTypes)[number][],
 
   /** Product types with per-member counts in GET /members (`include=counts`); first entry is the "last posted" sort key. */
   memberCountProductTypes: ['attachment'] as const,
@@ -37,9 +30,7 @@ export const config = {
   switchedOffProductTypes: [] as readonly (typeof hierarchy.productTypes)[number][],
 
   /** Product types numbered per home channel, mapped to their short-link letter (e.g. `/{code}/a7`). */
-  numberedProducts: { attachment: 'a' },
-
-  entityIdColumnKeys: hierarchy.idColumnKeys,
+  numberedProducts: { attachment: 'a' } satisfies Partial<Record<(typeof hierarchy.productTypes)[number], string>>,
 
   entityActions: ['create', 'read', 'update', 'delete'] as const,
 
@@ -191,7 +182,7 @@ export const config = {
 
   apiVersion: 'v1',
   cookieVersion: 'v3',
-  clientCacheVersion: 96,
+  clientCacheVersion: 97,
 
   // Authentication
 
@@ -222,6 +213,8 @@ export const config = {
   maxEmbeddedSessionsPerUser: 50,
   /** Max known devices retained per user before the nightly retention job prunes the oldest. */
   maxDevicesPerUser: 50,
+  /** Max open streams in one API process; one tenant holds at most three quarters of them, anonymous and memberless users a tenth. */
+  maxStreamsPerProcess: 5000,
 
   // RFC 6238 §5.2: +/-1 step tolerance; keep 30s and 6 digits for Google Authenticator compatibility.
   totp: { intervalInSeconds: 30, gracePeriodInSeconds: 30, digits: 6 },

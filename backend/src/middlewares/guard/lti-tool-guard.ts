@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
@@ -34,9 +34,9 @@ const resolveInstallationToken = async (token: VerifiedAccessToken) => {
  * Computed per request (nothing stored); returning empty causes the tenant guard to reject with 403.
  */
 const contextBindings = async (installationId: string, organizationId: string, ctx: RequestContext): Promise<RoleBinding[]> => {
-  const channelType = appConfig.channelEntityTypes.find((type) => type === ctx.req.param('channelType'));
+  const channelType = ctx.req.param('channelType');
   const channelId = ctx.req.param('channelId')?.toLowerCase();
-  if (!channelType || !channelId || !isUuid(channelId)) return [];
+  if (!hierarchy.isChannel(channelType) || !channelId || !isUuid(channelId)) return [];
   const tabs = await findLtiChannelTabs(dbCtx, { organizationId, channelId, direction: 'asc' });
   const tab = tabs.find(
     ({ resourceLink: link }) => link.installationId === installationId && link.organizationId === organizationId && link.channelType === channelType,

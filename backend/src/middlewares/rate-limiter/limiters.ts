@@ -2,11 +2,11 @@
 
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
-import { readRateLimit } from 'shared/sync/sync-pace';
 import { isRecord } from 'shared/utils/as-record';
 import type { RequestContext } from '#/core/context';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/buckets';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
+import { readRateLimit } from '#/middlewares/rate-limiter/read-rate-limit';
 import { isRecognizedBrowser } from '#/modules/auth/core';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 
@@ -251,6 +251,14 @@ export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI launches',
   description: 'Launch steps for each IP address, rejected or not.',
+});
+
+/** Well under `ltiLaunchLimiter`, which counts two steps per launch: launches ahead of a click never use up what clicks need. */
+export const ltiPreloadLimiter = rateLimiter('limit', 'ltiPreload', ['ip'], {
+  limits: { points: 100, duration: 60 },
+  name: 'LTI preloads',
+  description: 'Launches started before the person opens the tab, for each IP address.',
+  exempt: (ctx) => ctx.req.query('preload') !== 'true',
 });
 
 /** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */

@@ -1,10 +1,9 @@
 // review:unreviewed
 
-import { batchUpdateMax } from 'shared/sync/sync-pace';
+import { batchUpdateMax } from 'shared/api-constants';
 import { batchUpdateTerms } from '#/core/product-bodies';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
-import { rangeResponseCache } from '#/middlewares/range-response-cache';
 import { bulkPointsLimiter, presignedUrlLimiter, sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
@@ -32,7 +31,7 @@ import {
   presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
 import { visitorRejections } from '#/modules/entities/share-routes';
-import { batchResponseSchema, idsBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
+import { batchRejectionsSchema, batchResponseSchema, idsBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
 export const attachmentTags = ['attachments', 'cella', 'product'];
@@ -42,7 +41,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     method: 'get',
     path: '/',
     xEnabledBy: { product: 'attachment' },
-    xCache: [rangeResponseCache('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'List attachments',
@@ -138,7 +136,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Delete attachments',
     description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.',
     request: { params: organizationParamSchema, body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()) },
+    responses: { 200: json('Success', batchRejectionsSchema) },
   }),
   presignAttachmentUrls: xRoute({
     method: 'post',

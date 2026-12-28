@@ -1,7 +1,15 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { type ChannelEntityType, type EntityIdColumns, type EntityType, hierarchy, type ProductEntityType } from 'shared';
+import {
+  type ChannelEntityType,
+  type EntityIdColumns,
+  type EntityType,
+  entityIdColumnKey,
+  hierarchy,
+  type ProductEntityType,
+  recordFromKeys,
+} from 'shared';
 import { linkCodeLength } from 'shared/short-link';
 import type { ToolsConfig } from 'shared/tools-config';
 import { mockUuid } from '#/mocks/mock-ids';
@@ -90,6 +98,7 @@ interface MockChannelColumnOptions extends Partial<Omit<MockChannelColumns<Chann
 /** Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`. */
 export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> => {
   const base = mockTenantEntityColumns(entityType, options);
+  const noAncestorIds = recordFromKeys(hierarchy.getOrderedAncestors(entityType).map(entityIdColumnKey), () => null);
   return {
     ...base,
     slug: options.slug ?? slugFromName(base.name),
@@ -101,6 +110,6 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
     archived: options.archived ?? false,
     expiresAt: options.expiresAt ?? null,
     toolsConfig: options.toolsConfig ?? {},
-    path: hierarchy.computeChannelPath(entityType, { id: base.id, ...options.channelIds }),
+    path: hierarchy.resolvePath(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id }),
   };
 };

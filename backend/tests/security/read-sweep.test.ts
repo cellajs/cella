@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, policyMatrix } from 'shared';
+import { buildPolicyIndex, entityIdColumnKey, hierarchy, isSwitchOn, policyMatrix } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { type ErrorResponse, insertOrgMembership, rejectionOf } from '../helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
+import { readOpenApiDocument } from '../openapi-document';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTenant } from './helpers';
 
@@ -82,20 +83,19 @@ const routesWithForeignIds: Record<string, string> = {
   getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it holds the resource URL the caller sent and reads no row',
 };
 
-const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;
 const tableOf = new Map(Object.entries(entityTables));
 
 /** A row the caller may not read gets the response of a missing row on every route that identifies it, and appears in no response. */
 describe('Read sweep of every route that identifies a row', async () => {
   const { apiApp } = await import('#/routes');
   const maintenanceDb = getMaintenanceDb('test setup');
-  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
+  const { paths } = await readOpenApiDocument();
 
   const operations: Operation[] = Object.entries(paths).flatMap(([path, item]) =>
     (['get', 'patch', 'delete'] as const).flatMap((method) => {
       const operation = item[method];
       // A switched-off route is rejected before any guard, and an event stream stays open.
-      const enabledBy = operation?.['x-enabled-by'] as ConfigSwitch | undefined;
+      const enabledBy = operation?.['x-enabled-by'];
       if (!operation || (enabledBy && !isSwitchOn(enabledBy))) return [];
       const streams = Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']);
       if (streams) return [];
@@ -110,7 +110,7 @@ describe('Read sweep of every route that identifies a row', async () => {
           method,
           path,
           pathParameters,
-          isPublic: !!(operation['x-guard'] as string[] | undefined)?.includes('publicGuard'),
+          isPublic: !!operation['x-guard']?.includes('publicGuard'),
           channelInQuery:
             queryNames.includes('channelType') &&
             queryNames.includes('channelId') &&
@@ -141,7 +141,7 @@ describe('Read sweep of every route that identifies a row', async () => {
       const { name, schema } = parameter;
       const own = name === 'tenantId' || name === 'organizationId' ? caller.organizationId : undefined;
       const sample = String(exampleOf(parameter) ?? schema?.enum?.[0] ?? generateId());
-      const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? sample);
+      const value = name === entityIdColumnKey(target.entityType) ? id : (own ?? target.ids[name] ?? sample);
       return url.replace(`{${name}}`, value);
     }, path);
     return query ? `${filled}?${query}` : filled;
@@ -159,7 +159,7 @@ describe('Read sweep of every route that identifies a row', async () => {
   /** Routes that name the target, in the path or, for a channel, in the query of the caller's own path. */
   const probesOf = (target: Target, reachable: Operation[]) => [
     ...reachable
-      .filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))
+      .filter(({ pathParameters }) => pathParameters.some(({ name }) => name === entityIdColumnKey(target.entityType)))
       .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => urlOf(operation, caller, target, id) })),
     ...reachable
       .filter(identifiesInQuery(target))
@@ -188,11 +188,11 @@ describe('Read sweep of every route that identifies a row', async () => {
 
     // One row per product type in its deepest strict home; types with the same home share that home's channels.
     const plans = new Map<string, TestEntityHierarchyPlan>();
-    for (const entityType of appConfig.productEntityTypes) {
+    for (const entityType of hierarchy.productTypes) {
       const shape = toStrictHomePlan(
         buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }),
       );
-      const home = hierarchy.getOrderedAncestors(entityType).find((type) => shape.channelIdColumns[idKeys[type]]) ?? 'organization';
+      const home = hierarchy.getOrderedAncestors(entityType).find((type) => shape.channelIdColumns[entityIdColumnKey(type)]) ?? 'organization';
       let plan = plans.get(home);
       if (!plan) {
         plan = shape;
@@ -201,7 +201,7 @@ describe('Read sweep of every route that identifies a row', async () => {
         await joinAttachmentHome(organization, plan, acme.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
         for (const row of plan.seedChannelRows) {
           const ids = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
-          targets.push({ entityType: row.channelType, id: row.id, ids: { ...ids, [idKeys[row.channelType]]: row.id } });
+          targets.push({ entityType: row.channelType, id: row.id, ids: { ...ids, [entityIdColumnKey(row.channelType)]: row.id } });
         }
       }
       const table = getEntityTable(entityType);
@@ -214,7 +214,7 @@ describe('Read sweep of every route that identifies a row', async () => {
       );
       // Cast: `buildInsertableProduct` returns a config-derived Record.
       await maintenanceDb.insert(table).values(row as typeof table.$inferInsert);
-      targets.push({ entityType, id, ids: { ...plan.channelIdColumns, [idKeys[entityType]]: id }, home });
+      targets.push({ entityType, id, ids: { ...plan.channelIdColumns, [entityIdColumnKey(entityType)]: id }, home });
     }
     const belowOrganization = targets.filter(({ entityType }) => entityType !== 'organization');
 
@@ -242,8 +242,7 @@ describe('Read sweep of every route that identifies a row', async () => {
 
     // Above the home a holder takes each least role, which must not be elevated: an elevated role reaches the row.
     for (const [home, plan] of plans) {
-      if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.elevatedRoles.has(`${type}:${hierarchy.getLeastPrivilegedRole(type)}`)))
-        continue;
+      if (hierarchy.getOrderedAncestors(home).some((type) => hierarchy.isElevated(type, hierarchy.getLeastPrivilegedRole(type)))) continue;
       for (const role of hierarchy.getRoles(home)) {
         const unreadable = targets.filter(
           ({ entityType, home: homeOfRow }) =>
@@ -281,7 +280,7 @@ describe('Read sweep of every route that identifies a row', async () => {
 
   it("reads each of Acme's rows for Acme's admin on the route that identifies it and in its list (positive control)", async () => {
     for (const target of targets) {
-      const suffix = `/{${idKeys[target.entityType]}}`;
+      const suffix = `/{${entityIdColumnKey(target.entityType)}}`;
       for (const operation of swept.filter(({ method, path }) => method === 'get' && path.endsWith(suffix))) {
         expect((await request(ada, 'get', urlOf(operation, ada, target, target.id))).status, operation.operationId).toBe(200);
         const list = swept.find(({ method, path }) => method === 'get' && path === operation.path.slice(0, -suffix.length));

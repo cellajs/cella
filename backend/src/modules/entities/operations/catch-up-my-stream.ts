@@ -5,7 +5,7 @@ import { readGrants, readsWholeChannel } from 'shared';
 import type { UserContext } from '#/core/context';
 import { findChannelCounters, findSyncGeneration } from '#/modules/entities/entities-queries';
 import { parseCounterCounts } from '#/modules/entities/helpers/parse-counter-counts';
-import { computeJitterWindow } from '#/modules/entities/stream/subscriber-manager';
+import { jitterWindowFor, organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { accessFrom } from '#/permissions/access';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 
@@ -36,7 +36,8 @@ export async function catchUpMyStreamOp(ctx: UserContext, { lanes = [] }: z.infe
   for (const organizationId of organizationIds) {
     organizations[organizationId] = {
       signals: counters.get(organizationId)?.signals ?? {},
-      jitterWindow: computeJitterWindow(organizationId),
+      // A reader back online refetches with the organization's other open streams.
+      jitterWindow: jitterWindowFor(streamSubscriberManager.topicSize(organizationTopic(organizationId))),
     };
   }
 

@@ -6,14 +6,12 @@ import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { EntityChip } from '~/modules/common/entity-chip';
 import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 
-type RecipientOrganization = NonNullable<Tenant['organization']>;
-
 const namedCount = 2;
 const stackedCount = 5;
 // Holds the place of the "n more" button among the names `Intl.ListFormat` joins.
 const moreSlot = '\u0000';
 
-function MoreRecipients({ organizations }: { organizations: RecipientOrganization[] }) {
+function MoreRecipients({ organizations }: { organizations: Tenant['organization'][] }) {
   const { t } = useTranslation();
 
   return (
@@ -31,7 +29,7 @@ function MoreRecipients({ organizations }: { organizations: RecipientOrganizatio
 }
 
 /** The organizations a newsletter goes to: their avatars stacked, the first names, and the rest in a popover. */
-export function NewsletterRecipients({ organizations }: { organizations: RecipientOrganization[] }) {
+export function NewsletterRecipients({ organizations }: { organizations: Tenant['organization'][] }) {
   const { t, i18n } = useTranslation();
 
   // A third name takes about the room of "1 more"

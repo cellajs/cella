@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 roots: backend, frontend, shared, cdc, yjs
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Names say their shape and their unit: config keys, `TTLCache` options and some exports are renamed
 

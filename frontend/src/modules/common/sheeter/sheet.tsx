@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import { OverlayCloseContext } from '~/modules/common/overlay/overlay-close';
@@ -14,9 +14,29 @@ import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 import { wrapTab } from '~/utils/wrap-tab';
 
 export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
-  const { id, open, title, titleHidden, titleAside, description, className, content, contentKey, triggerRef, side, pinned, closeSheetOnEsc } = sheet;
+  const {
+    id,
+    open,
+    title,
+    titleHidden,
+    titleAside,
+    description,
+    className,
+    content,
+    contentKey,
+    triggerRef,
+    side,
+    pinned,
+    keepMounted,
+    closeSheetOnEsc,
+  } = sheet;
 
   const popupRef = useRef<HTMLDivElement>(null);
+
+  // Without `keepMounted` a sheet that closed earlier has no popup left whose exit could drop it
+  useEffect(() => {
+    if (!open && !keepMounted && !popupRef.current) sheeter.getState().drop(id);
+  }, [open, keepMounted, id]);
 
   // A modal popup hides the page beside it from assistive technology.
   const modal = pinned ? false : sheet.modal;
@@ -50,7 +70,7 @@ export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
     <Sheet
       open={open}
       onOpenChange={handleOpenChange}
-      onOpenChangeComplete={(isOpen) => !isOpen && sheeter.getState().drop(id)}
+      onOpenChangeComplete={(isOpen) => !isOpen && !keepMounted && sheeter.getState().drop(id)}
       modal={modal}
       // Also keeps a non-modal popup open when focus leaves it
       disablePointerDismissal={pinned || sheet.disablePointerDismissal}
@@ -60,6 +80,7 @@ export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
         id={id}
         side={side}
         overlay={modal === true}
+        keepMounted={keepMounted}
         className={cn('items-start', className)}
         initialFocus={() => touchInitialFocus(popupRef)}
         finalFocus={() => finalFocusFor(triggerRef, id)}

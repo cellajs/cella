@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { batchDeleteMembers, checkMemberInvite, getUser, inviteMembers, listInvitations, listMembers, listUsers, updateMembership } from 'sdk';
-import { appConfig, type ChannelEntityType, type EntityRole, policyMatrix } from 'shared';
+import { appConfig, type ChannelEntityType, type EntityRole, entityIdColumnKey, hierarchy, policyMatrix } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
@@ -11,6 +11,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection } from '../helpers';
+import { readOpenApiDocument, readOperations } from '../openapi-document';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
@@ -43,30 +44,21 @@ interface Askers {
   manager: Session;
 }
 
-const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
-
 /** Operations with a `userId` or `memberUserId` parameter, except those for system admins alone. */
-const operationsIdentifyingAPerson = async () => {
-  const { apiApp } = await import('#/routes');
-  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
-  return Object.values(paths).flatMap((item) =>
-    httpMethods.flatMap((method) => {
-      const operation = item[method];
-      if (!operation || ((operation['x-guard'] as string[] | undefined) ?? []).includes('sysAdminGuard')) return [];
-      const parameters = (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter.name] : []));
-      return parameters.includes('userId') || parameters.includes('memberUserId') ? [String(operation.operationId)] : [];
-    }),
-  );
-};
+const operationsIdentifyingAPerson = async () =>
+  (await readOperations()).flatMap(({ operation }) => {
+    if (operation['x-guard']?.includes('sysAdminGuard')) return [];
+    const parameters = (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter.name] : []));
+    return parameters.includes('userId') || parameters.includes('memberUserId') ? [String(operation.operationId)] : [];
+  });
 
 /** Each channel type's list that takes `memberUserId`: a get at the collection that the type's id follows in a path. */
 const channelListsNamingAPerson = async () => {
-  const { apiApp } = await import('#/routes');
-  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
-  return appConfig.channelEntityTypes.flatMap((channelType) =>
+  const { paths } = await readOpenApiDocument();
+  return hierarchy.channelTypes.flatMap((channelType) =>
     Object.entries(paths).flatMap(([path, { get }]) => {
       const takesMember = get?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'memberUserId');
-      const byId = `${path.slice(path.lastIndexOf('/'))}/{${appConfig.entityIdColumnKeys[channelType]}}`;
+      const byId = `${path.slice(path.lastIndexOf('/'))}/{${entityIdColumnKey(channelType)}}`;
       return get && takesMember && Object.keys(paths).some((other) => other.endsWith(byId)) ? [{ operationId: String(get.operationId), path }] : [];
     }),
   );

@@ -4,6 +4,7 @@ import { isAuthMethodEnabled } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
+import { factorMethods } from '#/modules/auth/core/auth-methods';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { findUserForUpdate } from '#/modules/user/user-queries';
 
@@ -24,7 +25,7 @@ export const mfaFactorRules = {
 
   /** Rejects enabling MFA unless both methods are enabled for the app and enrolled by the user. */
   async requireCanEnable(ctx: DbContext, userId: string) {
-    const missing = (['passkey', 'totp'] as const).find((method) => !isAuthMethodEnabled(method));
+    const missing = factorMethods.find((method) => !isAuthMethodEnabled(method));
     if (missing) throw new AppError(400, 'invalid_auth_method', 'warn', { meta: { authMethod: missing } });
 
     const { passkey, totp } = await findHeldFactors(ctx, { userId });

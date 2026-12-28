@@ -36,5 +36,5 @@ export function mergeSlotArrangements(...layers: (SlotToolsConfig | undefined)[]
   return { order: [...order], hidden: [...hidden], ...(more && { more }) };
 }
 
-/** Tab id and `$tool` route param of an LTI installation: its resource link, not `hidden`, decides if the tab shows. */
+/** Tab id and `$ltiTab` route param of an LTI installation: its resource link, not `hidden`, decides if the tab shows. */
 export const ltiTabId = (installationId: string) => `lti-${installationId}`;

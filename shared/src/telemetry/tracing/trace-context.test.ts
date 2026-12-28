@@ -14,7 +14,7 @@ describe('remoteParentContext', () => {
     propagation.disable();
   });
 
-  const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331' };
+  const sender = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331', traceFlags: 1 };
 
   const exportChildrenOf = async (...parents: Parameters<typeof remoteParentContext>[0][]) => exportSpansOf(SpanKind.INTERNAL, parents);
 
@@ -35,7 +35,7 @@ describe('remoteParentContext', () => {
   });
 
   it('keeps the sampling decision of a sender that did not sample its span', async () => {
-    const exported = await exportChildrenOf({ ...sender, traceFlags: 0 }, { ...sender, traceFlags: 1 });
+    const exported = await exportChildrenOf({ ...sender, traceFlags: 0 }, sender);
 
     // Positive control: the sampled sender's child is exported, so the missing one was dropped by the flag.
     expect(exported).toHaveLength(1);

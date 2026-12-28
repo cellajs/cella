@@ -3,16 +3,16 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType } from 'shared';
-import { embeddedHandoffKey } from 'shared/embedded-session';
+import { embeddedHandoffKey, pageHiddenHeader } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { AppError } from '#/core/app-error';
 import type { DbContext, RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { tenantWriteById } from '#/db/tenant-transaction';
+import { tenantReadById, tenantWriteById } from '#/db/tenant-transaction';
 import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import type { LtiContext } from '#/lib/lti-context';
-import { ltiClaims } from '#/lib/lti-vocabulary';
+import { ltiClaims, ltiPreloadParam } from '#/lib/lti-vocabulary';
 import { createLtiContextChannel, ltiContextChannelType } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -23,9 +23,15 @@ import { launchMembershipsUrl } from '#/modules/auth/flows/lti/helpers/platform-
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
-import type { LtiPerson } from '#/modules/auth/flows/lti/operations/create-lti-account';
+import { type LtiPerson, ltiPersonOf } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import { requestLtiMemberImport } from '#/modules/auth/flows/lti/operations/import-lti-members';
-import { applyLtiRole, ltiRoleIn, provisionLtiPerson, signInKnownLtiMember } from '#/modules/auth/flows/lti/operations/provision-lti-person';
+import {
+  applyLtiRole,
+  findSetUpLtiMember,
+  ltiRoleIn,
+  provisionLtiPerson,
+  signInKnownLtiMember,
+} from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { findLaunchConnection, validateLtiLaunch } from '#/modules/auth/flows/lti/operations/validate-lti-launch';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById } from '#/modules/connections/connections-queries';
@@ -40,7 +46,7 @@ import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
-import { archiveClosesJoin } from '#/permissions/archive';
+import { isChannelOrAncestorArchived } from '#/permissions/archive';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -168,7 +174,7 @@ const enterLtiContext = async (
   if (created && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
 
   // A member of an archived channel, or of one below it, keeps the role they hold.
-  if (await archiveClosesJoin(txCtx, channel)) {
+  if (await isChannelOrAncestorArchived(txCtx, channel)) {
     const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {
@@ -191,6 +197,20 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
 };
 
 /**
+ * Signs in the person of a launch that comes before they open the tab, in a read-only transaction: it sets nothing up.
+ * @param channel - The context's channel, or the organization for a launch without a context; undefined before a first launch.
+ * @throws AppError 403 `lti_launch_not_set_up` where opening the tab would create or change something.
+ */
+const enterAhead = async (
+  txCtx: DbContext,
+  { channel, role, ...facts }: Omit<LaunchFacts, 'signedInAt'> & { channel: MembershipChannel | undefined; role: ContextEntry['role'] | undefined },
+) => {
+  const userId = channel && (await findSetUpLtiMember(txCtx, { ...facts, channel, role }));
+  if (!userId) throw new AppError(403, 'lti_launch_not_set_up', 'info', { meta: { connectionId: facts.connection.id } });
+  return { userId, channel, contextRow: undefined };
+};
+
+/**
  * Finishes an LTI launch and hands the frame a one-use code for its embedded session.
  * The launch is the proof: the embedded session starts with no MFA challenge.
  * @returns The channel's embedded page to redirect to, with the code for `redeemLtiHandoffOp` in its fragment.
@@ -201,7 +221,8 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  *   no role, 403 `channel_archived` for a person the launch would add to a channel archived or below an archived one,
  *   403 `lti_member_limit_reached` for a person who needs a seat while none is left, 403 `restrict_by_app` for a context whose
  *   channel would pass the tenant's quota of its type, 401 `lti_platform_unknown` when the connection is deleted during
- *   the launch, 409 `write_conflict` when another launch gave the context another channel, and what
+ *   the launch, 409 `write_conflict` when another launch gave the context another channel, 403 `lti_launch_not_set_up`
+ *   for a preload that would set something up, and what
  *   `findLaunchConnection` and `validateLtiLaunch` throw.
  */
 export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
@@ -235,16 +256,20 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
     const plan: ContextPlan = existing ? { channel: existing } : { create: context, channelType, createdBy: await contextChannelCreator(connection) };
     entry = { context, plan, role };
   }
-  const { sub, name, given_name: givenName, family_name: familyName, email } = launch;
-  const person = { sub, name, givenName, familyName, email };
+  const person = ltiPersonOf(launch.sub, launch);
 
-  const { userId, channel, contextRow } = await tenantWriteById(connection.organizationId, async (tx) => {
-    const txCtx = { var: { db: tx } };
-    const facts = { connection, organization, person, signedInAt: getIsoDate() };
-    return entry
-      ? enterLtiContext(txCtx, { ...facts, tenant, membershipsUrl: launchMembershipsUrl(claims), entry })
-      : enterWithoutContext(txCtx, facts);
-  });
+  const preload = !!launch[ltiClaims.custom]?.[ltiPreloadParam];
+  const { userId, channel, contextRow } = preload
+    ? await tenantReadById(connection.organizationId, (tx) =>
+        enterAhead({ var: { db: tx } }, { connection, organization, person, channel: entry ? stored : organization, role: entry?.role }),
+      )
+    : await tenantWriteById(connection.organizationId, async (tx) => {
+        const txCtx = { var: { db: tx } };
+        const facts = { connection, organization, person, signedInAt: getIsoDate() };
+        return entry
+          ? enterLtiContext(txCtx, { ...facts, tenant, membershipsUrl: launchMembershipsUrl(claims), entry })
+          : enterWithoutContext(txCtx, facts);
+      });
   invalidateCache.user(userId);
   if (contextRow) void requestLtiMemberImport(contextRow);
 
@@ -257,7 +282,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
     browserKeyHash,
   });
 
-  log.info('LTI launch', { connectionId: connection.id, channelType: channel.entityType, channelId: channel.id, context: !!entry });
+  log.info('LTI launch', { connectionId: connection.id, channelType: channel.entityType, channelId: channel.id, context: !!entry, preload });
   // The fragment reaches no server and no Referer, and the page takes it out of its URL at once.
   return `${embeddedPageUrl(channel)}#${new URLSearchParams({ [embeddedHandoffKey]: handoff.rawToken })}`;
 }
@@ -277,5 +302,6 @@ export async function redeemLtiHandoffOp(ctx: RequestContext, code: string): Pro
   ]);
   if (!connection || !(await connectionServes(connection)) || !user)
     throw new AppError(401, 'lti-handoff_not_found', 'warn', { meta: { tokenId: handoff.id } });
-  return setEmbeddedSession(ctx, user, { connectionId: connection.id, browserKey });
+  // The page says whether the person has opened it: a sign-in ahead of that is recorded as one
+  return setEmbeddedSession(ctx, user, { connectionId: connection.id, browserKey, preload: !!ctx.req.header(pageHiddenHeader) });
 }

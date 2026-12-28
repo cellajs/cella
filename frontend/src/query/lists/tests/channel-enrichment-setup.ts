@@ -16,8 +16,3 @@ export function makeInfiniteData(items: { id: string; slug?: string; organizatio
 
 /** The deep-path import stays unmocked under `vi.mock('shared')`: traversal runs the real class. */
 export const mockHierarchy = wideHierarchy;
-
-export const mockAppConfig = {
-  channelEntityTypes: [...wideHierarchy.channelTypes] as string[],
-  entityIdColumnKeys: wideHierarchy.idColumnKeys as Record<string, string>,
-};

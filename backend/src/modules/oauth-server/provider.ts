@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import Provider, { type Configuration, errors, type KoaContextWithOIDC } from 'oidc-provider';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
@@ -18,6 +19,7 @@ import { findSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
+import type { issuedClaimsSchema } from '#/modules/oauth-server/verify-access-token';
 import { apiKeyRejection } from '#/modules/service-accounts/helpers/api-key';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
 import { usersTable } from '#/modules/user/user-db';
@@ -62,19 +64,7 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
   if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
 
-/** Custom JWT claims added to issued access tokens (`amr` follows RFC 8176; `auth_time` is step-up proof time). */
-type IssuedTokenClaims =
-  | {
-      actor_kind: 'user';
-      organization_id: string;
-      gid: string;
-      auth_method: string | null;
-      connection_id: string | null;
-      amr: string[];
-      auth_time?: number;
-    }
-  | { actor_kind: 'service_account'; organization_id: string; key_id: string }
-  | { actor_kind: 'installation'; organization_id: string; installation_id: string };
+type IssuedClaims = z.input<typeof issuedClaimsSchema>;
 
 /** Computes RFC 8176 `amr` values from recorded grant sign-in metadata. */
 const amrOfStamp = (authMethod: string | null, proof: string | null) => {
@@ -99,10 +89,11 @@ async function userMayUseGrant(sub: string, source: GrantSource | undefined): Pr
   const organizationIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.organizationId : null));
   if (!organizationIds.every((organizationId): organizationId is string => !!organizationId)) return false;
 
-  const { connectionId } = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : { connectionId: null };
+  const signIn = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : undefined;
+  if (!signIn) return false;
   let rejection: string | null = null;
   for (const organizationId of organizationIds) {
-    rejection ??= await usedGrantRejection({ userId: sub, clientId: source.clientId ?? '', organizationId }, connectionId);
+    rejection ??= await usedGrantRejection({ userId: sub, clientId: source.clientId ?? '', organizationId }, signIn.connectionId);
   }
   if (!rejection) return true;
   if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
@@ -231,6 +222,7 @@ export async function createProvider(): Promise<Provider> {
       if ('accountId' in token && token.accountId) {
         // Include consenting session sign-in metadata for tenant auth-method checks.
         const signIn = await findGrantSignIn({ var: { db: baseDb } }, { grantId: token.grantId });
+        if (!signIn) throw new errors.InvalidGrant('grant not found');
         return {
           actor_kind: 'user',
           organization_id: resource.organizationId,
@@ -239,16 +231,16 @@ export async function createProvider(): Promise<Provider> {
           connection_id: signIn.connectionId,
           amr: amrOfStamp(signIn.authMethod, signIn.proof),
           ...(signIn.authTime && { auth_time: Math.floor(Date.parse(signIn.authTime) / 1000) }),
-        } satisfies IssuedTokenClaims;
+        } satisfies IssuedClaims;
       }
       // Installed LTI tools authenticate as their organization's installation.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
       if (installation)
-        return { actor_kind: 'installation', organization_id: resource.organizationId, installation_id: installation.id } satisfies IssuedTokenClaims;
+        return { actor_kind: 'installation', organization_id: resource.organizationId, installation_id: installation.id } satisfies IssuedClaims;
       // Service account tokens require an API key authenticated in `compareClientSecret`.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
-      return { actor_kind: 'service_account', organization_id: resource.organizationId, key_id: key.id } satisfies IssuedTokenClaims;
+      return { actor_kind: 'service_account', organization_id: resource.organizationId, key_id: key.id } satisfies IssuedClaims;
     },
     renderError: async (ctx, out, error) => {
       // Log 5xx provider faults at warn and 4xx client errors at info.

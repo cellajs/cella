@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-27, c2d2857f)
 
 import { z } from 'zod';
-import { appConfig } from './config-builder/app-config.ts';
+import { hierarchy } from '../config/hierarchy-config.ts';
 import { objectKeys } from './utils/object-keys.ts';
 
 /** Frontend route that resolves a notification link to its subject's channel route. */
@@ -11,8 +11,8 @@ const notificationLinkPath = '/n';
 export const notificationLinkSearchSchema = z.object({
   organizationId: z.string(),
   channelId: z.string(),
-  channelType: z.enum(appConfig.channelEntityTypes),
-  productType: z.enum(appConfig.productEntityTypes).optional(),
+  channelType: z.enum(hierarchy.channelTypes),
+  productType: z.enum(hierarchy.productTypes).optional(),
   subjectId: z.string().optional(),
   /** The subject's thread (a comment's host row), which the link opens. */
   threadId: z.string().optional(),
@@ -20,6 +20,9 @@ export const notificationLinkSearchSchema = z.object({
 });
 
 export type NotificationLinkSearch = z.infer<typeof notificationLinkSearchSchema>;
+
+/** Where a product sits: an inbox row, or a notification link without its `nid`. */
+export type ProductLocation = Omit<NotificationLinkSearch, 'nid'>;
 
 /** The link's path with its search, for a redirect that stays in the frontend. */
 export function buildNotificationPath(search: NotificationLinkSearch): string {

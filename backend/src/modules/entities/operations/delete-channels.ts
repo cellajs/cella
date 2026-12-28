@@ -35,5 +35,5 @@ export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEnti
   // Invalidate user cache so subsequent requests drop deleted channel memberships.
   if (actor.kind === 'user') invalidateCache.user(actor.id);
   log.info('Channels deleted', { channelType, ids: allowedIds, rejectedIds });
-  return { results: [], rejectedIds };
+  return { rejectedIds };
 }

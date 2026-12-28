@@ -1,13 +1,14 @@
 // review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
-import { appConfig } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activity-bus';
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
+import { streamChangeSchema, streamErrorSchema } from '#/schemas/stream-schemas';
 import { log } from '#/utils/logger';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBurst, changeHoldMs, sendHeldChanges, sendHeldChangesOnStop } from './stream/held-changes';
@@ -43,11 +44,12 @@ const fakeSubscriber = (userId: string) => {
 };
 
 /** A membership event in the shape CDC sends. */
-const membershipEvent = (action: 'create' | 'delete', userId: string): ActivityEvent =>
+const membershipEvent = (action: 'create' | 'update' | 'delete', userId: string, changedFields: string[] | null = null): ActivityEvent =>
   ({
     id: `activity-${action}-${userId}`,
-    type: action === 'create' ? 'membership.created' : 'membership.deleted',
+    type: `membership.${action}d`,
     action,
+    changedFields,
     entityType: null,
     resourceType: 'membership',
     tableName: 'memberships',
@@ -82,13 +84,28 @@ describe('entities listeners: a membership change on open streams', () => {
     // Every later change is checked against the stream's own copy of the memberships.
     expect(removed.subscriber.memberships).toEqual([]);
     expect(staying.subscriber.memberships).toHaveLength(1);
-    // The user hears of their own membership; the organization's remaining readers hear that its member lists changed.
+    // The user hears of their own membership; those who still read the channel's people hear which channel's member lists changed.
     expect(removed.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
       ['signal', { type: 'membership.changed', organizationId: org, subjectId: organizationMembership(org, memberRole, 'removed-user').id }],
     ]);
     expect(staying.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
-      ['signal', { type: 'membership.changed', organizationId: org, subjectId: null, jitterWindow: expect.any(Number) }],
+      ['signal', { type: 'membership.changed', organizationId: org, subjectId: null, channelId: org, jitterWindow: expect.any(Number) }],
     ]);
+  });
+
+  it('must not tell other members that a member changed their own mute, hide or menu order: they are never shown it', async () => {
+    const muting = fakeSubscriber('muting-user');
+    const other = fakeSubscriber('other-user');
+
+    activityBus.emit(membershipEvent('update', 'muting-user', ['muted', 'updatedAt', 'updatedBy']));
+    await settle();
+    expect(muting.sent).toHaveLength(1);
+    expect(other.sent).toEqual([]);
+
+    // A role is shown to everyone who reads the channel's people.
+    activityBus.emit(membershipEvent('update', 'muting-user', ['role', 'updatedAt', 'updatedBy']));
+    await settle();
+    expect(other.sent).toHaveLength(1);
   });
 
   it('gives a new member the membership on their open stream', async () => {
@@ -103,9 +120,7 @@ describe('entities listeners: a membership change on open streams', () => {
 });
 
 // Every deeper ancestor column is null: an app may home the product below the organization.
-const noDeeperAncestors = Object.fromEntries(
-  appConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [appConfig.entityIdColumnKeys[type], null]),
-);
+const noDeeperAncestors = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((type) => [entityIdColumnKey(type), null]));
 const row = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   organizationId: org,
@@ -121,8 +136,6 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
     type: `attachment.${action}d`,
     action,
     entityType: 'attachment',
-    resourceType: null,
-    tableName: 'attachments',
     organizationId: org,
     rowData: null,
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, ...row })),
@@ -141,8 +154,8 @@ const framesOf = (sent: { event?: string; data: string }[]) =>
   sent
     .filter(({ event }) => event === 'change')
     .map(({ data }) => {
-      const { action, rows } = JSON.parse(data) as { action: string; rows: { subjectId: string; seq: number | null }[] };
-      return [action, rows.map(({ subjectId, seq }) => `${subjectId}@${seq}`)];
+      const { action, rows } = streamChangeSchema.parse(JSON.parse(data));
+      return [action, rows?.map(({ subjectId, seq }) => `${subjectId}@${seq}`)];
     });
 
 describe('entities listeners: a product change on open streams', () => {
@@ -197,7 +210,7 @@ describe('entities listeners: CDC rebuilt its sync counters', () => {
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
-      expect(sent.map((message) => [message.event, (JSON.parse(message.data) as { code: string }).code])).toEqual([['error', 'reconnect']]);
+      expect(sent.map((message) => [message.event, streamErrorSchema.parse(JSON.parse(message.data)).code])).toEqual([['error', 'reconnect']]);
       expect(isEnded()).toBe(true);
     }
     expect(streamSubscriberManager.all()).toEqual([]);
@@ -300,15 +313,13 @@ describe('entities listeners: an audience under sustained change', () => {
       await change(updateEvent([2, 1, 0].map((i) => ({ seq: seq + i, rowData: row(`att-${seq + i}`) }))));
     }
 
-    const frames = reader.sent
-      .filter(({ event }) => event === 'change')
-      .map(({ data }) => JSON.parse(data) as { rows: { subjectId: string; seq: number }[]; afterSeq: number; untilSeq: number });
-    expect(frames.slice(changeBurst).map(({ rows, afterSeq, untilSeq }) => [rows.length, afterSeq, untilSeq])).toEqual([
+    const frames = reader.sent.filter(({ event }) => event === 'change').map(({ data }) => streamChangeSchema.parse(JSON.parse(data)));
+    expect(frames.slice(changeBurst).map(({ rows, afterSeq, untilSeq }) => [rows?.length, afterSeq, untilSeq])).toEqual([
       [62, 0, 62],
       [1, 62, 63],
     ]);
-    expect(frames[changeBurst].rows[0]).toMatchObject({ subjectId: 'att-1', seq: 1 });
-    expect(frames[changeBurst + 1].rows[0]).toMatchObject({ subjectId: 'att-63', seq: 63 });
+    expect(frames[changeBurst].rows?.[0]).toMatchObject({ subjectId: 'att-1', seq: 1 });
+    expect(frames[changeBurst + 1].rows?.[0]).toMatchObject({ subjectId: 'att-63', seq: 63 });
   });
 
   // Last in the file: no change is held for the rest of the process.

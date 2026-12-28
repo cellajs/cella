@@ -1,11 +1,10 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { recordAct } from '#/modules/activities/record-act';
-import type { recoverableFactorParamSchema } from '#/modules/auth/account/account-schema';
 import { findRecoveryTarget } from '#/modules/auth/account/operations/recovery-target';
+import type { FactorMethod } from '#/modules/auth/core/auth-methods';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
@@ -13,13 +12,11 @@ import { deletePasskeysByUser } from '#/modules/auth/flows/passkeys/passkeys-que
 import { deleteTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { updateUserMfa } from '#/modules/user/user-queries';
 
-type RecoverableFactor = z.infer<typeof recoverableFactorParamSchema>['factor'];
-
 /**
  * Deletes all passkeys or the TOTP factor for a target user, disabling MFA if a required factor is deleted.
  * @throws Same errors as `findRecoveryTarget`.
  */
-export async function deleteUserFactorOp(ctx: UserContext, userId: string, factor: RecoverableFactor) {
+export async function deleteUserFactorOp(ctx: UserContext, userId: string, factor: FactorMethod) {
   const user = await findRecoveryTarget(ctx, userId);
 
   const { deleted, mfaDisabled } = await mfaFactorRules.locked(userId, async (txCtx) => {

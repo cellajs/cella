@@ -3,7 +3,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
-import { appConfig, type YjsDocKey } from 'shared';
+import { hierarchy, type YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DbOrTx } from '#/db/create-pg-connection';
@@ -21,7 +21,7 @@ const testOrgId = '00000000-0000-4000-a000-000000000001';
 function ctx(entityId: string): YjsDocKey {
   return {
     // The Yjs tables have no FK to the entity table, so any product type works.
-    entityType: appConfig.productEntityTypes[0],
+    entityType: hierarchy.productTypes[0],
     entityId,
     organizationId: testOrgId,
   };

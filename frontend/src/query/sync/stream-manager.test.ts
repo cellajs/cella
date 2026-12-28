@@ -122,7 +122,7 @@ const changeFrame = (organizationId: string): StreamChange => ({
   afterSeq: null,
   untilSeq: null,
   rows: [],
-  jitterWindow: null,
+  jitterWindow: 0,
 });
 
 const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.flatMap(([message]) => (message.type === type ? [message] : []));
@@ -399,11 +399,11 @@ describe('the health of live delivery', () => {
   it('takes from a ping that CDC is away, and from a later one that it is back', async () => {
     const stream = await connectLive();
 
-    stream.emit('ping', 'cdc_away');
+    stream.emit('ping', JSON.stringify({ cdcAway: true, reconnectSpreadMs: 0 }));
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: true });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: true } });
 
-    stream.emit('ping', '');
+    stream.emit('ping', JSON.stringify({ cdcAway: false, reconnectSpreadMs: 0 }));
     expect(sink.setSyncHealth).toHaveBeenLastCalledWith({ streamHealthy: true, cdcAway: false });
     expect(lastHealthPosted()).toEqual({ type: 'sync-health', health: { streamHealthy: true, cdcAway: false } });
   });

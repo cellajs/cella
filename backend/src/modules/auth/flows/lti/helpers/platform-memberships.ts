@@ -7,10 +7,10 @@ import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/app-error';
 import { maxLength } from '#/db/utils/constraints';
 import { type GuardedFetchInit, guardedFetch, isFetchableUrl } from '#/lib/guarded-fetch';
-import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
+import { ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { connectionSigningKey, type SigningKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
+import { ltiIdSchema, ltiPersonClaimsSchema, ltiRolesSchema } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
 /** Tests point `resolve` and `transport` at a fake platform; production delegates both to `guardedFetch`. */
@@ -119,18 +119,11 @@ const platformToken = async (connection: LtiConnection, signingKey: SigningKey, 
 };
 
 /** A member of a membership container (NRPS 2.0, section 2.2); NRPS and Sakai send a role by its short name. */
-const memberSchema = z.object({
+const memberSchema = ltiPersonClaimsSchema.extend({
   user_id: ltiIdSchema,
-  roles: z
-    .array(z.string().max(maxLength.url))
-    .max(100)
-    .transform((roles) => roles.map(lisRoleUri)),
+  roles: ltiRolesSchema,
   /** NRPS reads an absent status as `Active`. */
   status: z.string().max(maxLength.field).optional(),
-  name: profileClaim,
-  given_name: profileClaim,
-  family_name: profileClaim,
-  email: profileClaim,
 });
 
 export type LtiMember = z.infer<typeof memberSchema>;

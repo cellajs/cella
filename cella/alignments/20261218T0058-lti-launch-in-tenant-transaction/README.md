@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: createLtiContextChannel, set_config
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An LTI launch runs in a tenant transaction
 

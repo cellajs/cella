@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: importLinkImage, importImage, readImageHeader, linkImageBodySchema, ImageAsset, LinkImageCopy, AttachmentLinkCard, linkCardTypes, fetchLink, publisher, fetchedAt, frame-src, playerUrl
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A video link card plays the player its page declares, and Transloadit copies card pictures
 

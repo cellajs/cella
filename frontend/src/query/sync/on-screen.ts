@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { appConfig, hierarchy } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
+import { isPageVisible } from '~/lib/page-visibility';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { everyHome, isFilterSegment } from '~/query/lists/create-query-keys';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -10,7 +11,7 @@ import { queryClient } from '~/query/query-client';
 
 // True when filters specify a channel below the organization; otherwise the list spans the org.
 function specifiesChannel(filters: Record<string, unknown>): boolean {
-  const channelKeys = hierarchy.channelTypes.flatMap((type) => (type === 'organization' ? [] : [appConfig.entityIdColumnKeys[type]]));
+  const channelKeys = hierarchy.channelTypesBelowOrganization.map((type) => entityIdColumnKey(type));
   return ['channelId', ...channelKeys].some((key) => {
     const value = filters[key];
     return typeof value === 'string' && value !== '';
@@ -54,5 +55,5 @@ export function isPathOnScreen(organizationId: string, path: string): boolean {
 /** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
   if (!isPathOnScreen(organizationId, path)) return tierBackground;
-  return document.hidden || rateLimitWaitMs(userReadFraction) > 0 ? tierBackground : tierOnScreen;
+  return !isPageVisible() || rateLimitWaitMs(userReadFraction) > 0 ? tierBackground : tierOnScreen;
 }

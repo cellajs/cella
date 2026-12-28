@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: tsgo, @typescript/native-preview, from 'typescript'
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # TypeScript 7.1 replaces the native preview, and backend, cdc and yjs check against es2026
 

@@ -2,7 +2,7 @@
 
 import type { z } from '@hono/zod-openapi';
 import { and, inArray, ne, sql } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, rowToCheck } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.gen';
 import { tenantWrite } from '#/db/tenant-transaction';
@@ -66,7 +66,7 @@ export async function archiveChannelOp(
     if (channel.archived !== archived) changedIds.push(...(await writeArchived(txCtx, channelType, [channel], archived)));
     if (!includeDescendants) return { channel, changedIds, rejectedIds };
 
-    for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
+    for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(hierarchy.isChannel)) {
       const table = channelTables[descendantType]();
       const insideChannel = sql`${table}.${sql.identifier(entityIdColumnName(channelType))} = ${channel.id}`;
       const rows: ChannelRows = await tx
@@ -88,5 +88,5 @@ export async function archiveChannelOp(
   if (changedIds.length) invalidateCache.org(organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, rejectedIds });
 
-  return { results: [], rejectedIds };
+  return { rejectedIds };
 }

@@ -1,10 +1,10 @@
-// review:unreviewed
+// review:reviewed
 
 /** `[start, end)` in the original string's code units. */
 export type MatchRange = [start: number, end: number];
 
 const combiningMarks = /[\u0300-\u036f]/g;
-const isCombiningMark = (code: number) => code >= 0x300 && code <= 0x36f;
+const isCombiningMark = (char: string) => char >= '\u0300' && char <= '\u036f';
 
 /** A text fold for matching; the painters apply it one code point at a time. */
 export type TextFold = (text: string) => string;
@@ -29,50 +29,46 @@ export const parseTerms = (query: string | null | undefined): string[] =>
 export const matchesTerms = (foldedFields: string[], terms: string[]): boolean =>
   terms.length > 0 && terms.every((term) => foldedFields.some((field) => field.includes(term)));
 
-/** Folds per code point, mapping each folded code unit to its original offset; an expansion repeats the offset. */
-const foldWithOffsets = (text: string, fold: TextFold): { folded: string; offsets: number[] } => {
+/** Folds per code point, mapping each folded code unit to the range in `text` it came from. */
+const foldWithRanges = (text: string, fold: TextFold): { folded: string; ranges: MatchRange[] } => {
   let folded = '';
-  const offsets: number[] = [];
-  let index = 0;
+  const ranges: MatchRange[] = [];
+  let start = 0;
   for (const char of text) {
+    const end = start + char.length;
     const piece = fold(char);
-    for (let i = 0; i < piece.length; i++) offsets.push(index);
+    const previous = ranges.at(-1);
+    // A dropped accent belongs to the letter before it, a hyphen or apostrophe a list's fold drops does not
+    if (!piece && isCombiningMark(char) && previous?.[1] === start) previous[1] = end;
+    const range: MatchRange = [start, end];
+    for (let i = 0; i < piece.length; i++) ranges.push(range);
     folded += piece;
-    index += char.length;
+    start = end;
   }
-  offsets.push(text.length);
-  return { folded, offsets };
+  return { folded, ranges };
 };
 
 /** Every term's occurrences in `text` as merged ranges in reading order; the terms must be folded with `fold`. */
 export const findMatchRanges = (text: string, terms: string[], fold: TextFold = foldText): MatchRange[] => {
   if (!text || !terms.length) return [];
-  const { folded, offsets } = foldWithOffsets(text, fold);
+  const { folded, ranges } = foldWithRanges(text, fold);
 
   const found: MatchRange[] = [];
   for (const term of terms) {
     if (!term) continue;
     for (let at = folded.indexOf(term); at !== -1; at = folded.indexOf(term, at + 1)) {
-      const start = offsets[at];
-      const last = offsets[at + term.length - 1];
-      let end = offsets[at + term.length];
-      if (start === undefined || last === undefined || end === undefined) continue;
-      // Past the last matched letter only its accents are painted, not a hyphen or apostrophe a list's fold drops
-      const lastEnd = last + ((text.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
-      if (end > lastEnd) {
-        end = lastEnd;
-        while (isCombiningMark(text.charCodeAt(end))) end++;
-      }
-      found.push([start, end]);
+      const first = ranges[at];
+      const last = ranges[at + term.length - 1];
+      if (first && last) found.push([first[0], last[1]]);
     }
   }
-  found.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  found.sort((a, b) => a[0] - b[0]);
 
   const merged: MatchRange[] = [];
   for (const range of found) {
     const last = merged.at(-1);
     if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
-    else merged.push([range[0], range[1]]);
+    else merged.push(range);
   }
   return merged;
 };

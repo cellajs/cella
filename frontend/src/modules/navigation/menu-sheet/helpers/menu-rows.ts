@@ -28,7 +28,7 @@ export function useSubmenuGroupOpen(itemId: string, group: Exclude<MenuGroup, 'a
   return [isOpen, (open: boolean) => navigationStore.getState().setSectionOpen(sectionKey, open)] as const;
 }
 
-const productHomeChannelTypes = new Set(hierarchy.productTypes.flatMap((type) => hierarchy.possibleHomeChannels(type)));
+const productHomeChannelTypes = new Set(hierarchy.productTypes.flatMap((type) => hierarchy.getPossibleHomeChannels(type)));
 
 /** Mute is read on a product's home channel only: a channel that homes no product has nothing to mute. */
 export const canMute = (item: UserMenuItem) => productHomeChannelTypes.has(item.entityType);

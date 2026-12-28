@@ -7,7 +7,7 @@ import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limit
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
 import { sendNewsletterBodySchema, systemUserUpdateBodySchema } from '#/modules/system/system-schema';
 import { userSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema, validIdSchema } from '#/schemas';
+import { batchRejectionsSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema, validIdSchema } from '#/schemas';
 
 export const systemRoutes = createXRoutes(['system', 'cella'], {
   batchDeleteUsers: xRoute({
@@ -19,7 +19,7 @@ export const systemRoutes = createXRoutes(['system', 'cella'], {
     description:
       "Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `rejectedIds`.",
     request: { body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
+    responses: { 200: json('Success', batchRejectionsSchema), ...errors(409) },
   }),
   updateUser: xRoute({
     method: 'patch',

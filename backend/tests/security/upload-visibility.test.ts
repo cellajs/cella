@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { joinOrganization } from 'sdk';
 import { appConfig } from 'shared';
@@ -8,6 +9,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { env } from '#/env';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { uploadTokenSchema } from '#/modules/me/me-schema';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig, transloaditTestKeys } from '../fixtures';
@@ -21,23 +23,8 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 // The upload token's route responds while uploads are on, which an app may turn off.
 overrideConfig(appConfig.has, { uploads: true });
 
-/** A signed assembly step: `exported` stores the files (`acl`, `credentials`, `path`), the others process them. */
-interface AssemblyStep {
-  acl?: string;
-  credentials?: string;
-  path?: string;
-  use?: string | string[];
-  robot?: string;
-  format?: string;
-}
-
-interface UploadTokenBody {
-  publicBucket: boolean;
-  sub: string;
-  params: { auth: { max_number_of_files: number }; steps: Record<string, AssemblyStep> } | null;
-  /** Error type, on a rejection. */
-  type?: string;
-}
+/** The signed assembly steps, which the token's schema leaves open: `exported` stores the files, the others process them. */
+const assemblyStepsSchema = z.looseObject({ exported: z.object({ path: z.string(), use: z.union([z.string(), z.array(z.string())]) }) });
 
 /** An attachment may be HTML or SVG: it stays private even when the client asks for the public bucket. */
 describe('Upload visibility', async () => {
@@ -50,7 +37,8 @@ describe('Upload visibility', async () => {
     const response = await apiApp.fetch(
       new Request(`http://localhost/me/upload-token?${new URLSearchParams(query)}`, { headers: { ...defaultHeaders, Cookie: cookie } }),
     );
-    return { status: response.status, body: (await response.json()) as UploadTokenBody };
+    const body = await response.json();
+    return { status: response.status, body, token: response.ok ? uploadTokenSchema.parse(body) : undefined };
   };
 
   beforeAll(async () => {
@@ -77,32 +65,30 @@ describe('Upload visibility', async () => {
     await insertOne();
     const oneLeft = await token('attachment');
     expect(oneLeft.status).toBe(200);
-    expect(oneLeft.body.params?.auth.max_number_of_files).toBe(1);
+    expect(oneLeft.token?.params?.auth.max_number_of_files).toBe(1);
 
     await insertOne();
-    const full = await token('attachment');
-    expect(full.status).toBe(403);
-    expect(full.body.type).toBe('restrict_by_app');
+    await expectRejection(await token('attachment'), 403, 'restrict_by_app');
 
     // The quota binds attachments alone: a thumbnail still uploads.
     expect((await token('thumbnail')).status).toBe(200);
   });
 
   it('must not store a public file via choosing the public bucket for an attachment', async () => {
-    const { status, body } = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id, publicBucket: 'true' });
+    const { status, token } = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id, publicBucket: 'true' });
 
     expect(status).toBe(200);
-    expect(body.publicBucket).toBe(false);
-    expect(body.params?.steps.exported).toMatchObject({ acl: 'private', credentials: appConfig.s3.privateBucketName });
+    expect(token?.publicBucket).toBe(false);
+    expect(token?.params?.steps).toMatchObject({ exported: { acl: 'private', credentials: appConfig.s3.privateBucketName } });
   });
 
   it('stores thumbnails and banners public, whatever the client asks (positive control)', async () => {
     for (const templateId of ['thumbnail', 'banner']) {
-      const { status, body } = await requestToken({ templateId, publicBucket: 'false' });
+      const { status, token } = await requestToken({ templateId, publicBucket: 'false' });
 
       expect(status, templateId).toBe(200);
-      expect(body.publicBucket, templateId).toBe(true);
-      expect(body.params?.steps.exported, templateId).toMatchObject({ acl: 'public-read', credentials: appConfig.s3.publicBucketName });
+      expect(token?.publicBucket, templateId).toBe(true);
+      expect(token?.params?.steps, templateId).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
     }
   });
 
@@ -121,7 +107,7 @@ describe('Upload visibility', async () => {
       // Positive control: the organization's admin may create attachments.
       const asAdmin = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id });
       expect(asAdmin.status).toBe(200);
-      expect(asAdmin.body.sub).toBe(`${tenant.organization.id}/${tenant.user.id}`);
+      expect(asAdmin.token?.sub).toBe(`${tenant.organization.id}/${tenant.user.id}`);
     });
   });
 
@@ -168,7 +154,7 @@ describe('Upload visibility', async () => {
       expect(joined.response.status).toBe(200);
       const fresh = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, cookie);
       expect(fresh.status).toBe(200);
-      expect(fresh.body.sub).toBe(`${tenant.organization.id}/${admin.id}`);
+      expect(fresh.token?.sub).toBe(`${tenant.organization.id}/${admin.id}`);
     });
 
     it('gives a system admin a public, re-encoded upload under the system prefix (positive control)', async () => {
@@ -177,16 +163,16 @@ describe('Upload visibility', async () => {
 
       // The prefix stays `system/`, also when the request specifies an organization.
       for (const query of systemQueries()) {
-        const { status, body } = await requestToken(query, cookie);
+        const { status, token } = await requestToken(query, cookie);
         expect(status).toBe(200);
-        expect(body.publicBucket).toBe(true);
-        expect(body.sub).toBe(`system/${admin.id}`);
+        expect(token?.publicBucket).toBe(true);
+        expect(token?.sub).toBe(`system/${admin.id}`);
 
-        const steps = body.params?.steps ?? {};
-        expect(steps.exported).toMatchObject({ acl: 'public-read', credentials: appConfig.s3.publicBucketName });
-        expect(steps.exported?.path?.startsWith(`/system/${admin.id}/`)).toBe(true);
+        expect(token?.params?.steps).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
+        const steps = assemblyStepsSchema.parse(token?.params?.steps);
+        expect(steps.exported.path.startsWith(`/system/${admin.id}/`)).toBe(true);
         // Every stored file is an image the pipeline re-encoded, never the upload as sent.
-        const stored = [steps.exported?.use ?? []].flat();
+        const stored = [steps.exported.use].flat();
         expect(stored.length).toBeGreaterThan(0);
         for (const step of stored) {
           expect(steps[step], step).toMatchObject({ robot: '/image/resize', format: expect.stringMatching(/^(?:jpg|png|webp)$/) });

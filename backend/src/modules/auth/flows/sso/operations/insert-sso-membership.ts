@@ -17,12 +17,15 @@ interface InsertSsoMembershipOpts extends Pick<SsoSignInFacts, 'connection'> {
   organization: OrganizationModel;
 }
 
-/** Inserts an SSO sign-in's membership in the connection's organization, at its least role; without a free seat the user gets none. */
+/**
+ * Inserts an SSO sign-in's membership in the connection's organization, at its least role; without a free seat the user gets none.
+ * @throws Error when the organization's tenant is missing.
+ */
 export const insertSsoMembership = async (ctx: DbContext, { userId, organization, connection }: InsertSsoMembershipOpts) => {
   const organizationId = organization.id;
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
-  const quota = tenant?.restrictions.quotas.user ?? 0;
-  if (!(await hasFreeSeats(ctx, { organizationId, quota }))) {
+  if (!tenant) throw new Error(`[sso] Organization ${organizationId} has no tenant, whose id it shares`);
+  if (!(await hasFreeSeats(ctx, { organizationId, quota: tenant.restrictions.quotas.user }))) {
     log.warn('SSO sign-in created no membership: the member limit leaves no seat', { userId, organizationId, connectionId: connection.id });
     return;
   }

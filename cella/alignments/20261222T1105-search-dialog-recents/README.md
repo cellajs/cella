@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: SearchHistoryGroup, isHistoryEntry, HistoryEntry, resolveSearchInput, searchCollapsedTypes, toggleSearchCollapsed, DocsSearchScope
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # App and docs search run on the list search's dialog, and recent searches keep their filters
 

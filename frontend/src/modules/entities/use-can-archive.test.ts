@@ -7,15 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // An app's shape: tasks homed in a project below the organization.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
-  const hierarchy = actual
-    .createEntityHierarchy(roles)
-    .user()
-    .organization({ roles: roles.all })
-    .channel('project', { parent: 'organization', roles: [roles.member] })
-    .product('task', { parent: 'project' })
-    .build();
-  return { ...actual, hierarchy, isChannel: hierarchy.isChannel, isProduct: hierarchy.isProduct };
+  const { wideHierarchy: hierarchy } = await import('shared/testing/wide-fixture');
+  return { ...actual, hierarchy };
 });
 
 const { queryClient } = await import('~/query/query-client');
@@ -31,8 +24,9 @@ afterEach(() => queryClient.clear());
 
 describe('archivedChannelIds', () => {
   it('lists a channel row by its own flag', () => {
-    expect([...archivedChannelIds({ id: 'p1', entityType: projectType, archived: true })]).toEqual(['p1']);
-    expect([...archivedChannelIds({ id: 'p1', entityType: projectType, archived: false })]).toEqual([]);
+    const project = { id: 'p1', entityType: projectType, organizationId: 'org-1' };
+    expect([...archivedChannelIds({ ...project, archived: true })]).toEqual(['p1']);
+    expect([...archivedChannelIds({ ...project, archived: false })]).toEqual([]);
   });
 
   it('lists the home channel of a product row when its cached row is archived', () => {

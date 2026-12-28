@@ -43,6 +43,3 @@ export const userMinimalBaseSchema = minimalBaseSchema('user').openapi('UserMini
 });
 
 export type UserMinimalBase = z.infer<typeof userMinimalBaseSchema>;
-
-/** A union because zod-to-openapi emits a contradictory `allOf` for `.nullable()` refs. */
-export const nullableUserMinimalBaseSchema = z.union([userMinimalBaseSchema, z.null()]);

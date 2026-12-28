@@ -4,6 +4,8 @@ import { ExpandIcon, ShrinkIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBodyClass } from '~/hooks/use-body-class';
+import { isEmbedded } from '~/lib/embedded-context';
+import { requestDisplayMode, useEmbeddedFrameStore } from '~/lib/embedded-frame';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
@@ -20,12 +22,19 @@ export function FocusViewToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
 
-  const toggleFocusView = () => {
+  const platformFocuses = useEmbeddedFrameStore((state) => state.displayModes.includes('fullscreen'));
+
+  const toggleFocusView = async () => {
+    // In a frame the platform hides what is around it, and may not
+    const mode = focusView ? 'inline' : 'fullscreen';
+    if (isEmbedded && (await requestDisplayMode(mode)) !== mode) return;
     toaster.success(focusView ? t('c:left_focus') : t('c:entered_focus'));
     uiStore.getState().setFocusView(!focusView);
     sheeter.getState().removeAll();
     window.scrollTo(0, 0);
   };
+
+  if (isEmbedded && !platformFocuses) return null;
 
   return (
     <TooltipButton toolTipContent={focusView ? t('c:leave_focus_view') : t('c:focus_view')} className="max-lg:hidden">

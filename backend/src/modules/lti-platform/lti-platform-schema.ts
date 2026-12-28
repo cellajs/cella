@@ -2,10 +2,10 @@
 
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig } from 'shared';
-import { pageSizeCap } from 'shared/sync/sync-pace';
+import { pageSizeCap } from 'shared/api-constants';
 import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
-import { isFetchableUrl } from '#/lib/guarded-fetch';
+import { fetchableUrlSchema } from '#/lib/guarded-fetch';
 import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
 import { ltiTabBlockReasons, ltiTabChannelTypes } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiReleasableFields } from '#/modules/lti-platform/lti-installations-db';
@@ -23,11 +23,8 @@ import {
   validNameSchema,
   validUuidSchema,
 } from '#/schemas';
-import { boundedRecord } from '#/schemas/common-schemas';
+import { booleanTransformSchema, boundedRecord } from '#/schemas/common-schemas';
 import { auditShape } from '#/schemas/entity-base';
-
-/** LTI tool URL: HTTPS in production, HTTP allowed in development and test. */
-const ltiToolUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
 
 /** Optional HTTPS info page URL for an LTI tool (section 2.2.1). */
 const ltiToolPageSchema = z
@@ -44,9 +41,9 @@ const descriptionMaxLength = 2000;
 /** Single LTI message configuration (Dynamic Registration 1.0, section 2.2.4). */
 const ltiToolMessageSchema = z.object({
   type: z.string().max(maxLength.field),
-  target_link_uri: ltiToolUrlSchema.optional(),
+  target_link_uri: fetchableUrlSchema.optional(),
   label: z.string().max(maxLength.field).optional(),
-  icon_uri: ltiToolUrlSchema.optional(),
+  icon_uri: fetchableUrlSchema.optional(),
   custom_parameters: customParametersSchema.optional(),
   placements: z.array(z.string().max(maxLength.field)).max(20).optional(),
   roles: z.array(z.string().max(maxLength.url)).max(50).optional(),
@@ -56,7 +53,7 @@ const ltiToolMessageSchema = z.object({
 const ltiToolConfigSchema = z.object({
   domain: z.string().min(1).max(maxLength.field),
   secondary_domains: z.array(z.string().min(1).max(maxLength.field)).max(20).optional(),
-  target_link_uri: ltiToolUrlSchema,
+  target_link_uri: fetchableUrlSchema,
   custom_parameters: customParametersSchema.optional(),
   description: z.string().max(descriptionMaxLength).optional(),
   // Empty or omitted implies resource link launch support (section 2.2.3).
@@ -82,11 +79,11 @@ export const ltiToolRegistrationRequestSchema = z.object({
   application_type: z.literal('web'),
   grant_types: includingSchema('implicit'),
   response_types: includingSchema('id_token'),
-  redirect_uris: z.array(ltiToolUrlSchema).min(1).max(20),
-  initiate_login_uri: ltiToolUrlSchema,
+  redirect_uris: z.array(fetchableUrlSchema).min(1).max(20),
+  initiate_login_uri: fetchableUrlSchema,
   client_name: validNameSchema,
-  jwks_uri: ltiToolUrlSchema,
-  logo_uri: ltiToolUrlSchema.optional(),
+  jwks_uri: fetchableUrlSchema,
+  logo_uri: fetchableUrlSchema.optional(),
   ...ltiToolPagesSchema.shape,
   token_endpoint_auth_method: z.literal('private_key_jwt'),
   id_token_signed_response_alg: z.literal('RS256').optional(),
@@ -97,16 +94,10 @@ export const ltiToolRegistrationRequestSchema = z.object({
 export type LtiToolRegistrationRequest = z.infer<typeof ltiToolRegistrationRequestSchema>;
 
 export const startLtiToolRegistrationBodySchema = z.object({
-  registrationUrl: z
-    .string()
-    .max(maxLength.url)
-    .refine(isFetchableUrl)
-    .describe('LTI tool registration URL from its Dynamic Registration documentation.'),
-});
-
-export const ltiToolRegistrationStartSchema = z.object({
-  url: z.string().describe('URL to open for registration, combining the tool registration URL with platform configuration and a one-use token.'),
-  expiresAt: z.string().describe('Timestamp when the registration token expires if unused.'),
+  registrationUrl: fetchableUrlSchema.openapi({
+    format: 'uri',
+    description: 'LTI tool registration URL from its Dynamic Registration documentation.',
+  }),
 });
 
 export const updateLtiInstallationBodySchema = z.object({
@@ -178,78 +169,17 @@ export const ltiResourceLinkParamSchema = organizationParamSchema.extend({ ltiRe
 
 export const listLtiInstallationsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
-/** Query params for a channel's LTI page tabs, defaulting to oldest first. */
-export const listLtiChannelTabsQuerySchema = pageQuerySchema.extend({
-  ...channelRefSchema.shape,
-  orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
-});
+/** Query params for an installation's LTI page tabs, defaulting to oldest first. */
+export const listLtiInstallationTabsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc') });
+
+/** Query params for a channel's LTI page tabs, in the same order. */
+export const listLtiChannelTabsQuerySchema = listLtiInstallationTabsQuerySchema.extend(channelRefSchema.shape);
 
 const ltiAudienceSchema = z
   .enum(ltiAudiences)
   .describe(
     'Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.',
   );
-
-/** Channel-scoped LTI tool tab entry (placed or available to place). */
-export const ltiTabSchema = z.object({
-  id: z.string().describe('LTI installation ID (`installationId`); a channel can host at most one tab per installation.'),
-  name: z.string(),
-  description: z.string().nullable().describe('Tool description from its registration, or null if none was provided.'),
-  launchOrigins: z
-    .array(z.string())
-    .describe('Distinct launch origins trusted by approval; together with `createdAt`, distinguishes tools sharing a name.'),
-  createdAt: z.string().describe('Timestamp when the LTI tool was registered.'),
-  status: z.enum(serviceAccountStatuses).describe('`active`, or `disabled` while suspended by an admin (all launches are rejected while disabled).'),
-  readsMembers: z
-    .boolean()
-    .describe(
-      'Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`).',
-    ),
-  blockReason: z
-    .enum(ltiTabBlockReasons)
-    .nullable()
-    .describe('Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.'),
-  resourceLink: z
-    .object({ id: z.string(), enabled: z.boolean(), audience: ltiAudienceSchema })
-    .nullable()
-    .describe('Placed tab configuration (enabled or disabled), or null if never placed in this channel.'),
-});
-
-export const listLtiInstallationTabsQuerySchema = pageQuerySchema.extend({
-  orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
-});
-
-/** Installation-scoped LTI tab entry linking a resource link to its channel. */
-export const ltiInstallationTabSchema = z.object({
-  id: z.string().describe('Resource link ID.'),
-  channelType: channelEntityTypeSchema,
-  channelId: z.string(),
-  channelName: z.string(),
-  enabled: z.boolean().describe('Whether the tab is enabled.'),
-  audience: ltiAudienceSchema,
-  blockReason: z
-    .enum(ltiTabBlockReasons)
-    .nullable()
-    .describe('Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.'),
-  archived: z.boolean().describe('Whether the channel is archived; tabs on archived channels cannot open.'),
-  isLtiContext: z
-    .boolean()
-    .describe('Whether the channel is an LTI context, allowing member reads when the tab is openable and member-read scope is granted.'),
-  deletable: z.boolean().describe('Whether the caller has permission to update the channel and remove this tab.'),
-});
-
-export const createLtiResourceLinkBodySchema = channelRefSchema.extend({
-  installationId: validIdSchema.describe('Approved LTI installation ID in the organization.'),
-  audience: ltiAudienceSchema.optional().describe('Who can open the tab; defaults to `members`.'),
-});
-
-export const updateLtiResourceLinkBodySchema = z.object({
-  audience: ltiAudienceSchema.optional(),
-  enabled: z
-    .boolean()
-    .optional()
-    .describe('Enables or disables the tab while preserving its ID; enabling requires an active tool allowed for this channel type.'),
-});
 
 export const ltiResourceLinkSchema = z
   .object({
@@ -271,9 +201,53 @@ export const ltiResourceLinkSchema = z
     'x-tags': schemaTags('data', 'lti-platform', 'cella'),
   });
 
-export const ltiLaunchStartSchema = z.object({
-  url: z.string().describe('Login initiation URL to load in the frame, carrying a one-use launch record.'),
-  expiresAt: z.string().describe('Timestamp when the launch record expires if unused.'),
+const ltiTabBlockReasonSchema = z
+  .enum(ltiTabBlockReasons)
+  .nullable()
+  .describe('Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed.');
+
+/** An installation as a channel's tab, placed or available to place; a channel hosts at most one tab per installation. */
+export const ltiTabSchema = ltiInstallationSchema
+  .pick({ id: true, name: true, description: true, launchOrigins: true, createdAt: true, status: true })
+  .extend({
+    readsMembers: z
+      .boolean()
+      .describe(
+        'Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`).',
+      ),
+    blockReason: ltiTabBlockReasonSchema,
+    resourceLink: ltiResourceLinkSchema
+      .pick({ id: true, enabled: true, audience: true })
+      .nullable()
+      .describe('Placed tab configuration (enabled or disabled), or null if never placed in this channel.'),
+  });
+
+/** Installation-scoped LTI tab entry linking a resource link to its channel. */
+export const ltiInstallationTabSchema = ltiResourceLinkSchema
+  .pick({ id: true, channelType: true, channelId: true, enabled: true, audience: true })
+  .extend({
+    channelName: z.string(),
+    blockReason: ltiTabBlockReasonSchema,
+    deletable: z.boolean().describe('Whether the caller has permission to update the channel and remove this tab.'),
+  });
+
+export const createLtiResourceLinkBodySchema = channelRefSchema.extend({
+  installationId: validIdSchema.describe('Approved LTI installation ID in the organization.'),
+  audience: ltiAudienceSchema.optional().describe('Who can open the tab; defaults to `members`.'),
+});
+
+export const updateLtiResourceLinkBodySchema = z.object({
+  audience: ltiAudienceSchema.optional(),
+  enabled: z
+    .boolean()
+    .optional()
+    .describe('Enables or disables the tab while preserving its ID; enabling requires an active tool allowed for this channel type.'),
+});
+
+export const startLtiLaunchQuerySchema = z.object({
+  preload: booleanTransformSchema.describe(
+    'True to load the tab before the person opens it: the LTI tool is told, and one that knows the mark sets nothing up for them.',
+  ),
 });
 
 /** Path params for an LTI context's NRPS members endpoint. */
@@ -317,8 +291,4 @@ export const ltiMembershipContainerSchema = z.object({
     .object({ id: z.string(), label: z.string(), title: z.string() })
     .describe('LTI context matching the launch context claim (channel ID, slug, and name).'),
   members: z.array(ltiMemberSchema),
-});
-
-export const initiateLtiLoginQuerySchema = z.object({
-  token: z.string().max(maxLength.url).describe('One-use launch token returned by the launch start endpoint.'),
 });

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { EntityType } from 'shared';
+import type { EntityType, ProductEntityType } from 'shared';
 
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which the cache helpers' Record<string, unknown> rows ask for
 export type RowBase = { id: string };
@@ -9,4 +9,8 @@ export type RowBase = { id: string };
 export interface OrgRow extends RowBase {
   entityType: EntityType;
   organizationId: string;
+}
+
+export interface ProductRow extends OrgRow {
+  entityType: ProductEntityType;
 }

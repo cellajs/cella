@@ -5,7 +5,7 @@ caughtBy: nothing
 grep: homeChannelOf, productShareLink, taskPageLink, issueLink, ProductCopyLinkItem
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The copy controls take one link function, and the numbering trigger follows the config
 

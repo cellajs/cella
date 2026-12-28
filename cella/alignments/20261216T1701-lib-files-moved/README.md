@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: lib/app-update, lib/idle-takeover, lib/channel-route, lib/nav-transition, lib/init-favicon-badge, lib/text-editing-observer, lib/viewport-observer, query/connectivity, query/stale-release
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Eleven frontend files moved out of `lib` or into it
 

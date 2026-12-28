@@ -1,9 +1,7 @@
 // review:unreviewed
 
+import type { OpenApiTagKind } from 'sdk/docs-types';
 import type { ModuleConfig } from 'shared/module-registry';
-
-/** OpenAPI 3.2 tag kind: `module` is a sidebar group, `schema` a schema bucket, `hidden` is dropped from the docs. */
-export type OpenApiTagKind = 'module' | 'maintainer' | 'schema' | 'entity' | 'hidden';
 
 interface OpenApiTag {
   tag: string;

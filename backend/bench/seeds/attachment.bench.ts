@@ -1,8 +1,10 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, e1bf0da7)
 
 import { type BenchPool, type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
+import { getTableName } from 'drizzle-orm';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { buildInsertableProduct } from '#/mocks';
+import { getEntityTable } from '#/tables';
 import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, totalUsers, userId } from './ids';
 
 /** The channels the hierarchy requires above a bench attachment, row `n` of each type; the `home:` name keeps them apart from an app's own seeded channels. */
@@ -16,7 +18,7 @@ export const benchHome = attachmentHome(benchOrgId, 0);
 export async function insertHomeChannels(pool: BenchPool, home: TestEntityHierarchyPlan, now: string): Promise<void> {
   for (const row of home.seedChannelRows) {
     const ancestorIds = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
-    await insertSeedRows(pool, row.tableName, [
+    await insertSeedRows(pool, getTableName(getEntityTable(row.channelType)), [
       {
         id: row.id,
         entityType: row.channelType,
@@ -56,7 +58,8 @@ export default [
           name: 'attachment home',
           order: 65,
           cleanup: async ({ client }) => {
-            for (const { tableName } of benchHome.seedChannelRows) await client.query(`DELETE FROM "${tableName}" WHERE ${benchIdsWhere}`);
+            for (const { channelType } of benchHome.seedChannelRows)
+              await client.query(`DELETE FROM "${getTableName(getEntityTable(channelType))}" WHERE ${benchIdsWhere}`);
           },
           seed: ({ pool, now }) => insertHomeChannels(pool, benchHome, now),
         } satisfies BenchSeed,

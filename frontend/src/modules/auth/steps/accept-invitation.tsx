@@ -3,17 +3,16 @@
 import { useNavigate } from '@tanstack/react-router';
 import { CheckIcon, InfoIcon, MailIcon, TriangleAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { GetRedeemedLinkResponse, User } from 'sdk';
 import { appConfig } from 'shared';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
-import type { RedeemedLink } from '~/modules/auth/types';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useAcceptInvitationTokenMutation, useConfirmInvitationAddressMutation } from '~/modules/me/query';
-import type { MeUser } from '~/modules/me/types';
 import { Alert, AlertDescription, AlertTitle } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
 /** Joins as the signed-in account, which must hold the invited address; nothing happens without an explicit click. */
-export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedLink; user: MeUser }) {
+export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeemedLinkResponse; user: User }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 

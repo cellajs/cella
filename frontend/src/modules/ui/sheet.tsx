@@ -39,6 +39,8 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 
 const sheetSideVariants = cva('fixed z-114 transition-transform transition-discrete duration-300 ease-out', {
   variants: {
+    // Past the edge, where a frame in the sheet reads as out of view: at the edge itself Firefox and Safari still count it in
+    keepMounted: { true: 'data-closed:not-data-ending-style:invisible' },
     side: {
       right:
         'inset-y-0 right-0 h-full w-[95vw] motion-safe:data-ending-style:translate-x-full motion-safe:data-starting-style:translate-x-full sm:w-[90vw] lg:max-w-4xl motion-safe:starting:translate-x-full',
@@ -48,11 +50,18 @@ const sheetSideVariants = cva('fixed z-114 transition-transform transition-discr
         'inset-x-0 bottom-0 h-auto motion-safe:data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full motion-safe:starting:translate-y-full',
     },
   },
+  compoundVariants: [
+    { keepMounted: true, side: 'right', className: 'data-closed:not-data-ending-style:translate-x-[calc(100%+2rem)]' },
+    { keepMounted: true, side: 'left', className: 'data-closed:not-data-ending-style:-translate-x-[calc(100%+2rem)]' },
+    { keepMounted: true, side: 'top', className: 'data-closed:not-data-ending-style:-translate-y-[calc(100%+2rem)]' },
+    { keepMounted: true, side: 'bottom', className: 'data-closed:not-data-ending-style:translate-y-[calc(100%+2rem)]' },
+  ],
 });
 
 interface SheetContentProps extends SheetPrimitive.Popup.Props {
   side?: 'top' | 'right' | 'bottom' | 'left';
   overlay?: boolean;
+  /** Keeps the closed sheet rendered out of view, which loads and sizes what is in it. */
   keepMounted?: boolean;
 }
 
@@ -63,9 +72,11 @@ export function SheetContent({ className, children, side = 'right', overlay = tr
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-sheet-layer
+        // A kept sheet stays rendered while closed: Base UI would give it `display: none`
+        hidden={false}
         className={cn(
           'flex flex-col bg-(--sheet-bg) shadow-lg [--sheet-bg:var(--background)] focus-visible:outline-hidden',
-          sheetSideVariants({ side }),
+          sheetSideVariants({ side, keepMounted }),
           className,
         )}
         {...props}

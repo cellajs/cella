@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: maxPushSubscriptionsPerUser, push_subscriptions, pushSubscriptionsTable, disablePushSubscription, push_cap_note
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A push subscription belongs to the device
 

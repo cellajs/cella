@@ -2,6 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { calculateJwkThumbprint, exportJWK, generateKeyPair, importJWK, type JWK } from 'jose';
+import { isRecord } from 'shared/utils/as-record';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { getIsoDate } from '#/utils/iso-date';
@@ -19,17 +20,14 @@ export const keyOverlap = new TimeSpan(7, 'd');
 /** Per connection: a private key copied onto another row fails to decrypt and reads as no key. */
 const encryptionPurpose = (connectionId: string) => `lti-connection-key:${connectionId}`;
 
-/** A private JWK with `kid`, `alg` and `use`, generated and published at `generatedAt`. */
-interface ConnectionKey {
-  jwk: JWK;
-  /** An ISO 8601 moment in UTC. */
-  generatedAt: string;
-}
-
 type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk'>;
 
-/** What `connections.privateJwk` decrypts to; a JWK's members are checked where they are read. */
-const connectionKeysSchema = z.array(z.object({ jwk: z.record(z.string(), z.unknown()), generatedAt: z.string() }));
+/**
+ * A private JWK with `kid`, `alg` and `use`, generated and published at `generatedAt`, an ISO 8601 moment in UTC.
+ * The JWK's members are checked where they are read.
+ */
+const connectionKeySchema = z.object({ jwk: z.custom<JWK>(isRecord), generatedAt: z.string() });
+type ConnectionKey = z.infer<typeof connectionKeySchema>;
 
 const newKey = async (): Promise<ConnectionKey> => {
   const { privateKey } = await generateKeyPair(alg, { extractable: true });
@@ -46,7 +44,7 @@ export const generateConnectionKey = async (connectionId: string) => encryptKeys
 const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
   if (!privateJwk) return [];
   try {
-    return connectionKeysSchema.parse(JSON.parse(decryptData(privateJwk, encryptionPurpose(id))));
+    return z.array(connectionKeySchema).parse(JSON.parse(decryptData(privateJwk, encryptionPurpose(id))));
   } catch (err) {
     log.error('LTI connection key does not decrypt', { connectionId: id, err });
     return [];

@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-14, b5e9c9e4)
 
 import path from 'node:path';
-import { isRecord } from 'shared/utils/as-record';
+import type { DocFrontmatter } from '../src/modules/page/docs-schema.ts';
 import { type RepoLinkOptions, relativeRepoLink } from './remark-link-repo-paths.ts';
 
 export interface LlmsOptions extends RepoLinkOptions {
@@ -13,27 +13,21 @@ export interface LlmsOptions extends RepoLinkOptions {
   siteUrl: string;
 }
 
-/** A docs page as read from the content folder. */
+/** A docs page as read from the content folder, whose root index is no page. */
 export interface LlmsPage {
   /** Path under the content root, e.g. `sync-engine/client.mdx`. */
   relative: string;
-  frontmatter: unknown;
+  frontmatter: DocFrontmatter;
   /** The page's own body: no frontmatter, MDX module lines or bare component tags. */
   body: string;
   /** The repo docs the page renders as its body. */
   imported: { file: string; source: string }[];
 }
 
-interface PageMeta {
-  title: string;
-  description?: string;
-  order?: number;
-  hidden: boolean;
-}
 interface Entry {
   slug: string;
   parent: string | null;
-  meta: PageMeta;
+  meta: DocFrontmatter;
   page: LlmsPage;
 }
 
@@ -50,18 +44,10 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   const slugs = new Set(pages.map(slugOf));
   const entries: Entry[] = [];
   for (const page of pages) {
+    if (page.frontmatter.draft) continue;
     const slug = slugOf(page);
-    const frontmatter: Record<string, unknown> = isRecord(page.frontmatter) ? page.frontmatter : {};
-    const { title, description, order } = frontmatter;
-    if (!slug || typeof title !== 'string' || !title || frontmatter.draft) continue;
     const dir = slug.includes('/') ? slug.slice(0, slug.lastIndexOf('/')) : null;
-    const meta: PageMeta = {
-      title,
-      description: typeof description === 'string' ? description : undefined,
-      order: typeof order === 'number' ? order : undefined,
-      hidden: !!frontmatter.hidden,
-    };
-    entries.push({ slug, parent: dir && slugs.has(dir) ? dir : null, meta, page });
+    entries.push({ slug, parent: dir && slugs.has(dir) ? dir : null, meta: page.frontmatter, page });
   }
 
   const files = new Map<string, string>();
@@ -86,7 +72,7 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
   const children = new Map<string | null, Entry[]>();
   for (const entry of entries) children.set(entry.parent, [...(children.get(entry.parent) ?? []), entry]);
-  for (const list of children.values()) list.sort((a, b) => (a.meta.order ?? 0) - (b.meta.order ?? 0) || a.meta.title.localeCompare(b.meta.title));
+  for (const list of children.values()) list.sort((a, b) => a.meta.order - b.meta.order || a.meta.title.localeCompare(b.meta.title));
 
   // `tree` reaches an entry only through its parent's entry: a parent that is no entry never comes up.
   const isHidden = (entry: Entry | undefined): boolean => !!entry && (entry.meta.hidden || (!!entry.parent && isHidden(bySlug.get(entry.parent))));

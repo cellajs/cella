@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: acceptedFieldNames, recordYjsOutsideWrite
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Mutation handlers get the write's transaction, and an update hands no field list
 

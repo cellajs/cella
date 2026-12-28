@@ -2,7 +2,7 @@
 
 export { accessScopes, policyMatrix, visitorViews } from '../../config/permissions-config.ts';
 export type { AccessScope, AccessScopedEntityType } from './access-scopes.ts';
-export { archiveCloses } from './archive-closes.ts';
+export { isBlockedByArchive } from './blocked-by-archive.ts';
 // Off this barrel: the engine's checks, which take their rules as a value. A test imports them from `engine/`.
 export {
   channelReadGrants,

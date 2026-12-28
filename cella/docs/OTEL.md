@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Observability
 
 This page explains how services export [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs.
@@ -81,7 +81,7 @@ A record holds no email address, name, IP address or sign-in session. Its `user.
 - **Standalone process** (use CDC as reference): configure [pino.ts](../../cdc/src/lib/pino.ts) and [tracing.ts](../../cdc/src/lib/tracing.ts), start telemetry first in [main.ts](../../cdc/src/main.ts) with graceful shutdown flush, and mount [health-endpoint.ts](../../shared/src/service/health-endpoint.ts) if serving HTTP.
 - **Backend-image `SERVICE`:** Bare-import [backend/src/lib/tracing.ts](../../backend/src/lib/tracing.ts) on the entry file's first line before `pg` loads (otherwise DB queries produce no spans). Services on `createBaseApp` declare `traceRequests` in config; standalone CDC and Yjs run without HTTP instrumentation.
 - **Metrics:** Use observable gauges for runtime state (callbacks must finish within `otel.callbackTimeoutMs`) and counters/histograms for request work. Pass units separately via `unit` (e.g. `process.memory.usage` with `unit: 'By'`). Pass the main DB pool as `pool` to `createOtelSDK` (exports every minute, override via `OTEL_METRIC_EXPORT_INTERVAL`).
-- **Manual spans:** Use `@opentelemetry/api` directly (or CDC's `withSpan()`). Define span names as prefixed constants in [span-names.ts](../../shared/src/telemetry/tracing/span-names.ts), share attribute builders where reused, and use dotted `lower_snake_case` attribute keys.
+- **Manual spans:** Use `@opentelemetry/api` directly (or CDC's `withSpan()`). Write the span name as a prefixed literal where the span starts and add its row to [What is emitted](#what-is-emitted), share attribute builders where reused, and use dotted `lower_snake_case` attribute keys.
 
 ## What is emitted
 
@@ -92,6 +92,9 @@ A record holds no email address, name, IP address or sign-in session. Its `user.
 | `db.tenant_wait` | Backend | Wait time when a tenant hits its per-tenant DB pool cap |
 | `request.route`, `request.method` | Backend | Propagated onto child query/transaction spans (outer route for internal dispatches; omitted on jobs/OAuth/async work) |
 | `job <name>` | Jobs service | Root span per cron run or queue batch, recording exceptions with `ERROR` status on failure |
+| `cdc.activity.create` | CDC | One span per flush that records its activities |
+| `cdc.message.send` | CDC | One span per message handed to the API, with `cdc.lsn`, `cdc.tag` and `cdc.table` |
+| `sync.activitybus.receive` | Backend | The API receiving a CDC message, as a child of the `cdc.message.send` span |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop lag/utilization, heap/GC, RSS memory vs limit, CPU, uptime |
 | `db.client.connection.*` | Every service | Main pool active/idle connections, max size, waiting requests |
 | `postgresql.*` | Jobs service | Server session counts vs limit, lock waits, replication slot WAL lag |

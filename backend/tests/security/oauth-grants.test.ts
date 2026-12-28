@@ -610,7 +610,7 @@ describe('OAuth grants', async () => {
       const details = await fetch(`${new URL(oauth.issuer).origin}/oauth/interaction/${next.uid}/details`, {
         headers: { Cookie: next.browser.header() },
       });
-      expect(details.status).toBe(401);
+      await expectRejection(details, 401, 'no_session');
       // The member's consent itself stays: their client keeps refreshing.
       expect((await refresh(String(tokens.refresh_token))).status).toBe(200);
     });

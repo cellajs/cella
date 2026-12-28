@@ -43,7 +43,7 @@ const change = (overrides: Partial<StreamChange> = {}): StreamChange => ({
   afterSeq: 6,
   untilSeq: 7,
   rows: [{ subjectId: 'att-7', seq: 7 }],
-  jitterWindow: null,
+  jitterWindow: 0,
   ...overrides,
 });
 

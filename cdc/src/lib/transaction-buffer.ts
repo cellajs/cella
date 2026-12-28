@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
-import { isChannel } from 'shared';
+import { hierarchy } from 'shared';
 import type { WriteProvenance } from '#/modules/activities/activity-messages';
 import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { resourceLimits } from '../constants';
@@ -89,7 +89,7 @@ export class TransactionBuffer {
     const { activity } = result;
     activity.createdAt = transaction.commitTime;
 
-    if (activity.action === 'delete' && activity.entityType && isChannel(activity.entityType) && activity.subjectId) {
+    if (activity.action === 'delete' && hierarchy.isChannel(activity.entityType) && activity.subjectId) {
       this.deletedChannelIds.add(activity.subjectId);
     }
 
@@ -194,7 +194,7 @@ export class TransactionBuffer {
   private attachCascadeCounts(kept: PendingChange[]): void {
     for (const channelId of this.deletedChannelIds) this.cascadeCounts.delete(channelId);
     if (this.cascadeCounts.size === 0) return;
-    const carrier = kept.find(({ result: { activity } }) => activity.action === 'delete' && activity.entityType && isChannel(activity.entityType));
+    const carrier = kept.find(({ result: { activity } }) => activity.action === 'delete' && hierarchy.isChannel(activity.entityType));
     if (carrier) carrier.cascadeCounts = this.cascadeCounts;
   }
 
@@ -202,7 +202,7 @@ export class TransactionBuffer {
   private isCascadedDelete({ activity }: ParseMessageResult): boolean {
     if (this.deletedChannelIds.size === 0 || activity.action !== 'delete') return false;
 
-    if (activity.entityType && isChannel(activity.entityType)) return false;
+    if (hierarchy.isChannel(activity.entityType)) return false;
 
     for (const idColumn of channelIdColumnKeys) {
       const value = activity[idColumn];

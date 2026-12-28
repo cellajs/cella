@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: tokenKinds, TokenKind
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Token kinds live beside their policies
 

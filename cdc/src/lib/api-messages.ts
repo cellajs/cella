@@ -2,52 +2,21 @@
 
 import type { ProductEntityType } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
-import type { TraceContext } from 'shared/telemetry/tracing';
-import type { PerRowActivityColumns } from '#/lib/activity-bus';
+import { objectKeys } from 'shared/utils/object-keys';
+import type { TraceContext } from '#/lib/activity-bus';
 import type { CdcMessageInput } from '#/lib/cdc-socket';
-import type { unsentActivityColumns } from '#/modules/activities/activities-schema';
+import { activitySchema } from '#/modules/activities/activities-schema';
+import { pick } from '#/utils/pick';
 import { wsClient } from '../network/websocket-client';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, PendingChange } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 import { getStringValue, pickPermissionRowData } from './row-image';
 
-type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
-
 /** Activity with the deterministic id assigned during flush. */
 interface RecordedActivity extends CdcActivity {
   id: string;
 }
-
-type SentActivity = Omit<RecordedActivity, keyof typeof unsentActivityColumns>;
-
-function toSentActivity(activity: RecordedActivity): SentActivity {
-  const { kind, outcome, source, proofType, proofId, requestId, traceId, sourceDetails, changes, details, ...wire } = activity;
-  return wire;
-}
-
-/** Activity columns carried per product row. */
-type RowActivityColumns = 'actorId' | 'changedFields';
-
-/** Product row payload; `movedFrom` lets the API drop subscribers who lost access after a move. */
-type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
-
-/** Wire message for a single non-product row. */
-interface CdcRowMessage extends Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> {
-  activity: SentActivity;
-}
-
-/** Wire message for product rows of one place, whose `ancestorIds` they share; the API derives stream frames from them. */
-interface CdcProductMessage extends Omit<ProductMessageInput, 'activity' | 'rows'> {
-  activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId'> & {
-    entityType: ProductEntityType;
-    organizationId: string;
-  };
-  rows: CdcMessageRow[];
-}
-
-/** Outbound CDC-to-API change message matching `cdcMessageSchema`. */
-export type CdcOutboundMessage = CdcRowMessage | CdcProductMessage;
 
 function padLsn(lsn: string): string {
   const [hi, lo] = lsn.split('/');
@@ -68,22 +37,20 @@ export function actId(messageLsn: string): string {
 }
 
 /** Sends a non-product row message; throws on failure to abort the flush and retry. */
-export function sendMessageToApi(
-  activity: RecordedActivity,
-  rowData: CdcRowData,
-  traceContext: TraceContext,
-  movedFrom?: PermissionRowData | null,
-): void {
-  const message: CdcRowMessage = { activity: toSentActivity(activity), rowData, _trace: traceContext };
-  if (movedFrom) message.movedFrom = movedFrom;
-  if (activity.requestId) message.requestId = activity.requestId;
-  wsClient.send(message);
+export function sendMessageToApi(activity: RecordedActivity, rowData: CdcRowData, traceContext: TraceContext): void {
+  wsClient.send({
+    activity: pick(activity, objectKeys(activitySchema.shape)),
+    rowData,
+    requestId: activity.requestId ?? undefined,
+    _trace: traceContext,
+  });
 }
 
-/** Product row queued for API delivery; `seq` is the row's assigned sequence number. */
+/** Product row queued for API delivery; `movedFrom` lets the API drop subscribers who lost access after a move. */
 export interface ProductRow {
   activity: RecordedActivity;
   rowData: CdcRowData;
+  /** The row's assigned sequence number. */
   seq?: number;
   movedFrom?: PermissionRowData | null;
 }
@@ -94,12 +61,12 @@ function ancestorIdsOf(rowData: CdcRowData): Record<string, string | null> {
 }
 
 /** Builds one message from rows with equal `ancestorIdsOf`. */
-function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
-  const { id, actorId, subjectId, changedFields, createdAt, organizationId, ...shared } = toSentActivity(rows[0].activity);
+function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcMessageInput {
+  const { type, action, organizationId } = rows[0].activity;
   // Product tables enforce NOT NULL on `organization_id`; a missing organizationId already fails delta planning.
   if (!organizationId) throw new Error(`A ${productType} activity without its organization`);
   return {
-    activity: { ...shared, entityType: productType, organizationId },
+    activity: { type, action, entityType: productType, organizationId },
     ancestorIds: ancestorIdsOf(rows[0].rowData),
     rows: rows.map(({ activity, rowData, seq, movedFrom }) => {
       const { id, createdBy, deletedAt, publishedAt } = pickPermissionRowData(rowData);

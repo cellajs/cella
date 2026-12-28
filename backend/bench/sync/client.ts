@@ -12,13 +12,15 @@ import type { BenchProduct } from './product';
 /** The frontend's fallback jitter window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
 const defaultJitterWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
+/** The frontend's `paceShare`: after a read the lane waits about this part of the frame's jitter window. */
+const paceShare = 0.1;
 /** Rows per range fetch: the frontend's `rangeChunkSize`, also the list's page cap. */
 const chunkSize = 1000;
 /** A failed connect must not hang a scenario: a stream that sends no `offset` frame within this time counts as open. */
 const openTimeoutMs = 10_000;
 
 /** Metrics a sync client records: a scenario spreads them into its own `counters` and `histograms`. */
-export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.range_cache_hits', 'sync.read_limited', 'sse.errors'] as const;
+export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.read_limited', 'sse.errors'] as const;
 export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
 type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
@@ -81,6 +83,9 @@ export function createSyncClient(options: SyncClientOptions) {
   let jitterWindow: number | null = null;
   let lastRangeUrl: string | undefined;
   let reading = false;
+  /** The lane's pace by the last frame's window, and the moment before which its next read waits. */
+  let paceMs = 0;
+  let nextReadAt = 0;
   let timer: NodeJS.Timeout | null = null;
   let stream: AbortController | null = null;
   let streamEnded: Promise<void> = Promise.resolve();
@@ -106,7 +111,6 @@ export function createSyncClient(options: SyncClientOptions) {
           name: `${listName} (range)`,
         });
         if (res.ok) lastRangeUrl = url;
-        if (res.headers['x-range-cache'] === 'hit') metrics.counter('sync.range_cache_hits');
         // A spent read rate limit is backpressure, like in the frontend: wait the server's `Retry-After`, then read on.
         if (res.status === 429) {
           metrics.counter('sync.read_limited');
@@ -139,6 +143,12 @@ export function createSyncClient(options: SyncClientOptions) {
     timer = null;
     reading = true;
     while (cursor !== null && announced > cursor) {
+      const paceLeft = nextReadAt - performance.now();
+      if (paceLeft > 0) {
+        timer = setTimeout(() => void drain(), paceLeft);
+        break;
+      }
+      nextReadAt = performance.now() + paceMs * (0.5 + Math.random());
       const until = announced;
       const read = await readRange(cursor, until);
       if (typeof read === 'number' && stream) timer = setTimeout(() => void drain(), read);
@@ -151,10 +161,11 @@ export function createSyncClient(options: SyncClientOptions) {
   /** Queues a read up to `seq` by the fetch mode, unless a read already queued or running covers `seq`. */
   function announce(seq: number, windowMs: number | null): void {
     announced = Math.max(announced, seq);
-    if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
     const window = windowMs ?? defaultJitterWindowMs;
+    paceMs = Math.min(window * paceShare, spreadCeilingMs);
+    if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
     const delay =
-      mode === 'immediate' || window <= 0 ? 0 : Math.min(jitterHash(`${tabId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
+      mode === 'immediate' || window <= 0 ? 0 : jitterHash(`${tabId}:${product.type}:${organizationId}`) % Math.min(window, spreadCeilingMs);
     metrics.histogram('sync.reaction_delay_ms', delay);
     if (delay === 0) void drain();
     else timer = setTimeout(() => void drain(), delay);

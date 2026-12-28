@@ -1,9 +1,22 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 9786a46a)
 
 import type { AccessScopedEntityType, ConfigSwitch } from 'shared';
-import type { OpenApiTagKind } from '../../backend/src/core/openapi-tag-registry.ts';
 
 /** Types of the docs JSON that `src/openapi-parser` derives from the spec and Vite serves at `/static/docs.gen/`. */
+
+/** OpenAPI 3.2 tag kind: `module` is a sidebar group, `schema` a schema bucket, `hidden` is dropped from the docs. */
+export type OpenApiTagKind = 'module' | 'maintainer' | 'schema' | 'entity' | 'hidden';
+
+/** The `x-` keys of a tag; `x-kind` and `x-parent` carry the OpenAPI 3.2 tag fields in a 3.1 document. */
+export interface GenTagExtensions {
+  'x-kind'?: OpenApiTagKind;
+  'x-parent'?: string;
+  /** On a schema-kind tag: marks the fallback bucket for a schema whose `x-tags` list no schema-kind tag. */
+  'x-default'?: boolean;
+}
+
+/** Tags grouped by kind; `other` holds the tags the spec registers no kind for. */
+export type GenTagsByKind = Partial<Record<OpenApiTagKind | 'other', string[]>>;
 
 /** A limiter's budget: `points` per `duration` seconds; `blockDuration` is how long a spent failure budget blocks. */
 export interface GenRateLimitPolicy {
@@ -40,6 +53,16 @@ export interface GenOperationTool {
   destructive?: boolean;
 }
 
+/** The `x-` keys of an operation, as `createXRoute` writes them; a middleware list holds function names. */
+export interface GenOperationExtensions {
+  /** The config switch the operation belongs to. */
+  'x-enabled-by'?: ConfigSwitch;
+  'x-guard'?: string[];
+  'x-anonymous'?: true;
+  'x-rate-limiter'?: string[];
+  'x-mcp-tool'?: GenOperationTool;
+}
+
 /** Minimal operation data for table and sidebar rendering. */
 export interface GenOperationSummary {
   id: string;
@@ -50,8 +73,6 @@ export interface GenOperationSummary {
   summary: string;
   description: string;
   deprecated: boolean;
-  hasParams: boolean;
-  hasRequestBody: boolean;
   hasResponseBody: boolean;
   /** Whether a 2xx response has an example value */
   hasExample: boolean;
@@ -59,9 +80,7 @@ export interface GenOperationSummary {
   extensions: Record<string, string[]>;
   /** The label each value in `extensions` shows: its declared name, else the value */
   extensionNames: string[];
-  tagsByKind: Record<string, string[]>;
-  /** Entity type derived from a tag (`users` gives `user`); unset when no tag matches an entity type. */
-  entityType?: string;
+  tagsByKind: GenTagsByKind;
   /** The config switch the operation belongs to (`x-enabled-by`). */
   enabledBy?: ConfigSwitch;
   tool?: GenOperationTool;
@@ -176,8 +195,6 @@ export interface GenComponentSchema {
   extendsRef?: string;
   /** The `kind: 'schema'` tag that buckets this schema */
   schemaTag: string;
-  tagsByKind: Record<string, string[]>;
-  /** operationIds of operations that use this schema */
-  usedBy?: string[];
+  tagsByKind: GenTagsByKind;
   example?: unknown;
 }

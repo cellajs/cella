@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: apply_count_deltas, maxMergeKeySql, usage.previous_day
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # A list total takes its page, and CDC writes a flush's counters through `apply_flush_deltas`
 

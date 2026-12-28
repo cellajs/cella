@@ -3,7 +3,7 @@
 import 'fake-indexeddb/auto';
 import '~/query/tests/query-client-env';
 import { dehydrate, QueryClient } from '@tanstack/react-query';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkError } from '~/lib/api';
 import type { QueryMeta } from '~/query/query-meta';
@@ -32,7 +32,7 @@ const { cursorOf, setCursor } = await import('~/query/sync/sync-store');
 /** Collected at load: the harness clears a mock's calls before each test. */
 const pageHideListeners: (() => void)[] = addWindowListener.mock.calls.filter(([type]) => type === 'pagehide').map(([, listener]) => listener);
 
-const [productType] = appConfig.productEntityTypes;
+const [productType] = hierarchy.productTypes;
 const productKey = (organizationId: string) => [productType, 'list', organizationId];
 const thisTabId = () => sessionStorageMap.get(`${appConfig.slug}-tab-session-id`);
 const tabEntries = async () => getLocalUserDb()!.meta.where('key').startsWith('rq:mut:').toArray();

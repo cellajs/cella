@@ -76,7 +76,7 @@ describe('log listener', () => {
 
     clients[0].notify('other_channel', encodeLogNotice(notice));
     clients[0].notify(yjsLogChannel, 'not json');
-    clients[0].notify(yjsLogChannel, JSON.stringify({ o: 'org-1', e: 'attachment', i: 'entity-1', ids: ['seven'] }));
+    clients[0].notify(yjsLogChannel, JSON.stringify({ ...notice, logIds: ['seven'] }));
     expect(onNotice).not.toHaveBeenCalled();
   });
 

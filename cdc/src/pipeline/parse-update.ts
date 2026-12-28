@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import type { Pgoutput } from 'pg-logical-replication';
-import { hierarchy, isProduct } from 'shared';
+import { hierarchy } from 'shared';
 import { isReferenceStripWrite } from '../embeddings/embedding-strip';
 import { createActivity } from '../lib/create-activity';
-import { changesOf, convertRowKeys, isTombstone, pickPermissionRowData, stripRowData } from '../lib/row-image';
+import { changesOf, isTombstone, pickPermissionRowData, rowImageOf, stripRowData } from '../lib/row-image';
 import type { TableMeta } from '../types';
 import type { ParseMessageResult } from './parse-message';
 
@@ -18,8 +18,8 @@ const bookkeepingFields = new Set(['stx', 'seq', 'path']);
  */
 export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdate): ParseMessageResult | null {
   if (!message.old) throw new Error(`An update of ${message.relation.name} carries no old row: the table needs REPLICA IDENTITY FULL`);
-  const rowData = convertRowKeys(message.new, tableMeta.columnNameMap);
-  const oldRowData = convertRowKeys(message.old, tableMeta.columnNameMap);
+  const rowData = rowImageOf(tableMeta, message.new);
+  const oldRowData = rowImageOf(tableMeta, message.old);
 
   // JSON comparison handles nested objects and arrays.
   const changedFields = Object.keys(rowData).filter(
@@ -31,7 +31,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
 
   if (isTombstone(oldRowData) && isTombstone(rowData)) return null;
 
-  if (isTombstone(rowData) && isProduct(tableMeta.type)) {
+  if (isTombstone(rowData) && hierarchy.isProduct(tableMeta.type)) {
     const activity = createActivity(tableMeta, rowData, 'delete');
     return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
   }
@@ -42,9 +42,9 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
   activity.changes = changesOf(tableMeta, oldRowData, rowData);
 
-  // Detect moves via ancestor path; a channel's own id never changes on update.
-  const oldLocation = hierarchy.computeProductPath(tableMeta.type, oldRowData);
-  const newLocation = hierarchy.computeProductPath(tableMeta.type, rowData);
+  // A move changes the row's path: a channel's path ends in its own id, which no update changes.
+  const oldLocation = hierarchy.resolvePath(tableMeta.type, oldRowData);
+  const newLocation = hierarchy.resolvePath(tableMeta.type, rowData);
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
   const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 

@@ -2,27 +2,15 @@
 
 import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import {
-  appConfig,
-  type ChannelEntityType,
-  type ChannelTypeBelowOrganization,
-  type EntityType,
-  entityIdColumnName,
-  isProduct,
-  type ProductEntityType,
-  readGrants,
-  readsWholeChannel,
-} from 'shared';
-import type { ActorContext, DbContext, OrgContext } from '#/core/context';
+import { appConfig, type ChannelEntityType, type ChannelTypeBelowOrganization, entityIdColumnName, hierarchy, type ProductEntityType } from 'shared';
+import type { ActorContext, DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.gen';
 import { executeNamed } from '#/db/prepared';
 import { fileTables, imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
-import { exactTotal, type ListTotalSource } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { countsReadableBy, toChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
@@ -74,37 +62,6 @@ export const productViewCountSelect = () => sql<number>`coalesce(${productCounte
 /** Join condition linking `product_counters` to a product id column. */
 export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
 
-interface GetOrganizationPublishedCountOpts {
-  organizationId: string;
-  entityType: EntityType;
-}
-
-// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
-const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
-  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
-  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
-};
-
-interface ProductListTotalOpts {
-  /** True when no search, channel, or field filters are applied beyond read grants. */
-  unfiltered: boolean;
-  /** Exact `COUNT` query, executed only when the counter cannot be used. */
-  countQuery: PromiseLike<{ total: number }[]>;
-}
-
-/** Uses the organization counter for unfiltered full-org product reads, or an exact `COUNT` otherwise. */
-export const productListTotal = (
-  ctx: OrgContext,
-  entityType: ProductEntityType,
-  { unfiltered, countQuery }: ProductListTotalOpts,
-): ListTotalSource => {
-  const organizationId = ctx.var.organization.id;
-  if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
-    return exactTotal(countQuery);
-  }
-  return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
-};
-
 /** The column holding a row's organization id: on `organizations`, the row's own id. */
 export const organizationColumnOf = (entityType: ChannelEntityType | ProductEntityType): PgColumn => {
   if (entityType === 'organization') return getEntityTable('organization').id;
@@ -123,7 +80,7 @@ export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: {
       .where(and(eq(organizationColumnOf(entityType), ctx.var.organizationId), live));
     return row.total;
   };
-  return isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
+  return hierarchy.isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
 };
 
 /** Returns the current sync counter generation, incremented on each CDC rebuild (defaults to 1). */
@@ -168,7 +125,7 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
     .select(columns)
     .from(table)
     .where(lookupWhere(entityType, organizationId, identity));
-  const [entity] = await executeNamed(forUpdate ? query.for(isProduct(entityType) ? 'no key update' : 'update') : query);
+  const [entity] = await executeNamed(forUpdate ? query.for(hierarchy.isProduct(entityType) ? 'no key update' : 'update') : query);
   return entity as EntityModel<T> | undefined;
 };
 
@@ -196,7 +153,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     .select(columns)
     .from(table)
     .where(lookupWhere(entityType, organizationId, inArray(table.id, ids)));
-  const entities = forUpdate ? await query.orderBy(table.id).for(isProduct(entityType) ? 'no key update' : 'update') : await query;
+  const entities = forUpdate ? await query.orderBy(table.id).for(hierarchy.isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entities as EntityModel<T>[];
 };
 

@@ -7,9 +7,7 @@ import { z } from '@hono/zod-openapi';
 import { appConfig, severityLevels } from 'shared';
 import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
-import { checkoutRelease } from 'shared/service/checkout-release';
-import { databaseUrlEnv, loadRootEnv } from 'shared/service/service-env';
-import { defaultCdcSlotName } from 'shared/sync/replication-constants';
+import { databaseUrlEnv, loadRootEnv, minSecretLength, secretEnv, serviceEnvBase } from 'shared/service/service-env';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { appEnvIssues, appEnvShape } from '#/env.app';
 import { missingServiceSecrets, processServices, type ServiceSecret } from '#/env-service-secrets';
@@ -17,15 +15,12 @@ import { missingServiceSecrets, processServices, type ServiceSecret } from '#/en
 loadRootEnv(import.meta.url);
 const exampleEnvFile = new URL('../../.env.example', import.meta.url);
 
-/** Minimum length of a signing or authenticating secret; CDC and the Yjs relay apply it to their copies too. */
-const minSecretLength = 16;
-
 /** The schema's secrets: the cookie secret list, and each one `secretString` adds. */
 const secretNames = new Set(['COOKIE_SECRET']);
 
-const secretString = (name: string, min = minSecretLength) => {
+const secretString = (name: string, min?: number) => {
   secretNames.add(name);
-  return z.string().min(min, `${name} must be at least ${min} characters`);
+  return secretEnv(name, min);
 };
 
 /**
@@ -68,10 +63,9 @@ const federationSecrets = Object.fromEntries(
 );
 
 /** A process whose env fails this schema stops at import. */
-const envSchema = z
-  .object({
+const envSchema = serviceEnvBase
+  .extend({
     NODB: envFlag('false'),
-    DEBUG: envFlag('false'),
     // A measured development stack, such as a bench's testbed, leaves out the checks of every response; a test never does.
     SKIP_AUTHORING_CHECKS: envFlag('false'),
     DATABASE_URL: databaseUrlEnv('runtime_role'),
@@ -81,8 +75,6 @@ const envSchema = z
     DATABASE_POOL_MAX: z.coerce.number().default(20),
     // Milliseconds after which the server ends a statement, a lock wait or an idle transaction of the runtime pool; 0 sets no limit.
     DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30_000),
-    // PEM CA cert for the managed Postgres TLS connection; in production the DB client fails fast without it.
-    DATABASE_SSL_CA: z.string().optional(),
 
     UNSUBSCRIBE_SECRET: secretString('UNSUBSCRIBE_SECRET').optional(),
 
@@ -134,10 +126,6 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_ACCESS_KEY_SECRET: z.string().optional(),
 
-    // The OTel exporters read these from the environment themselves, the per-signal variables too.
-    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
-    OTEL_EXPORTER_OTLP_HEADERS: z.string().optional(),
-
     // Key material for the Ed25519 key that signs Yjs editor tokens; the relay holds only the public half.
     YJS_TOKEN_PRIVATE_KEY: secretString('YJS_TOKEN_PRIVATE_KEY', 32).optional(),
     // Authenticates the Yjs relay on the internal listener's materialize route; it never signs a token.
@@ -156,15 +144,9 @@ const envSchema = z
 
     SERVICE: z.enum(processServices).default('api'),
 
-    // CDC's replication slot; a test specifies a slot of its own.
-    CDC_SLOT_NAME: z.string().default(defaultCdcSlotName),
-
     PINO_LOG_LEVEL: z
       .enum([...severityLevels, 'silent'])
       .default(appConfig.mode === 'test' ? 'silent' : appConfig.mode === 'production' ? 'info' : 'debug'),
-
-    // Git SHA baked into the image at build; a checkout without it reports its HEAD commit.
-    RELEASE_SHA: z.string().default(checkoutRelease),
 
     ...appEnvShape,
   })

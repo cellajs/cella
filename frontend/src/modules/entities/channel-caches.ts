@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
+import { type ChannelEntityType, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
@@ -19,12 +19,24 @@ const isInOrganization = (data: unknown, organizationId: string) =>
 
 /** Null `organizationId` means all; CDC writes a detail's membership counts after the REST response. */
 export function invalidateChannelDetails(organizationId: string | null, refetchType: 'active' | 'none'): void {
-  for (const channelType of appConfig.channelEntityTypes) {
+  for (const channelType of hierarchy.channelTypes) {
     if (!hasEntityQueryKeys(channelType)) continue;
     void queryClient.invalidateQueries({
       queryKey: getEntityQueryKeys(channelType).detail.base,
       predicate: ({ state }) => !organizationId || isInOrganization(state.data, organizationId),
       refetchType,
+    });
+  }
+}
+
+/** The details of these channels, of any type: a membership change moves the counts a detail shows. */
+export function invalidateChannelDetailsOf(channelIds: ReadonlySet<string>): void {
+  for (const channelType of hierarchy.channelTypes) {
+    if (!hasEntityQueryKeys(channelType)) continue;
+    void queryClient.invalidateQueries({
+      queryKey: getEntityQueryKeys(channelType).detail.base,
+      predicate: ({ state: { data } }) => isRecord(data) && typeof data.id === 'string' && channelIds.has(data.id),
+      refetchType: 'active',
     });
   }
 }

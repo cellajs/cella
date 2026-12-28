@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { boolean, index, integer, primaryKey, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
+import { hierarchy, nonEmpty } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
@@ -12,7 +12,7 @@ import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 
 /** Why the last member import of a context stopped short. */
-export const ltiImportIssues = [
+const ltiImportIssues = [
   'register_again',
   'address_rejected',
   'scope_not_granted',
@@ -42,7 +42,7 @@ export const ltiContextsTable = defineTable(
     contextId: varchar({ length: maxLength.field }).notNull(),
     label: varchar({ length: maxLength.field }),
     title: varchar({ length: maxLength.field }),
-    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: nonEmpty(hierarchy.channelTypes) }).notNull(),
     channelId: uuid().notNull(),
     /** The context's NRPS member list URL from the last launch with a trusted URL; null before. */
     membershipsUrl: varchar({ length: maxLength.url }),

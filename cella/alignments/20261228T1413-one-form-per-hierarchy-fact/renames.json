@@ -1,0 +1,11 @@
+{
+  "words": [],
+  "tokens": {
+    "possibleHomeChannels": "getPossibleHomeChannels",
+    "ancestorIdsHomedAt": "resolveAncestorIdsAt",
+    "computeProductPath": "resolvePath",
+    "computeChannelPath": "resolvePath",
+    "pathColumnSql": "channelPathSql",
+    "homeChannelIdSql": "homeIdColumnSql"
+  }
+}

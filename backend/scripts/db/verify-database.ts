@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { getTableName, type SQL, sql } from 'drizzle-orm';
-import { appConfig, entityIdColumnName, hierarchy, toColumnName, visitorViews } from 'shared';
+import { toSnakeCase } from 'drizzle-orm/casing';
+import { entityIdColumnName, hierarchy, visitorViews } from 'shared';
 import type { DbOrTx } from '#/db/db';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { createdObjects, inPublic } from '#/db/sql-objects';
@@ -369,7 +370,7 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
   // Every channel table below the organization makes its slug unique inside the organization (channelConstraints). An
   // organization's slug is its name in the URL (`/@slug`): organizations key the slug alone. Any other channel table with
   // that key would let a create or a slug check in one tenant tell another tenant's channel names.
-  const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
+  const channelTables = hierarchy.channelTypes.map((type) => getTableName(entityTables[type]));
   const organizationSlugKeys = await namesOf(
     db,
     sql`SELECT c.relname::text AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
@@ -441,10 +442,10 @@ async function ancestorKeyFindings(db: DbOrTx): Promise<string[]> {
  */
 async function shareFindings(db: DbOrTx): Promise<string[]> {
   const productTablesWhere = (shareable: boolean) =>
-    appConfig.productEntityTypes.filter((type) => !!visitorViews[type] === shareable).map((type) => getTableName(entityTables[type]));
+    hierarchy.productTypes.filter((type) => !!visitorViews[type] === shareable).map((type) => getTableName(entityTables[type]));
   const shareable = productTablesWhere(true);
   const unshareable = productTablesWhere(false);
-  const columnNames = Object.keys(shareColumns()).map(toColumnName);
+  const columnNames = Object.keys(shareColumns()).map(toSnakeCase);
 
   const columns = await db.execute<{ relname: string; attname: string }>(
     sql`SELECT c.relname::text, a.attname::text FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid

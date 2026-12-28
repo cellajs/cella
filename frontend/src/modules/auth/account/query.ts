@@ -6,6 +6,8 @@ import { t } from 'i18next';
 import type {
   CreateTotpData,
   CreateTotpResponses,
+  DeleteMyEmailData,
+  DeleteMyIdentityData,
   DeletePasskeyData,
   DeletePasskeyResponse,
   DeleteTotpResponse,
@@ -172,7 +174,7 @@ export const useRevokeSessionsMutation = () =>
   });
 
 /** An institution identity or an address besides the primary, by its id. */
-export type SignInPath = { identityId: string } | { emailId: string };
+export type SignInPath = DeleteMyIdentityData['path'] | DeleteMyEmailData['path'];
 
 /** Deletes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
 export const useDeleteSignInPathMutation = () =>

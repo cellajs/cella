@@ -18,6 +18,7 @@ import {
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { AttachmentKind } from 'shared/file-kind';
+import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
 import { ApiError } from '~/lib/api';
@@ -97,8 +98,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
     shared,
   } = params;
 
-  // The API reads the kinds comma-separated, and no kinds as an absent param.
-  const filters = { q, orderBy, kinds: kinds.join(',') || undefined, shared: shared ? ('true' as const) : undefined };
+  const filters = { q, orderBy, kinds, shared: shared ? ('true' as const) : undefined };
 
   const paging = tokenPaging(limit, (page, signal) =>
     listAttachments({ path: { organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
@@ -268,7 +268,7 @@ export const useAttachmentShareMutation = () =>
   });
 
 export const useAttachmentUnshareMutation = () =>
-  useMutation<Attachment, ApiError, ShareAttachmentVars>({
+  useMutation<Attachment, ApiError, QueryOrgContext & { id: string }>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
     onSuccess: (attachment) => writeReturnedRow(attachment),
@@ -324,10 +324,8 @@ queryClient.setMutationDefaults(keys.delete, attachmentDeleteOptions);
 
 // An older release queued each row's `size` as a string; a create sends a byte count.
 registerVariablesUpgrade(keys.create, (variables) => {
-  if (typeof variables !== 'object' || variables === null || !('data' in variables) || !Array.isArray(variables.data)) return null;
-  const data = variables.data.map((row: unknown) =>
-    typeof row === 'object' && row !== null && 'size' in row && typeof row.size === 'string' ? { ...row, size: Number(row.size) } : row,
-  );
+  if (!isRecord(variables) || !Array.isArray(variables.data)) return null;
+  const data = variables.data.map((row: unknown) => (isRecord(row) && typeof row.size === 'string' ? { ...row, size: Number(row.size) } : row));
   return { ...variables, data };
 });
 

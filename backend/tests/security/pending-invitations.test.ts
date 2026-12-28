@@ -1,14 +1,14 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { checkMemberInvite, deleteInvitation, resendInvitation } from 'sdk';
+import { checkMemberInvite, deleteInvitation, getOrganization, listInvitations, resendInvitation } from 'sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { mockPastIsoDate } from '#/mocks';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestUser, endRateLimitWindows, rawJsonRequest, sentEmails } from '../helpers';
+import { createTestOrganization, createTestUser, endRateLimitWindows, sentEmails } from '../helpers';
 import { inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -18,8 +18,6 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 assumeMembersReadPeople();
-
-type PendingRow = Record<string, unknown> & { id: string; email: string };
 
 /** An account's sign-up address, the second address it proved, and its avatar: what an inviter must not learn. */
 const accountPrimary = 'pending-account-primary@security-test.com';
@@ -35,12 +33,13 @@ describe('Pending invitations list', async () => {
   let inviter: { id: string; sessionCookie: string };
   let member: { id: string; email: string; sessionCookie: string };
 
-  const listPending = async (as: { sessionCookie: string }) => {
-    const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });
-    const path = `/organizations/${organization.id}/invitations?${query}`;
-    const { status, body } = await rawJsonRequest(path, as.sessionCookie);
-    return { status, items: (body as { results: PendingRow[] }).results };
-  };
+  const listPending = (as: { sessionCookie: string }) =>
+    call(listInvitations, {
+      path: { organizationId: organization.id },
+      query: { channelId: organization.id, channelType: 'organization' },
+      headers: { ...defaultHeaders, Cookie: as.sessionCookie },
+    });
+  const pendingRows = async () => dataOf(await listPending(inviter)).results;
 
   const invite = (emails: string[]) => inviteToOrganization(organization, emails, memberRole, inviter.sessionCookie);
 
@@ -80,8 +79,7 @@ describe('Pending invitations list', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('must not reveal an account behind an invited address via getPendingMemberships', async () => {
-    const { status, items } = await listPending(inviter);
-    expect(status).toBe(200);
+    const items = await pendingRows();
 
     // Each row holds the address the invitation went to, never the address or avatar of an account holding it.
     expect(items.map((item) => item.email).sort()).toEqual([accountAlternate, newcomer].sort());
@@ -99,8 +97,7 @@ describe('Pending invitations list', async () => {
   });
 
   it('must not tell an account from a new address via resendInvitation', async () => {
-    const { items } = await listPending(inviter);
-    const byEmail = new Map(items.map((item) => [item.email, item.id]));
+    const byEmail = new Map((await pendingRows()).map((item) => [item.email, item.id]));
 
     // A day after the invitations, so the resends go out.
     await endRateLimitWindows('invitationEmailAddress');
@@ -151,17 +148,18 @@ describe('Pending invitations list', async () => {
 
   it('must not list the invited addresses or their count to a member who reads people; an admin gets both', async () => {
     const rejected = await listPending(member);
-    expect(rejected.status).toBe(403);
-    expect(rejected.items).toBeUndefined();
+    expect(rejected.response.status).toBe(403);
+    expect(rejected.error).not.toHaveProperty('results');
 
-    const { status, items } = await listPending(inviter);
-    expect(status).toBe(200);
-    expect(items.map((item) => item.email)).toEqual(expect.arrayContaining([accountAlternate, newcomer]));
+    expect((await pendingRows()).map((item) => item.email)).toEqual(expect.arrayContaining([accountAlternate, newcomer]));
 
     const countsOf = async (as: { sessionCookie: string }) => {
-      const path = `/organizations/${organization.id}?include=counts`;
-      const { body } = await rawJsonRequest(path, as.sessionCookie);
-      return (body as { included: { counts: { membership?: Record<string, number> } } }).included.counts.membership;
+      const read = await call(getOrganization, {
+        path: { organizationId: organization.id },
+        query: { include: ['counts'] },
+        headers: { ...defaultHeaders, Cookie: as.sessionCookie },
+      });
+      return dataOf(read).included.counts?.membership;
     };
     const seenByMember = await countsOf(member);
     expect(seenByMember).toHaveProperty('total');
@@ -172,7 +170,7 @@ describe('Pending invitations list', async () => {
   it('must not let a member withdraw an invitation; the inviter can (positive control)', async () => {
     const address = 'pending-withdrawn@security-test.com';
     await invite([address]);
-    const target = (await listPending(inviter)).items.find((item) => item.email === address)!;
+    const target = (await pendingRows()).find((item) => item.email === address)!;
     const withdraw = (as: { sessionCookie: string }) =>
       call(deleteInvitation, {
         path: { organizationId: organization.id, invitationId: target.id },
@@ -180,9 +178,9 @@ describe('Pending invitations list', async () => {
       });
 
     expect((await withdraw(member)).response.status).toBe(403);
-    expect((await listPending(inviter)).items.map((item) => item.email)).toContain(address);
+    expect((await pendingRows()).map((item) => item.email)).toContain(address);
 
     expect((await withdraw(inviter)).response.status).toBe(204);
-    expect((await listPending(inviter)).items.map((item) => item.email)).not.toContain(address);
+    expect((await pendingRows()).map((item) => item.email)).not.toContain(address);
   });
 });

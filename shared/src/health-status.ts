@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-const healthStatusSchema = z.enum(['healthy', 'degraded', 'unhealthy']);
+export const healthStatusSchema = z.enum(['healthy', 'degraded', 'unhealthy']);
 
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
 

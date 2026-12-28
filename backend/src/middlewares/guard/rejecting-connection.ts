@@ -15,7 +15,7 @@ export const rejectingConnection = async (
   tenant: TenantModel,
 ): Promise<{ id: string } | undefined> => {
   if (tenant.authMethods.length === 0) return undefined;
-  const method = actor.authMethod ?? null;
+  const method = actor.authMethod;
   const allowed = !!method && tenant.authMethods.includes(method);
   if (allowed && !isFederationKey(method)) return undefined;
   const connection = await findUserSsoConnection(ctx, { userId: actor.id, organizationId: tenant.id });

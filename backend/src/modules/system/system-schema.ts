@@ -2,8 +2,6 @@
 
 import { z } from '@hono/zod-openapi';
 import { roles } from 'shared';
-import { createSelectSchema } from '#/db/utils/drizzle-schema';
-import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { userUpdateBodySchema } from '#/modules/user/user-schema';
 import { maxLength, translatedError, uniqueIdsSchema } from '#/schemas';
 
@@ -18,8 +16,6 @@ export const sendNewsletterBodySchema = z.object({
     .min(1, translatedError('error:invalid_min_items', { min: 'one', name: 'role' }))
     .max(roles.all.length)
     .refine((items) => new Set(items).size === items.length, translatedError('error:invalid_duplicate_items', { name: 'role' })),
-  subject: z.string().max(maxLength.field),
+  subject: z.string().trim().min(1).max(maxLength.field),
   content: z.string().max(maxLength.html),
 });
-
-export const systemRoleBaseSchema = createSelectSchema(systemRolesTable).omit({ createdAt: true });

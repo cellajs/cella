@@ -73,7 +73,7 @@ const loadOrder = (
   cells: Partial<Record<string, Partial<Record<OrderRole, Cells>>>>,
   { elevated = [], channelBelow = true }: { elevated?: readonly OrderRole[]; channelBelow?: boolean } = {},
 ) => {
-  const builder = createEntityHierarchy(orderRoles).user();
+  const builder = createEntityHierarchy(orderRoles);
   const hierarchy = channelBelow
     ? builder
         .organization({ roles: [...roles, 'participant'], elevated })
@@ -85,7 +85,7 @@ const loadOrder = (
     for (const [role, roleCells] of Object.entries(cells[entityType] ?? {})) channels.organization[role](roleCells);
   };
   // The matrix builder is typed by the app's entities and roles; the fixture vocabulary is cast to them.
-  return () => configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy);
+  return () => configurePermissions(hierarchy.allTypes as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy);
 };
 
 const manages: Cells = { read: 1, update: 1, delete: 1 };

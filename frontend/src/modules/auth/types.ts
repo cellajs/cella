@@ -9,8 +9,6 @@ export type PasskeyVerifyPurpose = Exclude<PasskeyChallengeBody['purpose'], 'reg
 /** A passkey listed with a passkey challenge, with the transports its registration reported. */
 export type PasskeyCredential = GeneratePasskeyChallengeResponse['credentials'][number];
 
-export type RedeemedLink = GetRedeemedLinkResponse;
-
-export type TokenInvitation = NonNullable<RedeemedLink['invitation']>;
+export type TokenInvitation = NonNullable<GetRedeemedLinkResponse['invitation']>;
 
 export type AuthStep = 'checkEmail' | 'signIn' | 'invitation' | 'waitlist' | 'magicLinkSent';

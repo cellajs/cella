@@ -5,8 +5,10 @@ import { CopyIcon, TrashIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { Connection, CreateConnectionData, Tenant } from 'sdk';
+import type { Connection, Tenant } from 'sdk';
+import { zConnection, zCreateConnectionBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import { z } from 'zod';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
@@ -38,13 +40,10 @@ import { Switch } from '~/modules/ui/switch';
 import { Textarea } from '~/modules/ui/textarea';
 import { formResolver } from '~/utils/form-resolver';
 
-const federationItems = Object.entries(appConfig.federations).map(([value, { name }]) => ({ value, label: name }));
-const statuses = ['pending', 'active', 'disabled'] as const;
+const federationItems = objectEntries(appConfig.federations).map(([value, { name }]) => ({ value, label: name }));
 
 /** The form collects lists as text; the request body gets arrays. */
-const formSchema = z.object({
-  federation: z.string().min(1),
-  name: z.string().trim().min(2).max(100),
+const formSchema = zCreateConnectionBody.pick({ federation: true, name: true }).extend({
   claimValues: z.string().trim().min(1),
   idpEntityIds: z.string().trim().min(1),
 });
@@ -69,7 +68,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
 
   const formOptions: UseFormProps<FormValues> = {
     resolver: formResolver(formSchema),
-    defaultValues: { federation: federationItems[0]?.value ?? '', name: '', claimValues: '', idpEntityIds: '' },
+    defaultValues: { federation: federationItems[0]?.value, name: '', claimValues: '', idpEntityIds: '' },
   };
 
   const formId = `create-connection-${tenant.id}`;
@@ -80,9 +79,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
       {
         path: { tenantId: tenant.id },
         body: {
-          // The select offers only `appConfig.federations` keys; the value stays a string for an empty default.
-          federation: values.federation as CreateConnectionData['body']['federation'],
-          name: values.name,
+          ...values,
           claimValues: splitList(values.claimValues, /[,\s]+/),
           idpEntityIds: splitList(values.idpEntityIds, /\n+/),
         },
@@ -104,15 +101,13 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
       onConfirm: () => remove({ path: { tenantId: tenant.id, connectionId: connection.id } }),
     });
 
-  const ssoConnections = (connections?.results ?? []).filter((connection) => connection.kind === 'sso');
-
   return (
     <ToolCard title="c:connection_other" description={t('c:connections.text')} formId={formId} className={className}>
       {/* A failed first fetch shows the failure: an empty list would offer to create the tenant's first connection. */}
       {!connections && (error ? <ErrorPlaceholder error={error} /> : <Spinner />)}
       {connections && (
         <div className="flex flex-col gap-6 text-sm">
-          {ssoConnections.map((connection) => (
+          {connections.results.map((connection) => (
             <div key={connection.id} className="flex flex-col gap-3 rounded-md border p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{connection.name}</span>
@@ -121,7 +116,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
                 </Badge>
                 <ResponsiveSelect
                   aria-label={t('c:status')}
-                  options={statuses.map((status) => ({ value: status, label: t(`c:${status}`) }))}
+                  options={zConnection.shape.status.options.map((status) => ({ value: status, label: t(`c:${status}`) }))}
                   value={connection.status}
                   onChange={(status) => update({ path: { tenantId: tenant.id, connectionId: connection.id }, body: { status } })}
                   className="ml-auto w-36"
@@ -162,7 +157,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
             </div>
           ))}
 
-          {ssoConnections.length === 0 && federationItems.length > 0 && (
+          {connections.results.length === 0 && federationItems.length > 0 && (
             <FormProvider {...form}>
               <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
                 <SelectFormField control={form.control} name="federation" label={t('c:federation')} options={federationItems} />

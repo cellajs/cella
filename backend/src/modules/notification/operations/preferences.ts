@@ -4,13 +4,12 @@ import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { defaultPreferences } from '#/modules/notification/notification-db';
 import { findPreferences, updatePreferences } from '#/modules/notification/notification-queries';
-import type { preferencesSchema, UpdatePreferencesInput } from '#/modules/notification/notification-schema';
+import { preferencesSchema, type UpdatePreferencesInput } from '#/modules/notification/notification-schema';
+import { pick } from '#/utils/pick';
 
 type Preferences = z.infer<typeof preferencesSchema>;
 
-function toResponse(row: Preferences): Preferences {
-  return { mentionEmails: row.mentionEmails, commentEmails: row.commentEmails, digest: row.digest };
-}
+const toResponse = (row: Preferences): Preferences => pick(row, preferencesSchema.keyof().options);
 
 /** The caller's email and digest preferences; the defaults for a user who never saved any. */
 export async function getNotificationPreferencesOp(ctx: UserContext): Promise<Preferences> {

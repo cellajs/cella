@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
-import { appConfig, visitorViews } from 'shared';
+import { hierarchy, visitorViews } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { entityTables } from '#/tables';
 import { parseMessage } from '../pipeline/parse-message';
@@ -35,7 +35,7 @@ describe('parseMessage strips secret columns from the row images the handlers em
     expect(deletion?.rowData).toEqual(apiKeyOnTheWire);
   });
 
-  const shareableTables = appConfig.productEntityTypes.filter((type) => visitorViews[type]).map((type) => getTableName(entityTables[type]));
+  const shareableTables = hierarchy.productTypes.filter((type) => visitorViews[type]).map((type) => getTableName(entityTables[type]));
 
   it.each(shareableTables)('a share of a row of %s carries its mark and end, never its sharer', (table) => {
     const unshared = { id: 'r1', organization_id: 'o1', name: 'report', shared: false, shared_by: null, share_ends_at: null };

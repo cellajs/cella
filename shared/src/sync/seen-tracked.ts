@@ -10,4 +10,7 @@ const seenTrackedTypes = new Set<string>(appConfig.seenTrackedProductTypes);
 export const isSeenTracked = (type: string): type is SeenTrackedProductType => seenTrackedTypes.has(type);
 
 /** Channel types that group unseen counts. */
-export const seenGroupingChannelTypes = new Set(appConfig.seenTrackedProductTypes.flatMap((type) => hierarchy.possibleHomeChannels(type)));
+export const seenGroupingChannelTypes = new Set(appConfig.seenTrackedProductTypes.flatMap((type) => hierarchy.getPossibleHomeChannels(type)));
+
+/** How far back an entity counts as unseen; server and client must share it, or badges miscount with no error. */
+export const seenWindowMs = appConfig.retention.activityDays * 24 * 60 * 60 * 1000;

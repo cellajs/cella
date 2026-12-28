@@ -17,6 +17,7 @@ import {
 } from '#/db/retention-rules';
 import { literal } from '#/db/sql-objects';
 import { storageColumnsOf } from '#/db/storage-columns';
+import { homeIdSql } from '#/db/utils/home-channel';
 import { activityAtKeySql } from '#/modules/entities/counter-keys';
 import type { ExpiryRule, SweepRule } from '#/tables';
 
@@ -32,8 +33,7 @@ const notNamedBy = ({ table, column }: HostReference): string =>
  * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period, except rows homed at a kept home.
  */
 export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: UnreferencedRule, h: EntityHierarchy = hierarchy): string => {
-  const homeId = h.homeIdSql(entityType, 'e');
-  if (!homeId) throw new Error(`Owned embedding "${entityType}" has no home channel`);
+  const homeId = homeIdSql(entityType, 'e', h);
   return `UPDATE ${table} t
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
     WHERE t.deleted_at IS NULL AND t.id IN (
@@ -99,7 +99,7 @@ const changedSql = (row: string, lastWrite: string, after: string): string => `(
  * A channel below it that this job archived counts from its creation: its last write is that archive, by no writer.
  * @param tables - Each channel type's table name; a test passes those of a fixture hierarchy.
  */
-const quietChannelSql = (channelType: string, after: string, tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
+const quietChannelSql = (channelType: string, after: string, tables: typeof channelTableByType, h: EntityHierarchy): string => {
   const lastWriteBelow = 'CASE WHEN b.archived AND b.updated_by IS NULL THEN b.created_at ELSE coalesce(b.updated_at, b.created_at) END';
   const below = h
     .getOrderedDescendants(channelType)
@@ -152,11 +152,10 @@ export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy 
       AND ${quietChannelSql('organization', after, tables, h)}`;
 };
 
-/** Channel types below the organization, a parent before its children. */
-export const channelTypesBelowOrganization = hierarchy.getOrderedDescendants('organization').filter(hierarchy.isChannel);
-
 /** Channel types below the organization the job archives when quiet: a type nothing sits below shows no sign of use. */
-export const quietChannelTypes = channelTypesBelowOrganization.filter((channelType) => hierarchy.getChildren(channelType).length > 0);
+export const quietChannelTypes = hierarchy.channelTypesBelowOrganization.filter(
+  (channelType) => hierarchy.getOrderedDescendants(channelType).length > 0,
+);
 
 /**
  * Nightly retention statements in execution order (each repeated until 0 rows affected):

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { pageHiddenHeader } from 'shared/embedded-session';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
@@ -68,7 +69,7 @@ export const userGuard = xMiddleware(
     };
     await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authMethod: session.authMethod, connectionOrganizationId }));
 
-    if (ctx.req.method === 'GET') updateLastSeenAt(user.id);
+    if (ctx.req.method === 'GET' && !ctx.req.header(pageHiddenHeader)) updateLastSeenAt(user.id);
 
     await next();
   },

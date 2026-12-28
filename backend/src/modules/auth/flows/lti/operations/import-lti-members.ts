@@ -17,6 +17,7 @@ import {
 import type { LtiContextModel, LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextById, recordLtiImport } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
+import { ltiPersonOf } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import { endUnlistedLtiMemberships } from '#/modules/auth/flows/lti/operations/end-lti-memberships';
 import { applyLtiRole, ltiRoleIn, provisionLtiPerson } from '#/modules/auth/flows/lti/operations/provision-lti-person';
 import { isLtiConnection, type LtiConnection } from '#/modules/connections/connections-db';
@@ -28,7 +29,7 @@ import { findOrganizationById } from '#/modules/organization/organization-querie
 import { tenantRejection } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
-import { archiveClosesJoin } from '#/permissions/archive';
+import { isChannelOrAncestorArchived } from '#/permissions/archive';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -62,13 +63,12 @@ const importPerson = async (ctx: DbContext, { connection, context, channel, orga
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
   const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
   if (!role) return 'no_role';
-  const { user_id: sub, name, given_name: givenName, family_name: familyName, email } = person;
   const provisioning = { via: 'import', by } as const;
   const provisioned = await provisionLtiPerson(ctx, {
     connection,
     organization,
     memberQuota,
-    person: { sub, name, givenName, familyName, email },
+    person: ltiPersonOf(person.user_id, person),
     provisioning,
   });
   if (!provisioned) return 'member_limit';
@@ -107,7 +107,7 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
       tenantRejection(tenant) ||
       !organization ||
       !channel ||
-      (await archiveClosesJoin(dbCtx, channel))
+      (await isChannelOrAncestorArchived(dbCtx, channel))
     )
       return record(0, 'inactive');
 

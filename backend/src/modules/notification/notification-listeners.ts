@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
+import { hierarchy } from 'shared';
 import { activityBus } from '#/lib/activity-bus';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { log } from '#/utils/logger';
 
 // Deletes notify nobody: the inbox shows a deleted subject with empty names, and the digest leaves it out.
-for (const entityType of appConfig.productEntityTypes) {
+for (const entityType of hierarchy.productTypes) {
   for (const action of ['created', 'updated'] as const) {
     activityBus.on(`${entityType}.${action}`, async (event) => {
       try {

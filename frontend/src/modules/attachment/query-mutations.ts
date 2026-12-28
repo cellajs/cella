@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import type { Attachment, BatchCreateAttachmentsData, UpdateAttachmentData } from 'sdk';
+import type { Attachment, BatchCreateAttachmentsData, ShareAttachmentData, UpdateAttachmentData } from 'sdk';
 import { batchCreateAttachments, batchDeleteAttachments, batchUpdateAttachments, shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
 import { zBatchCreateAttachmentsBody, zBatchUpdateAttachmentsBody } from 'sdk/zod.gen';
-import { appConfig, type EntityIdColumnKey, type HomeChannelType, hierarchy } from 'shared';
+import { type EntityIdColumnKey, entityIdColumnKey, type HomeChannelType, hierarchy } from 'shared';
 import type { QueryOrgContext } from '~/query/types';
 import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/writes/mutation-variables';
 import type { QueuedUpdateItem } from '~/query/writes/send-queued-updates';
@@ -14,18 +14,15 @@ type HomeIdKey = EntityIdColumnKey<HomeChannelType<'attachment'>>;
 const homeIdKeys: readonly string[] = hierarchy
   .getOrderedAncestors('attachment')
   .filter((type) => type !== 'organization')
-  .map((type) => appConfig.entityIdColumnKeys[type]);
+  .map((type) => entityIdColumnKey(type));
 
 // Home id keys and `linkCard` keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
 export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'linkCard' | HomeIdKey> & Partial<Pick<Attachment, 'linkCard' | HomeIdKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
-export interface UpdateAttachmentVars {
-  id: string;
-  ops: UpdateAttachmentFields;
-}
 
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
 type UpdateAttachmentFullVars = UpdateVariables<UpdateAttachmentFields>;
+export type UpdateAttachmentVars = Pick<UpdateAttachmentFullVars, 'id' | 'ops'>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
 export async function createAttachmentsMutationFn({ organizationId, data }: CreateAttachmentVars) {
@@ -47,11 +44,7 @@ export const batchUpdateAttachmentsMutationFn = async ({ organizationId, items }
 export const deleteAttachmentsMutationFn = async ({ organizationId, rows }: DeleteAttachmentVars) =>
   batchDeleteAttachments({ path: { organizationId }, body: { ids: rows.map((row) => row.id) } });
 
-/** Without `shareEndsAt`, a running share keeps its end date. */
-export interface ShareAttachmentVars extends QueryOrgContext {
-  id: string;
-  shareEndsAt?: string | null;
-}
+export type ShareAttachmentVars = QueryOrgContext & { id: string } & ShareAttachmentData['body'];
 
 // Its options hold no `syncWriteOptions`: the persister stores no share to replay.
 export const shareAttachmentMutationFn = async ({ organizationId, id, shareEndsAt }: ShareAttachmentVars) =>

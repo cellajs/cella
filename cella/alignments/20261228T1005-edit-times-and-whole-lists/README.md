@@ -5,7 +5,7 @@ caughtBy: compiler
 generate: true
 grep: fetchAllPages, canonicalListKey, spanningList, createStxForCreate, createStxForDelete, idsWithStxBodySchema, createItemSchema, formatHlc, mockStx, derivedKeys, shareFieldKeys, registerVariablesVersion, mutationId, sourceId, propagation, cdc.replication.status
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An update alone sends stx, as edit times in milliseconds, and a whole list is read with readWholeList
 

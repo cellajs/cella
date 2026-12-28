@@ -3,7 +3,7 @@ breaking: true
 clientCacheBump: false
 caughtBy: compiler
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An app adds paragraphs and sections to the privacy text through `appPrivacyText`
 

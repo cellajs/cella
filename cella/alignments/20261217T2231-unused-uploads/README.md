@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: findExistingAttachmentKeys, publicCDNUrl, publicKeyOf, uploadTemplates, templateId, bucketName
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An upload no row names is deleted
 

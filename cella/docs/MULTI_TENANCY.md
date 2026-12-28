@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Multi-tenancy
 
 This page explains how tenant data stays isolated.

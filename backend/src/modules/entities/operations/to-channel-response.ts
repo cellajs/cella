@@ -18,7 +18,7 @@ interface ResponseInclude {
   membership: boolean;
 }
 
-export interface ResponseIncluded {
+interface ResponseIncluded {
   membership?: MembershipBase;
   counts?: ReadableChannelCounts;
 }

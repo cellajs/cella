@@ -42,12 +42,8 @@ vi.mock('shared', async (importOriginal) => {
   return {
     ...actual,
     hierarchy: deepHierarchy,
-    isChannel: deepHierarchy.isChannel,
-    isProduct: deepHierarchy.isProduct,
     appConfig: {
       ...actual.appConfig,
-      channelEntityTypes: deepHierarchy.channelTypes,
-      entityIdColumnKeys: deepHierarchy.idColumnKeys,
       productEmbeddings: [{ embeddedProductType: 'item', hostProductType: 'task', hostColumn: 'items' }],
     },
   };

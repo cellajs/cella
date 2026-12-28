@@ -6,7 +6,6 @@ import { productBodies } from '#/core/product-bodies';
 import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import type { UnservedColumnsOf } from '#/db/utils/served-columns';
-import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import { type BundleModel, bundleFailures, bundlesTable, bundleVolumeStatuses } from '#/modules/bundle/bundle-db';
 import { mockBundleResponse } from '#/modules/bundle/bundle-mocks';
 import {
@@ -65,13 +64,15 @@ export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShap
 export type ServedBundle = Omit<BundleModel, UnservedColumnsOf<typeof bundlesTable>>;
 
 /** A bundle as a write or a single read returns it: its writers as references. */
-export type BundleResponse = WithActorRefs<ServedBundle>;
+export type BundleResponse = z.infer<typeof bundleSchema>;
+
+const bundleVolumeNumberSchema = z.number().int().min(1).max(bundleLimits.volumesPerBundle);
 
 export const bundleCreateBodySchema = z.object({
   id: validUuidSchema,
   name: validNameSchema,
   channel: bundleChannelSchema.omit({ name: true }),
-  volumeCount: z.number().int().min(1).max(bundleLimits.volumesPerBundle),
+  volumeCount: bundleVolumeNumberSchema,
   fileCount: z
     .number()
     .int()
@@ -93,8 +94,6 @@ const bundleSortKeys = bundleSelectSchema.keyof().extract(['name', 'createdAt'])
 
 export const bundleListQuerySchema = productListQuerySchema({ orderBy: orderByQuerySchema(bundleSortKeys.options, 'createdAt desc') });
 
-const bundleVolumeNumberSchema = z.number().int().min(1).max(bundleLimits.volumesPerBundle);
-
 export const bundleStartVolumeBodySchema = z.object({
   volume: bundleVolumeNumberSchema,
   files: z
@@ -112,7 +111,7 @@ export const bundleStartVolumeBodySchema = z.object({
 export const bundleUploadTargetSchema = z.object({
   tusUrl: z.string().describe('Tus upload endpoint where the browser uploads each volume text entry.'),
   assemblyUrl: z.string().describe('Assembly URL to include in each upload `assembly_url` metadata field.'),
-  bundle: bundleSchema.describe('Updated bundle state with the started volume now uploading.'),
+  bundle: bundleSchema,
 });
 
 export const bundleDownloadBodySchema = z.object({ volume: bundleVolumeNumberSchema });

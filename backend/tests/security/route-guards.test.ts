@@ -1,14 +1,13 @@
 // review:unreviewed
 
-import type { OpenAPIHono } from '@hono/zod-openapi';
 import { getMe } from 'sdk';
 import { type AccessScope, accessScopes, type ConfigSwitch, isSwitchOn } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Env } from '#/core/context';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
+import { readOperations } from '../openapi-document';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
@@ -30,36 +29,24 @@ interface Operation {
   keyScopes: AccessScope[] | null;
 }
 
-const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
-
 const keyScopesOf = (security: Record<string, string[]>[] | undefined): AccessScope[] | null => {
   const requirements = (security ?? []).filter((requirement) => 'apiKey' in requirement);
   return requirements.length ? accessScopes.parse(requirements.flatMap((requirement) => requirement.apiKey).join(' ')) : null;
 };
 
 /** Every operation in the app's OpenAPI document, with its guards, limiters and config switch. */
-const operationsOf = (app: OpenAPIHono<Env>): Operation[] => {
-  const { paths = {} } = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guards', version: '0' } });
-  return Object.entries(paths).flatMap(([path, item]) =>
-    httpMethods.flatMap((method) => {
-      const operation = item[method];
-      if (!operation) return [];
-      return [
-        {
-          operationId: String(operation.operationId),
-          method: method.toUpperCase(),
-          path,
-          guards: (operation['x-guard'] as string[] | undefined) ?? [],
-          rateLimiters: (operation['x-rate-limiter'] as string[] | undefined) ?? [],
-          enabledBy: operation['x-enabled-by'] as ConfigSwitch | undefined,
-          parameters: (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter.name] : [])),
-          streams: Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']),
-          keyScopes: keyScopesOf(operation.security),
-        },
-      ];
-    }),
-  );
-};
+const readGuardedOperations = async (): Promise<Operation[]> =>
+  (await readOperations()).map(({ path, method, operation }) => ({
+    operationId: String(operation.operationId),
+    method: method.toUpperCase(),
+    path,
+    guards: operation['x-guard'] ?? [],
+    rateLimiters: operation['x-rate-limiter'] ?? [],
+    enabledBy: operation['x-enabled-by'],
+    parameters: (operation.parameters ?? []).flatMap((parameter) => ('name' in parameter ? [parameter.name] : [])),
+    streams: Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']),
+    keyScopes: keyScopesOf(operation.security),
+  }));
 
 /** Routes without a limiter, each with what bounds the work of one request (reads have the read pace by default). */
 const routesWithoutLimiter: Record<string, string> = {
@@ -79,7 +66,8 @@ const switchIsOn = ({ enabledBy }: Operation) => !enabledBy || isSwitchOn(enable
 describe('Route guards', async () => {
   const call = await createAppClient();
   const { apiApp } = await import('#/routes');
-  const operations = operationsOf(apiApp).filter(switchIsOn);
+  const everyOperation = await readGuardedOperations();
+  const operations = everyOperation.filter(switchIsOn);
   const nonPublic = operations.filter(({ guards }) => !guards.includes('publicGuard'));
   const sysAdminOnly = operations.filter(({ guards }) => guards.includes('sysAdminGuard'));
 
@@ -130,8 +118,8 @@ describe('Route guards', async () => {
     // Positive control: the system role passes the guard on each route; a later guard or validation may still reject.
     for (const operation of sysAdminOnly) {
       const response = await request(operation, sysAdmin.sessionCookie);
-      const body = (await response.json().catch(() => undefined)) as { type?: unknown } | undefined;
-      expect(body?.type, nameOf(operation)).not.toBe('no_sysadmin');
+      const body = await response.json().catch(() => undefined);
+      expect(body, nameOf(operation)).not.toMatchObject({ type: 'no_sysadmin' });
     }
   });
 
@@ -175,7 +163,7 @@ describe('Route guards', async () => {
 
   it('must not take a request on a route without a limiter, unless the list specifies its bound', () => {
     // Switched-off routes count too. `machineBurstLimiter` bounds machine callers alone, never a session.
-    const unlimited = operationsOf(apiApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
+    const unlimited = everyOperation.filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
     for (const operation of unlimited) {
       expect(
         routesWithoutLimiter[operation.operationId],

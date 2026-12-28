@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import { getTableName } from 'drizzle-orm';
-import { actionToVerb, activityActions, appConfig, hierarchy } from 'shared';
+import { actionToVerb, activityActions, hierarchy } from 'shared';
 import { generateMockActivityChannelIdColumns, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import { getEntityTable } from '#/tables';
@@ -11,7 +11,7 @@ import { getEntityTable } from '#/tables';
 export const mockActivity = (key = 'activity:default', overrides?: Partial<ActivityModel>): ActivityModel =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
-    const entityType = faker.helpers.arrayElement(appConfig.entityTypes);
+    const entityType = faker.helpers.arrayElement(hierarchy.allTypes);
     const tableName = getTableName(getEntityTable(entityType));
     const action = faker.helpers.arrayElement([...activityActions]);
     const verb = actionToVerb(action);

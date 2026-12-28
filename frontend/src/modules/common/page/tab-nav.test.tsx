@@ -10,7 +10,6 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById }) 
 
 import { assumeNoArrangements } from 'shared/testing/arrangements';
 import type { TKey } from '~/lib/i18n-locales';
-import { defineFrontendModule } from '~/lib/module';
 import type { PlacementListOptions } from '~/lib/placements';
 import { guardNavTabs, navTabRedirectTarget, resolveChannelTabs } from '~/modules/common/page/tab-routes';
 
@@ -19,28 +18,24 @@ const key = (s: string) => s as TKey;
 
 assumeNoArrangements();
 
-// Tools register once (the registry is process-global); tests re-seed only the routes.
-defineFrontendModule({
-  name: 'test-tabs',
-  maintainer: 'app',
-  packages: ['frontend'],
-  description: 'Registry tab test module.',
-  tools: [{ slot: 'organization.tabs', id: 'reports', label: key('c:reports'), order: 15, render: () => null }],
-});
-
 function seedRoutes(id: string, tabsSlot: string) {
   const members = fakeRoute({
     path: 'members',
     fullPath: `${id}/members`,
     options: { staticData: { navTab: { id: 'members', label: key('c:members'), order: 10 } } },
   });
+  const reports = fakeRoute({
+    path: 'reports',
+    fullPath: `${id}/reports`,
+    options: { staticData: { navTab: { id: 'reports', label: key('c:reports'), order: 15 } } },
+  });
   const settings = fakeRoute({
     path: 'settings',
     fullPath: `${id}/settings`,
     options: { staticData: { navTab: { id: 'settings', label: key('c:settings'), order: 20, requires: 'update' } } },
   });
-  const toolHost = fakeRoute({ path: '$tool', fullPath: `${id}/$tool` });
-  routesById[id] = fakeRoute({ fullPath: id, children: [members, settings, toolHost], options: { staticData: { tabsSlot } } });
+  const dataTabRoute = fakeRoute({ path: '$ltiTab', fullPath: `${id}/$ltiTab` });
+  routesById[id] = fakeRoute({ fullPath: id, children: [members, reports, settings, dataTabRoute], options: { staticData: { tabsSlot } } });
 }
 
 describe('guardNavTabs forwards bare-parent and disabled-tab navigations in beforeLoad', () => {
@@ -77,9 +72,8 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   it('forwards off a route tab hidden by stored arrangement, and passes enabled tabs through', () => {
     const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', pathname: '/org/members', params: {} };
     expect(runGuard([parentMatch, membersMatch])).toBeUndefined();
-    // With members hidden the landing becomes the registry reports tab, via the $tool host
     const options = runGuard([parentMatch, membersMatch], { slotConfig: { hidden: ['members'] } });
-    expect(options?.to).toBe('/org/$tool');
+    expect(options?.to).toBe('/org/reports');
   });
 
   it('sends a tab whose action is not allowed to the layout when no tab is left, and lets the layout through', () => {
@@ -109,7 +103,7 @@ describe("the tabs data adds, an LTI tool's", () => {
 
   it('are never where a redirect lands, though the stored order puts one first', () => {
     const slotConfig = { order: ['lti-tool', 'members', 'reports'], hidden: ['members'] };
-    const target = navTabRedirectTarget('/org', { toolId: undefined, leafPath: '/org/members' }, { dataTabs, slotConfig });
+    const target = navTabRedirectTarget('/org', '/org/members', { dataTabs, slotConfig });
     expect(target?.id).toBe('reports');
   });
 

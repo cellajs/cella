@@ -9,11 +9,11 @@ import {
   connectionParamSchema,
   connectionSchema,
   createConnectionBodySchema,
-  ltiRegistrationLinkSchema,
-  organizationConnectionParamSchema,
+  ltiConnectionParamSchema,
   updateConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
 import { listPageSchema, organizationParamSchema, pageQuerySchema, tenantParamSchema } from '#/schemas';
+import { issuedUrlSchema } from '#/schemas/common-schemas';
 
 export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
@@ -60,14 +60,15 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete connection',
-    description: 'Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.',
+    description:
+      'Deletes an SSO federation connection with the institution identities that came through it, and revokes all active sessions it started. Memberships are preserved.',
     request: { params: connectionParamSchema },
     responses: { 204: { description: 'Connection deleted' }, ...errors(404) },
   }),
 });
 
 /** An organization's LTI connections, for a user who may update the organization. */
-export const organizationConnectionRoutes = createXRoutes(['connections', 'cella'], {
+export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
   listLtiConnections: xRoute({
     method: 'get',
     path: '/',
@@ -80,16 +81,16 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   }),
   createLtiRegistrationLink: xRoute({
     method: 'post',
-    path: '/~create-lti-registration-link',
+    path: '/~create-registration-link',
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI registration link',
     description:
-      "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+      "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
     request: { params: organizationParamSchema },
     responses: {
-      200: json('Registration link', ltiRegistrationLinkSchema, {
+      200: json('Registration link', issuedUrlSchema, {
         url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
@@ -97,14 +98,14 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
   }),
   deleteLtiConnection: xRoute({
     method: 'delete',
-    path: '/{connectionId}',
+    path: '/{ltiConnectionId}',
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI connection',
     description:
       'Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.',
-    request: { params: organizationConnectionParamSchema },
+    request: { params: ltiConnectionParamSchema },
     responses: { 204: { description: 'Connection deleted' } },
   }),
 });

@@ -2,7 +2,7 @@
 
 import { gzipSync } from 'node:zlib';
 import type { ReadableLogRecord } from '@opentelemetry/sdk-logs';
-import { appConfig, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
@@ -15,8 +15,8 @@ import { emptyTables } from './test-utils';
 
 const roles = hierarchy.getRoles('organization');
 // The contract's order of types: the first product type, the channel types below the organization, the other products.
-const [firstProduct, ...otherProducts] = appConfig.productEntityTypes;
-const types = [firstProduct, ...appConfig.channelEntityTypes.filter((type) => type !== 'organization'), ...otherProducts];
+const [firstProduct, ...otherProducts] = hierarchy.productTypes;
+const types = [firstProduct, ...hierarchy.channelTypesBelowOrganization, ...otherProducts];
 const firstType = types[0];
 const lastType = types[types.length - 1];
 const column = (names: readonly string[], counts: Record<string, number>) => names.map((name) => counts[name] ?? 0);

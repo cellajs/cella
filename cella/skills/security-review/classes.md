@@ -266,7 +266,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** code execution on the server, leading to cross-tenant read.
 - **Merges:** every `sql.raw` argument: `member-counts.ts` (`'${type}'`, `scopeColumn`), `entities-queries.ts` (jsonb paths from entity types), `counters-queries.ts`, `yjs-queries.ts` (table and column names), `rls-helpers.ts` (setting names), `channel-columns.ts` (the generated `path` column); sort keys and `ORDER BY` from a request; `ILIKE` escaping of `%`, `_` and `\`; `current_setting` values; migrations written as strings.
 - **Advisories:** 13 (drizzle identifier escaping, pg 2018 in eleven rows).
-- **Search:** grep `sql.raw`, `sql.identifier`, `likeAny`, `jsonbIntRaw`, `textSearchWhere`, `getOrderColumns`, `pathColumnSql`, `homeIdSql`, `toColumnName`, `toTableName`, `set_config`, `withRlsTx`.
+- **Search:** grep `sql.raw`, `sql.identifier`, `likeAny`, `jsonbIntRaw`, `textSearchWhere`, `getOrderColumns`, `channelPathSql`, `homeIdSql`, `entityIdColumnName`, `toSnakeCase`, `set_config`, `withRlsTx`.
 - **Holds:**
   - Types come from hierarchy enums; `backend/src/modules/schema-contracts.test.ts` is the test the plan specifies.
   - `backend/src/utils/order-column.test.ts`: the sort lookup and fallback. `backend/src/db/utils/path-column.test.ts`: the SQL path expression equals the TS path.
@@ -323,7 +323,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** `routedPath` in `server.ts` with encoded paths (`lib/listeners.ts` already notes `/api/%2e%2e/internal/cdc`), repeated and encoded slashes, header de-duplication, a cross-site form post per Content-Type, the absence of CORS as the design, the load balancer's prefix handling, the Host header, `Referrer-Policy` on invoke-token paths, `isbot` as a bypass.
 - **Advisories:** 8, plus 1 pattern lesson (hono mount prefix with encoded paths, query after the fragment, CSRF middleware bypass by Content-Type x2, Vary injection, path confusion; node-server encoded slashes, repeated slashes, double dots).
 - **Sheets:** REST_Security.
-- **Search:** grep `routedPath`, `getPath`, `appBackendServicePaths`, `createOauthListener`, `servePublic`, `serveInternal`, `isCdcUpgradePath`, `crossSiteRequests`, `secureHeaders`, `Referrer-Policy`, `compressResponse`, `requireNoBot`, `browser_origin`, `hasApiKeyHeader`, `lbRoute`. In cella-cli, `src/infra/`: `matchPathBegin`.
+- **Search:** grep `routedPath`, `getPath`, `servicePaths`, `createOauthListener`, `servePublic`, `serveInternal`, `isCdcUpgradePath`, `crossSiteRequests`, `secureHeaders`, `Referrer-Policy`, `compressResponse`, `requireNoBot`, `browser_origin`, `hasApiKeyHeader`, `lbRoute`. In cella-cli, `src/infra/`: `matchPathBegin`.
 - **Holds:**
   - `internal-listener`: the CDC socket is not reachable from the public listener under `/internal/cdc`, `/api/%2e%2e/internal/cdc`, `/api/../internal/cdc` or `/api/internal/cdc`; `/internal/yjs/materialize` is a 404 on the public listener under plain, `/api` and `/api/%2e%2e` prefixes even with the relay secret; `isCdcUpgradePath` matches only the exact raw target; dot-segment paths to the CDC socket on the internal listener are 404; an empty or missing secret is rejected; a non-private peer is rejected on every internal route; the health path stays served.
   - `csrf`: a form post (`application/x-www-form-urlencoded`) with a session cookie from a foreign origin, or with no Origin, is a 403 before the handler; from the app's own origin it works. Every `crossSiteRequests` declaration of an `maintainer: 'cella'` module is in its `examined` list or the test fails; each examined post passes from a foreign origin, and an undeclared sibling of each (`/notifications:resubscribe`, `/auth/lti/finish`) is a 403.
@@ -339,7 +339,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** the membership, organization, tenant, session, API key and token-grant caches with their invalidation across processes, module-level state that outlives a request, `ttl-cache.ts`, `points-cache.ts`, the per-user database in the browser (holds), service-worker caches of API responses.
 - **Advisories:** 1, plus 1 pattern lesson (hono cache middleware; pattern: per-request context not isolated).
 - **Sheets:** Web_Cache_Security.
-- **Search:** start in `backend/src/middlewares/guard/`; grep `ttl-cache`, `@isaacs/ttlcache`, `request-coalescing`, `invalidate-cache`, `xCache`, `rangeResponseCache`, `points-cache`, `serwist`.
+- **Search:** start in `backend/src/middlewares/guard/`; grep `ttl-cache`, `@isaacs/ttlcache`, `request-coalescing`, `invalidate-cache`, `points-cache`, `serwist`.
 - **Holds:**
   - `session-cache-race`: a session read in flight at a revoke stores nothing; a burst shares one read.
   - `outside-writes`: a membership removal reported by CDC drops the cached session; a revoke by another process is seen after the 10 s TTL; every membership insert, update, delete and cascade moves `actors.bindings_version` (trigger in `backend/src/db/membership-rules.ts`), which is why `membership-cache.ts` needs no drop.

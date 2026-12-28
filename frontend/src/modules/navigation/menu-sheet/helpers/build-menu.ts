@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, type MenuSection, recordFromKeys } from 'shared';
+import { appConfig, type ChannelEntityType, entityIdColumnKey, type MenuSection, recordFromKeys } from 'shared';
 import type { UserMenuItem } from '~/modules/navigation/types';
 
 function buildInitialMenu<const T extends readonly { entityType: ChannelEntityType }[]>(
@@ -14,7 +14,7 @@ function buildInitialMenu<const T extends readonly { entityType: ChannelEntityTy
 
 const baseMenu = buildInitialMenu(appConfig.menuStructure);
 
-const parentIdFieldIn = (section: MenuSection) => section.parentIdField ?? appConfig.entityIdColumnKeys[section.entityType];
+const parentIdFieldIn = (section: MenuSection) => section.parentIdField ?? entityIdColumnKey(section.entityType);
 
 /** Null for a field the membership leaves empty or lacks: `parentIdField` may name a column only an app's memberships have. */
 const parentIdIn = (membership: UserMenuItem['membership'], field: string) => {

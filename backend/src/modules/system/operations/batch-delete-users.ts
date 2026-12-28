@@ -21,10 +21,10 @@ export async function batchDeleteUsersOp(ctx: UserContext, ids: string[]) {
 
   const deletedIds = candidates.filter((id) => !rejected.has(id));
   const rejectedIds = ids.filter((id) => !deletedIds.includes(id));
-  if (!deletedIds.length) return { results: [], rejectedIds };
+  if (!deletedIds.length) return { rejectedIds };
 
   await deleteAccounts(ctx, { userIds: deletedIds });
   log.info('Users deleted', { count: deletedIds.length, ids: deletedIds });
 
-  return { results: [], rejectedIds };
+  return { rejectedIds };
 }

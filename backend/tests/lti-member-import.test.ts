@@ -3,8 +3,9 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { getRequestListener } from '@hono/node-server';
+import { z } from '@hono/zod-openapi';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { compactVerify, createLocalJWKSet, decodeJwt, decodeProtectedHeader, importJWK, type JWK, jwtVerify } from 'jose';
+import { compactVerify, createLocalJWKSet, decodeJwt, decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
 import { nanoid } from 'nanoid';
 import {
   createApiKey,
@@ -16,6 +17,7 @@ import {
   updateLtiInstallation,
   updateServiceAccount,
 } from 'sdk';
+import { zGetLtiKeySetResponse } from 'sdk/zod.gen';
 import { type AccessScope, appConfig, checkAccess, hierarchy, rowToCheck } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -748,7 +750,9 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
 
   /** The key set the API serves at a connection's `jwks_uri`. */
   const keySetOf = (connectionId: string) => fetchApp(new URL(ltiKeySetUrl(connectionId)).pathname);
-  const publicKeyOf = async (connectionId: string) => ((await (await keySetOf(connectionId)).json()) as { keys: JWK[] }).keys;
+  /** Loose, so a private member in a served key stays visible to the test. */
+  const servedKeySetSchema = z.object({ keys: z.array(zGetLtiKeySetResponse.shape.keys.element.loose()) });
+  const publicKeyOf = async (connectionId: string) => servedKeySetSchema.parse(await (await keySetOf(connectionId)).json()).keys;
 
   // Attack: with one key for all connections, a platform could replay an assertion meant for it at another platform.
   it("gives each connection a key of its own, and serves at each key set address that connection's public key alone", async () => {
@@ -789,7 +793,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const connection = await registerAt(side, moodlePlatform('moodle-a.example.com', 'client-a'));
     expect((await keySetOf(connection.id)).status).toBe(200);
 
-    const deleted = await call(deleteLtiConnection, { path: { ...side.path, connectionId: connection.id }, headers: side.headers });
+    const deleted = await call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: connection.id }, headers: side.headers });
     expect(deleted.response.status).toBe(204);
     expect((await keySetOf(connection.id)).status).toBe(404);
     expect((await keySetOf(generateId())).status).toBe(404);
@@ -858,7 +862,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       side.context.id,
       fakePlatformApi(() => ({ members: [{ user_id: 'lms-student', roles: [lisContextRoles.learner] }] })).options,
     );
-    const deleted = await call(deleteLtiConnection, { path: { ...side.path, connectionId: side.connection.id }, headers: side.headers });
+    const deleted = await call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: side.connection.id }, headers: side.headers });
     expect(deleted.response.status).toBe(204);
 
     const [account] = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.connectionId, side.connection.id));
@@ -878,7 +882,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       .insert(identitiesTable)
       .values({ userId: elsewhere.admin.id, kind: 'lti', organizationId: side.org.id, provider: side.issuer, subject: 'lms-returning', email: null });
     const api = fakePlatformApi(async () => {
-      const deleted = await call(deleteLtiConnection, { path: { ...side.path, connectionId: side.connection.id }, headers: side.headers });
+      const deleted = await call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: side.connection.id }, headers: side.headers });
       expect(deleted.response.status).toBe(204);
       return {
         members: [
@@ -939,7 +943,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     if (!isLtiConnection(connection)) throw new Error('no LTI connection');
     const importing = await openTransaction((tx) => connectionServiceAccountId({ var: { db: tx } }, connection));
 
-    const deleting = call(deleteLtiConnection, { path: { ...side.path, connectionId: connection.id }, headers: side.headers });
+    const deleting = call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: connection.id }, headers: side.headers });
     await blockingOne(importing.pid);
     await importing.release();
 
@@ -952,7 +956,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   it('leaves no active session of a connection deleted while an import writes a person', async () => {
     const side = await connectToFakePlatform();
     const importing = await openTransaction((tx) => holdConnection({ var: { db: tx } }, { id: side.connection.id }));
-    const deleting = call(deleteLtiConnection, { path: { ...side.path, connectionId: side.connection.id }, headers: side.headers });
+    const deleting = call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: side.connection.id }, headers: side.headers });
     await blockingOne(importing.pid);
 
     const session = {

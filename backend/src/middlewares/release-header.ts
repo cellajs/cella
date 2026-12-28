@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { MiddlewareHandler } from 'hono';
-import { releaseHeader } from 'shared/release-header';
+import { releaseHeader } from 'shared/api-constants';
 import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 

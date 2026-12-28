@@ -11,18 +11,11 @@ vi.mock('shared', async (importOriginal) => {
   const roles = actual.createRoleRegistry(['admin', 'member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
-    .user()
     .organization({ roles: roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
     .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })
     .product('attachment', { parent: 'organization', ...(actual.hierarchy.canDraft('attachment') && { drafts: true as const }) })
     .build();
-  return {
-    ...actual,
-    hierarchy,
-    isChannel: hierarchy.isChannel,
-    isProduct: hierarchy.isProduct,
-    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes },
-  };
+  return { ...actual, hierarchy };
 });
 
 vi.mock('#/modules/entities/stream/send-signal', () => ({ sendSignal: vi.fn() }));
@@ -30,10 +23,8 @@ vi.mock('#/modules/entities/stream/send-signal', () => ({ sendSignal: vi.fn() })
 const org = 'org-channel-deleted';
 
 // `rowToCheck` reads the app's hierarchy past this mock: the row holds each app channel column, null where unused.
-const { appConfig: ownConfig } = await vi.importActual<typeof import('shared')>('shared');
-const unusedChannelColumns = Object.fromEntries(
-  ownConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [ownConfig.entityIdColumnKeys[type], null]),
-);
+const { hierarchy: ownHierarchy, entityIdColumnKey } = await vi.importActual<typeof import('shared')>('shared');
+const unusedChannelColumns = Object.fromEntries(ownHierarchy.channelTypesBelowOrganization.map((type) => [entityIdColumnKey(type), null]));
 
 /** A project change as CDC sends it. */
 const projectEvent = (action: 'update' | 'delete', id: string) =>

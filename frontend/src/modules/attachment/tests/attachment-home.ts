@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { hierarchy } from 'shared';
+import { entityIdColumnKey, hierarchy } from 'shared';
 
 /**
  * Channel ids an app requires on an attachment below the organization: a create body is parsed before sending.
@@ -12,7 +12,7 @@ export const requiredAttachmentHome = (organizationId: string) => {
     hierarchy
       .getOrderedAncestors('attachment')
       .filter((type) => type !== 'organization' && !nullable.includes(type))
-      .map((type, index) => [hierarchy.idColumnKeys[type], `01970000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`]),
+      .map((type, index) => [entityIdColumnKey(type), `01970000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`]),
   );
   return { columns, homeChannelId: hierarchy.resolveHomeId('attachment', { organizationId, ...columns }) ?? undefined };
 };

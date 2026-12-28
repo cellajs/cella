@@ -1,11 +1,14 @@
 // review:unreviewed
 
 import { accessScopes, appConfig } from 'shared';
-import type { ResourceRef } from 'shared/oauth-consent';
 import { isUuid } from 'shared/utils/entity-id';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 
-export type { ResourceRef };
+/** The audience a token from this server carries: an organization's MCP server or REST API. */
+export interface ResourceRef {
+  type: 'api' | 'mcp';
+  organizationId: string;
+}
 
 /** Builds the organization's RFC 8707 resource URI for `ref`, percent-encoding the path id. */
 export function resourceUri(ref: ResourceRef): string {

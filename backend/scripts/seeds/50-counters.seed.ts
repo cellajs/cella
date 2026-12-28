@@ -2,10 +2,10 @@
 
 import { sql } from 'drizzle-orm';
 import { getSeedDb } from '#/db/db';
-import { env } from '#/env';
 import { recountChannelCounters, recountViewCounts } from '#/modules/entities/counters-queries';
 import { requestSyncCounters } from '#/modules/entities/sync-requests';
 import { startSpinner, succeedSpinner } from '#/utils/spinner';
+import { defaultCdcSlotName } from '../../../cdc/src/constants';
 import type { SeedScript } from '../types';
 
 const db = getSeedDb();
@@ -18,7 +18,7 @@ export const countersSeed = async () => {
   startSpinner('Recalculating counters...');
 
   const { productRows } = await recountViewCounts({ var: { db } });
-  const slot = await db.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
+  const slot = await db.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_replication_slots WHERE slot_name = ${defaultCdcSlotName}`);
 
   if (slot.rows.length > 0) {
     await requestSyncCounters(db, 'rebuild');

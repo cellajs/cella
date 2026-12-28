@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy } from 'shared';
+import { type ChannelEntityType, type ChannelIdColumns, type EntityRole, entityIdColumnKey, hierarchy } from 'shared';
 import { mockListPage, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -31,14 +31,14 @@ const membershipChannelIdColumns = (
   ancestorId: (columnKey: keyof ChannelIdColumns) => string | null,
   overrides: ChannelIdOverrides = {},
 ): ChannelIdColumns => {
-  const columns = Object.fromEntries(appConfig.channelEntityTypes.map((type) => [appConfig.entityIdColumnKeys[type], null])) as ChannelIdColumns;
+  const columns = Object.fromEntries(hierarchy.channelTypes.map((type) => [entityIdColumnKey(type), null])) as ChannelIdColumns;
 
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
-    const columnKey = appConfig.entityIdColumnKeys[ancestor];
+    const columnKey = entityIdColumnKey(ancestor);
     columns[columnKey] = ancestorId(columnKey);
   }
   Object.assign(columns, overrides);
-  columns[appConfig.entityIdColumnKeys[channelType]] = channelId;
+  columns[entityIdColumnKey(channelType)] = channelId;
   return columns;
 };
 
@@ -97,25 +97,11 @@ export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType
   const { entityType: channelType, id: channelId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
-    const columnKey = appConfig.entityIdColumnKeys[ancestor];
+    const columnKey = entityIdColumnKey(ancestor);
     const ancestorId = channel[columnKey];
     if (ancestorId) channelIds[columnKey] = ancestorId;
   }
   return mockMembershipBase(key, { channelType, channelId, channelIds });
-};
-
-const mockMembership = (key = 'membership:default', options: MockMembershipBaseOptions = {}): MembershipModel =>
-  withFakerSeed(key, () => {
-    const createdAt = mockPastIsoDate();
-    const base = generateMembershipBase(options);
-
-    return { ...base, createdAt, createdBy: base.userId, updatedAt: createdAt, updatedBy: null };
-  });
-
-/** Membership response example: the stored row with its writers resolved to references. */
-export const mockMembershipResponse = (key = 'membership:default', options: MockMembershipBaseOptions = {}) => {
-  const membership = mockMembership(key, options);
-  return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy ?? undefined), updatedBy: null };
 };
 
 const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseOptions = {}): InvitationModel =>

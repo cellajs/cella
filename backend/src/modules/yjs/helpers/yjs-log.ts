@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { isProduct, type YjsDocKey } from 'shared';
-import { isRecord } from 'shared/utils/as-record';
+import { yjsDocKeySchema } from 'shared/documents/yjs-doc-key';
+import { parseJson } from 'shared/utils/parse-json';
+import { z } from 'zod';
 
-// Database-free: the relay shares this file through `#/`.
+// Free of the database and of `@hono/zod-openapi`: the relay shares this file through `#/`.
 
 /** `pg_notify` channel for append and retirement wake-ups (no payload content); HTTP pushes and relay appends notify after commit. */
 export const yjsLogChannel = 'yjs_log';
@@ -19,9 +20,6 @@ export const yjsMaxDocumentBytes = 8 * 1024 * 1024;
 
 /** Maximum outside write ids per materialize request; exceeding this returns 400. */
 export const yjsMaxOutsideWriteIds = 10_000;
-
-/** Base64url-encoded, a third larger, a chunk stays under the API's 1 MB JSON body limit. */
-export const yjsHttpChunkBytes = 512 * 1024;
 
 /** One logged update, in arrival order; `userId` is its sender, null for an outside write. */
 export interface LogRow {
@@ -40,30 +38,15 @@ export interface YjsDocumentRead {
 }
 
 /** Append or retirement notice carrying keys only; relays act on any un-relayed row because batch rows can commit out of id order. */
-export type LogNotice = YjsDocKey & ({ logIds: number[] } | { retired: true });
+const logNoticeSchema = z.union([
+  yjsDocKeySchema.extend({ retired: z.literal(true) }),
+  yjsDocKeySchema.extend({ logIds: z.array(z.int().positive()).min(1) }),
+]);
 
-/** Encodes a notice with short keys to stay far below the 8,000-byte `pg_notify` payload limit. */
-export function encodeLogNotice(notice: LogNotice): string {
-  const key = { o: notice.organizationId, e: notice.entityType, i: notice.entityId };
-  if ('retired' in notice) return JSON.stringify({ ...key, retired: true });
-  return JSON.stringify({ ...key, ids: notice.logIds });
-}
+export type LogNotice = z.infer<typeof logNoticeSchema>;
 
-const isKey = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-const isLogId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+/** The `pg_notify` payload of a notice. */
+export const encodeLogNotice = (notice: LogNotice): string => JSON.stringify(notice);
 
 /** The notice in a payload, or null for anything else; never throws, because any database session may notify. */
-export function decodeLogNotice(payload: string): LogNotice | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    return null;
-  }
-  if (!isRecord(parsed)) return null;
-  const { o, e, i, ids, retired } = parsed;
-  if (!isKey(o) || !isKey(e) || !isProduct(e) || !isKey(i)) return null;
-  const key = { organizationId: o, entityType: e, entityId: i };
-  if (retired === true) return { ...key, retired: true };
-  return Array.isArray(ids) && ids.length > 0 && ids.every(isLogId) ? { ...key, logIds: ids } : null;
-}
+export const decodeLogNotice = (payload: string): LogNotice | null => logNoticeSchema.safeParse(parseJson(payload)).data ?? null;

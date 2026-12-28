@@ -12,7 +12,7 @@ import type {
   attachmentVariantSchema,
 } from '#/modules/attachment/attachment-schema';
 import { getSignedUrlFromKey, shareUrlLifetimeSeconds } from '#/modules/attachment/helpers/signed-url';
-import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
+import { readSharedRow, type SharedRow } from '#/modules/entities/operations/read-shared-product';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
@@ -94,7 +94,7 @@ export async function presignAttachmentUrlsOp(ctx: ActorContext, { items }: Pres
 }
 
 /** Whether `attachment` is the shared `row` or listed in its `owned` embedding; a draft never is. */
-const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & { id: string }) => (attachment: AttachmentModel) => {
+const isFileOf = (entityType: ProductEntityType, row: SharedRow) => (attachment: AttachmentModel) => {
   if (isUnpublishedDraft(attachment)) return false;
   const embeds = (hostColumn: string) => {
     const ids = row[hostColumn];
@@ -120,13 +120,12 @@ export async function presignAttachmentShareUrlsOp(
   { items }: PresignedUrlsBody,
 ): Promise<PresignedUrlsResult | undefined> {
   const row = await readSharedRow(readCtx, entityType, access);
-  if (!row || typeof row.organizationId !== 'string') return undefined;
-  const found = await findAttachmentsByIds({ var: { ...readCtx.var, organizationId: row.organizationId } }, { ids: idsOf(items) });
+  if (!row) return undefined;
+  const found = await findAttachmentsByIds(readCtx, { ids: idsOf(items) });
   const files = found.filter(isFileOf(entityType, row));
 
   const signingDate = new Date();
-  const untilEnd =
-    typeof row.shareEndsAt === 'string' ? Math.floor((Date.parse(row.shareEndsAt) - signingDate.getTime()) / 1000) : Number.POSITIVE_INFINITY;
+  const untilEnd = row.shareEndsAt === null ? Number.POSITIVE_INFINITY : Math.floor((Date.parse(row.shareEndsAt) - signingDate.getTime()) / 1000);
   const expiresIn = Math.min(shareUrlLifetimeSeconds, untilEnd);
   if (expiresIn < 1) return undefined;
   return signFiles(files, items, { expiresIn, signingDate });

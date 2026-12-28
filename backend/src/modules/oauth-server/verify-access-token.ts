@@ -3,6 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { errors, jwtVerify } from 'jose';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { type AuthMethod, knownAuthMethods } from '#/modules/auth/core';
@@ -26,19 +27,24 @@ export type VerifiedAccessToken =
 /** Coerces unknown auth method claims to null; tenant auth-method policies reject null methods. */
 const authMethodClaimSchema = z.enum(knownAuthMethods).nullable().catch(null);
 
-/** Expected JWT claim shape for issued access tokens. */
-const accessTokenClaimsSchema = z.object({
-  sub: z.string().optional(),
-  organization_id: z.string().optional(),
-  client_id: z.string().optional(),
-  scope: z.string().optional(),
-  actor_kind: z.string().optional(),
-  gid: z.string().optional(),
-  key_id: z.string().optional(),
-  installation_id: z.string().optional(),
-  auth_method: z.string().nullable().optional(),
-  connection_id: z.string().nullable().optional(),
-});
+const claimIdSchema = z.string().min(1);
+
+/** Custom JWT claims of an issued access token (`amr` follows RFC 8176; `auth_time` is step-up proof time). */
+export const issuedClaimsSchema = z.discriminatedUnion('actor_kind', [
+  z.object({
+    actor_kind: z.literal('user'),
+    organization_id: claimIdSchema,
+    gid: claimIdSchema,
+    auth_method: z.string().nullable(),
+    connection_id: z.string().nullable(),
+    amr: z.array(z.string()),
+    auth_time: z.number().optional(),
+  }),
+  z.object({ actor_kind: z.literal('service_account'), organization_id: claimIdSchema, key_id: claimIdSchema }),
+  z.object({ actor_kind: z.literal('installation'), organization_id: claimIdSchema, installation_id: claimIdSchema }),
+]);
+
+const accessTokenClaimsSchema = z.object({ sub: claimIdSchema, client_id: claimIdSchema, scope: z.string().optional() }).and(issuedClaimsSchema);
 
 /** Extracts a three-segment Bearer JWT from the Authorization header, or null for opaque keys or missing headers. */
 export function bearerJwtFrom(ctx: RequestContext): string | null {
@@ -64,22 +70,20 @@ export async function verifyAccessToken(jwt: string, audiences: ResourceRef[]): 
       typ: 'at+jwt',
     });
     const claims = accessTokenClaimsSchema.parse(payload);
-    if (claims.sub && claims.organization_id && claims.client_id) {
-      const scopes = accessScopes.parse(claims.scope);
-      const token = { actorId: claims.sub, organizationId: claims.organization_id, scopes, clientId: claims.client_id };
-      if (claims.actor_kind === 'user' && claims.gid) {
-        return {
-          ...token,
-          kind: 'user',
-          grantId: claims.gid,
-          authMethod: authMethodClaimSchema.parse(claims.auth_method),
-          connectionId: claims.connection_id ?? null,
-        };
+    const scopes = accessScopes.parse(claims.scope);
+    const token = { actorId: claims.sub, organizationId: claims.organization_id, scopes, clientId: claims.client_id };
+    switch (claims.actor_kind) {
+      case 'user': {
+        const authMethod = authMethodClaimSchema.parse(claims.auth_method);
+        return { ...token, kind: 'user', grantId: claims.gid, authMethod, connectionId: claims.connection_id };
       }
-      if (claims.actor_kind === 'service_account' && claims.key_id) return { ...token, kind: 'service_account', keyId: claims.key_id };
-      if (claims.actor_kind === 'installation' && claims.installation_id) return { ...token, actorId: claims.installation_id, kind: 'installation' };
+      case 'service_account':
+        return { ...token, kind: 'service_account', keyId: claims.key_id };
+      case 'installation':
+        return { ...token, actorId: claims.installation_id, kind: 'installation' };
+      default:
+        return unhandled(claims);
     }
-    throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'invalid_token' } });
   } catch (error) {
     if (error instanceof AppError) throw error;
     const reason = error instanceof errors.JWTExpired ? 'token_expired' : 'invalid_token';

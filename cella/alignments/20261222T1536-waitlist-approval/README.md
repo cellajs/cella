@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: inviteUsers, countSystemInvitations, systemInviteEmail, system_invite, invite_users.text, invite_join_system.text, success.users_invited, invite_summary_new, useInviteSubmit, modules/user/invite
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Waitlist approval replaces the system invite
 

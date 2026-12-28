@@ -5,7 +5,7 @@ caughtBy: compiler
 grep: 10-rls.migration, 10-unlogged.migration, unloggedTables, _side_effects, DROP TRIGGER IF EXISTS
 generate: true
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # The side effects are one file
 

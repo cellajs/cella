@@ -8,8 +8,8 @@ import {
   appConfig,
   type ChannelEntityType,
   type EntityType,
+  entityIdColumnKey,
   hierarchy,
-  isChannel,
   readGrants,
   readsWholeChannel,
   recordFromKeys,
@@ -34,8 +34,6 @@ interface MemberCountTable extends AnyPgTable {
 }
 
 const memberCountTable = (productType: MemberCountProductType): MemberCountTable => getEntityTable(productType);
-
-const memberCountChannelTypes = hierarchy.getOrderedDescendants('organization').filter(isChannel);
 
 /** Per counted product type, the rows the caller may list in the request's organization. */
 export type MemberCountReads = Record<MemberCountProductType, SQL>;
@@ -67,10 +65,10 @@ const newestActivityAt = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.c
 export const memberCountsSelect = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, reads: MemberCountReads) => {
   const channelId = channel.id;
   // Membership rows carry the viewed channel's id column: `insertMemberships` fills it at every level.
-  const scopeColumn = getColumns(membershipsTable)[appConfig.entityIdColumnKeys[channelType]].name;
+  const scopeColumn = getColumns(membershipsTable)[entityIdColumnKey(channelType)].name;
   const idAt = channelIdsAt(channelType, channel);
   const readsWhole = (type: EntityType) => readsWholeChannel(readGrants(access, type, idAt.organization), idAt);
-  const descendantChannels = readsWhole('user') ? hierarchy.getOrderedDescendants(channelType).filter(isChannel).filter(readsWhole) : [];
+  const descendantChannels = readsWhole('user') ? hierarchy.getOrderedDescendants(channelType).filter(hierarchy.isChannel).filter(readsWhole) : [];
   const membershipPairs = descendantChannels.map(
     (type) =>
       sql`${sql.raw(`'${type}'`)}, (SELECT count(*)::int FROM ${membershipsTable} mc
@@ -113,7 +111,7 @@ export const lastPostedAtOrder = (channelType: ChannelEntityType, channelId: str
 
 /** Response shape of `member.counts`; a membership key is absent unless the caller reads that channel type whole. */
 export const memberCountsSchema = z.object({
-  memberships: z.object(recordFromKeys(memberCountChannelTypes, () => z.number().optional())),
+  memberships: z.object(recordFromKeys(hierarchy.channelTypesBelowOrganization, () => z.number().optional())),
   products: z.object(recordFromKeys(appConfig.memberCountProductTypes, () => z.number())),
   activity: z.object(recordFromKeys(appConfig.memberCountProductTypes, () => z.number().nullable())),
 });

@@ -2,6 +2,7 @@
 
 import type { BenchPool, BenchSeed } from '@cellajs/cli/bench';
 import { checkAccess, hierarchy, type RowToCheck } from 'shared';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { createPgConnection } from '#/db/create-pg-connection';
 import type { InsertSessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
@@ -83,6 +84,7 @@ const benchRow = (index: number): RowToCheck => ({
   id: attachmentId(index),
   createdBy: userId(index),
   channelIds: Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [type, benchHome.channelIdsByType[type] ?? null])),
+  fields: existingRowColumns('attachment'),
 });
 
 /**

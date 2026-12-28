@@ -1,4 +1,4 @@
--- review:unreviewed
+-- review:reviewed
 -- After the rename of the table "requests" to "submissions".
 ALTER TABLE "submissions" RENAME CONSTRAINT "requests_pkey" TO "submissions_pkey";--> statement-breakpoint
 -- Anywhere after that. An invitation that waits for its channel's publish is a draft.

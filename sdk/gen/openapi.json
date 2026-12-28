@@ -85,19 +85,6 @@
         "kind": "metadata"
       },
       {
-        "key": "x-cache",
-        "id": "xCache",
-        "description": "Responses the endpoint may serve from memory, after its guards and ahead of its rate limiter",
-        "required": false,
-        "kind": "middleware",
-        "values": {
-          "rangeResponseCache": {
-            "name": "Range response cache",
-            "description": "Readers who passed the guards with the same permission cache key share a cached response for unfiltered range fetches (`afterSeq`, `untilSeq`, `maxPageSize`) for 2 seconds. Cache hits do not count toward the read rate limit."
-          }
-        }
-      },
-      {
         "key": "x-rate-limiter",
         "id": "xRateLimiter",
         "description": "Rate limiting rules applied to the endpoint",
@@ -200,6 +187,15 @@
             "policy": {
               "mode": "limit",
               "points": 600,
+              "duration": 60
+            }
+          },
+          "ltiPreloadLimiter": {
+            "name": "LTI preloads",
+            "description": "Launches started before the person opens the tab, for each IP address.",
+            "policy": {
+              "mode": "limit",
+              "points": 100,
               "duration": 60
             }
           },
@@ -2115,6 +2111,34 @@
         },
         "x-tags": ["embedded", "link-cards", "cella"]
       },
+      "BatchRejections": {
+        "type": "object",
+        "properties": {
+          "rejectedIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs rejected by the batch operation."
+          },
+          "rejectionReasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Map of rejection reason codes to rejected IDs."
+          }
+        },
+        "required": ["rejectedIds"],
+        "description": "IDs rejected by a batch operation, grouped by reason code when the operation gives reasons. Batch operations that return no rows respond with this object, and all others extend it with `results`.",
+        "example": {
+          "rejectedIds": ["36c8a6d1-3e27-4032-a74f-e36311f023ff"]
+        },
+        "x-tags": ["data", "entities", "cella"]
+      },
       "ChannelBase": {
         "type": "object",
         "properties": {
@@ -3085,8 +3109,8 @@
             "description": "Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none."
           },
           "jitterWindow": {
-            "type": ["integer", "null"],
-            "description": "Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds."
+            "type": "integer",
+            "description": "Server-suggested jitter window in milliseconds, 20 per open stream that gets the frame, scaled by load. A client spreads a background range fetch over it, clamped to its priority tier bounds, and reads a lane again no sooner than about a tenth of it after its last read."
           }
         },
         "required": ["action", "productType", "organizationId", "channelId", "path", "afterSeq", "untilSeq", "rows", "jitterWindow"],
@@ -3105,7 +3129,7 @@
               "seq": 40
             }
           ],
-          "jitterWindow": null
+          "jitterWindow": 4000
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -3123,6 +3147,10 @@
             "type": ["string", "null"],
             "description": "ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization."
           },
+          "channelId": {
+            "type": "string",
+            "description": "ID of the channel whose members or invitations changed. Omitted when the signal identifies a row or covers the organization."
+          },
           "requestId": {
             "type": "string",
             "format": "uuid",
@@ -3130,7 +3158,7 @@
           },
           "jitterWindow": {
             "type": "integer",
-            "description": "Server-suggested jitter window in milliseconds for organization-wide signals to stagger client refreshes. Omitted for narrower audiences."
+            "description": "Server-suggested jitter window in milliseconds to stagger client refreshes, scaled by the number of open streams the signal goes to. Omitted for a signal to one user."
           }
         },
         "required": ["type", "organizationId", "subjectId"],
@@ -3139,6 +3167,26 @@
           "type": "membership.changed",
           "organizationId": "1be38924-da6b-4eea-ab8e-0e94769102fc",
           "subjectId": "27983ef1-9055-4794-ab1b-540257e8ce1f"
+        },
+        "x-tags": ["stream", "entities", "cella"]
+      },
+      "StreamPing": {
+        "type": "object",
+        "properties": {
+          "cdcAway": {
+            "type": "boolean",
+            "description": "`true` while CDC has not read for a minute: no change arrives, and a client refetches by stale time."
+          },
+          "reconnectSpreadMs": {
+            "type": "integer",
+            "description": "How wide a client spreads its reconnect when the stream ends, in milliseconds. Scales with the open streams of the process."
+          }
+        },
+        "required": ["cdcAway", "reconnectSpreadMs"],
+        "description": "Sent as a `ping` event on `/me/stream` when the stream opens and at a fixed interval after. A client treats a stream without events as ended.",
+        "example": {
+          "cdcAway": false,
+          "reconnectSpreadMs": 3000
         },
         "x-tags": ["stream", "entities", "cella"]
       },
@@ -3593,7 +3641,7 @@
                     "minimum": 0
                   }
                 },
-                "required": ["key", "max_size", "max_number_of_files"]
+                "required": ["key", "expires", "max_size", "max_number_of_files"]
               }
             },
             "required": ["auth"],
@@ -3672,6 +3720,60 @@
         },
         "x-tags": ["embedded", "memberships", "cella"]
       },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channelType": {
+            "type": "string",
+            "enum": ["organization"]
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "member"]
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "displayOrder": {
+            "type": "number",
+            "minimum": -140737488355328,
+            "maximum": 140737488355327
+          }
+        },
+        "required": ["id", "channelType", "channelId", "userId", "role", "organizationId"],
+        "description": "User channel membership with role and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.",
+        "example": {
+          "id": "314e2739-3e22-4a5d-a1c2-23250dc6fc10",
+          "channelType": "organization",
+          "channelId": "de73242d-388f-4350-9e38-cc98f7f3d921",
+          "userId": "192f342d-d6e6-4795-96b1-cf91b3ce934d",
+          "organizationId": "de73242d-388f-4350-9e38-cc98f7f3d921",
+          "role": "member",
+          "displayOrder": 4,
+          "muted": false,
+          "hidden": false
+        },
+        "x-tags": ["data", "memberships", "cella"]
+      },
       "InviteOutcome": {
         "type": "object",
         "properties": {
@@ -3703,96 +3805,6 @@
           "email": "p.okafor@example.net",
           "outcome": "resend",
           "invitedAt": "2026-10-20T09:12:00.000Z"
-        },
-        "x-tags": ["data", "memberships", "cella"]
-      },
-      "Membership": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "channelType": {
-            "type": "string",
-            "enum": ["organization"]
-          },
-          "channelId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "role": {
-            "type": "string",
-            "enum": ["admin", "member"]
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updatedAt": {
-            "type": ["string", "null"]
-          },
-          "updatedBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "hidden": {
-            "type": "boolean"
-          },
-          "muted": {
-            "type": "boolean"
-          },
-          "displayOrder": {
-            "type": "number",
-            "minimum": -140737488355328,
-            "maximum": 140737488355327
-          }
-        },
-        "required": ["id", "channelType", "channelId", "userId", "role", "organizationId", "createdAt", "createdBy", "updatedAt", "updatedBy"],
-        "description": "User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.",
-        "example": {
-          "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
-          "channelType": "organization",
-          "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-          "userId": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
-          "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-          "role": "admin",
-          "displayOrder": 71,
-          "muted": false,
-          "hidden": false,
-          "createdAt": "2024-10-28T10:38:59.996Z",
-          "createdBy": {
-            "id": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
-            "kind": "user",
-            "name": "Marquis Hudson",
-            "slug": "marquis.hudson73",
-            "thumbnailUrl": null
-          },
-          "updatedAt": "2024-10-28T10:38:59.996Z",
-          "updatedBy": null
         },
         "x-tags": ["data", "memberships", "cella"]
       },
@@ -4280,13 +4292,13 @@
             "items": {
               "type": "object",
               "properties": {
-                "channelType": {
-                  "type": "string",
-                  "enum": ["organization"]
-                },
                 "channelId": {
                   "type": "string",
                   "maxLength": 50
+                },
+                "channelType": {
+                  "type": "string",
+                  "enum": ["organization"]
                 },
                 "organizationId": {
                   "type": "string",
@@ -4297,7 +4309,7 @@
                   "enum": ["admin", "member"]
                 }
               },
-              "required": ["channelType", "channelId", "organizationId", "role"]
+              "required": ["channelId", "channelType", "organizationId", "role"]
             }
           },
           "oauthClientId": {
@@ -4360,8 +4372,8 @@
         "description": "Non-human actor scoped to a single organization that authenticates via API keys and holds channel role bindings. Managed by organization admins.",
         "example": {
           "id": "764ce6e7-55fc-4f5d-b661-0c777df71d45",
-          "organizationId": "fd71bce9-363c-451c-8e97-aee4dbeebe84",
-          "name": "sensor bot",
+          "organizationId": "5ff67410-debc-4270-9ca8-327f8f7493ef",
+          "name": "transmitter bot",
           "status": "active",
           "bindings": [
             {
@@ -4795,7 +4807,6 @@
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-cache": ["rangeResponseCache"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {
@@ -4920,12 +4931,19 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["image", "video", "audio", "pdf", "document", "spreadsheet", "presentation", "text", "json", "archive", "link", "file"]
+              },
+              "maxItems": 12,
+              "default": [],
               "description": "Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds."
             },
             "required": false,
             "description": "Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds.",
+            "style": "form",
+            "explode": false,
             "name": "kinds",
             "in": "query"
           }
@@ -5085,7 +5103,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches."
+                      "description": "Count of matching results across all pages after filters, exact unless `totalCapped` is set. For a range fetch, the number of rows in the returned slice."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -5211,47 +5234,38 @@
                   "rejectedIds": []
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "attachmentId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "variant": {
-                            "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
-                          },
-                          "url": {
-                            "type": "string"
-                          }
-                        },
-                        "required": ["attachmentId", "variant", "url"]
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "attachmentId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "variant": {
+                                "type": "string",
+                                "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["attachmentId", "variant", "url"]
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -5649,14 +5663,7 @@
                       "description": "MIME type of the server-converted variant, or null if none."
                     },
                     "linkCard": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/LinkCard"
-                        },
-                        {
-                          "description": "Creates a link attachment with no `keys` and the link content type."
-                        }
-                      ]
+                      "$ref": "#/components/schemas/LinkCard"
                     },
                     "draft": {
                       "type": "boolean",
@@ -5776,33 +5783,24 @@
                   "rejectedIds": []
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Attachment"
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -5911,33 +5909,24 @@
                   "rejectedIds": []
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Attachment"
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -6158,33 +6147,24 @@
                   "rejectedIds": []
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Attachment"
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -6280,6 +6260,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "convertedContentType": {
+                    "type": ["string", "null"],
+                    "maxLength": 255,
+                    "description": "MIME type of the server-converted variant, or null if none."
+                  },
                   "keys": {
                     "type": "object",
                     "properties": {
@@ -6305,10 +6290,6 @@
                       }
                     },
                     "required": ["original"]
-                  },
-                  "convertedContentType": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
                   }
                 },
                 "required": ["keys"]
@@ -6427,6 +6408,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "filename": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "convertedContentType": {
+                    "type": ["string", "null"],
+                    "maxLength": 255,
+                    "description": "MIME type of the server-converted variant, or null if none."
+                  },
                   "keys": {
                     "type": "object",
                     "properties": {
@@ -6458,25 +6448,18 @@
                     "maxLength": 2048,
                     "description": "Expected current `keys.original` value; the replacement is rejected if another write has already replaced the file."
                   },
-                  "filename": {
-                    "type": "string",
-                    "maxLength": 255
-                  },
                   "contentType": {
                     "type": "string",
-                    "maxLength": 255
+                    "maxLength": 255,
+                    "description": "MIME type of the uploaded file (e.g. image/png)."
                   },
                   "size": {
                     "type": "integer",
                     "minimum": 0,
                     "description": "File size of the original in bytes; overwritten with the stored object size when verified against the bucket."
-                  },
-                  "convertedContentType": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
                   }
                 },
-                "required": ["keys", "replacesKey", "filename", "contentType", "size", "convertedContentType"]
+                "required": ["filename", "convertedContentType", "keys", "replacesKey", "contentType", "size"]
               }
             }
           }
@@ -6587,32 +6570,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -6891,26 +6849,27 @@
                       "format": "uuid"
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "maxLength": 255
                     },
                     "filename": {
-                      "type": "string"
+                      "type": "string",
+                      "maxLength": 255
                     },
                     "contentType": {
-                      "type": "string"
+                      "type": "string",
+                      "maxLength": 255,
+                      "description": "MIME type of the uploaded file (e.g. image/png)."
                     },
                     "convertedContentType": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "type": ["string", "null"],
+                      "maxLength": 255,
+                      "description": "MIME type of the server-converted variant, or null if none."
                     },
                     "size": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "linkCard": {
                       "anyOf": [
@@ -6921,7 +6880,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Link card metadata for a link attachment, or null for a file."
+                      "description": "Link card metadata for a link attachment, or null for a file. Link attachments store no file (`size` is 0 and `contentType` is the link content type)."
                     },
                     "variants": {
                       "type": "array",
@@ -7016,47 +6975,38 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "attachmentId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "variant": {
-                            "type": "string",
-                            "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
-                          },
-                          "url": {
-                            "type": "string"
-                          }
-                        },
-                        "required": ["attachmentId", "variant", "url"]
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "attachmentId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "variant": {
+                                "type": "string",
+                                "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["attachmentId", "variant", "url"]
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -7740,144 +7690,135 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": ["regular", "mfa"]
-                          },
-                          "userId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "deviceName": {
-                            "type": ["string", "null"],
-                            "maxLength": 255
-                          },
-                          "deviceType": {
-                            "type": "string",
-                            "enum": ["desktop", "mobile"]
-                          },
-                          "deviceOs": {
-                            "type": ["string", "null"],
-                            "maxLength": 255
-                          },
-                          "deviceOsVersion": {
-                            "type": ["string", "null"],
-                            "maxLength": 255
-                          },
-                          "browser": {
-                            "type": ["string", "null"],
-                            "maxLength": 255
-                          },
-                          "authMethod": {
-                            "type": "string",
-                            "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
-                          },
-                          "connectionId": {
-                            "type": ["string", "null"],
-                            "format": "uuid"
-                          },
-                          "ipHash": {
-                            "type": ["string", "null"],
-                            "maxLength": 64
-                          },
-                          "ipSubnetHash": {
-                            "type": ["string", "null"],
-                            "maxLength": 64
-                          },
-                          "ipRegionCode": {
-                            "type": ["string", "null"],
-                            "maxLength": 2
-                          },
-                          "ipAsn": {
-                            "type": ["integer", "null"],
-                            "minimum": -2147483648,
-                            "maximum": 2147483647
-                          },
-                          "ipAsnName": {
-                            "type": ["string", "null"],
-                            "maxLength": 255
-                          },
-                          "deviceIdHash": {
-                            "type": ["string", "null"],
-                            "maxLength": 64
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "expiresAt": {
-                            "type": "string"
-                          },
-                          "revokedAt": {
-                            "type": ["string", "null"]
-                          },
-                          "revocationReason": {
-                            "type": ["string", "null"],
-                            "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
-                          },
-                          "steppedUpAt": {
-                            "type": ["string", "null"]
-                          },
-                          "steppedUpVia": {
-                            "type": ["string", "null"],
-                            "enum": ["passkey", "totp", "email", "sso", null]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "kind",
-                          "userId",
-                          "deviceName",
-                          "deviceType",
-                          "deviceOs",
-                          "deviceOsVersion",
-                          "browser",
-                          "authMethod",
-                          "connectionId",
-                          "ipHash",
-                          "ipSubnetHash",
-                          "ipRegionCode",
-                          "ipAsn",
-                          "ipAsnName",
-                          "deviceIdHash",
-                          "createdAt",
-                          "expiresAt",
-                          "revokedAt",
-                          "revocationReason",
-                          "steppedUpAt",
-                          "steppedUpVia"
-                        ]
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": ["regular", "mfa"]
+                              },
+                              "userId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "deviceName": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "deviceType": {
+                                "type": "string",
+                                "enum": ["desktop", "mobile"]
+                              },
+                              "deviceOs": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "deviceOsVersion": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "browser": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "authMethod": {
+                                "type": "string",
+                                "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
+                              },
+                              "connectionId": {
+                                "type": ["string", "null"],
+                                "format": "uuid"
+                              },
+                              "ipHash": {
+                                "type": ["string", "null"],
+                                "maxLength": 64
+                              },
+                              "ipSubnetHash": {
+                                "type": ["string", "null"],
+                                "maxLength": 64
+                              },
+                              "ipRegionCode": {
+                                "type": ["string", "null"],
+                                "maxLength": 2
+                              },
+                              "ipAsn": {
+                                "type": ["integer", "null"],
+                                "minimum": -2147483648,
+                                "maximum": 2147483647
+                              },
+                              "ipAsnName": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "deviceIdHash": {
+                                "type": ["string", "null"],
+                                "maxLength": 64
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "expiresAt": {
+                                "type": "string"
+                              },
+                              "revokedAt": {
+                                "type": ["string", "null"]
+                              },
+                              "revocationReason": {
+                                "type": ["string", "null"],
+                                "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
+                              },
+                              "steppedUpAt": {
+                                "type": ["string", "null"]
+                              },
+                              "steppedUpVia": {
+                                "type": ["string", "null"],
+                                "enum": ["passkey", "totp", "email", "sso", null]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "userId",
+                              "deviceName",
+                              "deviceType",
+                              "deviceOs",
+                              "deviceOsVersion",
+                              "browser",
+                              "authMethod",
+                              "connectionId",
+                              "ipHash",
+                              "ipSubnetHash",
+                              "ipRegionCode",
+                              "ipAsn",
+                              "ipAsnName",
+                              "deviceIdHash",
+                              "createdAt",
+                              "expiresAt",
+                              "revokedAt",
+                              "revocationReason",
+                              "steppedUpAt",
+                              "steppedUpVia"
+                            ]
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -8617,7 +8558,6 @@
                         "type": "string",
                         "enum": ["cross-platform", "platform"]
                       },
-                      "clientExtensionResults": {},
                       "type": {
                         "type": "string",
                         "enum": ["public-key"]
@@ -8795,7 +8735,7 @@
                 "properties": {
                   "purpose": {
                     "type": "string",
-                    "enum": ["authentication", "mfa", "registration"]
+                    "enum": ["registration", "authentication", "mfa"]
                   }
                 },
                 "required": ["purpose"]
@@ -8834,8 +8774,7 @@
                           "transports": {
                             "type": "array",
                             "items": {
-                              "type": "string",
-                              "enum": ["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]
+                              "type": "string"
                             }
                           }
                         },
@@ -8926,7 +8865,6 @@
                         "type": "string",
                         "enum": ["cross-platform", "platform"]
                       },
-                      "clientExtensionResults": {},
                       "type": {
                         "type": "string",
                         "enum": ["public-key"]
@@ -9884,11 +9822,13 @@
                 "properties": {
                   "id_token": {
                     "type": "string",
-                    "maxLength": 32768
+                    "maxLength": 32768,
+                    "description": "Signed LTI launch ID token."
                   },
                   "state": {
                     "type": "string",
-                    "maxLength": 2048
+                    "maxLength": 2048,
+                    "description": "State parameter sent in the login initiation request."
                   },
                   "storage_value": {
                     "type": "string",
@@ -10130,7 +10070,6 @@
                         "type": "string",
                         "enum": ["cross-platform", "platform"]
                       },
-                      "clientExtensionResults": {},
                       "type": {
                         "type": "string",
                         "enum": ["public-key"]
@@ -10219,8 +10158,7 @@
                           "transports": {
                             "type": "array",
                             "items": {
-                              "type": "string",
-                              "enum": ["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]
+                              "type": "string"
                             }
                           }
                         },
@@ -10422,28 +10360,31 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "format": "uuid"
                           },
                           "connectionId": {
                             "type": ["string", "null"],
+                            "format": "uuid",
                             "description": "LTI connection that last launched this context, or null if deleted."
                           },
                           "contextId": {
                             "type": "string",
+                            "maxLength": 255,
                             "description": "Platform identifier for the LTI context."
                           },
                           "label": {
                             "type": ["string", "null"],
+                            "maxLength": 255,
                             "description": "Short context label from the platform, such as a course code."
                           },
                           "title": {
-                            "type": ["string", "null"]
-                          },
-                          "channel": {
-                            "$ref": "#/components/schemas/ChannelBase"
+                            "type": ["string", "null"],
+                            "maxLength": 255
                           },
                           "membershipsUrl": {
                             "type": ["string", "null"],
+                            "maxLength": 2048,
                             "description": "Platform NRPS memberships URL from the last launch that provided one, or null."
                           },
                           "importRanAt": {
@@ -10452,6 +10393,8 @@
                           },
                           "importFoundCount": {
                             "type": ["integer", "null"],
+                            "minimum": -2147483648,
+                            "maximum": 2147483647,
                             "description": "Number of users found on the platform during the last member import."
                           },
                           "importIssue": {
@@ -10476,6 +10419,9 @@
                           "createdAt": {
                             "type": "string",
                             "description": "Timestamp when the first launch recorded this context."
+                          },
+                          "channel": {
+                            "$ref": "#/components/schemas/ChannelBase"
                           }
                         },
                         "required": [
@@ -10484,12 +10430,12 @@
                           "contextId",
                           "label",
                           "title",
-                          "channel",
                           "membershipsUrl",
                           "importRanAt",
                           "importFoundCount",
                           "importIssue",
-                          "createdAt"
+                          "createdAt",
+                          "channel"
                         ]
                       }
                     },
@@ -10500,7 +10446,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -10810,7 +10761,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches."
+                      "description": "Count of matching results across all pages after filters, exact unless `totalCapped` is set. For a range fetch, the number of rows in the returned slice."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -11219,14 +11175,7 @@
                       "description": "Assembly URL to include in each upload `assembly_url` metadata field."
                     },
                     "bundle": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/Bundle"
-                        },
-                        {
-                          "description": "Updated bundle state with the started volume now uploading."
-                        }
-                      ]
+                      "$ref": "#/components/schemas/Bundle"
                     }
                   },
                   "required": ["tusUrl", "assemblyUrl", "bundle"]
@@ -11626,32 +11575,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -11792,7 +11716,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -12122,7 +12051,7 @@
         "operationId": "deleteConnection",
         "tags": ["connections", "cella"],
         "summary": "Delete connection",
-        "description": "Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.",
+        "description": "Deletes an SSO federation connection with the institution identities that came through it, and revokes all active sessions it started. Memberships are preserved.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -12170,7 +12099,7 @@
         }
       }
     },
-    "/organizations/{organizationId}/connections": {
+    "/organizations/{organizationId}/lti-connections": {
       "get": {
         "security": [
           {
@@ -12287,7 +12216,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -12318,7 +12252,7 @@
         }
       }
     },
-    "/organizations/{organizationId}/connections:create-lti-registration-link": {
+    "/organizations/{organizationId}/lti-connections:create-registration-link": {
       "post": {
         "security": [
           {
@@ -12328,7 +12262,7 @@
         "operationId": "createLtiRegistrationLink",
         "tags": ["connections", "cella"],
         "summary": "Create LTI registration link",
-        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -12359,11 +12293,11 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "Registration URL to paste into the LTI platform Dynamic Registration flow."
+                      "description": "URL to open or hand over, carrying a one-use token."
                     },
                     "expiresAt": {
                       "type": "string",
-                      "description": "Timestamp when the registration link expires if unused."
+                      "description": "Timestamp when the URL expires if unused."
                     }
                   },
                   "required": ["url", "expiresAt"]
@@ -12389,7 +12323,7 @@
         }
       }
     },
-    "/organizations/{organizationId}/connections/{connectionId}": {
+    "/organizations/{organizationId}/lti-connections/{ltiConnectionId}": {
       "delete": {
         "security": [
           {
@@ -12421,7 +12355,7 @@
               "maxLength": 50
             },
             "required": true,
-            "name": "connectionId",
+            "name": "ltiConnectionId",
             "in": "path"
           }
         ],
@@ -12593,32 +12527,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -12708,32 +12617,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -12778,7 +12662,7 @@
         "x-rate-limiter": ["streamConnectLimiter"],
         "responses": {
           "200": {
-            "description": "SSE stream started\n\nEach `change`, `signal`, or `error` event carries one of these frames as its data.",
+            "description": "SSE stream started\n\nEach `change`, `signal`, `ping`, or `error` event carries one of these frames as its data.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -12788,6 +12672,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/StreamSignal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StreamPing"
                     },
                     {
                       "$ref": "#/components/schemas/StreamError"
@@ -12869,7 +12756,8 @@
                     "org-example-id": {
                       "signals": {
                         "membership.changed": 1
-                      }
+                      },
+                      "jitterWindow": 4000
                     }
                   },
                   "lanes": [],
@@ -12892,10 +12780,10 @@
                           },
                           "jitterWindow": {
                             "type": "integer",
-                            "description": "Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately."
+                            "description": "Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately."
                           }
                         },
-                        "required": ["signals"]
+                        "required": ["signals", "jitterWindow"]
                       },
                       "description": "Per-organization catchup state containing signal counters and optional jitter window."
                     },
@@ -12992,6 +12880,7 @@
                   "url": {
                     "type": "string",
                     "maxLength": 2048,
+                    "pattern": "^https:\\/\\/",
                     "description": "Target page HTTPS URL on the default port."
                   },
                   "refresh": {
@@ -13097,6 +12986,7 @@
                   "registrationUrl": {
                     "type": "string",
                     "maxLength": 2048,
+                    "format": "uri",
                     "description": "LTI tool registration URL from its Dynamic Registration documentation."
                   }
                 },
@@ -13119,11 +13009,11 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "URL to open for registration, combining the tool registration URL with platform configuration and a one-use token."
+                      "description": "URL to open or hand over, carrying a one-use token."
                     },
                     "expiresAt": {
                       "type": "string",
-                      "description": "Timestamp when the registration token expires if unused."
+                      "description": "Timestamp when the URL expires if unused."
                     }
                   },
                   "required": ["url", "expiresAt"]
@@ -13292,7 +13182,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -13421,8 +13316,6 @@
                       "enabled": true,
                       "audience": "members",
                       "blockReason": null,
-                      "archived": false,
-                      "isLtiContext": true,
                       "deletable": true
                     }
                   ],
@@ -13438,7 +13331,7 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "Resource link ID."
+                            "description": "Resource link ID, sent as `resource_link.id` in launches."
                           },
                           "channelType": {
                             "type": "string",
@@ -13447,17 +13340,17 @@
                           "channelId": {
                             "type": "string"
                           },
-                          "channelName": {
-                            "type": "string"
-                          },
                           "enabled": {
                             "type": "boolean",
-                            "description": "Whether the tab is enabled."
+                            "description": "Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID."
                           },
                           "audience": {
                             "type": "string",
                             "enum": ["members", "editors"],
                             "description": "Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read."
+                          },
+                          "channelName": {
+                            "type": "string"
                           },
                           "blockReason": {
                             "type": ["string", "null"],
@@ -13469,33 +13362,14 @@
                               "lti_tab_channel_archived",
                               null
                             ],
-                            "description": "Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access."
-                          },
-                          "archived": {
-                            "type": "boolean",
-                            "description": "Whether the channel is archived; tabs on archived channels cannot open."
-                          },
-                          "isLtiContext": {
-                            "type": "boolean",
-                            "description": "Whether the channel is an LTI context, allowing member reads when the tab is openable and member-read scope is granted."
+                            "description": "Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed."
                           },
                           "deletable": {
                             "type": "boolean",
                             "description": "Whether the caller has permission to update the channel and remove this tab."
                           }
                         },
-                        "required": [
-                          "id",
-                          "channelType",
-                          "channelId",
-                          "channelName",
-                          "enabled",
-                          "audience",
-                          "blockReason",
-                          "archived",
-                          "isLtiContext",
-                          "deletable"
-                        ]
+                        "required": ["id", "channelType", "channelId", "enabled", "audience", "channelName", "blockReason", "deletable"]
                       }
                     },
                     "nextPageToken": {
@@ -13505,7 +13379,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -13923,6 +13802,19 @@
           {
             "schema": {
               "type": "string",
+              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
+              "default": "createdAt asc",
+              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+              "example": "createdAt asc"
+            },
+            "required": false,
+            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+            "name": "orderBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -13936,19 +13828,6 @@
             },
             "required": true,
             "name": "channelType",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
-              "default": "createdAt asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "createdAt asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
             "in": "query"
           }
         ],
@@ -13987,30 +13866,28 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "description": "LTI installation ID (`installationId`); a channel can host at most one tab per installation."
+                            "description": "Installation ID, also used as the service account ID and the LTI `deployment_id`."
                           },
                           "name": {
                             "type": "string"
                           },
                           "description": {
-                            "type": ["string", "null"],
-                            "description": "Tool description from its registration, or null if none was provided."
+                            "type": ["string", "null"]
                           },
                           "launchOrigins": {
                             "type": "array",
                             "items": {
                               "type": "string"
                             },
-                            "description": "Distinct launch origins trusted by approval; together with `createdAt`, distinguishes tools sharing a name."
+                            "description": "Distinct origins targeted by tool launches (login initiation, redirect, and target URIs) trusted upon approval."
                           },
                           "createdAt": {
-                            "type": "string",
-                            "description": "Timestamp when the LTI tool was registered."
+                            "type": "string"
                           },
                           "status": {
                             "type": "string",
                             "enum": ["pending", "active", "disabled"],
-                            "description": "`active`, or `disabled` while suspended by an admin (all launches are rejected while disabled)."
+                            "description": "`pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`."
                           },
                           "readsMembers": {
                             "type": "boolean",
@@ -14026,16 +13903,18 @@
                               "lti_tab_channel_archived",
                               null
                             ],
-                            "description": "Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed."
+                            "description": "Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed."
                           },
                           "resourceLink": {
                             "type": ["object", "null"],
                             "properties": {
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "Resource link ID, sent as `resource_link.id` in launches."
                               },
                               "enabled": {
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID."
                               },
                               "audience": {
                                 "type": "string",
@@ -14067,7 +13946,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -14161,6 +14045,19 @@
           {
             "schema": {
               "type": "string",
+              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
+              "default": "createdAt asc",
+              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+              "example": "createdAt asc"
+            },
+            "required": false,
+            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+            "name": "orderBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -14174,19 +14071,6 @@
             },
             "required": true,
             "name": "channelType",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
-              "default": "createdAt asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "createdAt asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
             "in": "query"
           }
         ],
@@ -14241,7 +14125,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -14543,12 +14432,12 @@
         "operationId": "startLtiLaunch",
         "tags": ["lti-platform", "cella"],
         "summary": "Start LTI launch",
-        "description": "Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.",
+        "description": "Creates a single-use, session-bound launch record for the signed-in user and returns the LTI tool's login URL to load in a frame, with the login initiation (1EdTech Security Framework, section 5.1.1.1) in its query. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-rate-limiter": ["pointsLimiter", "ltiPreloadLimiter"],
         "parameters": [
           {
             "schema": {
@@ -14567,6 +14456,25 @@
             "required": true,
             "name": "ltiResourceLinkId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "default": "false",
+              "description": "True to load the tab before the person opens it: the LTI tool is told, and one that knows the mark sets nothing up for them."
+            },
+            "required": false,
+            "description": "True to load the tab before the person opens it: the LTI tool is told, and one that knows the mark sets nothing up for them.",
+            "name": "preload",
+            "in": "query"
           }
         ],
         "responses": {
@@ -14575,7 +14483,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "url": "http://localhost:3000/api/lti-launches/~initiate-login?token=example-launch-token",
+                  "url": "https://peer-review.example.com/lti/login?iss=https%3A%2F%2Fapp.example.com%2Foauth&login_hint=example-launch-id&lti_message_hint=example-launch-token",
                   "expiresAt": "2026-11-18T13:05:00.000Z"
                 },
                 "schema": {
@@ -14583,11 +14491,11 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "Login initiation URL to load in the frame, carrying a one-use launch record."
+                      "description": "URL to open or hand over, carrying a one-use token."
                     },
                     "expiresAt": {
                       "type": "string",
-                      "description": "Timestamp when the launch record expires if unused."
+                      "description": "Timestamp when the URL expires if unused."
                     }
                   },
                   "required": ["url", "expiresAt"]
@@ -14826,50 +14734,6 @@
         }
       }
     },
-    "/lti-launches:initiate-login": {
-      "get": {
-        "security": [],
-        "operationId": "initiateLtiLaunchLogin",
-        "tags": ["lti-platform", "cella"],
-        "summary": "Initiate LTI login",
-        "description": "Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.",
-        "x-enabled-by": {
-          "feature": "ltiPlatform"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["ltiLaunchLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "One-use launch token returned by the launch start endpoint."
-            },
-            "required": true,
-            "description": "One-use launch token returned by the launch start endpoint.",
-            "name": "token",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Login initiation\n\nHTML page that posts the login initiation to the LTI tool on load."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "description": "Launch record rejected\n\nPlain error page indicating the launch record was already used, expired, or does not exist."
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource": {
       "get": {
         "security": [],
@@ -14991,10 +14855,90 @@
         },
         "responses": {
           "200": {
-            "description": "JSON-RPC response",
+            "description": "JSON-RPC response\n\nA batch gets an array of them.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "jsonrpc": {
+                          "type": "string",
+                          "enum": ["2.0"]
+                        },
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "result": {},
+                        "error": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "integer"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "data": {}
+                          },
+                          "required": ["code", "message"]
+                        }
+                      },
+                      "required": ["jsonrpc", "id"]
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "jsonrpc": {
+                            "type": "string",
+                            "enum": ["2.0"]
+                          },
+                          "id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "result": {},
+                          "error": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "integer"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "data": {}
+                            },
+                            "required": ["code", "message"]
+                          }
+                        },
+                        "required": ["jsonrpc", "id"]
+                      }
+                    }
+                  ]
+                }
               }
             }
           },
@@ -15041,6 +14985,7 @@
                         }
                       ]
                     },
+                    "result": {},
                     "error": {
                       "type": "object",
                       "properties": {
@@ -15571,7 +15516,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -15910,7 +15860,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -16060,7 +16015,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -16233,45 +16193,7 @@
                     "results": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "channelType": {
-                            "type": "string",
-                            "enum": ["organization"]
-                          },
-                          "channelId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "userId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "role": {
-                            "type": "string",
-                            "enum": ["admin", "member"]
-                          },
-                          "organizationId": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "hidden": {
-                            "type": "boolean"
-                          },
-                          "muted": {
-                            "type": "boolean"
-                          },
-                          "displayOrder": {
-                            "type": "number",
-                            "minimum": -140737488355328,
-                            "maximum": 140737488355327
-                          }
-                        },
-                        "required": ["id", "channelType", "channelId", "userId", "role", "organizationId"]
+                        "$ref": "#/components/schemas/Membership"
                       }
                     },
                     "outcomes": {
@@ -16524,32 +16446,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -16668,27 +16565,6 @@
             "description": "Membership updated",
             "content": {
               "application/json": {
-                "example": {
-                  "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
-                  "channelType": "organization",
-                  "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-                  "userId": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
-                  "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-                  "role": "admin",
-                  "displayOrder": 71,
-                  "muted": false,
-                  "hidden": false,
-                  "createdAt": "2024-10-28T10:38:59.996Z",
-                  "createdBy": {
-                    "id": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
-                    "kind": "user",
-                    "name": "Marquis Hudson",
-                    "slug": "marquis.hudson73",
-                    "thumbnailUrl": null
-                  },
-                  "updatedAt": "2024-10-28T10:38:59.996Z",
-                  "updatedBy": null
-                },
                 "schema": {
                   "$ref": "#/components/schemas/Membership"
                 }
@@ -16854,23 +16730,37 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["counts", "membership", "members", "mfa"]
+              },
+              "maxItems": 50,
+              "default": [],
               "description": "Comma-separated list of values."
             },
             "required": false,
             "description": "Comma-separated list of values.",
+            "style": "form",
+            "explode": false,
             "name": "include",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 50,
+              "default": [],
               "description": "Comma-separated list of values."
             },
             "required": false,
             "description": "Comma-separated list of values.",
+            "style": "form",
+            "explode": false,
             "name": "userIds",
             "in": "query"
           }
@@ -16950,45 +16840,7 @@
                                 "type": ["string", "null"]
                               },
                               "membership": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "channelType": {
-                                    "type": "string",
-                                    "enum": ["organization"]
-                                  },
-                                  "channelId": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "userId": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "role": {
-                                    "type": "string",
-                                    "enum": ["admin", "member"]
-                                  },
-                                  "organizationId": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "hidden": {
-                                    "type": "boolean"
-                                  },
-                                  "muted": {
-                                    "type": "boolean"
-                                  },
-                                  "displayOrder": {
-                                    "type": "number",
-                                    "minimum": -140737488355328,
-                                    "maximum": 140737488355327
-                                  }
-                                },
-                                "required": ["id", "channelType", "channelId", "userId", "role", "organizationId"]
+                                "$ref": "#/components/schemas/Membership"
                               },
                               "counts": {
                                 "type": "object",
@@ -17048,7 +16900,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -17219,12 +17076,11 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "format": "uuid"
                           },
                           "email": {
                             "type": "string",
-                            "format": "email",
-                            "minLength": 4,
                             "maxLength": 255
                           },
                           "role": {
@@ -17241,14 +17097,14 @@
                           "emailedAt": {
                             "type": ["string", "null"]
                           },
-                          "linkExpiresAt": {
-                            "type": ["string", "null"]
-                          },
                           "createdBy": {
                             "$ref": "#/components/schemas/ActorRef"
+                          },
+                          "linkExpiresAt": {
+                            "type": ["string", "null"]
                           }
                         },
-                        "required": ["id", "email", "role", "status", "createdAt", "emailedAt", "linkExpiresAt", "createdBy"]
+                        "required": ["id", "email", "role", "status", "createdAt", "emailedAt", "createdBy", "linkExpiresAt"]
                       }
                     },
                     "nextPageToken": {
@@ -17258,7 +17114,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -17703,7 +17564,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -18290,202 +18156,24 @@
                   "rejectedIds": []
                 },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "allOf": [
-                          {
-                            "$ref": "#/components/schemas/Organization"
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "included": {
-                                "type": "object",
-                                "properties": {
-                                  "membership": {
-                                    "$ref": "#/components/schemas/MembershipBase"
-                                  },
-                                  "counts": {
-                                    "type": "object",
-                                    "properties": {
-                                      "membership": {
-                                        "type": "object",
-                                        "properties": {
-                                          "admin": {
-                                            "type": "number"
-                                          },
-                                          "member": {
-                                            "type": "number"
-                                          },
-                                          "pending": {
-                                            "type": "number"
-                                          },
-                                          "total": {
-                                            "type": "number"
-                                          }
-                                        },
-                                        "required": ["admin", "member", "total"]
-                                      },
-                                      "entities": {
-                                        "type": "object",
-                                        "properties": {
-                                          "attachment": {
-                                            "type": "number"
-                                          },
-                                          "bundle": {
-                                            "type": "number"
-                                          }
-                                        }
-                                      },
-                                      "entitiesSelf": {
-                                        "type": "object",
-                                        "properties": {
-                                          "attachment": {
-                                            "type": "number"
-                                          },
-                                          "bundle": {
-                                            "type": "number"
-                                          }
-                                        }
-                                      },
-                                      "activity": {
-                                        "type": "object",
-                                        "properties": {
-                                          "attachment": {
-                                            "type": "object",
-                                            "properties": {
-                                              "created": {
-                                                "type": ["number", "null"]
-                                              },
-                                              "updated": {
-                                                "type": ["number", "null"]
-                                              }
-                                            },
-                                            "required": ["created", "updated"]
-                                          },
-                                          "bundle": {
-                                            "type": "object",
-                                            "properties": {
-                                              "created": {
-                                                "type": ["number", "null"]
-                                              },
-                                              "updated": {
-                                                "type": ["number", "null"]
-                                              }
-                                            },
-                                            "required": ["created", "updated"]
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "required": ["entities", "entitiesSelf", "activity"]
-                                  },
-                                  "members": {
-                                    "type": "array",
-                                    "items": {
-                                      "$ref": "#/components/schemas/UserMinimalBase"
-                                    }
-                                  }
-                                },
-                                "required": ["membership"]
-                              }
-                            }
-                          }
-                        ],
-                        "description": "Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.",
-                        "example": {
-                          "createdAt": "2024-12-25T15:04:42.969Z",
-                          "id": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                          "entityType": "organization",
-                          "name": "Kohler and Sons",
-                          "updatedAt": "2024-12-25T15:04:42.969Z",
-                          "slug": "kohler-and-sons",
-                          "thumbnailUrl": null,
-                          "bannerUrl": null,
-                          "createdBy": null,
-                          "updatedBy": null,
-                          "publishedAt": "2024-12-25T15:04:42.969Z",
-                          "archived": false,
-                          "expiresAt": null,
-                          "toolsConfig": {},
-                          "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                          "shortName": "Kohler",
-                          "regionCode": "GI",
-                          "timeZone": "Pacific/Easter",
-                          "defaultLanguageCode": "en",
-                          "languageCodes": ["en"],
-                          "notificationEmail": "notifications@kohler-and-sons.example",
-                          "color": "#3ecfdf",
-                          "websiteUrl": "https://kohler-and-sons.example",
-                          "welcomeText": "Welcome to Kohler and Sons!",
-                          "chatSupport": false,
-                          "organizationFlags": {},
-                          "setupConfig": {},
-                          "included": {
-                            "membership": {
-                              "id": "944446b5-40a7-4cf9-8c88-be1e3ce27710",
-                              "channelType": "organization",
-                              "channelId": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                              "userId": "2effb0cf-d2bd-45e6-abcd-21de08509c32",
-                              "organizationId": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                              "role": "member",
-                              "displayOrder": 18,
-                              "muted": false,
-                              "hidden": false
-                            },
-                            "counts": {
-                              "membership": {
-                                "admin": 30,
-                                "member": 63,
-                                "pending": 13,
-                                "total": 93
-                              },
-                              "entities": {
-                                "attachment": 178,
-                                "bundle": 257
-                              },
-                              "entitiesSelf": {
-                                "attachment": 119,
-                                "bundle": 105
-                              },
-                              "activity": {
-                                "attachment": {
-                                  "created": 1734107615547,
-                                  "updated": 1734969019663
-                                },
-                                "bundle": {
-                                  "created": 1733968111009,
-                                  "updated": null
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "x-tags": ["data", "organizations", "cella"]
-                      }
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
                     },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
+                    {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Organization"
+                          }
                         }
                       },
-                      "description": "Map of rejection reason codes to rejected IDs."
+                      "required": ["results"]
                     }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
                 }
               }
             }
@@ -18709,12 +18397,19 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["counts", "membership", "members", "mfa"]
+              },
+              "maxItems": 50,
+              "default": [],
               "description": "Comma-separated list of values."
             },
             "required": false,
             "description": "Comma-separated list of values.",
+            "style": "form",
+            "explode": false,
             "name": "include",
             "in": "query"
           },
@@ -18894,7 +18589,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -18969,12 +18669,19 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["counts", "membership", "members", "mfa"]
+              },
+              "maxItems": 50,
+              "default": [],
               "description": "Comma-separated list of values."
             },
             "required": false,
             "description": "Comma-separated list of values.",
+            "style": "form",
+            "explode": false,
             "name": "include",
             "in": "query"
           }
@@ -19151,7 +18858,8 @@
                   },
                   "websiteUrl": {
                     "type": ["string", "null"],
-                    "maxLength": 2048
+                    "maxLength": 2048,
+                    "pattern": "^https:\\/\\/"
                   },
                   "welcomeText": {
                     "type": ["string", "null"],
@@ -19319,7 +19027,8 @@
                   },
                   "websiteUrl": {
                     "type": ["string", "null"],
-                    "maxLength": 2048
+                    "maxLength": 2048,
+                    "pattern": "^https:\\/\\/"
                   },
                   "welcomeText": {
                     "type": ["string", "null"],
@@ -20040,8 +19749,8 @@
                 "example": {
                   "serviceAccount": {
                     "id": "764ce6e7-55fc-4f5d-b661-0c777df71d45",
-                    "organizationId": "fd71bce9-363c-451c-8e97-aee4dbeebe84",
-                    "name": "sensor bot",
+                    "organizationId": "5ff67410-debc-4270-9ca8-327f8f7493ef",
+                    "name": "transmitter bot",
                     "status": "active",
                     "bindings": [
                       {
@@ -20238,7 +19947,7 @@
                   "results": [
                     {
                       "id": "36a3f30f-2043-4315-8ebe-d4a4eacb4a6c",
-                      "organizationId": "fe212f50-796f-4e85-b592-b8e671b17b41",
+                      "organizationId": "ebbb3603-89ce-485d-bbd9-1cd87f54ea01",
                       "name": "system bot",
                       "status": "active",
                       "bindings": [
@@ -20266,8 +19975,8 @@
                     },
                     {
                       "id": "ffcd93da-6f47-457f-bd00-cc2dc65b1a01",
-                      "organizationId": "b422db63-39b8-413c-9f84-d7523c2ac382",
-                      "name": "protocol bot",
+                      "organizationId": "d772a771-fc15-4065-be63-546594859fc3",
+                      "name": "panel bot",
                       "status": "active",
                       "bindings": [
                         {
@@ -20311,7 +20020,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -20564,7 +20278,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -21209,7 +20928,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -21279,32 +21003,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -21372,32 +21071,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -21465,32 +21139,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "rejectedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "rejectionReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "rejectedIds"]
+                  "$ref": "#/components/schemas/BatchRejections"
                 }
               }
             }
@@ -21704,12 +21353,19 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["counts", "membership", "members", "mfa"]
+              },
+              "maxItems": 50,
+              "default": [],
               "description": "Comma-separated list of values."
             },
             "required": false,
             "description": "Comma-separated list of values.",
+            "style": "form",
+            "explode": false,
             "name": "include",
             "in": "query"
           }
@@ -21844,6 +21500,7 @@
                   },
                   "subject": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 255
                   },
                   "content": {
@@ -22031,12 +21688,19 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2048,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["live", "test", "demo"]
+              },
+              "maxItems": 3,
+              "default": [],
               "description": "Comma-separated tenant kinds to list (`live`, `test`, `demo`); omit to list default kinds."
             },
             "required": false,
             "description": "Comma-separated tenant kinds to list (`live`, `test`, `demo`); omit to list default kinds.",
+            "style": "form",
+            "explode": false,
             "name": "kind",
             "in": "query"
           }
@@ -22147,7 +21811,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -22937,7 +22606,12 @@
                     "totalSize": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
                     },
                     "positionLost": {
                       "type": "boolean",
@@ -23162,7 +22836,7 @@
         "operationId": "pushYjsUpdate",
         "tags": ["yjs", "cella"],
         "summary": "Push Yjs update",
-        "description": "Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.",
+        "description": "Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },

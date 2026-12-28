@@ -61,13 +61,13 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
 
 /**
  * Soft-deletes permitted products idempotently (replayed deletes return the original result).
- * @returns Deleted batch result plus optional `onDeleteResult` (internal only, excluded from HTTP responses).
+ * @returns The rejected ids plus optional `onDeleteResult` (internal only, excluded from HTTP responses).
  * @throws AppError 403 when no requested product can be deleted.
  */
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
   { entityType, table, ids, onDelete }: DeleteProductsInput<T, R>,
-): Promise<{ results: []; rejectedIds: string[]; onDeleteResult?: R }> {
+): Promise<{ rejectedIds: string[]; onDeleteResult?: R }> {
   const { allowedIds, rejectedIds, onDeleteResult } = await tenantWrite(ctx, async (txCtx) => {
     // Locks target rows until the tombstone commits.
     const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
@@ -78,5 +78,5 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
 
   if (allowedIds.length) log.info('Products deleted', { entityType, ids: allowedIds });
 
-  return { results: [], rejectedIds, onDeleteResult };
+  return { rejectedIds, onDeleteResult };
 }

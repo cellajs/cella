@@ -386,6 +386,12 @@
 @utility container {
   @apply mx-auto px-3 sm:px-4;
   max-width: var(--container-page);
+
+  /* An LTI tool brings its own spacing: its frame takes the whole width. */
+  &:has(> [data-full-bleed]) {
+    max-width: none;
+    padding: 0;
+  }
 }
 
 @utility no-scrollbar {
@@ -749,6 +755,17 @@
     &.dark {
       color-scheme: dark;
     }
+  }
+
+  /* In an LTI platform's frame the platform's background shows through, and the wheel passes on to its page. */
+  html[data-embedded],
+  html[data-embedded] > body {
+    @apply overscroll-auto bg-transparent;
+  }
+
+  /* The platform's page scrolls a pinned one: it needs no scrollbar of its own. */
+  html[data-embedded="pinned"] {
+    overflow: hidden;
   }
 
   /* 1rem scales with the mobile root, and Lucide's px `size` prop never applies: size icons with `size-*` classes. */

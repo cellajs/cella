@@ -46,7 +46,7 @@ export const fetchOrganization = ({ id }: ChannelFetchParams) => getOrganization
 export const organizationQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    queryFn: async (): Promise<EnrichedOrganization> => getOrganization({ path: { organizationId: id }, query: { include: 'counts' } }),
+    queryFn: async (): Promise<EnrichedOrganization> => getOrganization({ path: { organizationId: id }, query: { include: ['counts'] } }),
     structuralSharing: preserveIncluded,
     // Every tab mounts a reader of costly counts. The layout revalidates on entry; signals and catchup invalidate.
     refetchOnMount: false,

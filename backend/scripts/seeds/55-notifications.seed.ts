@@ -3,10 +3,10 @@
 import { faker } from '@faker-js/faker';
 import { and, desc, eq, inArray, isNull, like, ne } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { appConfig, hierarchy, isSwitchOn } from 'shared';
+import { hierarchy, isSwitchOn } from 'shared';
 import { getSeedDb } from '#/db/db';
 import { publishedWhere } from '#/db/utils/draft-rows';
-import { homeChannelIdSql } from '#/db/utils/home-channel';
+import { homeIdColumnSql } from '#/db/utils/home-channel';
 import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { type InsertNotificationModel, notificationsTable } from '#/modules/notification/notification-db';
 import { mockSeedNotification } from '#/modules/notification/notification-mocks';
@@ -93,12 +93,12 @@ export const notificationsSeed = async () => {
 
   const appRows = await seedAppNotifications({ admin, adminChannels });
 
-  for (const entityType of appRows.length ? [] : appConfig.productEntityTypes) {
+  for (const entityType of appRows.length ? [] : hierarchy.productTypes) {
     const source = isSwitchOn({ product: entityType }) && getNotificationSource(entityType);
     if (!source) continue;
 
     const table: SubjectTable = getEntityTable(entityType);
-    const homeChannelId = homeChannelIdSql(entityType, table);
+    const homeChannelId = homeIdColumnSql(entityType, table);
     const homeTypes = new Set<string>(hierarchy.getOrderedAncestors(entityType));
     const homes = adminChannels.filter(({ channelType, channelId }) => homeTypes.has(channelType) && membersByChannel.has(channelId));
 

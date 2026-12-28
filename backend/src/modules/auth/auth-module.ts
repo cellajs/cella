@@ -39,7 +39,7 @@ defineBackendModule({
   queues: [ltiMemberImportQueue],
   // A failed sign-in or step-up records `limiter`, `status` and `lockedOut` from its rate limiter (`failureEvent`).
   acts: [
-    { type: 'auth.sign_in', kind: 'auth', details: ['authMethod', 'kind', 'embedded', 'limiter', 'status', 'lockedOut'] },
+    { type: 'auth.sign_in', kind: 'auth', details: ['authMethod', 'kind', 'embedded', 'preload', 'limiter', 'status', 'lockedOut'] },
     { type: 'auth.sign_out', kind: 'auth' },
     { type: 'auth.sessions_revoked', kind: 'auth', details: ['reason', 'count'] },
     { type: 'auth.mfa_enabled', kind: 'auth', details: ['factor'] },

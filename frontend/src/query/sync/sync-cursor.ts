@@ -4,6 +4,7 @@ import type { Query, QueryKey } from '@tanstack/react-query';
 import type { CatchUpMyStreamResponse, MembershipBase } from 'sdk';
 import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
+import { whenPageVisible } from '~/lib/page-visibility';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
@@ -14,7 +15,6 @@ import { queryClient } from '~/query/query-client';
 import { rangesUnderWayOf, writeServerRows } from '~/query/sync/sync-cache';
 import { cursorOf, keepOrgs, type Lane, setCursor, setLastMove, setRoles, syncStore } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
-import { whenVisible } from '~/utils/waits';
 
 // Every cached product query reflects all changes through its lane's cursor or is invalidated.
 // Only this module advances cursors.
@@ -135,7 +135,7 @@ export function startOver(lanes: CatchUpMyStreamResponse['lanes']): void {
 
 // Refetches only active route-org lists and details; other orgs wait for background fill or navigation.
 async function refetchOnScreen(): Promise<void> {
-  await whenVisible();
+  await whenPageVisible();
   const organizationId = getRouteOrganizationId();
   for (const { list, detail } of getRegisteredProductEntityTypes().map(getEntityQueryKeys)) {
     const invalidated = { type: 'active', predicate: ({ state }: Query) => state.isInvalidated } as const;

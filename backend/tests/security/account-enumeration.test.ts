@@ -2,6 +2,7 @@
 
 import { eq, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
+import { zApiError, zGeneratePasskeyChallengeResponse } from 'sdk/zod.gen';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
@@ -84,9 +85,9 @@ describe('Account enumeration', async () => {
     return { account, stranger: `nobody-${nanoid(8)}@security-test.com`.toLowerCase() };
   }
 
-  /** The response without its challenge, which differs every time. */
+  /** The response without its challenge, which differs every time; a member its schema lacks stays in. */
   const challengeShape = async (res: Response) => {
-    const { challenge: _challenge, ...rest } = (await res.json()) as { challenge: string };
+    const { challenge: _challenge, ...rest } = zGeneratePasskeyChallengeResponse.loose().parse(await res.json());
     return { status: res.status, ...rest };
   };
 
@@ -111,7 +112,7 @@ describe('Account enumeration', async () => {
         { purpose: 'authentication', email, assertion: softwarePasskey().assert(challenge) },
         cookie,
       );
-      const { type } = (await res.json()) as { type?: string };
+      const { type } = zApiError.parse(await res.json());
       return { status: res.status, type };
     };
 

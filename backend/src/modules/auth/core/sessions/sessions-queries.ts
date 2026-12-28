@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, getColumns, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
 import { executeNamed } from '#/db/prepared';
 import type { ActorId } from '#/db/utils/ids';
@@ -10,10 +10,10 @@ import {
   type InsertSessionModel,
   type SessionKind,
   type SessionRevocationReason,
-  servedSessionColumns,
   sessionFactColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
+import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
@@ -22,6 +22,8 @@ import { userSelect } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { pick } from '#/utils/pick';
+
+const servedSessionColumns = pick(getColumns(sessionsTable), sessionBaseSchema.keyof().options);
 
 /** A session neither revoked nor expired at `now`, an ISO timestamp. */
 export const activeSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));

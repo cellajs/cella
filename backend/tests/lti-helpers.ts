@@ -189,26 +189,33 @@ export async function registerAppAtItself(issuer: string) {
   return { toolSide, platformSide, connection, installationId: await ltiInstallationIdOf(connection) };
 }
 
+/** The login initiation in a started launch's URL: the LTI tool's login URL and the params of its query. */
+export const loginInitiationOf = (launchUrl: string) => {
+  const { origin, pathname, searchParams } = new URL(launchUrl);
+  return { action: `${origin}${pathname}`, fields: Object.fromEntries(searchParams) };
+};
+
 /** Plays a launch of the platform's tab in a browser signed in by `cookie`; the test keeps the platform's storage. */
 export async function launchLtiTab(
   issuer: string,
-  { platformSide, resourceLinkId }: { platformSide: LtiSide; resourceLinkId: string },
+  { platformSide, resourceLinkId, preload }: { platformSide: LtiSide; resourceLinkId: string; preload?: boolean },
   cookie: string,
 ) {
   const call = await createAppClient();
   const started = await call(startLtiLaunch, {
     path: { ...platformSide.path, ltiResourceLinkId: resourceLinkId },
+    query: { preload },
     headers: { ...defaultHeaders, Cookie: cookie },
   });
-  const startToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
-  const initiation = parseForm(await (await fetchApp(`/lti-launches/~initiate-login?token=${startToken}`)).text());
+  const launchUrl = dataOf(started).url;
+  const initiation = loginInitiationOf(launchUrl);
   const platformOrigin = new URL(appConfig.oauthUrl).origin;
   const formPost = (fields: Record<string, string>, origin: string) => ({
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin },
     body: new URLSearchParams(fields),
   });
-  const loginPage = await fetchApp('/auth/lti/login', formPost(initiation.fields, platformOrigin));
+  const loginPage = await fetchApp(`/auth/lti/login${new URL(launchUrl).search}`);
   expect(loginPage.status).toBe(200);
   const put = pageExchange(await loginPage.text());
   const authResponse = await sendLtiAuthenticationRequest(issuer, new URL(put.next ?? '').searchParams, cookie);

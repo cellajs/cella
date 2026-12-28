@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: nothing
 grep: insertMemberships
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # Memberships insert inside a transaction
 

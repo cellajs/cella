@@ -3,6 +3,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { yjsHttpChunkBytes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { ParkedYDocEntry, ParkReason } from '~/query/local-user-db';
@@ -138,7 +139,6 @@ vi.mock('~/query/query-client', () => ({
 }));
 vi.mock('~/env', () => ({ isDebugMode: false }));
 
-const { httpChunkBytes } = await import('~/modules/common/yjs/http-transport');
 const { ApiError } = await import('~/lib/api');
 const { useYjsConnection } = await import('~/modules/common/yjs/use-yjs-connection');
 const { findConnection } = await import('~/modules/common/yjs/connection-state');
@@ -164,7 +164,7 @@ const writer = {
 let root: Root | undefined;
 let counter = 0;
 let visibility: DocumentVisibilityState = 'visible';
-Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+Object.defineProperty(document, 'hidden', { configurable: true, get: () => visibility === 'hidden' });
 
 async function mountConnection() {
   const entityId = `doc-${++counter}`;
@@ -374,7 +374,7 @@ describe('yjs over HTTP: chunks', () => {
     expect(state()?.unsaved).toBe(false);
 
     // One edit over the cap cannot go over HTTP at all: the socket saves it.
-    await edit(doc, 'x'.repeat(httpChunkBytes + 1));
+    await edit(doc, 'x'.repeat(yjsHttpChunkBytes + 1));
     await advance(2_000);
     expect(server.pushes).toHaveLength(3);
     expect(state()?.unsaved).toBe(true);
@@ -382,7 +382,7 @@ describe('yjs over HTTP: chunks', () => {
     await socketHandshake(provider);
     expect(transportOf(state())).toBe('ws');
     expect(state()?.unsaved).toBe(false);
-    expect(server.pushes.every((update) => update.length <= httpChunkBytes)).toBe(true);
+    expect(server.pushes.every((update) => update.length <= yjsHttpChunkBytes)).toBe(true);
   });
 });
 

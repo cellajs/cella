@@ -1,9 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { type ChannelEntityType, hierarchy, isProduct, recordFromKeys } from 'shared';
+import { type ChannelEntityType, hierarchy, recordFromKeys, roles } from 'shared';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
-import { membershipCountSchema } from '#/schemas/count-schemas';
 import { userMinimalBaseSchema } from '#/schemas/minimal-base';
 import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
@@ -14,13 +13,14 @@ const includedSchema = (entityType: ChannelEntityType) => {
   const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number().optional()));
 
   // Per product descendant, epoch ms of the latest post and the latest content update; null when never.
-  const productDescendants = descendants.filter((descendant) => isProduct(descendant));
+  const productDescendants = descendants.filter((descendant) => hierarchy.isProduct(descendant));
   const activitySchema = z.object(
     recordFromKeys(productDescendants, () => z.object({ created: z.number().nullable(), updated: z.number().nullable() }).optional()),
   );
 
   const countsSchema = z.object({
-    membership: membershipCountSchema.optional(),
+    // A channel's members per role and in `total`, plus its open invitations as `pending` for a reader who lists them.
+    membership: z.object({ ...recordFromKeys(roles.all, () => z.number()), pending: z.number().optional(), total: z.number() }).optional(),
     entities: entityCountSchema,
     // Home-only twin of `entities` (`e:c:h:` keys): rows homed directly at the channel.
     entitiesSelf: entityCountSchema,

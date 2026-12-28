@@ -26,14 +26,14 @@ vi.mock('@sentry/browser', () => ({
 }));
 
 // The test config specifies no DSN: this one and the flag turn reporting on, and the mocked SDK sends nothing.
-vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
+vi.mock('~/lib/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
 vi.stubEnv('VITE_MONITORING', 'true');
 
 // Defined by the build and read at import, when the module starts the SDK.
 vi.stubGlobal('__APP_VERSION__', 'test');
 
 let visibility: DocumentVisibilityState = 'visible';
-Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+Object.defineProperty(document, 'hidden', { configurable: true, get: () => visibility === 'hidden' });
 Object.defineProperty(document, 'referrer', { configurable: true, value: 'https://news.example.org/story?id=1' });
 window.history.replaceState(null, '', '/items/42?utm_source=newsletter&utm_campaign=winter');
 sentry.session = { sid: 'a'.repeat(32), timestamp: 0 };

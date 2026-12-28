@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ProductEntityType } from 'shared';
+import { hierarchy, type ProductEntityType } from 'shared';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { PendingChange } from '../types';
 
@@ -27,10 +27,9 @@ vi.mock('../lib/db', () => ({
   ),
 }));
 
-const { appConfig } = await import('shared');
 const { stripEmbeddingReferences } = await import('../embeddings/embedding-strip');
 
-const productType: ProductEntityType = appConfig.productEntityTypes[0];
+const productType: ProductEntityType = hierarchy.productTypes[0];
 
 /** A hard and a soft delete; the cast covers the rest of a change, which nothing reads without an embedding. */
 const events = [

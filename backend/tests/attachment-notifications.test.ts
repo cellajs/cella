@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { listNotifications, updateAttachment } from 'sdk';
-import { appConfig } from 'shared';
+import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -78,11 +78,7 @@ const paragraphWithText = (text: string) => ({
 
 const updateStx = () => mockStxFor('description');
 
-const nullAncestorScopes = Object.fromEntries(
-  appConfig.channelEntityTypes
-    .filter((channelType) => channelType !== 'organization')
-    .map((channelType) => [appConfig.entityIdColumnKeys[channelType], null]),
-);
+const nullAncestorScopes = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((channelType) => [entityIdColumnKey(channelType), null]));
 
 // The fan-out reads mentions from the stored description and keeps only users who may read the row.
 describe('Attachment mentions (template notification source)', async () => {
@@ -123,8 +119,6 @@ describe('Attachment mentions (template notification source)', async () => {
       type: action === 'create' ? 'attachment.created' : 'attachment.updated',
       action,
       entityType: 'attachment',
-      resourceType: null,
-      tableName: 'attachments',
       organizationId: tenant.organization.id,
       ...nullAncestorScopes,
       rowData: null,

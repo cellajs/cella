@@ -2,6 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { appConfig } from 'shared';
+import { requestIdHeader } from 'shared/api-constants';
 import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import { env } from '#/env';
@@ -195,7 +196,7 @@ export const mailer = {
 
         const unsubscribeUrl = unsubscribeKey ? String(batch[0][unsubscribeKey]) : undefined;
         const headers = {
-          ...(requestId ? { 'X-Request-Id': requestId } : {}),
+          ...(requestId ? { [requestIdHeader]: requestId } : {}),
           ...(unsubscribeUrl ? { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {}),
         };
         sends.push(() => sendBatch({ name: template.name, subject, html, versions, replyTo, htmlParams, headers }));

@@ -90,5 +90,4 @@ Weigh these factors before treating a delta as a regression:
 - **Auth and tenant transactions:** Writes are bounded by database pool contention and round trips, not handler CPU.
 - **Development checks:** The dev stack validates every response against its route schema, adding overhead proportional to payload size.
 - **Saturation:** `attachment-edit` and `page-load` saturate a laptop running the stack locally; latencies then reflect queueing rather than endpoint cost.
-- **Reader classes:** Some bench users hold a lower organization role ([bench users](./seeds/README.md#bench-users)). Range fetches hit the range response cache (`sync.range_cache_hits`) once per permission class rather than once globally.
 - **Cost per row:** Scenarios counting written rows report database transactions and WAL bytes per row. Both include concurrent server activity (reader fetches, CDC writes); compare them only across runs of the same scenario.

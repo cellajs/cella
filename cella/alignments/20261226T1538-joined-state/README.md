@@ -4,7 +4,7 @@ clientCacheBump: false
 caughtBy: compiler
 grep: ChannelMoreMenu, hideOwnRole, useTabSheet
 ---
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 
 # An app chooses where a channel page shows the joined state, and Members can go in the More menu
 

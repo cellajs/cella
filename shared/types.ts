@@ -1,29 +1,24 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 605a5db5)
 
-import type { hierarchy, roles } from './config/config.default.ts';
+import { hierarchy, type roles } from './config/config.default.ts';
 import { appConfig } from './src/config-builder/app-config.ts';
 import type { MenuStructureItem } from './src/config-builder/types.ts';
 
-export type EntityType = (typeof appConfig.entityTypes)[number];
+export type EntityType = (typeof hierarchy.allTypes)[number];
 
-export type ChannelEntityType = (typeof appConfig.channelEntityTypes)[number];
+export type ChannelEntityType = (typeof hierarchy.channelTypes)[number];
 
 export type ChannelTypeBelowOrganization = Exclude<ChannelEntityType, 'organization'>;
 
 /** User-generated content; no memberships are assigned on these. */
-export type ProductEntityType = (typeof appConfig.productEntityTypes)[number];
+export type ProductEntityType = (typeof hierarchy.productTypes)[number];
 
 /** Not entities, but activities are logged for them. */
 export type ResourceType = (typeof appConfig.resourceTypes)[number];
 
 export type SeenTrackedProductType = (typeof appConfig.seenTrackedProductTypes)[number];
 
-/** A collaborative document: its entity, and the organization its rows are stored and read under. */
-export interface YjsDocKey {
-  entityType: ProductEntityType;
-  entityId: string;
-  organizationId: string;
-}
+export type { YjsDocKey } from './src/documents/yjs-doc-key.ts';
 
 type MenuStructureEntry = (typeof appConfig.menuStructure)[number];
 
@@ -64,49 +59,50 @@ export const actionToVerb = (action: ActivityAction): ActivityVerb => activityVe
 /** A change event's type, one namespace for the activity/CDC stream and the synchronous mutation bus. */
 export type ChangeEventType = `${EntityType | ResourceType}.${ActivityVerb}`;
 
-export const changeEventTypes = [...appConfig.entityTypes, ...appConfig.resourceTypes].flatMap((type) =>
+export const changeEventTypes = [...hierarchy.allTypes, ...appConfig.resourceTypes].flatMap((type) =>
   activityActions.map((action): ChangeEventType => `${type}.${actionToVerb(action)}`),
 );
 
 export type EntityRole = (typeof roles.all)[number];
 
 /** The roles the hierarchy declares for one channel, a subset of `EntityRole`. */
-export type ChannelRoleOf<C extends ChannelEntityType> = (typeof hierarchy._roleMap)[C];
+export type ChannelRoleOf<C extends ChannelEntityType> = Extract<typeof hierarchy._channel, { name: C }>['role'];
 
 /** The organization's own roles, narrower than `EntityRole` in an app whose other channels declare more. */
 export type OrganizationRole = ChannelRoleOf<'organization'>;
 
 /** `EntityIdColumnKey<'organization'>` gives `'organizationId'`. */
-export type EntityIdColumnKey<T extends EntityType> = (typeof appConfig.entityIdColumnKeys)[T];
+export type EntityIdColumnKey<T extends EntityType> = `${T}Id`;
 
 /** Id-column keys of the entity types `TEntityType`, each of type `TValue`: the generic behind every channel id columns shape. */
 export type EntityIdColumns<TEntityType extends EntityType, TValue> = { [T in TEntityType as EntityIdColumnKey<T>]: TValue };
 
-type HierarchyParentMap = typeof hierarchy._parentMap;
+type DeclaredEntity = typeof hierarchy._channel | typeof hierarchy._product;
 
-/** `AncestorChannelType` in the hierarchy whose `_parentMap` is `TParentMap`. */
-export type AncestorOf<TParentMap, TEntityType extends string> = TEntityType extends keyof TParentMap
-  ? TParentMap[TEntityType] extends infer P extends string
-    ? P | AncestorOf<TParentMap, P>
-    : never
+type ParentOf<TDeclared, TEntityType extends string> = TDeclared extends { name: TEntityType; parent: infer P extends string } ? P : never;
+
+/** `AncestorChannelType` in the hierarchy that declares `TDeclared`. */
+export type AncestorOf<TDeclared, TEntityType extends string> = TEntityType extends string
+  ? ParentOf<TDeclared, TEntityType> | AncestorOf<TDeclared, ParentOf<TDeclared, TEntityType>>
   : never;
 
 /** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
-export type AncestorChannelType<E extends string> = AncestorOf<HierarchyParentMap, E>;
+export type AncestorChannelType<E extends string> = AncestorOf<DeclaredEntity, E>;
 
-/** `HomeChannelType` in the hierarchy whose `_parentMap` is `TParentMap`. */
-export type HomeChannelOf<TParentMap, TProductType extends string> = Exclude<AncestorOf<TParentMap, TProductType>, 'organization'>;
+/** `HomeChannelType` in the hierarchy that declares `TDeclared`. */
+export type HomeChannelOf<TDeclared, TProductType extends string> = Exclude<AncestorOf<TDeclared, TProductType>, 'organization'>;
 
 /** The channels below the organization a product row may be homed at: `HomeChannelType<'task'>` gives `'project'`. */
-export type HomeChannelType<T extends ProductEntityType> = HomeChannelOf<HierarchyParentMap, T>;
+export type HomeChannelType<T extends ProductEntityType> = HomeChannelOf<DeclaredEntity, T>;
 
-type HierarchyNullableMap = typeof hierarchy._nullableMap;
-
-/** `NullableAncestorType` in the hierarchy whose `_nullableMap` is `TNullableMap`. */
-export type NullableAncestorOf<TNullableMap, TEntityType extends string> = TEntityType extends keyof TNullableMap ? TNullableMap[TEntityType] : never;
+/** `NullableAncestorType` in the hierarchy that declares the products `TProduct`. */
+export type NullableAncestorOf<TProduct extends { name: string; nullable: string }, TEntityType extends string> = Extract<
+  TProduct,
+  { name: TEntityType }
+>['nullable'];
 
 /** Variable-depth rows: `NullableAncestorType<'item'>` gives `'project' | 'courseSection'`. */
-export type NullableAncestorType<E extends string> = NullableAncestorOf<HierarchyNullableMap, E>;
+export type NullableAncestorType<E extends string> = NullableAncestorOf<typeof hierarchy._product, E>;
 
 export type EntityActionType = (typeof appConfig.entityActions)[number];
 

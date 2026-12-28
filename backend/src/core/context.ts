@@ -16,14 +16,14 @@ import type { RoleBinding } from '#/modules/service-accounts/service-accounts-sc
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
-/** User acting through a session (`scopes: null`, unmasked) or a delegated token; `authMethod` and `connectionId` are null when a token predates the claim. */
+/** User acting through a session (`scopes: null`, unmasked) or a delegated token; `authMethod` is null without a recorded sign-in, `connectionId` for one through no connection. */
 export interface UserActor {
   kind: 'user';
   id: UserId;
   bindings: MembershipBase[];
   scopes: readonly AccessScope[] | null;
-  authMethod?: AuthMethod | null;
-  connectionId?: string | null;
+  authMethod: AuthMethod | null;
+  connectionId: string | null;
 }
 
 /** A service account behind an API key or access token; `scopes` is the key's or token's mask. */

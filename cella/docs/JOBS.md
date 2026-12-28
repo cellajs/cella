@@ -1,4 +1,4 @@
-<!-- review:unreviewed -->
+<!-- review:reviewed -->
 # Jobs
 
 This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss).

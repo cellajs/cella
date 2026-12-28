@@ -23,5 +23,5 @@ export async function approveSubmissionsOp(ctx: UserContext, ids: string[]) {
   }
 
   log.info('Waitlist submissions approved', { count: approved.length });
-  return { results: [], rejectedIds };
+  return { rejectedIds };
 }

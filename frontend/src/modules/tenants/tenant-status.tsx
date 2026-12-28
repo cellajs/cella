@@ -2,10 +2,11 @@
 
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
+import { zTenant } from 'sdk/zod.gen';
 import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { cn } from '~/utils/cn';
 
-export const tenantStatuses = ['active', 'suspended', 'deleted'] as const satisfies readonly Tenant['status'][];
+export const tenantStatuses = zTenant.shape.status.options;
 
 const statusDots: Record<Tenant['status'], StatusDotVariant> = { active: 'success', suspended: 'warning', deleted: 'muted' };
 

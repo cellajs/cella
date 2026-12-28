@@ -5,6 +5,7 @@ import { updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { generateId } from 'shared/utils/entity-id';
+import { parseJson } from 'shared/utils/parse-json';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serviceSecret } from '#/env';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -47,7 +48,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
       // The in-process call carries the loopback peer a co-hosted relay connects from.
       { incoming: { socket: { remoteAddress: '127.0.0.1' } } },
     );
-    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+    return { status: response.status, body: parseJson(await response.text()) };
   };
 
   const bodyFor = (scope: { organizationId: string | null }, text: string, editors: string[] = [owner.user.id], entityId = attachment.id) => ({
@@ -184,7 +185,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     // Newest first: the member may not update the owner's attachment, and the admin edited after the owner.
     const editors = [member.id, admin.id, owner.user.id];
     const { status } = await materialize(bodyFor(ownScope(), 'written by the relay', editors));
-    expect(status).toBe(200);
+    expect(status).toBe(204);
     const row = await stored();
     expect(row?.description).toContain('written by the relay');
     expect(row?.updatedBy).toBe(admin.id);
@@ -219,7 +220,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     // At the cap: the ids the window merged, and ids of rows long folded.
     const atCap = [...outsideWriteIds, ...Array.from({ length: 10_000 - outsideWriteIds.length }, (_, i) => Number.MAX_SAFE_INTEGER - i)];
     const { status } = await materialize({ ...merged, outsideWriteIds: atCap });
-    expect(status).toBe(200);
+    expect(status).toBe(204);
     expect((await live.read())?.description).toContain('merged with the write');
     // The relay's own write records nothing.
     expect(await serverRowsOf(live.id)).toEqual(outsideWriteIds);
@@ -250,7 +251,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     await lockWaiters(2);
     heldSecond.release();
     await heldSecond.done;
-    expect((await laterMerge).status).toBe(200);
+    expect((await laterMerge).status).toBe(204);
     expect((await laterWrite).response.status).toBe(200);
     expect((await second.read())?.description).toContain('written outside');
     expect(await serverRowsOf(second.id)).toHaveLength(1);
