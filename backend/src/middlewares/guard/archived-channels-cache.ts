@@ -3,14 +3,14 @@
 import { sql } from 'drizzle-orm';
 import { entityIdColumnName } from 'shared';
 import type { DbContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { TTLCache } from '#/lib/ttl-cache';
 
 const archivedChannelCache = new TTLCache<ReadonlySet<string>>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 const noArchivedChannels: ReadonlySet<string> = new Set();
 
-/** Read per call, never at module load, as `channel-tables.app.ts` asks. */
+/** Read per call, never at module load, as `channel-tables.gen.ts` asks. */
 const tablesBelowOrganization = () =>
   Object.entries(channelTables)
     .filter(([channelType]) => channelType !== 'organization')

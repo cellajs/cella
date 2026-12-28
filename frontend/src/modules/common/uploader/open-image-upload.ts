@@ -2,7 +2,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { appConfig } from 'shared';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { uploadTemplates } from 'shared/upload-templates';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { closeUploader, openUploader } from '~/modules/common/uploader/open-uploader';

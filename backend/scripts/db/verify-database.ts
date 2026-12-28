@@ -3,9 +3,9 @@
 import { getTableName, type SQL, sql } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy, toColumnName, visitorViews } from 'shared';
 import type { DbOrTx } from '#/db/db';
-import { appTablesWithoutOrganizationKey, appUnloggedTables } from '#/db/product-tables.app';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { createdObjects, inPublic } from '#/db/sql-objects';
+import { appTablesWithoutOrganizationKey, appUnloggedTables } from '#/db/tables.app';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { shareColumns } from '#/db/utils/share-columns';
 import { jobsSchema } from '#/lib/pg-boss';

@@ -14,7 +14,7 @@ import {
   type NullableAncestorType,
   type ProductEntityType,
 } from 'shared';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { literal } from '#/db/sql-objects';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 

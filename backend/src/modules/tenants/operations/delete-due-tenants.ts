@@ -3,7 +3,7 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { baseDb, getMaintenanceDb } from '#/db/db';
-import { productTables } from '#/db/product-tables.app';
+import { productTables } from '#/db/product-tables.gen';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';

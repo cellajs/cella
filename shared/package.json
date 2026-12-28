@@ -10,7 +10,6 @@
   "exports": {
     ".": "./index.ts",
     "./*": "./src/*.ts",
-    "./transloadit-config": "./config/transloadit-config.ts",
     "./config/*": "./config/*.ts"
   },
   "dependencies": {

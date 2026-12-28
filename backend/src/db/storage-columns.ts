@@ -2,8 +2,8 @@
 
 import { getColumns, getTableName } from 'drizzle-orm';
 import { toSnakeCase } from 'drizzle-orm/casing';
-import { channelTables } from '#/db/channel-tables.app';
-import { productTables } from '#/db/product-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
+import { productTables } from '#/db/product-tables.gen';
 
 /** The image fields of a user row and of every channel row (`channelColumns`): URLs on the public CDN. */
 export const imageFields = ['thumbnailUrl', 'bannerUrl'] as const;

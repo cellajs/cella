@@ -1,13 +1,12 @@
 // review:unreviewed
 
-import { hierarchy } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { isLisContextRole, isLisContextType, lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
-import type * as LtiContextChannel from '#/modules/auth/flows/lti/lti-context-channel.app';
-import type * as LaunchContext from '#/modules/lti-platform/launch-context.app';
+import type * as LtiApp from '#/lti.app';
 
-/** The template's version of `lti-context-channel.app.ts`, mocked in LTI tests: an app's own version breaks no test. */
-export const templateLtiContextChannel = (actual: typeof LtiContextChannel): typeof LtiContextChannel => ({
-  ...actual,
+/** The template's version of `lti.app.ts`, mocked in LTI tests: an app's own version breaks no test, and none loads it. */
+export const templateLtiApp = {
+  ltiLinkLabel: () => appConfig.name,
   ltiContextChannelType: ({ types }) => (!types.length || types.some(isLisContextType) ? 'organization' : null),
   createLtiContextChannel: async (_ctx, { context }) => {
     throw new Error(`the template creates no channel for LTI context ${context.id}`);
@@ -18,12 +17,7 @@ export const templateLtiContextChannel = (actual: typeof LtiContextChannel): typ
       : ltiRoles.some(isLisContextRole)
         ? hierarchy.getLeastPrivilegedRole(channelType)
         : null,
-});
-
-/** The template's version of `launch-context.app.ts`. */
-export const templateLaunchContext = (actual: typeof LaunchContext): typeof LaunchContext => ({
-  ...actual,
   ltiContextTypes: () => [lisContextTypes.group],
   ltiRolesFor: (_channelType, can) => (can('update') ? [lisContextRoles.instructor] : can('read') ? [lisContextRoles.learner] : []),
   ltiInstitutionRolesFor: (can) => (can('update') ? [lisInstitutionRoles.administrator] : []),
-});
+} satisfies Partial<typeof LtiApp>;

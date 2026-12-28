@@ -17,8 +17,8 @@ import { startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { textDescription } from './description-document';
-import { membersPerOrganization, tenantCount } from './organization.app';
 import { toBatches } from './seed-volume';
+import { membersPerOrganization, tenantCount } from './seeds.app';
 
 const db = getSeedDb();
 

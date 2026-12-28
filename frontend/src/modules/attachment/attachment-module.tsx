@@ -7,8 +7,8 @@ import { attachmentBundleSection } from '~/modules/attachment/bundle-section';
 import { attachmentDialogParam } from '~/modules/attachment/dialog/params';
 import { lazyNamed } from '~/utils/lazy-named';
 import '~/modules/attachment/offline/offline-files-store';
-// Registers the mutation defaults before the cache restore: a queued attachment mutation replays after a reload
-import '~/modules/attachment/query';
+// Also registers the mutation defaults before the cache restore: a queued attachment mutation replays after a reload
+import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 
 const OfflineFilesPreference = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesPreference');
 const OfflineFilesIndicator = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesIndicator');
@@ -26,6 +26,8 @@ defineFrontendModule({
     memberStatIcon: PaperclipIcon,
     deepLinkParam: attachmentDialogParam,
     bundleSection: attachmentBundleSection,
+    backgroundFill: ({ organizationId, channelType }) =>
+      channelType === 'organization' ? attachmentsCanonicalOptions({ organizationId }) : undefined,
     visitorView: AttachmentVisitorView,
   },
   tools:

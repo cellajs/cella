@@ -4,7 +4,7 @@ import type { Uppy, UppyFile, UppyOptions } from '@uppy/core';
 import type { AssemblyResponse, AssemblyResult } from '@uppy/transloadit';
 import type { GetUploadTokenData } from 'sdk';
 import type { UploadTemplateId } from 'shared';
-import type { uploadTemplates } from 'shared/transloadit-config';
+import type { uploadTemplates } from 'shared/upload-templates';
 
 export type UploadTokenQuery = GetUploadTokenData['query'];
 

@@ -3,7 +3,8 @@
 import { type ChannelEntityType, hierarchy, type RestrictionCap } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
-import { type LtiRoleFacts, ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
+import type { LtiRoleFacts } from '#/lib/lti-context';
+import { ltiContextRole } from '#/lti.app';
 import { type LtiContextMembership, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { createLtiAccount, type LtiPerson, ltiKeptEmail, nameLtiAccount } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import type { LtiConnection } from '#/modules/connections/connections-db';

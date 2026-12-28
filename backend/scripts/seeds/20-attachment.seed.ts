@@ -1,13 +1,15 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { appConfig, isSwitchOn } from 'shared';
+import { asc } from 'drizzle-orm';
+import { appConfig, hierarchy, isSwitchOn } from 'shared';
 import { deriveDescription } from 'shared/documents/derive-description-core';
 import { getSeedDb } from '#/db/db';
 import { mockUuid, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
+import type { ResolvedHome } from '#/permissions/product-home';
+import { getEntityTable } from '#/tables';
 import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
@@ -24,6 +26,29 @@ const seedDescriptions: Record<string, string[]> = {
   ],
   'cella-notes.txt': ['Release notes draft for the next minor. Keep the plain-text version until the changelog is generated.'],
   'cella-org-page.webp': ['Screenshot of the organization page in the light theme, taken at 1440 px wide.'],
+};
+
+/** One seed batch: the organization it belongs to and the ancestor columns its rows carry. */
+export interface AttachmentSeedHome {
+  organizationId: string;
+  home: ResolvedHome<'attachment'>;
+}
+
+/** Every channel of the nearest type an attachment cannot do without, in the organizations; in id order, which a re-seed repeats. */
+export const attachmentHomesIn = async (organizations: { id: string }[]): Promise<AttachmentSeedHome[]> => {
+  const homeType = hierarchy.possibleHomeChannels('attachment').at(-1) ?? 'organization';
+  const organizationIds = new Set(organizations.map(({ id }) => id));
+  const table = getEntityTable(homeType);
+  const channels: Record<string, unknown>[] = await db.select().from(table).orderBy(asc(table.id));
+
+  return channels.flatMap((channel) => {
+    const ids = hierarchy.ancestorIdsHomedAt('attachment', homeType, channel);
+    const organizationId = ids?.organizationId;
+    if (!ids || !organizationId || !organizationIds.has(organizationId)) return [];
+    const { organizationId: _, ...home } = ids;
+    // Cast: the id columns are built per hierarchy level.
+    return [{ organizationId, home: home as ResolvedHome<'attachment'> }];
+  });
 };
 
 const isAttachmentSeeded = async () => {
@@ -92,10 +117,9 @@ export const attachmentsSeed = async () => {
     return;
   }
 
-  // App-owned: an app homes the seeded rows in its own channels, or returns none to skip.
-  const seedHomes = await seedAttachmentHomes(db, organizations);
+  const seedHomes = await attachmentHomesIn(organizations);
   if (!seedHomes.length) {
-    warnSpinner('No attachment homes from seedAttachmentHomes → skip seeding');
+    warnSpinner('No channel to home attachments in → skip seeding');
     return;
   }
 

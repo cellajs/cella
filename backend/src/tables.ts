@@ -3,8 +3,8 @@
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
-import { channelTables } from '#/db/channel-tables.app';
-import { productTables } from '#/db/product-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
+import { productTables } from '#/db/product-tables.gen';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';

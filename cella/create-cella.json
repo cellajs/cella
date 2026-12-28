@@ -1,5 +1,10 @@
 {
-  "remove": ["cella/infra/Pulumi.production.yaml", "brand/banner.app.txt"],
+  "remove": [
+    "cella/infra/Pulumi.production.yaml",
+    "brand/banner.app.txt",
+    "cella/a11y-ledger.json",
+    "frontend/public/static/common/accessibility-conformance-report.pdf"
+  ],
   "empty": [],
   "copy": {
     "frontend/.env.example": "frontend/.env"
@@ -16,6 +21,7 @@
     "envExample": ".env.example",
     "releaseConfig": ".github/release-please-config.json",
     "releaseManifest": ".github/release-please-manifest.json",
-    "changelogPage": "frontend/src/content/docs/changelog.mdx"
+    "changelogPage": "frontend/src/content/docs/changelog.mdx",
+    "legalConfig": "frontend/src/modules/legal/legal-config.app.ts"
   }
 }

@@ -14,4 +14,3 @@ export { submissionReceivedEmail } from './templates/submission-received';
 export { submissionResponseEmail } from './templates/submission-response';
 export { tenantRemovedEmail } from './templates/tenant-removed';
 export { waitlistApprovedEmail } from './templates/waitlist-approved';
-export { welcomeEmailTemplate } from './templates/welcome';

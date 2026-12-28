@@ -4,7 +4,7 @@ import { PgBoss } from 'pg-boss';
 import { describe, expect, it } from 'vitest';
 import { declaredQueues, validateJobDeclarations } from '#/lib/jobs';
 import { type BackendJob, getBackendJobs } from '#/lib/module';
-import '#/modules.app'; // composition root: the declarations under test
+import '#/modules.gen'; // composition root: the declarations under test
 
 // An unstarted instance evaluates cron expressions without a database.
 const preview = (cron: string) => new PgBoss('postgres://localhost/unused').previewSchedule(cron, { count: 2 });

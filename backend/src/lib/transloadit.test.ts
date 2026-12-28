@@ -2,7 +2,7 @@
 
 import crypto from 'node:crypto';
 import { appConfig } from 'shared';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { uploadTemplates } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';

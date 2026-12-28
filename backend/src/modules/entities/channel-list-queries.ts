@@ -3,7 +3,7 @@
 import { and, count, eq, exists, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { ChannelEntityType, EntityRole } from 'shared';
 import type { UserContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { exactTotal } from '#/db/utils/list-total';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';

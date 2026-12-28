@@ -6,7 +6,7 @@ import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
 import { baseLog } from '#/lib/pino';
 // Registers every backend module: tool calls run through the module routes `#/routes` mounts.
-import '#/modules.app';
+import '#/modules.gen';
 import { mcpHandlers } from '#/modules/mcp/mcp-handlers';
 import { mcpMountPath } from '#/modules/mcp/mcp-routes';
 import { createBaseApp } from '#/server';

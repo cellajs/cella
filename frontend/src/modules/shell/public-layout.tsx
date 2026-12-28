@@ -19,7 +19,7 @@ export function PublicLayout() {
   return (
     <div>
       <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
-        <Alerter mode="public" />
+        <Alerter slot="public.alerts" />
         <OverlayHosts />
         <Outlet />
       </ErrorBoundary>

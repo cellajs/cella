@@ -51,8 +51,8 @@ jobs:
         run: pnpm unused
 
       # A --no-verify commit records a stale SDK, which the typecheck and the breaking-change gate below would judge.
-      - name: Check the committed SDK matches the routes
-        run: pnpm sdk && git diff --exit-code -- sdk/gen
+      - name: Check the committed SDK and module lists match the modules
+        run: pnpm sdk && git diff --exit-code -- sdk/gen backend/src
 
       # A table changed without `pnpm generate` deploys code ahead of its database. A new folder is untracked, which
       # `git diff` passes over. A rename prompt left without input fails the step by name.

@@ -15,19 +15,18 @@ import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
+import { createLtiContextChannel, ltiContextChannelType, ltiContextTypes } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
-import { createLtiContextChannel, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
-import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
@@ -67,18 +66,14 @@ import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // The context mapping behaves as the template's until a test gives contexts a channel below the organization.
-vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal());
+vi.mock('#/lti.app', async () => {
+  const { templateLtiApp: template } = await import('./lti-template-defaults');
   return {
     ...template,
     ltiContextChannelType: vi.fn(template.ltiContextChannelType),
     createLtiContextChannel: vi.fn(template.createLtiContextChannel),
+    ltiContextTypes: vi.fn(template.ltiContextTypes),
   };
-});
-// `ltiContextTypes` behaves as the template's until a test makes the organization no context.
-vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
-  return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
 
 // The app takes both LTI roles: the round trip launches it in itself.

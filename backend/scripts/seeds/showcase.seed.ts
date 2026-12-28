@@ -13,7 +13,6 @@ import { env } from '#/env';
 import { mockUuid, withFakerSeed } from '#/mocks';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { insertTotp } from '#/modules/auth/flows/totps/totps-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -32,12 +31,12 @@ import { checkMark, startSpinner, succeedSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { initSeed } from './00-init.seed';
-import { seedAttachmentRecord } from './20-attachment.seed';
+import { type AttachmentSeedHome, attachmentHomesIn, seedAttachmentRecord } from './20-attachment.seed';
 import { countersSeed } from './50-counters.seed';
 import { notificationsSeed } from './55-notifications.seed';
 import { textDescription } from './description-document';
 import { seedAssets } from './seed-assets';
-import { seedAppShowcase } from './showcase.app';
+import { seedAppShowcase } from './seeds.app';
 import showcaseJson from './showcase.app.json' with { type: 'json' };
 
 const db = getSeedDb();
@@ -273,7 +272,7 @@ export const showcaseSeed = async () => {
   await seedAppShowcase({ adminId, organizations: seeded });
 
   for (const { org, channel, createdAt, adminMembership, members } of seeded) {
-    const homes = isSwitchOn({ product: 'attachment' }) ? await seedAttachmentHomes(db, [channel]) : [];
+    const homes = isSwitchOn({ product: 'attachment' }) ? await attachmentHomesIn([channel]) : [];
     if (!homes.length) continue;
     const records = planAttachments(
       org,

@@ -12,7 +12,7 @@ import { createPgConnection } from '#/db/create-pg-connection';
 import { getMaintenanceDb, getSeedDb } from '#/db/db';
 import { workDeclared } from '#/lib/jobs';
 import { runWithLogContext } from '#/utils/logger';
-import '#/modules.app'; // composition root: registers the retention job
+import '#/modules.gen'; // composition root: registers the retention job
 import { overrideConfig } from '../../tests/fixtures';
 
 async function printsBoundValue(mode: ConfigMode, debug: boolean): Promise<boolean> {

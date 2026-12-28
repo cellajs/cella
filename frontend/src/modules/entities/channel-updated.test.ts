@@ -31,6 +31,11 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
 }));
 vi.mock('~/query/lists/route-organization', () => ({ getRouteOrganizationId: () => 'org-1' }));
 vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
+// The slot follows an id drawn per page load, which at times falls within the burst wait.
+vi.mock('~/query/sync/fetch-prioritizer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/sync/fetch-prioritizer')>()),
+  spreadMoment: (_spreadKey: string, windowMs: number) => windowMs / 2,
+}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
 stubLocalStorage();
@@ -113,7 +118,7 @@ describe('channel.updated', () => {
 
     handleStreamSignal(updated('org-1', 1_000));
 
-    // The test client's slot in a window of 1 s lies past the burst wait.
+    // Its slot in a window of 1 s is at 500 ms.
     await pause(300);
     expect(organizations).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(organizations).toHaveBeenCalledTimes(2), { timeout: 1_000 });

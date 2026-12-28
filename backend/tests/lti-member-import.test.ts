@@ -23,11 +23,11 @@ import { baseDb as db } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, lisSystemRoles, ltiNrps } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
+import { ltiContextRole } from '#/lti.app';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { generateConnectionKey, keyOverlap, keyRotationPeriod } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { maxMembersPages } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiKeySetUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
-import { ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
@@ -75,13 +75,10 @@ import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
-vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
-  const template = (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal());
+vi.mock('#/lti.app', async () => {
+  const { templateLtiApp: template } = await import('./lti-template-defaults');
   return { ...template, ltiContextRole: vi.fn(template.ltiContextRole) };
 });
-vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
-  (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal()),
-);
 
 // The app is both LTI platform and LTI tool: the round trip imports the people of one tenant into another.
 setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });

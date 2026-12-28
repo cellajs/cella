@@ -14,7 +14,7 @@ import {
   readsWholeChannel,
 } from 'shared';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { executeNamed } from '#/db/prepared';
 import { fileTables, imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';

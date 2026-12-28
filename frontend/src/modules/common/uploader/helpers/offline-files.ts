@@ -3,7 +3,7 @@
 import type { AssemblyResponse } from '@uppy/transloadit';
 import { t } from 'i18next';
 import type { UploadTemplateId } from 'shared';
-import { uploadTemplates } from 'shared/transloadit-config';
+import { uploadTemplates } from 'shared/upload-templates';
 import { makeBlobKey, type UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { toaster } from '~/modules/common/toaster/toaster';

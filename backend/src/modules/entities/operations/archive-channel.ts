@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, inArray, ne, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, checkAccessPerRow, entityIdColumnName, hierarchy, isChannel, rowToCheck } from 'shared';
 import type { OrgContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';

@@ -12,16 +12,8 @@ const sharedPatterns = [
 ];
 
 /**
- * A service bundle's `external` patterns: `packages` and the shared ones load from disk, and the rest is inlined.
- * @throws Error when the bundle would inline a `dependencies` entry: a service image installs `dependencies` alone.
+ * A service bundle's `external` patterns: its package's `dependencies` and the shared patterns load from disk, and the
+ * rest is inlined. A package the bundle can inline goes in `devDependencies`: the service image installs `dependencies` alone.
  */
-export function serviceBundleExternals(packages: readonly string[], dependencies: Readonly<Record<string, string>>): { external: RegExp[] } {
-  const external = [...sharedPatterns, ...packages.map((name) => `${escapeRegExp(name)}(?:\\/|$)`)].map((pattern) => new RegExp(`^${pattern}`));
-
-  const inlined = Object.keys(dependencies).filter((name) => !external.some((pattern) => pattern.test(name)));
-  if (inlined.length) {
-    throw new Error(`The bundle inlines these, so move them to devDependencies (or keep them on disk): ${inlined.join(', ')}`);
-  }
-
-  return { external };
-}
+export const serviceBundleExternals = (dependencies: Readonly<Record<string, string>>): RegExp[] =>
+  [...sharedPatterns, ...Object.keys(dependencies).map((name) => `${escapeRegExp(name)}(?:\\/|$)`)].map((pattern) => new RegExp(`^${pattern}`));

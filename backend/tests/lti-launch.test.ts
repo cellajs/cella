@@ -20,12 +20,7 @@ import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type Tes
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
-vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal()),
-);
-vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
-  (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal()),
-);
+vi.mock('#/lti.app', async () => (await import('./lti-template-defaults')).templateLtiApp);
 
 overrideConfig(appConfig.has, { ltiPlatform: true });
 

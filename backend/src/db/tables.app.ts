@@ -1,18 +1,6 @@
 // review:unreviewed
 
-import type { ProductEntityType } from 'shared';
-import { attachmentsTable } from '#/modules/attachment/attachment-db';
-import { bundlesTable } from '#/modules/bundle/bundle-db';
-import type { ResolvableTable, RuntimePrivilege, SweepRule } from '#/tables';
-
-/**
- * Product tables by type as lazy getters (pinned; apps list theirs), resolved into `entityTables` by `tables.ts`.
- * Kept separate from `channel-tables.app.ts` to avoid load-order cycles under drizzle-kit's per-file loading; `satisfies` catches missing types.
- */
-export const productTables = { attachment: () => attachmentsTable, bundle: () => bundlesTable } satisfies Record<
-  ProductEntityType,
-  () => ResolvableTable
->;
+import type { RetentionStep, RuntimePrivilege, SweepRule } from '#/tables';
 
 /**
  * `runtime_role` privileges on app tables, merged over template defaults; release verify rejects undeclared privileges.
@@ -31,3 +19,9 @@ export const appUnloggedTables: string[] = [];
 
 /** App rows the nightly retention run deletes, after cella's `sweepRules`; each period comes from `appConfig.retention`. */
 export const appSweepRules: SweepRule[] = [];
+
+/**
+ * SQL statements the nightly retention run executes first, for work that reads rows before they age out, such as a
+ * roll-up of daily counts. A step that fails ends the run: nothing ages out that night.
+ */
+export const appRetentionSteps: RetentionStep[] = [];

@@ -4,7 +4,7 @@ import type { HttpResponse } from '@cellajs/cli/bench';
 import { getTableName } from 'drizzle-orm';
 import type { ProductEntityType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { productTables } from '#/db/product-tables.app';
+import { productTables } from '#/db/product-tables.gen';
 
 /** The product a sync or typing scenario edits and reads; the template passes `attachmentProduct`, an app can pass its own. */
 export interface BenchProduct {

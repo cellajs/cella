@@ -38,10 +38,11 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
   module files declare `maintainer: 'app'`, and the CLI never merges an app module. Where attachment
   writes `'cella'` in a route tag or a schema's `x-tags`, write `'app'`.
 - **App-owned, never merged**: `shared/config/` (hierarchy, config, permissions), `backend/drizzle/`.
-- **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/channel-tables.app.ts`,
-  `backend/src/db/product-tables.app.ts`, `backend/src/modules.app.ts`, `backend/src/mocks/product-mocks.app.ts`,
-  `backend/src/schemas/schemas.app.ts`, `frontend/src/background-fill.app.ts`, `frontend/src/routes-config.app.tsx`,
+- **App files**, pinned by their name, where the app's copy always wins: `backend/src/db/tables.app.ts`,
+  `backend/src/schemas/schemas.app.ts`, `backend/src/lti.app.ts`, `backend/scripts/seeds/seeds.app.ts`,
   `shared/locales/*/common.app.json`, `shared/locales/*/error.app.json`.
+- **Generated lists** (`*.gen.ts`, never edited): `pnpm modules:write` finds the entity's table, module and mock
+  in its folder and lists them. `pnpm sdk`, `pnpm generate`, `pnpm dev` and `pnpm check` run it first.
 - **Any other template file**: every change carries a `// fork: <why>` marker, or the next upgrade can
   merge it away. Look for a registration point first, and tell the user about each such edit.
 
@@ -59,10 +60,10 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
    A channel nested under another there lists under a parent its member holds: give it a section of its
    own too when people join it without the parent.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
-   new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
-   `product-mocks.app.ts`). The other backend errors follow from those and close with them. The
+   new type: `channel-tables.gen.ts` or `product-tables.gen.ts`, and `product-mocks.gen.ts`. They close once step 4
+   or 5 has written the table and the mock and `pnpm modules:write` has run, and the other backend errors with them. The
    frontend typecheck means something only after `pnpm sdk` has run on the new routes; it then asks
-   for `routes-config.app.tsx` and `menuStructure` (a channel) and the `<name>` and `<name>_other` locale
+   for the channel's page route and `menuStructure` (a channel) and the `<name>` and `<name>_other` locale
    keys, which are typed.
 
 ## 4. Product entity
@@ -82,8 +83,8 @@ and the renderers.
   order, and ends with `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
   the one shape the delete trigger queues; a file held in any other column is deleted as an unused upload.
-- A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
-  CDC publication, triggers and activity tracking follow from it.
+  `pnpm modules:write` finds the table by `defineTable(` and `...productColumns('<name>')` in the same export and lists it
+  for `entityTables`: RLS privileges, the CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
   `auditShape`, `tombstoneShape` and `stx`, named with `.openapi('<Name>', …)`), then
   `<name>Bodies = productBodies('<name>', { createItem, fieldOps, blockFields })`.
@@ -154,8 +155,8 @@ and the renderers.
   every path param, query param, and body field (`mcp-tools.test.ts` enforces this on all mounted tools).
 - `<name>-module.ts`: `defineBackendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
   description, product: { entityType: '<name>' }, routes: [{ path: '/organizations/:organizationId/<name>s', app }] })`,
-  imported in `backend/src/modules.app.ts`.
-- The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
+  directly in the module's folder, where `pnpm modules:write` looks for it.
+- The insert mock is `mock<Name>` in `<name>-mocks.ts`, found by that name: the RLS, CDC and sequence suites seed
   every product through it.
 
 ### Migrations and seed
@@ -236,8 +237,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
   to register the mutation defaults before the cache restores.
 - `types.ts`, `search-params-schemas.ts` and the UI. A reorderable list moves its rows through
   `ReorderHandle`.
-- `frontend/src/background-fill.app.ts`: import the canonical options and add them to the parent
-  channel's entry.
+- `backgroundFill` beside `entityType` in `<name>-module.ts`, as `attachment-module.tsx` has it: the canonical options
+  for a place whose `channelType` is a parent of the product. Its lists then fill before a page asks for them.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
   route folder, like `frontend/src/routes/_app/@{$organizationSlug}/organization/attachments.tsx`,
   with its `staticData.navTab` and a `head` through `tabHead`, which reads the tab's label from it.
@@ -261,7 +262,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `(organization_id, <name>_id)` keys of the tables below it and the membership tables), the slug's unique key inside
   the organization (which migrating rejects a channel table without), and per ancestor column an index and a key
   (composite below the organization), cascading with it.
-- A lazy getter in `backend/src/db/channel-tables.app.ts`.
+- `pnpm modules:write` finds the table by `...channelColumns('<name>')` and lists it.
 - `<name>-schema.ts`: plain body schemas, as `organization-schema.ts` has them: the create items
   (`z.object({ … }).array().min(1).max(…)` with `noDuplicateSlugsRefine`) and the update body
   (`z.object({ … }).partial()`), which `createXRoute` rejects at boot when it includes the id column of a
@@ -317,11 +318,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   which reads the channel type and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
 - A channel an LTI context becomes ([LTI](../../docs/LTI.md)): `ltiContextChannelType` returns it and
-  `createLtiContextChannel` creates it, both in the pinned `auth/flows/lti/lti-context-channel.app.ts`. The
+  `createLtiContextChannel` creates it, both in `backend/src/lti.app.ts`. The
   first launch of any role creates the channel: the create inserts through `insertWithinTenantQuota` with the
   `createdBy` it is handed, checks no permission, gives nobody a membership, and dispatches `<name>.created` with
-  the member context the launch hands it. `ltiContextTypes` in `lti-platform/launch-context.app.ts` says which LIS
-  context types it is.
+  the member context the launch hands it. `ltiContextTypes` in the same file says which LIS context types it is.
 - A seed, if the user wants channels to look at: `backend/scripts/seeds/NN-<name>.seed.ts` from
   `10-organization.seed.ts`, each channel with its creator's membership.
 
@@ -334,10 +334,11 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   specifies another page, for an app that shows the channel inside another channel's page. Augment the
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
-- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/@{$organizationSlug}/<name>/$slug' }`.
+- The page's path is `/@{$organizationSlug}/<name>/$slug`, with the type in kebab case (`courseSection` as
+  `course-section`): `getChannelPath` derives it, and a missing route is a type error in `channel-route.ts`.
   The params keep these names: every link to the channel fills `organizationSlug` and `slug`. A channel an
-  LTI context becomes also takes an entry in `embeddedChannelRouteConfig` there, with its route under
-  `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
+  LTI context becomes also takes a route with the same path under `frontend/src/routes/embed/`, built like
+  `organization.tsx` in that folder; without one its launch opens the organization's embedded page.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, a template tab is `hidden`, or a tab such as
   `settings` moves to the More menu (`more`; a route that validates search also needs `localSearchInSheet`).
@@ -354,16 +355,16 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `onSaved={useFollowSavedChannel(<name>)}`) and `$tool.tsx` for slot tabs. Logic goes
   in the module's `route-logic.ts`. A channel has several route components: each takes a file of its
   own under `route-components/`, which imports its page statically.
-- `frontend/src/background-fill.app.ts`: an entry `<name>: (place) => [...]` with the canonical options
-  of the products below it, which the type check asks for. The fill adds the channel's members itself.
+- The `backgroundFill` of each product below it: a query for a place whose `channelType` is `<name>`. The fill adds
+  the channel's members itself.
 - Locale keys in `shared/locales/en/common.app.json`: `<name>`, `<name>_other`, `tab_<name>s.text` when it is a
   tab of its parent, and the texts of its pages.
 
 ### Moving a product under it
 
 Products often move into the new channel (`attachment` from `organization` to `project`). Change the
-product's `parent` in the hierarchy, then the pinned seed home (`attachment-seed-homes.app.ts`) and
-`attachmentUploadTargets` in the config. The bench reads the hierarchy and seeds that channel itself
+product's `parent` in the hierarchy, then `attachmentUploadTargets` in the config and the `channelType` its
+`backgroundFill` compares. The seed and the bench read the hierarchy and find that channel themselves
 ([bench seeds](../../../backend/bench/seeds/README.md#channels-above-attachments)).
 Rows that already exist need a data migration that gives them the new id column.
 
@@ -416,7 +417,7 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Tables that are no entity**: a table that holds an organization's rows takes an `organization_id`
   with `organizationForeignKey(table)` (its rows go with their organization, and the tenant policy compares that
   column) and the tenant policy (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under
-  that policy with every privilege. An entry in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts` narrows
+  that policy with every privilege. An entry in `appRuntimePrivileges` of `backend/src/db/tables.app.ts` narrows
   them, as an append-only or read-only table needs. A table that holds no tenant's rows goes in that map too, with the
   privileges the code of `runtime_role` uses. A table with a key to the organizations table or to a tenant table
   always takes an `organization_id`: the release verify rejects one without it. Either kind may also take

@@ -3,22 +3,21 @@
 import { faker } from '@faker-js/faker';
 import { and, desc, eq, inArray, isNull, like, ne } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { hierarchy, isSwitchOn } from 'shared';
+import { appConfig, hierarchy, isSwitchOn } from 'shared';
 import { getSeedDb } from '#/db/db';
 import { publishedWhere } from '#/db/utils/draft-rows';
 import { homeChannelIdSql } from '#/db/utils/home-channel';
 import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { type InsertNotificationModel, notificationsTable } from '#/modules/notification/notification-db';
 import { mockSeedNotification } from '#/modules/notification/notification-mocks';
-import { seedMentionEntityTypes } from '#/modules/notification/notification-seed-subjects.app';
 import { getNotificationSource, type NotificationSubjectRow } from '#/modules/notification/notification-sources';
 import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';
-import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
+import { startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { appendMention } from './description-document';
-import { seedAppNotifications } from './notifications.app';
+import { seedAppNotifications } from './seeds.app';
 
 const db = getSeedDb();
 
@@ -92,12 +91,11 @@ export const notificationsSeed = async () => {
   const rows: InsertNotificationModel[] = [];
   const edits: { table: SubjectTable; id: string; description: string; updatedBy: string; updatedAt: InsertNotificationModel['createdAt'] }[] = [];
 
-  for (const entityType of seedMentionEntityTypes.filter((type) => isSwitchOn({ product: type }))) {
-    const source = getNotificationSource(entityType);
-    if (!source) {
-      noteSpinnerWarning(`The ${entityType} module declares no notification source → no ${entityType} mentions seeded`);
-      continue;
-    }
+  const appRows = await seedAppNotifications({ admin, adminChannels });
+
+  for (const entityType of appRows.length ? [] : appConfig.productEntityTypes) {
+    const source = isSwitchOn({ product: entityType }) && getNotificationSource(entityType);
+    if (!source) continue;
 
     const table: SubjectTable = getEntityTable(entityType);
     const homeChannelId = homeChannelIdSql(entityType, table);
@@ -144,7 +142,7 @@ export const notificationsSeed = async () => {
   if (rows.length) await db.insert(notificationsTable).values(rows);
   for (const { table, id, ...edit } of edits) await db.update(table).set(edit).where(eq(table.id, id));
 
-  const created = [...rows, ...(await seedAppNotifications({ admin, adminChannels }))];
+  const created = [...appRows, ...rows];
   if (!created.length) {
     warnSpinner('No products in channels the admin shares with a member → seed those first');
     return;

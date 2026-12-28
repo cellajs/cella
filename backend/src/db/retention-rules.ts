@@ -5,8 +5,9 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
 import { objectEntries } from 'shared/utils/object-keys';
-import { channelTables } from '#/db/channel-tables.app';
-import { appSweepRules, productTables } from '#/db/product-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
+import { productTables } from '#/db/product-tables.gen';
+import { appSweepRules } from '#/db/tables.app';
 import type { ExpiryRule, SweepRule } from '#/tables';
 
 interface PeriodOf {

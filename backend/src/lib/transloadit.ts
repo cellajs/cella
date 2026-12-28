@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from '@hono/zod-openapi';
 import { appConfig, type UploadTemplateId } from 'shared';
-import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
+import { transloaditService, uploadTemplates } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
 import { parseJson } from 'shared/utils/parse-json';

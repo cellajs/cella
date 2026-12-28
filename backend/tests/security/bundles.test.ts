@@ -18,7 +18,7 @@ import {
 } from 'sdk';
 import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'shared';
 import { bundleLimits } from 'shared/bundle/limits';
-import { transloaditService } from 'shared/transloadit-config';
+import { transloaditService } from 'shared/upload-templates';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expiryBatchSql } from '#/db/retention-batches';

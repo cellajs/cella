@@ -4,7 +4,7 @@ import { and, asc, eq, getColumns, inArray, isNull, notInArray, sql } from 'driz
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { ProductEntityType, YjsDocKey } from 'shared';
 import type { DbContext } from '#/core/context';
-import { productTables } from '#/db/product-tables.app';
+import { productTables } from '#/db/product-tables.gen';
 import type { UserId } from '#/db/utils/ids';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';

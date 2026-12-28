@@ -11,7 +11,7 @@ import { t } from 'i18next';
 // biome-ignore lint/style/noRestrictedImports: runtime token fetcher inside Uppy assembly callback; not eligible for a React Query hook.
 import { getUploadToken, type UploadToken } from 'sdk';
 import { appConfig } from 'shared';
-import { transloaditService } from 'shared/transloadit-config';
+import { transloaditService } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';

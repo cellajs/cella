@@ -49,7 +49,7 @@ Each row maps a failure to its handling tier ([Failure modes](../../../../cella/
 
 ## Files
 
-- **Module root (`notification-*.ts`):** module registration (routes, signals, hourly digest job), tables and preference defaults, notification kinds, product source declarations, activity-bus listeners, database queries with membership enforcement, schemas, routes, and handlers. `notification-mocks.ts` stamps seeded rows as emailed so digests skip them; `notification-seed-subjects.app.ts` is app-owned.
+- **Module root (`notification-*.ts`):** module registration (routes, signals, hourly digest job), tables and preference defaults, notification kinds, product source declarations, activity-bus listeners, database queries with membership enforcement, schemas, routes, and handlers. `notification-mocks.ts` stamps seeded rows as emailed so digests skip them.
 - **Operations (`operations/`):** fan-out, instant email delivery and stamping, hourly digest scheduling and section building, read-access re-checks, inbox pagination, mark-read, preferences, and unsubscribe handling.
 - **Emails (`emails/`):** mention, comment, shared subject body, and daily/weekly digest templates.
 - **Helpers (`helpers/`):** signed unsubscribe category tokens and escaped digest HTML rendering.

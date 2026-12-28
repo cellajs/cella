@@ -5,7 +5,7 @@ import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { mailer, neutralizeBrevoTags } from '#/lib/mailer';
 import { getEmailTemplates } from '#/lib/module';
-import '#/modules.app'; // composition root: registers every module's email templates
+import '#/modules.gen'; // composition root: registers every module's email templates
 import { sendChannelInviteEmails, sendMemberAddedEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';

@@ -7,7 +7,7 @@ import i18n from 'i18next';
 // biome-ignore lint/style/noRestrictedImports: runtime calls of a background service (cloud availability check, key link, file replace), not eligible for a React Query hook.
 import { getAttachment, getUploadToken, linkAttachmentKeys, replaceAttachmentFile } from 'sdk';
 import { appConfig } from 'shared';
-import { transloaditService } from 'shared/transloadit-config';
+import { transloaditService } from 'shared/upload-templates';
 import { ApiError, isUpdateRequired } from '~/lib/api';
 import { captureHandledError } from '~/lib/monitoring';
 import { uploadedFileKeys } from '~/modules/attachment/helpers/parse-uploaded';

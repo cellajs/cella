@@ -5,7 +5,7 @@ import { hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy
 import { type ChannelSlot, storableSlots } from 'shared/placements';
 import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { ActorContext, DbContext } from '#/core/context';
-import { channelTables } from '#/db/channel-tables.app';
+import { channelTables } from '#/db/channel-tables.gen';
 
 /** A channel row with its ancestor id columns. */
 type ArrangedRow = { id: string; toolsConfig?: ToolsConfig } & Record<string, unknown>;
