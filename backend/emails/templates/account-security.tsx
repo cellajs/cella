@@ -1,8 +1,8 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 5ea944cb)
 
 import { EmailGreeting, EmailLayout, EmailParagraph } from '../components';
+import { emailI18n, plainText } from '../email-i18n';
 import { formatEmailTime } from '../frame';
-import { i18n, plainText } from '../i18n';
 import { durationText, endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
@@ -56,14 +56,14 @@ export const accountSecurityEmail = defineEmailTemplate<AccountSecurityStatic>()
       ...(typeof details.duration === 'number' && { duration: durationText(lng, details.duration) }),
     };
     const forAccountHolder = !inboxTypes.includes(type);
-    const title = i18n.t(`backend:email.account_security.${type}.title`, { ...baseProps, ...values, ...plainText });
+    const title = emailI18n.t(`backend:email.account_security.${type}.title`, { ...baseProps, ...values, ...plainText });
     return {
-      subject: i18n.t('backend:email.account_security.subject', { ...baseProps, title, ...plainText }),
-      previewText: i18n.t('backend:email.account_security.preview', { ...baseProps, name, ...plainText }),
+      subject: emailI18n.t('backend:email.account_security.subject', { ...baseProps, title, ...plainText }),
+      previewText: emailI18n.t('backend:email.account_security.preview', { ...baseProps, name, ...plainText }),
       // Details stay escaped: they can carry request-derived text, and the header and body render as HTML.
-      headerHtml: i18n.t(`backend:email.account_security.${type}.title`, { ...baseProps, ...values }),
-      hiText: forAccountHolder && name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      bodyHtml: i18n.t(`backend:email.account_security.${type}.text`, { ...baseProps, ...values }),
+      headerHtml: emailI18n.t(`backend:email.account_security.${type}.title`, { ...baseProps, ...values }),
+      hiText: forAccountHolder && name ? emailI18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
+      bodyHtml: emailI18n.t(`backend:email.account_security.${type}.text`, { ...baseProps, ...values }),
       endingHtml: forAccountHolder ? endingFor(lng, 'secure') : undefined,
     };
   },

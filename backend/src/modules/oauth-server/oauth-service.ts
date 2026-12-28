@@ -18,7 +18,7 @@ export async function startOauthService(): Promise<void> {
   const [{ currentSigningKeyId, issueMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
     import('#/modules/oauth-server/keystore'),
     import('#/modules/oauth-server/provider'),
-    import('#/modules/oauth-server/server'),
+    import('#/modules/oauth-server/oauth-listener'),
   ]);
   await issueMissingSigningKeys();
   await rotateSigningKeys();

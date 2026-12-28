@@ -2,8 +2,8 @@
 
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { deviceColumns } from '#/lib/request-device';

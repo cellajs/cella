@@ -14,7 +14,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A `merge-patch+json` update merges per RFC 7396 and rejects a `null` for a field the resource cannot lack. */
 describe('Merge patch updates', async () => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let tenant: TestTenant;
 
   beforeAll(async () => {
@@ -26,7 +26,7 @@ describe('Merge patch updates', async () => {
   /** Sends a raw request: the SDK types reject a `null` that the server must also reject. */
   const patchAt = async (path: string, cookie: string, body: object) => {
     const headers = { ...defaultHeaders, 'Content-Type': 'application/merge-patch+json', Cookie: cookie };
-    return (await baseApp.request(path, { method: 'PATCH', headers, body: JSON.stringify(body) })).status;
+    return (await apiApp.request(path, { method: 'PATCH', headers, body: JSON.stringify(body) })).status;
   };
 
   it("merges an organization's tool arrangement slot by slot and key by key", async () => {

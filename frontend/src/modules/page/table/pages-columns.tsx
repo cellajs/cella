@@ -8,10 +8,10 @@ import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
-import { docRenderModes } from '~/modules/page/content';
+import { docRenderModes } from '~/modules/page/docs-pages';
 import { useDocSize } from '~/modules/page/table/doc-sizes';
 import type { PageTreeRow } from '~/modules/page/table/page-tree';
-import { canEditDocs } from '~/modules/page/utils/edit-doc-page';
+import { canEditDocs } from '~/modules/page/utils/post-doc-page-edit';
 import { RenderModeLabel } from '~/modules/page/utils/render-mode-label';
 import { Badge } from '~/modules/ui/badge';
 import { Button } from '~/modules/ui/button';
@@ -45,7 +45,7 @@ function PageSizeCell({ slug }: { slug: string }) {
 }
 
 /** `reorder` is the grip column; null where pages are read-only. */
-export const useColumns = (reorder: TableColumn<PageTreeRow> | null, expandToggle: TableColumn<PageTreeRow>) => {
+export const usePagesColumns = (reorder: TableColumn<PageTreeRow> | null, expandToggle: TableColumn<PageTreeRow>) => {
   const { t } = useTranslation();
 
   const columns: TableColumn<PageTreeRow>[] = [

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { copyLinkImages, type LinkImageKind, TransloaditError } from '#/lib/transloadit';
 import { TTLCache } from '#/lib/ttl-cache';

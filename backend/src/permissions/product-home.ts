@@ -16,8 +16,8 @@ import {
   resolveHierarchy,
   rowToCheck,
 } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { accessFrom, withoutScopes } from '#/permissions/access';
 import { requireCanCreate } from '#/permissions/can-create';
 import { resolveChannelInOrganization } from '#/permissions/get-valid-channel';

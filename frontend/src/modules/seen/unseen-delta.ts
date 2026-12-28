@@ -2,7 +2,7 @@
 
 import type { GetUnseenCountsResponse } from 'sdk';
 import type { ProductEntityType } from 'shared';
-import { seenKeys } from '~/modules/seen/helpers';
+import { seenKeys } from '~/modules/seen/seen-channel';
 import { queryClient } from '~/query/query-client';
 import { scheduleIdle } from '~/utils/schedule-idle';
 

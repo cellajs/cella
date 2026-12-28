@@ -2,10 +2,10 @@
 
 import { defineConfig, type RolldownOptions } from 'rolldown';
 import { appKeepOnDisk } from '../backend/src/bundle-config.app.ts';
-import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';
+import { serviceBundleExternals } from '../shared/src/service/bundle-externals.ts';
 import pkg from './package.json' with { type: 'json' };
 
-const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
+const { external } = serviceBundleExternals(appKeepOnDisk, pkg.dependencies);
 
 const entries = { main: 'src/main.ts', 'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts' };
 

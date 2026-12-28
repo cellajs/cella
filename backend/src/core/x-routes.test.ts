@@ -4,12 +4,12 @@ import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import { appConfig } from 'shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { xMiddleware } from '#/core/x-middleware';
 import { createXRoute, createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { appErrorHandler } from '#/lib/error';
+import { appErrorHandler } from '#/lib/error-handler';
 import { actorGuard, orgGuard, publicGuard, stepUpGuard, tenantGuard, tokenGuard, userGuard } from '#/middlewares/guard';
 import { sharedErrorResponses } from '#/schemas';
 

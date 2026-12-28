@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';

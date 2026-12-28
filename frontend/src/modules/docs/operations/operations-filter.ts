@@ -3,8 +3,8 @@
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
-import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import type { OperationSearch } from '~/modules/docs/types';
+import { upperFirst } from '~/utils/upper-first';
 
 /** The MCP tools filter cannot collide with a tag filter: every tag filter holds a colon. */
 const mcpToolFilter = 'mcp';

@@ -17,8 +17,8 @@ import { connectSystemRoom } from '#/lib/system-room';
 import { otel } from '#/lib/tracing';
 import { sendHeldChangesOnStop } from '#/modules/entities/stream/held-changes';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
-import { baseApp as app } from '#/routes';
-import { timestamp } from '#/utils/console';
+import { apiApp } from '#/routes';
+import { timestamp } from '#/utils/spinner';
 
 otel.start();
 void otel.verifyConnection();
@@ -31,7 +31,7 @@ const stops: (() => unknown)[] = [];
 
 const startTunnel = appConfig.mode === 'tunnel' ? (await import('../scripts/start-tunnel')).startTunnel : () => null;
 
-const openApiDoc = registerOpenApiDocs(app);
+const openApiDoc = registerOpenApiDocs(apiApp);
 // The SDK's dev watcher regenerates from the cache this writes.
 if (appConfig.isLocal) await writeOpenApiCache(openApiDoc);
 
@@ -53,7 +53,7 @@ const main = async () => {
   // Server-to-server routes (the CDC socket, the Yjs relay) listen apart from the public API.
   internalListener = serveInternal({ port: internalPort });
 
-  server = servePublic({ fetch: app.fetch, port }, async () => {
+  server = servePublic({ fetch: apiApp.fetch, port }, async () => {
     // Each API process warns: each serves the relay's materialize route.
     (await import('#/modules/yjs/yjs-materializers')).warnWhenNoYjsMaterializer();
     if (appConfig.singleVM) {

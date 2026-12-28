@@ -6,7 +6,7 @@ import { redactPaths } from '#/lib/redact-keys';
 import { env } from '../env';
 
 /** Service identifier (`<slug>-yjs`) shared by the logger and OTel SDK. */
-export const service = serviceName('yjs', env);
+export const serviceTelemetry = serviceName('yjs', env);
 
 /** The relay's logger with the backend's secret columns redacted. */
-export const log = createServiceLog(service, env, redactPaths);
+export const log = createServiceLog(serviceTelemetry, env, redactPaths);

@@ -3,8 +3,8 @@
 import { eq, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { EntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { OrganizationIdContext } from '#/core/context';
-import { AppError } from '#/core/error';
 
 /**
  * The organization id `tenantGuard` and `orgGuard` set for this request.

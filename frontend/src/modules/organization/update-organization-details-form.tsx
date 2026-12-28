@@ -19,7 +19,6 @@ import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { AddFilesButton } from '~/modules/organization/add-files-button';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { formResolver } from '~/utils/form-resolver';
@@ -123,7 +122,6 @@ export function UpdateOrganizationDetailsForm({ organization, onSaved }: UpdateO
             {t('c:save_changes')}
           </SubmitButton>
           <CancelButton type="button" dirty={form.isDirty} onClick={openDiscardConfirm} />
-          {canUpload && <AddFilesButton apiRef={editorApiRef} className="ml-auto" />}
         </FormActions>
       </form>
     </FormProvider>

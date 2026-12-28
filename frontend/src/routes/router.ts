@@ -92,7 +92,7 @@ declare module '@tanstack/react-router' {
   }
 
   interface HistoryState {
-    /** An open tab sheet; `useTabSheet` narrows it on read. */
+    /** An open tab sheet; `readTabSheet` narrows it. */
     tabSheet?: TabSheetState;
   }
 
@@ -105,6 +105,8 @@ declare module '@tanstack/react-router' {
     floatingNavButtons?: { right?: NavItemId; left?: NavItemId };
     /** A navigation to this route leaves an open nav sheet open: the page waits behind the menu. */
     keepNavSheet?: true;
+    /** The tab's list keeps its search in local state unless `useOwnsPage`: the More menu may hold it although its route validates search. */
+    localSearchInSheet?: true;
     /** Order defaults to 0, lower first; ties keep route order. */
     navTab?: PlacementDescriptor;
     /** The URL fragment carries a shared row's link code: no third-party script runs while this route shows. */

@@ -3,12 +3,12 @@
 import { Hono } from 'hono';
 import { servicePaths } from 'shared';
 import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
-import { createHealthApp } from 'shared/service/health-app';
+import { createHealthEndpoint } from 'shared/service/health-endpoint';
 import { gradeEventLoop } from '#/lib/health-grades';
 import { logListenerStatus } from '../data/listener';
 import { env } from '../env';
 
-const healthRoutes = createHealthApp({
+const healthRoutes = createHealthEndpoint({
   version: env.RELEASE_SHA,
   components: () => ({
     yjs: { status: gradeEventLoop(getEventLoopDelayMs()) },
@@ -18,4 +18,4 @@ const healthRoutes = createHealthApp({
 });
 
 /** The relay's health endpoint, on the bare path and under `/yjs`. */
-export const healthApp = new Hono().route('/', healthRoutes).route(servicePaths.yjs, healthRoutes);
+export const healthEndpoint = new Hono().route('/', healthRoutes).route(servicePaths.yjs, healthRoutes);

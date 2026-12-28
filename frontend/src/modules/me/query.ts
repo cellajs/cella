@@ -26,7 +26,7 @@ import {
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { getAndSetMe } from '~/modules/me/helpers';
+import { fetchAndSetMe } from '~/modules/me/fetch-and-set-me';
 import { userQueryKeys } from '~/modules/user/query';
 import { userStore } from '~/modules/user/user-store';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
@@ -51,7 +51,7 @@ export const meKeys = {
 };
 
 /** Never persisted: the guards read it as `static`, and a stored entry would pass a session revoked between visits. */
-export const meQueryOptions = () => queryOptions({ queryKey: meKeys.all, queryFn: getAndSetMe, meta: { persist: false } });
+export const meQueryOptions = () => queryOptions({ queryKey: meKeys.all, queryFn: fetchAndSetMe, meta: { persist: false } });
 
 /** Loads the cached profile at any age, fetching only when none is cached; a fetch also sets the user store. */
 export const loadMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 'static' });

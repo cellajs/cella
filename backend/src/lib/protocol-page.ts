@@ -4,9 +4,9 @@ import { createHash } from 'node:crypto';
 import { html, raw } from 'hono/html';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig } from 'shared';
+import { resourceErrorTexts } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { resourceErrorTexts } from '#/core/error';
-import { toClientError } from '#/lib/error';
+import { toClientError } from '#/lib/error-handler';
 
 /** Who may frame a page of text only: any HTTPS page, also plain HTTP in development and test. */
 export const anyFrameAncestor = appConfig.mode === 'development' || appConfig.mode === 'test' ? 'https: http:' : 'https:';

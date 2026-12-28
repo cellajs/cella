@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { baseDb as db } from '#/db/db';
+import { baseDb } from '#/db/db';
 import { TTLCache } from '#/lib/ttl-cache';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { getIsoDate } from '#/utils/iso-date';
@@ -20,7 +20,8 @@ export const updateLastSeenAt = (actorId: string): void => {
 
   lastStamped.set(actorId, now);
 
-  db.update(actorsTable)
+  baseDb
+    .update(actorsTable)
     .set({ lastSeenAt: getIsoDate() })
     .where(eq(actorsTable.id, actorId))
     .catch((err) => log.warn('Last seen stamp failed', { actorId, err }));

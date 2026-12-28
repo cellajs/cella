@@ -4,8 +4,8 @@ import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '~/lib/api';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { type QueuedUpdateItem, sendQueuedUpdates } from '~/query/writes/batched-update';
 import type { UpdateVariables } from '~/query/writes/mutation-variables';
+import { type QueuedUpdateItem, sendQueuedUpdates } from '~/query/writes/send-queued-updates';
 
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn() } }));
 

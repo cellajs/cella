@@ -36,7 +36,7 @@ interface TabRow {
   hiddenAbove?: boolean;
   /** Sits in the More menu and opens as a sheet, by the narrowest layer that stores a list. */
   inMoreMenu: boolean;
-  /** A route tab that validates, loads or guards nothing of its own, a tool, or an LTI tool's tab. */
+  /** A route tab that renders outside its route, a tool, or an LTI tool's tab. */
   fitsMoreMenu: boolean;
   /** An LTI tool's tab; the channel's hidden ids never name it. */
   lti?: LtiTabRow;

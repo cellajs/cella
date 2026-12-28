@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { getRateLimiterInstance, getRetryAfter, keyPartOf, refundAttempt, reserveAttempt } from '#/middlewares/rate-limiter/buckets';
 import type { LimiterStore } from '#/middlewares/rate-limiter/types';
 

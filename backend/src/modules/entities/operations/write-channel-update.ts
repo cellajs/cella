@@ -2,8 +2,8 @@
 
 import { and, eq } from 'drizzle-orm';
 import type { ChannelEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
 import { channelTables } from '#/db/channel-tables.app';

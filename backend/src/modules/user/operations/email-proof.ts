@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { collectEmailInvitations } from '#/modules/user/operations/collect-email-invitations';
 import { type EmailProofOpts, updateEmailProof, upsertProvenEmail } from '#/modules/user/user-queries';
 

@@ -29,7 +29,7 @@ describe('query span route', () => {
       spanProcessors: [queryRequestRoute],
     });
     otel.start();
-    const { instrumentRequest } = await import('#/middlewares/app');
+    const { instrumentRequest } = await import('#/middlewares/request-middlewares');
     // As the pg instrumentation and `transactionOpenedWith` start theirs, each on a tracer of its own.
     const postgresSpan = (name: string, scope = '@opentelemetry/instrumentation-pg') =>
       trace

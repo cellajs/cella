@@ -48,7 +48,7 @@ vi.mock('#/modules/yjs/yjs-queries', async (importOriginal) => ({
 }));
 
 const { runCompaction } = await import('../../collab/relay');
-const { startOrphanedLogsTimer } = await import('../../collab/sweep');
+const { startOrphanedLogsTimer } = await import('../../collab/orphaned-logs');
 const { getCollab } = await import('../../collab/sessions');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
@@ -151,7 +151,7 @@ function firstText(doc: Y.Doc): Y.XmlText {
 /** A second relay, like a start-first rollout's: its own sessions and pool on the same database. */
 async function startNextGeneration() {
   vi.resetModules();
-  const { materializeOrphanedLogs } = await import('../../collab/sweep');
+  const { materializeOrphanedLogs } = await import('../../collab/orphaned-logs');
   const { closeDb } = await import('../../data/db');
   return { materializeOrphanedLogs, closeDb };
 }

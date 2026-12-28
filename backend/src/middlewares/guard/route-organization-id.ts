@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 
 /**
  * The route's organization id, lowercased to match the stored id; a system admin route takes it as `tenantId`.

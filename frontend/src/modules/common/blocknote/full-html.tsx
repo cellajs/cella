@@ -13,7 +13,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
 import { useCachedFileVersions } from '~/modules/attachment/query';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { downloadGroupFiles, type GroupDownloadOptions } from '~/modules/common/blocknote/custom-elements/media/file-group-download';
 import { renderWithFileGroups } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { FileGroupFooter } from '~/modules/common/blocknote/custom-elements/media/file-group-footer';
@@ -29,7 +29,7 @@ import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/me
 import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
 import { findClickedMediaBlockId, getHeadlessEditor, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openMediaBlocks } from '~/modules/common/blocknote/helpers/open-attachment';
-import { innerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
+import { editorInnerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { useStaticToggles } from '~/modules/common/blocknote/helpers/toggle-state';
 import { type CustomBlock, type EditorProps, isMediaBlock } from '~/modules/common/blocknote/types';
 import { useMentionLinks } from '~/modules/user/use-mention-links';
@@ -42,7 +42,7 @@ const allowedUriRegexp = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|blo
 const sanitizeConfig = { ALLOWED_URI_REGEXP: allowedUriRegexp, ADD_ATTR: ['target'] };
 
 /** `blocksToFullHTML` throws on a type outside the schema; own keys only, which keeps out `toString`. */
-const isSchemaBlockType = (type: string) => Object.hasOwn(customSchema.blockSchema, type);
+const isSchemaBlockType = (type: string) => Object.hasOwn(editorBlockNoteSchema.blockSchema, type);
 
 /** A rejected or unknown node renders nothing, in either pass; its nested blocks take its place. */
 const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =>
@@ -77,7 +77,7 @@ interface StoredDocument {
 const mediaAttachmentIds = (blocks: CustomBlock[]): string[] =>
   blocks.flatMap((block) => {
     const attachmentId = isMediaBlock(block) ? attachmentIdOf(block.props) : undefined;
-    return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(innerBlocks(block))];
+    return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(editorInnerBlocks(block))];
   });
 
 const storedDocument = (document: string, organizationId?: string): StoredDocument => {

@@ -13,7 +13,7 @@ import { emailsTable } from '#/modules/user/emails-db';
 import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { mockEmail, mockUser } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
-import { startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { textDescription } from './description-document';

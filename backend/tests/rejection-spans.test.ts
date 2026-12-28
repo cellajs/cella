@@ -7,8 +7,8 @@ import { HTTPException } from 'hono/http-exception';
 import { appConfig } from 'shared';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
@@ -67,10 +67,10 @@ describe('rejections on request spans', async () => {
   const exported: ExportedSpan[] = [];
   const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
   otel.start();
-  const { baseApp } = await import('#/routes');
-  const { csrfCheck, instrumentRequest } = await import('#/middlewares/app');
-  const { appErrorHandler } = await import('#/lib/error');
-  // The real limiter on this app alone: every route of `baseApp` keeps the one that passes every request.
+  const { apiApp } = await import('#/routes');
+  const { csrfCheck, instrumentRequest } = await import('#/middlewares/request-middlewares');
+  const { appErrorHandler } = await import('#/lib/error-handler');
+  // The real limiter on this app alone: every route of `apiApp` keeps the one that passes every request.
   const { rateLimiter } = await vi.importActual<typeof import('#/middlewares/rate-limiter/core')>('#/middlewares/rate-limiter/core');
 
   /** Routes behind the request's span, the CSRF check and the error handler, each responding as the app's routes do. */
@@ -113,7 +113,7 @@ describe('rejections on request spans', async () => {
   });
   // A dispatch into the app from inside a request's span, as an MCP tool call makes, of a rejected form post.
   probe.get('/outer', async (ctx) => {
-    await baseApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example'));
+    await apiApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example'));
     return ctx.body(null, 204);
   });
 
@@ -155,7 +155,7 @@ describe('rejections on request spans', async () => {
       .where(eq(apiKeysTable.id, expired.keyId));
 
     const attachments = (organizationId: string, key: string) =>
-      baseApp.request(`/organizations/${organizationId}/attachments`, { headers: bearerHeaders(key) });
+      apiApp.request(`/organizations/${organizationId}/attachments`, { headers: bearerHeaders(key) });
     await read('revoked', await attachments(org.id, revoked.clientSecret));
     await read('expired', await attachments(org.id, expired.clientSecret));
     await read('unknown', await attachments(org.id, generateApiKey().key));
@@ -166,7 +166,7 @@ describe('rejections on request spans', async () => {
     await read('foreign', await attachments((await createTestOrganization()).id, live.clientSecret));
 
     cookie = (await insertTestSession(await createTestUser('rejection-spans@security-test.com'))).cookie;
-    await read('csrf', await baseApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example')));
+    await read('csrf', await apiApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example')));
     await read('downstream', await probe.request('/form', formPost(cookie, appConfig.frontendUrl)));
 
     const ip = {

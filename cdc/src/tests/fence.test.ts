@@ -6,7 +6,7 @@ vi.mock('../lib/db', () => ({ cdcDb: {} }));
 vi.mock('../pipeline/collect-message', () => ({ runBetweenFlushes: vi.fn() }));
 
 import { addCounts, fence, isVisibleIn, parseSnapshot, plainCounts } from '../lib/fence';
-import { compareSyncCounters } from '../pipeline/verify';
+import { compareSyncCounters } from '../pipeline/sync-counters';
 import type { CounterDeltas } from '../types';
 
 const counters = (entries: Record<string, Record<string, number>>): CounterDeltas => new Map(Object.entries(entries));

@@ -2,8 +2,8 @@
 
 import type { z } from '@hono/zod-openapi';
 import { hasCloudFile, isSignableKey } from 'shared/storage-key';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';

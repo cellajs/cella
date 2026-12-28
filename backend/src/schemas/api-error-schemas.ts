@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { severityLevels } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { mockApiError } from '#/schemas/api-error-mocks';
 import { entityTypeSchema } from '#/schemas/common-schemas';
 

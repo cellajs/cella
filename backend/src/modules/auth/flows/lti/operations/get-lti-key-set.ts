@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { connectionPublicJwks } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { findConnectionById } from '#/modules/connections/connections-queries';

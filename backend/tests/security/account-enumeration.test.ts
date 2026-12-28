@@ -68,7 +68,7 @@ afterEach(async () => await clearSecurityTestData());
 
 /** A visitor who types someone's address on any public page gets the same response as for an address nobody holds. */
 describe('Account enumeration', async () => {
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
 
   /** A raw JSON request: the SDK drops body fields its schema lacks, and these tests send them on purpose. */
   const post = (path: string, body: unknown, cookie?: string) =>

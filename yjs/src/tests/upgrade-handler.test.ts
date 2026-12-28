@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { appConfig } from 'shared';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as WsWebSocket } from 'ws';
-import { heldBy } from '../collab/tenant-parts';
+import { heldBy } from '../collab/tenant-limits';
 import { resourceLimits } from '../constants';
 import { createExpiredToken, createSignedToken, deferred, openSocket, recordCrashes, startRelayServer, until } from './helpers';
 

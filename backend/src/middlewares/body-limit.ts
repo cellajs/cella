@@ -3,8 +3,8 @@
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 
 const tooLarge = () => {
   throw new AppError(413, 'body_too_large', 'warn');

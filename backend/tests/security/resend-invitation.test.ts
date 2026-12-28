@@ -215,9 +215,9 @@ describe('Resend an invitation', async () => {
 
   it('must not reveal whether an address was invited via resend-invitation', async () => {
     const { token } = await expiredInvitation();
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
     const resendByEmail = (email: string) =>
-      baseApp.request('/auth/resend-invitation', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email }) });
+      apiApp.request('/auth/resend-invitation', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email }) });
 
     // An address is no key: an invited and an unknown address get the same rejection.
     const invited = await resendByEmail(invitedEmail);

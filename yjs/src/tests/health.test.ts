@@ -6,10 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 const listener = { status: 'listening' as 'listening' | 'connecting' | 'off' };
 vi.mock('../data/listener', () => ({ logListenerStatus: () => listener.status }));
 
-const { healthApp } = await import('../server/health');
+const { healthEndpoint } = await import('../server/health');
 
 async function fullHealth() {
-  const [bare, prefixed] = await Promise.all(['/health?depth=full', '/yjs/health?depth=full'].map((path) => healthApp.request(path)));
+  const [bare, prefixed] = await Promise.all(['/health?depth=full', '/yjs/health?depth=full'].map((path) => healthEndpoint.request(path)));
   expect(prefixed.status).toBe(200);
   expect(await prefixed.json()).toHaveProperty('components.listener');
   return healthResponseSchema.parse(await bare.json());

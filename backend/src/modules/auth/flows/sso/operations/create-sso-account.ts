@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-up';
 import { newUserFromProfile } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';

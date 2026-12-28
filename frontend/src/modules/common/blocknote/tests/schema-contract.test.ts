@@ -10,7 +10,7 @@ vi.mock('~/query/query-client', async () => {
   return { queryClient: new QueryClient() };
 });
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 
 /** The parts of each ProseMirror node that a Y.Doc round trip reads. */
 const nodeShapes = (schema: BlockNoteSchema<any, any, any>) =>
@@ -26,5 +26,5 @@ const nodeShapes = (schema: BlockNoteSchema<any, any, any>) =>
   );
 
 it('the editor and the server build the same ProseMirror nodes, so a document either side writes converts on the other', () => {
-  expect(nodeShapes(customSchema)).toEqual(nodeShapes(serverBlockNoteSchema));
+  expect(nodeShapes(editorBlockNoteSchema)).toEqual(nodeShapes(serverBlockNoteSchema));
 });

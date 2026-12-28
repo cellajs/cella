@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import type { DB, SessionTimeouts } from '#/db/create-connection';
+import type { DB, SessionTimeouts } from '#/db/create-pg-connection';
 
 /**
  * Migration session timeouts: app transactions hold a lock for milliseconds, and every statement on a table queues

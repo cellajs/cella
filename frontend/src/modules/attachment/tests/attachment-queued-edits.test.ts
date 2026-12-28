@@ -28,7 +28,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 
 const { attachmentQueryKeys, attachmentsCanonicalOptions, useAttachmentCreateMutation, useAttachmentDeleteMutation, useAttachmentUpdateMutation } =
   await import('~/modules/attachment/query');
-const { fetchRange, writeServerRows } = await import('~/query/sync/cache-ops');
+const { fetchRange, writeServerRows } = await import('~/query/sync/sync-cache');
 const { handleStreamChange } = await import('~/query/sync/stream-changes');
 const { sourceId } = await import('~/query/writes/stx');
 const { userStore } = await import('~/modules/user/user-store');

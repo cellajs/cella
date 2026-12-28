@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { batchCreateAttachments, deleteOrganization, getOrganization, listAttachments, presignAttachmentUrls, updateOrganization } from 'sdk';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';

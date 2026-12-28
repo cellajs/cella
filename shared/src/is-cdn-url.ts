@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 2143afd6)
 
 import { appConfig } from './config-builder/app-config.ts';
 import { isOriginIn } from './utils/url-origin.ts';

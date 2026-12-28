@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { ProductEntityType, YjsDocKey } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 import { getValidProduct } from '#/permissions/get-valid-product';
 

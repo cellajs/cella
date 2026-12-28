@@ -5,7 +5,7 @@ import { hrTimeToMilliseconds } from '@opentelemetry/core';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import { activeSpanIsSampled, type CleanSpanAttributes, type TraceContext } from 'shared/telemetry/tracing';
-import { log, service } from './pino';
+import { log, serviceTelemetry } from './pino';
 
 /** Logs ended spans at trace level and ensures `createOtelSDK` creates a tracer provider without an exporter. */
 const debugProcessor: SpanProcessor = {
@@ -21,7 +21,7 @@ const debugProcessor: SpanProcessor = {
 
 /** OpenTelemetry SDK instance for `<slug>-cdc`. */
 export const otel: OtelSDK = createOtelSDK({
-  service,
+  service: serviceTelemetry,
   spanProcessors: [debugProcessor],
   // Monitors `cdcDb` pool connections only; the replication connection is unpooled.
   pool: { name: 'cdc', load: async () => (await import('./db')).cdcDb.$client },
@@ -59,11 +59,11 @@ meter
 meter
   .createObservableGauge('cdc.replication.status', { description: 'Replication status (0=stopped, 1=paused, 2=active)' })
   .addCallback(async (result) => {
-    const { replicationStatus } = await import('./replication-status');
+    const { replicationStatus } = await import('./replication-health-status');
     result.observe(replicationStatusValues[replicationStatus()]);
   });
 
-const tracer = trace.getTracer(service.name);
+const tracer = trace.getTracer(serviceTelemetry.name);
 
 /** The errors a sampled span of `withSpan` recorded: their log lines carry `spanHoldsException`. */
 const recordedOnSpans = new WeakSet<object>();

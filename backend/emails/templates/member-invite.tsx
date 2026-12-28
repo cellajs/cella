@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { type ChannelEmailStatic, endingFor, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
@@ -25,19 +25,19 @@ export const memberInviteEmail = defineEmailTemplate<ChannelEmailStatic, MemberI
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);
     return {
-      subject: i18n.t(`backend:email.member_invite.subject${scope}`, { lng, senderName, entityName, organizationName, ...plainText }),
-      previewText: i18n.t('backend:email.member_invite.preview', { lng, entityName, ...plainText }),
-      headerHtml: i18n.t('backend:email.member_invite.title', { lng, entityName }),
-      hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
+      subject: emailI18n.t(`backend:email.member_invite.subject${scope}`, { lng, senderName, entityName, organizationName, ...plainText }),
+      previewText: emailI18n.t('backend:email.member_invite.preview', { lng, entityName, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.member_invite.title', { lng, entityName }),
+      hiText: emailI18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
       // `senderHtml` already escaped the name and address; the translation inserts `sender` unescaped.
-      bodyHtml: i18n.t(`backend:email.member_invite.text${scope}`, {
+      bodyHtml: emailI18n.t(`backend:email.member_invite.text${scope}`, {
         lng,
         entityName,
         organizationName,
         sender: senderHtml(lng, senderName, senderEmail),
-        role: i18n.t(`c:${role}`, { lng }),
+        role: emailI18n.t(`c:${role}`, { lng }),
       }),
-      buttonText: i18n.t('c:accept', { lng }),
+      buttonText: emailI18n.t('c:accept', { lng }),
       endingHtml: `${endingFor(lng, 'invitation')} ${replyToSenderText(lng, { senderName, senderEmail })}`,
       senderName,
     };

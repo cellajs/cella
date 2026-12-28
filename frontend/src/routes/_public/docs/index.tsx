@@ -2,7 +2,7 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import { DocsLandingPage } from '~/modules/docs/docs-landing-page';
-import { docsConfig, ensureDocPageComponent } from '~/modules/page/content';
+import { docsConfig, ensureDocPageComponent } from '~/modules/page/docs-pages';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_public/docs/')({

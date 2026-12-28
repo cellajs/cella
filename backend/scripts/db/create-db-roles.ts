@@ -5,7 +5,7 @@ import { escapeLiteral } from 'pg';
 import pc from 'picocolors';
 import { getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
-import { durationSuffix, timestamp } from '#/utils/console';
+import { durationSuffix, timestamp } from '#/utils/spinner';
 
 const requiredRoles = ['runtime_role', 'admin_role', 'yjs_role'] as const;
 

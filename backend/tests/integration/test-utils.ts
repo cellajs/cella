@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import type { ChangeEventType } from 'shared';
-import { defaultCdcSlotName } from 'shared/sync/replication';
+import { defaultCdcSlotName } from 'shared/sync/replication-constants';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { baseDb as db } from '#/db/db';
 import { activityBus } from '#/lib/activity-bus';

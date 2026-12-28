@@ -3,7 +3,7 @@
 import type { HttpBindings } from '@hono/node-server';
 import type { Context } from 'hono';
 import type { AccessScope, OrganizationFlags, OrganizationSetupConfig } from 'shared';
-import type { ErrorKey } from '#/core/error';
+import type { ErrorKey } from '#/core/app-error';
 import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';

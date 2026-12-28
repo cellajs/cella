@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
-import { isUnpublishedDraft } from 'shared/published-rows';
+import { isUnpublishedDraft } from 'shared/unpublished-draft';
 import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
 import { fetchWithinRateLimit } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';

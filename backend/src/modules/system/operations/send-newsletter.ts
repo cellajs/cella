@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
 import { buildUnsubscribeLink } from '#/modules/notification/helpers/category-token';
 import { withPublicImageUrls } from '#/modules/system/helpers/with-public-image-urls';

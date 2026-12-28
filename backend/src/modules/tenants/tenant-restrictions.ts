@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { appConfig, type EntityType, type RestrictionCap, recordFromKeys, type TenantKind, type TenantKindConfig, tenantKindValues } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 import { applyMergePatch, type MergePatch } from '#/utils/merge-patch';
 

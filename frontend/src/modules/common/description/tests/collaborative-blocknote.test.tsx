@@ -24,7 +24,7 @@ vi.mock('~/modules/common/blocknote/blocknote-editor', () => ({
   },
 }));
 vi.mock('~/modules/common/blocknote/lazy-full-html', () => ({
-  BlockNoteFullHtml: ({ defaultValue }: { defaultValue: string }) => <div data-static>{defaultValue}</div>,
+  LazyBlockNoteFullHtml: ({ defaultValue }: { defaultValue: string }) => <div data-static>{defaultValue}</div>,
 }));
 // One loose record for every phase: the component reads `transport` only when ready, `reason` and `wasReady` only when ended.
 const connectionDefaults = {

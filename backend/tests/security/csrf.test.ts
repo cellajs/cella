@@ -11,7 +11,7 @@ import { clearSecurityTestData } from './helpers';
  * A JSON request needs no check: another origin cannot send one without a CORS grant, and the API grants none.
  */
 describe('cross-site form posts', async () => {
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
 
   afterEach(async () => await clearSecurityTestData());
 

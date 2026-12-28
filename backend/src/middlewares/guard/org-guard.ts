@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { xMiddleware } from '#/core/x-middleware';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { isMembershipRow } from '#/modules/memberships/helpers/select';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import { loadOrganization } from '#/modules/organization/organization-queries';
 
 /**

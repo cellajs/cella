@@ -3,7 +3,7 @@
 import { and, eq, not } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import { baseDb as db } from '#/db/db';
+import { baseDb } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { activeSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
@@ -29,7 +29,7 @@ if (!email) {
   process.exit(1);
 }
 
-const [owner] = await db.select({ userId: emailsTable.userId }).from(emailsTable).where(eq(emailsTable.email, email));
+const [owner] = await baseDb.select({ userId: emailsTable.userId }).from(emailsTable).where(eq(emailsTable.email, email));
 if (!owner) {
   console.error(`No user holds ${email}.`);
   process.exit(1);
@@ -40,17 +40,17 @@ const deviceName = 'session:issue';
 const now = getIsoDate();
 
 // Ended sessions of earlier runs would otherwise fill the user's sessions list for the retention period
-await db
+await baseDb
   .delete(sessionsTable)
   .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(activeSessionWhere(now))));
 
 const hours = Number(hoursArg ?? 24);
 const { raw: sessionSecret, hash: secretHash } = newHashedToken();
-const held = await findHeldFactors({ var: { db } }, { userId: owner.userId });
+const held = await findHeldFactors({ var: { db: baseDb } }, { userId: owner.userId });
 const factor = countingFactorMethods().find((method) => held?.[method]);
 const stepUp = factor ? newHashedToken() : null;
 
-await db.insert(sessionsTable).values({
+await baseDb.insert(sessionsTable).values({
   id: generateId(),
   secretHash,
   userId: owner.userId,

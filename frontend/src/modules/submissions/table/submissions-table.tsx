@@ -13,7 +13,7 @@ import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { submissionsListQueryOptions } from '~/modules/submissions/query';
 import { submissionsRouteSearchParamsSchema } from '~/modules/submissions/search-params-schemas';
 import { SubmissionsTableBar } from '~/modules/submissions/table/submissions-bar';
-import { useColumns } from '~/modules/submissions/table/submissions-columns';
+import { useSubmissionsColumns } from '~/modules/submissions/table/submissions-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function SubmissionsTable() {
@@ -22,7 +22,7 @@ export function SubmissionsTable() {
 
   const { q, orderBy } = search;
 
-  const columnState = useColumns();
+  const columnState = useSubmissionsColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = submissionsListQueryOptions(search);

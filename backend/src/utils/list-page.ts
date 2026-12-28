@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { requireReadableRows } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import type { SliceRows } from '#/db/utils/list-total';

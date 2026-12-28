@@ -2,7 +2,7 @@
 
 import { listMembers } from 'sdk';
 import { appConfig } from 'shared';
-import { buildTestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { EmailButton, EmailLayout, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
@@ -11,11 +11,11 @@ export const waitlistApprovedEmail = defineEmailTemplate<Record<string, never>>(
   name: 'waitlist-approved',
   translate(lng) {
     return {
-      subject: i18n.t('backend:email.waitlist_approved.subject', { lng, ...plainText }),
-      previewText: i18n.t('backend:email.waitlist_approved.preview', { lng, ...plainText }),
-      headerHtml: i18n.t('backend:email.waitlist_approved.title', { lng }),
-      bodyHtml: i18n.t('backend:email.waitlist_approved.text', { lng }),
-      buttonText: i18n.t('c:sign_up', { lng }),
+      subject: emailI18n.t('backend:email.waitlist_approved.subject', { lng, ...plainText }),
+      previewText: emailI18n.t('backend:email.waitlist_approved.preview', { lng, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.waitlist_approved.title', { lng }),
+      bodyHtml: emailI18n.t('backend:email.waitlist_approved.text', { lng }),
+      buttonText: emailI18n.t('c:sign_up', { lng }),
       signUpUrl: `${appConfig.frontendUrl}/auth/authenticate`,
       endingHtml: endingFor(lng, 'reply'),
     };

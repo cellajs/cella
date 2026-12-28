@@ -3,7 +3,7 @@
 import { appConfig, isSwitchOn } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { OrgContext, RequestContext } from '#/core/context';
-import { toClientError } from '#/lib/error';
+import { toClientError } from '#/lib/error-handler';
 import type { McpTool } from '#/modules/mcp/mcp-tools';
 
 /** Implemented revisions, newest first: those that open with `initialize`, never the stateless 2026-07-28. */

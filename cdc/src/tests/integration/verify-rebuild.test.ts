@@ -13,7 +13,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { cdcPublicationName, resourceLimits } from '../../constants';
 import { env } from '../../env';
-import { metrics } from '../../lib/cdc-metrics';
+import { cdcMetrics } from '../../lib/cdc-metrics';
 import { cdcDb } from '../../lib/db';
 import { fence } from '../../lib/fence';
 import { replicationState } from '../../lib/replication-state';
@@ -27,7 +27,7 @@ import {
   startCounterVerifySchedule,
   stopCounterVerifySchedule,
   verifySyncCounters,
-} from '../../pipeline/verify';
+} from '../../pipeline/sync-counters';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, startCdcPipeline, waitFor } from './pipeline-harness';
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
@@ -531,7 +531,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(others).toEqual([]);
       expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: rejected.message });
       expect(replicationState.failure).toBeNull();
-      expect(metrics.lagBytes).toBeLessThan(resourceLimits.health.walLagUnhealthyBytes);
+      expect(cdcMetrics.lagBytes).toBeLessThan(resourceLimits.health.walLagUnhealthyBytes);
 
       await readAgain();
       const later = await insertAttachment();

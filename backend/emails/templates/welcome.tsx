@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import welcomeConfig from '../../../shared/json/text-blocks.app.json';
 import { EmailGreeting, EmailLayout, EmailText } from '../components';
 import { Link } from '../components/primitives';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { smallTextStyle } from '../styles';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
@@ -25,7 +25,7 @@ export const welcomeEmailTemplate = defineEmailTemplate<Record<string, never>, W
     return {
       subject: withAppName(welcomeEmail.subject),
       previewText: withAppName(welcomeEmail.subject),
-      hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
+      hiText: emailI18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
       intro: welcomeEmail.intro.map(withAppName),
       stepsHeading: withAppName(welcomeEmail.stepsHeading),
       steps: welcomeEmail.steps,

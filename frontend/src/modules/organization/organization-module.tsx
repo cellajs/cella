@@ -2,7 +2,7 @@
 
 import { defineFrontendModule } from '~/lib/module';
 import { dangerToolBase, detailsToolBase, generalToolBase, tabsToolBase } from '~/modules/entities/channel-settings-tools';
-import { openCreateOrganizationDialog } from '~/modules/organization/create-organization-form';
+import { openCreateOrganizationDialog } from '~/modules/organization/create-organization-dialog';
 import { fetchOrganization, organizationsListQueryOptions } from '~/modules/organization/query';
 import { getRouter } from '~/routes/-router-instance';
 import { lazyNamed } from '~/utils/lazy-named';

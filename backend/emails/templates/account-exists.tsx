@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
@@ -15,12 +15,12 @@ export const accountExistsEmail = defineEmailTemplate<AccountExistsStatic>()({
   name: 'account-exists',
   translate(lng, { name }) {
     return {
-      subject: i18n.t('backend:email.account_exists.subject', { lng, ...plainText }),
-      previewText: i18n.t('backend:email.account_exists.preview', { lng, ...plainText }),
-      headerHtml: i18n.t('backend:email.account_exists.title', { lng }),
-      hiText: name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      bodyHtml: i18n.t('backend:email.account_exists.text', { lng }),
-      buttonText: i18n.t('c:sign_in', { lng }),
+      subject: emailI18n.t('backend:email.account_exists.subject', { lng, ...plainText }),
+      previewText: emailI18n.t('backend:email.account_exists.preview', { lng, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.account_exists.title', { lng }),
+      hiText: name ? emailI18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
+      bodyHtml: emailI18n.t('backend:email.account_exists.text', { lng }),
+      buttonText: emailI18n.t('c:sign_in', { lng }),
       signInUrl: `${appConfig.frontendUrl}/auth/authenticate`,
       endingHtml: endingFor(lng, 'ignore'),
     };

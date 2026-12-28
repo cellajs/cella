@@ -10,7 +10,6 @@ import { useColumnVisibility } from '~/modules/common/data-table/use-column-visi
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { extensionLabel, extensionValue } from '~/modules/docs/helpers/extension-value';
 import { operationLinkOptions } from '~/modules/docs/helpers/reference-links';
-import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import { AccessCell, type AccessValue } from '~/modules/docs/operations/access-explanation';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
 import { openOperationSheet } from '~/modules/docs/operations/operation-detail';
@@ -21,6 +20,7 @@ import { TagBadges } from '~/modules/docs/tag-table';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 import { isModifiedClick } from '~/utils/is-modified-click';
+import { upperFirst } from '~/utils/upper-first';
 
 /** Tag kinds whose columns start hidden to keep the default table narrow; the columns menu shows them. */
 const hiddenTagKinds = new Set(['maintainer', 'entity']);
@@ -28,7 +28,7 @@ const hiddenTagKinds = new Set(['maintainer', 'entity']);
 /** Extensions that decide whether a request gets through: their cells take the content color, the others stay muted. */
 const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
 
-export const useColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: string[] = []) => {
+export const useOperationsColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: string[] = []) => {
   const { t, i18n } = useTranslation();
 
   const extensionColumns: TableColumn<GenOperationSummary>[] = extensions.map((ext) => ({

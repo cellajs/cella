@@ -13,7 +13,7 @@ vi.mock('#/lib/jobs-health', async (importOriginal) => {
 });
 
 async function fetchHealth(query = '') {
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
   return app.fetch(new Request(`http://localhost/health${query}`));
 }
 

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { activityBus, type ProductActivityEvent } from '#/lib/activity-bus';

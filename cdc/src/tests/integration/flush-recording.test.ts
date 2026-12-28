@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
-import { actPrefix, provenancePrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication-constants';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
@@ -25,7 +25,7 @@ import { replicationState } from '../../lib/replication-state';
 import { wsClient } from '../../network/websocket-client';
 import { collectMessage, drainBuffers, flushHasFailed, resetBuffers } from '../../pipeline/collect-message';
 import { parseMessage } from '../../pipeline/parse-message';
-import { recordAndHandOver } from '../../pipeline/record-flush';
+import { recordFlush } from '../../pipeline/record-flush';
 import type { PendingChange } from '../../types';
 import { dmlMessage, pendingChange } from '../factories';
 import { type AttachmentHome, seedAttachmentHome } from './pipeline-harness';
@@ -162,7 +162,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const delivery = async () => [[await changeFor('insert', first, lsns[0])], [await changeFor('insert', second, lsns[1])]];
     const before = await counts();
 
-    await recordAndHandOver(await delivery());
+    await recordFlush(await delivery());
 
     const recorded = await counts();
     expect(await activitiesOf([first, second])).toBe(2);
@@ -178,7 +178,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
     // The same changes again, as after a restart that read from an unacknowledged position.
     handedOver = [];
-    await recordAndHandOver(await delivery());
+    await recordFlush(await delivery());
 
     expect(await activitiesOf([first, second])).toBe(2);
     expect(await counts()).toEqual(recorded);
@@ -197,14 +197,14 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     ];
     const before = await counts();
 
-    await recordAndHandOver(await delivery());
+    await recordFlush(await delivery());
 
     const recorded = await counts();
     expect(await activitiesOf([first, second, third])).toBe(3);
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 3);
     expect([await seqOf(first), await seqOf(second), await seqOf(third)]).toEqual([recorded.sequence - 2, recorded.sequence - 1, recorded.sequence]);
 
-    await recordAndHandOver(await delivery());
+    await recordFlush(await delivery());
 
     expect(await activitiesOf([first, second, third])).toBe(3);
     expect(await counts()).toEqual(recorded);
@@ -221,7 +221,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const before = await counts();
 
     // Two source transactions, flushed together: the create comes first in the WAL.
-    await recordAndHandOver([[created], [edited]]);
+    await recordFlush([[created], [edited]]);
 
     const recorded = await counts();
     expect(recorded.sequence).toBe((before.sequence ?? 0) + 2);
@@ -267,7 +267,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     badChange.result.activity.organizationId = null;
     const before = await counts();
 
-    await expect(recordAndHandOver([[goodChange], [badChange]])).rejects.toThrow('No organization');
+    await expect(recordFlush([[goodChange], [badChange]])).rejects.toThrow('No organization');
 
     // One transaction for the whole flush: the good change waits with the one that failed.
     expect(await activitiesOf([good, bad])).toBe(0);
@@ -276,12 +276,12 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(handedOver).toEqual([]);
 
     // Read again, still failing: nothing changes however often.
-    await expect(recordAndHandOver([[goodChange], [badChange]])).rejects.toThrow('No organization');
+    await expect(recordFlush([[goodChange], [badChange]])).rejects.toThrow('No organization');
     expect(await counts()).toEqual(before);
 
     // Once the cause is gone the same changes are recorded, once.
     badChange.result.activity.organizationId = organizationId;
-    await recordAndHandOver([[goodChange], [badChange]]);
+    await recordFlush([[goodChange], [badChange]]);
 
     const recorded = await counts();
     expect(await activitiesOf([good, bad])).toBe(2);
@@ -404,13 +404,13 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       throw new Error('The API is not reachable');
     });
 
-    await expect(recordAndHandOver([[change]])).rejects.toThrow('The API is not reachable');
+    await expect(recordFlush([[change]])).rejects.toThrow('The API is not reachable');
 
     const recorded = await counts();
     expect(await activitiesOf([id])).toBe(1);
 
     // The stream is read again from the unacknowledged position: recorded once, handed over now.
-    await recordAndHandOver([[change]]);
+    await recordFlush([[change]]);
 
     expect(await counts()).toEqual(recorded);
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 1);
@@ -441,7 +441,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
         sent.push({ type: activity.type, subjectId: activity.subjectId, rowId: rowData?.id });
       });
 
-      await recordAndHandOver(changes.map((change) => [change]));
+      await recordFlush(changes.map((change) => [change]));
 
       // Each message carries its one whole row.
       expect(sent).toEqual([
@@ -467,7 +467,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     const before = await counts();
 
     try {
-      await recordAndHandOver([[pendingChange(nextLsn(), result)]]);
+      await recordFlush([[pendingChange(nextLsn(), result)]]);
 
       const [activity] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.subjectId, organizationId));
       expect(activity).toMatchObject({ type: 'organization.updated', organizationId });
@@ -492,7 +492,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     );
     const before = await counts();
 
-    await recordAndHandOver([changes]);
+    await recordFlush([changes]);
 
     expect(await activitiesOf([id])).toBe(2500);
     expect((await counts()).sequence).toBe((before.sequence ?? 0) + 2500);

@@ -19,7 +19,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let organization: { id: string };
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
@@ -30,13 +30,13 @@ describe('Product existence (getValidProduct)', async () => {
   const attachmentUrl = (id: string) => `/organizations/${organization.id}/attachments/${id}`;
 
   const read = async (id: string, headers: Record<string, string>) => {
-    const response = await baseApp.request(attachmentUrl(id), { headers });
+    const response = await apiApp.request(attachmentUrl(id), { headers });
     return { status: response.status, body: await response.json() };
   };
 
   const rename = async (id: string, headers: Record<string, string>) => {
     const stx = mockStxFor('name');
-    const response = await baseApp.request(attachmentUrl(id), { method: 'PATCH', headers, body: JSON.stringify({ ops: { name: 'Renamed' }, stx }) });
+    const response = await apiApp.request(attachmentUrl(id), { method: 'PATCH', headers, body: JSON.stringify({ ops: { name: 'Renamed' }, stx }) });
     return { status: response.status, body: await response.json() };
   };
 

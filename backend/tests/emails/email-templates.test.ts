@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { getEmailTemplates } from '#/lib/module';
 import '#/modules.app'; // composition root: registers every module's email templates
 import enBackend from '../../../shared/locales/en/backend.json';
+import { emailI18n } from '../../emails/email-i18n';
 import { emailFrame } from '../../emails/frame';
-import { i18n } from '../../emails/i18n';
 import { emailPreviewList, previewPath, previewRequestDetails } from '../../emails/preview-fixtures';
 import { render } from '../../emails/renderer/render';
 import { accountSecurityEmail } from '../../emails/templates/account-security';
@@ -25,7 +25,7 @@ describe('email translation fallback', () => {
       const broken: string[] = [];
 
       for (const key of enEmailKeys) {
-        const result: string = i18n.t(`backend:${key}`, { lng });
+        const result: string = emailI18n.t(`backend:${key}`, { lng });
         // i18next returns the key itself when it cannot resolve it.
         if (result === key || result === `backend:${key}`) {
           broken.push(key);

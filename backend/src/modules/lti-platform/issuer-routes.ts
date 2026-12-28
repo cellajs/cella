@@ -3,9 +3,9 @@
 import { Hono } from 'hono';
 import type Provider from 'oidc-provider';
 import { servicePaths } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
-import { appErrorHandler } from '#/lib/error';
+import { appErrorHandler } from '#/lib/error-handler';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { ltiLaunchLimiter, ltiToolRegistrationLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -32,7 +32,7 @@ const authenticationParams = async (ctx: RequestContext): Promise<Record<string,
  * The platform's LTI routes under the issuer, beside the provider; each returns 404 while `has.ltiPlatform` is off.
  * The provider's dynamic client registration stays off: these routes admit an LTI tool only with a registration token.
  */
-export function createLtiIssuerApp(provider: Provider): Hono<Env> {
+export function createLtiIssuerRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
   app.use(setRequestId);

@@ -3,7 +3,7 @@
 import { appConfig, type EntityRole } from 'shared';
 import { type LinkTokenKind, tokenPolicies } from '#/modules/auth/core';
 import { TimeSpan } from '#/utils/time-span';
-import { i18n, plainText } from './i18n';
+import { emailI18n, plainText } from './email-i18n';
 
 /** What a membership email says of its channel and its sender, the same for every recipient. */
 export interface ChannelEmailStatic {
@@ -28,18 +28,18 @@ export const durationText = (lng: string, seconds: number) => {
 
 /** "This link expires in 15 minutes.", from the link kind's token policy: the email and the token cannot disagree. */
 export const linkExpiresText = (lng: string, kind: LinkTokenKind) =>
-  i18n.t('backend:email.link_expires', { lng, duration: spanText(lng, tokenPolicies[kind].ttl), ...plainText });
+  emailI18n.t('backend:email.link_expires', { lng, duration: spanText(lng, tokenPolicies[kind].ttl), ...plainText });
 
 /** Preview of an invitation to an address without an account: how to sign in and how long the link works. */
 export const invitePreviewText = (lng: string) =>
-  i18n.t('backend:email.invite_preview', { lng, duration: spanText(lng, tokenPolicies.invitation.ttl), ...plainText });
+  emailI18n.t('backend:email.invite_preview', { lng, duration: spanText(lng, tokenPolicies.invitation.ttl), ...plainText });
 
 /** Key suffix for text that states the organization beside a channel; an email about an organization passes no `organizationName`. */
 export const organizationScope = (organizationName?: string) => (organizationName ? '_in_organization' : '');
 
 /** Translated HTML telling a reader what to do when the email was not their doing. */
 export const endingFor = (lng: string, kind: 'ignore' | 'invitation' | 'no_change' | 'secure' | 'reply') =>
-  i18n.t(`backend:email.ending.${kind}`, { lng, accountUrl: `${appConfig.frontendUrl}/account` });
+  emailI18n.t(`backend:email.ending.${kind}`, { lng, accountUrl: `${appConfig.frontendUrl}/account` });
 
 const maxNameLength = 60;
 
@@ -55,8 +55,8 @@ export const nameInEmail = (name: string) => {
 
 /** The clause that replies reach the person who caused the email; empty without their address. */
 export const replyToSenderText = (lng: string, { senderName, senderEmail }: { senderName: string; senderEmail?: string }) =>
-  senderEmail ? i18n.t('backend:email.ending.reply_to_sender', { lng, senderName }) : '';
+  senderEmail ? emailI18n.t('backend:email.ending.reply_to_sender', { lng, senderName }) : '';
 
 /** The sender in translated HTML, with their address when known: anyone can type the same display name. */
 export const senderHtml = (lng: string, name: string, email?: string) =>
-  email ? i18n.t('backend:email.sender_with_address', { lng, name, email }) : i18n.t('backend:email.sender', { lng, name });
+  email ? emailI18n.t('backend:email.sender_with_address', { lng, name, email }) : emailI18n.t('backend:email.sender', { lng, name });

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { archiveCloses, type EntityActionType, type RowToCheck, rowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext, Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 

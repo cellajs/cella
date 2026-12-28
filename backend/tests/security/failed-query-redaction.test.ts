@@ -4,7 +4,7 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { toClientError } from '#/lib/error';
+import { toClientError } from '#/lib/error-handler';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
 import { failedInsertReason, failSubmissionInserts } from './helpers';
 
@@ -32,10 +32,10 @@ describe('failed queries in telemetry', () => {
     const undoFailingInserts = await failSubmissionInserts();
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
 
     // Postgres rejects the insert of this contact message. The query fails with its values bound.
-    const response = await baseApp.request('/submissions', {
+    const response = await apiApp.request('/submissions', {
       method: 'POST',
       headers: defaultHeaders,
       body: JSON.stringify({ email: `${nanoid(8)}@example.test`, kind: 'contact', message: `failing:${secret}` }),

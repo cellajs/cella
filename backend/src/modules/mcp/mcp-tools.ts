@@ -214,7 +214,7 @@ let appTools: Promise<readonly McpTool[]> | undefined;
 /** The tools of every module route, built once; `#/routes` is imported on first use because it imports this module. */
 export function getMcpTools(): Promise<readonly McpTool[]> {
   appTools ??= import('#/routes')
-    .then(({ baseApp }) => buildMcpTools(baseApp))
+    .then(({ apiApp }) => buildMcpTools(apiApp))
     .catch((error) => {
       appTools = undefined;
       throw error;

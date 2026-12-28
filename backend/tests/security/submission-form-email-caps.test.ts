@@ -13,7 +13,7 @@ afterEach(async () => await clearDatabase());
 
 /** Anyone may type anyone's address into the public submission form: each send is an email the attacker aims. */
 describe('Submission form email caps', async () => {
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
 
   const submit = async (email: string, kind: 'contact' | 'waitlist', message: string | null) =>
     (await app.request('/submissions', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email, kind, message }) })).status;

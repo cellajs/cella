@@ -3,7 +3,7 @@
 import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } from 'oauth4webapi';
 import { isFederationKey } from 'shared';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { type Federation, getFederation } from '#/modules/auth/core/federations/federations';

@@ -3,8 +3,8 @@
 import { z } from '@hono/zod-openapi';
 import { errors, jwtVerify } from 'jose';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type AuthMethod, knownAuthMethods } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
 import { type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';

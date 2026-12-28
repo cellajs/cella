@@ -4,8 +4,8 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { toSnakeCase } from 'drizzle-orm/casing';
 import type { MiddlewareHandler } from 'hono';
 import { type AccessScope, accessScopes, hierarchy } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import {
   collectExtensionMiddleware,
   createMetadataExtensions,

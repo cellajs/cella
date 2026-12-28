@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { hierarchy, isSeenTracked, type ProductEntityType, seenWindowMs } from 'shared';
-import { matchesUnseenFilters, seenKeys } from '~/modules/seen/helpers';
+import { matchesUnseenFilters, seenKeys } from '~/modules/seen/seen-channel';
 import { isSeenLocally } from '~/modules/seen/seen-store';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { isTombstone } from '~/query/lists/write-rows';

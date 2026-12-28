@@ -1,11 +1,11 @@
 // review:unreviewed
 
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { service } from './pino';
+import { serviceTelemetry } from './pino';
 
 /** The Yjs relay's OTel SDK: traces, metrics and logs. */
 export const otel: OtelSDK = createOtelSDK({
-  service,
+  service: serviceTelemetry,
   pool: { name: 'yjs', load: async () => (await import('../data/db')).db.$client },
 });
 

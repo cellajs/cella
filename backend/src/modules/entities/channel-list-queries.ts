@@ -9,7 +9,7 @@ import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 /** Channel list scope: all rows in an organization, another user's memberships, or the caller's own. */
 export type ChannelListNarrowing =
@@ -85,7 +85,7 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
   const where = and(
     readableChannelsWhere(ctx, table),
     undeletedTenantWhere(organizationColumn),
-    searchFilter([table.name], q),
+    searchWhere([table.name], q),
     includeArchived ? undefined : eq(table.archived, false),
     organizationId ? eq(organizationColumn, organizationId) : undefined,
     ...narrowingWhere(),

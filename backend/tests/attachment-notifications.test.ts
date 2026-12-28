@@ -3,7 +3,7 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { listNotifications, updateAttachment } from 'sdk';
 import { appConfig } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb, getSeedDb } from '#/db/db';

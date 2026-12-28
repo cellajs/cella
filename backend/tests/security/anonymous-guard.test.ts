@@ -33,8 +33,8 @@ const switchedOff = new Set(['route_not_found', 'invalid_auth_method']);
 
 /** Operations that authenticate a session and bind it to no tenant, read from the app's OpenAPI document. */
 const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guard', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'guard', version: '0' } });
   return Object.entries(paths).flatMap(([path, item]) =>
     httpMethods.flatMap((method) => {
       const operation = item?.[method] as Operation | undefined;
@@ -50,7 +50,7 @@ const userLevelOperations = async (): Promise<UserLevelOperation[]> => {
 /** Beyond its memberships' tenant routes, an anonymous session reaches only the routes that carry `xAnonymous`. */
 describe('Anonymous guard', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
 
   it('rejects an anonymous session on every user-level operation that does not admit one, and admits the ones that do', async () => {
     const taken = await call(createDemo, { headers: { ...defaultHeaders, 'x-forwarded-for': '10.0.9.1' } });
@@ -64,7 +64,7 @@ describe('Anonymous guard', async () => {
     for (const { operationId, method, path, admits, switched } of operations) {
       // Any value fills a path param: the guard runs before validation. A stream is aborted once its status is in.
       const controller = new AbortController();
-      const response = await baseApp.request(path.replace(/\{[^}]+\}/g, 'any'), { method: method.toUpperCase(), headers, signal: controller.signal });
+      const response = await apiApp.request(path.replace(/\{[^}]+\}/g, 'any'), { method: method.toUpperCase(), headers, signal: controller.signal });
       const rejected = response.status === 400 || response.status === 403 || response.status === 404;
       const body = rejected ? ((await response.json().catch(() => undefined)) as { type?: string } | undefined) : undefined;
       controller.abort();

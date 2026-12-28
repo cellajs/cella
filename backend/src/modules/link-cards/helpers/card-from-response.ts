@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { isPlayerOfPage, linkHostname } from 'shared/documents/validate-block-media-urls';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import type { GuardedResponse } from '#/lib/guarded-fetch';
 import type { LinkImageKind } from '#/lib/transloadit';
 import { extractHead, type PageHead } from '#/modules/link-cards/helpers/extract-head';

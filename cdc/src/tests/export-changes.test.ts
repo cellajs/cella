@@ -27,7 +27,7 @@ vi.mock('../pipeline/send-named-events', () => ({ sendNamedEvents }));
 const { changeEventsOf, eventRecordOf, actEventsOf } = await import('../pipeline/export-changes');
 const { parseAct } = await import('../pipeline/parse-activity-message');
 const { parseMessage } = await import('../pipeline/parse-message');
-const { recordAndHandOver } = await import('../pipeline/record-flush');
+const { recordFlush } = await import('../pipeline/record-flush');
 
 const organizationId = '0193aa20-0000-7000-8000-000000000001';
 const userId = '0193aa20-0000-7000-8000-000000000002';
@@ -234,8 +234,8 @@ describe('what a recorded change or act sends a monitor', () => {
     const delivery = () => [
       [pendingChange('0/A1', changeOf('insert', 'memberships', membership, byAdmin)), { lsn: '0/A2', commitEndLsn: '0/A2', activity: signIn }],
     ];
-    await recordAndHandOver(delivery());
-    await recordAndHandOver(delivery());
+    await recordFlush(delivery());
+    await recordFlush(delivery());
     expect(sendNamedEvents.mock.calls.map(([changes, acts]) => [changes.length, acts.length])).toEqual([
       [1, 1],
       [0, 0],

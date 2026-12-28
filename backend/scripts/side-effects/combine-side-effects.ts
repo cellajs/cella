@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pc from 'picocolors';
-import { checkMark, tildeMark } from '#/utils/console';
+import { checkMark, tildeMark } from '#/utils/spinner';
 import { sideEffectsFile } from './side-effects-file';
 
 /** Raw SQL that Drizzle Kit cannot derive from the schema diff, combined with every other block into the side-effects file. */

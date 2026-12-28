@@ -8,7 +8,7 @@ import { spyAnchorId } from '~/hooks/scroll-spy';
 import { RegisterSpySections } from '~/hooks/use-scroll-spy';
 import { Spinner } from '~/modules/common/spinner';
 import { DocsTileCard } from '~/modules/docs/docs-landing-page';
-import { type DocReview, getDocPageComponent, pageSectionId, useChildDocPages, useDocPage } from '~/modules/page/content';
+import { type DocReview, getDocPageComponent, pageSectionId, useChildDocPages, useDocPage } from '~/modules/page/docs-pages';
 import { mdxComponents } from '~/modules/page/mdx-components';
 import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';

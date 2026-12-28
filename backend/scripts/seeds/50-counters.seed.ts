@@ -5,7 +5,7 @@ import { getSeedDb } from '#/db/db';
 import { env } from '#/env';
 import { recountChannelCounters, recountViewCounts } from '#/modules/entities/counters-queries';
 import { requestSyncCounters } from '#/modules/entities/sync-requests';
-import { startSpinner, succeedSpinner } from '#/utils/console';
+import { startSpinner, succeedSpinner } from '#/utils/spinner';
 import type { SeedScript } from '../types';
 
 const db = getSeedDb();

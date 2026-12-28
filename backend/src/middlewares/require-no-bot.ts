@@ -2,8 +2,8 @@
 
 import type { MiddlewareHandler } from 'hono';
 import { isbot } from 'isbot';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 
 /** Rejects (400) requests whose User-Agent identifies a bot. */
 export const requireNoBot: MiddlewareHandler<Env> = async (ctx, next) => {

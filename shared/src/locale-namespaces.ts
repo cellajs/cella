@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 5a16546f)
 
 import namespaces from '../locales/namespaces.json' with { type: 'json' };
 

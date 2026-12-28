@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { writeTransaction } from '#/db/write-transaction';
 import { deleteInvitations, findInvitationInOrg } from '#/modules/memberships/invitations-queries';
 import { requireMemberManagement } from '#/permissions/role-assignment';

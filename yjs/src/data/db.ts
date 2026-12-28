@@ -4,7 +4,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa, verifiedPostgresConnection } from 'shared/service/postgres-tls';
-import { createPgConnection, type Tx, transactionOpenedWith } from '#/db/create-connection';
+import { createPgConnection, type Tx, transactionOpenedWith } from '#/db/create-pg-connection';
 import { withTenantConnection } from '#/db/tenant-connections';
 import { tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { resourceLimits } from '../constants';

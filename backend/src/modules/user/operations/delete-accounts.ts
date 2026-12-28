@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { writeTransaction } from '#/db/write-transaction';
 import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
 import { closeSessions } from '#/modules/auth/core';

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it, vi } from 'vitest';
-import { withVariablesFrom } from '~/query/writes/prepared-mutation';
+import { withVariablesFrom } from '~/query/writes/with-variables-from';
 
 interface Vars {
   id: string;

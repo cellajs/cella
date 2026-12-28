@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type FindConnectionsClaimingOpts, findConnectionsClaiming } from '#/modules/connections/connections-queries';
 
 /**

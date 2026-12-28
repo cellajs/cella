@@ -9,7 +9,7 @@ import { useSearchParams } from '~/hooks/use-search-params';
 import { attachmentsCanonicalOptions, attachmentsListQueryOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { attachmentsSearchDefaults, attachmentsSearchSchema } from '~/modules/attachment/search-params-schemas';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
-import { useColumns } from '~/modules/attachment/table/attachments-columns';
+import { useAttachmentsColumns } from '~/modules/attachment/table/attachments-columns';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
@@ -45,7 +45,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
 
   const { q, orderBy, kinds, shared } = search;
 
-  const columnState = useColumns();
+  const columnState = useAttachmentsColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The unfiltered list uses the canonical query, which the background fill prefetches.

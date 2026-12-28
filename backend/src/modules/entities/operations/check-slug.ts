@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext, TenantDbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries';
-import type { RejectionState } from '#/utils/batch-rejections';
+import type { RejectionState } from '#/utils/rejection-state';
 
 /** The slug scope of a channel type: an organization's slug is its name in the URL, a channel below it stays private to the organization. */
 const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>

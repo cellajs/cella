@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { stxSchema } from 'shared/sync/stx';
 import { batchDeleteMax } from 'shared/sync/sync-pace';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { hlcMaxLength, isValidHLC } from '#/core/stx/hlc';
 import { boundedRecord, idsBodySchema } from '#/schemas/common-schemas';
 import { mockStxBase } from '#/schemas/sync-transaction-mocks';

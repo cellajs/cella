@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { actorKinds } from '#/modules/actors/actors-db';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { EmailGreeting, EmailLayout, EmailText, SafeHtml } from '../../../../emails/components';
-import { i18n, plainText } from '../../../../emails/i18n';
+import { emailI18n, plainText } from '../../../../emails/email-i18n';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../../../../emails/types';
 
 interface DigestStatic {
@@ -21,12 +21,12 @@ export const digestEmail = defineEmailTemplate<DigestStatic, DigestRecipient>()(
   translate(lng, { daily }, param = plainParam) {
     const key = daily ? 'daily' : 'weekly';
     return {
-      subject: i18n.t(`c:email.digest.${key}.subject`, { lng }),
-      previewText: i18n.t(`c:email.digest.${key}.preview`, { lng }),
-      headerHtml: i18n.t(`c:email.digest.${key}.title`, { lng }),
-      hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
-      introText: i18n.t('c:email.digest.intro', { lng }),
-      unsubscribeText: i18n.t('c:email.unsubscribe_digest', { lng }),
+      subject: emailI18n.t(`c:email.digest.${key}.subject`, { lng }),
+      previewText: emailI18n.t(`c:email.digest.${key}.preview`, { lng }),
+      headerHtml: emailI18n.t(`c:email.digest.${key}.title`, { lng }),
+      hiText: emailI18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
+      introText: emailI18n.t('c:email.digest.intro', { lng }),
+      unsubscribeText: emailI18n.t('c:email.unsubscribe_digest', { lng }),
     };
   },
   component({ previewText, headerHtml, hiText, introText, unsubscribeText, sectionsHtml, unsubscribeLink, frame }) {

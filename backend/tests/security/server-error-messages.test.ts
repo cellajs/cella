@@ -12,10 +12,10 @@ const testMode = appConfig.mode;
 /** Sends a submission whose insert Postgres rejects (see `failSubmissionInserts`), in the given app mode. */
 const failQueryIn = async (mode: typeof appConfig.mode) => {
   Reflect.set(appConfig, 'mode', mode);
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   // Built at run time: the test proves this value never reaches the client.
   const marker = `marker_${nanoid(16)}`;
-  const response = await baseApp.request('/submissions', {
+  const response = await apiApp.request('/submissions', {
     method: 'POST',
     headers: defaultHeaders,
     body: JSON.stringify({ email: `${nanoid(8)}@example.test`, kind: 'contact', message: `failing:${marker}` }),

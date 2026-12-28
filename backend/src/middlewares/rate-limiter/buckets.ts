@@ -3,9 +3,9 @@
 import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { RateLimiterDrizzle, RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { isRecord } from 'shared/utils/as-record';
+import { AppError, type ErrorKey } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError, type ErrorKey } from '#/core/error';
-import { baseDb as db } from '#/db/db';
+import { baseDb } from '#/db/db';
 import { env } from '#/env';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import type { Identifiers, LimiterStore, RateLimiterHandler, RateLimitIdentifier } from '#/middlewares/rate-limiter/types';
@@ -42,7 +42,7 @@ export const getRateLimiterInstance = (options: LimiterStoreOpts): LimiterStore 
     const insurance = new RateLimiterMemory(options);
     instance = new RateLimiterDrizzle({
       ...options,
-      storeClient: db,
+      storeClient: baseDb,
       schema: rateLimitsTable,
       insuranceLimiter: insurance,
       clearExpiredByTimeout: false,
@@ -65,7 +65,7 @@ const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - D
 const addToRow = (key: string, cost: number, duration: number, within?: number) => {
   const now = new Date();
   const expired = lte(rateLimitsTable.expire, now);
-  return db
+  return baseDb
     .insert(rateLimitsTable)
     .values({ key, points: cost, expire: new Date(now.getTime() + duration * 1000) })
     .onConflictDoUpdate({
@@ -164,7 +164,7 @@ export const reserveAttempt = async (
  */
 export const refundAttempt = async (store: LimiterStore, rateLimitKey: string, cost = 1) => {
   if (store instanceof RateLimiterDrizzle) {
-    await db
+    await baseDb
       .update(rateLimitsTable)
       .set({ points: sql`${rateLimitsTable.points} - ${cost}` })
       .where(and(eq(rateLimitsTable.key, store.getKey(rateLimitKey)), gte(rateLimitsTable.points, cost), gt(rateLimitsTable.expire, new Date())));
@@ -182,7 +182,7 @@ export const refundAttempt = async (store: LimiterStore, rateLimitKey: string, c
 export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string, points: number, blockSeconds: number): Promise<boolean> => {
   const now = new Date();
   if (store instanceof RateLimiterDrizzle) {
-    const blocked = await db
+    const blocked = await baseDb
       .update(rateLimitsTable)
       .set({ expire: new Date(now.getTime() + blockSeconds * 1000) })
       .where(and(eq(rateLimitsTable.key, store.getKey(rateLimitKey)), gte(rateLimitsTable.points, points), gt(rateLimitsTable.expire, now)))

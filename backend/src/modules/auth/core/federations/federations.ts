@@ -2,7 +2,7 @@
 
 import { appConfig, type FederationKey } from 'shared';
 import type { FederationConfig } from 'shared/config-builder/types';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { env } from '#/env';
 
 /** A federation of `appConfig.federations` with the client this deployment registered at it. */

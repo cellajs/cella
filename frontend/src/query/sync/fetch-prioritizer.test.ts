@@ -9,8 +9,8 @@ import { catchupLanes, cursorOf, keepOrgs, resetSyncCheckpoint, setCursor } from
 
 // Mock the boundaries: the range fetch, tiers, propagation, router.
 const fetchRange = vi.fn();
-vi.mock('~/query/sync/cache-ops', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/query/sync/cache-ops')>()),
+vi.mock('~/query/sync/sync-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/query/sync/sync-cache')>()),
   fetchRange: (...a: unknown[]) => fetchRange(...a),
 }));
 /** The ranges read, in order. */

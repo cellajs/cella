@@ -2,8 +2,8 @@
 
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
 import { createBaseApp } from '#/server';

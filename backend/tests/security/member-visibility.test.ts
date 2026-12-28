@@ -47,8 +47,8 @@ const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** Operations with a `userId` or `memberUserId` parameter, except those for system admins alone. */
 const operationsIdentifyingAPerson = async () => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
   return Object.values(paths).flatMap((item) =>
     httpMethods.flatMap((method) => {
       const operation = item[method];
@@ -61,8 +61,8 @@ const operationsIdentifyingAPerson = async () => {
 
 /** Each channel type's list that takes `memberUserId`: a get at the collection that the type's id follows in a path. */
 const channelListsNamingAPerson = async () => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
   return appConfig.channelEntityTypes.flatMap((channelType) =>
     Object.entries(paths).flatMap(([path, { get }]) => {
       const takesMember = get?.parameters?.some((parameter) => 'name' in parameter && parameter.name === 'memberUserId');
@@ -75,7 +75,7 @@ const channelListsNamingAPerson = async () => {
 /** A member whose role reads no one gets an outsider's response on every route that identifies a person. */
 describe('who sees whom', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const channelLists = await channelListsNamingAPerson();
   const db = getSeedDb();
   let org: { id: string };
@@ -98,7 +98,7 @@ describe('who sees whom', async () => {
   /** A channel list narrowed to the target's memberships, requested by path since its operation differs per channel type. */
   const listTargetChannels = (path: string, asker: Session) => {
     const url = path.replace('{organizationId}', org.id);
-    return baseApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(asker) });
+    return apiApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(asker) });
   };
 
   /** Every unseen person, missing or unrelated, gets this one rejection. */

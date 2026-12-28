@@ -18,7 +18,7 @@ export {
 } from './src/config-builder/entity-hierarchy.ts';
 
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';
-export { pathHomeId } from './src/config-builder/row-path.ts';
+export { pathHomeId } from './src/config-builder/path-home-id.ts';
 export type { CompanyAddress, RestrictionCap, TenantKind, TenantKindConfig } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty } from './src/config-builder/utils.ts';
@@ -61,9 +61,9 @@ export {
   sessionAccess,
   visitorViews,
 } from './src/permissions/index.ts';
-export { isUnpublishedDraft } from './src/published-rows.ts';
 export { isSeenTracked, seenGroupingChannelTypes } from './src/sync/seen-tracked.ts';
 export { seenBatchMax, seenWindowMs } from './src/sync/seen-window.ts';
+export { isUnpublishedDraft } from './src/unpublished-draft.ts';
 export { recordFromKeys } from './src/utils/object-keys.ts';
 export { toColumnName, toTableName } from './src/utils/schema-naming.ts';
 export type {

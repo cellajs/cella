@@ -42,19 +42,19 @@ const emailSettings = async (userId: string) => {
 
 /** Opens an unsubscribe link the way a reader, an email scanner or a link preview does. */
 const openLink = async (link: string) => {
-  const { baseApp } = await import('#/routes');
-  const response = await baseApp.request(link.replace(appConfig.apiUrl, ''), { headers: defaultHeaders });
+  const { apiApp } = await import('#/routes');
+  const response = await apiApp.request(link.replace(appConfig.apiUrl, ''), { headers: defaultHeaders });
   return { status: response.status, location: new URL(response.headers.get('location') ?? '', appConfig.frontendUrl) };
 };
 
 /** Posts a link the way one-click unsubscribe does (RFC 8058): a form post with no Origin or session. */
 const postLink = async (link: string, action: 'unsubscribe' | 'resubscribe' = 'unsubscribe', ip = defaultHeaders['x-forwarded-for']) => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const path = link.replace(appConfig.apiUrl, '');
   const target = action === 'unsubscribe' ? path : path.replace('/notifications/unsubscribe', '/notifications:resubscribe');
   const oneClick = { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip };
   const init = action === 'unsubscribe' ? { headers: oneClick, body: 'List-Unsubscribe=One-Click' } : { headers: defaultHeaders };
-  const response = await baseApp.request(target, { method: 'POST', ...init });
+  const response = await apiApp.request(target, { method: 'POST', ...init });
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
 };
 
@@ -136,9 +136,9 @@ describe('Unsubscribe links', () => {
     const reader = await member('newsletter-reader', true);
     await member('newsletter-left', false);
     const admin = await createSystemAdminUser('newsletter-sender@example.test');
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
 
-    const response = await baseApp.request('/system:send-newsletter?toSelf=false', {
+    const response = await apiApp.request('/system:send-newsletter?toSelf=false', {
       method: 'POST',
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
       body: JSON.stringify({ organizationIds: [organization.id], roles: [memberRole], subject: 'News', content: '<p>News</p>' }),

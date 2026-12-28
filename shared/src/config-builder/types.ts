@@ -346,6 +346,8 @@ export interface NavigationConfig<C extends string = string> {
   pageTabs: Partial<Record<C, 'menu'>>;
   /** Where a channel page's More button sits: the end of the page header or the end of the tab bar. */
   moreMenu: 'header' | 'tabs';
+  /** Where a channel page shows the viewer's role and Leave: the Joined button in the header or rows in the More menu. */
+  joinedState: 'button' | 'moreMenu';
   /** Nav bar items in order; defaults to `base` (excluding home) then `footer`. Omitted items without hotkeys in `app-nav.tsx` are unreachable. */
   items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }

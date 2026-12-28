@@ -13,7 +13,7 @@ import {
   useConnectionStore,
   type YjsConnection,
 } from '~/modules/common/yjs/connection-state';
-import { holdConnection } from '~/modules/common/yjs/document-hold';
+import { holdDocumentConnection } from '~/modules/common/yjs/document-hold';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import { watchLocalUserDb, type YDocKey } from '~/query/local-user-db';
 
@@ -50,7 +50,7 @@ export function useYjsConnection({
     ...state,
     /** Marks the document for IndexedDB storage on focus so unopened editors store nothing. */
     setStored: () => setStored(conn),
-    holdDocument: (blockIds: string[]) => holdConnection(conn, blockIds),
+    holdDocument: (blockIds: string[]) => holdDocumentConnection(conn, blockIds),
   };
 }
 

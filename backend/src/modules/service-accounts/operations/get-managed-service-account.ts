@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { mayManageServiceAccount, organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { findServiceAccountInTenant } from '#/modules/service-accounts/service-accounts-queries';
 import { accessFrom } from '#/permissions/access';

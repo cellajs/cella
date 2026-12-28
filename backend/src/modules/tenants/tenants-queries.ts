@@ -20,7 +20,7 @@ import { minimalBaseColumns, toMinimalBase } from '#/schemas/minimal-base';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 /** Tenant columns a response carries. */
 const tenantColumns = pick(tenantsTable, [
@@ -77,7 +77,7 @@ interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
 /** A page of tenants of `kinds`, each with its organization, and the total. */
 export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field, direction, limit, offset }: FindTenantsPageOpts) => {
   const filter = and(
-    searchFilter([organizationsTable.name, organizationsTable.slug], q),
+    searchWhere([organizationsTable.name, organizationsTable.slug], q),
     status ? eq(tenantsTable.status, status) : undefined,
     inArray(tenantsTable.kind, kinds),
   );

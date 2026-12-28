@@ -23,7 +23,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** A declined invitation is decided: nobody can accept it later, and it neither lists nor counts as pending. */
 describe('Rejected invitations', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
 
   afterEach(async () => await clearSecurityTestData());
 
@@ -146,7 +146,7 @@ describe('Rejected invitations', async () => {
     await createInvitation({ organization, email: 'pending-address@security-test.com', createdBy: admin.id });
 
     const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });
-    const listed = await baseApp.request(`/organizations/${organization.id}/invitations?${query}`, {
+    const listed = await apiApp.request(`/organizations/${organization.id}/invitations?${query}`, {
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });
     expect(listed.status).toBe(200);

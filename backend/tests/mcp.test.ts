@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { getMcpProtectedResourceMetadata, receiveMcpMessage } from 'sdk';
 import { appConfig } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';

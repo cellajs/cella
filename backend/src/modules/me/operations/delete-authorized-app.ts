@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findGrantByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
 import { log } from '#/utils/logger';

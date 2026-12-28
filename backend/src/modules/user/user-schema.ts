@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { appConfig, recordFromKeys } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
 import { memberCountsSchema } from '#/modules/memberships/helpers/member-counts';
 import { memberMembershipSchema } from '#/modules/memberships/memberships-schema';

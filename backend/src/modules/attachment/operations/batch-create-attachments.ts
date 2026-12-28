@@ -2,8 +2,8 @@
 
 import type { z } from '@hono/zod-openapi';
 import { uploadStorage } from 'shared/upload-visibility';
+import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { buildStx } from '#/core/stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';

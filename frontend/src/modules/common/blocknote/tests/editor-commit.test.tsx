@@ -30,16 +30,20 @@ vi.mock('~/modules/user/user-store', async (importOriginal) => ({
   useCurrentUser: () => ({ name: 'Editor' }),
 }));
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { checklistExtension } = await import('~/modules/common/blocknote/custom-elements/checklist/checklist-extension');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { CollaborativeBlockNote } = await import('~/modules/common/description/collaborative-blocknote');
 const { setRouter } = await import('~/routes/-router-instance');
 const { appConfig } = await import('shared');
 
-type CustomPartialBlock = PartialBlock<typeof customSchema.blockSchema, typeof customSchema.inlineContentSchema, typeof customSchema.styleSchema>;
+type CustomPartialBlock = PartialBlock<
+  typeof editorBlockNoteSchema.blockSchema,
+  typeof editorBlockNoteSchema.inlineContentSchema,
+  typeof editorBlockNoteSchema.styleSchema
+>;
 
-const headless = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checklistExtension()] });
+const headless = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true, extensions: [checklistExtension()] });
 
 /** The editor's serialization of `blocks`: an untouched editor holds exactly this string. */
 const serialize = (blocks: CustomPartialBlock[]) => {

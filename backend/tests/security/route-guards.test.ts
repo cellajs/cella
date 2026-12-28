@@ -78,8 +78,8 @@ const switchIsOn = ({ enabledBy }: Operation) => !enabledBy || isSwitchOn(enable
  */
 describe('Route guards', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
-  const operations = operationsOf(baseApp).filter(switchIsOn);
+  const { apiApp } = await import('#/routes');
+  const operations = operationsOf(apiApp).filter(switchIsOn);
   const nonPublic = operations.filter(({ guards }) => !guards.includes('publicGuard'));
   const sysAdminOnly = operations.filter(({ guards }) => guards.includes('sysAdminGuard'));
 
@@ -91,7 +91,7 @@ describe('Route guards', async () => {
   const pathOf = ({ path }: Operation) => path.replace(/\{(tenantId|organizationId)\}/g, organization.id).replace(/\{[^}]+\}/g, () => generateId());
 
   const request = (operation: Operation, cookie?: string) =>
-    baseApp.request(pathOf(operation), {
+    apiApp.request(pathOf(operation), {
       method: operation.method,
       headers: cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders,
       body: operation.method === 'GET' ? undefined : '{}',
@@ -161,7 +161,7 @@ describe('Route guards', async () => {
     for (const operation of keyed) {
       const key = keys.find(({ scope }) => !operation.keyScopes.some((needed) => accessScopes.covers([scope], needed)));
       if (!key) continue;
-      const response = await baseApp.request(pathOf(operation), {
+      const response = await apiApp.request(pathOf(operation), {
         method: operation.method,
         headers: key.headers,
         body: operation.method === 'GET' ? undefined : '{}',
@@ -175,7 +175,7 @@ describe('Route guards', async () => {
 
   it('must not take a request on a route without a limiter, unless the list specifies its bound', () => {
     // Switched-off routes count too. `machineBurstLimiter` bounds machine callers alone, never a session.
-    const unlimited = operationsOf(baseApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
+    const unlimited = operationsOf(apiApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
     for (const operation of unlimited) {
       expect(
         routesWithoutLimiter[operation.operationId],
@@ -213,7 +213,7 @@ describe('Route guards', async () => {
     for (const operation of withParameters) {
       for (const [parameter] of operation.path.matchAll(/\{[^}]+\}/g)) {
         const path = pathOf({ ...operation, path: operation.path.replace(parameter, nul) });
-        const { status } = await baseApp.request(path, {
+        const { status } = await apiApp.request(path, {
           method: operation.method,
           headers: { ...defaultHeaders, Cookie: member.sessionCookie },
           body: operation.method === 'GET' ? undefined : '{}',

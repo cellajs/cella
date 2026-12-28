@@ -34,7 +34,7 @@ const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-reg
 const { queryClient } = await import('~/query/query-client');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 const { patchCollaborativeDescription } = await import('~/modules/common/description/description-updater');
-const { fetchRange, writeServerRows } = await import('~/query/sync/cache-ops');
+const { fetchRange, writeServerRows } = await import('~/query/sync/sync-cache');
 
 // The synthetic 'task' type exists only in this file's shared mock, hence the cast.
 const task = 'task' as ProductEntityType;

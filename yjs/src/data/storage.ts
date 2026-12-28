@@ -4,7 +4,7 @@ import { and, eq, lt, max, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { YjsDocKey } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import { chunks } from 'shared/utils/chunks';
-import type { Tx } from '#/db/create-connection';
+import type { Tx } from '#/db/create-pg-connection';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { collectGarbage } from '#/modules/yjs/helpers/yjs-state';

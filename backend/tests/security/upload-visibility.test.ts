@@ -42,12 +42,12 @@ interface UploadTokenBody {
 /** An attachment may be HTML or SVG: it stays private even when the client asks for the public bucket. */
 describe('Upload visibility', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let tenant: TestTenant;
 
   /** Raw request: the typed query has no `publicBucket`, which the attack sends. */
   const requestToken = async (query: Record<string, string>, cookie = tenant.sessionCookie) => {
-    const response = await baseApp.fetch(
+    const response = await apiApp.fetch(
       new Request(`http://localhost/me/upload-token?${new URLSearchParams(query)}`, { headers: { ...defaultHeaders, Cookie: cookie } }),
     );
     return { status: response.status, body: (await response.json()) as UploadTokenBody };

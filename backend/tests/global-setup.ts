@@ -10,7 +10,7 @@ import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } fr
 import type { TestProject } from 'vitest/node';
 import { serverVersionRejection } from '#/db/server-version';
 import { ident, literal } from '#/db/sql-objects';
-import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
+import { crossMark, startSpinner, succeedSpinner } from '#/utils/spinner';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

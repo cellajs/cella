@@ -42,7 +42,7 @@ const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
   return Date.now() - createdTime > seenWindowMs;
 };
 
-export const useColumns = () => {
+export const useAttachmentsColumns = () => {
   const { t } = useTranslation();
 
   const can = useCan();

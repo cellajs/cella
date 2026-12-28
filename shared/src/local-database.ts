@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 37515303)
 
 import process from 'node:process';
 import { config } from '../config/config.default.ts';

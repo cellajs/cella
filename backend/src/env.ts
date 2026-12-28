@@ -9,7 +9,7 @@ import { yjsTokenPublicKey } from 'shared/documents/yjs-token';
 import { localDatabaseUrl } from 'shared/local-database';
 import { checkoutRelease } from 'shared/service/checkout-release';
 import { databaseUrlEnv, loadRootEnv } from 'shared/service/service-env';
-import { defaultCdcSlotName } from 'shared/sync/replication';
+import { defaultCdcSlotName } from 'shared/sync/replication-constants';
 import { envFlag, parseEnv } from 'shared/utils/parse-env';
 import { appEnvIssues, appEnvShape } from '#/env.app';
 import { missingServiceSecrets, processServices, type ServiceSecret } from '#/env-service-secrets';

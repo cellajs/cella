@@ -2,7 +2,7 @@
 
 import type { UserConfig } from '@hey-api/openapi-ts';
 import { defineConfig } from '@hey-api/openapi-ts';
-import { defineConfig as tsdocPlugin } from './src/plugins/tsdoc';
+import { tsdocPlugin } from './src/plugins/tsdoc';
 
 /** Generation config for one output directory; a plain CLI run writes `./gen` without `openapi.json`. */
 export const createOpenApiConfig = (outputPath: string): UserConfig => ({

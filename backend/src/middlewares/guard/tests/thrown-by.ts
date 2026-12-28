@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { AppError } from '#/core/error';
+import type { AppError } from '#/core/app-error';
 
 /** The error `run` throws; fails the test, stating `guardName`, when `run` resolves. */
 export const thrownBy = async (run: () => Promise<unknown>, guardName: string) => {

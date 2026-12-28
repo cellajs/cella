@@ -129,7 +129,7 @@ function fakePlatformApi(page: (url: URL) => Page | Promise<Page>, tokenError?: 
 
 describe('LTI member import by Names and Role Provisioning Services', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const send = vi.mocked((await getPgBoss('producer')).send);
 
   beforeAll(async () => await issueMissingSigningKeys());
@@ -220,7 +220,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     beforeAll(async () => {
       oauth = await startTestOauthServer();
       platformOptions = ltiPlatformOptions(oauth.issuer);
-      api = createServer(getRequestListener(baseApp.fetch)).listen(0, '127.0.0.1');
+      api = createServer(getRequestListener(apiApp.fetch)).listen(0, '127.0.0.1');
       await new Promise<void>((resolve) => api.once('listening', resolve));
       apiOrigin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
     });

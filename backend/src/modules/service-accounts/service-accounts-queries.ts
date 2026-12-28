@@ -16,7 +16,7 @@ import { type ApiKeyModel, apiKeysTable, type InsertApiKeyModel, servedApiKeyCol
 import { type InsertServiceAccountModel, type ServiceAccountModel, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { creationOrder } from '#/utils/order-column';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 interface InTenantOpts {
   organizationId: string;
@@ -57,7 +57,7 @@ interface FindServiceAccountsPageOpts extends InTenantOpts {
 /** A page of the accounts an organization's admins manage. */
 export async function findServiceAccountsPage(ctx: DbContext, { organizationId, q, offset, limit }: FindServiceAccountsPageOpts) {
   const where: (SQL | undefined)[] = [managedInTenant(organizationId)];
-  const search = searchFilter([serviceAccountsTable.name], q);
+  const search = searchWhere([serviceAccountsTable.name], q);
   if (search) where.push(search);
 
   const itemsQuery = ctx.var.db

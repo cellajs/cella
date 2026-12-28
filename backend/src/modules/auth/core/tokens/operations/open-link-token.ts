@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { holdLinkToken, redeemHeldLink } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { HeldLinkKind, LinkTokenKind } from '#/modules/auth/core/tokens/token-policies';

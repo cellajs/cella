@@ -60,11 +60,11 @@ import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { registerVariablesVersion } from '~/query/writes/mutation-variables';
-import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
 import { productUpdateOptions, productUpdateVariables, writeReturnedRow } from '~/query/writes/product-update';
 import { createStxForCreate } from '~/query/writes/stx';
+import { withVariablesFrom } from '~/query/writes/with-variables-from';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
 

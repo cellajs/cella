@@ -4,18 +4,18 @@ import type { BlockNoteEditor, ExtensionFactoryInstance, HeadingOptions } from '
 import type { Attachment } from 'sdk';
 import type { UploadTemplateId } from 'shared';
 import { type MediaBlockType, mediaBlockTypes } from 'shared/documents/text-from-block';
-import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import type { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import type { Member } from '~/modules/memberships/types';
 
-export type CustomBlockNoteEditor = typeof customSchema.BlockNoteEditor;
-export type CustomBlock = typeof customSchema.Block;
+export type CustomBlockNoteEditor = typeof editorBlockNoteSchema.BlockNoteEditor;
+export type CustomBlock = typeof editorBlockNoteSchema.Block;
 
-/** Editor for block spec code, where `CustomBlockNoteEditor` would make `customSchema` reference itself (TS2502). */
+/** Editor for block spec code, where `CustomBlockNoteEditor` would make `editorBlockNoteSchema` reference itself (TS2502). */
 // biome-ignore lint/suspicious/noExplicitAny: schema-agnostic editor type
 export type AnyBlockNoteEditor = BlockNoteEditor<any, any, any>;
 
 /** A block to insert; a parsed block carries an id of its own. */
-export type InsertedBlock = typeof customSchema.PartialBlock;
+export type InsertedBlock = typeof editorBlockNoteSchema.PartialBlock;
 export type InsertedBlocks = InsertedBlock[];
 
 export type CustomBlockTypes = CustomBlock['type'];

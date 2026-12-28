@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
 import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { tokenLinkUrl } from '#/modules/auth/core/tokens/token-policies';

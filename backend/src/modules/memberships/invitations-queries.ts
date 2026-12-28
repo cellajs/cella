@@ -2,8 +2,8 @@
 
 import { and, count, countDistinct, eq, getColumns, inArray, isNull, ne, notExists, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType, type EntityRole } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext, OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';

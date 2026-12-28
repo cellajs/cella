@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { type Access, type CheckableRow, checkAccess, checkRoleAssignment, hierarchy, rowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorBinding } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
 /**

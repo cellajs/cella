@@ -17,7 +17,7 @@ const withKeyHighlight = (spec: ReturnType<typeof createCodeBlockSpec>) => {
 };
 
 /** Built from the shared configs the Yjs relay's schema uses, for Y.Doc round-tripping. */
-export const customSchema = BlockNoteSchema.create()
+export const editorBlockNoteSchema = BlockNoteSchema.create()
   // A table cell holds blocks; pasted colors could render invisible against the app theme
   .except({ blockSpecs: ['table'], styleSpecs: ['textColor', 'backgroundColor'] })
   .extend({

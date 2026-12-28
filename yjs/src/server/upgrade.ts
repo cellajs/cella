@@ -10,7 +10,7 @@ import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { applyFrame, peekMessageType, rejectFrame, removeSocket, sendPresence } from '../collab/relay';
 import { joinCollab } from '../collab/sessions';
-import { heldBy, type Limit, releaseQueuedFrame, releaseSocket, socketLimit, takeQueuedFrame, takeSocket } from '../collab/tenant-parts';
+import { heldBy, type LimitScope, releaseQueuedFrame, releaseSocket, socketLimit, takeQueuedFrame, takeSocket } from '../collab/tenant-limits';
 import { docKey, resourceLimits } from '../constants';
 import { env } from '../env';
 import { log } from '../lib/pino';
@@ -39,7 +39,7 @@ const queuedFrameRejections = {
   socket: { code: 1011, reason: 'Too many queued frames' },
   part: { code: 1013, reason: 'Tenant at its part of queued frames' },
   whole: { code: 1013, reason: 'Relay at its whole of queued frames' },
-} satisfies Record<Limit, { code: number; reason: string }>;
+} satisfies Record<LimitScope, { code: number; reason: string }>;
 
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 

@@ -3,7 +3,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { batchCreateAttachments, receiveMcpMessage, updateAttachment } from 'sdk';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateServerHLC, hlcMaxLength } from '#/core/stx/hlc';
@@ -44,7 +44,7 @@ const objectsBody = `{"email":"a@b.co","x":[${'{},'.repeat(Math.floor((19.5 * Mi
 /** Requests whose shape costs the server more than their bytes. */
 describe('Input exhaustion', async () => {
   const call = await createAppClient();
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
   let oauth: TestOauthServer;
   let org: { id: string };
   let user: { id: string; sessionCookie: string };

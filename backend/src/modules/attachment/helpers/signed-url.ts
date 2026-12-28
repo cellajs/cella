@@ -2,7 +2,7 @@
 
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl as s3SignedUrl } from '@aws-sdk/s3-request-presigner';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { getS3Client } from '#/lib/object-storage';
 
 /**

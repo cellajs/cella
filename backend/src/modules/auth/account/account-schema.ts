@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { mockMeAuthResponse } from '#/modules/auth/auth-mocks';
 import { federationRefSchema } from '#/modules/auth/core/federations/federations-schema';
 import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';

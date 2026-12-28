@@ -2,7 +2,7 @@
 
 import { docsSizes } from 'virtual:docs-sizes';
 import { create } from 'zustand';
-import { pathToSlug } from '~/modules/page/content';
+import { pathToSlug } from '~/modules/page/docs-pages';
 
 type DocSizes = typeof docsSizes;
 

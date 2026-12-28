@@ -3,10 +3,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context } from '@opentelemetry/api';
 import { streamSSE } from 'hono/streaming';
-import { cdcAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/cdc-away-ping';
 import { tenantPartOf } from 'shared/tenant-part';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { cdcSocket } from '#/lib/cdc-socket';
 import '#/modules/entities/entities-listeners';
 import { entityRoutes } from '#/modules/entities/entities-routes';

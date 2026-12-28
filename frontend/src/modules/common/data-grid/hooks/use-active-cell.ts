@@ -2,7 +2,7 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ActivateCellOptions, CalculatedColumn, CellEdit, Position } from '~/modules/common/data-grid/types';
-import { liveCellRef } from '~/modules/common/data-grid/utils/dom-utils';
+import { liveCellRef } from '~/modules/common/data-grid/utils/live-cell-ref';
 import { isCellEditableUtil, isSamePosition } from '~/modules/common/data-grid/utils/selected-cell-utils';
 
 const scrollIntoView = (element: Element | null) => element?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'instant' });

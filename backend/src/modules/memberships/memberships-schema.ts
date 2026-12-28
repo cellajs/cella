@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { recordFromKeys, roles } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { invitationStatuses, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';

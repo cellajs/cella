@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
-import { buildTestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { cdcPublicationName } from '../../constants';
 import { env } from '../../env';

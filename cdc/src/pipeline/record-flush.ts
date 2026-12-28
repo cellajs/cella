@@ -59,7 +59,7 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
  * Records a flush in commit order within one transaction; redeliveries keep existing activity ids and are no-ops.
  * @returns The changes and acts recorded for the first time, and durable signal counters per newly recorded change.
  */
-async function recordFlush(
+async function persistFlush(
   prepared: PreparedChange[],
   acts: ActivityModel[],
 ): Promise<{ fresh: PendingChange[]; freshActs: ActivityModel[]; signalCounters: Map<PendingChange, Record<string, number>> }> {
@@ -116,7 +116,7 @@ async function recordFlush(
  * Persists each change idempotently and sends wire messages to the API.
  * Failures abort the flush without acknowledging the LSN, triggering replay.
  */
-export async function recordAndHandOver(transactions: PendingEntry[][]): Promise<void> {
+export async function recordFlush(transactions: PendingEntry[][]): Promise<void> {
   await wsClient.whenConnected();
 
   // Acts are persisted to activities only and not forwarded to the API.
@@ -129,7 +129,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
 
   const first = prepared[0]?.activity ?? acts[0];
   const { fresh, freshActs, signalCounters } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () =>
-    recordFlush(prepared, acts),
+    persistFlush(prepared, acts),
   );
   // Sent before the hand-over, which the API may reject.
   await sendNamedEvents(fresh, freshActs);

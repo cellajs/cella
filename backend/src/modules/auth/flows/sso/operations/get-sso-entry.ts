@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, isFederationKey } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { findConnectionWithOrganization } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
