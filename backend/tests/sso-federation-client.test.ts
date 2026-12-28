@@ -14,7 +14,8 @@ vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
   const { createLog } = await import('shared/telemetry/pino');
   const { collectingLogger } = await import('shared/testing/telemetry');
-  const { logger, lines } = collectingLogger(actual.backendRedactPaths);
+  const { secretLogKeys } = await import('#/lib/redact-keys');
+  const { logger, lines } = collectingLogger(secretLogKeys);
   logged.lines = lines;
   const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
   const baseLog = Object.fromEntries(severities.map((severity) => [severity, (...args: Parameters<LogFn>) => createLog(logger)[severity](...args)]));

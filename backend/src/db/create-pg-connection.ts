@@ -68,6 +68,9 @@ export const connectTimeoutMs = 10_000;
 /** The dialect drizzle builds for a node-postgres client without `jit` or `codecs`: no client here sets either. */
 const dialect = new PgDialect({ codecs: nodePgCodecs });
 
+/** A failed query's error holds its SQL with placeholders and no bound value: logs and traces export that error. */
+const paramsInErrors = false;
+
 /** Each client's query logger, for a transaction opened on its pool to log alike. */
 const queryLoggers = new WeakMap<DB, Logger>();
 
@@ -97,6 +100,7 @@ export const createPgConnection = (url: string, { max, sslCa, debug = false, ses
       ...(sessionTimeouts?.idleInTransactionMs ? { idle_in_transaction_session_timeout: sessionTimeouts.idleInTransactionMs } : {}),
     },
     logger,
+    paramsInErrors,
   });
   if (logger) queryLoggers.set(db, logger);
   // An idle connection the server ends (restart, failover) errors here; unhandled, the error ends the process.
@@ -157,7 +161,13 @@ async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, ope
     client.release(true);
     throw error;
   }
-  const tx: Tx = new NodePgTransaction(dialect, new NodePgSession(client, dialect, {}, { logger: queryLoggers.get(db) }), {}, undefined, false);
+  const tx: Tx = new NodePgTransaction(
+    dialect,
+    new NodePgSession(client, dialect, {}, { logger: queryLoggers.get(db), paramsInErrors }),
+    {},
+    undefined,
+    false,
+  );
   try {
     const result = await fn(tx);
     await timedOnSpan(span, transactionAttributes.commitMs, () => client.query('COMMIT'));

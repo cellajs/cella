@@ -2,11 +2,12 @@
 
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { context, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, logs, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
+import type { ReadableLogRecord } from '@opentelemetry/sdk-logs';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectingExporter, failedLookup } from '../testing/telemetry.ts';
+import { collectingExporter } from '../testing/telemetry.ts';
 import { createOtelSDK } from './otel.ts';
 import { resolveOtlpSink } from './otlp-sink.ts';
 
@@ -20,6 +21,7 @@ describe('createOtelSDK', () => {
     trace.disable();
     context.disable();
     propagation.disable();
+    logs.disable();
   });
 
   it('creates the trace pipeline when spanProcessors are provided without an export', () => {
@@ -196,31 +198,43 @@ describe('createOtelSDK', () => {
     expect(exported[0]?.attributes['http.request.method']).toBe('GET');
   });
 
-  it('must not export the values of a failed query via an exception event or the status', async () => {
-    const exported: ReadableSpan[] = [];
-    const otel = createOtelSDK({ service: { name: 'test-service' }, traceExporter: collectingExporter(exported) });
+  it('must not export a token via the body or an attribute of a log record', async () => {
+    const records: ReadableLogRecord[] = [];
+    const otel = createOtelSDK({
+      service: { name: 'test-service' },
+      logRecordExporter: {
+        export: (batch, done) => {
+          records.push(...batch);
+          done({ code: 0 });
+        },
+        shutdown: async () => {},
+        forceFlush: async () => {},
+      },
+    });
     otel.start();
 
-    const { secret, sql, error: failed } = failedLookup();
-    // An error that took over the failed query's stack, as an AppError built from `originalError` does.
-    const wrapper = Object.assign(new Error('Could not sign in'), { stack: failed.stack });
-    const span = trace.getTracer('test').startSpan('POST /auth/sign-in');
-    span.recordException(failed);
-    span.recordException(wrapper);
-    span.setStatus({ code: SpanStatusCode.ERROR, message: failed.message });
-    span.end();
+    const logger = logs.getLogger('test');
+    // The record of a crash: its message and stack come from the thrown error as it is.
+    logger.emit({
+      body: 'Uncaught exception',
+      attributes: {
+        'exception.message': 'fetch https://m.example/send?access_token=message_secret failed',
+        'exception.stacktrace': 'Error: fetch failed\n    at open (/auth/invoke-token/magic/stack_secret)',
+        'user.id': 'u1',
+      },
+    });
+    logger.emit({ body: 'GET /me/unsubscribe?token=body_secret' });
+    await otel.forceFlush();
     await otel.shutdown();
 
-    const text = exportedText(exported);
-    expect(text).not.toContain(secret);
-    expect(text).not.toContain(sql);
-    // Positive control: both exceptions are recorded, by type, with their stack frames.
-    const events = exported[0]?.events ?? [];
-    expect(events.map((event) => event.attributes?.['exception.type'])).toEqual(['DrizzleQueryError', 'Error']);
-    expect(events[0]?.attributes?.['exception.message']).toBe('Failed query: [REDACTED]');
-    expect(events[0]?.attributes?.['exception.stacktrace']).toMatch(/^DrizzleQueryError: Failed query: \[REDACTED\]\n {4}at /);
-    expect(events[1]?.attributes?.['exception.message']).toBe('Could not sign in');
-    expect(exported[0]?.status.message).toBe('Failed query: [REDACTED]');
+    const text = JSON.stringify(records.map(({ body, attributes }) => ({ body, attributes })));
+    for (const secret of ['message_secret', 'stack_secret', 'body_secret']) expect(text).not.toContain(secret);
+    // Positive control: both records are exported, with the text around each secret and the values beside it.
+    expect(records.map((record) => record.body)).toEqual(['Uncaught exception', 'GET /me/unsubscribe?token=[REDACTED]']);
+    expect(records[0]?.attributes).toMatchObject({
+      'exception.message': 'fetch https://m.example/send?access_token=[REDACTED] failed',
+      'user.id': 'u1',
+    });
   });
 
   it('redacts before any other span processor reads the span', async () => {

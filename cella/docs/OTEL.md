@@ -106,7 +106,7 @@ A log line whose sampled span records its exception carries `spanHoldsException`
 
 ## Redaction
 
-`redactUrl` ([redact-url.ts](../../shared/src/telemetry/redact-url.ts)) strips secrets from URLs (magic links, OAuth callbacks) across spans, logs, and browser reports. [redacting-span-processor.ts](../../shared/src/telemetry/tracing/redacting-span-processor.ts) runs before export and also drops caller IP addresses. When adding a token route or query parameter, register it in `secretPathTemplates` or `sensitiveQueryKeys`.
+`redactText` ([redact.ts](../../shared/src/telemetry/redact.ts)) strips secrets from URLs (magic links, OAuth callbacks) in any text, and `redactValues` applies it to every string of a span, a log line, a log record, and a browser report. [redacting-processors.ts](../../shared/src/telemetry/redacting-processors.ts) runs before export and also drops caller IP addresses. A test fails on a route parameter whose name ends like a secret until `secretPathTemplates` or `sensitiveQueryKeys` covers it.
 
 ## Trace correlation
 

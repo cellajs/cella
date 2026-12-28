@@ -1,0 +1,21 @@
+{
+  "words": [],
+  "tokens": {
+    "redactUrl": "redactText",
+    "redact-url": "redact"
+  },
+  "keep": [],
+  "skip": [
+    "**/node_modules/**",
+    "**/gen/**",
+    "**/*.gen.*",
+    "pnpm-lock.yaml",
+    "**/CHANGELOG.md",
+    "cella/alignments/**",
+    "backend/drizzle/**",
+    "cella/a11y-ledger.json"
+  ],
+  "keysOnly": [
+    "shared/locales/**/*.json"
+  ]
+}

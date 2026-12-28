@@ -11,7 +11,7 @@ import { isBenchTraffic } from '#/utils/logger';
 export const requestLoggerMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   const start = Date.now();
   const { url, method } = ctx.req;
-  // The logger's `url` serializer scrubs tokens out of the path and query.
+  // The logger redacts tokens in the path and query, as in every string of a line.
   const path = url.replace(appConfig.apiUrl, '');
 
   await next();

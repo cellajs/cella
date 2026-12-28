@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig, MissingAncestorError, type Severity } from 'shared';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
-import { redactUrl } from 'shared/telemetry/redact-url';
+import { redactText } from 'shared/telemetry/redact';
 import { activeSpanIsSampled } from 'shared/telemetry/tracing';
 import { AppError, type AppErrorStatus, type ErrorKey, errorTitle } from '#/core/app-error';
 import type { Env } from '#/core/context';
@@ -228,8 +228,8 @@ const rejectionReasonOf = (named: string | undefined, { type, entityType, meta }
 
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
-  // Redact secret path segments before logging or responding: Pino key redaction cannot inspect `path`.
-  const safePath = redactUrl(clientPath(ctx.req.path));
+  // The response states the path too: its secret segments go here, as the logger redacts them in a line.
+  const safePath = redactText(clientPath(ctx.req.path));
   const mapped = toClientError(
     err,
     { path: safePath, method: ctx.req.method, userId: ctx.get('user')?.id, organizationId: ctx.get('organization')?.id },
