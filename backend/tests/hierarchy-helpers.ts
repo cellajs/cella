@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { sql } from 'drizzle-orm';
+import { getTableColumns, sql } from 'drizzle-orm';
 import type { BatchCreateAttachmentsData } from 'sdk';
 import { type ChannelEntityType, entityIdColumnKey, hierarchy } from 'shared';
 import { memberRoleIn } from 'shared/testing/member-policy';
@@ -127,28 +127,33 @@ export const attachmentBody = (
     ...fields,
   }) as BatchCreateAttachmentsData['body'][number];
 
-const insertAttachmentRows = (rows: Record<string, unknown>[]) =>
+/** Inserts an attachment row `buildInsertableProduct` built, on the maintenance connection. */
+export const insertAttachmentRow = (row: Record<string, unknown>) =>
   // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
   getMaintenanceDb('test setup')
     .insert(attachmentsTable)
-    .values(rows as (typeof attachmentsTable.$inferInsert)[]);
+    .values(row as typeof attachmentsTable.$inferInsert);
 
-/** Inserts an attachment row `buildInsertableProduct` built, on the maintenance connection. */
-export const insertAttachmentRow = (row: Record<string, unknown>) => insertAttachmentRows([row]);
-
-/** A mocked attachment row by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
-const attachmentRowIn = (plan: TestEntityHierarchyPlan, columns: { id: string; createdBy: string } & Record<string, unknown>, key = columns.id) =>
-  buildInsertableProduct('attachment', { ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...columns }, key);
-
-/** Inserts a mocked attachment by `createdBy` in the plan's home. */
+/** Inserts a mocked attachment by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
 export const insertAttachmentIn = (
   plan: TestEntityHierarchyPlan,
   columns: { id: string; createdBy: string } & Record<string, unknown>,
   key = columns.id,
-) => insertAttachmentRow(attachmentRowIn(plan, columns, key));
+) => insertAttachmentRow(buildInsertableProduct('attachment', { ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...columns }, key));
 
-/** Inserts `count` mocked attachments with `columns` in the plan's home, 1,000 rows a statement. */
+/** Inserts `count` attachments with `columns` in the plan's home: one mocked row, copied inside Postgres to keep 10,000 rows under a second. */
 export async function insertAttachmentsIn(plan: TestEntityHierarchyPlan, count: number, columns: { createdBy: string } & Record<string, unknown>) {
-  const rows = Array.from({ length: count }, () => attachmentRowIn(plan, { ...columns, id: generateId() }));
-  for (let start = 0; start < count; start += 1000) await insertAttachmentRows(rows.slice(start, start + 1000));
+  const id = generateId();
+  await insertAttachmentIn(plan, { ...columns, id });
+
+  // Unique per row: the database gives each copy its own
+  const uniqueProps = ['id', 'linkCode', 'number'];
+  const copied = Object.entries(getTableColumns(attachmentsTable)).filter(([prop, { generated }]) => !generated && !uniqueProps.includes(prop));
+  const names = sql.join(
+    copied.map(([, { name }]) => sql.identifier(name)),
+    sql`, `,
+  );
+  await getMaintenanceDb('test setup').execute(
+    sql`INSERT INTO ${attachmentsTable} (id, ${names}) SELECT gen_random_uuid(), ${names} FROM ${attachmentsTable}, generate_series(2, ${count}::int) WHERE id = ${id}`,
+  );
 }
