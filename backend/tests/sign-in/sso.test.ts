@@ -18,6 +18,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { log } from '#/utils/logger';
 import { ssoRequiredEmail } from '../../emails';
 import { adminRole, defaultHeaders } from '../fixtures';
 import {
@@ -380,7 +381,7 @@ describe('SSO sign-in through an institution', async () => {
     // A first sign-in is rejected, with an offer to prove the inbox by email.
     await expectRejection(await signInThrough(connection.id, claimsOf({ email: foreign, sub: 'attacker' })), 409, 'sso_email_unproven');
     expect(await getUserByEmail(foreign)).toHaveLength(0);
-    expect(JSON.parse(mockCookieStore.get('sso-recovery') ?? '{}')).toEqual({ email: foreign, connectionId: connection.id });
+    expect(JSON.parse(mockCookieStore.get('sso-recovery') ?? '{}')).toEqual({ email: foreign, connectionId: connection.id, proven: false });
 
     // A returning identity and an identity add that assert the address later still do not store it.
     await signInThrough(connection.id);
@@ -666,11 +667,15 @@ describe('SSO sign-in through an institution', async () => {
       };
 
       // Registration is closed and nothing admits the address: the response is the same, and no link goes out.
+      const logged = vi.spyOn(log, 'info');
       await askForLink();
+      await waitForEmail(() => expect(logged).toHaveBeenCalledWith('Magic link requested for unknown email'));
       expect(await db.select().from(tokensTable).where(eq(tokensTable.email, personal))).toHaveLength(0);
 
       await db.update(connectionsTable).set({ jitProvisioning: true }).where(eq(connectionsTable.id, connection.id));
       await askForLink();
+      // The response does not wait for the email: it says nothing about who holds the address.
+      await waitForEmail(() => expect(emailsTo(personal)).toHaveLength(1));
       const { token } = emailedLink('magicLinkUrl', personal);
       const { response } = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
 
@@ -737,7 +742,9 @@ describe('SSO sign-in through an institution', async () => {
       await expectRejected(2);
     });
 
-    it('does not lift the policy for a sign-in through another institution', async () => {
+    // Bug: the recovery route responded 403 `sso_required` for an address the institution does not prove, which told anyone with
+    // a sign-in at a connected institution that the address has an account and where.
+    it('must not reveal the account at an address another institution asserts, nor lift the policy for it', async () => {
       const { organization, connection } = await seedConnection();
       const other = await seedConnection({ name: 'Universiteit Utrecht', claimValues: ['uu.nl'] });
       const user = await createTestUser(studentEmail);
@@ -749,7 +756,11 @@ describe('SSO sign-in through an institution', async () => {
       const rejected = await signInThrough(other.connection.id, claimsOf({ sub: 'someone-at-uu', schac_home_organization: 'uu.nl' }));
       await expectRejection(rejected, 409, 'sso_email_unproven');
 
-      await expectRejection(await recover(), 403, 'sso_required');
+      const { response, data } = await recover();
+      expect(response.status).toBe(200);
+      expect(data).toEqual({ email: studentEmail });
+      // The holder's inbox gets the pointer to their own institution.
+      await waitForEmail(() => expect(emailsTo(studentEmail).map(({ template }) => template)).toEqual([ssoRequiredEmail]));
       expect(await magicTokensOf(user.id)).toHaveLength(0);
     });
   });

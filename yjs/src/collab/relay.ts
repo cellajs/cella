@@ -95,17 +95,19 @@ interface AwarenessEntry {
   state: string;
 }
 
+/** Leaves out an entry over `maxStateBytes`: none is held for a later relay. */
 function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
   const decoder = decoding.createDecoder(update);
   const count = decoding.readVarUint(decoder);
   if (count > awareness.maxEntries) return null;
   const entries: AwarenessEntry[] = [];
   for (let i = 0; i < count; i++) {
-    entries.push({
+    const entry = {
       clientId: decoding.readVarUint(decoder),
       clock: decoding.readVarUint(decoder),
       state: decoding.readVarString(decoder),
-    });
+    };
+    if (Buffer.byteLength(entry.state) <= awareness.maxStateBytes) entries.push(entry);
   }
   return entries;
 }
@@ -116,10 +118,7 @@ const presenceStateSchema = z.union([
   z.object({ user: z.object({ name: z.string().max(maxLength.field), color: z.string().regex(/^#[0-9a-f]{6}$/i) }).optional() }),
 ]);
 
-function isRelayablePresence(state: string): boolean {
-  if (Buffer.byteLength(state) > awareness.maxStateBytes) return false;
-  return presenceStateSchema.safeParse(parseJson(state)).success;
-}
+const isRelayablePresence = (state: string): boolean => presenceStateSchema.safeParse(parseJson(state)).success;
 
 function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
   const update = encoding.createEncoder();

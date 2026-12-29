@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { Access, ChannelEntityType, RowToCheck } from 'shared';
+import type { Access, ChannelEntityType, EntityActionType, RowToCheck } from 'shared';
 import { type DeepChannelType, type DeepRole, deepBinding } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
@@ -30,6 +30,8 @@ vi.mock('shared', async (importOriginal) => {
       id: entity.id,
       channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
+    isBlockedByArchive: (action: EntityActionType, row: RowToCheck, archivedIds: ReadonlySet<string>) =>
+      actual.isBlockedByArchive(action, row, archivedIds, nested),
     checkAccess: (access: Access<ActorBinding>, action: 'read' | 'update', row: RowToCheck) => {
       const { can, membership } = getDecision(rules, access, row);
       return { allowed: can[action], membership };
@@ -45,6 +47,7 @@ vi.mock('#/lti.app', async () => {
 // Cast: the deep fixture's channel types are not the app's.
 const course = 'course' as ChannelEntityType;
 const courseSection = 'courseSection' as ChannelEntityType;
+const project = 'project' as ChannelEntityType;
 const ids = { organizationId: 'o1', courseId: 'c1' };
 const membership = (channelType: DeepChannelType, channelId: string, role: DeepRole): ActorBinding => ({
   ...deepBinding(channelType, channelId, role),
@@ -92,5 +95,16 @@ describe('LTI roles and audiences on a nested hierarchy', () => {
     expect(ltiTabBlockReason({ ...tab, installation: { channelTypes: [course, courseSection] }, archivedChannelIds: new Set() })).toBe(
       'lti_tab_type_holds_no_tabs',
     );
+  });
+
+  // Bug: the check read the tab's own channel alone, and a tab in a project kept launching once the course above was archived.
+  it.each([
+    { archived: 'the project', archivedIds: ['p1'], reason: 'lti_tab_channel_archived' },
+    { archived: 'the course above it', archivedIds: ['c1'], reason: 'lti_tab_channel_archived' },
+    { archived: 'another course', archivedIds: ['c2'], reason: null },
+  ])('gives $reason for a tab in a project while $archived is archived', ({ archivedIds, reason }) => {
+    const link = { ...ids, courseSectionId: 's1', enabled: true, channelType: project, channelId: 'p1' };
+    const installed = { account: { status: 'active' as const }, installation: { channelTypes: [project] } };
+    expect(ltiTabBlockReason({ link, ...installed, archivedChannelIds: new Set(archivedIds) })).toBe(reason);
   });
 });

@@ -14,7 +14,7 @@ import { updateUser } from '#/modules/user/user-queries';
 
 /**
  * Updates the user's own profile and preferences, merging `userFlags` into the stored flags.
- * @throws AppError 409 `slug_exists` for a slug another user holds.
+ * @throws AppError 403 `anonymous_session_restricted` for a new slug in an anonymous session, 409 `slug_exists` for a slug another user holds.
  */
 export async function updateMeOp(ctx: UserContext, input: z.infer<typeof updateMeBodySchema>) {
   const user = ctx.var.user;
@@ -22,6 +22,8 @@ export async function updateMeOp(ctx: UserContext, input: z.infer<typeof updateM
   const { slug, givenName, familyName } = input;
 
   if (slug && slug !== user.slug) {
+    // Anyone takes an anonymous account: the lookup would tell it which slugs exist.
+    if (ctx.var.session.authMethod === 'anonymous') throw new AppError(403, 'anonymous_session_restricted', 'warn', { entityType: 'user' });
     const isFree = await slugIsFree(ctx, slug, { entityType: 'user' });
     if (!isFree) throw new AppError(409, 'slug_exists', 'warn', { entityType: 'user', meta: { slug } });
   }

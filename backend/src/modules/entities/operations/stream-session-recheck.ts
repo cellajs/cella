@@ -39,10 +39,11 @@ async function staleReason(
 }
 
 /**
- * Closes each stream that its session or admitted memberships no longer allow, read past the cache.
+ * Closes each stream that its session or admitted memberships no longer allow. Both are read past the cache, the tenant is not.
  * A revoke or membership event reaches only registered streams: call it for a stream that just registered.
  */
 export async function closeStaleStreams(subscribers: StreamSubscriber[]): Promise<void> {
+  if (subscribers.length === 0) return;
   const [sessions, held] = await Promise.all([
     findSessionStates(dbCtx, { ids: [...new Set(subscribers.map(({ sessionId }) => sessionId))] }),
     findGrantsByUserIds(dbCtx, { userIds: [...new Set(subscribers.map(({ userId }) => userId))] }),

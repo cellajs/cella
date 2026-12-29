@@ -87,7 +87,7 @@ describe('account-security routes need a step-up', async () => {
     const authenticator = softwarePasskey();
 
     const register = async () => {
-      const issued = await passkeyChallenge('registration');
+      const issued = await passkeyChallenge('registration', session.cookie);
       return call(createPasskey, {
         body: { attestation: authenticator.attest(issued.challenge), nameOnDevice: 'Laptop' },
         headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
@@ -141,7 +141,7 @@ describe('account-security routes need a step-up', async () => {
     await stepUpByEmail(session);
     // The emailed code only sets up a new factor; the new factor, proven here, opens everything else.
     await expectStepUpRequired(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }));
-    const issued = await passkeyChallenge('registration');
+    const issued = await passkeyChallenge('registration', session.cookie);
     const created = await call(createPasskey, {
       body: { attestation: authenticator.attest(issued.challenge), nameOnDevice: 'New phone' },
       headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
@@ -292,7 +292,7 @@ describe('account-security routes need a step-up', async () => {
     expect(await issuing.accounts()).toHaveLength(0);
 
     // Setting up a passkey counts as a factor proven on this session.
-    const issued = await passkeyChallenge('registration');
+    const issued = await passkeyChallenge('registration', session.cookie);
     const registered = await call(createPasskey, {
       body: { attestation: softwarePasskey().attest(issued.challenge), nameOnDevice: 'Laptop' },
       headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },

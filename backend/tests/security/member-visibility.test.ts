@@ -6,11 +6,14 @@ import { batchDeleteMembers, checkMemberInvite, getUser, inviteMembers, listInvi
 import { appConfig, type ChannelEntityType, type EntityRole, entityIdColumnKey, hierarchy, policyMatrix } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { UserContext } from '#/core/context';
 import { getSeedDb } from '#/db/db';
+import { type ChannelListFilters, channelListQuery } from '#/modules/entities/channel-list-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection, insertOrgMembership } from '../helpers';
 import { readOpenApiDocument, readOperations } from '../openapi-document';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -271,5 +274,40 @@ describe('the invite plan of a member the inviter does not see', async () => {
       expect(forMember?.kind).toBe('invite');
       expect(forMember).toEqual(forOutsider);
     });
+  });
+});
+
+// Bug: the list asked only whether the caller sees the person somewhere in the organization, and returned each channel they read
+// that has the person as a member. Two organizations stand in for two channels of one: the template has none below it.
+describe("a channel list narrowed to another person's memberships", () => {
+  assumePeopleRead(memberRole, 0);
+  assumePeopleRead(adminRole, 1);
+  afterAll(async () => await clearSecurityTestData());
+
+  it('must not list a channel the caller reads without reading its people', async () => {
+    const db = getSeedDb();
+    const [hidden, seen] = [await createTestOrganization(), await createTestOrganization()];
+    const caller = await createOrgUser(hidden.id, 'narrowed-caller', memberRole);
+    await insertOrgMembership(caller.id, seen, { role: adminRole, displayOrder: 2 });
+    const target = await createOrgUser(hidden.id, 'narrowed-target', memberRole);
+    await insertOrgMembership(target.id, seen, { role: memberRole, displayOrder: 2 });
+
+    const bindings = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, caller.id));
+    // Cast: the variables of a user route that the query reads.
+    const ctx = {
+      var: { db, user: { id: caller.id }, memberships: bindings, actor: { id: caller.id, bindings, scopes: null } },
+    } as unknown as UserContext;
+    const listed = async (narrowing: ChannelListFilters) =>
+      (
+        await db
+          .select({ id: organizationsTable.id })
+          .from(organizationsTable)
+          .where(channelListQuery(ctx, 'organization', narrowing).where)
+      ).map(({ id }) => id);
+
+    const organizationIds = [hidden.id, seen.id];
+    expect(await listed({ readsAs: 'member', memberUserId: target.id, organizationIds })).toEqual([seen.id]);
+    // Positive control: the caller reads both channels.
+    expect((await listed({ readsAs: 'own', channelIds: organizationIds })).sort()).toEqual(organizationIds.sort());
   });
 });

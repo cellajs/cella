@@ -38,7 +38,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | Membership changes during stream connect | Re-reads session and memberships after registration; closes with `reconnect` (`closeStaleStreams`) | | |
 | Membership changes while live or offline | Sends `membership.changed`; client refetches memberships and invalidates org queries with changed roles (`noteRoles`) | Offline/closed tab: the next catchup refetches memberships first and compares roles (`declareLanesFromMemberships`) | |
 | Membership added for unregistered org | When sync store lacks org, `membership.changed` reconnects; catchup refetches memberships and declares lanes from them (`declareLanesFromMemberships`) | | |
-| Session expires, tenant access/sign-in methods change, or a membership event was missed | Per-minute check (`closeStaleStreams`) or tenant change (`closeOrganizationStreams`) closes stream | | |
+| Session expires, tenant access/sign-in methods change, or a membership event was missed | Tenant change closes the organization's streams (`closeOrganizationStreams`), or its CDC event when another process wrote it; the per-minute check closes the rest (both `closeStaleStreams`) | | |
 
 ### Stream and browser tabs
 

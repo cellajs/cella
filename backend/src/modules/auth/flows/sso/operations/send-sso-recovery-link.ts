@@ -12,8 +12,8 @@ import { TimeSpan } from '#/utils/time-span';
 /** How long the offer stands: the time to read the error page and press the button. */
 const recoveryWindow = new TimeSpan(10, 'm');
 
-/** `email` is the address the institution asserted, which an account already holds or the institution does not prove. */
-const ssoCollisionSchema = z.object({ email: z.email(), connectionId: z.uuid() });
+/** `email` is the address the institution asserted: `proven` when an account holds it, else the institution does not prove it. */
+const ssoCollisionSchema = z.object({ email: z.email(), connectionId: z.uuid(), proven: z.boolean() });
 
 /**
  * Remembers the collision in this browser only, for the error page to offer a sign-in link to the address.
@@ -36,8 +36,8 @@ export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
 
   deleteAuthCookie(ctx, 'sso-recovery');
 
-  const { email, connectionId } = collision;
-  await sendMagicLinkOp(ctx, { email, redirectPath: ssoAddIdentityPath(connectionId), assertedThrough: connectionId });
+  const { email, connectionId, proven } = collision;
+  await sendMagicLinkOp(ctx, { email, redirectPath: ssoAddIdentityPath(connectionId), asserted: { connectionId, proven } });
 
   return { email };
 };

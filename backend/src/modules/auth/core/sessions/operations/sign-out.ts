@@ -12,11 +12,17 @@ import { endDemosOf } from '#/modules/tenants/operations/end-demo';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { log } from '#/utils/logger';
 
-// Auth and held-link cookies cleared on non-embedded sign-out.
+// Cookies of a sign-in in progress and held links, cleared on non-embedded sign-out: the next person at this browser finds none.
 const signedOutCookies: CookieName[] = [
   'session-step-up',
   'magic',
+  'magic-requested',
   'mfa-challenge',
+  'totp-challenge',
+  'passkey-challenge',
+  'sso-state',
+  'sso-recovery',
+  'sso-add-identity',
   'invitation',
   ...linkTokenKinds.map((kind) => `${kind}-held` as const),
 ];

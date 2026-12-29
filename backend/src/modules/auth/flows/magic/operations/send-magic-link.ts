@@ -26,15 +26,15 @@ interface SendMagicLinkOpts {
   email: string;
   /** The page to return to after signing in. */
   redirectPath?: string;
-  /** The connection whose institution asserted the address in this browser moments ago. */
-  assertedThrough?: string;
+  /** The connection whose institution asserted the address in this browser moments ago, and whether it proves the address. */
+  asserted?: { connectionId: string; proven: boolean };
 }
 
-interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
+interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'asserted'> {
   /** Normalized. */
   email: string;
   redirectPath?: string;
-  /** True for a browser that signed in to the account, or the recovery route: either may learn the account exists. */
+  /** True for a browser that signed in to the account or at an institution that proves the address: either may learn the account exists. */
   knowsAccount: boolean;
   /** Token id generated before storage and stored in this browser's `magic-requested` cookie. */
   tokenId: string;
@@ -47,15 +47,15 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
  * A caller without `knowsAccount` gets the same 204, equally fast, whether or not the address has an account.
  * @throws AppError 403 `sso_required` in place of the pointer email, for a caller that knows the account.
  */
-export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath, assertedThrough }: SendMagicLinkOpts) => {
+export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath, asserted }: SendMagicLinkOpts) => {
   const normalizedEmail = email.toLowerCase().trim();
   const followed = await findFollowedInvitation(ctx);
   const request: MagicLinkRequest = {
     email: normalizedEmail,
     // Validated again when the link signs in; an invalid path falls back to the default.
     redirectPath: safeRedirectPath(redirectPath, maxLength.field),
-    assertedThrough,
-    knowsAccount: !!assertedThrough || (await isRecognizedBrowser(ctx, normalizedEmail)),
+    asserted,
+    knowsAccount: !!asserted?.proven || (await isRecognizedBrowser(ctx, normalizedEmail)),
     tokenId: generateId(),
     followedInvitationId: followed?.email.toLowerCase() === normalizedEmail ? followed.invitationId : null,
   };
@@ -72,7 +72,7 @@ export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath
  * Emails the link, the institution's pointer or nothing, depending on the address's account.
  * @throws AppError 403 `sso_required` in place of the pointer email, for a request that `knowsAccount`.
  */
-const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) => {
+const emailMagicLink = async ({ email, redirectPath, asserted, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) => {
   const existingUser = await findUserByEmail(dbCtx, { email });
   const invited = !existingUser && (await hasPendingInvitation(dbCtx, { email }));
 
@@ -80,7 +80,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
   if (existingUser) {
     const governance = await findAddressGovernance(dbCtx, { email });
     const excludesMagic = !!governance && governance.authMethods.length > 0 && !governance.authMethods.includes('magic');
-    if (excludesMagic && governance.connectionId !== assertedThrough) {
+    if (excludesMagic && governance.connectionId !== asserted?.connectionId) {
       const { connectionId, name: institution } = governance;
       const entryPath = `/auth/sso/${connectionId}`;
       // A stranger gets the 204 every address gets, and the pointer goes to the inbox.
@@ -92,7 +92,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
       log.info('Magic link rejected by the sign-in methods, institution entry emailed', { userId: existingUser.id, connectionId });
       return;
     }
-  } else if (!invited && !(await maySignUp(dbCtx, { email, assertedThrough }))) {
+  } else if (!invited && !(await maySignUp(dbCtx, { email, assertedThrough: asserted?.connectionId }))) {
     // An address that may not sign up gets the same 204 as a real request, to prevent email enumeration.
     log.info('Magic link requested for unknown email');
     return;
@@ -108,7 +108,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
     createdBy: userId,
     redirectPath,
     followedInvitationId,
-    connectionId: assertedThrough,
+    connectionId: asserted?.connectionId,
   };
   const { rawToken } = await issueToken(dbCtx, magicToken);
   // A sign-up link for an address without an account: the event holds no user and no tenant.

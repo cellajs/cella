@@ -44,8 +44,8 @@ const forwardedHeaders = ['authorization', 'x-forwarded-for'];
 
 const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => schema instanceof z.ZodObject;
 
-/** Path param values `new URL` resolves or collapses: the call would run another route than its tool's. */
-const unroutableSegments = new Set(['', '.', '..']);
+/** Whether a path param value would run another route than its tool's: `new URL` resolves dots, and a colon starts a custom method. */
+const isUnroutable = (value: string) => value === '' || value === '.' || value === '..' || value.includes(':');
 
 /** `schema` without `stx`, which is never model input: a field sent without a time counts as edited on arrival. */
 function withoutStx(schema: z.ZodType): z.ZodType {
@@ -180,7 +180,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExten
       const rawQuery = pick(queryKeys);
       const rawBody = mcpBody && (bodyKey ? rest[bodyKey] : rest);
 
-      const unroutable = paramKeys.find((key) => unroutableSegments.has(String(rawParams[key] ?? '')));
+      const unroutable = paramKeys.find((key) => isUnroutable(String(rawParams[key] ?? '')));
       if (unroutable) return { ok: false, type: 'invalid_request', detail: `${unroutable}: not an id` };
 
       const values: Record<string, unknown> = { ...rawParams, organizationId: ctx.var.organizationId };

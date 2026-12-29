@@ -12,15 +12,12 @@ import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { appErrorHandler } from '#/lib/error-handler';
-import { dynamicBodyLimit } from '#/middlewares/body-limit';
-import { setRequestId } from '#/middlewares/request-id';
-import { instrumentRequest } from '#/middlewares/request-middlewares';
+import { requestMiddlewares } from '#/middlewares/request-middlewares';
 import { findSession, getAuthCookie, requireStepUp } from '#/modules/auth/core';
 import { clientKindOf, redirectsToLoopback } from '#/modules/oauth-server/adapter';
 import { grantRejection } from '#/modules/oauth-server/grant-policy';
 import { deleteProviderSession, findConsentOrganizationName, stampGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource } from '#/modules/oauth-server/resources';
-import { runWithLogContext } from '#/utils/logger';
 
 /** Consent form payload; omitting `accept` rejects consent. */
 const decisionBodySchema = z.object({ accept: z.boolean().optional() });
@@ -42,19 +39,15 @@ export function createInteractionRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   // Map expired or missing provider interactions to a 400 client error.
   app.onError((err, c) => appErrorHandler(err instanceof errors.SessionNotFound ? new AppError(400, 'oauth_consent_expired', 'info') : err, c));
-  app.use(instrumentRequest);
-  app.use(setRequestId);
-  // Bind log context for per-IP client metadata fetch rate limiting.
-  app.use((ctx, next) => runWithLogContext(ctx, next));
-  // Enforce body size limits on interaction routes (outside oidc-provider's own routes).
-  app.use(dynamicBodyLimit);
+  // The API's own chain: a browser calls these routes with its session cookie, as it calls the API's.
+  app.route('/', requestMiddlewares);
 
-  app.get('/oauth/interaction/:uid', (c) => c.redirect(`${appConfig.frontendUrl}/auth/consent?uid=${c.req.param('uid')}`));
+  app.get('/oauth/interaction/:uid', (c) => c.redirect(`${appConfig.frontendUrl}/auth/consent?uid=${encodeURIComponent(c.req.param('uid'))}`));
 
   app.get('/oauth/interaction/:uid/details', async (c) => c.json((await loadInteraction(provider, c)).details));
 
   app.post('/oauth/interaction/:uid/consent', async (c) => {
-    const { signedIn, details, interaction, clientId } = await loadInteraction(provider, c);
+    const { signedIn, details, interaction, clientId, organizationId } = await loadInteraction(provider, c);
     const { user, session } = signedIn;
     const decision = decisionBodySchema.safeParse(await c.req.json().catch(() => null));
     if (!decision.success) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'Invalid body' } });
@@ -82,7 +75,8 @@ export function createInteractionRoutes(provider: Provider): Hono<Env> {
     }
 
     const existing = interaction.grantId ? await provider.Grant.find(interaction.grantId) : undefined;
-    const grant = existing?.accountId === user.id && existing.clientId === clientId ? existing : new provider.Grant({ accountId: user.id, clientId });
+    const extended = existing?.accountId === user.id && existing.clientId === clientId && reachesOnly(existing, organizationId);
+    const grant = extended ? existing : new provider.Grant({ accountId: user.id, clientId });
     // Record scopes as both OIDC scopes and resource scopes on the grant.
     const scope = details.scopes.join(' ');
     grant.addOIDCScope(scope);
@@ -105,6 +99,10 @@ export function createInteractionRoutes(provider: Provider): Hono<Env> {
   return app;
 }
 
+/** Whether every resource of the grant is the organization's: a grant ends as a whole when one organization rejects it. */
+const reachesOnly = ({ resources = {} }: { resources?: Record<string, string> }, organizationId: string) =>
+  Object.keys(resources).every((uri) => parseResource(uri)?.organizationId === organizationId);
+
 async function loadInteraction(provider: Provider, c: RequestContext) {
   const interaction = await provider.interactionDetails(c.env.incoming, c.env.outgoing);
   const clientId = String(interaction.params.client_id);
@@ -116,7 +114,8 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
 
   const requested = accessScopes.parse(String(interaction.params.scope ?? '')).filter((scope) => accessScopes.offered.includes(scope));
 
-  const signedIn = await findSession(c);
+  // An embedded session belongs to one framed page and consents to nothing.
+  const signedIn = await findSession(c, { embedded: false });
   if (!signedIn) throw new AppError(401, 'no_session', 'warn');
   const { user } = signedIn;
   const rejection = await grantRejection({ userId: user.id, clientId, organizationId: resource.organizationId });
@@ -141,5 +140,5 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     user: { name: user.name },
     rejection,
   };
-  return { signedIn, details, interaction, clientId };
+  return { signedIn, details, interaction, clientId, organizationId: resource.organizationId };
 }

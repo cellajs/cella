@@ -37,7 +37,7 @@ To prevent silent account takeover, institutional sign-in is rejected for:
 - users whose SSO connection was deleted and recreated
 - first-time sign-ins carrying an unverified email address
 
-The error page offers a recovery link: a magic link emailed to the asserted address, gated behind the completed institutional sign-in (the address never travels in a URL). Opening it loads the account page to link the institutional identity.
+The error page offers a recovery link: a magic link emailed to the asserted address, gated behind the completed institutional sign-in (the address never travels in a URL). Opening it loads the account page to link the institutional identity. For an address the institution does not prove, the response is the same whether or not an account holds it.
 
 ## Tenant sign-in rules
 

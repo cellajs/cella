@@ -288,7 +288,7 @@
   "restrict_by_org": "Limit reached",
   "restrict_by_org.text": "Your organization has reached a usage limit. Contact support to raise it.",
   "restrict_by_tenant_kind": "Not available here",
-  "restrict_by_tenant_kind.text": "Demos cannot invite members or share content publicly.",
+  "restrict_by_tenant_kind.text": "Demos cannot change their handle, invite members or share content publicly.",
   "route_not_found": "Route not found",
   "route_not_found.text": "The server could not find the requested route.",
   "server_error": "Server error",

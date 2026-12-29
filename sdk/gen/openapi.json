@@ -15302,6 +15302,9 @@
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
           "409": {
             "$ref": "#/components/responses/ConflictError"
           },

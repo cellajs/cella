@@ -67,7 +67,7 @@ A tenant's `kind` is immutable after creation and controls feature participation
 
 - **`live`:** Production customer tenants (self-serve signup and seeds).
 - **`test`:** Staff and automated tests (excluded from public counts and hidden behind a system admin filter).
-- **`demo`:** Throwaway visitor tenants (`createDemo` while `has.demos` is enabled). Holds one [anonymous account](./authentication/SESSIONS.md#anonymous-sessions) as organization admin, cannot send invitations, deletes on sign-out, and expires after `retention.demoTenantDays` (seed demo data in an `organization.created` handler).
+- **`demo`:** Throwaway visitor tenants (`createDemo` while `has.demos` is enabled). Holds one [anonymous account](./authentication/SESSIONS.md#anonymous-sessions) as organization admin, cannot send invitations or change a slug, deletes on sign-out, and expires after `retention.demoTenantDays` (seed demo data in an `organization.created` handler).
 
 ## Tenant lifecycle
 

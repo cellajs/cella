@@ -69,6 +69,15 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
+ * Rejects a new organization slug in a demo, which anyone takes: it would hold real names and reveal the taken ones.
+ * @throws AppError 403 `restrict_by_tenant_kind` with `meta.kind`.
+ */
+export const requireTenantSlugChange = ({ kind }: { kind: TenantKind }): void => {
+  if (kind !== 'demo') return;
+  throw new AppError(403, 'restrict_by_tenant_kind', 'warn', { meta: { resource: 'slug', kind } });
+};
+
+/**
  * Rejects share links in tenant kinds that disallow public pages; visitor reads enforce the same rule in `visitorTenantRead`.
  * @throws AppError 403 `restrict_by_tenant_kind` with `meta.kind`.
  */

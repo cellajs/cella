@@ -69,7 +69,9 @@ export async function inviteMembersOp(ctx: UserContext & OrgContext, { emails, r
     const txCtx = { var: { db: tx } };
     // Locks `written` and the actor in one statement, in id order: the second lock in `insertMemberships` never waits.
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
-    await requireMemberManagement({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, [role], 'update', { userIds: written });
+    // A resend hands out its invitation's role, which the inviter may have lost since the plan.
+    const roles = [role, ...resends.map(({ invitation }) => invitation.role)];
+    await requireMemberManagement({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, roles, 'update', { userIds: written });
     const seats = {
       organizationId: organization.id,
       quota: ctx.var.tenant.restrictions.quotas.user,

@@ -122,10 +122,11 @@ describe('buildMcpTools', () => {
     expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
   });
 
-  it('must not run another route via a path param that is a dot segment or empty', async () => {
+  it('must not run another route via a path param that is a dot segment, empty or a custom method', async () => {
     const reject = named('rejectThing');
     const rejected = { ok: false, type: 'invalid_request', detail: 'id: not an id' };
-    for (const id of ['..', '.', '']) expect(await reject.call(ctx, { id }), JSON.stringify(id)).toEqual(rejected);
+    for (const id of ['..', '.', '', 'thing-1:archive', ':batch-delete'])
+      expect(await reject.call(ctx, { id }), JSON.stringify(id)).toEqual(rejected);
   });
 
   it('nests an array body under items, without the field times of an item', async () => {
