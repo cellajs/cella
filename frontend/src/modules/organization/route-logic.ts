@@ -3,7 +3,7 @@
 import { notFound, type ParsedLocation, redirect } from '@tanstack/react-router';
 import { listOrganizations } from 'sdk';
 import { isLinkCode } from 'shared/short-link';
-import type { TabGuardMatch } from '~/modules/common/page/tab-routes';
+import type { TabGuardMatch } from '~/modules/common/page/tab-guard';
 import { guardChannelTabs } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';

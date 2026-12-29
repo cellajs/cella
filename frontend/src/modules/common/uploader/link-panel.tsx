@@ -3,7 +3,7 @@
 import { LinkIcon } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { linkHostname } from 'shared/documents/validate-block-media-urls';
+import { linkHostname } from 'shared/documents/link-card';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { toaster } from '~/modules/common/toaster/toaster';

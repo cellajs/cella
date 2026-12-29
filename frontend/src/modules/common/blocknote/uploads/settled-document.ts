@@ -9,7 +9,7 @@ import {
   documentState,
   replaceBlock,
   withinDocumentLimit,
-} from '~/modules/common/blocknote/document-guard-extension';
+} from '~/modules/common/blocknote/helpers/document-limit';
 import { editorInnerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { type CustomBlock, type CustomBlockNoteEditor, type InsertedBlocks, isMediaBlock } from '~/modules/common/blocknote/types';
 import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';

@@ -16,16 +16,9 @@ import {
   type XMiddlewareHandler,
   type XRouteProps,
 } from '#/core/openapi-extensions';
-import {
-  checksAuthoringRules,
-  noteCustomVerb,
-  noteDocumentedErrors,
-  notePatchBody,
-  noteResponseSchemas,
-  requireNoAncestorColumns,
-  undeclaredResponseMembers,
-} from '#/core/openapi-validation';
+import { noteCustomVerb, notePatchBody, requireNoAncestorColumns } from '#/core/openapi-validation';
 import { preconditionHeaders, preconditionResponses, preconditionsMiddleware, preconditionTarget } from '#/core/preconditions';
+import { checksAuthoringRules, noteDocumentedErrors, noteResponseSchemas, undeclaredResponseMembers } from '#/core/response-checks';
 import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { anonymousGuard } from '#/middlewares/guard/anonymous-guard';
 import { scopeGuard } from '#/middlewares/guard/scope-guard';

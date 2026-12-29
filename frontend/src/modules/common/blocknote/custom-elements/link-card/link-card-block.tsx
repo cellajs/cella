@@ -5,7 +5,7 @@ import { CopyIcon, EllipsisVerticalIcon, ExternalLinkIcon, LayoutGridIcon, LinkI
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
-import { linkHostname, safeLinkCardProps } from 'shared/documents/validate-block-media-urls';
+import { linkHostname, safeLinkCardProps } from 'shared/documents/link-card';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { fileGroupExtension, fileGroupStore, type MemberLayout } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { naturalShapeLimit } from '~/modules/common/blocknote/custom-elements/media/fit-picture';

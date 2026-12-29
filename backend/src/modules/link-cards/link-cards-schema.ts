@@ -3,8 +3,8 @@
 import { isIP } from 'node:net';
 import { z } from '@hono/zod-openapi';
 import { linkCardKinds } from 'shared/documents/blocknote-schema-configs';
+import { isCardPlayer, isLinkCardUrl, linkCardTextMax } from 'shared/documents/link-card';
 import { parseMediaRef } from 'shared/documents/media-ref';
-import { isCardPlayer, isLinkCardUrl, linkCardTextMax } from 'shared/documents/validate-block-media-urls';
 import { schemaTags } from '#/core/schema-tags';
 import { mockLinkCard } from '#/modules/link-cards/link-cards-mocks';
 import { maxLength, translatedError, validUrlSchema } from '#/schemas';

@@ -5,7 +5,7 @@ import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { requireSystemAdminAddress, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { issueCookieToken, requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueCookieToken, requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import type { WebAuthnAssertion } from '#/modules/auth/flows/passkeys/passkeys-schema';

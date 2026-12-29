@@ -10,7 +10,7 @@ import { holdUnload } from '~/hooks/use-before-unload';
 import { discardAttachments } from '~/modules/attachment/helpers/persist-attachments';
 import { uploadAttachmentFiles } from '~/modules/attachment/helpers/upload-file';
 import { fileGroupStore } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
-import { documentGuardKey, documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
+import { documentGuardKey, documentRoom, fileBlockRoom } from '~/modules/common/blocknote/helpers/document-limit';
 import type { CustomBlockNoteEditor, InsertedBlocks } from '~/modules/common/blocknote/types';
 import {
   type AttachmentMedia,

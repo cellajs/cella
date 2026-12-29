@@ -40,7 +40,7 @@ const { headingLevelsExtension } = await import('~/modules/common/blocknote/cust
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { blocksForPaste, blocksForText, putInLimits } = await import('~/modules/common/blocknote/helpers/text-blocks');
-const { changeWithinLimit, documentState, replaceBlock, withinDocumentLimit } = await import('~/modules/common/blocknote/document-guard-extension');
+const { changeWithinLimit, documentState, replaceBlock, withinDocumentLimit } = await import('~/modules/common/blocknote/helpers/document-limit');
 const { watchPageMedia } = await import('~/modules/common/blocknote/tests/page-media');
 
 const { organizationId } = media;

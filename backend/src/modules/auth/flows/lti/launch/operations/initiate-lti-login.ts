@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
-import { issueHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import { encodeLaunchState, ltiStorageKey } from '#/modules/auth/flows/lti/launch/helpers/launch-state';
 import type { StorageExchange } from '#/modules/auth/flows/lti/launch/helpers/platform-storage-pages';
 import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';

@@ -3,12 +3,13 @@
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
-import { assemblyOutcome, cancelAssembly, fetchAssemblyStatus } from '#/lib/transloadit';
+import { cancelAssembly, fetchAssemblyStatus } from '#/lib/transloadit';
 import { runAsServer } from '#/lib/write-provenance';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
 import type { BundleResponse } from '#/modules/bundle/bundle-schema';
+import { assemblyOutcome } from '#/modules/bundle/helpers/bundle-assembly';
 import { failIdleVolumes, hasIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';

@@ -9,7 +9,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { type Federation, requireFederation } from '#/modules/auth/core/federations/federations';
 import { setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
-import { requireCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
 import type { SsoRoundTrip, SsoStartContext } from '#/modules/auth/flows/sso/sso-schema';
 import { findConnectionById } from '#/modules/connections/connections-queries';

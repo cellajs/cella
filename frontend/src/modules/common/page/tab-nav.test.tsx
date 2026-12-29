@@ -11,7 +11,8 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById }) 
 import { assumeNoArrangements } from 'shared/testing/arrangements';
 import type { TKey } from '~/lib/i18n-locales';
 import type { PlacementListOptions } from '~/lib/placements';
-import { guardNavTabs, navTabRedirectTarget, resolveChannelTabs } from '~/modules/common/page/tab-routes';
+import { guardNavTabs, navTabRedirectTarget } from '~/modules/common/page/tab-guard';
+import { resolveChannelTabs } from '~/modules/common/page/tab-routes';
 
 // Fixtures use synthetic labels that are not real translation keys.
 const key = (s: string) => s as TKey;

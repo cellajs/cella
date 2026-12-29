@@ -5,7 +5,7 @@ import { type BoundaryType, boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { trackPageViews } from '~/lib/monitoring';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
-import type { TabSheetState } from '~/modules/common/page/tab-routes';
+import type { TabSheetState } from '~/modules/common/page/tab-sheet-state';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
 import { uiStore } from '~/modules/common/ui-store';

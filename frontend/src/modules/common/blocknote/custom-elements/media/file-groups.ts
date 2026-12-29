@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
+import { isCardPlayer, isLinkCardUrl } from 'shared/documents/link-card';
 import { linkCardBlockType } from 'shared/documents/text-from-block';
-import { isCardPlayer, isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
 import { textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 
 /** What a file group reads of a top-level block. */

@@ -3,7 +3,7 @@
 import type { NotificationLinkSearch } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { findActiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { findActiveCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
 import { acceptInvitationOp } from '#/modules/memberships/operations/decide-invitation';
 import type { UserModel } from '#/modules/user/user-db';

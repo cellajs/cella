@@ -7,7 +7,7 @@ import { AppError, type ErrorKey } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { lisContextTypeUri, ltiClaims, ltiPreloadParam, ltiTestUserRole } from '#/lib/lti-vocabulary';
-import { spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import type { LaunchState } from '#/modules/auth/flows/lti/launch/helpers/launch-state';
 import { verifyPlatformSignedToken } from '#/modules/auth/flows/lti/launch/helpers/platform-key-set';
 import { ltiIdSchema, ltiPersonClaimsSchema, ltiRolesSchema, profileClaimSchema } from '#/modules/auth/flows/lti/lti-schema';

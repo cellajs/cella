@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { OrgContext, UserContext } from '#/core/context';
-import { issueHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import { ltiRegistrationUrl } from '#/modules/auth/flows/lti/lti-urls';
 import { requireLtiConnectionQuota } from '#/modules/connections/operations/require-lti-connection-quota';
 import { getValidChannel } from '#/permissions/get-valid-channel';

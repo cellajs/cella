@@ -6,7 +6,8 @@ import { uploadTemplates } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';
-import { assemblyOutcome, createBundleAssembly, verifyCallbackSignature } from '#/lib/transloadit';
+import { verifyCallbackSignature } from '#/lib/transloadit';
+import { assemblyOutcome, createBundleAssembly } from '#/modules/bundle/helpers/bundle-assembly';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { assemblyCreatedResponse, overrideConfig, transloaditTestKeys } from '../../tests/fixtures';
 

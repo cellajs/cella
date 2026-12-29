@@ -5,7 +5,7 @@ import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
-import { heldLinkLifetime, isMagicLinkRequestedHere, requireRedeemable } from '#/modules/auth/core/tokens/token-lifecycle';
+import { heldLinkLifetime, isMagicLinkRequestedHere, requireRedeemable } from '#/modules/auth/core/tokens/link-tokens';
 import { findLinkToken } from '#/modules/auth/core/tokens/tokens-queries';
 
 const dbCtx = { var: { db: baseDb } };

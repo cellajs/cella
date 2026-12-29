@@ -3,7 +3,7 @@
 import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
 import { mailer } from '#/lib/mailer';
-import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueToken } from '#/modules/auth/core/tokens/issue-tokens';
 import { tokenLinkUrl } from '#/modules/auth/core/tokens/token-policies';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';

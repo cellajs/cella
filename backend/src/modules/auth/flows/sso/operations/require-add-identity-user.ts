@@ -3,7 +3,7 @@
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { requireUser } from '#/modules/user/operations/require-user';
 

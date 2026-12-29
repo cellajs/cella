@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
-import { holdLinkToken, redeemHeldLink } from '#/modules/auth/core/tokens/token-lifecycle';
+import { holdLinkToken, redeemHeldLink } from '#/modules/auth/core/tokens/link-tokens';
 import type { HeldLinkKind, LinkTokenKind } from '#/modules/auth/core/tokens/token-policies';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { log } from '#/utils/logger';

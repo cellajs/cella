@@ -16,7 +16,7 @@ import { ltiClaims, ltiPreloadParam } from '#/lib/lti-vocabulary';
 import { createLtiContextChannel, ltiContextChannelType } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { refreshEmbeddedBrowserKey } from '#/modules/auth/core/sessions/operations/create-session';
-import { issueHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import { decodeLaunchState } from '#/modules/auth/flows/lti/launch/helpers/launch-state';
 import { requireLaunchConnection, validateLtiLaunch } from '#/modules/auth/flows/lti/launch/operations/validate-lti-launch';
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';

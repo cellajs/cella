@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import { isPlayerOfPage, linkHostname } from 'shared/documents/validate-block-media-urls';
+import { isPlayerOfPage, linkHostname } from 'shared/documents/link-card';
 import { AppError } from '#/core/app-error';
 import type { GuardedResponse } from '#/lib/guarded-fetch';
-import type { LinkImageKind } from '#/lib/transloadit';
+import type { LinkImageKind } from '#/modules/link-cards/helpers/copy-link-images';
 import { extractHead, type PageHead } from '#/modules/link-cards/helpers/extract-head';
 import type { LinkCard } from '#/modules/link-cards/link-cards-schema';
 

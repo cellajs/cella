@@ -5,15 +5,8 @@ import { type ReactNode, Suspense, useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { tabText } from '~/modules/common/page/tab-nav-shell';
-import {
-  getNavTabCandidates,
-  type NavTabOptions,
-  readTabSheet,
-  rendersOutsideRoute,
-  resolveNavTabs,
-  tabRouteComponent,
-  useTabSheetId,
-} from '~/modules/common/page/tab-routes';
+import { getNavTabCandidates, type NavTabOptions, rendersOutsideRoute, resolveNavTabs, tabRouteComponent } from '~/modules/common/page/tab-routes';
+import { readTabSheet, useTabSheetId } from '~/modules/common/page/tab-sheet-state';
 import { type SheetData, sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
 import { moreButtonRef } from '~/modules/entities/channel-more-menu';

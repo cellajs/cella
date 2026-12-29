@@ -6,7 +6,7 @@ import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { getAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { createEmbeddedSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { findUserById } from '#/modules/user/user-queries';

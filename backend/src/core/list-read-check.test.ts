@@ -28,7 +28,7 @@ async function listApp() {
 }
 
 afterEach(() => {
-  vi.doUnmock('#/core/openapi-validation');
+  vi.doUnmock('#/core/response-checks');
   vi.resetModules();
 });
 
@@ -56,7 +56,7 @@ describe('a list page of entity rows', () => {
 
   it('never checks in production', async () => {
     vi.resetModules();
-    vi.doMock('#/core/openapi-validation', async (importOriginal) => ({ ...(await importOriginal<object>()), checksAuthoringRules: false }));
+    vi.doMock('#/core/response-checks', async (importOriginal) => ({ ...(await importOriginal<object>()), checksAuthoringRules: false }));
     const app = await listApp();
     expect((await app.request(`/rows/${productType}`)).status).toBe(200);
   });

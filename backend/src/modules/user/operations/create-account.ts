@@ -3,7 +3,7 @@
 import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { extractPgError } from '#/lib/error-handler';
+import { extractPgError } from '#/lib/pg-errors';
 import { generateUniqueSlugs } from '#/modules/entities/operations/generate-unique-slugs';
 import type { EmailProof } from '#/modules/user/emails-db';
 import { collectEmailInvitations } from '#/modules/user/operations/collect-email-invitations';

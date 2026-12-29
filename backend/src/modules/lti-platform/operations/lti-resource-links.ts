@@ -3,18 +3,14 @@
 import type { z } from '@hono/zod-openapi';
 import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
-import { holdsLtiTabs, linkContext, ltiTabBlockReason, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
-import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
+import { ltiTabBlockReason, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import {
   deleteLtiResourceLink,
   findLtiChannelTabs,
   findLtiInstallation,
-  findLtiInstallations,
   findLtiResourceLink,
-  findLtiResourceLinks,
   insertLtiResourceLink,
   updateLtiResourceLink,
 } from '#/modules/lti-platform/lti-platform-queries';
@@ -59,40 +55,6 @@ export async function listLtiResourceLinksOp(
       : [],
   );
   return withActorRefs(ctx, opened);
-}
-
-/** Lists all available and placed LTI tabs for a channel; requires channel `update` permission and rejects archived channels. */
-export async function listLtiTabsOp(
-  ctx: UserContext & OrgContext,
-  { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
-) {
-  const { organizationId } = ctx.var;
-  const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  if (!holdsLtiTabs(channelType)) return [];
-  const isContext = !!linkContext({ channelType, channelId });
-  const { archivedChannelIds } = ctx.var;
-  const newLink = { ...channelIdColumnsOf(entity), enabled: true, channelType, channelId };
-  const records = await findLtiInstallations(ctx, { organizationId, direction: orderBy.direction });
-  const links = await findLtiResourceLinks(ctx, { organizationId, channelId, direction: 'asc' });
-  return records.flatMap(({ account, installation, client }) => {
-    const link = links.find(({ installationId }) => installationId === account.id);
-    const blockReason = ltiTabBlockReason({ link: newLink, account, installation, archivedChannelIds });
-    if (account.status === 'pending' || (blockReason && !link)) return [];
-    const readsMembers = isContext && !blockReason && installation.grantedScopes.includes(ltiNrps.accessScope);
-    return [
-      {
-        id: account.id,
-        name: client.name,
-        description: client.ltiToolConfig.description ?? null,
-        launchOrigins: launchOrigins(client),
-        createdAt: installation.createdAt,
-        status: account.status,
-        readsMembers,
-        blockReason,
-        resourceLink: link ? { id: link.id, enabled: link.enabled, audience: link.audience } : null,
-      },
-    ];
-  });
 }
 
 /**

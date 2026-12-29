@@ -7,7 +7,7 @@ import { appConfig, type ChannelEntityType, entityIdColumnKey, hierarchy, type P
 import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
-import { checksAuthoringRules } from '#/core/openapi-validation';
+import { checksAuthoringRules } from '#/core/response-checks';
 import { xMiddleware } from '#/core/x-middleware';
 import { maxLength } from '#/db/utils/constraints';
 import { log } from '#/utils/logger';

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { useOwnsPage } from '~/modules/common/page/tab-routes';
+import { useOwnsPage } from '~/modules/common/page/tab-sheet-state';
 import { MembersTable } from '~/modules/memberships/members-table/members-table';
 import { useRouteOrganization } from '~/modules/organization/use-route-organization';
 

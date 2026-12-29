@@ -8,10 +8,10 @@ import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { storedObjectSize } from '#/lib/object-storage';
-import type { AssemblyOutcome } from '#/lib/transloadit';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import type { BundleVolumeState, bundleParamSchema, ServedBundle } from '#/modules/bundle/bundle-schema';
+import type { AssemblyOutcome } from '#/modules/bundle/helpers/bundle-assembly';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 

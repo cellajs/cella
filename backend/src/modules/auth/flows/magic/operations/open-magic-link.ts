@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { findFollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
-import { forgetMagicLinkRequest, redeemToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { forgetMagicLinkRequest, redeemToken } from '#/modules/auth/core/tokens/link-tokens';
 import { holdMagicLinkOutsideItsBrowser } from '#/modules/auth/flows/magic/operations/magic-link-browser';
 import { resolveMagicLinkAccount } from '#/modules/auth/flows/magic/operations/magic-sign-up';
 import { signInWithMagicLink } from '#/modules/auth/flows/magic/operations/sign-in-with-magic-link';

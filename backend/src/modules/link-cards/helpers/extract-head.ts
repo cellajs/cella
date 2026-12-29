@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { Parser } from 'htmlparser2';
-import { linkCardTextMax, plainLinkText } from 'shared/documents/validate-block-media-urls';
+import { linkCardTextMax, plainLinkText } from 'shared/documents/link-card';
 
 /** A page's head as a card shows it: plain text within its caps, absolute URLs. */
 export interface PageHead {
