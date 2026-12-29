@@ -14,7 +14,7 @@ async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Prom
     if (typeof value === 'string') headers.set(name, value);
   }
   const ctx = new Context(new Request(appConfig.oauthUrl, { headers }), { env: { incoming: req, outgoing: res } });
-  return (await findSession(ctx))?.user.id ?? null;
+  return (await findSession(ctx, { embedded: false }))?.user.id ?? null;
 }
 
 /** Builds the interaction policy with a login check requiring the browser's app session to match the OIDC session user. */

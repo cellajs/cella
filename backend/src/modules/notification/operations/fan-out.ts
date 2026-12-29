@@ -25,6 +25,8 @@ import {
 } from '#/modules/notification/notification-sources';
 import { sendInstantEmails } from '#/modules/notification/operations/send-instant-emails';
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
+import { loadTenant } from '#/modules/tenants/load-tenant';
+import { statusRejection } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
 
 /** Runs off the activity bus, outside any request. */
@@ -32,6 +34,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * Turns one activity event into inbox rows; a mention never reaches a user who may not read the row.
+ * A tenant that serves no one notifies no one: its members can no longer open what an email or push would quote.
  * A signal and a push go only to recipients of a new inbox row, after it commits; the instant email waits for every row.
  */
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
@@ -44,7 +47,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
     const readsMentions = mayAddMentions(event.action, row);
     return readsMentions || source.declaration.resolveRecipients ? [{ row, subjectId: row.rowData.id, readsMentions }] : [];
   });
-  if (changes.length === 0) return;
+  if (changes.length === 0 || statusRejection(await loadTenant(organizationId))) return;
 
   // An event carries only the rows' permission columns: the rows are re-read with their body.
   const subjectIds = [...new Set(changes.map(({ subjectId }) => subjectId))];

@@ -12,13 +12,15 @@ import {
   rowToCheckFrom,
 } from 'shared';
 import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { authEvents } from '#/modules/auth/core';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
+import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
 import { type Audience, toReaders, toUser } from '#/modules/entities/stream/audiences';
 import { durableSignalsOf } from '#/modules/entities/stream/durable-signals';
 import { sendOrHoldChange } from '#/modules/entities/stream/held-changes';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
-import { streamSubscriberManager, updateStreamMemberships, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import { organizationTopic, streamSubscriberManager, updateStreamMemberships, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { memberSettingKeys } from '#/modules/memberships/memberships-schema';
 import { log } from '#/utils/logger';
@@ -35,6 +37,19 @@ authEvents.on('session.revoked', async ({ userId, sessionIds, reason }) => {
     .filter((subscriber) => sessionIds === 'all' || sessionIds.includes(subscriber.sessionId));
   await closeStreams(ended.map((subscriber) => ({ subscriber, reason })));
 });
+
+// A tenant change another process wrote ends the streams its status or sign-in rules no longer admit.
+// The writing process closed them itself: a stream reconnected since passes the recheck.
+for (const action of ['updated', 'deleted'] as const) {
+  activityBus.on(`tenant.${action}`, ({ organizationId }) => {
+    if (!organizationId) return;
+    invalidateCache.tenant(organizationId);
+    // The recheck of every minute repeats a failed one.
+    closeStaleStreams(streamSubscriberManager.getByTopic(organizationTopic(organizationId))).catch((error) =>
+      log.error('Stream recheck after a tenant change failed', { error, organizationId }),
+    );
+  });
+}
 
 for (const action of ['created', 'updated', 'deleted'] as const) {
   activityBus.on(`membership.${action}`, async (event) => {

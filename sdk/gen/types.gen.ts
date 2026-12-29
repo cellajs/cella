@@ -6925,6 +6925,10 @@ export type UpdateMeErrors = {
    */
   401: UnauthorizedError;
   /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
    * Conflict
    */
   409: ConflictError;

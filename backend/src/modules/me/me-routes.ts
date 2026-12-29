@@ -70,7 +70,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     summary: 'Update self',
     description: 'Updates the current user.',
     request: { body: jsonBody(updateMeBodySchema) },
-    responses: { 200: json('User', userSchema), ...errors(409) },
+    responses: { 200: json('User', userSchema), ...errors(403, 409) },
   }),
   deleteMe: xRoute({
     method: 'delete',

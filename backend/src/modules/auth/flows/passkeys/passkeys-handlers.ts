@@ -8,7 +8,7 @@ import { deviceColumns, requestDevice } from '#/lib/request-device';
 import { recordAct } from '#/modules/activities/record-act';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
+import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
@@ -74,9 +74,10 @@ app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { purpose } = ctx.req.valid('json');
 
   // A sign-in passkey challenge has no account: the account comes from the passkey the browser picks.
-  const user = purpose === 'mfa' ? (await requireMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
+  if (purpose === 'authentication') return ctx.json(await issuePasskeyChallenge(ctx, { purpose }), 200);
 
-  return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user?.id }), 200);
+  const { user } = purpose === 'mfa' ? await requireMfaChallenge(ctx) : await resolveSession(ctx);
+  return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user.id }), 200);
 });
 
 app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {

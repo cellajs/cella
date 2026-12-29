@@ -406,6 +406,26 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('invalid_token');
     });
+
+    // Bug: a second consent in one browser extended the first grant to both organizations, and one's rejection ended both.
+    it('must not lose the grant for one organization by leaving another', async () => {
+      const ctx = await tenantWithApp();
+      const other = await tenantWithApp();
+      await insertOrgMembership(ctx.member.id, other.org, { role: memberRole, displayOrder: 2 });
+      const browser = new CookieJar([ctx.member.sessionCookie]);
+      const consentInBrowser = async (tenant: Tenant) => {
+        const { body, status } = await authorizationCodeToken(oauth.issuer, { ...authorization(tenant, appId, ctx.member), browser });
+        expect(status).toBe(200);
+        return String(body.refresh_token);
+      };
+      const kept = await consentInBrowser(ctx);
+      const ended = await consentInBrowser(other);
+
+      await db.delete(membershipsTable).where(and(eq(membershipsTable.userId, ctx.member.id), eq(membershipsTable.organizationId, other.org.id)));
+
+      expect((await refresh(ended)).body.error).toBe('invalid_grant');
+      expect((await refresh(kept)).status).toBe(200);
+    });
   });
 
   describe('a service token follows its API key and its account', () => {
@@ -910,6 +930,26 @@ describe('OAuth grants', async () => {
       const allowed = await authorizationCode(oauth.issuer, authorization(installed));
       expect(allowed.consent.rejection).toBeNull();
       expect(allowed.code).toBeTruthy();
+    });
+
+    it('must not grant consent via a form posted from another site', async () => {
+      const ctx = await tenantWithApp();
+      const { browser, uid } = await startAuthorization(oauth.issuer, authorization(ctx));
+      const decide = (origin: string) =>
+        fetch(`${new URL(oauth.issuer).origin}/oauth/interaction/${uid}/consent`, {
+          method: 'POST',
+          // A form with `enctype="text/plain"` can spell a JSON body and needs no CORS grant.
+          headers: { Cookie: browser.header(), 'Content-Type': 'text/plain', Origin: origin },
+          body: '{"accept":true}',
+        });
+
+      await expectRejection(await decide('https://evil.example'), 403, 'forbidden');
+      expect(await grantRowsOf(ctx.member.id)).toEqual([]);
+
+      // Positive control: the app's own page posts the same decision.
+      const decided = await decide(appConfig.frontendUrl);
+      expect(decided.status).toBe(200);
+      expect(decided.headers.get('cache-control')).toBe('private, no-store');
     });
 
     it('must not grant consent via a decision whose accept is not a boolean', async () => {

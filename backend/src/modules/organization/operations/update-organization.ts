@@ -10,6 +10,7 @@ import { deleteReplacedImages } from '#/modules/entities/operations/delete-repla
 import { writeChannelUpdate } from '#/modules/entities/operations/write-channel-update';
 import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
 import type { organizationUpdateBodySchema } from '#/modules/organization/organization-schema';
+import { requireTenantSlugChange } from '#/modules/tenants/tenant-restrictions';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 import { applyMergePatch } from '#/utils/merge-patch';
@@ -19,6 +20,7 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
  * Updates an organization; `organizationFlags`, `setupConfig` and `toolsConfig` are merge patches (RFC 7396).
  * @throws The rejections of `getValidChannel` for `update`.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
+ * @throws 403 `restrict_by_tenant_kind` for a new slug in a demo.
  * @throws 409 `slug_exists` when an organization in any tenant holds the new slug.
  */
 export async function updateOrganizationOp(
@@ -42,6 +44,7 @@ export async function updateOrganizationOp(
     // Media in the welcome text may reference only this organization's uploads.
     if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, before.id, 'organization', 'welcomeText');
 
+    if (input.slug && input.slug !== before.slug) requireTenantSlugChange(ctx.var.tenant);
     await requireSlugFree(txCtx, before, input.slug);
 
     const { row: organization, written } = await writeChannelUpdate(txCtx, 'organization', before, {

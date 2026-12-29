@@ -8,6 +8,8 @@ import { cappedTotal } from '#/db/utils/list-total';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
+import { accessFrom } from '#/permissions/access';
+import { readableMembershipsWhere } from '#/permissions/readable-people';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { searchWhere } from '#/utils/text-search-where';
 
@@ -20,7 +22,7 @@ export type ChannelListNarrowing =
     }
   | {
       readsAs: 'member';
-      /** Filter to channels this user belongs to. */
+      /** Filter to channels where the caller may read this user's membership. */
       memberUserId: string;
       /** Restrict to organizations where the caller can see the target user. */
       organizationIds: string[];
@@ -74,8 +76,10 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
         return [filters.hiddenChannelIds?.length ? notInArray(table.id, filters.hiddenChannelIds) : undefined];
       case 'member': {
         const { memberUserId, organizationIds } = filters;
-        const holdsMembership = exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId)));
-        return [inArray(organizationColumn, organizationIds), holdsMembership];
+        // A caller may read a channel and not its people: such a channel stays out of another user's list.
+        const readable = and(membershipOf(memberUserId), readableMembershipsWhere(accessFrom(ctx), organizationIds));
+        const holdsReadableMembership = exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(readable));
+        return [inArray(organizationColumn, organizationIds), holdsReadableMembership];
       }
       case 'own':
         return [inArray(table.id, filters.channelIds)];

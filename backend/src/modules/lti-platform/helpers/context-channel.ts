@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type ChannelEntityType, hierarchy } from 'shared';
+import { type AncestorIdColumns, type ChannelEntityType, hierarchy, isBlockedByArchive, rowToCheck } from 'shared';
 import { AppError } from '#/core/app-error';
 import { ltiContextTypes } from '#/lti.app';
 import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installations-db';
@@ -20,7 +20,8 @@ export const holdsLtiTabs = (channelType: ChannelEntityType) => channelType === 
 export const ltiTabChannelTypes = hierarchy.channelTypes.filter(holdsLtiTabs);
 
 interface LtiTabFacts {
-  link: Pick<LtiResourceLinkModel, 'enabled' | 'channelType' | 'channelId'>;
+  /** With the ids of its channel's ancestors: an archived one blocks the tab too. */
+  link: Pick<LtiResourceLinkModel, 'enabled' | 'channelType' | 'channelId'> & AncestorIdColumns<ChannelEntityType>;
   account: Pick<ServiceAccountModel, 'status'>;
   installation: Pick<LtiInstallationModel, 'channelTypes'>;
   /** Archived channel ids for the organization, from `orgGuard` or `loadArchivedChannelIds`. */
@@ -42,7 +43,9 @@ export const ltiTabBlockReason = ({ link, account, installation, archivedChannel
   if (account.status !== 'active') return 'lti_installation_not_active';
   if (!holdsLtiTabs(link.channelType)) return 'lti_tab_type_holds_no_tabs';
   if (!installation.channelTypes.includes(link.channelType)) return 'lti_tab_type_not_allowed';
-  return archivedChannelIds.has(link.channelId) ? 'lti_tab_channel_archived' : null;
+  const channel = rowToCheck(link.channelType, { ...link, id: link.channelId });
+  const archived = archivedChannelIds.has(link.channelId) || isBlockedByArchive('update', channel, archivedChannelIds);
+  return archived ? 'lti_tab_channel_archived' : null;
 };
 
 /**

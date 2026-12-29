@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { createPasskey } from 'sdk';
+import { createPasskey, generatePasskeyChallenge } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
@@ -155,6 +155,12 @@ describe('Passkey challenges', async () => {
     hooks.afterVerify = undefined;
     const fresh = await passkeyChallenge('authentication');
     expect((await passkeySignIn(passkey.assert(fresh.challenge, { counter: 2 }), fresh.cookie)).response.status).toBe(204);
+  });
+
+  it('must not get a registration challenge without a session, which would be bound to no account', async () => {
+    const unbound = await call(generatePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
+    expect(unbound.response.status).toBe(401);
+    expect(unbound.response.headers.getSetCookie()).toEqual([]);
   });
 
   it("must not register a passkey via another account's credential id", async () => {

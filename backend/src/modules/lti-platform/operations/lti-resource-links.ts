@@ -75,15 +75,16 @@ export async function listLtiTabsOp(
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
 ) {
   const { organizationId } = ctx.var;
-  await getValidChannel(ctx, channelId, channelType, 'update');
+  const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   if (!holdsLtiTabs(channelType)) return [];
   const isContext = !!linkContext({ channelType, channelId });
   const { archivedChannelIds } = ctx.var;
+  const newLink = { ...channelIdColumnsOf(entity), enabled: true, channelType, channelId };
   const records = await findLtiInstallations(ctx, { organizationId, direction: orderBy.direction });
   const links = await findLtiResourceLinks(ctx, { organizationId, channelId, direction: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
-    const blockReason = ltiTabBlockReason({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
+    const blockReason = ltiTabBlockReason({ link: newLink, account, installation, archivedChannelIds });
     if (account.status === 'pending' || (blockReason && !link)) return [];
     const readsMembers = isContext && !blockReason && installation.grantedScopes.includes(ltiNrps.accessScope);
     return [
@@ -114,13 +115,12 @@ export async function createLtiResourceLinkOp(
   const found = await findLtiInstallation(ctx, { id: installationId, organizationId: ctx.var.organizationId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   const { archivedChannelIds } = ctx.var;
-  requireLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
+  const placement = { ...channelIdColumnsOf(entity), channelType, channelId };
+  requireLtiTabOpens({ ...found, link: { ...placement, enabled: true }, archivedChannelIds }, { installationId });
 
   const link = await insertLtiResourceLink(ctx, {
     values: {
-      channelType,
-      channelId,
-      ...channelIdColumnsOf(entity),
+      ...placement,
       installationId: found.account.id,
       audience,
       createdBy: ctx.var.actor.id,

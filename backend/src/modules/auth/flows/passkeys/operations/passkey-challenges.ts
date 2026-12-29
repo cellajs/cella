@@ -79,7 +79,7 @@ const spendPasskeyChallenge = async (ctx: RequestContext, purpose: PasskeyChalle
 
   const issued = await deletePasskeyChallenge(dbCtx, { challengeHash: hashToken(challenge) });
   if (!issued || issued.purpose !== purpose || isExpiredDate(issued.expiresAt)) throw verificationFailed();
-  if (issued.userId && issued.userId !== userId) throw verificationFailed();
+  if (issued.userId !== (userId ?? null)) throw verificationFailed();
 
   return challenge;
 };

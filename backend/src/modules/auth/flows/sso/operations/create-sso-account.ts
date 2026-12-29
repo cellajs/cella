@@ -35,13 +35,13 @@ export const createSsoAccount = async (
 
   // Rejected before the lookup: the rejection reveals nothing about who holds the address.
   if (!provenEmail) {
-    rememberSsoCollision(ctx, { email, connectionId: connection.id });
+    rememberSsoCollision(ctx, { email, connectionId: connection.id, proven: false });
     throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { authMethod: federation.key } });
   }
 
   // The holder signs in with their own method and adds the institution identity from the account page.
   if (await findUserByEmail(dbCtx, { email })) {
-    rememberSsoCollision(ctx, { email, connectionId: connection.id });
+    rememberSsoCollision(ctx, { email, connectionId: connection.id, proven: true });
     throw new AppError(409, 'sso_email_exists', 'warn', { meta: { authMethod: federation.key } });
   }
 

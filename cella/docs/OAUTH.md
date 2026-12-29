@@ -39,7 +39,7 @@ The reverse proxy routes `/oauth/*` to this service on the app origin (`pnpm dev
 
 RFC 7591 dynamic client registration is not supported; clients must use a Client ID Metadata Document or a registered `oauth_clients` entry.
 
-- **Consent & policy checks:** `/auth/consent` displays the client identity (registered name/logo or metadata host), redirect URI host, tenant/organization, and requested scopes. The server enforces membership and grant policy on consent, every code exchange, and every refresh. Rejected grants are deleted along with all their tokens. A client with an `http` loopback redirect URI may use any port, is asked for consent every time, and the page warns that any program on the computer can present itself as it.
+- **Consent & policy checks:** `/auth/consent` displays the client identity (registered name/logo or metadata host), redirect URI host, tenant/organization, and requested scopes. The server enforces membership and grant policy on consent, every code exchange, and every refresh. Rejected grants are deleted along with all their tokens. Each grant covers one organization: consenting for a second one creates a second grant. A client with an `http` loopback redirect URI may use any port, is asked for consent every time, and the page warns that any program on the computer can present itself as it.
 - **Revocation:** Users manage and revoke grants under Authorized apps in account settings; deleting an account removes all grants.
 - **Shared-computer isolation:** The provider's browser session skips re-consent only when the active app session belongs to the same user. Signing out, ending other sessions, or enabling MFA clears provider sessions without revoking existing grants or refresh tokens.
 

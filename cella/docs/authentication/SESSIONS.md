@@ -36,7 +36,8 @@ Revocations apply immediately in the writing process (evicting affected cache en
 | SSO session after connection deactivated | 10 s (until re-enabled) |
 | OAuth access token (1 h JWT) | Backing grant checked per request; verdict cached 15 s in other processes |
 | SSE stream after membership deletion | On commit (other membership writes on CDC event) |
-| SSE stream after session revocation, expiry, tenant change, or demo expiry | On write in writing process, else 60 s |
+| SSE stream after session revocation, expiry, or demo expiry | On write in writing process, else 60 s |
+| SSE stream after tenant change | On write in writing process, on CDC event in others (60 s without CDC) |
 | Yjs WebSocket | 90 s after last Yjs token signing (in-flight edits materialize under latest authorized editor) |
 | Member signed file URL | 2 h (covers bytes authorized at signing time) |
 | Shared file URL | 15 min, capped at share expiry |

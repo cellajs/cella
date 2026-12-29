@@ -192,7 +192,7 @@ describe('System admin factors', async () => {
   };
 
   const registerPasskey = async (session: TestSession) => {
-    const issued = await passkeyChallenge('registration');
+    const issued = await passkeyChallenge('registration', session.cookie);
     const attestation = softwarePasskey().attest(issued.challenge);
     return call(createPasskey, {
       body: { attestation, nameOnDevice: 'Thief' },

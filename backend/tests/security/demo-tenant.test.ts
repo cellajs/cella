@@ -16,6 +16,8 @@ import {
   listUsers,
   sendStepUpCode,
   signOut,
+  updateMe,
+  updateOrganization,
 } from 'sdk';
 import { appConfig } from 'shared';
 import { nanoid } from 'shared/utils/nanoid';
@@ -116,6 +118,25 @@ describe('Demo tenants', async () => {
     });
     expect(liveInvite.response.status).toBe(200);
     expect(sentEmails().map(({ recipient }) => recipient.email)).toEqual(['third-party@security-test.com']);
+  });
+
+  // Bug: anyone takes a demo, and its 409 `slug_exists` told which organizations and users exist; a free slug was theirs to hold.
+  it('must not learn whether a slug is taken, nor hold one, via a demo organization or its account', async () => {
+    const demo = await takeDemo();
+    const { organization: taken } = await createTestTenant('demo-taken-slug');
+    const path = { organizationId: demo.tenant.organization.id };
+
+    for (const slug of [taken.slug, `free-${nanoid(8)}`.toLowerCase()]) {
+      const renamed = await call(updateOrganization, { path, body: { slug }, headers: demo.headers });
+      await expectRejection(renamed, 403, 'restrict_by_tenant_kind');
+      const renamedAccount = await call(updateMe, { body: { slug }, headers: demo.headers });
+      await expectRejection(renamedAccount, 403, 'anonymous_session_restricted');
+    }
+
+    // Positive control: a demo edits the rest, its own slug sent along.
+    const kept = await call(updateOrganization, { path, body: { name: 'Tried out', slug: demo.tenant.organization.slug }, headers: demo.headers });
+    expect(kept.response.status).toBe(200);
+    expect((await call(updateMe, { body: { givenName: 'Robin' }, headers: demo.headers })).response.status).toBe(200);
   });
 
   it('signs a demo in for no longer than its tenant, and gives a browser whose demo ended a new one', async () => {

@@ -15,7 +15,13 @@ const transportKeys = [
   'password',
   'authorization',
   'cookie',
+  'set-cookie',
   'x-embedded-session',
+  'x-api-key',
+  'x-cdc-secret',
+  'x-yjs-relay-secret',
+  'client_secret',
+  'clientSecret',
 ];
 
 /**

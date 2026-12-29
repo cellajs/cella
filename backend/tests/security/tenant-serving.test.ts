@@ -7,7 +7,9 @@ import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
+import { activityBus } from '#/lib/activity-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { mockActivity } from '#/modules/activities/activities-mocks';
 import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
 import { organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -109,6 +111,29 @@ describe('A tenant that no longer serves its members', async () => {
     });
     vi.setSystemTime(Date.now() + 2 * hour);
     expect(await whatTheySee(acme)).toEqual(nothingOfAcme);
+  });
+
+  // The jobs service ends tenants too: only CDC tells this process.
+  it('must close a stream on a tenant another process suspended once CDC reports the change', async () => {
+    const [acme, other] = [await seedAcme(), await seedAcme()];
+    const streamOf = async ({ ben }: typeof acme) => {
+      const { id, cookie } = await insertTestSession(ben);
+      return openStream(ben.id, asSession(id, cookie));
+    };
+    const [acmeStream, otherStream] = [await streamOf(acme), await streamOf(other)];
+    const cdcReports = ({ organization: { id } }: typeof acme) => {
+      const change = { type: 'tenant.updated', action: 'update', entityType: null, resourceType: 'tenant' } as const;
+      const activity = { ...mockActivity(id), ...change, tableName: 'tenants', subjectId: id, organizationId: id };
+      activityBus.emit({ ...activity, requestId: undefined, rowData: { id }, rows: null });
+    };
+
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, acme.organization.id));
+    cdcReports(other);
+    cdcReports(acme);
+
+    await expectClosedWith(acmeStream, 'reconnect');
+    // Positive control: a changed tenant that still serves keeps its streams.
+    expectStillOpen(other.ben.id, otherStream);
   });
 
   // A stream registers its topics once: a demo that ends by the clock writes nothing that could close it.
