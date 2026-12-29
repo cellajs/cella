@@ -36,9 +36,9 @@ Organization admins generate a short-lived, single-use registration link for the
 
 An admin pastes the external tool's Dynamic Registration URL, completes its flow, and approves the installation (requiring MFA to approve, enable, reject, or delete). An installed LTI tool is a tenant-scoped service account without API keys. Approval grants nothing until scopes are explicitly enabled:
 
-- **Personal fields:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and organization ID are always sent.
-- **API access:** Currently NRPS (`member:read` scope) to list context members.
-- **Channel types:** Which context-enabled channel types may add a tab for this tool.
+- **Shared personal data:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and organization ID are always sent.
+- **Permissions:** Currently NRPS (`member:read` scope) to list context members.
+- **Allowed page types:** Which context-enabled channel types may add a tab for this tool.
 
 Disabling a tool or withdrawing a scope or channel type blocks launches immediately and revokes API access on the next request.
 

@@ -161,7 +161,13 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
       {installations.length > 0 ? (
         <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
           {installations.map((installation) => (
-            <LtiInstallationTile key={installation.id} installation={installation} organization={organization} />
+            <LtiInstallationTile
+              key={installation.id}
+              installation={installation}
+              organization={organization}
+              open={openTile.includes(installation.id)}
+              onClose={() => setOpenTile([])}
+            />
           ))}
         </Accordion>
       ) : (

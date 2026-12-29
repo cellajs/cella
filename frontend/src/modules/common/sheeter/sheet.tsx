@@ -8,6 +8,7 @@ import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers
 import { finalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-transition';
 import { type InternalSheet, sheeter } from '~/modules/common/sheeter/sheeter-store';
+import { hasSpotlightIn } from '~/modules/common/spotlighter/spotlighter-store';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '~/modules/ui/sheet';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
@@ -48,8 +49,8 @@ export function SheeterSheet({ sheet }: { sheet: InternalSheet }) {
 
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
-    if (eventDetails.reason === 'escape-key' && !closeSheetOnEsc) {
-      // Lets Escape through: the page's own handler closes this sheet.
+    if (eventDetails.reason === 'escape-key' && (!closeSheetOnEsc || hasSpotlightIn(popupRef.current))) {
+      // Lets Escape through: the page's own handler closes this sheet, or the spotlight inside it.
       eventDetails.cancel();
       eventDetails.allowPropagation();
       return;

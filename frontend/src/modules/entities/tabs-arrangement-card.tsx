@@ -221,9 +221,12 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       minWidth: isMobile ? 132 : 160,
       // Rows take their height from this cell: a description wraps where a fixed row would truncate it
       wrapText: true,
-      // 1.5rem is the help toggle's height: the name keeps its centred place while the description unfolds
+      // The name's own line height: it keeps its centred place while its help unfolds
       cellClass: (row) =>
-        cn('flex-col items-stretch justify-center py-2', row.description && 'justify-start pt-[calc((var(--dg-row-height)-1.5rem)/2)] pb-3'),
+        cn(
+          'flex-col items-stretch justify-center py-2',
+          (row.description || row.lti) && 'justify-start pt-[calc((var(--dg-row-height)-var(--text-sm)*var(--leading-tight))/2)] pb-3',
+        ),
       renderCell: ({ row, tabIndex }) => {
         if (row.lti) return <LtiTabNameCell channel={entity} row={row.lti} tabIndex={tabIndex} />;
         const name = <span className="text-sm leading-tight font-medium">{row.name}</span>;

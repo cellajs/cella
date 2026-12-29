@@ -36,4 +36,7 @@ export function useSpotlight(id: string, active: boolean, onDismiss: () => void,
   }, [id, active, handleDismiss, region]);
 }
 
+/** Whether a spotlight is open inside `sheet`: Esc then dismisses the spotlight and leaves the sheet open. */
+export const hasSpotlightIn = (sheet: Element | null) => useSpotlighter.getState().stack.some(({ region }) => !!region && !!sheet?.contains(region));
+
 export { useSpotlighter as spotlighter };
