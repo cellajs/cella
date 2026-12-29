@@ -144,7 +144,7 @@ runtimeSecrets:
     generation: random
     rotatable: true
     services: [backend, yjs]
-  # Not rotatable: replacing these makes encrypted fields unreadable or invalidates stored hashes.
+  # Not rotatable: a new value invalidates stored hashes.
   DATA_HASH_SECRET:
     # Pulumi identifies the secret container by this name; renaming generates a new value and invalidates stored hashes.
     secretName: pii-hash-secret
@@ -155,6 +155,8 @@ runtimeSecrets:
     secretName: data-encryption-key
     description: Root key for reversible encryption of sensitive database fields
     generation: random
+    # The first key encrypts and every key decrypts: `rotate-data-keys` replaces the key one step a run.
+    rotatable: list
     images: [backend]
   ADMIN_EMAIL: { description: Primary administrative contact email, required: true, services: [backend], group: Admin email, secret: false }
   BREVO_API_KEY: { description: Brevo transactional email API key, services: [backend, mcp, jobs], group: Brevo email }
