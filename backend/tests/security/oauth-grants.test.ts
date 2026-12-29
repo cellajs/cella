@@ -62,6 +62,7 @@ import {
   startAuthorization,
   startTestOauthServer,
   type TestOauthServer,
+  type TokenResponse,
 } from '../oauth-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
@@ -755,18 +756,30 @@ describe('OAuth grants', async () => {
       });
     }
 
+    /** The replay revokes the grant, which rejects a winner that has no tokens yet and ends the tokens of one that does. */
+    async function expectSpentOnce(ctx: Tenant, results: TokenResponse[]) {
+      const issued = results.filter((result) => result.status === 200);
+      expect(issued.length).toBeLessThanOrEqual(1);
+      for (const { status, body } of results.filter((result) => !issued.includes(result))) {
+        expect({ status, error: body.error }).toEqual({ status: 400, error: 'invalid_grant' });
+      }
+      expect((await grantRowsOf(ctx.member.id)).map((row) => row.type)).not.toContain('Grant');
+      for (const { body } of issued) {
+        expect((await readAttachments(ctx, String(body.access_token))).response.status).toBe(401);
+        expect((await refresh(String(body.refresh_token))).body.error).toBe('invalid_grant');
+      }
+    }
+
     it('must not issue tokens twice via two concurrent exchanges of one code', async () => {
       const ctx = await tenantWithApp();
       const { code, verifier } = await authorizationCode(oauth.issuer, authorization(ctx));
       const exchange = () => exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
 
+      expect((await grantRowsOf(ctx.member.id)).map((row) => row.type)).toContain('Grant');
+
       const race = widenConsumeRace();
       const results = await Promise.all([exchange(), exchange()]).finally(() => race.mockRestore());
-      expect(results.map((result) => result.status).sort()).toEqual([200, 400]);
-      expect(results.find((result) => result.status === 400)?.body.error).toBe('invalid_grant');
-      // The replay revoked the grant, the winner's tokens with it.
-      const winner = String(results.find((result) => result.status === 200)?.body.access_token);
-      expect((await readAttachments(ctx, winner)).response.status).toBe(401);
+      await expectSpentOnce(ctx, results);
     });
 
     it('must not issue tokens twice via two concurrent refreshes with one refresh token', async () => {
@@ -775,8 +788,7 @@ describe('OAuth grants', async () => {
 
       const race = widenConsumeRace();
       const results = await Promise.all([refresh(grant.refresh), refresh(grant.refresh)]).finally(() => race.mockRestore());
-      expect(results.map((result) => result.status).sort()).toEqual([200, 400]);
-      expect(results.find((result) => result.status === 400)?.body.error).toBe('invalid_grant');
+      await expectSpentOnce(ctx, results);
     });
 
     it('must not leak a code or refresh token via a read of oidc_payloads', async () => {
