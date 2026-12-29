@@ -8,7 +8,7 @@ import type { PendingChange, TableMeta } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 
 /** Every channel id column as null: a captured row carries each one its table has. */
-export const noChannelIds = () => recordFromKeys(channelIdColumnKeys, () => null);
+const noChannelIds = () => recordFromKeys(channelIdColumnKeys, () => null);
 
 /** A DML message as pgoutput delivers it; the cast stands in for relation metadata that nothing under test reads. */
 export function dmlMessage(

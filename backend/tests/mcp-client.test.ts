@@ -62,7 +62,8 @@ describe.each(families)('MCP endpoint through the official client on revision %s
     expect(client.getInstructions()).toContain('organization');
 
     const { tools } = await client.listTools();
-    const readTools = tools.filter(({ annotations }) => annotations?.readOnlyHint);
+    // A read tool of another product takes a scope this token lacks
+    const readTools = tools.filter(({ annotations, _meta }) => annotations?.readOnlyHint && _meta?.scope === 'attachment:read');
     expect(readTools.map(({ name }) => name)).toEqual(expect.arrayContaining(['listAttachments', 'getAttachment']));
     for (const tool of readTools) {
       const result = await client.callTool({ name: tool.name, arguments: smallestArguments(tool) });
