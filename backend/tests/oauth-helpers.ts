@@ -205,7 +205,7 @@ export interface AuthorizationInput {
   pkce?: boolean;
 }
 
-interface TokenResponse {
+export interface TokenResponse {
   status: number;
   body: Record<string, unknown>;
 }
