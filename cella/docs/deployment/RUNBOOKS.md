@@ -105,7 +105,7 @@ If a visitor on the bare domain (apex) sees a broken old release while fresh bro
 
 ## GeoIP data
 
-Sign-in countries and networks use DB-IP Lite (CC BY 4.0), unbundled from images. Machine-replacing deploys refresh stale data; `pnpm cella infra deploy-now` on an already-serving target does not (bump the [retry counter](../DEPLOYMENT.md#what-a-deploy-deploys) to refresh between releases). Failures omit only the country line. Set `GEOIP_SOURCE_URL=off` to disable, or to a prefix/bucket to override.
+Sign-in countries and networks use DB-IP Lite (CC BY 4.0), unbundled from images. Machine-replacing deploys refresh stale data; `pnpm cella infra deploy-now` on an already-serving target does not (bump the [retry counter](../DEPLOYMENT.md#what-a-deploy-deploys) to refresh between releases). Failures omit only the country line. Set `GEOIP_SOURCE_URL=off` to disable, or to a prefix/bucket to override. Set `GEOIP_SOURCE_URL=ip2location` to download the IP2Location LITE DB1 and ASN LITE MMDB files directly instead (CC BY-SA 4.0, no account needed). Attribution while they are in use: [Your app name] uses the IP2Location LITE database for IP geolocation (https://www.ip2location.com).
 
 ## The system room
 
