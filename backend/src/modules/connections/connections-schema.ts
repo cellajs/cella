@@ -5,10 +5,9 @@ import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';
-import { ltiConnectionIssues } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
-import { mockConnectionResponse, mockLtiConnectionResponse } from '#/modules/connections/connections-mocks';
-import { organizationParamSchema, tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
+import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
+import { tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 
 const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
@@ -60,27 +59,8 @@ export const connectionSchema = z
     'x-tags': schemaTags('data', 'connections', 'cella'),
   });
 
-/** An LTI connection as its organization's admins get it. */
-export const ltiConnectionSchema = connectionSchema
-  .extend({
-    contextCount: z.number().int().describe('Number of LTI contexts last launched through this connection.'),
-    issueCount: z.number().int().describe('Number of those contexts whose last member import did not complete.'),
-    importIssue: z
-      .enum(ltiConnectionIssues)
-      .nullable()
-      .describe('Reason the latest member import failed when it applies to every context of the connection, otherwise null.'),
-  })
-  .openapi('LtiConnection', {
-    description: 'Registered LTI platform with the number of contexts it launched.',
-    example: mockLtiConnectionResponse(),
-    'x-tags': schemaTags('data', 'connections', 'cella'),
-  });
-
 /** The path of one connection of a tenant. */
 export const connectionParamSchema = tenantParamSchema.extend({ connectionId: validIdSchema });
-
-/** The path of one LTI connection of an organization. */
-export const ltiConnectionParamSchema = organizationParamSchema.extend({ ltiConnectionId: validIdSchema });
 
 export const createConnectionBodySchema = z.object({
   federation: federationKeySchema,
@@ -96,7 +76,3 @@ export const createConnectionBodySchema = z.object({
 });
 
 export const updateConnectionBodySchema = createConnectionBodySchema.omit({ federation: true }).partial();
-
-export const updateLtiConnectionBodySchema = z.object({
-  status: z.enum(connectionStatuses).exclude(['pending']).describe('A disabled connection rejects launches and the sessions they started.'),
-});

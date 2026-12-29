@@ -4,11 +4,11 @@ import type { z } from '@hono/zod-openapi';
 import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
 import { servedRow } from '#/db/utils/served-columns';
-import { requireStepUp } from '#/modules/auth/core';
+import { requireStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
+import type { updateLtiConnectionBodySchema } from '#/modules/auth/flows/lti/lti-schema';
+import { toLtiConnections } from '#/modules/auth/flows/lti/operations/list-lti-connections';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { findConnectionById, updateConnection } from '#/modules/connections/connections-queries';
-import type { updateLtiConnectionBodySchema } from '#/modules/connections/connections-schema';
-import { toLtiConnections } from '#/modules/connections/operations/list-lti-connections';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 

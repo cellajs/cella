@@ -310,49 +310,6 @@ export const zUser = z.object({
 });
 
 /**
- * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
- */
-export const zBundle = z.object({
-  id: z.uuid(),
-  entityType: z.enum(['bundle']),
-  name: z.string().max(255),
-  createdAt: z.string(),
-  createdBy: zActorRef.nullable(),
-  updatedAt: z.string().nullable(),
-  updatedBy: zActorRef.nullable(),
-  stx: zStxBase,
-  description: z.string().max(1000000).nullable(),
-  deletedAt: z.string().nullable(),
-  deletedBy: zActorRef.nullable(),
-  seq: z.int().gte(-9007199254740991).lte(9007199254740991),
-  linkCode: z.string().max(14),
-  status: z.enum(['building', 'ready', 'failed']),
-  channel: z.object({
-    entityType: z.enum(['organization']),
-    id: z.uuid(),
-    name: z.string().max(255),
-  }),
-  volumes: z.array(
-    z.object({
-      status: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
-      fileCount: z.int(),
-      textCount: z.int(),
-      filesMissing: z.int(),
-      bytes: z.int(),
-      failure: z.enum(['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing']).nullable(),
-      startedAt: z.string().nullable(),
-    }),
-  ),
-  bucketName: z.string().max(255),
-  keys: z.record(z.string(), z.string()),
-  fileCount: z.int().gte(-2147483648).lte(2147483647),
-  filesMissing: z.int().gte(-2147483648).lte(2147483647),
-  totalBytes: z.int().gte(-9007199254740991).lte(9007199254740991),
-  expiresAt: z.string().nullable(),
-  organizationId: z.uuid(),
-});
-
-/**
  * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
  */
 export const zConnection = z.object({
@@ -396,6 +353,49 @@ export const zLtiConnection = zConnection.and(
     importIssue: z.enum(['register_again', 'scope_not_granted', 'token_rejected']).nullable(),
   }),
 );
+
+/**
+ * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
+ */
+export const zBundle = z.object({
+  id: z.uuid(),
+  entityType: z.enum(['bundle']),
+  name: z.string().max(255),
+  createdAt: z.string(),
+  createdBy: zActorRef.nullable(),
+  updatedAt: z.string().nullable(),
+  updatedBy: zActorRef.nullable(),
+  stx: zStxBase,
+  description: z.string().max(1000000).nullable(),
+  deletedAt: z.string().nullable(),
+  deletedBy: zActorRef.nullable(),
+  seq: z.int().gte(-9007199254740991).lte(9007199254740991),
+  linkCode: z.string().max(14),
+  status: z.enum(['building', 'ready', 'failed']),
+  channel: z.object({
+    entityType: z.enum(['organization']),
+    id: z.uuid(),
+    name: z.string().max(255),
+  }),
+  volumes: z.array(
+    z.object({
+      status: z.enum(['pending', 'starting', 'uploading', 'stored', 'failed']),
+      fileCount: z.int(),
+      textCount: z.int(),
+      filesMissing: z.int(),
+      bytes: z.int(),
+      failure: z.enum(['packing_failed', 'upload_aborted', 'canceled', 'timeout', 'zip_missing']).nullable(),
+      startedAt: z.string().nullable(),
+    }),
+  ),
+  bucketName: z.string().max(255),
+  keys: z.record(z.string(), z.string()),
+  fileCount: z.int().gte(-2147483648).lte(2147483647),
+  filesMissing: z.int().gte(-2147483648).lte(2147483647),
+  totalBytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+  expiresAt: z.string().nullable(),
+  organizationId: z.uuid(),
+});
 
 /**
  * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.
@@ -1696,6 +1696,63 @@ export const zGenerateStepUpPasskeyChallengeResponse = z.object({
  */
 export const zSendStepUpCodeResponse = z.void();
 
+export const zListLtiConnectionsPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+export const zListLtiConnectionsQuery = z.object({
+  pageToken: z.string().max(2048).optional(),
+  maxPageSize: z.int().gte(0).optional(),
+  skip: z.int().gte(0).optional().default(0),
+});
+
+/**
+ * LTI connections
+ */
+export const zListLtiConnectionsResponse = z.object({
+  results: z.array(zLtiConnection),
+  nextPageToken: z.string().optional(),
+  totalSize: z.int().gte(0),
+  totalCapped: z.literal(true).optional(),
+  positionLost: z.literal(true).optional(),
+});
+
+export const zCreateLtiRegistrationLinkPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Registration link
+ */
+export const zCreateLtiRegistrationLinkResponse = z.object({
+  url: z.string(),
+  expiresAt: z.string(),
+});
+
+export const zDeleteLtiConnectionPath = z.object({
+  organizationId: z.string().max(50),
+  ltiConnectionId: z.string().max(50),
+});
+
+/**
+ * Connection deleted
+ */
+export const zDeleteLtiConnectionResponse = z.void();
+
+export const zUpdateLtiConnectionBody = z.object({
+  status: z.enum(['active', 'disabled']),
+});
+
+export const zUpdateLtiConnectionPath = z.object({
+  organizationId: z.string().max(50),
+  ltiConnectionId: z.string().max(50),
+});
+
+/**
+ * LTI connection updated
+ */
+export const zUpdateLtiConnectionResponse = zLtiConnection;
+
 export const zListLtiContextsPath = z.object({
   organizationId: z.string().max(50),
 });
@@ -2024,63 +2081,6 @@ export const zUpdateConnectionPath = z.object({
  * Updated connection
  */
 export const zUpdateConnectionResponse = zConnection;
-
-export const zListLtiConnectionsPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-export const zListLtiConnectionsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-});
-
-/**
- * LTI connections
- */
-export const zListLtiConnectionsResponse = z.object({
-  results: z.array(zLtiConnection),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  totalCapped: z.literal(true).optional(),
-  positionLost: z.literal(true).optional(),
-});
-
-export const zCreateLtiRegistrationLinkPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Registration link
- */
-export const zCreateLtiRegistrationLinkResponse = z.object({
-  url: z.string(),
-  expiresAt: z.string(),
-});
-
-export const zDeleteLtiConnectionPath = z.object({
-  organizationId: z.string().max(50),
-  ltiConnectionId: z.string().max(50),
-});
-
-/**
- * Connection deleted
- */
-export const zDeleteLtiConnectionResponse = z.void();
-
-export const zUpdateLtiConnectionBody = z.object({
-  status: z.enum(['active', 'disabled']),
-});
-
-export const zUpdateLtiConnectionPath = z.object({
-  organizationId: z.string().max(50),
-  ltiConnectionId: z.string().max(50),
-});
-
-/**
- * LTI connection updated
- */
-export const zUpdateLtiConnectionResponse = zLtiConnection;
 
 export const zCheckSlugBody = z.object({
   slug: z

@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
-import { issueHandoffToken } from '#/modules/auth/core';
+import { issueHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { requireLtiConnectionQuota } from '#/modules/connections/operations/require-lti-connection-quota';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';

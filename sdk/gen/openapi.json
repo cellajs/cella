@@ -2621,6 +2621,242 @@
         },
         "x-tags": ["data", "users", "cella"]
       },
+      "LtiConnection": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Connection"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contextCount": {
+                "type": "integer",
+                "description": "Number of LTI contexts last launched through this connection."
+              },
+              "issueCount": {
+                "type": "integer",
+                "description": "Number of those contexts whose last member import did not complete."
+              },
+              "importIssue": {
+                "type": ["string", "null"],
+                "enum": ["register_again", "scope_not_granted", "token_rejected", null],
+                "description": "Reason the latest member import failed when it applies to every context of the connection, otherwise null."
+              }
+            },
+            "required": ["contextCount", "issueCount", "importIssue"]
+          }
+        ],
+        "description": "Registered LTI platform with the number of contexts it launched.",
+        "example": {
+          "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
+          "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
+          "kind": "lti",
+          "federation": null,
+          "issuer": "https://lms.example.com",
+          "clientId": "10000000000123",
+          "claimValues": [],
+          "name": "lms.example.com",
+          "status": "active",
+          "jitProvisioning": false,
+          "config": {
+            "authorizationEndpoint": "https://lms.example.com/lti/authorize",
+            "tokenEndpoint": "https://lms.example.com/oauth/token",
+            "authorizationServer": "https://lms.example.com",
+            "jwksUri": "https://lms.example.com/oauth/jwks",
+            "productFamilyCode": "moodle",
+            "version": "4.5"
+          },
+          "contextCount": 12,
+          "issueCount": 1,
+          "importIssue": null,
+          "createdBy": {
+            "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
+            "kind": "user",
+            "name": "Emiliano Herman",
+            "slug": "emiliano.herman20",
+            "thumbnailUrl": null
+          },
+          "updatedBy": null,
+          "createdAt": "2024-11-15T00:10:41.629Z",
+          "updatedAt": "2024-11-25T17:43:39.303Z"
+        },
+        "x-tags": ["data", "connections", "cella"]
+      },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["sso", "lti"]
+          },
+          "federation": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "issuer": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "clientId": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "claimValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "active", "disabled"]
+          },
+          "jitProvisioning": {
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "authorizationEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform OIDC authorization endpoint used for LTI login."
+                  },
+                  "tokenEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform token endpoint used for LTI Advantage services."
+                  },
+                  "authorizationServer": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
+                  },
+                  "jwksUri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform JWKS URL used to verify signed launches."
+                  },
+                  "pageOrigin": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
+                  },
+                  "productFamilyCode": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform product identifier, such as `canvas` or `moodle`."
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform version string."
+                  }
+                },
+                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  }
+                }
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "kind",
+          "federation",
+          "issuer",
+          "clientId",
+          "claimValues",
+          "name",
+          "status",
+          "jitProvisioning",
+          "config",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
+        "example": {
+          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
+          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
+          "kind": "sso",
+          "federation": "surfconext",
+          "issuer": null,
+          "clientId": null,
+          "claimValues": ["uu.nl"],
+          "name": "Utrecht University",
+          "status": "active",
+          "jitProvisioning": true,
+          "config": {
+            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
+          },
+          "createdBy": {
+            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
+            "kind": "user",
+            "name": "Celestino Cummings",
+            "slug": "celestino.cummings",
+            "thumbnailUrl": null
+          },
+          "updatedBy": null,
+          "createdAt": "2024-07-21T08:06:37.235Z",
+          "updatedAt": "2024-07-22T16:57:00.257Z"
+        },
+        "x-tags": ["data", "connections", "cella"]
+      },
       "Bundle": {
         "type": "object",
         "properties": {
@@ -2867,242 +3103,6 @@
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
-      },
-      "Connection": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["sso", "lti"]
-          },
-          "federation": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "issuer": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "clientId": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "claimValues": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "active", "disabled"]
-          },
-          "jitProvisioning": {
-            "type": "boolean"
-          },
-          "config": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "authorizationEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform OIDC authorization endpoint used for LTI login."
-                  },
-                  "tokenEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform token endpoint used for LTI Advantage services."
-                  },
-                  "authorizationServer": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
-                  },
-                  "jwksUri": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform JWKS URL used to verify signed launches."
-                  },
-                  "pageOrigin": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
-                  },
-                  "productFamilyCode": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform product identifier, such as `canvas` or `moodle`."
-                  },
-                  "version": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform version string."
-                  }
-                },
-                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  }
-                }
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updatedAt": {
-            "type": ["string", "null"]
-          },
-          "updatedBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "kind",
-          "federation",
-          "issuer",
-          "clientId",
-          "claimValues",
-          "name",
-          "status",
-          "jitProvisioning",
-          "config",
-          "createdAt",
-          "createdBy",
-          "updatedAt",
-          "updatedBy"
-        ],
-        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
-        "example": {
-          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
-          "kind": "sso",
-          "federation": "surfconext",
-          "issuer": null,
-          "clientId": null,
-          "claimValues": ["uu.nl"],
-          "name": "Utrecht University",
-          "status": "active",
-          "jitProvisioning": true,
-          "config": {
-            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
-          },
-          "createdBy": {
-            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
-            "kind": "user",
-            "name": "Celestino Cummings",
-            "slug": "celestino.cummings",
-            "thumbnailUrl": null
-          },
-          "updatedBy": null,
-          "createdAt": "2024-07-21T08:06:37.235Z",
-          "updatedAt": "2024-07-22T16:57:00.257Z"
-        },
-        "x-tags": ["data", "connections", "cella"]
-      },
-      "LtiConnection": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Connection"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "contextCount": {
-                "type": "integer",
-                "description": "Number of LTI contexts last launched through this connection."
-              },
-              "issueCount": {
-                "type": "integer",
-                "description": "Number of those contexts whose last member import did not complete."
-              },
-              "importIssue": {
-                "type": ["string", "null"],
-                "enum": ["register_again", "scope_not_granted", "token_rejected", null],
-                "description": "Reason the latest member import failed when it applies to every context of the connection, otherwise null."
-              }
-            },
-            "required": ["contextCount", "issueCount", "importIssue"]
-          }
-        ],
-        "description": "Registered LTI platform with the number of contexts it launched.",
-        "example": {
-          "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
-          "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
-          "kind": "lti",
-          "federation": null,
-          "issuer": "https://lms.example.com",
-          "clientId": "10000000000123",
-          "claimValues": [],
-          "name": "lms.example.com",
-          "status": "active",
-          "jitProvisioning": false,
-          "config": {
-            "authorizationEndpoint": "https://lms.example.com/lti/authorize",
-            "tokenEndpoint": "https://lms.example.com/oauth/token",
-            "authorizationServer": "https://lms.example.com",
-            "jwksUri": "https://lms.example.com/oauth/jwks",
-            "productFamilyCode": "moodle",
-            "version": "4.5"
-          },
-          "contextCount": 12,
-          "issueCount": 1,
-          "importIssue": null,
-          "createdBy": {
-            "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
-            "kind": "user",
-            "name": "Emiliano Herman",
-            "slug": "emiliano.herman20",
-            "thumbnailUrl": null
-          },
-          "updatedBy": null,
-          "createdAt": "2024-11-15T00:10:41.629Z",
-          "updatedAt": "2024-11-25T17:43:39.303Z"
-        },
-        "x-tags": ["data", "connections", "cella"]
       },
       "StreamChange": {
         "type": "object",
@@ -10349,6 +10349,391 @@
         }
       }
     },
+    "/organizations/{organizationId}/lti-connections": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listLtiConnections",
+        "tags": ["connections", "cella"],
+        "summary": "Get LTI connections",
+        "description": "Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
+            },
+            "required": false,
+            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
+            },
+            "required": false,
+            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
+            },
+            "required": false,
+            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
+            "name": "skip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "LTI connections",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
+                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
+                      "kind": "lti",
+                      "federation": null,
+                      "issuer": "https://lms.example.com",
+                      "clientId": "10000000000123",
+                      "claimValues": [],
+                      "name": "lms.example.com",
+                      "status": "active",
+                      "jitProvisioning": false,
+                      "config": {
+                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
+                        "tokenEndpoint": "https://lms.example.com/oauth/token",
+                        "authorizationServer": "https://lms.example.com",
+                        "jwksUri": "https://lms.example.com/oauth/jwks",
+                        "productFamilyCode": "moodle",
+                        "version": "4.5"
+                      },
+                      "contextCount": 12,
+                      "issueCount": 1,
+                      "importIssue": null,
+                      "createdBy": {
+                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
+                        "kind": "user",
+                        "name": "Emiliano Herman",
+                        "slug": "emiliano.herman20",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": null,
+                      "createdAt": "2024-11-15T00:10:41.629Z",
+                      "updatedAt": "2024-11-25T17:43:39.303Z"
+                    }
+                  ],
+                  "totalSize": 1
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LtiConnection"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/lti-connections:create-registration-link": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "createLtiRegistrationLink",
+        "tags": ["connections", "cella"],
+        "summary": "Create LTI registration link",
+        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registration link",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
+                  "expiresAt": "2026-11-18T13:00:00.000Z"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "URL to open or hand over, carrying a one-use token."
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "description": "Timestamp when the URL expires if unused."
+                    }
+                  },
+                  "required": ["url", "expiresAt"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/lti-connections/{ltiConnectionId}": {
+      "patch": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "updateLtiConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Update LTI connection",
+        "description": "Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "ltiConnectionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "disabled"],
+                    "description": "A disabled connection rejects launches and the sessions they started."
+                  }
+                },
+                "required": ["status"]
+              }
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "disabled"],
+                    "description": "A disabled connection rejects launches and the sessions they started."
+                  }
+                },
+                "required": ["status"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "LTI connection updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteLtiConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Delete LTI connection",
+        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "ltiConnectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Connection deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}/lti-contexts": {
       "get": {
         "security": [
@@ -12221,391 +12606,6 @@
             },
             "required": true,
             "name": "connectionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Connection deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-connections": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listLtiConnections",
-        "tags": ["connections", "cella"],
-        "summary": "Get LTI connections",
-        "description": "Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "LTI connections",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
-                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
-                      "kind": "lti",
-                      "federation": null,
-                      "issuer": "https://lms.example.com",
-                      "clientId": "10000000000123",
-                      "claimValues": [],
-                      "name": "lms.example.com",
-                      "status": "active",
-                      "jitProvisioning": false,
-                      "config": {
-                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
-                        "tokenEndpoint": "https://lms.example.com/oauth/token",
-                        "authorizationServer": "https://lms.example.com",
-                        "jwksUri": "https://lms.example.com/oauth/jwks",
-                        "productFamilyCode": "moodle",
-                        "version": "4.5"
-                      },
-                      "contextCount": 12,
-                      "issueCount": 1,
-                      "importIssue": null,
-                      "createdBy": {
-                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
-                        "kind": "user",
-                        "name": "Emiliano Herman",
-                        "slug": "emiliano.herman20",
-                        "thumbnailUrl": null
-                      },
-                      "updatedBy": null,
-                      "createdAt": "2024-11-15T00:10:41.629Z",
-                      "updatedAt": "2024-11-25T17:43:39.303Z"
-                    }
-                  ],
-                  "totalSize": 1
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/LtiConnection"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
-                    },
-                    "totalCapped": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-connections:create-registration-link": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createLtiRegistrationLink",
-        "tags": ["connections", "cella"],
-        "summary": "Create LTI registration link",
-        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Registration link",
-            "content": {
-              "application/json": {
-                "example": {
-                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
-                  "expiresAt": "2026-11-18T13:00:00.000Z"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string",
-                      "description": "URL to open or hand over, carrying a one-use token."
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "description": "Timestamp when the URL expires if unused."
-                    }
-                  },
-                  "required": ["url", "expiresAt"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-connections/{ltiConnectionId}": {
-      "patch": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "updateLtiConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Update LTI connection",
-        "description": "Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "ltiConnectionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": ["active", "disabled"],
-                    "description": "A disabled connection rejects launches and the sessions they started."
-                  }
-                },
-                "required": ["status"]
-              }
-            },
-            "application/merge-patch+json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": ["active", "disabled"],
-                    "description": "A disabled connection rejects launches and the sessions they started."
-                  }
-                },
-                "required": ["status"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "LTI connection updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LtiConnection"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteLtiConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Delete LTI connection",
-        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "ltiConnectionId",
             "in": "path"
           }
         ],

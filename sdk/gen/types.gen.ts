@@ -406,6 +406,81 @@ export type User = {
 };
 
 /**
+ * Registered LTI platform with the number of contexts it launched.
+ */
+export type LtiConnection = Connection & {
+  /**
+   * Number of LTI contexts last launched through this connection.
+   */
+  contextCount: number;
+  /**
+   * Number of those contexts whose last member import did not complete.
+   */
+  issueCount: number;
+  /**
+   * Reason the latest member import failed when it applies to every context of the connection, otherwise null.
+   */
+  importIssue: 'register_again' | 'scope_not_granted' | 'token_rejected' | null;
+};
+
+/**
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
+ */
+export type Connection = {
+  id: string;
+  organizationId: string;
+  kind: 'sso' | 'lti';
+  federation: string | null;
+  issuer: string | null;
+  clientId: string | null;
+  claimValues: Array<string>;
+  name: string;
+  status: 'pending' | 'active' | 'disabled';
+  jitProvisioning: boolean;
+  config:
+    | {
+        /**
+         * Platform OIDC authorization endpoint used for LTI login.
+         */
+        authorizationEndpoint: string;
+        /**
+         * Platform token endpoint used for LTI Advantage services.
+         */
+        tokenEndpoint: string;
+        /**
+         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
+         */
+        authorizationServer?: string;
+        /**
+         * Platform JWKS URL used to verify signed launches.
+         */
+        jwksUri: string;
+        /**
+         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
+         */
+        pageOrigin?: string;
+        /**
+         * Platform product identifier, such as `canvas` or `moodle`.
+         */
+        productFamilyCode: string;
+        /**
+         * Platform version string.
+         */
+        version: string;
+      }
+    | {
+        /**
+         * Institution IdP entity IDs passed as `login_hint`.
+         */
+        idpEntityIds?: Array<string>;
+      };
+  createdAt: string;
+  createdBy: ActorRef | null;
+  updatedAt: string | null;
+  updatedBy: ActorRef | null;
+};
+
+/**
  * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
  */
 export type Bundle = {
@@ -467,81 +542,6 @@ export type Bundle = {
    */
   expiresAt: string | null;
   organizationId: string;
-};
-
-/**
- * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
- */
-export type Connection = {
-  id: string;
-  organizationId: string;
-  kind: 'sso' | 'lti';
-  federation: string | null;
-  issuer: string | null;
-  clientId: string | null;
-  claimValues: Array<string>;
-  name: string;
-  status: 'pending' | 'active' | 'disabled';
-  jitProvisioning: boolean;
-  config:
-    | {
-        /**
-         * Platform OIDC authorization endpoint used for LTI login.
-         */
-        authorizationEndpoint: string;
-        /**
-         * Platform token endpoint used for LTI Advantage services.
-         */
-        tokenEndpoint: string;
-        /**
-         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
-         */
-        authorizationServer?: string;
-        /**
-         * Platform JWKS URL used to verify signed launches.
-         */
-        jwksUri: string;
-        /**
-         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
-         */
-        pageOrigin?: string;
-        /**
-         * Platform product identifier, such as `canvas` or `moodle`.
-         */
-        productFamilyCode: string;
-        /**
-         * Platform version string.
-         */
-        version: string;
-      }
-    | {
-        /**
-         * Institution IdP entity IDs passed as `login_hint`.
-         */
-        idpEntityIds?: Array<string>;
-      };
-  createdAt: string;
-  createdBy: ActorRef | null;
-  updatedAt: string | null;
-  updatedBy: ActorRef | null;
-};
-
-/**
- * Registered LTI platform with the number of contexts it launched.
- */
-export type LtiConnection = Connection & {
-  /**
-   * Number of LTI contexts last launched through this connection.
-   */
-  contextCount: number;
-  /**
-   * Number of those contexts whose last member import did not complete.
-   */
-  issueCount: number;
-  /**
-   * Reason the latest member import failed when it applies to every context of the connection, otherwise null.
-   */
-  importIssue: 'register_again' | 'scope_not_granted' | 'token_rejected' | null;
 };
 
 /**
@@ -4278,6 +4278,233 @@ export type SendStepUpCodeResponses = {
 
 export type SendStepUpCodeResponse = SendStepUpCodeResponses[keyof SendStepUpCodeResponses];
 
+export type ListLtiConnectionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
+     */
+    pageToken?: string;
+    /**
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
+     */
+    maxPageSize?: number;
+    /**
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
+     */
+    skip?: number;
+  };
+  url: '/organizations/{organizationId}/lti-connections';
+};
+
+export type ListLtiConnectionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
+
+export type ListLtiConnectionsResponses = {
+  /**
+   * LTI connections
+   */
+  200: {
+    results: Array<LtiConnection>;
+    /**
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
+     */
+    totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
+    /**
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
+
+export type CreateLtiRegistrationLinkData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections:create-registration-link';
+};
+
+export type CreateLtiRegistrationLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
+
+export type CreateLtiRegistrationLinkResponses = {
+  /**
+   * Registration link
+   */
+  200: {
+    /**
+     * URL to open or hand over, carrying a one-use token.
+     */
+    url: string;
+    /**
+     * Timestamp when the URL expires if unused.
+     */
+    expiresAt: string;
+  };
+};
+
+export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
+
+export type DeleteLtiConnectionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    ltiConnectionId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
+};
+
+export type DeleteLtiConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
+
+export type DeleteLtiConnectionResponses = {
+  /**
+   * Connection deleted
+   */
+  204: void;
+};
+
+export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
+
+export type UpdateLtiConnectionData = {
+  body: {
+    /**
+     * A disabled connection rejects launches and the sessions they started.
+     */
+    status: 'active' | 'disabled';
+  };
+  path: {
+    organizationId: string;
+    ltiConnectionId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
+};
+
+export type UpdateLtiConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type UpdateLtiConnectionError = UpdateLtiConnectionErrors[keyof UpdateLtiConnectionErrors];
+
+export type UpdateLtiConnectionResponses = {
+  /**
+   * LTI connection updated
+   */
+  200: LtiConnection;
+};
+
+export type UpdateLtiConnectionResponse = UpdateLtiConnectionResponses[keyof UpdateLtiConnectionResponses];
+
 export type ListLtiContextsData = {
   body?: never;
   path: {
@@ -5237,233 +5464,6 @@ export type UpdateConnectionResponses = {
 };
 
 export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
-
-export type ListLtiConnectionsData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-  };
-  url: '/organizations/{organizationId}/lti-connections';
-};
-
-export type ListLtiConnectionsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
-
-export type ListLtiConnectionsResponses = {
-  /**
-   * LTI connections
-   */
-  200: {
-    results: Array<LtiConnection>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
-     */
-    totalCapped?: true;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
-
-export type CreateLtiRegistrationLinkData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/lti-connections:create-registration-link';
-};
-
-export type CreateLtiRegistrationLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
-
-export type CreateLtiRegistrationLinkResponses = {
-  /**
-   * Registration link
-   */
-  200: {
-    /**
-     * URL to open or hand over, carrying a one-use token.
-     */
-    url: string;
-    /**
-     * Timestamp when the URL expires if unused.
-     */
-    expiresAt: string;
-  };
-};
-
-export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
-
-export type DeleteLtiConnectionData = {
-  body?: never;
-  path: {
-    organizationId: string;
-    ltiConnectionId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
-};
-
-export type DeleteLtiConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
-
-export type DeleteLtiConnectionResponses = {
-  /**
-   * Connection deleted
-   */
-  204: void;
-};
-
-export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
-
-export type UpdateLtiConnectionData = {
-  body: {
-    /**
-     * A disabled connection rejects launches and the sessions they started.
-     */
-    status: 'active' | 'disabled';
-  };
-  path: {
-    organizationId: string;
-    ltiConnectionId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
-};
-
-export type UpdateLtiConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type UpdateLtiConnectionError = UpdateLtiConnectionErrors[keyof UpdateLtiConnectionErrors];
-
-export type UpdateLtiConnectionResponses = {
-  /**
-   * LTI connection updated
-   */
-  200: LtiConnection;
-};
-
-export type UpdateLtiConnectionResponse = UpdateLtiConnectionResponses[keyof UpdateLtiConnectionResponses];
 
 export type CheckSlugData = {
   body: {

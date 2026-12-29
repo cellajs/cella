@@ -3,7 +3,7 @@
 import { defineBackendModule } from '#/lib/module';
 import { authAccountHandlers } from '#/modules/auth/account/account-handlers';
 import { authGeneralHandlers } from '#/modules/auth/core/general/general-handlers';
-import { authLtiHandlers, ltiContextHandlers } from '#/modules/auth/flows/lti/lti-handlers';
+import { authLtiHandlers, ltiConnectionHandlers, ltiContextHandlers } from '#/modules/auth/flows/lti/lti-handlers';
 import { ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/operations/rotate-lti-connection-keys';
 import { authMagicLinkHandlers } from '#/modules/auth/flows/magic/magic-handlers';
@@ -39,6 +39,7 @@ defineBackendModule({
     { path: '/auth/', app: authSsoHandlers },
     { path: '/auth/', app: authLtiHandlers },
     { path: '/auth/', app: authStepUpHandlers },
+    { path: '/organizations/:organizationId/lti-connections', app: ltiConnectionHandlers },
     { path: '/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
   ],
   queues: [ltiMemberImportQueue],

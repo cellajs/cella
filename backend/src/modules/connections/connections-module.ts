@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
-import { connectionHandlers, ltiConnectionHandlers } from '#/modules/connections/connections-handlers';
+import { connectionHandlers } from '#/modules/connections/connections-handlers';
 
 defineBackendModule({
   name: 'connections',
@@ -10,8 +10,5 @@ defineBackendModule({
   description: `Endpoints for managing external identity connections, including federated SSO institutions (such as
     SURFconext) and registered LTI platforms. System admins configure tenant SSO connections and allowed institution
     domains, while organization admins register LTI connections via one-use links.`,
-  routes: [
-    { path: '/tenants/:tenantId/connections', app: connectionHandlers },
-    { path: '/organizations/:organizationId/lti-connections', app: ltiConnectionHandlers },
-  ],
+  routes: [{ path: '/tenants/:tenantId/connections', app: connectionHandlers }],
 });

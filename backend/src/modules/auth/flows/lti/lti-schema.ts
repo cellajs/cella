@@ -1,12 +1,24 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import { fetchableUrlSchema, isFetchableUrl } from '#/lib/guarded-fetch';
 import { canvasMembers, lisRoleUri, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { booleanTransformSchema, orderByQuerySchema, pageQuerySchema, validDomainSchema, validUuidSchema } from '#/schemas';
+import { mockLtiConnectionResponse } from '#/modules/auth/auth-mocks';
+import { ltiConnectionIssues, ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
+import { connectionStatuses } from '#/modules/connections/connections-db';
+import { connectionSchema } from '#/modules/connections/connections-schema';
+import {
+  booleanTransformSchema,
+  orderByQuerySchema,
+  organizationParamSchema,
+  pageQuerySchema,
+  validDomainSchema,
+  validIdSchema,
+  validUuidSchema,
+} from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 
 /** What a platform opens the registration link with. */
@@ -161,3 +173,26 @@ export const ltiContextRowSchema = describeFields(
 );
 
 export const ltiContextSchema = ltiContextRowSchema.extend({ channel: channelBaseSchema });
+
+/** An LTI connection as its organization's admins get it. */
+export const ltiConnectionSchema = connectionSchema
+  .extend({
+    contextCount: z.number().int().describe('Number of LTI contexts last launched through this connection.'),
+    issueCount: z.number().int().describe('Number of those contexts whose last member import did not complete.'),
+    importIssue: z
+      .enum(ltiConnectionIssues)
+      .nullable()
+      .describe('Reason the latest member import failed when it applies to every context of the connection, otherwise null.'),
+  })
+  .openapi('LtiConnection', {
+    description: 'Registered LTI platform with the number of contexts it launched.',
+    example: mockLtiConnectionResponse(),
+    'x-tags': schemaTags('data', 'connections', 'cella'),
+  });
+
+/** The path of one LTI connection of an organization. */
+export const ltiConnectionParamSchema = organizationParamSchema.extend({ ltiConnectionId: validIdSchema });
+
+export const updateLtiConnectionBodySchema = z.object({
+  status: z.enum(connectionStatuses).exclude(['pending']).describe('A disabled connection rejects launches and the sessions they started.'),
+});

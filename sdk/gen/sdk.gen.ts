@@ -2048,6 +2048,100 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Get LTI connections
+ *
+ * Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.
+ *
+ * **GET /organizations/{organizationId}/lti-connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/lti-connections) ·· _connections · cella_
+ *
+ * @param {listLtiConnectionsData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string=} options.query.pageToken - `string` (optional)
+ * @param {integer=} options.query.maxPageSize - `integer` (optional)
+ * @param {integer=} options.query.skip - `integer` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const listLtiConnections = <ThrowOnError extends boolean = true>(
+  options: Options<ListLtiConnectionsData, ThrowOnError>,
+): RequestResult<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/lti-connections',
+    ...options,
+  });
+
+/**
+ * Create LTI registration link
+ *
+ * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
+ *
+ * **POST /organizations/{organizationId}/lti-connections:create-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/lti-connections:create-registration-link) ·· _connections · cella_
+ *
+ * @param {createLtiRegistrationLinkData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 429
+ */
+export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
+  options: Options<CreateLtiRegistrationLinkData, ThrowOnError>,
+): RequestResult<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/lti-connections:create-registration-link',
+    ...options,
+  });
+
+/**
+ * Delete LTI connection
+ *
+ * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
+ *
+ * **DELETE /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
+ *
+ * @param {deleteLtiConnectionData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.ltiConnectionId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 429
+ */
+export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLtiConnectionData, ThrowOnError>,
+): RequestResult<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
+    ...options,
+  });
+
+/**
+ * Update LTI connection
+ *
+ * Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.
+ *
+ * **PATCH /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [updateLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
+ *
+ * @param {updateLtiConnectionData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.ltiConnectionId - `string`
+ * @param {enum} options.body.status - `enum`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const updateLtiConnection = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateLtiConnectionData, ThrowOnError>,
+): RequestResult<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).patch<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zUpdateLtiConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Get LTI contexts
  *
  * Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
@@ -2393,100 +2487,6 @@ export const updateConnection = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zUpdateConnectionResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants/{tenantId}/connections/{connectionId}',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Get LTI connections
- *
- * Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.
- *
- * **GET /organizations/{organizationId}/lti-connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/lti-connections) ·· _connections · cella_
- *
- * @param {listLtiConnectionsData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string=} options.query.pageToken - `string` (optional)
- * @param {integer=} options.query.maxPageSize - `integer` (optional)
- * @param {integer=} options.query.skip - `integer` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const listLtiConnections = <ThrowOnError extends boolean = true>(
-  options: Options<ListLtiConnectionsData, ThrowOnError>,
-): RequestResult<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/lti-connections',
-    ...options,
-  });
-
-/**
- * Create LTI registration link
- *
- * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
- *
- * **POST /organizations/{organizationId}/lti-connections:create-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/lti-connections:create-registration-link) ·· _connections · cella_
- *
- * @param {createLtiRegistrationLinkData} options
- * @param {string} options.path.organizationId - `string`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
-  options: Options<CreateLtiRegistrationLinkData, ThrowOnError>,
-): RequestResult<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/lti-connections:create-registration-link',
-    ...options,
-  });
-
-/**
- * Delete LTI connection
- *
- * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
- *
- * **DELETE /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
- *
- * @param {deleteLtiConnectionData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.path.ltiConnectionId - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 404, 429
- */
-export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteLtiConnectionData, ThrowOnError>,
-): RequestResult<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
-    ...options,
-  });
-
-/**
- * Update LTI connection
- *
- * Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.
- *
- * **PATCH /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [updateLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
- *
- * @param {updateLtiConnectionData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.path.ltiConnectionId - `string`
- * @param {enum} options.body.status - `enum`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
- */
-export const updateLtiConnection = <ThrowOnError extends boolean = true>(
-  options: Options<UpdateLtiConnectionData, ThrowOnError>,
-): RequestResult<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).patch<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zUpdateLtiConnectionResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
