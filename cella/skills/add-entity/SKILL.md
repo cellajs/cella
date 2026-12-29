@@ -128,8 +128,10 @@ and the renderers.
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs` to strip content from deleted rows, and
     the route declares the list page with `productListResponseSchema('<name>', <name>Schema)`. The total
-    comes from `cappedTotal(db, rowsQuery)`: `rowsQuery` selects the id of every row the list holds, and the
-    count stops at 10,000.
+    comes from `productListTotal(ctx, '<name>', { unfiltered, rows })`, which returns the organization's
+    counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
+    always adds. A list that always filters passes `cappedTotal(db, rows)`. Either way `rows` selects the id
+    of every row the list holds, and its count stops at 10,000.
   - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table;
     an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction

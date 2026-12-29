@@ -3,14 +3,14 @@
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { type AttachmentKind, fileKindMatches, fileKindNames, fileKindOf, linkContentType, textFileTypes } from 'shared/file-kind';
-import type { ActorContext, DbContext, OrganizationIdContext } from '#/core/context';
-import { cappedTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
+import type { ActorContext, DbContext, OrganizationIdContext, OrgContext } from '#/core/context';
+import { type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
-import { productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
+import { productListTotal, productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
@@ -73,6 +73,8 @@ export const attachmentKindsWhere = (kinds: AttachmentKind[]) => inArray(attachm
 interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySchema> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
   filters: SQL[];
+  /** `filters` holds no filter of the list's own: an unfiltered total can come from the counter. */
+  unfiltered: boolean;
   q?: string;
   limit: number;
   offset: number;
@@ -80,9 +82,9 @@ interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySche
 }
 
 /** A page of the rows `filters` admit, with view counts; a range fetch also returns deleted rows, for caches to drop. */
-export const findAttachmentsPage = async (ctx: DbContext, opts: FindAttachmentsPageOpts) => {
+export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachmentsPageOpts) => {
   const { db } = ctx.var;
-  const { q, field, direction, limit, offset, range } = opts;
+  const { unfiltered, q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(attachmentsTable, range);
   const filters = [...opts.filters, ...rangeFetch.where];
 
@@ -104,7 +106,10 @@ export const findAttachmentsPage = async (ctx: DbContext, opts: FindAttachmentsP
 
   const totalSource: ListTotalSource = range
     ? { kind: 'pageLength' }
-    : cappedTotal(db, db.select({ id: attachmentsTable.id }).from(attachmentsTable).where(whereClause));
+    : productListTotal(ctx, 'attachment', {
+        unfiltered: unfiltered && !search,
+        rows: db.select({ id: attachmentsTable.id }).from(attachmentsTable).where(whereClause),
+      });
 
   return resolveListTotal(itemsQuery, totalSource, { limit, offset });
 };

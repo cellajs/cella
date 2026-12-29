@@ -127,16 +127,28 @@ export const attachmentBody = (
     ...fields,
   }) as BatchCreateAttachmentsData['body'][number];
 
-/** Inserts an attachment row `buildInsertableProduct` built, on the maintenance connection. */
-export const insertAttachmentRow = (row: Record<string, unknown>) =>
+const insertAttachmentRows = (rows: Record<string, unknown>[]) =>
   // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
   getMaintenanceDb('test setup')
     .insert(attachmentsTable)
-    .values(row as typeof attachmentsTable.$inferInsert);
+    .values(rows as (typeof attachmentsTable.$inferInsert)[]);
 
-/** Inserts a mocked attachment by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
+/** Inserts an attachment row `buildInsertableProduct` built, on the maintenance connection. */
+export const insertAttachmentRow = (row: Record<string, unknown>) => insertAttachmentRows([row]);
+
+/** A mocked attachment row by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
+const attachmentRowIn = (plan: TestEntityHierarchyPlan, columns: { id: string; createdBy: string } & Record<string, unknown>, key = columns.id) =>
+  buildInsertableProduct('attachment', { ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...columns }, key);
+
+/** Inserts a mocked attachment by `createdBy` in the plan's home. */
 export const insertAttachmentIn = (
   plan: TestEntityHierarchyPlan,
   columns: { id: string; createdBy: string } & Record<string, unknown>,
   key = columns.id,
-) => insertAttachmentRow(buildInsertableProduct('attachment', { ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...columns }, key));
+) => insertAttachmentRow(attachmentRowIn(plan, columns, key));
+
+/** Inserts `count` mocked attachments with `columns` in the plan's home, 1,000 rows a statement. */
+export async function insertAttachmentsIn(plan: TestEntityHierarchyPlan, count: number, columns: { createdBy: string } & Record<string, unknown>) {
+  const rows = Array.from({ length: count }, () => attachmentRowIn(plan, { ...columns, id: generateId() }));
+  for (let start = 0; start < count; start += 1000) await insertAttachmentRows(rows.slice(start, start + 1000));
+}
