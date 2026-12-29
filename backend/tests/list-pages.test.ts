@@ -4,6 +4,7 @@ import { eq, inArray, like } from 'drizzle-orm';
 import { listAttachments, listInvitations, listSubmissions, listUsers } from 'sdk';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
+import { totalCap } from '#/db/utils/list-total';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { submissionsTable } from '#/modules/submissions/submissions-db';
@@ -16,7 +17,7 @@ import {
   createTestUser,
   maintenanceDb,
 } from './helpers';
-import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
+import { cleanupEntityHierarchy, insertAttachmentIn, insertAttachmentsIn, seedAttachmentHome } from './hierarchy-helpers';
 import { createInvitation } from './invitations/helpers';
 import { clearSecurityTestData, createTestTenant } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
@@ -135,7 +136,7 @@ describe('List pages', async () => {
   });
 
   // A total read from the organization's counter, above the real rows, made a paged list loop on one offset until the rate limiter blocked the user.
-  it('ends where the rows end and counts them, whatever the organization counter holds', async () => {
+  it('ends where the rows end, whatever the organization counter holds', async () => {
     const tenant = await createTestTenant('list-pages-counter');
     const organization = tenant.organization;
     const plan = await seedAttachmentHome({ id: organization.id }, tenant.user.id);
@@ -164,13 +165,38 @@ describe('List pages', async () => {
     } while (pageToken && pages.length < 5);
 
     expect(pages.map(({ results, totalSize }) => ({ rows: results.length, totalSize }))).toEqual([
-      { rows: 2, totalSize: 3 },
+      { rows: 2, totalSize: 50 },
       { rows: 1, totalSize: 3 },
     ]);
     expect(pages.flatMap(({ results }) => results.map(({ id }) => id)).sort()).toEqual([...ids].sort());
 
     await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
     await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelId, organization.id));
+    await cleanupEntityHierarchy(maintenanceDb, plan);
+  });
+
+  // A list operation that rebuilt its slice dropped the mark: a list above the cap reported 10,000 as its exact total.
+  it('marks a total where the count stopped, and gives the last page the exact one', async () => {
+    const tenant = await createTestTenant('list-pages-capped');
+    const organizationId = tenant.organization.id;
+    const plan = await seedAttachmentHome({ id: organizationId }, tenant.user.id);
+    await insertAttachmentsIn(plan, totalCap + 3, { createdBy: tenant.user.id, shared: false });
+
+    // The filter keeps the list off the organization's counter
+    const read = async (page: { maxPageSize: number; skip: number }) => {
+      const result = await call(listAttachments, {
+        path: { organizationId },
+        query: { shared: 'false', ...page },
+        headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
+      });
+      const { results, totalSize, totalCapped } = dataOf(result);
+      return { rows: results.length, totalSize, totalCapped };
+    };
+    expect(await read({ maxPageSize: 1, skip: 0 })).toEqual({ rows: 1, totalSize: totalCap, totalCapped: true });
+    expect(await read({ maxPageSize: 1, skip: totalCap })).toEqual({ rows: 1, totalSize: totalCap + 2, totalCapped: true });
+    expect(await read({ maxPageSize: 5, skip: totalCap + 1 })).toEqual({ rows: 2, totalSize: totalCap + 3, totalCapped: undefined });
+
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, organizationId));
     await cleanupEntityHierarchy(maintenanceDb, plan);
   });
 });

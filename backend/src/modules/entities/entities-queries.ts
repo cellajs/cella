@@ -2,15 +2,27 @@
 
 import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { appConfig, type ChannelEntityType, type ChannelTypeBelowOrganization, entityIdColumnName, hierarchy, type ProductEntityType } from 'shared';
-import type { ActorContext, DbContext } from '#/core/context';
+import {
+  appConfig,
+  type ChannelEntityType,
+  type ChannelTypeBelowOrganization,
+  type EntityType,
+  entityIdColumnName,
+  hierarchy,
+  type ProductEntityType,
+  readGrants,
+  readsWholeChannel,
+} from 'shared';
+import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.gen';
 import { executeNamed } from '#/db/prepared';
 import { fileTables, imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
+import { cappedTotal, type ListTotalSource, type RowsQuery } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
+import { entityCountPrefix } from '#/modules/entities/counter-keys';
 import { countsReadableBy, toChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
@@ -61,6 +73,33 @@ export const productViewCountSelect = () => sql<number>`coalesce(${productCounte
 
 /** Join condition linking `product_counters` to a product id column. */
 export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
+
+interface GetOrganizationPublishedCountOpts {
+  organizationId: string;
+  entityType: EntityType;
+}
+
+// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
+const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
+  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
+  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
+};
+
+interface ProductListTotalOpts {
+  /** True when no search, channel, or field filters are applied beyond read grants. */
+  unfiltered: boolean;
+  /** The list's rows with one selected column, counted to `totalCap` when the counter cannot be used. */
+  rows: RowsQuery;
+}
+
+/** The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted. */
+export const productListTotal = (ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource => {
+  const organizationId = ctx.var.organization.id;
+  if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
+    return cappedTotal(ctx.var.db, rows);
+  }
+  return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
+};
 
 /** The column holding a row's organization id: on `organizations`, the row's own id. */
 export const organizationColumnOf = (entityType: ChannelEntityType | ProductEntityType): PgColumn => {

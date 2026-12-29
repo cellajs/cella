@@ -7,7 +7,7 @@ import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/app-error';
 import { requireReadableRows } from '#/core/list-read-check';
 import { checksAuthoringRules } from '#/core/openapi-validation';
-import type { SliceRows } from '#/db/utils/list-total';
+import type { ListTotal, SliceRows } from '#/db/utils/list-total';
 import type { pageQuerySchema } from '#/schemas/common-schemas';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { type SeqRange, seqRangeOf } from '#/utils/seq-range';
@@ -70,6 +70,10 @@ const openPageToken = (token: string, purpose: string): PagePosition => {
   }
 };
 
+/** A total as a page reports it: `totalCapped` marks a count that stopped. */
+const totalFields = (total: ListTotal) =>
+  typeof total === 'number' ? { totalSize: total } : { totalSize: total.atLeast, totalCapped: true as const };
+
 /** Rejects a range fetch whose list operation ignored the range: the client's cursor would move past deletions it never received. */
 const requireRowsInRange = (items: unknown[], { afterSeq, untilSeq }: SeqRange): void => {
   const outside = items.some((row) => isRecord(row) && typeof row.seq === 'number' && (row.seq <= afterSeq || row.seq > untilSeq));
@@ -100,14 +104,14 @@ export async function readListPage<T, E extends object = object>(
       requireReadableRows(items);
       requireRowsInRange(items, range);
     }
-    return { ...rest, results: items, totalSize: total };
+    return { ...rest, results: items, ...totalFields(total) };
   }
 
   const purpose = tokenPurpose(ctx.req.path, params);
   const position = pageToken ? openPageToken(pageToken, purpose) : { offset: 0, anchors: [] };
   const reach = skip || !position.anchors.length ? 0 : Math.min(anchorReach, position.offset);
   const start = position.offset + skip - reach;
-  const { items, total, totalCapped, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
+  const { items, total, ...rest } = await read({ offset: start, limit: reach + maxPageSize + 1 });
   if (checksAuthoringRules) requireReadableRows(items);
 
   const isAnchor = (row: unknown) => {
@@ -128,8 +132,7 @@ export async function readListPage<T, E extends object = object>(
     ...rest,
     results,
     nextPageToken: page.length > maxPageSize ? sealPageToken(next, purpose) : undefined,
-    totalSize: total,
-    ...(totalCapped && { totalCapped }),
+    ...totalFields(total),
     ...(positionLost && { positionLost: true as const }),
   };
 }

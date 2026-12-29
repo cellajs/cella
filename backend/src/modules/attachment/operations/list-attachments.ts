@@ -33,6 +33,7 @@ export async function listAttachmentsOp(ctx: OrgContext, input: z.infer<typeof a
   const { items: rawItems, total } = await tenantRead(ctx, (readCtx) =>
     findAttachmentsPage(readCtx, {
       filters,
+      unfiltered: !narrowed && shared === undefined && kinds.length === 0,
       q,
       ...orderBy,
       limit,
