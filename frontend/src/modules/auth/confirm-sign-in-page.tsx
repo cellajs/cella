@@ -18,7 +18,7 @@ import { Button } from '~/modules/ui/button';
 export function ConfirmSignInPage() {
   const { t } = useTranslation();
 
-  const { data, isLoading, error } = useQuery(pendingMagicLinkQueryOptions);
+  const { data, isLoading, error } = useQuery(pendingMagicLinkQueryOptions());
 
   if (isLoading) return <Spinner size="lg" />;
 

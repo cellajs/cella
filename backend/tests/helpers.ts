@@ -14,12 +14,12 @@ import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { mockPastIsoDate } from '#/mocks';
 import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
-import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import type { HeldLinkKind, TokenKind } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
-import { generateTOTP } from '#/modules/auth/flows/totps/helpers/totp-core';
+import { generateTotp } from '#/modules/auth/flows/totps/helpers/totp-core';
 import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
@@ -34,7 +34,7 @@ import { mockEmail, mockUser } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
 import { apiErrorSchema } from '#/schemas';
 import { decodeBase32 } from '#/utils/base32';
-import { hashToken, newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken, hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, overrideConfig } from './fixtures';
 import { softwarePasskey } from './software-passkey';
 import { createAppClient } from './test-client';
@@ -144,7 +144,7 @@ export const testTotpSecret = 'JBSWY3DPEHPK3PXP';
 export function totpCode(secret = testTotpSecret, stepsAhead = 0) {
   const { intervalInSeconds, digits } = appConfig.totp;
   const now = Math.floor(Date.now() / 1000);
-  return generateTOTP(decodeBase32(secret), intervalInSeconds, digits, now + stepsAhead * intervalInSeconds);
+  return generateTotp(decodeBase32(secret), intervalInSeconds, digits, now + stepsAhead * intervalInSeconds);
 }
 
 /** The current code with its first digit changed. */
@@ -274,8 +274,8 @@ export async function insertTestSession(
     deviceIdHash,
   }: TestSessionOpts = {},
 ) {
-  const { raw: token, hash: secretHash } = newHashedToken();
-  const stepUp = steppedUpVia ? newHashedToken() : null;
+  const { raw: token, hash: secretHash } = generateHashedToken();
+  const stepUp = steppedUpVia ? generateHashedToken() : null;
   const id = generateId();
   const createdAt = new Date(Date.now() - ageMs).toISOString();
 

@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { heldLinkLifetime, isMagicLinkRequestedHere, requireRedeemable } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findLinkToken } from '#/modules/auth/core/tokens/tokens-queries';
 

@@ -33,7 +33,7 @@ function clientOf(key: FederationKey) {
  * The federation with its client.
  * @throws AppError 400 `sso_not_configured` when the deployment holds no client for it.
  */
-export function getFederation(key: FederationKey): Federation {
+export function requireFederation(key: FederationKey): Federation {
   const { clientId, clientSecret } = clientOf(key);
   if (!clientId || !clientSecret) throw new AppError(400, 'sso_not_configured', 'error', { meta: { authMethod: key } });
 

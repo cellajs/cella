@@ -15,7 +15,7 @@ export const hashToken = (token: string): string =>
   createHmac(tokenMacAlgorithm, serviceSecret('DATA_HASH_SECRET')).update(`token\n${token}`, 'utf8').digest('hex');
 
 /** A random bearer value and the hash its row stores: the raw value exists only in the cookie or link carrying it. */
-export function newHashedToken() {
+export function generateHashedToken() {
   const raw = nanoid(40);
   return { raw, hash: hashToken(raw) };
 }

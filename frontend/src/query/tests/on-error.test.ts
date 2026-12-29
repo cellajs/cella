@@ -7,7 +7,7 @@ const mockToaster = Object.assign(vi.fn(), { error: vi.fn(), warning: vi.fn(), i
 const mockEndSession = vi.fn(async () => {});
 
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: mockToaster }));
-vi.mock('~/modules/auth/end-session', () => ({ endSession: mockEndSession }));
+vi.mock('~/modules/auth/sign-out/end-session', () => ({ endSession: mockEndSession }));
 // A translation is its own key; a test lists the keys that exist.
 const knownKeys = vi.hoisted(() => new Set<string>());
 vi.mock('i18next', () => {

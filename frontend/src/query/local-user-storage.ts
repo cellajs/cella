@@ -3,7 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/monitoring';
-import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
+import { endSession, sweepForgottenUserDbs } from '~/modules/auth/sign-out/end-session';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
 import { bindFrameUser } from '~/query/frame-storage';
 import { localUserStores } from '~/query/idb-kv-storage';

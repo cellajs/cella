@@ -2,10 +2,10 @@
 
 import { appConfig } from 'shared';
 import { baseDb } from '#/db/db';
+import { authMethodLabels } from '#/modules/auth/core/auth-method-labels';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { countEmailedDevices, stampDeviceEmailed } from '#/modules/auth/core/devices/devices-queries';
-import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
-import { sendAccountSecurityEmail, sendSecurityInboxEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
+import { sendAccountSecurityEmail, sendSecurityInboxEmail } from '#/modules/auth/core/helpers/send-account-security-email';
 import type { SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import type { UserModel } from '#/modules/user/user-db';
 import { isoDateAgo } from '#/utils/iso-date';

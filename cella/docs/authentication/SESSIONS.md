@@ -62,7 +62,7 @@ Auth cookies carry active sessions and in-progress sign-in state. `SameSite=Lax`
 | `magic-held`, `invitation-held` | Opened link awaiting confirmation | Strict |
 | `sso-state` | OIDC federation round trip (overwritten by a new start) | Lax |
 | `sso-recovery` | Rejected institutional sign-in pending account linking | Strict |
-| `passkey-challenge`, `totp-challenge` | Active WebAuthn passkey challenge or TOTP setup secret | Strict |
+| `passkey-challenge`, `totp-setup` | Active WebAuthn passkey challenge or TOTP setup secret | Strict |
 | `embedded-browser-key` | Browser key pairing LTI embedded sessions for a host platform | None, Partitioned |
 | Per-token-kind cookie | Single-use token or redeemed link payload | Per token policy |
 

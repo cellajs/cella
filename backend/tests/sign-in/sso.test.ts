@@ -11,7 +11,7 @@ import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
-import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
+import type { SsoRoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -52,7 +52,7 @@ vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   }),
   exchangeFederationCode: vi.fn(),
   discoverFederation: vi.fn(),
-  forgetFederation: vi.fn(),
+  dropFederation: vi.fn(),
 }));
 // The deployment under test holds no federation client; the registry behaves as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => {
@@ -60,7 +60,7 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
   return {
     ...actual,
     isFederationConfigured: () => true,
-    getFederation: (key: keyof typeof appConfig.federations) => ({
+    requireFederation: (key: keyof typeof appConfig.federations) => ({
       ...appConfig.federations[key],
       key,
       clientId: 'test.projectcampus.com',
@@ -71,7 +71,7 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
     }),
   };
 });
-vi.mock('#/modules/auth/core/general/helpers/cookie', async () => (await import('../test-utils')).cookieMock());
+vi.mock('#/modules/auth/core/helpers/cookie', async () => (await import('../test-utils')).cookieMock());
 vi.mock('#/modules/auth/core/sessions/operations/create-session', async (importOriginal) =>
   (await import('../test-utils')).createSessionMock(importOriginal),
 );
@@ -158,7 +158,7 @@ describe('SSO sign-in through an institution', async () => {
     return sessionId;
   };
   /** A state cookie written by hand, for a round trip no start stores. */
-  const storeRoundTrip = (roundTrip: Partial<RoundTrip>) => {
+  const storeRoundTrip = (roundTrip: Partial<SsoRoundTrip>) => {
     const state = 'state-written-by-hand';
     const stored = { state, federation: 'surfconext', kind: 'auth', codeVerifier: 'verifier', nonce: 'nonce', ...roundTrip };
     mockCookieStore.set('sso-state', JSON.stringify(stored));

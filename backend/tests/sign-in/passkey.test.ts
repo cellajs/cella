@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { createPasskey, deletePasskey, generatePasskeyChallenge, getMyAuth } from 'sdk';
+import { createPasskey, deletePasskey, getMyAuth, issuePasskeyChallenge } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -52,7 +52,7 @@ describe('Passkey Authentication', async () => {
       const user = await createTestUser(signUpUser.email);
       await db.update(usersTable).set({ mfaRequired: true }).where(eq(usersTable.id, user.id));
 
-      const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'mfa' }, headers: defaultHeaders });
+      const { response: res, error } = await call(issuePasskeyChallenge, { body: { purpose: 'mfa' }, headers: defaultHeaders });
       await expectRejection({ response: res, error }, 401, 'mfa-challenge_not_found');
     });
   });

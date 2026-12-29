@@ -1,16 +1,15 @@
 // review:unreviewed
 
-import { useMutation } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { type GetRedeemedLinkResponse, type GetSignInOfferResponse, sendMagicLink } from 'sdk';
+import type { GetRedeemedLinkResponse, GetSignInOfferResponse } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { useSsoAlternatives } from '~/modules/auth/sso-method';
+import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/methods/auth-alternatives';
+import { useSsoAlternatives } from '~/modules/auth/methods/use-sso-alternatives';
+import { useSendInviteeLinkMutation } from '~/modules/auth/query';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
@@ -25,17 +24,11 @@ export function InvitationStep({
   federations?: GetSignInOfferResponse['federations'];
 }) {
   const { t } = useTranslation();
-  const { redirect } = useSearch({ from: '/_public/auth/authenticate' });
-
-  const { email, invitation, inviterName, ssoConnectionId } = tokenData;
+  const { invitation, inviterName, ssoConnectionId } = tokenData;
 
   const sso = useSsoAlternatives(ssoConnectionId, federations);
 
-  const { mutate: sendLink, isPending } = useMutation({
-    mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
-    // A `userId` means an account holds the invited address by now: the link signs in.
-    onSuccess: () => authStore.getState().setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
-  });
+  const { mutate: sendLink, isPending } = useSendInviteeLinkMutation(tokenData);
 
   // The ways in are ordered once the institution lookup settles.
   if (sso.isLoading) return <Spinner size="lg" />;

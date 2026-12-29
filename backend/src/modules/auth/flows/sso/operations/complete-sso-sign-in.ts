@@ -9,9 +9,9 @@ import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
 import { provesAddress } from '#/modules/auth/flows/sso/helpers/address-authority';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { assertedInstitution, type SsoProfile, snapshotOf, transformSsoClaims } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
-import { addSsoIdentity, touchSsoIdentity } from '#/modules/auth/flows/sso/operations/add-sso-identity';
+import { addSsoIdentity, recordSsoIdentitySignIn } from '#/modules/auth/flows/sso/operations/add-sso-identity';
 import { createSsoAccount } from '#/modules/auth/flows/sso/operations/create-sso-account';
-import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
+import type { SsoRoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
 import { findActiveSsoConnectionByClaim, findConnectionById } from '#/modules/connections/connections-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
@@ -29,7 +29,7 @@ const dbCtx = { var: { db: baseDb } };
 export interface SsoSignIn {
   federation: Federation;
   claims: SsoClaims;
-  roundTrip: RoundTrip;
+  roundTrip: SsoRoundTrip;
 }
 
 /** A verified SSO sign-in, resolved against its connection. */
@@ -101,7 +101,7 @@ function assertedMfaAt(federation: Federation, { acr, auth_time: authTime }: Sso
 async function signInSsoIdentity(identity: IdentityModel, { federation, connection, profile, provenEmail, snapshot }: SsoSignInFacts) {
   const user = await requireUser(dbCtx, identity.userId);
 
-  await touchSsoIdentity(identity, { profile, snapshot, connection });
+  await recordSsoIdentitySignIn(identity, { profile, snapshot, connection });
   if (provenEmail) await proveAssertedAddress(user.id, provenEmail, federation.key);
   return user;
 }

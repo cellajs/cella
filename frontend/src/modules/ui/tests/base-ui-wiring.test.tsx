@@ -24,7 +24,7 @@ const { Tabs, TabsList, TabsTrigger } = await import('~/modules/ui/tabs');
 const { FormField, FormItem, FormLabel } = await import('~/modules/ui/form');
 const { SelectRoleRadio } = await import('~/modules/common/form-fields/select-role-radio');
 const { SelectRoles } = await import('~/modules/system/select-roles');
-const { OneTimeCodeForm } = await import('~/modules/auth/one-time-code-form');
+const { OneTimeCodeForm } = await import('~/modules/auth/methods/one-time-code-form');
 const { FormProvider, useForm } = await import('react-hook-form');
 
 let root: Root | undefined;

@@ -4,10 +4,10 @@ import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
+import { sendAccountSecurityEmail } from '#/modules/auth/core/helpers/send-account-security-email';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
-import { spendAddIdentityToken } from '#/modules/auth/flows/sso/operations/spend-add-identity-token';
+import { requireAddIdentityUser } from '#/modules/auth/flows/sso/operations/require-add-identity-user';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
@@ -19,17 +19,6 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** Records a sign-in on an SSO identity and refreshes its address, claims snapshot and connection. */
-export async function touchSsoIdentity(
-  identity: IdentityModel,
-  { profile, snapshot, connection }: Pick<SsoSignInFacts, 'profile' | 'snapshot' | 'connection'>,
-) {
-  await updateIdentity(dbCtx, {
-    id: identity.id,
-    values: { lastSignInAt: getIsoDate(), email: profile.email ?? identity.email, data: snapshot, connectionId: connection.id },
-  });
-}
-
 /**
  * Adds an institution identity to the user identified by the `sso-add-identity` token; marks the new identity verified immediately.
  * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 409 `sso_conflict` when the institution account
@@ -39,11 +28,11 @@ export async function addSsoIdentity(
   ctx: RequestContext,
   { federation, connection, claims, profile, provenEmail, snapshot, identity }: SsoSignInFacts,
 ): Promise<UserWithActorTimes> {
-  const user = await spendAddIdentityToken(ctx);
+  const user = await requireAddIdentityUser(ctx);
 
   if (identity) {
     if (identity.userId !== user.id) throw new AppError(409, 'sso_conflict', 'warn');
-    await touchSsoIdentity(identity, { profile, snapshot, connection });
+    await recordSsoIdentitySignIn(identity, { profile, snapshot, connection });
     return user;
   }
 
@@ -79,4 +68,15 @@ export async function addSsoIdentity(
   log.info('SSO identity added', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
 
   return user;
+}
+
+/** Records a sign-in on an SSO identity and refreshes its address, claims snapshot and connection. */
+export async function recordSsoIdentitySignIn(
+  identity: IdentityModel,
+  { profile, snapshot, connection }: Pick<SsoSignInFacts, 'profile' | 'snapshot' | 'connection'>,
+) {
+  await updateIdentity(dbCtx, {
+    id: identity.id,
+    values: { lastSignInAt: getIsoDate(), email: profile.email ?? identity.email, data: snapshot, connectionId: connection.id },
+  });
 }

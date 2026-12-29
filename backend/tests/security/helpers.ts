@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, sql } from 'drizzle-orm';
-import { type GeneratePasskeyChallengeResponse, generatePasskeyChallenge, signInWithPasskey } from 'sdk';
+import { type IssuePasskeyChallengeResponse, issuePasskeyChallenge, signInWithPasskey } from 'sdk';
 import type { EntityRole, TenantKind } from 'shared';
 import { expect } from 'vitest';
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
@@ -129,7 +129,7 @@ export async function failSubmissionInserts() {
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
 /** Reads the challenge, credentials and cookie pair from a passkey challenge route's response. */
-export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeResponse>) {
+export function issuedChallenge(result: TestResult<IssuePasskeyChallengeResponse>) {
   expect(result.response.status).toBe(200);
   const { challenge, credentials } = dataOf(result);
   return { challenge, credentials, credentialIds: credentials.map(({ id }) => id), cookie: setCookiePair(result.response, 'passkey-challenge') };
@@ -139,7 +139,7 @@ export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeRespo
 export async function passkeyChallenge(purpose: 'authentication' | 'mfa' | 'registration', cookie?: string) {
   const call = await createAppClient();
   const headers = cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders;
-  return issuedChallenge(await call(generatePasskeyChallenge, { body: { purpose }, headers }));
+  return issuedChallenge(await call(issuePasskeyChallenge, { body: { purpose }, headers }));
 }
 
 /** Sends the assertion for a passkey challenge to the sign-in route from a browser holding `cookie`. */

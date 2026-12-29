@@ -64,6 +64,9 @@ export interface GuardedFetchInit {
   transport?: GuardedTransport;
 }
 
+/** Tests point `resolve` and `transport` at a fake host. */
+export type GuardedFetchOverrides = Pick<GuardedFetchInit, 'resolve' | 'transport'>;
+
 export interface GuardedResponse {
   /** Responding URL: the requested URL or final redirect target. */
   url: string;

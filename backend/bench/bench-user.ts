@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 9ed63c6b)
 
-import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { authCookieName, sealAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { sessionSecret, totalUsers } from './seeds/ids';
 
 const cookies = new Map<number, string>();

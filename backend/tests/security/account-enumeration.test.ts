@@ -2,7 +2,7 @@
 
 import { eq, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { zApiError, zGeneratePasskeyChallengeResponse } from 'sdk/zod.gen';
+import { zApiError, zIssuePasskeyChallengeResponse } from 'sdk/zod.gen';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
@@ -87,15 +87,15 @@ describe('Account enumeration', async () => {
 
   /** The response without its challenge, which differs every time; a member its schema lacks stays in. */
   const challengeShape = async (res: Response) => {
-    const { challenge: _challenge, ...rest } = zGeneratePasskeyChallengeResponse.loose().parse(await res.json());
+    const { challenge: _challenge, ...rest } = zIssuePasskeyChallengeResponse.loose().parse(await res.json());
     return { status: res.status, ...rest };
   };
 
   it('must not learn whether an address has an account via the passkey challenge', async () => {
     const { account, stranger } = await accountAndStranger();
 
-    const forAccount = await challengeShape(await post('/auth/generate-passkey-challenge', { purpose: 'authentication', email: account.email }));
-    const forStranger = await challengeShape(await post('/auth/generate-passkey-challenge', { purpose: 'authentication', email: stranger }));
+    const forAccount = await challengeShape(await post('/auth/issue-passkey-challenge', { purpose: 'authentication', email: account.email }));
+    const forStranger = await challengeShape(await post('/auth/issue-passkey-challenge', { purpose: 'authentication', email: stranger }));
 
     expect(forAccount).toEqual(forStranger);
     expect(forAccount).toEqual({ status: 200, credentials: [] });

@@ -9,7 +9,7 @@ import type { ApiKey, CreateApiKeyResponse, ServiceAccount } from 'sdk';
 import { zCreateServiceAccountBody } from 'sdk/zod.gen';
 import { hierarchy } from 'shared';
 import type { z } from 'zod';
-import { ensureStepUp } from '~/modules/auth/step-up';
+import { ensureStepUp } from '~/modules/auth/step-up/step-up';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ExpandableList } from '~/modules/common/expandable-list';
 import { TileListHeading } from '~/modules/common/expandable-tile';

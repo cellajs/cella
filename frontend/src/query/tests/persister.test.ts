@@ -103,7 +103,7 @@ describe('the queries the persister saves', () => {
     const client = new QueryClient();
     const yjsToken = yjsTokenQueryOptions({ entityType: 'attachment', entityId: 'attachment-1', organizationId: 'org-1' });
     await client.query({ ...yjsToken, queryFn: async () => 'a-bearer-token' });
-    await client.query({ ...pendingMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
+    await client.query({ ...pendingMagicLinkQueryOptions(), queryFn: async () => ({ email: 'other@example.com' }) });
     await client.query({ ...redeemedLinkQueryOptions('invitation', 'token-1'), queryFn: async () => ({ email: 'invited@example.com' }) });
     await client.query({ ...totpKeyQueryOptions(), queryFn: async () => ({ totpUri: 'otpauth://totp/x', manualKey: 'SECRET' }) });
     await client.query({ queryKey: ['organization', 'list'], queryFn: async () => [] });
@@ -138,7 +138,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     const client = await reload();
     const organizations = organizationsListQueryOptions({});
     await client.infiniteQuery({ ...organizations, queryFn: async () => ({ results: [], totalSize: 0 }) });
-    await client.query({ ...signInOfferQueryOptions, queryFn: async () => ({ restrictedMode: false, emailEnabled: true, federations: [] }) });
+    await client.query({ ...signInOfferQueryOptions(), queryFn: async () => ({ restrictedMode: false, emailEnabled: true, federations: [] }) });
     client.setQueryData(productKey('org-1'), [{ id: 'p1' }]);
     const variables = { body: [{ name: 'Offline org' }] };
     queueWrite(client, ['organization', 'create'], variables, { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' });
@@ -148,7 +148,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(logged).not.toHaveBeenCalled();
     expect(reloaded.getQueryData(productKey('org-1'))).toEqual([{ id: 'p1' }]);
     expect(reloaded.getQueryData(organizations.queryKey)).toMatchObject({ pages: [{ results: [] }] });
-    expect(reloaded.getQueryData(signInOfferQueryOptions.queryKey)).toMatchObject({ restrictedMode: false });
+    expect(reloaded.getQueryData(signInOfferQueryOptions().queryKey)).toMatchObject({ restrictedMode: false });
     expect(
       reloaded
         .getMutationCache()

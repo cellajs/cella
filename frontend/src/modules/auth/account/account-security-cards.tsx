@@ -1,20 +1,18 @@
 // review:unreviewed
 
-import { onlineManager, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { BuildingIcon, InfoIcon, MailIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type MeAuth, startSsoAddIdentity } from 'sdk';
+import type { MeAuth } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
-import { meAuthQueryOptions, type SignInPath, useDeleteSignInPathMutation } from '~/modules/auth/account/query';
+import { meAuthQueryOptions, type SignInPath, useDeleteSignInPathMutation, useStartAddIdentityMutation } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
-import { ssoStartUrl } from '~/modules/auth/sso-method';
-import { withStepUp } from '~/modules/auth/step-up';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { ToolCard } from '~/modules/common/tool-card';
@@ -52,16 +50,13 @@ export function AccountAuthenticationCard() {
   // Kept in state for the spinner to outlast the mutation until the browser leaves.
   const [addingConnectionId, setAddingConnectionId] = useState<string | null>(null);
 
-  // The backend pins the next sign-in's callback to this account: that sign-in links the identity.
-  const { mutate: startAddIdentity } = useMutation({
-    mutationFn: (_connectionId: string) => withStepUp(() => startSsoAddIdentity()),
-    onMutate: (connectionId) => setAddingConnectionId(connectionId),
-    onSuccess: (_data, connectionId) =>
-      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'add-identity', redirectPath: window.location.pathname + window.location.hash })),
-    onError: () => setAddingConnectionId(null),
-  });
+  const { mutate: startAddIdentity } = useStartAddIdentityMutation();
 
-  const addIdentityAt = (connectionId: string) => (onlineManager.isOnline() ? startAddIdentity(connectionId) : toastOffline('c:offline.add_sign_in'));
+  const addIdentityAt = (connectionId: string) => {
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.add_sign_in');
+    setAddingConnectionId(connectionId);
+    startAddIdentity(connectionId, { onError: () => setAddingConnectionId(null) });
+  };
 
   return (
     <ToolCard title="c:authentication" description={t('c:authentication.text')}>

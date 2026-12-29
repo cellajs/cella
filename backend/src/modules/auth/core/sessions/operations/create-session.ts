@@ -11,7 +11,7 @@ import { recordAct } from '#/modules/activities/record-act';
 import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { type NewDevice, sendSignInEmails } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
-import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { collectSignInContext, type SignInContext } from '#/modules/auth/core/sessions/helpers/sign-in-context';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
@@ -22,7 +22,7 @@ import { findSystemRole } from '#/modules/system/system-queries';
 import type { UserModel } from '#/modules/user/user-db';
 import { findLastSignInAt, updateLastSignInAt } from '#/modules/user/user-queries';
 import { hashDeviceIdForUser, hashIpForUser, hashSubnet } from '#/utils/hash-pii';
-import { hashToken, newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken, hashToken } from '#/utils/hash-token';
 import { toSubnet } from '#/utils/ip-subnet';
 import { getIsoDate, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -34,18 +34,6 @@ const dbCtx = { var: { db: baseDb } };
 
 /** How long a session lasts; its cookie expires with the session. */
 export const sessionLifetime = new TimeSpan(1, 'w');
-
-/**
- * Revokes the oldest active sessions over the cap before a sign-in inserts one; embedded sessions have their own cap.
- * Concurrent sign-ins may exceed the cap by one.
- */
-export async function revokeExcessSessions(userId: string, { embedded = false }: { embedded?: boolean } = {}): Promise<void> {
-  const cap = embedded ? appConfig.maxEmbeddedSessionsPerUser : appConfig.maxSessionsPerUser;
-  const excess = await findActiveSessionsHeldByUser(dbCtx, { userId, embedded, offset: cap - 1 });
-  if (excess.length === 0) return;
-
-  await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
-}
 
 /** What a sign-in may record on the session besides its method. */
 export interface SessionExtras {
@@ -59,11 +47,73 @@ export interface SessionExtras {
   expiresAt?: string;
 }
 
+/** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
+export async function setUserSession(ctx: RequestContext, user: UserModel, authMethod: AuthMethod, extras: SessionExtras = {}) {
+  const presented = await findSession(ctx, { embedded: false });
+  const { sessionSecret, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, extras });
+  if (presented) {
+    await revokeSessions(dbCtx, { userId: presented.session.userId, sessionIds: [presented.session.id], reason: 'replaced', by: null });
+  }
+
+  setAuthCookie(ctx, 'session', sessionSecret, timeSpan);
+  if (stepUpCookie) setAuthCookie(ctx, 'session-step-up', stepUpCookie, stepUpWindow);
+}
+
 /** An embedded session's partition, by its browser key; such a session counts only against the embedded cap. */
 interface EmbeddedSession {
   browserKey: string;
   /** Whether the platform loaded the page before the person opened it. */
   preload: boolean;
+}
+
+interface StartSessionOpts {
+  authMethod: AuthMethod;
+  extras: SessionExtras;
+  embedded?: EmbeddedSession;
+}
+
+/**
+ * Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails.
+ * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in an MFA challenge.
+ */
+async function startSession(ctx: RequestContext, user: UserModel, { authMethod, extras, embedded }: StartSessionOpts) {
+  const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
+
+  if (user.mfaRequired && !isSecondFactor(extras.steppedUpVia) && !embedded) {
+    throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
+  }
+
+  const context = await collectSignInContext(ctx, { embedded: !!embedded });
+  const created = await createSession(user, context, authMethod, extras, embedded);
+  await recordAct('auth.sign_in', {
+    outcome: 'success',
+    actorId: user.id,
+    subject: { entityType: 'user', id: user.id },
+    details: { authMethod, kind: created.kind, embedded: !!embedded, preload: embedded?.preload },
+  });
+
+  sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice: created.newDevice });
+
+  log.info('User signed in', { authMethod });
+  return created;
+}
+
+/** Starts an embedded session from an LTI launch, with no MFA challenge or step-up, and ends no ordinary session. */
+export const createEmbeddedSession = async (
+  ctx: RequestContext,
+  user: UserModel,
+  { connectionId, ...embedded }: EmbeddedSession & { connectionId: string },
+) => (await startSession(ctx, user, { authMethod: 'lti', extras: { connectionId }, embedded })).sessionSecret;
+
+/**
+ * Rejects a system admin's sign-in from an address outside the IP allow-list.
+ * @returns Whether the user is a system admin.
+ * @throws AppError 403 `system_access_forbidden`.
+ */
+export async function requireSystemAdminAddress(ctx: RequestContext, user: Pick<UserModel, 'id'>) {
+  const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
+  if (isSystemAdmin && !isSystemAdminAddress(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
+  return isSystemAdmin;
 }
 
 /** Stores a session and returns what its cookies need; the row keeps only the secret's hash, never the raw secret. */
@@ -80,8 +130,8 @@ export async function createSession(
   // The raw IP is never persisted.
   const subnet = rawIp ? toSubnet(rawIp) : null;
 
-  const { raw: sessionSecret, hash: secretHash } = newHashedToken();
-  const stepUp = steppedUpVia ? newHashedToken() : null;
+  const { raw: sessionSecret, hash: secretHash } = generateHashedToken();
+  const stepUp = steppedUpVia ? generateHashedToken() : null;
 
   const sessionId = generateId();
   const now = getIsoDate();
@@ -142,70 +192,20 @@ async function recordNewDevice(userId: string, deviceId: string): Promise<NewDev
 }
 
 /**
- * Rejects a system admin's sign-in from an address outside the IP allow-list.
- * @returns Whether the user is a system admin.
- * @throws AppError 403 `system_access_forbidden`.
+ * Revokes the oldest active sessions over the cap before a sign-in inserts one; embedded sessions have their own cap.
+ * Concurrent sign-ins may exceed the cap by one.
  */
-export async function requireSystemAdminAddress(ctx: RequestContext, user: Pick<UserModel, 'id'>) {
-  const isSystemAdmin = !!(await findSystemRole(dbCtx, { userId: user.id, role: 'admin' }));
-  if (isSystemAdmin && !isSystemAdminAddress(ctx)) throw new AppError(403, 'system_access_forbidden', 'warn');
-  return isSystemAdmin;
+export async function revokeExcessSessions(userId: string, { embedded = false }: { embedded?: boolean } = {}): Promise<void> {
+  const cap = embedded ? appConfig.maxEmbeddedSessionsPerUser : appConfig.maxSessionsPerUser;
+  const excess = await findActiveSessionsHeldByUser(dbCtx, { userId, embedded, offset: cap - 1 });
+  if (excess.length === 0) return;
+
+  await revokeSessions(dbCtx, { userId, sessionIds: excess.map(({ id }) => id), reason: 'session_cap', by: null });
 }
-
-/** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
-export async function setUserSession(ctx: RequestContext, user: UserModel, authMethod: AuthMethod, extras: SessionExtras = {}) {
-  const presented = await findSession(ctx, { embedded: false });
-  const { sessionSecret, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, extras });
-  if (presented) {
-    await revokeSessions(dbCtx, { userId: presented.session.userId, sessionIds: [presented.session.id], reason: 'replaced', by: null });
-  }
-
-  setAuthCookie(ctx, 'session', sessionSecret, timeSpan);
-  if (stepUpCookie) setAuthCookie(ctx, 'session-step-up', stepUpCookie, stepUpWindow);
-}
-
-interface StartSessionOpts {
-  authMethod: AuthMethod;
-  extras: SessionExtras;
-  embedded?: EmbeddedSession;
-}
-
-/**
- * Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails.
- * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in an MFA challenge.
- */
-async function startSession(ctx: RequestContext, user: UserModel, { authMethod, extras, embedded }: StartSessionOpts) {
-  const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
-
-  if (user.mfaRequired && !isSecondFactor(extras.steppedUpVia) && !embedded) {
-    throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
-  }
-
-  const context = await collectSignInContext(ctx, { embedded: !!embedded });
-  const created = await createSession(user, context, authMethod, extras, embedded);
-  await recordAct('auth.sign_in', {
-    outcome: 'success',
-    actorId: user.id,
-    subject: { entityType: 'user', id: user.id },
-    details: { authMethod, kind: created.kind, embedded: !!embedded, preload: embedded?.preload },
-  });
-
-  sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice: created.newDevice });
-
-  log.info('User signed in', { authMethod });
-  return created;
-}
-
-/** Starts an embedded session from an LTI launch, with no MFA challenge or step-up, and ends no ordinary session. */
-export const setEmbeddedSession = async (
-  ctx: RequestContext,
-  user: UserModel,
-  { connectionId, ...embedded }: EmbeddedSession & { connectionId: string },
-) => (await startSession(ctx, user, { authMethod: 'lti', extras: { connectionId }, embedded })).sessionSecret;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
-export function keepBrowserKey(ctx: RequestContext) {
-  const browserKey = getAuthCookie(ctx, 'embedded-browser-key') ?? newHashedToken().raw;
+export function refreshEmbeddedBrowserKey(ctx: RequestContext) {
+  const browserKey = getAuthCookie(ctx, 'embedded-browser-key') ?? generateHashedToken().raw;
   setAuthCookie(ctx, 'embedded-browser-key', browserKey, sessionLifetime);
   return browserKey;
 }

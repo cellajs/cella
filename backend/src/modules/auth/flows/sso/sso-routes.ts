@@ -26,17 +26,6 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     request: { params: ssoConnectionParamSchema },
     responses: { 200: json('SSO entry', ssoEntrySchema), ...errors(404) },
   }),
-  startSsoAddIdentity: xRoute({
-    method: 'post',
-    path: '/sso/add-identity',
-    xEnabledBy: { authMethod: 'sso' },
-    xGuard: [userGuard, stepUpCodeGuard],
-    xRateLimiter: [singlePointsLimiter],
-    summary: 'Start adding institution identity',
-    description:
-      "Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.",
-    responses: { 204: { description: 'Identity linking initialized', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
-  }),
   startSso: xRoute({
     method: 'get',
     path: '/sso/connections/{connectionId}/start',
@@ -71,9 +60,20 @@ export const authSsoRoutes = createXRoutes(['auth', 'cella'], {
     request: { query: ssoCallbackQuerySchema },
     responses: { 302: { description: 'Redirect to frontend', headers: locationSchema }, ...errors(401, 403, 404, 409) },
   }),
+  startSsoAddIdentity: xRoute({
+    method: 'post',
+    path: '/sso/add-identity',
+    xEnabledBy: { authMethod: 'sso' },
+    xGuard: [userGuard, stepUpCodeGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Start adding institution identity',
+    description:
+      "Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.",
+    responses: { 204: { description: 'Identity linking initialized', headers: z.object({ 'Set-Cookie': cookieSchema }) } },
+  }),
   sendSsoRecoveryLink: xRoute({
     method: 'post',
-    path: '/send-sso-recovery-link',
+    path: '/sso/send-recovery-link',
     xEnabledBy: { authMethod: 'sso' },
     xGuard: [publicGuard],
     xRateLimiter: [spamLimiter],

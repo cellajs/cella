@@ -3,9 +3,10 @@
 import { defineBackendModule } from '#/lib/module';
 import { authAccountHandlers } from '#/modules/auth/account/account-handlers';
 import { authGeneralHandlers } from '#/modules/auth/core/general/general-handlers';
+import '#/modules/auth/core/sessions/session-listeners';
+import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/connections/operations/rotate-lti-connection-keys';
 import { authLtiHandlers, ltiConnectionHandlers, ltiContextHandlers } from '#/modules/auth/flows/lti/lti-handlers';
-import { ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
-import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/operations/rotate-lti-connection-keys';
+import { ltiMemberImportQueue } from '#/modules/auth/flows/lti/roster/operations/import-lti-members';
 import { authMagicLinkHandlers } from '#/modules/auth/flows/magic/magic-handlers';
 import { authPasskeysHandlers } from '#/modules/auth/flows/passkeys/passkeys-handlers';
 import { authSsoHandlers } from '#/modules/auth/flows/sso/sso-handlers';
@@ -34,11 +35,11 @@ defineBackendModule({
     { path: '/auth/', app: authGeneralHandlers },
     { path: '/auth/', app: authAccountHandlers },
     { path: '/auth/', app: authMagicLinkHandlers },
-    { path: '/auth/', app: authTotpsHandlers },
     { path: '/auth/', app: authPasskeysHandlers },
+    { path: '/auth/', app: authTotpsHandlers },
+    { path: '/auth/', app: authStepUpHandlers },
     { path: '/auth/', app: authSsoHandlers },
     { path: '/auth/', app: authLtiHandlers },
-    { path: '/auth/', app: authStepUpHandlers },
     { path: '/organizations/:organizationId/lti-connections', app: ltiConnectionHandlers },
     { path: '/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
   ],

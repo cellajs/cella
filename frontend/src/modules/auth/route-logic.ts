@@ -68,7 +68,7 @@ export async function authenticateBeforeLoad({
 
 /** The second-factor page completes the MFA challenge a sign-in left in this browser's cookie. */
 export async function mfaBeforeLoad(): Promise<void> {
-  await queryClient.query({ ...mfaChallengeQueryOptions, staleTime: 0 }).catch(() => {
+  await queryClient.query({ ...mfaChallengeQueryOptions(), staleTime: 0 }).catch(() => {
     throw redirect({ to: '/auth/authenticate', replace: true });
   });
 }

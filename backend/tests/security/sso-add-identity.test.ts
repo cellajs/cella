@@ -34,7 +34,7 @@ vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   }),
   exchangeFederationCode: vi.fn(),
   discoverFederation: vi.fn(),
-  forgetFederation: vi.fn(),
+  dropFederation: vi.fn(),
 }));
 // The deployment under test holds no federation client; the registry responds as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => {
@@ -42,7 +42,7 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
   return {
     ...actual,
     isFederationConfigured: () => true,
-    getFederation: (key: keyof typeof appConfig.federations) => ({
+    requireFederation: (key: keyof typeof appConfig.federations) => ({
       ...appConfig.federations[key],
       key,
       clientId: 'test.projectcampus.com',

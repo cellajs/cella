@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '#/core/app-error';
 import { toClientError } from '#/lib/error-handler';
 import type { Federation } from '#/modules/auth/core/federations/federations';
-import { createFederationAuthorizationUrl, exchangeFederationCode, forgetFederation } from '#/modules/auth/flows/sso/helpers/federation-client';
+import { createFederationAuthorizationUrl, dropFederation, exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
 
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
@@ -121,7 +121,7 @@ function federationServer(options: {
 const roundTrip = { state: 'the-state', codeVerifier: 'a'.repeat(43), nonce: 'the-nonce' };
 
 describe('federation client', () => {
-  beforeEach(() => forgetFederation(federation.key));
+  beforeEach(() => dropFederation(federation.key));
 
   // The step-up an asserted MFA gives is dated from `auth_time`: the start asks for it as an essential claim.
   it('builds the authorization URL from the discovered endpoint: code flow, PKCE S256, nonce, essential auth_time and the IdP pin', async () => {
@@ -174,9 +174,9 @@ describe('federation client', () => {
     };
 
     await rejection(federationServer({ nonce: 'another-nonce' }));
-    forgetFederation(federation.key);
+    dropFederation(federation.key);
     await rejection(federationServer({ nonce: roundTrip.nonce, tokenAudience: 'another-client' }));
-    forgetFederation(federation.key);
+    dropFederation(federation.key);
     await rejection(federationServer({ nonce: roundTrip.nonce, userinfoSub: 'someone-else' }));
   });
 
@@ -200,7 +200,7 @@ describe('federation client', () => {
     logged.lines.length = 0;
 
     for (const server of [malformed, expired]) {
-      forgetFederation(federation.key);
+      dropFederation(federation.key);
       const rejected = await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server).catch((error: unknown) => error);
       // The callback hands the rejection to the error handler, which logs it.
       expect(toClientError(rejected)).toMatchObject({ status: 401, type: 'invalid_proof' });

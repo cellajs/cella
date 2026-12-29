@@ -24,7 +24,7 @@ const { queryClient } = await import('~/query/query-client');
 const { flushPersister } = await import('~/query/persister');
 const { initLocalUserStorage, localUserStorageReady } = await import('~/query/local-user-storage');
 const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
-const { endSession } = await import('~/modules/auth/end-session');
+const { endSession } = await import('~/modules/auth/sign-out/end-session');
 initLocalUserStorage();
 
 const dbName = (owner: string) => `${appConfig.slug}:${owner}`;

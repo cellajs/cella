@@ -7,7 +7,7 @@ import { passkeyAlgorithms } from 'shared/api-constants';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import type { PasskeyChallengePurpose } from '#/modules/auth/flows/passkeys/passkey-challenges-db';
 import {
   deletePasskeyChallenge,

@@ -60,7 +60,7 @@ describe('TOTP Authentication', async () => {
       expect(generated.response.status).toBe(200);
       const generatedTotp = dataOf(generated);
 
-      const allCookies = `${sessionCookie}; ${setCookiePair(generated.response, 'totp-challenge')}`;
+      const allCookies = `${sessionCookie}; ${setCookiePair(generated.response, 'totp-setup')}`;
 
       const { response: createRes } = await call(createTotp, {
         body: { code: totpCode(generatedTotp.manualKey) },

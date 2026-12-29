@@ -11,8 +11,8 @@ import { usersTable } from '#/modules/user/user-db';
  * Pass a user id column only for a where clause, where it renders with its table; a user id parameter works anywhere.
  */
 export const heldFactorsSql = (userId: string | AnyColumn) => ({
-  passkey: sql<boolean>`exists (select 1 from ${passkeysTable} where ${passkeysTable.userId} = ${userId})`,
-  totp: sql<boolean>`exists (select 1 from ${totpsTable} where ${totpsTable.userId} = ${userId})`,
+  hasPasskey: sql<boolean>`exists (select 1 from ${passkeysTable} where ${passkeysTable.userId} = ${userId})`,
+  hasTotp: sql<boolean>`exists (select 1 from ${totpsTable} where ${totpsTable.userId} = ${userId})`,
 });
 
 /**
@@ -21,9 +21,9 @@ export const heldFactorsSql = (userId: string | AnyColumn) => ({
  */
 export async function findHeldFactors(ctx: DbContext, { userId }: { userId: string }) {
   const held = heldFactorsSql(userId);
-  const { rows } = await ctx.var.db.execute<{ mfaRequired: boolean | null; passkey: boolean; totp: boolean }>(sql`
+  const { rows } = await ctx.var.db.execute<{ mfaRequired: boolean | null; hasPasskey: boolean; hasTotp: boolean }>(sql`
     select (select ${usersTable.mfaRequired} from ${usersTable} where ${usersTable.id} = ${userId}) as "mfaRequired",
-      ${held.passkey} as passkey,
-      ${held.totp} as totp`);
+      ${held.hasPasskey} as "hasPasskey",
+      ${held.hasTotp} as "hasTotp"`);
   return rows[0];
 }

@@ -10,7 +10,7 @@ import { appConfig, isAuthMethodEnabled } from 'shared';
 import { AuthEmailButton, AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/passkey-credentials';
+import { isConditionalMediationAvailable, startConditionalMediation } from '~/modules/auth/methods/passkey-credentials';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
 import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';

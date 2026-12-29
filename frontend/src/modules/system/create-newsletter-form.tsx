@@ -11,7 +11,7 @@ import { appConfig } from 'shared';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import type { z } from 'zod';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { blocknoteHasContent } from '~/modules/common/blocknote/helpers/blocknote-has-content';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';

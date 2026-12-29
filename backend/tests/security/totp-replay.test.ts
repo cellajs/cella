@@ -81,7 +81,7 @@ describe('TOTP replay', async () => {
     const generated = await call(generateTotpKey, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
     expect(generated.response.status).toBe(200);
     const { manualKey } = dataOf(generated);
-    const challengeCookie = setCookiePair(generated.response, 'totp-challenge');
+    const challengeCookie = setCookiePair(generated.response, 'totp-setup');
 
     const code = totpCode(manualKey);
     const created = await call(createTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: [sessionCookie, challengeCookie].join('; ') } });

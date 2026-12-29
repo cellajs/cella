@@ -4,27 +4,26 @@ import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard, stepUpEnrollGuard, stepUpGuard, userGuard } from '#/middlewares/guard';
 import { passkeyChallengeLimiter, singlePointsLimiter, tokenLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockPasskeyChallengeResponse, mockPasskeyResponse } from '#/modules/auth/auth-mocks';
 import {
-  passkeyChallengeBodySchema,
+  createPasskeyBodySchema,
+  issuePasskeyChallengeBodySchema,
   passkeyChallengeSchema,
-  passkeyCreateBodySchema,
   passkeySchema,
-  passkeyVerificationBodySchema,
+  signInWithPasskeyBodySchema,
 } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { cookieSchema, locationSchema, validIdSchema } from '#/schemas';
 
 export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
-  generatePasskeyChallenge: xRoute({
+  issuePasskeyChallenge: xRoute({
     method: 'post',
-    path: '/generate-passkey-challenge',
+    path: '/issue-passkey-challenge',
     xEnabledBy: { authMethod: 'passkey' },
     xGuard: [publicGuard],
     xRateLimiter: [passkeyChallengeLimiter],
-    summary: 'Generate passkey challenge',
-    description: 'Generates a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.',
-    request: { body: jsonBody(passkeyChallengeBodySchema) },
-    responses: { 200: json('Challenge generated', passkeyChallengeSchema, mockPasskeyChallengeResponse()), ...errors(401, 404) },
+    summary: 'Issue passkey challenge',
+    description: 'Issues a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.',
+    request: { body: jsonBody(issuePasskeyChallengeBodySchema) },
+    responses: { 200: json('Challenge issued', passkeyChallengeSchema), ...errors(401, 404) },
   }),
   createPasskey: xRoute({
     method: 'post',
@@ -35,8 +34,8 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
     summary: 'Create passkey',
     description:
       'Registers a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Users can register multiple passkeys across devices and browsers.',
-    request: { body: jsonBody(passkeyCreateBodySchema) },
-    responses: { 201: { ...json('Passkey created', passkeySchema, mockPasskeyResponse()), headers: locationSchema }, ...errors(409) },
+    request: { body: jsonBody(createPasskeyBodySchema) },
+    responses: { 201: { ...json('Passkey created', passkeySchema), headers: locationSchema }, ...errors(409) },
   }),
   deletePasskey: xRoute({
     method: 'delete',
@@ -54,9 +53,9 @@ export const authPasskeysRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'passkey' },
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('passkey')],
-    summary: 'Verify passkey',
+    summary: 'Sign in with passkey',
     description: 'Validates the signed passkey challenge and completes passkey-based authentication.',
-    request: { body: jsonBody(passkeyVerificationBodySchema) },
-    responses: { 204: { description: 'Passkey verified', headers: z.object({ 'Set-Cookie': cookieSchema }) }, ...errors(401, 403, 404) },
+    request: { body: jsonBody(signInWithPasskeyBodySchema) },
+    responses: { 204: { description: 'Signed in', headers: z.object({ 'Set-Cookie': cookieSchema }) }, ...errors(401, 403, 404) },
   }),
 });

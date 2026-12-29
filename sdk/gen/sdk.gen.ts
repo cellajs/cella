@@ -153,12 +153,6 @@ import type {
   DownloadBundleResponses,
   FinishLtiLaunchData,
   FinishLtiLaunchErrors,
-  GeneratePasskeyChallengeData,
-  GeneratePasskeyChallengeErrors,
-  GeneratePasskeyChallengeResponses,
-  GenerateStepUpPasskeyChallengeData,
-  GenerateStepUpPasskeyChallengeErrors,
-  GenerateStepUpPasskeyChallengeResponses,
   GenerateTotpKeyData,
   GenerateTotpKeyErrors,
   GenerateTotpKeyResponses,
@@ -238,6 +232,12 @@ import type {
   InviteMembersData,
   InviteMembersErrors,
   InviteMembersResponses,
+  IssuePasskeyChallengeData,
+  IssuePasskeyChallengeErrors,
+  IssuePasskeyChallengeResponses,
+  IssueStepUpPasskeyChallengeData,
+  IssueStepUpPasskeyChallengeErrors,
+  IssueStepUpPasskeyChallengeResponses,
   JoinOrganizationData,
   JoinOrganizationErrors,
   JoinOrganizationResponses,
@@ -538,8 +538,6 @@ import {
   zDeleteUserFactorResponse,
   zDeleteUserIdentitiesResponse,
   zDownloadBundleResponse,
-  zGeneratePasskeyChallengeResponse,
-  zGenerateStepUpPasskeyChallengeResponse,
   zGenerateTotpKeyResponse,
   zGetApiProtectedResourceMetadataResponse,
   zGetAttachmentResponse,
@@ -564,6 +562,8 @@ import {
   zGetUserResponse,
   zGetYjsTokenResponse,
   zInviteMembersResponse,
+  zIssuePasskeyChallengeResponse,
+  zIssueStepUpPasskeyChallengeResponse,
   zJoinOrganizationResponse,
   zLeaveMembershipResponse,
   zLinkAttachmentKeysResponse,
@@ -1240,6 +1240,31 @@ export const getMyAuth = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Revoke sessions
+ *
+ * Revokes sessions for the current user by ID. Revoked rows remain visible in the sessions list for audit retention. Revoking the current session signs out; revoking other sessions requires a recent step-up verification.
+ *
+ * **POST /auth/sessions:revoke** ·· [revokeMySessions](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sessions:revoke) ·· _auth · cella_
+ *
+ * @param {revokeMySessionsData} options
+ * @param {string[]} options.body.ids - `string[]`
+ * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
+ */
+export const revokeMySessions = <ThrowOnError extends boolean = true>(
+  options: Options<RevokeMySessionsData, ThrowOnError>,
+): RequestResult<RevokeMySessionsResponses, RevokeMySessionsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<RevokeMySessionsResponses, RevokeMySessionsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zRevokeMySessionsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/sessions:revoke',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Toggle MFA
  *
  * Enables or disables multi-factor authentication for the current user. Requires a session stepped up with a passkey or TOTP.
@@ -1265,28 +1290,45 @@ export const toggleMfa = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Revoke sessions
+ * Delete institution identity
  *
- * Revokes sessions for the current user by ID. Revoked rows remain visible in the sessions list for audit retention. Revoking the current session signs out; revoking other sessions requires a recent step-up verification.
+ * Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
  *
- * **POST /auth/sessions:revoke** ·· [revokeMySessions](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sessions:revoke) ·· _auth · cella_
+ * **DELETE /auth/identities/{identityId}** ·· [deleteMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
  *
- * @param {revokeMySessionsData} options
- * @param {string[]} options.body.ids - `string[]`
- * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
+ * @param {deleteMyIdentityData} options
+ * @param {string} options.path.identityId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 429
  */
-export const revokeMySessions = <ThrowOnError extends boolean = true>(
-  options: Options<RevokeMySessionsData, ThrowOnError>,
-): RequestResult<RevokeMySessionsResponses, RevokeMySessionsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<RevokeMySessionsResponses, RevokeMySessionsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zRevokeMySessionsResponse.parseAsync(data),
+export const deleteMyIdentity = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteMyIdentityData, ThrowOnError>,
+): RequestResult<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteMyIdentityResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/auth/sessions:revoke',
+    url: '/auth/identities/{identityId}',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
+  });
+
+/**
+ * Delete sign-in email
+ *
+ * Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.
+ *
+ * **DELETE /auth/emails/{emailId}** ·· [deleteMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
+ *
+ * @param {deleteMyEmailData} options
+ * @param {string} options.path.emailId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const deleteMyEmail = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteMyEmailData, ThrowOnError>,
+): RequestResult<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteMyEmailResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/emails/{emailId}',
+    ...options,
   });
 
 /**
@@ -1329,48 +1371,6 @@ export const deleteUserFactor = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zDeleteUserFactorResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/users/{userId}/factors/{factor}',
-    ...options,
-  });
-
-/**
- * Delete institution identity
- *
- * Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
- *
- * **DELETE /auth/identities/{identityId}** ·· [deleteMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
- *
- * @param {deleteMyIdentityData} options
- * @param {string} options.path.identityId - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 429
- */
-export const deleteMyIdentity = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteMyIdentityData, ThrowOnError>,
-): RequestResult<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteMyIdentityResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/identities/{identityId}',
-    ...options,
-  });
-
-/**
- * Delete sign-in email
- *
- * Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.
- *
- * **DELETE /auth/emails/{emailId}** ·· [deleteMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
- *
- * @param {deleteMyEmailData} options
- * @param {string} options.path.emailId - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 429
- */
-export const deleteMyEmail = <ThrowOnError extends boolean = true>(
-  options: Options<DeleteMyEmailData, ThrowOnError>,
-): RequestResult<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteMyEmailResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/emails/{emailId}',
     ...options,
   });
 
@@ -1461,87 +1461,23 @@ export const confirmMagicLink = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Generate TOTP key
+ * Issue passkey challenge
  *
- * Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.
+ * Issues a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.
  *
- * **POST /auth/generate-totp-key** ·· [generateTotpKey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-totp-key) ·· _auth · cella_
+ * **POST /auth/issue-passkey-challenge** ·· [issuePasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/issue-passkey-challenge) ·· _auth · cella_
  *
- * @param {generateTotpKeyData} options
- * @returns Possible status codes: 200, 400, 401, 403, 409, 429
+ * @param {issuePasskeyChallengeData} options
+ * @param {enum} options.body.purpose - `enum`
+ * @returns Possible status codes: 200, 400, 401, 404, 413, 415, 429
  */
-export const generateTotpKey = <ThrowOnError extends boolean = true>(
-  options?: Options<GenerateTotpKeyData, ThrowOnError>,
-): RequestResult<GenerateTotpKeyResponses, GenerateTotpKeyErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<GenerateTotpKeyResponses, GenerateTotpKeyErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGenerateTotpKeyResponse.parseAsync(data),
+export const issuePasskeyChallenge = <ThrowOnError extends boolean = true>(
+  options: Options<IssuePasskeyChallengeData, ThrowOnError>,
+): RequestResult<IssuePasskeyChallengeResponses, IssuePasskeyChallengeErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<IssuePasskeyChallengeResponses, IssuePasskeyChallengeErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zIssuePasskeyChallengeResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/auth/generate-totp-key',
-    ...options,
-  });
-
-/**
- * Delete TOTP
- *
- * Deletes the current user's TOTP authenticator app.
- *
- * **DELETE /auth/totp** ·· [deleteTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/totp) ·· _auth · cella_
- *
- * @param {deleteTotpData} options
- * @returns Possible status codes: 204, 400, 401, 403, 429
- */
-export const deleteTotp = <ThrowOnError extends boolean = true>(
-  options?: Options<DeleteTotpData, ThrowOnError>,
-): RequestResult<DeleteTotpResponses, DeleteTotpErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).delete<DeleteTotpResponses, DeleteTotpErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zDeleteTotpResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/totp',
-    ...options,
-  });
-
-/**
- * Set TOTP
- *
- * Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.
- *
- * **POST /auth/totp** ·· [createTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/totp) ·· _auth · cella_
- *
- * @param {createTotpData} options
- * @param {string} options.body.code - `string`
- * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
- */
-export const createTotp = <ThrowOnError extends boolean = true>(
-  options: Options<CreateTotpData, ThrowOnError>,
-): RequestResult<CreateTotpResponses, CreateTotpErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<CreateTotpResponses, CreateTotpErrors, ThrowOnError, 'data'>({
-    responseStyle: 'data',
-    url: '/auth/totp',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Verify TOTP
- *
- * Validates the TOTP code and completes TOTP-based authentication.
- *
- * **POST /auth/sign-in-with-totp** ·· [signInWithTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-in-with-totp) ·· _auth · cella_
- *
- * @param {signInWithTotpData} options
- * @param {string} options.body.code - `string`
- * @returns Possible status codes: 204, 400, 401, 403, 404, 413, 415, 429
- */
-export const signInWithTotp = <ThrowOnError extends boolean = true>(
-  options: Options<SignInWithTotpData, ThrowOnError>,
-): RequestResult<SignInWithTotpResponses, SignInWithTotpErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<SignInWithTotpResponses, SignInWithTotpErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zSignInWithTotpResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/sign-in-with-totp',
+    url: '/auth/issue-passkey-challenge',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -1598,32 +1534,7 @@ export const deletePasskey = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Generate passkey challenge
- *
- * Generates a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.
- *
- * **POST /auth/generate-passkey-challenge** ·· [generatePasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-passkey-challenge) ·· _auth · cella_
- *
- * @param {generatePasskeyChallengeData} options
- * @param {enum} options.body.purpose - `enum`
- * @returns Possible status codes: 200, 400, 401, 404, 413, 415, 429
- */
-export const generatePasskeyChallenge = <ThrowOnError extends boolean = true>(
-  options: Options<GeneratePasskeyChallengeData, ThrowOnError>,
-): RequestResult<GeneratePasskeyChallengeResponses, GeneratePasskeyChallengeErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<GeneratePasskeyChallengeResponses, GeneratePasskeyChallengeErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGeneratePasskeyChallengeResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/generate-passkey-challenge',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Verify passkey
+ * Sign in with passkey
  *
  * Validates the signed passkey challenge and completes passkey-based authentication.
  *
@@ -1649,6 +1560,183 @@ export const signInWithPasskey = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Generate TOTP key
+ *
+ * Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.
+ *
+ * **POST /auth/generate-totp-key** ·· [generateTotpKey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-totp-key) ·· _auth · cella_
+ *
+ * @param {generateTotpKeyData} options
+ * @returns Possible status codes: 200, 400, 401, 403, 409, 429
+ */
+export const generateTotpKey = <ThrowOnError extends boolean = true>(
+  options?: Options<GenerateTotpKeyData, ThrowOnError>,
+): RequestResult<GenerateTotpKeyResponses, GenerateTotpKeyErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<GenerateTotpKeyResponses, GenerateTotpKeyErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGenerateTotpKeyResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/generate-totp-key',
+    ...options,
+  });
+
+/**
+ * Delete TOTP
+ *
+ * Deletes the current user's TOTP authenticator app.
+ *
+ * **DELETE /auth/totp** ·· [deleteTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/totp) ·· _auth · cella_
+ *
+ * @param {deleteTotpData} options
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const deleteTotp = <ThrowOnError extends boolean = true>(
+  options?: Options<DeleteTotpData, ThrowOnError>,
+): RequestResult<DeleteTotpResponses, DeleteTotpErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).delete<DeleteTotpResponses, DeleteTotpErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteTotpResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/totp',
+    ...options,
+  });
+
+/**
+ * Create TOTP
+ *
+ * Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.
+ *
+ * **POST /auth/totp** ·· [createTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/totp) ·· _auth · cella_
+ *
+ * @param {createTotpData} options
+ * @param {string} options.body.code - `string`
+ * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
+ */
+export const createTotp = <ThrowOnError extends boolean = true>(
+  options: Options<CreateTotpData, ThrowOnError>,
+): RequestResult<CreateTotpResponses, CreateTotpErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CreateTotpResponses, CreateTotpErrors, ThrowOnError, 'data'>({
+    responseStyle: 'data',
+    url: '/auth/totp',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sign in with TOTP
+ *
+ * Validates the TOTP code and completes TOTP-based authentication.
+ *
+ * **POST /auth/sign-in-with-totp** ·· [signInWithTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-in-with-totp) ·· _auth · cella_
+ *
+ * @param {signInWithTotpData} options
+ * @param {string} options.body.code - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 413, 415, 429
+ */
+export const signInWithTotp = <ThrowOnError extends boolean = true>(
+  options: Options<SignInWithTotpData, ThrowOnError>,
+): RequestResult<SignInWithTotpResponses, SignInWithTotpErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<SignInWithTotpResponses, SignInWithTotpErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zSignInWithTotpResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/sign-in-with-totp',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get step-up state
+ *
+ * Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.
+ *
+ * **GET /auth/step-up** ·· [getStepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/step-up) ·· _auth · cella_
+ *
+ * @param {getStepUpData} options
+ * @param {enum=} options.query.kind - `enum` (optional)
+ * @returns Possible status codes: 200, 400, 401, 429
+ */
+export const getStepUp = <ThrowOnError extends boolean = true>(
+  options?: Options<GetStepUpData, ThrowOnError>,
+): RequestResult<GetStepUpResponses, GetStepUpErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).get<GetStepUpResponses, GetStepUpErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetStepUpResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/step-up',
+    ...options,
+  });
+
+/**
+ * Step up session
+ *
+ * Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.
+ *
+ * **POST /auth/step-up** ·· [stepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/step-up) ·· _auth · cella_
+ *
+ * @param {stepUpData} options
+ * @param {object=} options.body.passkeyAssertion - `object` (optional)
+ * @param {string=} options.body.totpCode - `string` (optional)
+ * @param {string=} options.body.emailCode - `string` (optional)
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 413, 415, 429
+ */
+export const stepUp = <ThrowOnError extends boolean = true>(
+  options: Options<StepUpData, ThrowOnError>,
+): RequestResult<StepUpResponses, StepUpErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<StepUpResponses, StepUpErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStepUpResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/step-up',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Issue step-up passkey challenge
+ *
+ * Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.
+ *
+ * **POST /auth/issue-step-up-passkey-challenge** ·· [issueStepUpPasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/issue-step-up-passkey-challenge) ·· _auth · cella_
+ *
+ * @param {issueStepUpPasskeyChallengeData} options
+ * @returns Possible status codes: 200, 400, 401, 403, 429
+ */
+export const issueStepUpPasskeyChallenge = <ThrowOnError extends boolean = true>(
+  options?: Options<IssueStepUpPasskeyChallengeData, ThrowOnError>,
+): RequestResult<IssueStepUpPasskeyChallengeResponses, IssueStepUpPasskeyChallengeErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<IssueStepUpPasskeyChallengeResponses, IssueStepUpPasskeyChallengeErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zIssueStepUpPasskeyChallengeResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/issue-step-up-passkey-challenge',
+    ...options,
+  });
+
+/**
+ * Email step-up code
+ *
+ * Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.
+ *
+ * **POST /auth/send-step-up-code** ·· [sendStepUpCode](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-step-up-code) ·· _auth · cella_
+ *
+ * @param {sendStepUpCodeData} options
+ * @returns Possible status codes: 204, 400, 401, 403, 409, 429
+ */
+export const sendStepUpCode = <ThrowOnError extends boolean = true>(
+  options?: Options<SendStepUpCodeData, ThrowOnError>,
+): RequestResult<SendStepUpCodeResponses, SendStepUpCodeErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<SendStepUpCodeResponses, SendStepUpCodeErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zSendStepUpCodeResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/send-step-up-code',
+    ...options,
+  });
+
+/**
  * Get SSO entry
  *
  * Returns public entry details for an institution's SSO sign-in page, including the organization, institution, and whether sign-in is active. Accessible publicly via the connection ID shared with members.
@@ -1666,26 +1754,6 @@ export const getSsoEntry = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetSsoEntryResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/sso/connections/{connectionId}',
-    ...options,
-  });
-
-/**
- * Start adding institution identity
- *
- * Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.
- *
- * **POST /auth/sso/add-identity** ·· [startSsoAddIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/add-identity) ·· _auth · cella_
- *
- * @param {startSsoAddIdentityData} options
- * @returns Possible status codes: 204, 400, 401, 403, 429
- */
-export const startSsoAddIdentity = <ThrowOnError extends boolean = true>(
-  options?: Options<StartSsoAddIdentityData, ThrowOnError>,
-): RequestResult<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zStartSsoAddIdentityResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/sso/add-identity',
     ...options,
   });
 
@@ -1759,11 +1827,31 @@ export const ssoCallback = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Start adding institution identity
+ *
+ * Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.
+ *
+ * **POST /auth/sso/add-identity** ·· [startSsoAddIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/add-identity) ·· _auth · cella_
+ *
+ * @param {startSsoAddIdentityData} options
+ * @returns Possible status codes: 204, 400, 401, 403, 429
+ */
+export const startSsoAddIdentity = <ThrowOnError extends boolean = true>(
+  options?: Options<StartSsoAddIdentityData, ThrowOnError>,
+): RequestResult<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).post<StartSsoAddIdentityResponses, StartSsoAddIdentityErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zStartSsoAddIdentityResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/sso/add-identity',
+    ...options,
+  });
+
+/**
  * Send SSO recovery link
  *
  * Emails a magic link to a browser whose SSO sign-in was rejected because an existing account holds the asserted email or the institution does not verify emails. The link returns to the account page to link the institution identity. Takes no input and consumes the 10-minute browser offer.
  *
- * **POST /auth/send-sso-recovery-link** ·· [sendSsoRecoveryLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-sso-recovery-link) ·· _auth · cella_
+ * **POST /auth/sso/send-recovery-link** ·· [sendSsoRecoveryLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/send-recovery-link) ·· _auth · cella_
  *
  * @param {sendSsoRecoveryLinkData} options
  * @returns Possible status codes: 200, 400, 401, 403, 429
@@ -1774,7 +1862,7 @@ export const sendSsoRecoveryLink = <ThrowOnError extends boolean = true>(
   (options?.client ?? client).post<SendSsoRecoveryLinkResponses, SendSsoRecoveryLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zSendSsoRecoveryLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/auth/send-sso-recovery-link',
+    url: '/auth/sso/send-recovery-link',
     ...options,
   });
 
@@ -1797,6 +1885,27 @@ export const registerLtiPlatform = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<RegisterLtiPlatformResponses, RegisterLtiPlatformErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     url: '/auth/lti/register',
+    ...options,
+  });
+
+/**
+ * Get LTI key set
+ *
+ * Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.
+ *
+ * **GET /auth/lti/connections/{connectionId}/jwks** ·· [getLtiKeySet](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/lti/connections/{connectionId}/jwks) ·· _auth · cella_
+ *
+ * @param {getLtiKeySetData} options
+ * @param {string} options.path.connectionId - `string`
+ * @returns Possible status codes: 200, 400, 404, 429
+ */
+export const getLtiKeySet = <ThrowOnError extends boolean = true>(
+  options: Options<GetLtiKeySetData, ThrowOnError>,
+): RequestResult<GetLtiKeySetResponses, GetLtiKeySetErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).get<GetLtiKeySetResponses, GetLtiKeySetErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zGetLtiKeySetResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/auth/lti/connections/{connectionId}/jwks',
     ...options,
   });
 
@@ -1887,27 +1996,6 @@ export const receiveLtiLaunch = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get LTI key set
- *
- * Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.
- *
- * **GET /auth/lti/connections/{connectionId}/jwks** ·· [getLtiKeySet](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/lti/connections/{connectionId}/jwks) ·· _auth · cella_
- *
- * @param {getLtiKeySetData} options
- * @param {string} options.path.connectionId - `string`
- * @returns Possible status codes: 200, 400, 404, 429
- */
-export const getLtiKeySet = <ThrowOnError extends boolean = true>(
-  options: Options<GetLtiKeySetData, ThrowOnError>,
-): RequestResult<GetLtiKeySetResponses, GetLtiKeySetErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<GetLtiKeySetResponses, GetLtiKeySetErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetLtiKeySetResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/lti/connections/{connectionId}/jwks',
-    ...options,
-  });
-
-/**
  * Finish LTI launch
  *
  * Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel (created by the context's first launch, whatever the user's role), finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.
@@ -1957,94 +2045,6 @@ export const redeemLtiHandoff = <ThrowOnError extends boolean = true>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  });
-
-/**
- * Get step-up state
- *
- * Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.
- *
- * **GET /auth/step-up** ·· [getStepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/step-up) ·· _auth · cella_
- *
- * @param {getStepUpData} options
- * @param {enum=} options.query.kind - `enum` (optional)
- * @returns Possible status codes: 200, 400, 401, 429
- */
-export const getStepUp = <ThrowOnError extends boolean = true>(
-  options?: Options<GetStepUpData, ThrowOnError>,
-): RequestResult<GetStepUpResponses, GetStepUpErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<GetStepUpResponses, GetStepUpErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGetStepUpResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/step-up',
-    ...options,
-  });
-
-/**
- * Step up session
- *
- * Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.
- *
- * **POST /auth/step-up** ·· [stepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/step-up) ·· _auth · cella_
- *
- * @param {stepUpData} options
- * @param {object=} options.body.passkeyAssertion - `object` (optional)
- * @param {string=} options.body.totpCode - `string` (optional)
- * @param {string=} options.body.emailCode - `string` (optional)
- * @returns Possible status codes: 204, 400, 401, 403, 404, 413, 415, 429
- */
-export const stepUp = <ThrowOnError extends boolean = true>(
-  options: Options<StepUpData, ThrowOnError>,
-): RequestResult<StepUpResponses, StepUpErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<StepUpResponses, StepUpErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zStepUpResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/step-up',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Generate step-up passkey challenge
- *
- * Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.
- *
- * **POST /auth/generate-step-up-passkey-challenge** ·· [generateStepUpPasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-step-up-passkey-challenge) ·· _auth · cella_
- *
- * @param {generateStepUpPasskeyChallengeData} options
- * @returns Possible status codes: 200, 400, 401, 403, 429
- */
-export const generateStepUpPasskeyChallenge = <ThrowOnError extends boolean = true>(
-  options?: Options<GenerateStepUpPasskeyChallengeData, ThrowOnError>,
-): RequestResult<GenerateStepUpPasskeyChallengeResponses, GenerateStepUpPasskeyChallengeErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<GenerateStepUpPasskeyChallengeResponses, GenerateStepUpPasskeyChallengeErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zGenerateStepUpPasskeyChallengeResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/generate-step-up-passkey-challenge',
-    ...options,
-  });
-
-/**
- * Email step-up code
- *
- * Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.
- *
- * **POST /auth/send-step-up-code** ·· [sendStepUpCode](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-step-up-code) ·· _auth · cella_
- *
- * @param {sendStepUpCodeData} options
- * @returns Possible status codes: 204, 400, 401, 403, 409, 429
- */
-export const sendStepUpCode = <ThrowOnError extends boolean = true>(
-  options?: Options<SendStepUpCodeData, ThrowOnError>,
-): RequestResult<SendStepUpCodeResponses, SendStepUpCodeErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).post<SendStepUpCodeResponses, SendStepUpCodeErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zSendStepUpCodeResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/auth/send-step-up-code',
-    ...options,
   });
 
 /**

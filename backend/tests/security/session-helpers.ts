@@ -10,7 +10,7 @@ import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { streamErrorSchema } from '#/schemas/stream-schemas';
-import { hashToken, newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken, hashToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
 import { authCookie, CookieJar, cookiesAfter, expectRejection, insertTestSession, sentEmails, setCookiePair, type TestSessionOpts } from '../helpers';
 import { createAppClient } from '../test-client';
@@ -34,7 +34,7 @@ export const insertStaleSession = (user: { id: string }) => insertSession(user, 
 
 /** Stamps a session stepped up by `via` and returns the session with the step-up cookie the stamp counts with. */
 export async function stampSteppedUp(user: { id: string }, session: TestSession, via: StepUpProof): Promise<TestSession> {
-  const { raw, hash } = newHashedToken();
+  const { raw, hash } = generateHashedToken();
   await updateSessionSteppedUp({ var: { db } }, { id: session.id, userId: user.id, via, secretHash: hash });
   return asSession(session.id, new CookieJar([session.cookie, authCookie('session-step-up', raw)]).header());
 }

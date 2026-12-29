@@ -24,16 +24,48 @@ const tokenColumns = servedColumns(tokensTable);
 
 const invitationTokenWhere = (id: string) => and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.id, id));
 
-/** Finds an invitation token by id. */
-export async function findInvitationToken(ctx: DbContext, { id }: { id: string }): Promise<TokenModel | undefined> {
-  const [token] = await ctx.var.db.select(tokenColumns).from(tokensTable).where(invitationTokenWhere(id));
-  return token && addressed(token);
-}
+/** Inserts tokens and returns the created rows without secret hashes. */
+export const insertTokens = async (ctx: DbContext, { values }: { values: InsertTokenModel[] }): Promise<TokenModel[]> =>
+  (await ctx.var.db.insert(tokensTable).values(values).returning(tokenColumns)).map(requireTokenAddress);
 
 /** Narrows an addressed token row's `email` to non-null; throws if a handoff token is misrouted here. */
-function addressed<T extends { id: string; email: string | null }>(row: T) {
+function requireTokenAddress<T extends { id: string; email: string | null }>(row: T) {
   if (row.email === null) throw new Error(`Token ${row.id} holds no address`);
   return { ...row, email: row.email };
+}
+
+interface ReplacingToken extends Partial<Pick<InsertTokenModel, 'userId' | 'invitationId' | 'sessionId'>> {
+  kind: AddressedTokenKind;
+  email: string;
+}
+
+/** Deletes earlier tokens superseded by `tokens` according to `replacedTokensWhere`. */
+export async function deleteReplacedTokens(ctx: DbContext, { tokens }: { tokens: ReplacingToken[] }) {
+  const replaced = tokens.map(replacedWhere).filter((filter) => filter !== undefined);
+  if (replaced.length) await ctx.var.db.delete(tokensTable).where(or(...replaced));
+}
+
+/** Maps each token kind to the filter for earlier tokens replaced on issuance; undefined replaces none. */
+const replacedTokensWhere = {
+  magic: (token) =>
+    token.userId ? or(eq(tokensTable.email, token.email), eq(tokensTable.userId, token.userId)) : eq(tokensTable.email, token.email),
+  invitation: (token) => (token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : undefined),
+  'sso-add-identity': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
+  'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
+  // Every sign-in holds its own MFA challenge.
+  'mfa-challenge': () => undefined,
+} satisfies Record<AddressedTokenKind, (token: ReplacingToken) => SQL | undefined>;
+
+function replacedWhere(token: ReplacingToken): SQL | undefined {
+  const subject = replacedTokensWhere[token.kind](token);
+  return subject && and(eq(tokensTable.kind, token.kind), subject);
+}
+
+/** Finds an invitation token by id. */
+export async function findInvitationToken(ctx: DbContext, { id }: { id: string }): Promise<TokenModel | undefined> {
+  const rows = await ctx.var.db.select(tokenColumns).from(tokensTable).where(invitationTokenWhere(id));
+  const token = rows.at(0);
+  return token && requireTokenAddress(token);
 }
 
 /** Deletes all tokens associated with `invitationIds`. */
@@ -56,62 +88,27 @@ export async function updateTokenUser(ctx: DbContext, { id, userId }: { id: stri
     .where(and(eq(tokensTable.id, id), isNull(tokensTable.userId)))
     .returning(tokenColumns);
   const updated = rows.at(0);
-  return updated && addressed(updated);
+  return updated && requireTokenAddress(updated);
 }
-
-interface ReplacingToken extends Partial<Pick<InsertTokenModel, 'userId' | 'invitationId' | 'sessionId'>> {
-  kind: AddressedTokenKind;
-  email: string;
-}
-
-/** Maps each token kind to the filter for earlier tokens replaced on issuance; undefined replaces none. */
-const replacedTokensWhere = {
-  magic: (token) =>
-    token.userId ? or(eq(tokensTable.email, token.email), eq(tokensTable.userId, token.userId)) : eq(tokensTable.email, token.email),
-  invitation: (token) => (token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : undefined),
-  'sso-add-identity': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
-  'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
-  // Every sign-in holds its own MFA challenge.
-  'mfa-challenge': () => undefined,
-} satisfies Record<AddressedTokenKind, (token: ReplacingToken) => SQL | undefined>;
-
-/** Deletes earlier tokens superseded by `tokens` according to `replacedTokensWhere`. */
-export async function deleteReplacedTokens(ctx: DbContext, { tokens }: { tokens: ReplacingToken[] }) {
-  const replaced = tokens.map(replacedWhere).filter((filter) => filter !== undefined);
-  if (replaced.length) await ctx.var.db.delete(tokensTable).where(or(...replaced));
-}
-
-function replacedWhere(token: ReplacingToken): SQL | undefined {
-  const subject = replacedTokensWhere[token.kind](token);
-  return subject && and(eq(tokensTable.kind, token.kind), subject);
-}
-
-/** Inserts tokens and returns the created rows without secret hashes. */
-export const insertTokens = async (ctx: DbContext, { values }: { values: InsertTokenModel[] }): Promise<TokenModel[]> =>
-  (await ctx.var.db.insert(tokensTable).values(values).returning(tokenColumns)).map(addressed);
-
-const linkTokenWhere = (kind: LinkTokenKind, rawToken: string) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
 
 interface LinkTokenOpts {
   kind: LinkTokenKind;
   rawToken: string;
 }
 
+const linkTokenWhere = (kind: LinkTokenKind, rawToken: string) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
+
 /** Finds a link token by kind and raw token without redeeming it. */
 export async function findLinkToken(ctx: DbContext, { kind, rawToken }: LinkTokenOpts): Promise<TokenModel | undefined> {
-  const [token] = await ctx.var.db.select(tokenColumns).from(tokensTable).where(linkTokenWhere(kind, rawToken)).limit(1);
-  return token && addressed(token);
-}
-
-/** Deletes an unredeemed link token matching kind and raw token. */
-export async function deleteUnredeemedLinkToken(ctx: DbContext, { kind, rawToken }: LinkTokenOpts) {
-  await ctx.var.db.delete(tokensTable).where(and(linkTokenWhere(kind, rawToken), isNull(tokensTable.redeemedAt)));
+  const rows = await ctx.var.db.select(tokenColumns).from(tokensTable).where(linkTokenWhere(kind, rawToken)).limit(1);
+  const token = rows.at(0);
+  return token && requireTokenAddress(token);
 }
 
 interface UpdateTokenRedeemedOpts {
   id: string;
   /** Hash of the single-use browser cookie token. */
-  singleUseToken: string;
+  singleUseTokenHash: string;
   /** ISO timestamp when the single-use cookie expires. */
   expiresAt: string;
 }
@@ -119,20 +116,41 @@ interface UpdateTokenRedeemedOpts {
 /** Atomically marks an unredeemed token as redeemed; returns undefined if already redeemed. */
 export async function updateTokenRedeemed(
   ctx: DbContext,
-  { id, singleUseToken, expiresAt }: UpdateTokenRedeemedOpts,
+  { id, singleUseTokenHash, expiresAt }: UpdateTokenRedeemedOpts,
 ): Promise<TokenModel | undefined> {
   const rows = await ctx.var.db
     .update(tokensTable)
-    .set({ singleUseToken, redeemedAt: getIsoDate(), expiresAt })
+    .set({ singleUseToken: singleUseTokenHash, redeemedAt: getIsoDate(), expiresAt })
     .where(and(eq(tokensTable.id, id), isNull(tokensTable.redeemedAt)))
     .returning(tokenColumns);
   const redeemed = rows.at(0);
-  return redeemed && addressed(redeemed);
+  return redeemed && requireTokenAddress(redeemed);
+}
+
+interface FindTokenBySingleUseOpts {
+  id: string;
+  cookie: string;
+}
+
+/** Finds a token by id and matching single-use cookie hash. */
+export async function findTokenBySingleUse(ctx: DbContext, { id, cookie }: FindTokenBySingleUseOpts): Promise<TokenModel | undefined> {
+  const rows = await ctx.var.db
+    .select(tokenColumns)
+    .from(tokensTable)
+    .where(and(eq(tokensTable.id, id), eq(tokensTable.singleUseToken, hashToken(cookie))))
+    .limit(1);
+  const token = rows.at(0);
+  return token && requireTokenAddress(token);
 }
 
 /** Clears `singleUseToken` on a redeemed token to invalidate its cookie. */
 export async function updateTokenSpent(ctx: DbContext, { id }: { id: string }) {
   await ctx.var.db.update(tokensTable).set({ singleUseToken: null }).where(eq(tokensTable.id, id));
+}
+
+/** Deletes an unredeemed link token matching kind and raw token. */
+export async function deleteUnredeemedLinkToken(ctx: DbContext, { kind, rawToken }: LinkTokenOpts) {
+  await ctx.var.db.delete(tokensTable).where(and(linkTokenWhere(kind, rawToken), isNull(tokensTable.redeemedAt)));
 }
 
 interface TokenByCookieOpts {
@@ -144,7 +162,7 @@ interface TokenByCookieOpts {
 export async function findTokenByCookie(ctx: DbContext, { kind, cookie }: TokenByCookieOpts): Promise<TokenModel | undefined> {
   const rows = await ctx.var.db.select(tokenColumns).from(tokensTable).where(tokenByCookieWhere(kind, cookie)).limit(1);
   const token = rows.at(0);
-  return token && addressed(token);
+  return token && requireTokenAddress(token);
 }
 
 /** Matches a token by its cookie hash (`singleUseToken` for links, `secretHash` for cookie-carried kinds). */
@@ -157,7 +175,7 @@ function tokenByCookieWhere(kind: AddressedTokenKind, cookie: string) {
 export async function deleteTokenByCookie(ctx: DbContext, { kind, cookie }: TokenByCookieOpts): Promise<TokenModel | undefined> {
   const rows = await ctx.var.db.delete(tokensTable).where(tokenByCookieWhere(kind, cookie)).returning(tokenColumns);
   const spent = rows.at(0);
-  return spent && addressed(spent);
+  return spent && requireTokenAddress(spent);
 }
 
 export interface DeleteSessionCodeTokenOpts {
@@ -180,23 +198,7 @@ export async function deleteSessionCodeToken(ctx: DbContext, { kind, sessionId, 
     )
     .returning(tokenColumns);
   const spent = rows.at(0);
-  return spent && addressed(spent);
-}
-
-interface FindTokenBySingleUseOpts {
-  id: string;
-  cookie: string;
-}
-
-/** Finds a token by id and matching single-use cookie hash. */
-export async function findTokenBySingleUse(ctx: DbContext, { id, cookie }: FindTokenBySingleUseOpts): Promise<TokenModel | undefined> {
-  const rows = await ctx.var.db
-    .select(tokenColumns)
-    .from(tokensTable)
-    .where(and(eq(tokensTable.id, id), eq(tokensTable.singleUseToken, hashToken(cookie))))
-    .limit(1);
-  const token = rows.at(0);
-  return token && addressed(token);
+  return spent && requireTokenAddress(spent);
 }
 
 /** Inserts an unaddressed handoff token and returns its id. */
@@ -206,6 +208,11 @@ export async function insertHandoffToken(
 ) {
   const [inserted] = await ctx.var.db.insert(tokensTable).values(values).returning({ id: tokensTable.id });
   return inserted;
+}
+
+export interface FindHandoffTokenOpts {
+  kind: HandoffTokenKind;
+  rawToken: string;
 }
 
 const handoffColumns = {
@@ -220,11 +227,22 @@ const handoffColumns = {
 };
 
 /** Handoff token row with non-null `organizationId` and no secret hashes. */
-export type HandoffToken = Omit<Pick<UnsafeTokenModel, keyof typeof handoffColumns>, 'organizationId'> & { organizationId: string };
+export type HandoffTokenModel = Omit<Pick<UnsafeTokenModel, keyof typeof handoffColumns>, 'organizationId'> & { organizationId: string };
 
-export interface HandoffRef {
-  kind: HandoffTokenKind;
-  rawToken: string;
+const handoffTokenWhere = ({ kind, rawToken }: FindHandoffTokenOpts) =>
+  and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
+
+/** Finds a handoff token (expired or active) by kind and raw value without deleting it. */
+export async function findHandoffToken(ctx: DbContext, opts: FindHandoffTokenOpts): Promise<HandoffTokenModel | undefined> {
+  const rows = await ctx.var.db.select(handoffColumns).from(tokensTable).where(handoffTokenWhere(opts)).limit(1);
+  const found = rows.at(0);
+  return found && requireTokenOrganization(found);
+}
+
+/** Narrows a handoff row's `organizationId` to non-null; throws if missing. */
+function requireTokenOrganization<T extends { id: string; organizationId: string | null }>(row: T) {
+  if (row.organizationId === null) throw new Error(`Token ${row.id} holds no organization`);
+  return { ...row, organizationId: row.organizationId };
 }
 
 /** Extra match fields required when consuming each handoff token kind. */
@@ -237,35 +255,20 @@ interface HandoffMatches {
 }
 
 /** Discriminated input for consuming a handoff token with its required match fields. */
-export type HandoffSpend = { [K in HandoffTokenKind]: { kind: K; rawToken: string } & HandoffMatches[K] }[HandoffTokenKind];
-
-const handoffTokenWhere = ({ kind, rawToken }: HandoffRef) => and(eq(tokensTable.secretHash, hashToken(rawToken)), eq(tokensTable.kind, kind));
-
-/** Finds a handoff token (expired or active) by kind and raw value without deleting it. */
-export async function findHandoffToken(ctx: DbContext, opts: HandoffRef): Promise<HandoffToken | undefined> {
-  const rows = await ctx.var.db.select(handoffColumns).from(tokensTable).where(handoffTokenWhere(opts)).limit(1);
-  const found = rows.at(0);
-  return found && handedOff(found);
-}
-
-/** Narrows a handoff row's `organizationId` to non-null; throws if missing. */
-function handedOff<T extends { id: string; organizationId: string | null }>(row: T) {
-  if (row.organizationId === null) throw new Error(`Token ${row.id} holds no organization`);
-  return { ...row, organizationId: row.organizationId };
-}
+export type DeleteHandoffTokenOpts = { [K in HandoffTokenKind]: { kind: K; rawToken: string } & HandoffMatches[K] }[HandoffTokenKind];
 
 /** Atomically deletes and returns a matching handoff token (expired or active); only one concurrent caller succeeds. */
-export async function deleteHandoffToken(ctx: DbContext, spend: HandoffSpend): Promise<HandoffToken | undefined> {
+export async function deleteHandoffToken(ctx: DbContext, spend: DeleteHandoffTokenOpts): Promise<HandoffTokenModel | undefined> {
   const rows = await ctx.var.db
     .delete(tokensTable)
     .where(and(handoffTokenWhere(spend), matchWhere(spend)))
     .returning(handoffColumns);
   const spent = rows.at(0);
-  return spent && handedOff(spent);
+  return spent && requireTokenOrganization(spent);
 }
 
 /** Builds kind-specific SQL conditions for consuming a handoff token. */
-function matchWhere(spend: HandoffSpend): SQL | undefined {
+function matchWhere(spend: DeleteHandoffTokenOpts): SQL | undefined {
   switch (spend.kind) {
     case 'lti-launch':
       return and(eq(tokensTable.id, spend.id), eq(tokensTable.sessionId, spend.sessionId));

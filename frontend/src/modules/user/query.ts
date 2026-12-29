@@ -14,7 +14,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { useUpdateSelfMutation } from '~/modules/me/query';
 import { usersSearchDefaults } from '~/modules/user/search-params-schemas';

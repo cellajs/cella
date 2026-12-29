@@ -36,7 +36,7 @@ export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default
 export type SsoStartContext = Context<Env, string, { out: { query: z.infer<typeof ssoStartQuerySchema> } }>;
 
 /** State cookie payload for one round trip; `connectionId` identifies the requested institution. */
-export const roundTripSchema = z.object({
+export const ssoRoundTripSchema = z.object({
   state: z.string(),
   federation: z.string(),
   kind: z.enum(ssoFlowKinds),
@@ -46,7 +46,7 @@ export const roundTripSchema = z.object({
   connectionId: z.string().optional(),
 });
 
-export type RoundTrip = z.infer<typeof roundTripSchema>;
+export type SsoRoundTrip = z.infer<typeof ssoRoundTripSchema>;
 
 /** A federation's denial returns `error` and `state` without a `code` (RFC 6749 §4.1.2.1). */
 export const ssoCallbackQuerySchema = z.object({

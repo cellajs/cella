@@ -1,91 +1,30 @@
 // review:unreviewed
 
-import { getRandomValues } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { appConfig } from 'shared';
-import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { recordAct } from '#/modules/activities/record-act';
-import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
-import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
-import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { completeMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
-import { createTOTPKeyURI } from '#/modules/auth/flows/totps/helpers/totp-core';
-import { confirmTotpSetup } from '#/modules/auth/flows/totps/operations/verify-totp';
-import { deleteTotp, findTotp, insertTotp } from '#/modules/auth/flows/totps/totps-queries';
+import { createTotpOp } from '#/modules/auth/flows/totps/operations/create-totp';
+import { deleteTotpOp } from '#/modules/auth/flows/totps/operations/delete-totp';
+import { generateTotpKeyOp } from '#/modules/auth/flows/totps/operations/generate-totp-key';
+import { signInWithTotpOp } from '#/modules/auth/flows/totps/operations/sign-in-with-totp';
 import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
-import { encodeBase32 } from '#/utils/base32';
-import { TimeSpan } from '#/utils/time-span';
-
-const totpSetupLifetime = new TimeSpan(5, 'm');
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(authTotpsRoutes.generateTotpKey, async (ctx) => {
-  const user = ctx.var.user;
-
-  if (await findTotp(ctx, { userId: user.id })) throw new AppError(409, 'resource_already_exists', 'warn');
-
-  // 160 bits, the shared secret length RFC 4226 recommends.
-  const secretBytes = getRandomValues(new Uint8Array(20));
-
-  const manualKey = encodeBase32(secretBytes);
-
-  setAuthCookie(ctx, 'totp-challenge', manualKey, totpSetupLifetime);
-
-  const totpUri = createTOTPKeyURI(appConfig.slug, user.email, secretBytes, appConfig.totp.intervalInSeconds, appConfig.totp.digits);
-
-  return ctx.json({ totpUri, manualKey }, 200);
-});
+app.openapi(authTotpsRoutes.generateTotpKey, async (ctx) => ctx.json(await generateTotpKeyOp(ctx), 200));
 
 app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
-  const user = ctx.var.user;
-
-  const { code } = ctx.req.valid('json');
-
-  if (await findTotp(ctx, { userId: user.id })) throw new AppError(409, 'resource_already_exists', 'warn');
-
-  const pendingSecret = getAuthCookie(ctx, 'totp-challenge');
-  if (!pendingSecret) throw new AppError(400, 'invalid_proof', 'warn');
-
-  // Store the confirming code's step with the secret: the same code cannot be reused as a second factor.
-  const lastUsedStep = await confirmTotpSetup({ user, code, secret: pendingSecret });
-  const inserted = await insertTotp(ctx, { userId: user.id, secret: pendingSecret, lastUsedStep });
-  if (!inserted) throw new AppError(409, 'resource_already_exists', 'warn');
-
-  deleteAuthCookie(ctx, 'totp-challenge');
-
-  // The confirming code is a TOTP proof on this session, which steps the session up.
-  await stampStepUp(ctx, 'totp');
-  sendAccountSecurityEmail(user, 'totp-added');
-  await recordAct('auth.factor_added', { outcome: 'success', subject: { entityType: 'user', id: user.id }, details: { factor: 'totp' } });
-
+  await createTotpOp(ctx, ctx.req.valid('json').code);
   return ctx.body(null, 201);
 });
 
+// Returns 204 even without an authenticator app.
 app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
-  const user = ctx.var.user;
-
-  // With MFA on, the delete rolls back: the authenticator app stays until MFA is turned off.
-  const deleted = await mfaFactorRules.deleteFactor(user.id, (txCtx) => deleteTotp(txCtx, { userId: user.id }));
-
-  // Returns 204 even without an authenticator app, but only an actual deletion emails the user.
-  if (deleted) {
-    sendAccountSecurityEmail(user, 'totp-deleted');
-    await recordAct('auth.factor_removed', {
-      outcome: 'success',
-      subject: { entityType: 'user', id: user.id },
-      details: { factor: 'totp' },
-    });
-  }
-
+  await deleteTotpOp(ctx);
   return ctx.body(null, 204);
 });
 
 app.openapi(authTotpsRoutes.signInWithTotp, async (ctx) => {
-  await completeMfaChallenge(ctx, { factor: 'totp', code: ctx.req.valid('json').code });
-
+  await signInWithTotpOp(ctx, ctx.req.valid('json').code);
   return ctx.body(null, 204);
 });
 

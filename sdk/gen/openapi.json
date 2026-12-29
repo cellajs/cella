@@ -2418,44 +2418,7 @@
           "passkeys": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "userId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "deviceName": {
-                  "type": ["string", "null"],
-                  "maxLength": 255
-                },
-                "deviceType": {
-                  "type": "string",
-                  "enum": ["desktop", "mobile"]
-                },
-                "deviceOs": {
-                  "type": ["string", "null"],
-                  "maxLength": 255
-                },
-                "browser": {
-                  "type": ["string", "null"],
-                  "maxLength": 255
-                },
-                "nameOnDevice": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "createdAt": {
-                  "type": "string"
-                },
-                "lastUsedAt": {
-                  "type": ["string", "null"]
-                }
-              },
-              "required": ["id", "userId", "deviceName", "deviceType", "deviceOs", "browser", "nameOnDevice", "createdAt", "lastUsedAt"]
+              "$ref": "#/components/schemas/Passkey"
             }
           }
         },
@@ -2494,6 +2457,59 @@
             }
           ],
           "passkeys": []
+        },
+        "x-tags": ["data", "auth", "cella"]
+      },
+      "Passkey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "deviceType": {
+            "type": "string",
+            "enum": ["desktop", "mobile"]
+          },
+          "deviceOs": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "browser": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "nameOnDevice": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "userId", "deviceName", "deviceType", "deviceOs", "browser", "nameOnDevice", "createdAt", "lastUsedAt"],
+        "description": "Registered passkey of a user, with the device it was registered on.",
+        "example": {
+          "id": "e80d32e1-5270-4425-bdfd-40a4e3fc9492",
+          "userId": "f95b6005-cf61-43b8-9a92-03dd84c4ebd9",
+          "deviceName": "iPhone",
+          "deviceType": "mobile",
+          "deviceOs": "iOS",
+          "browser": "Safari",
+          "nameOnDevice": "Safari on iPhone",
+          "createdAt": "2024-06-08T07:07:34.910Z",
+          "lastUsedAt": null
         },
         "x-tags": ["data", "auth", "cella"]
       },
@@ -2620,6 +2636,44 @@
           "lastSeenAt": "2024-06-15T02:53:22.776Z"
         },
         "x-tags": ["data", "users", "cella"]
+      },
+      "PasskeyChallenge": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "credentials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "transports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["id"]
+            }
+          }
+        },
+        "required": ["challenge", "credentials"],
+        "description": "WebAuthn challenge for one passkey ceremony, with the passkeys it allows or excludes.",
+        "example": {
+          "challenge": "c5SiUKPbCCFqoXyIZHNC3ufdzv1sE6cuymwA9IMSiP6",
+          "credentials": [
+            {
+              "id": "3EQAejE9eLT26kT6iIsM52HWd5x3aKpV",
+              "transports": ["hybrid", "internal"]
+            }
+          ]
+        },
+        "x-tags": ["data", "auth", "cella"]
       },
       "LtiConnection": {
         "allOf": [
@@ -7715,67 +7769,6 @@
         }
       }
     },
-    "/auth:toggle-mfa": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "toggleMfa",
-        "tags": ["auth", "cella"],
-        "summary": "Toggle MFA",
-        "description": "Enables or disables multi-factor authentication for the current user. Requires a session stepped up with a passkey or TOTP.",
-        "x-guard": ["userGuard", "stepUpGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "mfaRequired": {
-                    "type": "boolean"
-                  }
-                },
-                "required": ["mfaRequired"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "User",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/User"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/auth/sessions:revoke": {
       "post": {
         "security": [
@@ -7972,6 +7965,153 @@
         }
       }
     },
+    "/auth:toggle-mfa": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "toggleMfa",
+        "tags": ["auth", "cella"],
+        "summary": "Toggle MFA",
+        "description": "Enables or disables multi-factor authentication for the current user. Requires a session stepped up with a passkey or TOTP.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mfaRequired": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["mfaRequired"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/identities/{identityId}": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteMyIdentity",
+        "tags": ["auth", "cella"],
+        "summary": "Delete institution identity",
+        "description": "Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "identityId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Identity deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/emails/{emailId}": {
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteMyEmail",
+        "tags": ["auth", "cella"],
+        "summary": "Delete sign-in email",
+        "description": "Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "emailId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email address deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/auth/users/{userId}/sessions": {
       "delete": {
         "security": [
@@ -8098,92 +8238,6 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/identities/{identityId}": {
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteMyIdentity",
-        "tags": ["auth", "cella"],
-        "summary": "Delete institution identity",
-        "description": "Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.",
-        "x-guard": ["userGuard", "stepUpGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "identityId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Identity deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/emails/{emailId}": {
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteMyEmail",
-        "tags": ["auth", "cella"],
-        "summary": "Delete sign-in email",
-        "description": "Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.",
-        "x-guard": ["userGuard", "stepUpGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "emailId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Email address deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -8398,42 +8452,42 @@
         }
       }
     },
-    "/auth/generate-totp-key": {
+    "/auth/issue-passkey-challenge": {
       "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "generateTotpKey",
+        "security": [],
+        "operationId": "issuePasskeyChallenge",
         "tags": ["auth", "cella"],
-        "summary": "Generate TOTP key",
-        "description": "Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.",
+        "summary": "Issue passkey challenge",
+        "description": "Issues a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.",
         "x-enabled-by": {
-          "authMethod": "totp"
+          "authMethod": "passkey"
         },
-        "x-guard": ["userGuard", "stepUpEnrollGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["passkeyChallengeLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "enum": ["registration", "authentication", "mfa"]
+                  }
+                },
+                "required": ["purpose"]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "TOTP key generated",
+            "description": "Challenge issued",
             "content": {
               "application/json": {
-                "example": {
-                  "totpUri": "otpauth://totp/App:user@example.com?secret=EXAMPLE-BASE32-KEY&issuer=App",
-                  "manualKey": "EXAMPLE-BASE32-KEY"
-                },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "totpUri": {
-                      "type": "string"
-                    },
-                    "manualKey": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["totpUri", "manualKey"]
+                  "$ref": "#/components/schemas/PasskeyChallenge"
                 }
               }
             }
@@ -8443,162 +8497,6 @@
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/totp": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createTotp",
-        "tags": ["auth", "cella"],
-        "summary": "Set TOTP",
-        "description": "Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.",
-        "x-enabled-by": {
-          "authMethod": "totp"
-        },
-        "x-guard": ["userGuard", "stepUpEnrollGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": "string",
-                    "maxLength": 6,
-                    "pattern": "^\\d{6}$"
-                  }
-                },
-                "required": ["code"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "TOTP created"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteTotp",
-        "tags": ["auth", "cella"],
-        "summary": "Delete TOTP",
-        "description": "Deletes the current user's TOTP authenticator app.",
-        "x-guard": ["userGuard", "stepUpGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "responses": {
-          "204": {
-            "description": "TOTP deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/sign-in-with-totp": {
-      "post": {
-        "security": [],
-        "operationId": "signInWithTotp",
-        "tags": ["auth", "cella"],
-        "summary": "Verify TOTP",
-        "description": "Validates the TOTP code and completes TOTP-based authentication.",
-        "x-enabled-by": {
-          "authMethod": "totp"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["totpVerificationLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": "string",
-                    "maxLength": 6,
-                    "pattern": "^\\d{6}$"
-                  }
-                },
-                "required": ["code"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "TOTP verified",
-            "headers": {
-              "Set-Cookie": {
-                "schema": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -8721,56 +8619,8 @@
             },
             "content": {
               "application/json": {
-                "example": {
-                  "id": "e80d32e1-5270-4425-bdfd-40a4e3fc9492",
-                  "userId": "f95b6005-cf61-43b8-9a92-03dd84c4ebd9",
-                  "deviceName": "iPhone",
-                  "deviceType": "mobile",
-                  "deviceOs": "iOS",
-                  "browser": "Safari",
-                  "nameOnDevice": "Safari on iPhone",
-                  "createdAt": "2024-06-08T07:07:34.910Z",
-                  "lastUsedAt": null
-                },
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "userId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "deviceName": {
-                      "type": ["string", "null"],
-                      "maxLength": 255
-                    },
-                    "deviceType": {
-                      "type": "string",
-                      "enum": ["desktop", "mobile"]
-                    },
-                    "deviceOs": {
-                      "type": ["string", "null"],
-                      "maxLength": 255
-                    },
-                    "browser": {
-                      "type": ["string", "null"],
-                      "maxLength": 255
-                    },
-                    "nameOnDevice": {
-                      "type": "string",
-                      "maxLength": 255
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "type": ["string", "null"]
-                    }
-                  },
-                  "required": ["id", "userId", "deviceName", "deviceType", "deviceOs", "browser", "nameOnDevice", "createdAt", "lastUsedAt"]
+                  "$ref": "#/components/schemas/Passkey"
                 }
               }
             }
@@ -8842,106 +8692,12 @@
         }
       }
     },
-    "/auth/generate-passkey-challenge": {
-      "post": {
-        "security": [],
-        "operationId": "generatePasskeyChallenge",
-        "tags": ["auth", "cella"],
-        "summary": "Generate passkey challenge",
-        "description": "Generates a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.",
-        "x-enabled-by": {
-          "authMethod": "passkey"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["passkeyChallengeLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "purpose": {
-                    "type": "string",
-                    "enum": ["registration", "authentication", "mfa"]
-                  }
-                },
-                "required": ["purpose"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Challenge generated",
-            "content": {
-              "application/json": {
-                "example": {
-                  "challenge": "c5SiUKPbCCFqoXyIZHNC3ufdzv1sE6cuymwA9IMSiP6",
-                  "credentials": [
-                    {
-                      "id": "3EQAejE9eLT26kT6iIsM52HWd5x3aKpV",
-                      "transports": ["hybrid", "internal"]
-                    }
-                  ]
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "challenge": {
-                      "type": "string"
-                    },
-                    "credentials": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "transports": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": ["id"]
-                      }
-                    }
-                  },
-                  "required": ["challenge", "credentials"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/auth/sign-in-with-passkey": {
       "post": {
         "security": [],
         "operationId": "signInWithPasskey",
         "tags": ["auth", "cella"],
-        "summary": "Verify passkey",
+        "summary": "Sign in with passkey",
         "description": "Validates the signed passkey challenge and completes passkey-based authentication.",
         "x-enabled-by": {
           "authMethod": "passkey"
@@ -9012,7 +8768,7 @@
         },
         "responses": {
           "204": {
-            "description": "Passkey verified",
+            "description": "Signed in",
             "headers": {
               "Set-Cookie": {
                 "schema": {
@@ -9040,6 +8796,472 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/generate-totp-key": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "generateTotpKey",
+        "tags": ["auth", "cella"],
+        "summary": "Generate TOTP key",
+        "description": "Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.",
+        "x-enabled-by": {
+          "authMethod": "totp"
+        },
+        "x-guard": ["userGuard", "stepUpEnrollGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "responses": {
+          "200": {
+            "description": "TOTP key generated",
+            "content": {
+              "application/json": {
+                "example": {
+                  "totpUri": "otpauth://totp/App:user@example.com?secret=EXAMPLE-BASE32-KEY&issuer=App",
+                  "manualKey": "EXAMPLE-BASE32-KEY"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totpUri": {
+                      "type": "string"
+                    },
+                    "manualKey": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["totpUri", "manualKey"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/totp": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "createTotp",
+        "tags": ["auth", "cella"],
+        "summary": "Create TOTP",
+        "description": "Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.",
+        "x-enabled-by": {
+          "authMethod": "totp"
+        },
+        "x-guard": ["userGuard", "stepUpEnrollGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": ["code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "TOTP created"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteTotp",
+        "tags": ["auth", "cella"],
+        "summary": "Delete TOTP",
+        "description": "Deletes the current user's TOTP authenticator app.",
+        "x-guard": ["userGuard", "stepUpGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "responses": {
+          "204": {
+            "description": "TOTP deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/sign-in-with-totp": {
+      "post": {
+        "security": [],
+        "operationId": "signInWithTotp",
+        "tags": ["auth", "cella"],
+        "summary": "Sign in with TOTP",
+        "description": "Validates the TOTP code and completes TOTP-based authentication.",
+        "x-enabled-by": {
+          "authMethod": "totp"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["totpVerificationLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": ["code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed in",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "required": true
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/step-up": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "getStepUp",
+        "tags": ["auth", "cella"],
+        "summary": "Get step-up state",
+        "description": "Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.",
+        "x-anonymous": true,
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["system", "factor", "code", "account", "enroll"],
+              "default": "account",
+              "description": "What the step-up is for: `system` (system routes), `factor` (API keys, service accounts and LTI registrations), `code` (adding an institution identity or assigning an admin role), `account` (account changes or deletion), `enroll` (enrolling a second factor)."
+            },
+            "required": false,
+            "description": "What the step-up is for: `system` (system routes), `factor` (API keys, service accounts and LTI registrations), `code` (adding an institution identity or assigning an admin role), `account` (account changes or deletion), `enroll` (enrolling a second factor).",
+            "name": "kind",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Step-up state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "steppedUp": {
+                      "type": "boolean",
+                      "description": "Whether the session verified user presence recently enough for the requested step-up kind."
+                    },
+                    "methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["passkey", "totp", "email", "enroll"]
+                      },
+                      "description": "Verification methods the user can use to satisfy the requested step-up kind."
+                    }
+                  },
+                  "required": ["steppedUp", "methods"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "stepUp",
+        "tags": ["auth", "cella"],
+        "summary": "Step up session",
+        "description": "Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["stepUpLimiter", "tokenLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "passkeyAssertion": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "response": {
+                        "type": "object",
+                        "properties": {
+                          "clientDataJSON": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "authenticatorData": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "signature": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "userHandle": {
+                            "type": "string",
+                            "maxLength": 86,
+                            "pattern": "^[A-Za-z0-9_-]{1,86}$"
+                          }
+                        },
+                        "required": ["clientDataJSON", "authenticatorData", "signature"]
+                      },
+                      "authenticatorAttachment": {
+                        "type": "string",
+                        "enum": ["cross-platform", "platform"]
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["public-key"]
+                      }
+                    },
+                    "required": ["id", "rawId", "response", "type"]
+                  },
+                  "totpCode": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "pattern": "^\\d{6}$"
+                  },
+                  "emailCode": {
+                    "type": "string",
+                    "maxLength": 6,
+                    "pattern": "^\\d{6}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Session stepped up"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/issue-step-up-passkey-challenge": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "issueStepUpPasskeyChallenge",
+        "tags": ["auth", "cella"],
+        "summary": "Issue step-up passkey challenge",
+        "description": "Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.",
+        "x-enabled-by": {
+          "authMethod": "passkey"
+        },
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["passkeyChallengeLimiter"],
+        "responses": {
+          "200": {
+            "description": "Challenge issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyChallenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/send-step-up-code": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "sendStepUpCode",
+        "tags": ["auth", "cella"],
+        "summary": "Email step-up code",
+        "description": "Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["spamLimiter"],
+        "responses": {
+          "204": {
+            "description": "Code sent"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -9156,50 +9378,6 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/sso/add-identity": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "startSsoAddIdentity",
-        "tags": ["auth", "cella"],
-        "summary": "Start adding institution identity",
-        "description": "Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.",
-        "x-enabled-by": {
-          "authMethod": "sso"
-        },
-        "x-guard": ["userGuard", "stepUpCodeGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "responses": {
-          "204": {
-            "description": "Identity linking initialized",
-            "headers": {
-              "Set-Cookie": {
-                "schema": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "required": true
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -9450,7 +9628,51 @@
         }
       }
     },
-    "/auth/send-sso-recovery-link": {
+    "/auth/sso/add-identity": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "startSsoAddIdentity",
+        "tags": ["auth", "cella"],
+        "summary": "Start adding institution identity",
+        "description": "Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.",
+        "x-enabled-by": {
+          "authMethod": "sso"
+        },
+        "x-guard": ["userGuard", "stepUpCodeGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "responses": {
+          "204": {
+            "description": "Identity linking initialized",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "required": true
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/sso/send-recovery-link": {
       "post": {
         "security": [],
         "operationId": "sendSsoRecoveryLink",
@@ -9556,6 +9778,108 @@
           },
           "409": {
             "description": "Client ID already registered\n\nHTML rejection page: the platform returned a client ID already used by an existing connection (identified only if owned by the link's tenant)."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/auth/lti/connections/{connectionId}/jwks": {
+      "get": {
+        "security": [],
+        "operationId": "getLtiKeySet",
+        "tags": ["auth", "cella"],
+        "summary": "Get LTI key set",
+        "description": "Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["ltiKeySetLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key set",
+            "headers": {
+              "Cache-Control": {
+                "description": "Cache duration for platforms (5 minutes).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "example": {
+                  "keys": [
+                    {
+                      "kty": "RSA",
+                      "n": "example-modulus",
+                      "e": "AQAB",
+                      "kid": "example-key-id",
+                      "alg": "RS256",
+                      "use": "sig"
+                    }
+                  ]
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kty": {
+                            "type": "string",
+                            "enum": ["RSA"]
+                          },
+                          "n": {
+                            "type": "string",
+                            "description": "RSA public key modulus."
+                          },
+                          "e": {
+                            "type": "string",
+                            "description": "RSA public key exponent."
+                          },
+                          "kid": {
+                            "type": "string",
+                            "description": "Key ID included in the header of client assertions signed with this key."
+                          },
+                          "alg": {
+                            "type": "string",
+                            "enum": ["RS256"]
+                          },
+                          "use": {
+                            "type": "string",
+                            "enum": ["sig"]
+                          }
+                        },
+                        "required": ["kty", "n", "e", "kid", "alg", "use"]
+                      }
+                    }
+                  },
+                  "required": ["keys"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -9827,108 +10151,6 @@
         }
       }
     },
-    "/auth/lti/connections/{connectionId}/jwks": {
-      "get": {
-        "security": [],
-        "operationId": "getLtiKeySet",
-        "tags": ["auth", "cella"],
-        "summary": "Get LTI key set",
-        "description": "Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["ltiKeySetLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Key set",
-            "headers": {
-              "Cache-Control": {
-                "description": "Cache duration for platforms (5 minutes).",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "example": {
-                  "keys": [
-                    {
-                      "kty": "RSA",
-                      "n": "example-modulus",
-                      "e": "AQAB",
-                      "kid": "example-key-id",
-                      "alg": "RS256",
-                      "use": "sig"
-                    }
-                  ]
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "keys": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "kty": {
-                            "type": "string",
-                            "enum": ["RSA"]
-                          },
-                          "n": {
-                            "type": "string",
-                            "description": "RSA public key modulus."
-                          },
-                          "e": {
-                            "type": "string",
-                            "description": "RSA public key exponent."
-                          },
-                          "kid": {
-                            "type": "string",
-                            "description": "Key ID included in the header of client assertions signed with this key."
-                          },
-                          "alg": {
-                            "type": "string",
-                            "enum": ["RS256"]
-                          },
-                          "use": {
-                            "type": "string",
-                            "enum": ["sig"]
-                          }
-                        },
-                        "required": ["kty", "n", "e", "kid", "alg", "use"]
-                      }
-                    }
-                  },
-                  "required": ["keys"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/auth/lti/finish": {
       "post": {
         "security": [],
@@ -10069,279 +10291,6 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/step-up": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "getStepUp",
-        "tags": ["auth", "cella"],
-        "summary": "Get step-up state",
-        "description": "Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.",
-        "x-anonymous": true,
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["system", "factor", "code", "account", "enroll"],
-              "default": "account",
-              "description": "Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor)."
-            },
-            "required": false,
-            "description": "Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor).",
-            "name": "kind",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Step-up state",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "steppedUp": {
-                      "type": "boolean",
-                      "description": "Whether the session verified user presence recently enough for the requested step-up kind."
-                    },
-                    "methods": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": ["passkey", "totp", "email", "enroll"]
-                      },
-                      "description": "Verification methods the user can use to satisfy the requested step-up kind."
-                    }
-                  },
-                  "required": ["steppedUp", "methods"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "stepUp",
-        "tags": ["auth", "cella"],
-        "summary": "Step up session",
-        "description": "Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.",
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["stepUpLimiter", "tokenLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "passkeyAssertion": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "maxLength": 2048
-                      },
-                      "rawId": {
-                        "type": "string",
-                        "maxLength": 2048
-                      },
-                      "response": {
-                        "type": "object",
-                        "properties": {
-                          "clientDataJSON": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "authenticatorData": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "signature": {
-                            "type": "string",
-                            "maxLength": 2048
-                          },
-                          "userHandle": {
-                            "type": "string",
-                            "maxLength": 86,
-                            "pattern": "^[A-Za-z0-9_-]{1,86}$"
-                          }
-                        },
-                        "required": ["clientDataJSON", "authenticatorData", "signature"]
-                      },
-                      "authenticatorAttachment": {
-                        "type": "string",
-                        "enum": ["cross-platform", "platform"]
-                      },
-                      "type": {
-                        "type": "string",
-                        "enum": ["public-key"]
-                      }
-                    },
-                    "required": ["id", "rawId", "response", "type"]
-                  },
-                  "totpCode": {
-                    "type": "string",
-                    "maxLength": 6,
-                    "pattern": "^\\d{6}$"
-                  },
-                  "emailCode": {
-                    "type": "string",
-                    "maxLength": 6,
-                    "pattern": "^\\d{6}$"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Session stepped up"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/generate-step-up-passkey-challenge": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "generateStepUpPasskeyChallenge",
-        "tags": ["auth", "cella"],
-        "summary": "Generate step-up passkey challenge",
-        "description": "Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.",
-        "x-enabled-by": {
-          "authMethod": "passkey"
-        },
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["passkeyChallengeLimiter"],
-        "responses": {
-          "200": {
-            "description": "Challenge issued",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "challenge": {
-                      "type": "string"
-                    },
-                    "credentials": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "transports": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": ["id"]
-                      }
-                    }
-                  },
-                  "required": ["challenge", "credentials"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/auth/send-step-up-code": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "sendStepUpCode",
-        "tags": ["auth", "cella"],
-        "summary": "Email step-up code",
-        "description": "Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.",
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["spamLimiter"],
-        "responses": {
-          "204": {
-            "description": "Code sent"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

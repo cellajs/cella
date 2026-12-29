@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import type { UserContext } from '#/core/context';
-import { endMyOtherSessions } from '#/modules/auth/account/operations/revoke-my-sessions';
+import { revokeMyOtherSessions } from '#/modules/auth/account/operations/revoke-my-sessions';
+import { authMethodLabels } from '#/modules/auth/core/auth-method-labels';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
-import { authMethodLabels } from '#/modules/auth/core/general/helpers/auth-method-labels';
-import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
+import { sendAccountSecurityEmail } from '#/modules/auth/core/helpers/send-account-security-email';
 import { deleteMagicTokensTo } from '#/modules/auth/core/tokens/tokens-queries';
 import { findConnectionById } from '#/modules/connections/connections-queries';
 import { deleteSsoIdentities } from '#/modules/user/identities-queries';
@@ -17,7 +17,7 @@ export async function deleteMyIdentityOp(ctx: UserContext, identityId: string) {
   const [deleted] = await deleteSsoIdentities(ctx, { userId: user.id, id: identityId });
   if (!deleted) return;
 
-  await endMyOtherSessions(ctx);
+  await revokeMyOtherSessions(ctx);
   // Fall back to the federation label if the SSO connection was deleted.
   const connection = deleted.connectionId ? await findConnectionById(ctx, { id: deleted.connectionId }) : undefined;
   const provider = connection?.name ?? authMethodLabels[deleted.provider as AuthMethod] ?? deleted.provider;
@@ -37,6 +37,6 @@ export async function deleteMyEmailOp(ctx: UserContext, emailId: string) {
   });
   if (!emails.length) return;
 
-  await endMyOtherSessions(ctx);
+  await revokeMyOtherSessions(ctx);
   sendAccountSecurityEmail(user, 'email-removed', { email: emails[0] });
 }

@@ -3,7 +3,7 @@
 import { confirmMagicLink, getPendingMagicLink, getRedeemedLink, openLinkToken, revokeMySessions, signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
+import { authCookieName } from '#/modules/auth/core/helpers/cookie';
 import { defaultHeaders } from '../fixtures';
 import {
   authCookie,

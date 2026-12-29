@@ -3,10 +3,10 @@
 import type { RequestContext, UserContext } from '#/core/context';
 import { recordAct } from '#/modules/activities/record-act';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
-import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
-import { newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken } from '#/utils/hash-token';
 
 /**
  * Stamps this request's session stepped up by `via` and sets the step-up cookie the stamp counts with.
@@ -14,7 +14,7 @@ import { newHashedToken } from '#/utils/hash-token';
  * @returns Whether the session was stamped; false once it ended.
  */
 export async function stampStepUp(ctx: RequestContext & UserContext, via: StepUpProof): Promise<boolean> {
-  const { raw, hash } = newHashedToken();
+  const { raw, hash } = generateHashedToken();
   const stamped = await updateSessionSteppedUp(ctx, { id: ctx.var.session.id, userId: ctx.var.user.id, via, secretHash: hash });
   if (stamped) {
     setAuthCookie(ctx, 'session-step-up', raw, stepUpWindow);

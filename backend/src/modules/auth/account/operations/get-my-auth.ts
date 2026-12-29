@@ -17,9 +17,9 @@ const newDeviceWindow = sessionLifetime;
 
 /** The signed-in user's sign-in methods, institutions and sessions. */
 export async function getMyAuthOp(ctx: UserContext) {
-  const sessions = await readSessions(ctx);
+  const sessions = await findMySessions(ctx);
   const secondaryEmails = await findSecondaryEmails(ctx, { userId: ctx.var.user.id, primary: ctx.var.user.email });
-  const { ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
+  const { ssoIdentities, ...methods } = await findSignInMethods(ctx, ctx.var.user.id);
 
   // Tenants whose sign-in methods reject the session are absent from `memberships`; SSO identities still include their institution.
   const organizationIds = [...new Set(ctx.var.memberships.map(({ organizationId }) => organizationId))];
@@ -39,7 +39,7 @@ export async function getMyAuthOp(ctx: UserContext) {
 }
 
 /** Returns the user's sessions (secret omitted), including revoked and expired rows until swept. */
-async function readSessions(ctx: UserContext) {
+async function findMySessions(ctx: UserContext) {
   const userId = ctx.var.user.id;
   const createdAfter = isoDateAgo(newDeviceWindow);
 
@@ -54,7 +54,7 @@ async function readSessions(ctx: UserContext) {
 }
 
 /** TOTP stores the time step of its newest accepted code; the start of that step is its `lastUsedAt`. */
-async function readSignInMethods(ctx: UserContext, userId: string) {
+async function findSignInMethods(ctx: UserContext, userId: string) {
   const [passkeys, totpRow, ssoIdentities] = await Promise.all([
     findPasskeysByUser(ctx, { userId }),
     findTotp(ctx, { userId }),

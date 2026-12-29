@@ -30,7 +30,7 @@ const PATHS: Record<string, string> = {
   '#/db/audited-columns': '#/db/recorded-columns',
   '#/lib/write-context': '#/lib/write-provenance',
   '#/middlewares/guard/sign-in-policy': '#/middlewares/guard/sign-in-methods',
-  '#/modules/auth/flows/lti/operations/admit-lti-person': '#/modules/auth/flows/lti/operations/provision-lti-person',
+  '#/modules/auth/flows/lti/operations/admit-lti-person': '#/modules/auth/flows/lti/roster/operations/provision-lti-person',
   '#/modules/entities/stream/versioned-signals': '#/modules/entities/stream/counted-signals',
   '#/modules/entities/stream/change-bundles': '#/modules/entities/stream/held-changes',
   '#/modules/requests/requests-db': '#/modules/submissions/submissions-db',
@@ -205,8 +205,8 @@ const EXPORTS: [from: string, to: string, module: Module][] = [
   ['visibleUsersWhere', 'readableUsersWhere', '#/permissions/readable-people'],
   ['VisibleTo', 'PeopleReader', '#/permissions/readable-people'],
   ['peopleVisibleTo', 'peopleReaderOf', '#/permissions/readable-people'],
-  ['admitLtiPerson', 'provisionLtiPerson', '#/modules/auth/flows/lti/operations/provision-lti-person'],
-  ['LtiAdmission', 'LtiProvisioning', '#/modules/auth/flows/lti/operations/provision-lti-person'],
+  ['admitLtiPerson', 'provisionLtiPerson', '#/modules/auth/flows/lti/roster/operations/provision-lti-person'],
+  ['LtiAdmission', 'LtiProvisioning', '#/modules/auth/flows/lti/roster/operations/provision-lti-person'],
 
   // Identity: collecting invitations, creators, secrets, names.
   ['claimEmailForUser', 'collectEmailInvitations', '#/modules/user/operations/collect-email-invitations'],

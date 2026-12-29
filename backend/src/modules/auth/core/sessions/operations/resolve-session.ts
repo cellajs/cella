@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import type { Context } from 'hono';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/api-constants';
 import { AppError } from '#/core/app-error';
+import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { loadCachedSession } from '#/middlewares/guard/session-cache';
-import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import type { SessionFacts, SessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import { findSessionBySecret } from '#/modules/auth/core/sessions/sessions-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
@@ -30,14 +30,44 @@ export interface ResolvedSession {
   connectionOrganizationId: string | null;
 }
 
-/** Returns the rejection reason for an inactive session row, or null while active. */
-export function sessionRejection(
-  row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
-): 'session_revoked' | 'session_expired' | 'connection_inactive' | null {
-  if (row.revokedAt) return 'session_revoked';
-  if (isExpiredDate(row.expiresAt)) return 'session_expired';
-  if (row.connectionId && row.connectionStatus !== 'active') return 'connection_inactive';
-  return null;
+// EventSource cannot set headers, allowing the event stream to pass the embedded session secret via query.
+const isEventStream = (ctx: RequestContext) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
+
+const embeddedSessionSecret = (ctx: RequestContext) =>
+  ctx.req.header(embeddedSessionHeader) ?? (isEventStream(ctx) ? ctx.req.query(embeddedSessionParam) : undefined);
+
+/** Returns whether the request supplies an embedded session header or stream query param. */
+export const asksForEmbeddedSession = (ctx: RequestContext) => embeddedSessionSecret(ctx) !== undefined;
+
+/**
+ * Resolves either the embedded session or the session cookie without clearing cookies on 401.
+ * @throws AppError 401 when missing, unknown, revoked, or expired.
+ */
+export async function resolveSession(ctx: RequestContext, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) {
+  if (embedded) return requireEmbeddedSession(ctx);
+  const sessionSecret = getAuthCookie(ctx, 'session');
+  if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
+  return requireActiveSession(sessionSecret);
+}
+
+/** Resolves an embedded session, requiring both the secret and a matching `embedded-browser-key` cookie. */
+async function requireEmbeddedSession(ctx: RequestContext): Promise<ResolvedSession> {
+  const secret = embeddedSessionSecret(ctx);
+  const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
+  if (!secret || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
+  const resolved = await requireActiveSession(secret);
+  if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
+    throw new AppError(401, 'embedded_session_missing', 'warn');
+  return resolved;
+}
+
+/** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */
+export const findSession = (ctx: RequestContext, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
+  resolveSession(ctx, opts).catch(rejectionAsNull);
+
+function rejectionAsNull(err: unknown): null {
+  if (err instanceof AppError) return null;
+  throw err;
 }
 
 /**
@@ -63,42 +93,12 @@ export async function requireActiveSession(sessionSecret: string): Promise<Resol
   return entry;
 }
 
-// EventSource cannot set headers, allowing the event stream to pass the embedded session secret via query.
-const isEventStream = (ctx: Context) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
-
-const embeddedSessionSecret = (ctx: Context) =>
-  ctx.req.header(embeddedSessionHeader) ?? (isEventStream(ctx) ? ctx.req.query(embeddedSessionParam) : undefined);
-
-/** Returns whether the request supplies an embedded session header or stream query param. */
-export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionSecret(ctx) !== undefined;
-
-/**
- * Resolves either the embedded session or the session cookie without clearing cookies on 401.
- * @throws AppError 401 when missing, unknown, revoked, or expired.
- */
-export async function resolveSession(ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) {
-  if (embedded) return readEmbeddedSession(ctx);
-  const sessionSecret = getAuthCookie(ctx, 'session');
-  if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
-  return requireActiveSession(sessionSecret);
-}
-
-/** Resolves an embedded session, requiring both the secret and a matching `embedded-browser-key` cookie. */
-async function readEmbeddedSession(ctx: Context): Promise<ResolvedSession> {
-  const secret = embeddedSessionSecret(ctx);
-  const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
-  if (!secret || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
-  const resolved = await requireActiveSession(secret);
-  if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
-    throw new AppError(401, 'embedded_session_missing', 'warn');
-  return resolved;
-}
-
-/** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */
-export const findSession = (ctx: Context, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
-  resolveSession(ctx, opts).catch(rejectionAsNull);
-
-function rejectionAsNull(err: unknown): null {
-  if (err instanceof AppError) return null;
-  throw err;
+/** Returns the rejection reason for an inactive session row, or null while active. */
+export function sessionRejection(
+  row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
+): 'session_revoked' | 'session_expired' | 'connection_inactive' | null {
+  if (row.revokedAt) return 'session_revoked';
+  if (isExpiredDate(row.expiresAt)) return 'session_expired';
+  if (row.connectionId && row.connectionStatus !== 'active') return 'connection_inactive';
+  return null;
 }
