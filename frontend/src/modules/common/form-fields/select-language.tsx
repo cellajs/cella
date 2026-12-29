@@ -22,7 +22,7 @@ export function SelectLanguage({ options, value, onChange, labelId }: SelectLang
       options={selectOptions}
       value={value}
       onChange={onChange}
-      placeholder={t('c:placeholder.select_language')}
+      placeholder={t('c:select_resource', { resource: t('c:language_code') })}
       labelId={labelId}
       disabled={options.length < 2}
       className="w-full"

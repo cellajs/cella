@@ -224,7 +224,7 @@ export function AppSearch() {
       groups={[typeGroup]}
       chips={typeFilter.chips}
       recents={recents}
-      label={t('c:placeholder.search')}
+      label={t('c:search')}
       resultCount={resultCount}
       isSearching={runningLists.some((list) => list.isFetching)}
       note={offlineShown ? <OfflineNote>{t('c:offline.device_results')}</OfflineNote> : undefined}
@@ -248,7 +248,7 @@ export function AppSearch() {
         isLoading && shownLists.every((list) => list.items.length === 0) ? (
           <SearchResultsSkeleton />
         ) : foundNothing || isEmptyAtRest ? (
-          <ContentPlaceholder icon={SearchIcon} {...emptyState} titleOptions={{ resource: t('c:results') }} className="sm:h-[36vh]" />
+          <ContentPlaceholder icon={SearchIcon} {...emptyState} titleOptions={{ resource: t('c:result', { count: 2 }) }} className="sm:h-[36vh]" />
         ) : null
       }
       // 2rem is the rows' avatar size: the field's icon lines up with the avatars and its text with the names

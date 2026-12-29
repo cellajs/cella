@@ -2,8 +2,9 @@
 
 import { ChevronDownIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { retentionRows, sharedDataTypes, subprocessors } from '~/modules/legal/legal-config';
 import { Button } from '~/modules/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
@@ -115,19 +116,19 @@ export function RetentionSummary() {
   return (
     <ul>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_in_use" components={subject} />
+        <KeyedTrans t={t} i18nKey="c:retention.summary_in_use" components={subject} />
       </li>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_deleted" values={{ days: deletedDays }} components={subject} />
+        <KeyedTrans t={t} i18nKey="c:retention.summary_deleted" values={{ days: deletedDays }} components={subject} />
       </li>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_sign_in" values={{ sessionDays: signInRecordDays, deviceDays }} components={subject} />
+        <KeyedTrans t={t} i18nKey="c:retention.summary_sign_in" values={{ sessionDays: signInRecordDays, deviceDays }} components={subject} />
       </li>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_history" values={{ days: activityDays }} components={subject} />
+        <KeyedTrans t={t} i18nKey="c:retention.summary_history" values={{ days: activityDays }} components={subject} />
       </li>
       <li>
-        <Trans
+        <KeyedTrans
           t={t}
           i18nKey={appConfig.has.waitlist ? 'c:retention.summary_submissions_waitlist' : 'c:retention.summary_submissions'}
           count={submissionDays}
@@ -138,7 +139,7 @@ export function RetentionSummary() {
         ({ slug, name, retention }) =>
           retention && (
             <li key={slug}>
-              <Trans
+              <KeyedTrans
                 t={t}
                 i18nKey="c:retention.summary_processor"
                 values={{ what: retention.what, name }}
@@ -149,7 +150,7 @@ export function RetentionSummary() {
           ),
       )}
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_backups" count={backupDays} components={subject} />
+        <KeyedTrans t={t} i18nKey="c:retention.summary_backups" count={backupDays} components={subject} />
       </li>
     </ul>
   );
@@ -169,7 +170,7 @@ export function RetentionSchedule() {
         }
       />
       <CollapsibleContent hiddenUntilFound>
-        <LegalTable label={t('c:retention.full_schedule')} head={[t('c:retention.data'), t('c:retention.removed')]}>
+        <LegalTable label={t('c:retention.full_schedule')} head={[t('c:data'), t('c:removed')]}>
           {retentionRows.map(({ slug, data, removed, count, notes }) => (
             <TableRow key={slug} role="row" className="max-sm:block max-sm:py-3.5">
               <LegalCell>

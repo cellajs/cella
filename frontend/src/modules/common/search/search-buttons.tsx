@@ -10,7 +10,7 @@ export function SearchClearButton({ className, ...props }: ButtonProps) {
 
   return (
     <CloseButton
-      aria-label={t('c:clear_search')}
+      aria-label={t('c:clear_resource', { resource: t('c:search') })}
       // Widens the tap target to 44px on touch without growing the X
       className={cn(
         'text-muted-foreground relative size-7 shrink-0 rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-2',

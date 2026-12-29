@@ -50,11 +50,18 @@ export function MfaPage() {
         <>
           <Button size="block" onClick={() => signInWithPasskey()}>
             <FingerprintPatternIcon />
-            <span className="truncate">{t('c:passkey.sign_in')}</span>
+            <span className="truncate">{t('c:sign_in_with_resource', { resource: t('c:passkey') })}</span>
           </Button>
           <AuthAlternatives
             verb="sign_in"
-            items={[{ id: 'totp', icon: SmartphoneIcon, label: t('c:authenticator_app.sign_in'), onClick: () => setIsTotpActive(true) }]}
+            items={[
+              {
+                id: 'totp',
+                icon: SmartphoneIcon,
+                label: t('c:sign_in_with_resource', { resource: t('c:totp') }),
+                onClick: () => setIsTotpActive(true),
+              },
+            ]}
           />
         </>
       )}

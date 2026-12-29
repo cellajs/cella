@@ -61,7 +61,7 @@ export function OrganizationLobby() {
               <Button ref={menuButtonRef} variant="ghost" onClick={() => openOrganizationMenu(organization, menuButtonRef)}>
                 {/* A phone's menu button is a hamburger; on wider screens organization buttons may take its place */}
                 {isMobile ? <MenuIcon /> : <ArrowLeftIcon />}
-                {t('c:open_menu')}
+                {t('c:open_resource', { resource: t('c:menu') })}
               </Button>
             </motion.div>
           )}

@@ -31,16 +31,16 @@ const line = (content: Extract<InsertedBlock['content'], unknown[]>): InsertedBl
   children: [],
 });
 
-const fromHost = { image: 'c:image_from_host', video: 'c:video_from_host', audio: 'c:audio_from_host', file: 'c:file_from_host' } as const;
-
 /** The line left for a media block whose file cannot come in: a link to its web address, else a not-copied note. */
 export function mediaLine(block: InsertedBlock) {
   const { url, name } = propsOf(block);
   const address = URL.parse(url);
-  const type: keyof typeof fromHost = block.type === 'video' || block.type === 'audio' || block.type === 'image' ? block.type : 'file';
+  const type = block.type === 'video' || block.type === 'audio' || block.type === 'image' ? block.type : 'file';
   // The app's storage is no other site: its address carries a signature that any reader of the line could use
   if (!address || !/^https?:$/.test(address.protocol) || isOriginIn(url, mediaStorageOrigins())) return line([textOf(notCopied(block, name))]);
-  return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host: address.host }))] }]);
+  return line([
+    { type: 'link', href: url, content: [textOf(name || i18n.t('c:resource_from_host', { resource: i18n.t(`c:${type}`), host: address.host }))] },
+  ]);
 }
 
 function propsOf(block: InsertedBlock) {
@@ -50,8 +50,8 @@ function propsOf(block: InsertedBlock) {
 }
 
 function notCopied(block: InsertedBlock, name: string) {
-  if (block.type === 'image') return name ? i18n.t('c:image_not_copied_named', { name }) : i18n.t('c:image_not_copied');
-  return name ? i18n.t('c:file_not_copied_named', { name }) : i18n.t('c:file_not_copied');
+  const resource = i18n.t(block.type === 'image' ? 'c:image' : 'c:file');
+  return name ? i18n.t('c:resource_not_copied_named', { resource, name }) : i18n.t('c:resource_not_copied', { resource });
 }
 
 /** Replaces each media block the media grammar rejects with what `bringIn` returns, else with `mediaLine`. */

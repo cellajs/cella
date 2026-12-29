@@ -102,7 +102,7 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       meta={<TileMeta bundle={bundle} />}
       details={
         <>
-          <ExpandableTileDetail label={t('c:export.channel')}>{bundle.channel.name}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:from')}>{bundle.channel.name}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:file_other')}>
             {bundle.filesMissing > 0
               ? t('c:export.files_missing', { count: bundle.fileCount, missing: bundle.filesMissing })

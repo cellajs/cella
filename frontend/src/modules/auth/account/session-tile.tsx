@@ -88,7 +88,7 @@ export function SessionTile({ session, isCurrentDevice, showNewDevice, onRevoke,
           {session.revocationReason && session.revocationReason !== 'sign_out' && (
             <ExpandableTileDetail label={t('c:reason')}>{t(`c:revocation_reason.${session.revocationReason}`)}</ExpandableTileDetail>
           )}
-          <ExpandableTileDetail label={t('c:auth_method')}>{authMethodLabel(session.authMethod)}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:method')}>{authMethodLabel(session.authMethod)}</ExpandableTileDetail>
           {countryName && <ExpandableTileDetail label={t('c:country')}>{countryName}</ExpandableTileDetail>}
           {session.deviceOs && session.deviceOsVersion && (
             <ExpandableTileDetail label={t('c:system')}>{`${session.deviceOs} ${session.deviceOsVersion}`}</ExpandableTileDetail>

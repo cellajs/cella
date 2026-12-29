@@ -63,7 +63,7 @@ export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuS
                     {t(organization.membership.role)}
                   </span>
                   <span className="translate-y-2 truncate opacity-0 transition [grid-area:1/1] group-hover/organization-link:translate-y-0 group-hover/organization-link:opacity-100 group-hover/organization-link:delay-300 group-focus-visible/organization-link:translate-y-0 group-focus-visible/organization-link:opacity-100">
-                    {t('c:go_to_organization_page')}
+                    {t('c:go_to_resource', { resource: t('c:organization') })}
                   </span>
                 </span>
               </div>

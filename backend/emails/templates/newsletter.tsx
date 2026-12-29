@@ -22,7 +22,7 @@ export const newsletterEmail = defineEmailTemplate<NewsletterStatic, NewsletterR
       subject,
       previewText: subject,
       headerHtml: emailI18n.t('backend:email.newsletter.title', { lng }),
-      unsubscribeText: emailI18n.t('backend:email.unsubscribe', { lng }),
+      unsubscribeText: emailI18n.t('c:unsubscribe', { lng }),
       content,
       showTestNotice: showTestNotice ?? false,
     };

@@ -51,7 +51,7 @@ export function CropPanel({ uppy, fileId, picture, aspectRatio, onCancel, onSave
           {t('c:choose_another')}
         </Button>
         <Button loading={saving} disabled={!annotator} onClick={save}>
-          {t('c:upload_picture')}
+          {t('c:upload_resource', { resource: t('c:image') })}
         </Button>
       </div>
     </div>

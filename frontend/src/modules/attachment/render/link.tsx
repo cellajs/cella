@@ -55,7 +55,7 @@ export function RenderLink({ linkCard, title }: RenderLinkProps) {
         {(signIn || description) && <p className="text-muted-foreground line-clamp-4 text-sm">{signIn ? t('c:sign_in_to_open') : description}</p>}
         <Button className="mt-2 self-start" render={<a href={url} target="_blank" rel="noopener noreferrer" />}>
           <ExternalLinkIcon />
-          {t('c:open_link')}
+          {t('c:open_resource', { resource: t('c:link') })}
         </Button>
       </div>
     </div>

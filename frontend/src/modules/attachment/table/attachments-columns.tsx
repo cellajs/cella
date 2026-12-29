@@ -194,7 +194,7 @@ export function useAttachmentsColumns() {
       placeholderValue: '-',
       renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell actor={row.createdBy} tabIndex={tabIndex} />,
     },
-    dateColumn('updatedAt', { name: t('c:updated'), hidden: true, sortable: false, minBreakpoint: null }),
+    dateColumn('updatedAt', { name: t('c:updated_at'), hidden: true, sortable: false, minBreakpoint: null }),
     {
       key: 'updatedBy',
       name: t('c:updated_by'),

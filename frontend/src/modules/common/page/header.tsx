@@ -2,11 +2,12 @@
 
 import { Link } from '@tanstack/react-router';
 import { Fragment, type ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { ChannelBase, UserBase } from 'sdk';
 import { appConfig } from 'shared';
 import { useBreakpointAbove, useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { type CoverEdit, PageCover } from '~/modules/common/page/cover';
 import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-route';
@@ -143,7 +144,7 @@ function ContextLine({ type, ancestors }: { type: (ChannelBase | UserBase)['enti
 
   const placement = trail && organizationLink ? 'in_by' : trail ? 'in' : 'by';
   return (
-    <Trans
+    <KeyedTrans
       t={t}
       i18nKey={`c:entity_context.${placement}`}
       values={{ type: label, channel: channel?.name, organization: organization?.name }}

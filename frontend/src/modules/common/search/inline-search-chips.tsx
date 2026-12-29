@@ -244,7 +244,7 @@ export function InlineSearchChips({
                 </span>
               )}
               <SearchClearButton
-                aria-label={hasSearch ? t('c:clear_search') : t('c:close')}
+                aria-label={hasSearch ? t('c:clear_resource', { resource: t('c:search') }) : t('c:close')}
                 // Below `lg` the line under a table bar offers the clear at rest; the options cover that line in use
                 className={cn(!wide && 'max-lg:not-in-data-in-use:hidden', !hasSearch && !isInUse && 'invisible')}
                 onClick={clearOrClose}

@@ -2,10 +2,10 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { Trans } from 'react-i18next';
 import { appConfig } from 'shared';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { UnsavedTitle } from '~/modules/common/unsaved-badge';
 import { restrictionNote } from '~/modules/common/uploader/helpers/restriction-note';
@@ -46,7 +46,7 @@ export async function openUploader(data: UploadOptions) {
     description: data.onDeleteImage ? (
       <>
         <span className="block">{note}</span>
-        <Trans t={i18n.t} i18nKey="c:replace_image.text" components={{ delete_anchor: <InlineLinkButton onClick={data.onDeleteImage} /> }} />
+        <KeyedTrans t={i18n.t} i18nKey="c:replace_image.text" components={{ delete_anchor: <InlineLinkButton onClick={data.onDeleteImage} /> }} />
       </>
     ) : (
       note

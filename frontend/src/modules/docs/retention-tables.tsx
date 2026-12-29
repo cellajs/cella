@@ -10,8 +10,8 @@ export function RetentionEntities() {
   const duration = useDuration();
   const stored = ({ storage }: RetentionEntity) => {
     if (storage?.files && storage.document) return t('c:docs.retention_files_document');
-    if (storage?.files) return t('c:docs.retention_files');
-    if (storage?.document) return t('c:docs.retention_document');
+    if (storage?.files) return t('c:file_other');
+    if (storage?.document) return t('c:document');
     return null;
   };
 
@@ -100,9 +100,9 @@ export function RetentionDataKinds() {
   return (
     <ScheduleTable
       head={[
-        t('c:docs.retention_table'),
+        t('c:table'),
         t('c:docs.retention_what'),
-        t('c:docs.retention_period'),
+        t('c:period'),
         t('c:docs.retention_counted_from'),
         t('c:docs.retention_row_gone'),
         t('c:retention.last_copy_gone'),
@@ -133,7 +133,7 @@ export function RetentionCopies() {
   const duration = useDuration();
 
   return (
-    <ScheduleTable head={[t('c:docs.retention_what'), t('c:docs.retention_period'), t('c:docs.retention_kept')]}>
+    <ScheduleTable head={[t('c:docs.retention_what'), t('c:period'), t('c:docs.retention_kept')]}>
       {retentionSchedule.copies.map((copy) => (
         <tr key={copy.what}>
           <td>{copy.what}</td>

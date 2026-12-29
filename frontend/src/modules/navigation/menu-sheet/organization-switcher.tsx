@@ -124,7 +124,7 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
   return (
     <>
       <DropdownActionItem icon={ArrowRightIcon} onSelect={openOrganizationPage}>
-        {t('c:go_to_organization_page')}
+        {t('c:go_to_resource', { resource: t('c:organization') })}
       </DropdownActionItem>
       <DropdownActionSeparator />
       {active.map(renderItem)}

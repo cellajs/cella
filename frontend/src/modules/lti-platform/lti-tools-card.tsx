@@ -44,7 +44,7 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
       id: 'add-lti-tool',
       triggerRef: addButtonRef,
       className: 'sm:max-w-xl',
-      title: t('c:add_resource', { resource: t('c:lti_tool') }),
+      title: t('c:add_resource', { resource: t('c:app') }),
     });
 
   return (
@@ -52,7 +52,7 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
       <TileListHeading title={t('c:lti_tools')} help={t('c:lti_tools.text')}>
         <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openAddDialog}>
           <PlusIcon />
-          {t('c:add_resource', { resource: t('c:lti_tool') })}
+          {t('c:add_resource', { resource: t('c:app') })}
         </Button>
       </TileListHeading>
       {installations.length > 0 ? (
@@ -68,7 +68,7 @@ export function LtiToolsList({ organization }: { organization: EnrichedOrganizat
           ))}
         </Accordion>
       ) : (
-        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:lti_tool_other') })}</p>
+        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:app_other') })}</p>
       )}
     </div>
   );
@@ -100,7 +100,7 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
             id: 'lti-tool-registration',
             triggerRef,
             className: 'sm:max-w-3xl',
-            title: t('c:add_resource', { resource: t('c:lti_tool') }),
+            title: t('c:add_resource', { resource: t('c:app') }),
             description: t('c:lti_registration_frame.text'),
             onClose: () => queryClient.invalidateQueries({ queryKey: ltiInstallationsQueryOptions(context).queryKey }),
           });
@@ -170,7 +170,7 @@ function LtiRegistrationFrame({ url, context }: LtiRegistrationFrameProps) {
     <iframe
       ref={frameRef}
       src={url}
-      title={t('c:add_resource', { resource: t('c:lti_tool') })}
+      title={t('c:add_resource', { resource: t('c:app') })}
       sandbox="allow-scripts allow-forms allow-same-origin"
       className="h-[60vh] min-h-80 w-full rounded-md border"
     />

@@ -33,7 +33,7 @@ export function CountryFormField<TFieldValues extends FieldValues>(props: Countr
       options={options}
       suggested={{ label: t('c:suggested'), values: detected ? [detected, ...appConfig.commonRegionCodes] : appConfig.commonRegionCodes }}
       clearable
-      placeholders={{ trigger: 'c:placeholder.select_country', resource: 'c:country' }}
+      placeholders={{ trigger: 'c:select_resource', resource: 'c:country' }}
     />
   );
 }

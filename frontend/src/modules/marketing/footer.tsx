@@ -2,9 +2,10 @@
 
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { Logo } from '~/modules/common/logo';
 import { BackgroundCurve } from '~/modules/marketing/background-curve';
 import { footerSections, legalLinks } from '~/modules/marketing/marketing-config';
@@ -51,9 +52,13 @@ export function MarketingFooter() {
           draggable={false}
           onClick={() => scrollTo(0, 0)}
           className="focus-effect active:press mt-12 rounded-sm p-1 transition-transform sm:hover:scale-105"
-          aria-label={t('c:go_to_about')}
+          aria-label={t('c:go_to_resource', { resource: t('c:about') })}
         >
-          <Logo size="xl" className="[--logo-ink:white] [&>svg:first-child]:[--logo-ink:#b07a939e]" title={t('c:go_to_about')} />
+          <Logo
+            size="xl"
+            className="[--logo-ink:white] [&>svg:first-child]:[--logo-ink:#b07a939e]"
+            title={t('c:go_to_resource', { resource: t('c:about') })}
+          />
         </Link>
 
         <ul className="mt-6 mb-12 flex flex-wrap justify-center gap-4 border-t border-white/20 pt-12 text-center text-sm text-white/60">
@@ -65,7 +70,7 @@ export function MarketingFooter() {
         </ul>
 
         <p className="pb-12 text-center text-xs text-white/60">
-          <Trans t={t} i18nKey="c:credits" values={{ year: currentYear }} components={{ company_anchor: <CompanyLink /> }} />
+          <KeyedTrans t={t} i18nKey="c:credits" values={{ year: currentYear }} components={{ company_anchor: <CompanyLink /> }} />
         </p>
       </div>
     </section>

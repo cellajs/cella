@@ -176,12 +176,12 @@ export function DocsSearch() {
   return (
     <SearchChipsDialog
       {...{ search, groups, chips, recents, isSearching }}
-      label={t('c:placeholder.search_docs')}
+      label={t('c:search_resource', { resource: t('c:docs') })}
       resultCount={showsResults && found ? { count: found.total, resource: 'c:result' } : undefined}
       results={
         rows.length > 0 && (
           <MatchTerms terms={parseTerms(q)}>
-            <ComboboxGroup aria-label={t('c:results')} className="p-1">
+            <ComboboxGroup aria-label={t('c:result', { count: 2 })} className="p-1">
               {rows.map((item) => (
                 <ComboboxItem key={item.id} value={{ type: 'result', onPick: () => openResult(item) } satisfies SearchSelection} className="py-2">
                   <DocsSearchRow item={item} />
@@ -196,7 +196,12 @@ export function DocsSearch() {
         !rows.length &&
         !isSearching &&
         !search.isPending && (
-          <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource: t('c:results') }} className="sm:h-[36vh]" />
+          <ContentPlaceholder
+            icon={SearchIcon}
+            title="c:no_resource_found"
+            titleOptions={{ resource: t('c:result', { count: 2 }) }}
+            className="sm:h-[36vh]"
+          />
         )
       }
       // The rows' size-5 icon column, which the field's icon centers on

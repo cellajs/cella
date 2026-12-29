@@ -335,11 +335,13 @@ function CollapsedPreview({ itemCount, closeBracket, hiddenMatchCount }: Collaps
   const { t } = useTranslation();
   return (
     <>
-      <span className="text-muted-foreground mx-1.5 text-xs whitespace-nowrap italic">{t('c:item_count', { count: itemCount })}</span>
+      <span className="text-muted-foreground mx-1.5 text-xs whitespace-nowrap italic">
+        {t('c:resource_count', { count: itemCount, resource: t('c:item', { count: itemCount }) })}
+      </span>
       <span className={partClass.bracket}>{closeBracket}</span>
       {hiddenMatchCount > 0 && (
         <span className={cn(partClass.matchBadge, 'ml-1.5 rounded px-1.5 py-0.5 text-sm font-medium')} title={t('c:matches_collapsed.text')}>
-          {t('c:match_count', { count: hiddenMatchCount })}
+          {t('c:resource_count', { count: hiddenMatchCount, resource: t('c:match', { count: hiddenMatchCount }) })}
         </span>
       )}
     </>

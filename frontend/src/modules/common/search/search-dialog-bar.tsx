@@ -35,7 +35,10 @@ export function SearchDialogBar({ children, hasSearch, onClear }: SearchDialogBa
       <div className="flex h-12 shrink-0 items-center px-1.5">
         <DialogClose
           render={
-            <SearchCloseButton aria-label={hasSearch ? t('c:clear_search') : t('c:close')} className={cn(hasSearch && 'text-muted-foreground')} />
+            <SearchCloseButton
+              aria-label={hasSearch ? t('c:clear_resource', { resource: t('c:search') }) : t('c:close')}
+              className={cn(hasSearch && 'text-muted-foreground')}
+            />
           }
           // A clearing press keeps focus in the field for the next words
           onMouseDown={(event) => {

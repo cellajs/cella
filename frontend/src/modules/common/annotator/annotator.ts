@@ -150,10 +150,10 @@ const sides: SideHandle[] = [
 ];
 
 const shapeNouns = {
-  text: 'c:annotation_label',
-  pen: 'c:annotation_drawing',
-  arrow: 'c:annotation_arrow',
-  box: 'c:annotation_box',
+  text: 'c:label',
+  pen: 'c:annotation.drawing',
+  arrow: 'c:annotation.arrow',
+  box: 'c:annotation.box',
 } satisfies Record<AnnotationShape['type'], TKey>;
 
 const toolKeys: Partial<Record<string, DrawTool>> = { t: 'text', p: 'pen', a: 'arrow', b: 'box' };
@@ -236,7 +236,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     'peer absolute inset-0 size-full touch-none transition-opacity duration-150 focus-visible:outline-hidden pointer-coarse:in-data-typing:opacity-45';
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', i18n.t('c:annotation_picture'));
+  canvas.setAttribute('aria-label', i18n.t('c:annotation.picture'));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is unavailable');
   // The canvas's focus ring, drawn around the shown picture: the app's focus ring, which a narrow touch screen leaves out
@@ -549,13 +549,13 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
 
   const addShape = (shape: AnnotationShape) => {
     if (state.shapes.length >= annotationLimits.shapeCount) return;
-    commit({ ...state, shapes: [...state.shapes, shape] }, shapeNouns[shape.type], i18n.t('c:annotation_added', { shape: shapeName(shape) }));
+    commit({ ...state, shapes: [...state.shapes, shape] }, shapeNouns[shape.type], i18n.t('c:annotation.added', { shape: shapeName(shape) }));
     selected = state.shapes.length - 1;
     refresh();
   };
 
   const changeShape = (index: number, shape: AnnotationShape) =>
-    commit(withShape(index, shape), shapeNouns[shape.type], i18n.t('c:annotation_changed', { shape: shapeName(shape) }));
+    commit(withShape(index, shape), shapeNouns[shape.type], i18n.t('c:annotation.changed', { shape: shapeName(shape) }));
 
   /** The state with `crop` in place, where a crop that keeps the whole picture is none. */
   const croppedState = (crop: Rect | undefined) => {
@@ -563,7 +563,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     const kept = crop && rounded(crop);
     return withCrop(kept && (kept.width < whole.width || kept.height < whole.height) ? kept : undefined);
   };
-  const cropMessage = (next: Snapshot) => i18n.t(next.crop ? 'c:annotation_cropped' : 'c:annotation_crop_removed');
+  const cropMessage = (next: Snapshot) => i18n.t(next.crop ? 'c:annotation.cropped' : 'c:annotation.crop_removed');
 
   const setCrop = (crop: Rect | undefined) => {
     const next = croppedState(crop);
@@ -613,7 +613,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     input.type = 'text';
     input.maxLength = annotationLimits.textLength;
     input.className = 'absolute rounded-full shadow-[0_2px_8px_rgb(0_0_0/0.35)] outline-none';
-    input.setAttribute('aria-label', i18n.t('c:annotation_label_text'));
+    input.setAttribute('aria-label', i18n.t('c:annotation.label_text'));
     if (edited?.type === 'text') input.value = edited.text;
     input.addEventListener('input', placeLabel);
     input.addEventListener('blur', () => closeLabel(true, false));
@@ -737,8 +737,8 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
       const shape = ended.target === 'crop' ? null : state.shapes[ended.target];
       const moved = state;
       state = ended.before;
-      if (shape) commit(moved, shapeNouns[shape.type], i18n.t('c:annotation_changed', { shape: shapeName(shape) }));
-      else commit(moved, 'c:crop', i18n.t('c:annotation_cropped'));
+      if (shape) commit(moved, shapeNouns[shape.type], i18n.t('c:annotation.changed', { shape: shapeName(shape) }));
+      else commit(moved, 'c:crop', i18n.t('c:annotation.cropped'));
       return;
     }
     if (ended.type !== 'move' || ended.target === 'crop' || !ended.wasSelected) return;
@@ -788,8 +788,8 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
   const saySelected = (shape: AnnotationShape) =>
     say(
       shape.type === 'text'
-        ? i18n.t('c:annotation_label_selected', { text: shape.text })
-        : i18n.t('c:annotation_selected', { shape: shapeName(shape) }),
+        ? i18n.t('c:annotation.label_selected', { text: shape.text })
+        : i18n.t('c:annotation.selected', { shape: shapeName(shape) }),
     );
 
   /** What a press on a shape grips: a handle of the selected shape, or else the shape under the press, which it selects. */
@@ -898,7 +898,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     commit(
       { shapes, turns: nextTurn[state.turns], ...(state.crop ? { crop: turnRect(state.crop, height) } : {}) },
       'c:rotation',
-      i18n.t('c:annotation_turned'),
+      i18n.t('c:annotation.turned'),
     );
   };
 
@@ -910,7 +910,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     selected = null;
     anchor = null;
     nudged = null;
-    say(i18n.t('c:annotation_undone', { shape: i18n.t(entry.what) }));
+    say(i18n.t('c:annotation.undone', { shape: i18n.t(entry.what) }));
     refresh();
   };
 
@@ -922,7 +922,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
     commit(
       { ...state, shapes: state.shapes.filter((_, at) => at !== index) },
       shapeNouns[shape.type],
-      i18n.t('c:annotation_removed', { shape: shapeName(shape) }),
+      i18n.t('c:annotation.removed', { shape: shapeName(shape) }),
     );
     canvas.focus({ preventScroll: true });
     return true;
@@ -975,7 +975,7 @@ export function createAnnotator(container: HTMLElement, image: Blob, options: An
       nudgeTo(next, `crop:${resizes}`, 'c:crop', cropMessage(next));
     } else {
       const next = withShape(selected, nudgedShape(shape, by.x, by.y, resizes));
-      nudgeTo(next, `${selected}:${resizes}`, shapeNouns[shape.type], i18n.t('c:annotation_changed', { shape: shapeName(shape) }));
+      nudgeTo(next, `${selected}:${resizes}`, shapeNouns[shape.type], i18n.t('c:annotation.changed', { shape: shapeName(shape) }));
     }
     refresh();
     return true;

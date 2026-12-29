@@ -10,8 +10,8 @@ const renderModeIcons: Record<DocRenderMode, IconComponent> = { default: FileTex
 
 /** Literal keys (not a template literal) so the typed-key check and the dead-key sweep both see them. */
 const renderModeLabelKeys = {
-  default: 'c:render_mode.default',
-  overview: 'c:render_mode.overview',
+  default: 'c:default',
+  overview: 'c:overview',
   nodeOnly: 'c:render_mode.node_only',
 } as const satisfies Record<DocRenderMode, TKey>;
 

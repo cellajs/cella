@@ -2,8 +2,9 @@
 
 import { CheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useBreakpointAbove } from '~/hooks/use-breakpoints';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { AboutSection, AboutStatement } from '~/modules/marketing/about/section';
 import { SyncDiagram } from '~/modules/marketing/about/sync-diagram';
 import '~/modules/marketing/glow.css';
@@ -22,7 +23,7 @@ export function SyncEnginePage() {
         <AboutStatement text="about:selective_sync.text" className="glow-underline mb-12 leading-relaxed md:mb-20" />
 
         <p className="max-w-measure mx-auto">
-          <Trans
+          <KeyedTrans
             t={t}
             i18nKey="about:cella_approach_intro"
             components={{
@@ -36,7 +37,7 @@ export function SyncEnginePage() {
         <ul className="mx-auto max-w-3xl border-b">
           {([1, 2, 3] as const).map((point) => (
             <PointRow key={point} lead={point > 1 && t('c:or')}>
-              <Trans t={t} i18nKey={`about:cella_approach_point_${point}`} />
+              <KeyedTrans t={t} i18nKey={`about:cella_approach_point_${point}`} />
             </PointRow>
           ))}
         </ul>

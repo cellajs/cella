@@ -169,7 +169,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
       )}
 
       <FieldSet>
-        <FieldLegend id={legendId}>{t('c:export.level')}</FieldLegend>
+        <FieldLegend id={legendId}>{t('c:include')}</FieldLegend>
         <RadioGroup value={level} onValueChange={(value: ExportLevel) => onLevelChange(value)} aria-labelledby={legendId}>
           {exportLevels.map((option) => {
             const disabled = option === 'files' && !!filesOff;
@@ -343,7 +343,7 @@ export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; 
       </p>
       <ConfirmForm
         variant="destructive"
-        label={t('c:export.stop')}
+        label={t('c:stop_resource', { resource: t('c:export') })}
         onConfirm={onStop}
         onCancel={onContinue}
         cancelLabel={t('c:continue')}
@@ -429,7 +429,7 @@ export function ExportPacked({ status, route, gaps }: ExportPackedProps) {
       <FormActions>
         {status !== 'unlisted' && (
           <Button variant={status === 'ready' ? 'default' : 'secondary'} onClick={() => overlay?.close()} render={<Link {...route} />}>
-            {t('c:export.go_to_exports')}
+            {t('c:go_to_resource', { resource: t('c:bundle', { count: 2 }) })}
           </Button>
         )}
         <Button variant={status === 'unlisted' ? 'default' : 'ghost'} onClick={() => overlay?.close()}>

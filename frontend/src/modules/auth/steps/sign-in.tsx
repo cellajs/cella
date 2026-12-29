@@ -88,7 +88,7 @@ export function SignInStep() {
 
   const getTitle = () => {
     if (restrictedMode) return t('c:sign_in');
-    if (tokenId) return t('c:invite_sign_in');
+    if (tokenId) return t('c:invite.sign_in');
     if (lastUser) return t('c:welcome_back');
     return t('c:sign_in_as');
   };
@@ -117,7 +117,7 @@ export function SignInStep() {
             {magicLinkEnabled ? (
               <>
                 <MailIcon />
-                {t('c:magic_link_send')}
+                {t('c:sign_in_with_resource', { resource: t('c:email') })}
               </>
             ) : (
               <>

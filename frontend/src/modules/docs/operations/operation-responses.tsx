@@ -37,7 +37,7 @@ export function OperationResponses({ detail }: { detail?: GenOperationDetail }) 
   const { t } = useTranslation();
 
   return (
-    <OperationSection title={t('c:docs.responses')}>
+    <OperationSection title={t('c:response_other')}>
       <div className="mt-2">
         <ResponsesAccordion responses={detail?.responses ?? []} operationId={detail?.operationId ?? ''} view="schema" />
       </div>
@@ -87,7 +87,7 @@ export function ResponsesAccordion({ responses, operationId, view }: ResponsesAc
               {(namedBody || response.headers) && (
                 <div className="max-w-measure flex flex-col gap-1.5 px-3 pt-1 pb-3">
                   {/* A link cannot sit inside the trigger button: the body's schema link goes in the panel */}
-                  {namedBody && <ResponseLine label={t('c:docs.body')} chip={<SchemaLink schema={namedBody} className={chipClass} />} />}
+                  {namedBody && <ResponseLine label={t('c:body')} chip={<SchemaLink schema={namedBody} className={chipClass} />} />}
                   {response.headers && <ResponseHeaders headers={response.headers} />}
                 </div>
               )}
@@ -154,7 +154,7 @@ function ResponseHeaders({ headers, className }: { headers: NonNullable<GenRespo
   return headers.map((header) => (
     <ResponseLine
       key={header.name}
-      label={t('c:docs.header')}
+      label={t('c:header')}
       chip={<code className={chipClass}>{header.name}</code>}
       text={header.description}
       className={className}
@@ -175,7 +175,7 @@ function ErrorsItem({ responses, operationId }: { responses: GenResponseSummary[
         <div className="flex w-full items-center justify-between gap-3 pr-2">
           {statusClasses.size === 1 && <div className={cn(statusBadgeClass, getStatusColor(responses[0].status))}>{[...statusClasses][0]}xx</div>}
           <div className="link-decoration text-foreground group-data-open/accordion-header:text-primary grow group-hover/accordion-header:underline group-active/accordion-header:decoration-current">
-            {t('c:docs.errors')}
+            {t('c:error_other')}
           </div>
           <span className="text-muted-foreground flex gap-2 font-mono text-xs max-md:hidden">
             {responses.map((response) => (

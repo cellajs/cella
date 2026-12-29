@@ -48,7 +48,7 @@ export function UserLanguage() {
       variant="ghost"
       size="icon"
       className="data-dropdowner-active:bg-muted"
-      aria-label={`${currentLanguage.toUpperCase()}, ${t('c:change_language')}`}
+      aria-label={`${currentLanguage.toUpperCase()}, ${t('c:change_resource', { resource: t('c:language_code') })}`}
       onClick={openDropdown}
     >
       <span className="font-normal">{currentLanguage.toUpperCase()}</span>

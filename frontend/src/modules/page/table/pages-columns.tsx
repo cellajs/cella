@@ -136,7 +136,10 @@ function PageSizeCell({ slug }: { slug: string }) {
   if (!size) return null;
 
   const format = new Intl.NumberFormat(i18n.language);
-  const tooltip = { 'data-tooltip': 'true', 'data-tooltip-content': t('c:word_count', { count: size.words }) };
+  const tooltip = {
+    'data-tooltip': 'true',
+    'data-tooltip-content': t('c:resource_count', { count: size.words, resource: t('c:word', { count: size.words }) }),
+  };
   if (size.words > splitWords) {
     return (
       <Badge variant="warning" soft className="font-mono tabular-nums" {...tooltip}>

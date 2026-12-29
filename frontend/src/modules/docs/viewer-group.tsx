@@ -38,7 +38,7 @@ export function ViewerGroup({ schema, zodCode, typeCode, example, defaultInspect
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
 
   const toggleItems: { value: SchemaViewMode; icon: IconComponent; label: string; ariaLabel: string; show: boolean }[] = [
-    { value: 'format', icon: TextAlignStartIcon, label: t('c:docs.format'), ariaLabel: t('c:docs.view_format'), show: true },
+    { value: 'format', icon: TextAlignStartIcon, label: t('c:format'), ariaLabel: t('c:docs.view_format'), show: true },
     { value: 'example', icon: BirdIcon, label: t('c:example'), ariaLabel: t('c:docs.view_example'), show: example !== undefined },
     { value: 'zod', icon: BracesIcon, label: t('c:docs.zod'), ariaLabel: t('c:docs.view_zod'), show: !!zodCode },
     { value: 'type', icon: FileTypeIcon, label: t('c:type'), ariaLabel: t('c:docs.view_type'), show: !!typeCode },

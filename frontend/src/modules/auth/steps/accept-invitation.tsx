@@ -52,8 +52,8 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
     return (
       <>
         <AuthHeader
-          title={t('c:invite_confirm_address_sent', { invitedEmail })}
-          description={t('c:invite_confirm_address_sent.text', { accountEmail })}
+          title={t('c:invite.confirm_address_sent', { invitedEmail })}
+          description={t('c:invite.confirm_address_sent.text', { accountEmail })}
         />
         <Button size="block" onClick={leave}>
           {t('c:continue')}
@@ -66,10 +66,10 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
     <>
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
-        title={t('c:invite_accept_as_account')}
+        title={t('c:invite.accept_as_account')}
         description={
           invitation &&
-          t(invitation.organizationName ? 'c:invite_accept_as_account_in_organization.text' : 'c:invite_accept_as_account.text', {
+          t(invitation.organizationName ? 'c:invite.accept_as_account_in_organization.text' : 'c:invite.accept_as_account.text', {
             ...invitation,
             inviterName: tokenData.inviterName,
             role: t(`c:${invitation.role}`),
@@ -80,21 +80,21 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
       {unproven ? (
         <Alert variant="warning">
           <TriangleAlertIcon />
-          <AlertTitle>{t('c:invite_confirm_address', { invitedEmail })}</AlertTitle>
-          <AlertDescription>{t('c:invite_confirm_address.text', { invitedEmail, accountEmail })}</AlertDescription>
+          <AlertTitle>{t('c:invite.confirm_address', { invitedEmail })}</AlertTitle>
+          <AlertDescription>{t('c:invite.confirm_address.text', { invitedEmail, accountEmail })}</AlertDescription>
         </Alert>
       ) : confirmedByLink ? (
         <Alert variant="info">
           <InfoIcon />
-          <AlertTitle>{t('c:invite_other_address')}</AlertTitle>
-          <AlertDescription>{t('c:invite_address_confirmed', { invitedEmail, accountEmail })}</AlertDescription>
+          <AlertTitle>{t('c:invite.other_address')}</AlertTitle>
+          <AlertDescription>{t('c:invite.address_confirmed', { invitedEmail, accountEmail })}</AlertDescription>
         </Alert>
       ) : (
         addressDiffers && (
           <Alert variant="warning">
             <TriangleAlertIcon />
-            <AlertTitle>{t('c:invite_other_address')}</AlertTitle>
-            <AlertDescription>{t('c:invite_other_address.text', { invitedEmail, accountEmail })}</AlertDescription>
+            <AlertTitle>{t('c:invite.other_address')}</AlertTitle>
+            <AlertDescription>{t('c:invite.other_address.text', { invitedEmail, accountEmail })}</AlertDescription>
           </Alert>
         )
       )}
@@ -102,7 +102,7 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
       <div className="flex flex-col gap-2">
         {unproven ? (
           <SubmitButton loading={isSending} icon={<MailIcon />} size="block" onClick={() => sendLink()}>
-            {t('c:invite_send_link')}
+            {t('c:invite.send_link')}
           </SubmitButton>
         ) : (
           <SubmitButton loading={isPending} icon={<CheckIcon />} size="block" onClick={() => accept(undefined, { onSuccess: open })}>

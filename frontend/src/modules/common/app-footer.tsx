@@ -36,9 +36,9 @@ export function AppFooter({ className }: { className?: string }) {
           to="/about"
           draggable={false}
           className="focus-effect active:press rounded-md transition-transform hover:scale-105"
-          aria-label={t('c:go_to_about')}
+          aria-label={t('c:go_to_resource', { resource: t('c:about') })}
         >
-          <Logo size="sm" title={t('c:go_to_about')} />
+          <Logo size="sm" title={t('c:go_to_resource', { resource: t('c:about') })} />
         </Link>
         <div className="ml-1 opacity-20">|</div>
         <UserTheme />

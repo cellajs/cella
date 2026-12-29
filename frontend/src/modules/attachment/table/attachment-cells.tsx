@@ -41,7 +41,7 @@ function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; ta
   const { t } = useTranslation();
   const { url, image, icon } = row.linkCard;
   const picture = image ?? icon;
-  const label = t('c:open_link');
+  const label = t('c:open_resource', { resource: t('c:link') });
   return (
     <Button
       variant="cell"

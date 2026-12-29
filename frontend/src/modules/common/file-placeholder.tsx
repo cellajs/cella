@@ -22,16 +22,16 @@ export interface FileKind {
 }
 
 const fileKinds: Record<FileKindName, FileKind> = {
-  spreadsheet: { icon: FileSpreadsheetIcon, label: 'c:file_kind_spreadsheet' },
-  presentation: { icon: PresentationIcon, label: 'c:file_kind_presentation' },
+  spreadsheet: { icon: FileSpreadsheetIcon, label: 'c:spreadsheet' },
+  presentation: { icon: PresentationIcon, label: 'c:presentation' },
   archive: { icon: FileArchiveIcon, label: 'c:file_kind_archive' },
   image: { icon: FileImageIcon, label: 'c:image' },
   video: { icon: FilePlayIcon, label: 'c:video' },
   audio: { icon: FileHeadphoneIcon, label: 'c:audio' },
-  json: { icon: FileBracesIcon, label: 'c:file_kind_json' },
-  pdf: { icon: FileTextIcon, label: 'c:file_kind_pdf' },
-  document: { icon: FileTextIcon, label: 'c:file_kind_document' },
-  text: { icon: FileTextIcon, label: 'c:file_kind_text' },
+  json: { icon: FileBracesIcon, label: 'c:json' },
+  pdf: { icon: FileTextIcon, label: 'c:pdf' },
+  document: { icon: FileTextIcon, label: 'c:document' },
+  text: { icon: FileTextIcon, label: 'c:text' },
   file: { icon: FileIcon, label: 'c:file' },
 };
 

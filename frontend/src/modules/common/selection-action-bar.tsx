@@ -73,7 +73,7 @@ export function SelectionActionBar({ count, onClear, children }: SelectionAction
 
               <div className="flex items-center gap-2">{children}</div>
 
-              <TooltipButton toolTipContent={t('c:clear_selection')} side="top">
+              <TooltipButton toolTipContent={t('c:clear_resource', { resource: t('c:selection') })} side="top">
                 <Button variant="ghost" onClick={clearSelection}>
                   <XIcon />
                   <span className="max-lg:sr-only">{t('c:clear')}</span>

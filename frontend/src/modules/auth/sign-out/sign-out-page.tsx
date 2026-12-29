@@ -113,7 +113,7 @@ export function SignOutPage() {
             {t('c:try_again')}
           </Button>
           <Button variant="glass" size="block" onClick={backToApp}>
-            {t('c:go_to_app')}
+            {t('c:back_to_resource', { resource: t('c:app') })}
           </Button>
         </>
       )}

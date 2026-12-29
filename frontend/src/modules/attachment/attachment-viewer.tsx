@@ -155,7 +155,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
 
   const itemActions = actions?.(currentItem) ?? [];
   const openUrl = currentItem.linkCard ? currentItem.linkCard.url : isCDNUrl(currentItem.url) ? currentItem.url : null;
-  const openLabel = currentItem.linkCard ? 'c:open_link' : 'c:open';
+  const openLabel = currentItem.linkCard ? t('c:open_resource', { resource: t('c:link') }) : t('c:open');
   // Download also takes blob URLs; Open does not: browsers differ on top-level blob navigation.
   const downloadable = isCDNUrl(currentItem.url) || !!currentItem.isLocal || (!!currentItem.original && !!currentItem.url);
   const menuShown = !!edit || (isMobile && (itemActions.length > 0 || !!currentItem.link || !!openUrl || downloadable));
@@ -201,12 +201,12 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
             ))}
             {currentItem.link && (
               <DropdownCopyItem icon={LinkIcon} value={currentItem.link} doneText={t('c:copied')}>
-                {t('c:copy_link')}
+                {t('c:copy_resource', { resource: t('c:link') })}
               </DropdownCopyItem>
             )}
             {openUrl && (
               <DropdownActionItem icon={ExternalLinkIcon} onSelect={() => openInTab(openUrl)}>
-                {t(openLabel)}
+                {openLabel}
               </DropdownActionItem>
             )}
             {downloadable && (
@@ -266,7 +266,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
               ))}
               {currentItem.link && <CopyLinkButton key={currentItem.id} link={currentItem.link} />}
               {openUrl && (
-                <Button variant="ghost" size="icon-xs" aria-label={t(openLabel)} className="-my-1 shrink-0" onClick={() => openInTab(openUrl)}>
+                <Button variant="ghost" size="icon-xs" aria-label={openLabel} className="-my-1 shrink-0" onClick={() => openInTab(openUrl)}>
                   <ExternalLinkIcon className="size-5" />
                 </Button>
               )}
@@ -291,7 +291,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
               variant="ghost"
               size="icon-xs"
               autoFocus={edited}
-              aria-label={t('c:file_actions')}
+              aria-label={t('c:resource_actions', { resource: t('c:file') })}
               className="-my-1 shrink-0"
               onClick={({ currentTarget }) => openMenu(currentTarget)}
             >
@@ -374,7 +374,7 @@ function CopyLinkButton({ link }: { link: string }) {
     <Button
       variant="ghost"
       size="icon-xs"
-      aria-label={t('c:copy_link')}
+      aria-label={t('c:copy_resource', { resource: t('c:link') })}
       className="-my-1 shrink-0"
       onClick={async ({ currentTarget }) => {
         if (!(await copyToClipboard(link, currentTarget))) toaster.error(t('c:copy_failed'));

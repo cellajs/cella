@@ -52,7 +52,7 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
 
   return (
     <FormItem name="invite-emails">
-      <FormLabel help={t('c:invite_hint_email')}>{t('c:invite_who')}</FormLabel>
+      <FormLabel help={t('c:invite.hint_email')}>{t('c:invite.who')}</FormLabel>
       <FormControl>
         <Input
           ref={inputRef}
@@ -109,13 +109,13 @@ function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck
         <>
           <StatusDot variant="destructive" pulse={false} />
           <span className="min-w-0">
-            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite_state_not_address')}</span>
-            {` · ${lowercaseLabel(t('c:invite_state_check_spelling'))}`}
+            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite.state_not_address')}</span>
+            {` · ${lowercaseLabel(t('c:invite.state_check_spelling'))}`}
           </span>
         </>
       );
     }
-    if (last?.repeat) return t('c:invite_already_listed', { address: last.address });
+    if (last?.repeat) return t('c:invite.already_listed', { address: last.address });
     if (listed) {
       const { word, note } = check.viewOf(listed);
       return [word, people.get(listed)?.name ?? listed, note].filter(Boolean).join(' · ');
@@ -136,7 +136,7 @@ export function InviteSearchField({ channel, check, list, autoFocus, onToEmail }
 
   return (
     <FormItem name="invite-people">
-      <FormLabel help={t('c:invite_hint_search')}>{t('c:invite_who')}</FormLabel>
+      <FormLabel help={t('c:invite.hint_search')}>{t('c:invite.who')}</FormLabel>
       <UserCombobox {...{ channel, autoFocus, onToEmail }} chosen={list.emails} onPick={list.addPerson} onRemove={list.remove} />
       <InviteFieldLine list={list} check={check} />
     </FormItem>
@@ -150,8 +150,8 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
 
   const hasText = !!list.pasted.trim();
   const { emails, unparsed } = parseInviteText(list.pasted);
-  const found = emails.length ? t('c:invite_paste_found', { count: emails.length }) : t('c:invite_state_no_address');
-  const count = [found, emails.length && unparsed.length && t('c:invite_paste_unparsed', { count: unparsed.length })].filter(Boolean).join(' · ');
+  const found = emails.length ? t('c:invite.paste_found', { count: emails.length }) : t('c:invite.state_no_address');
+  const count = [found, emails.length && unparsed.length && t('c:invite.paste_unparsed', { count: unparsed.length })].filter(Boolean).join(' · ');
 
   const addToList = () => {
     list.commitPasted();
@@ -160,7 +160,7 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
 
   return (
     <FormItem name="bulk-emails">
-      <FormLabel help={t('c:invite_hint_bulk')}>{t('c:invite_who')}</FormLabel>
+      <FormLabel help={t('c:invite.hint_bulk')}>{t('c:invite.who')}</FormLabel>
       <InputGroup>
         <FormControl>
           <InputGroupTextarea
@@ -187,7 +187,7 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
           </span>
           <InputGroupButton size="sm" variant="default" inert={!hasText} aria-keyshortcuts="Meta+Enter Control+Enter" onClick={addToList}>
             <PlusIcon />
-            {t('c:invite_add_to_list')}
+            {t('c:invite.add_to_list')}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>

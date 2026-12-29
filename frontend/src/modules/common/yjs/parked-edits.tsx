@@ -135,7 +135,7 @@ function NoticeActions({ onCopy, onDiscard }: NoticeActionsProps) {
       <div className="text-foreground flex flex-wrap gap-2">
         <Button variant="outline" size="xs" disabled={!onCopy} onClick={() => onCopy?.().then(setCopied)}>
           <CopiedIcon copied={!!copied} icon={CopyIcon} />
-          {copied ? t('c:copied') : copied === false ? t('c:copy_failed') : t('c:copy_text')}
+          {copied ? t('c:copied') : copied === false ? t('c:copy_failed') : t('c:copy_resource', { resource: t('c:text') })}
         </Button>
         <Button variant="ghost" size="xs" onClick={onDiscard}>
           {t('c:discard')}

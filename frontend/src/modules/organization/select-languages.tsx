@@ -33,7 +33,7 @@ export function SelectLanguages({ value, onChange, id }: SelectLanguagesProps) {
   const triggerProps = {
     id,
     disabled: appConfig.languageCodes.length < 2,
-    'aria-label': `${t('c:placeholder.select_languages')}: ${value.map((lang) => t(`c:${lang}`)).join(', ')}`,
+    'aria-label': `${t('c:select_resource', { resource: t('c:language_codes') })}: ${value.map((lang) => t(`c:${lang}`)).join(', ')}`,
     className: 'w-full',
   };
   const triggerContent =
@@ -47,7 +47,7 @@ export function SelectLanguages({ value, onChange, id }: SelectLanguagesProps) {
         ))}
       </div>
     ) : (
-      <span className="text-muted-foreground">{t('c:placeholder.select_languages')}</span>
+      <span className="text-muted-foreground">{t('c:select_resource', { resource: t('c:language_codes') })}</span>
     );
 
   if (isMobile) {
@@ -59,7 +59,7 @@ export function SelectLanguages({ value, onChange, id }: SelectLanguagesProps) {
         <SelectDrawer
           open={drawerOpen}
           onOpenChange={setDrawerOpen}
-          title={t('c:placeholder.select_languages')}
+          title={t('c:select_resource', { resource: t('c:language_codes') })}
           titleHidden
           options={appConfig.languageCodes.map((lang) => ({ value: lang, label: languageLabel(lang) }))}
           selected={value}

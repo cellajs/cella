@@ -4,6 +4,7 @@ import { KeyRoundIcon, UnplugIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiKey, ServiceAccount } from 'sdk';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { TileConfirm } from '~/modules/common/confirm/tile-confirm';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
@@ -40,7 +41,7 @@ interface ApiKeyTileProps {
 }
 
 export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiKeyTileProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { mutate: revoke, isPending } = useRevokeApiKeyMutation();
   // A revoke cannot be undone and stops everything that uses the key: the panel asks first.
   const [confirming, setConfirming] = useState(false);
@@ -54,10 +55,10 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
   else if (showActivity) {
     meta = account.lastSeenAt ? (
       <>
-        {t('c:last_used').toLowerCase()} <RelativeDate date={account.lastSeenAt} />
+        {lowercaseLabel(t('c:last_used'), i18n.language)} <RelativeDate date={account.lastSeenAt} />
       </>
     ) : (
-      t('c:never_used').toLowerCase()
+      lowercaseLabel(t('c:never_used'), i18n.language)
     );
   }
 

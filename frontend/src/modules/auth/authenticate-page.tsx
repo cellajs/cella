@@ -88,7 +88,7 @@ export function AuthenticatePage() {
   // Signed in, but the token is spent or expired: nothing to confirm.
   const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData;
   const leaveSpentLink = useEffectEvent(() => {
-    if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite_link_spent'));
+    if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite.link_spent'));
     void navigate({ to: appConfig.defaultRedirectPath, replace: true });
   });
   useEffect(() => {
@@ -122,7 +122,7 @@ export function AuthenticatePage() {
           {
             id: 'passkey',
             icon: FingerprintPatternIcon,
-            label: t('c:passkey.sign_in'),
+            label: t('c:sign_in_with_resource', { resource: t('c:passkey') }),
             shortLabel: t('c:passkey'),
             onClick: () => signInWithPasskey(),
           },
@@ -147,7 +147,7 @@ export function AuthenticatePage() {
           {inviteOtherAccount && (
             <Button variant="glass" className="self-center" onClick={() => authStore.getState().setInviteOtherAccount(false)}>
               <ArrowLeftIcon />
-              {t('c:invite_back')}
+              {t('c:back_to_resource', { resource: t('c:invitation') })}
             </Button>
           )}
         </>

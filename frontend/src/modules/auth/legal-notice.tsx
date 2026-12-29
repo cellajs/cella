@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { Spinner } from '~/modules/common/spinner';
 import { type LegalPageId, legalConfig } from '~/modules/legal/legal-config';
 import { LegalDialogNavContext } from '~/modules/legal/legal-cross-link';
@@ -34,7 +35,11 @@ export function LegalNotice({ mode, className }: LegalNoticeProps) {
 
   return (
     <p className={cn('text-center', className)}>
-      <Trans t={t} i18nKey={noticeKeys[mode]} components={{ terms: <LegalNoticeLink page="terms" />, privacy: <LegalNoticeLink page="privacy" /> }} />
+      <KeyedTrans
+        t={t}
+        i18nKey={noticeKeys[mode]}
+        components={{ terms: <LegalNoticeLink page="terms" />, privacy: <LegalNoticeLink page="privacy" /> }}
+      />
     </p>
   );
 }
