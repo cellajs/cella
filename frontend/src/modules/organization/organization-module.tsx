@@ -38,21 +38,25 @@ defineFrontendModule({
     {
       ...generalToolBase,
       slot: 'organization.settings',
+      preload: OrganizationGeneralCard.preload,
       render: (organization) => <OrganizationGeneralCard organization={organization} />,
     },
     {
       ...detailsToolBase,
       slot: 'organization.settings',
+      preload: OrganizationDetailsCard.preload,
       render: (organization) => <OrganizationDetailsCard organization={organization} />,
     },
     {
       ...tabsToolBase,
       slot: 'organization.settings',
+      preload: OrganizationTabsCard.preload,
       render: (organization) => <OrganizationTabsCard organization={organization} />,
     },
     {
       ...dangerToolBase('organization', 'c:organization'),
       slot: 'organization.settings',
+      preload: OrganizationDeleteCard.preload,
       render: (organization) => <OrganizationDeleteCard organization={organization} />,
     },
     {

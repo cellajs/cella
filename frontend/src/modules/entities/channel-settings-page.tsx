@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode, Suspense, use } from 'react';
 import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import {
@@ -53,12 +53,23 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
   return resolvePlacementList(slot, tools, { ...options, slotConfig: channelSlotConfig(entity, slot) });
 }
 
+/** The cards' code, loaded before the page shows. No card arrives above another. */
+const codeBySlot = new Map<string, Promise<unknown>>();
+
+/** Returns one promise per slot, since `use` needs the same one on every render. */
+function loadCardCode(slot: `${ChannelEntityType}.settings`): Promise<unknown> {
+  const loading = codeBySlot.get(slot) ?? Promise.all(getTools(slot).map((tool) => tool.preload?.()));
+  codeBySlot.set(slot, loading);
+  return loading;
+}
+
 interface ChannelSettingsPageProps<C extends ChannelEntityType> {
   entity: ChannelSettingsHost<C>;
 }
 
 export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: ChannelSettingsPageProps<C>) {
   const sections = useChannelSettingsSections(entity);
+  use(loadCardCode(`${entity.entityType}.settings`));
 
   return (
     <AsideLayout

@@ -61,7 +61,7 @@ function SegmentedPill() {
     <span
       ref={ref}
       aria-hidden
-      className="inset-ring-input bg-background dark:inset-ring-input-hover dark:bg-input pointer-events-none absolute inset-y-0.5 left-0 -z-1 rounded-sm inset-ring data-placed:transition-[width,transform] data-placed:duration-200 motion-reduce:transition-none"
+      className="inset-ring-input bg-background dark:inset-ring-input-hover dark:bg-input pointer-events-none absolute inset-y-0.5 left-0 -z-1 rounded-sm inset-ring motion-safe:data-placed:transition-[width,transform] motion-safe:data-placed:duration-200"
     />
   );
 }

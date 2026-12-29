@@ -24,6 +24,7 @@ defineFrontendModule({
           label: 'c:bundle_other',
           order: 75,
           requires: 'create:bundle',
+          preload: BundlesCard.preload,
           render: (organization) => <BundlesCard organization={organization} />,
         },
       ]

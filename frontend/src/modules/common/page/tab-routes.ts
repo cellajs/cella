@@ -204,7 +204,8 @@ function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: stri
  */
 function tabSheetRedirect(matches: readonly TabGuardMatch[], parentRouteId: string, tabId: string, options: Pick<NavTabOptions, 'slotConfig'>) {
   const sheetRoute: AnyRoute = getRoutesById()[matches[matches.length - 1].routeId];
-  const mask = { to: tabPath(sheetRoute), params: true, search: {} } as const;
+  // The mask keeps the hash, which a settings link gives for the section the sheet scrolls to
+  const mask = { to: tabPath(sheetRoute), params: true, search: {}, hash: true } as const;
   const background = shownTabLocation(matches, parentRouteId, options.slotConfig);
   const state = { tabSheet: { id: tabId, backgroundBelow: !!background } };
 

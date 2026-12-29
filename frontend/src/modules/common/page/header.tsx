@@ -55,7 +55,7 @@ export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
     return (
       <header
         id={pageTopHashNav.hash}
-        className="container flex min-h-17 flex-wrap items-center gap-x-5 gap-y-1.5 pb-1 max-sm:min-h-14 max-sm:gap-x-2.5"
+        className="container flex min-h-17 flex-wrap items-center gap-x-5 gap-y-1.5 pb-1 max-sm:min-h-16 max-sm:gap-x-2.5"
       >
         <PageTitle {...header} />
         {end}
@@ -97,7 +97,7 @@ export function PageTitle(header: PageHeaderContent) {
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      <div className={cn('relative shrink-0', entity.entityType === 'user' ? 'size-12 *:data-[slot=button]:size-6' : 'size-8')}>
+      <div className={cn('relative shrink-0', entity.entityType === 'user' ? 'size-12 *:data-[slot=button]:size-6' : 'size-10')}>
         <EntityAvatar entity={entity} className="size-full" />
         {avatarBadge}
       </div>

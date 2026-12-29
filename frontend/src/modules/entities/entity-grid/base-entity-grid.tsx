@@ -55,7 +55,7 @@ function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: numb
 export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntityGridProps<TEntity>) {
   const { list, preview, onResetFilters } = props;
   const { rows: entities, paging } = list;
-  const { isFetching, error, hasNextPage } = paging;
+  const { isNewSearch, error, hasNextPage } = paging;
   const { t } = useTranslation();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
@@ -67,7 +67,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
     return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={preview ? gridPreviewLimit : undefined} />;
   }
 
-  if (!isFetching && !error && entities.length === 0) {
+  if (!isNewSearch && !error && entities.length === 0) {
     const emptyContent = props.emptyContent ?? (
       <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t(props.resource, { count: 0 }) }} />
     );

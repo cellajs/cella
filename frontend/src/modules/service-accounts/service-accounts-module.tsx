@@ -19,6 +19,7 @@ defineFrontendModule({
       // Shown to organization admins: every list in it makes or holds a machine actor.
       requires: 'update',
       slot: 'organization.settings',
+      preload: IntegrationsCard.preload,
       render: (organization) => <IntegrationsCard organization={organization} />,
     },
   ],

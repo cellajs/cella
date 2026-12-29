@@ -85,7 +85,11 @@ function MenuSheetSectionButton({
     <div className="bg-card sticky top-0 z-10 flex items-center pt-2 group-data-[surface=page]/menu-section:static group-data-[surface=page]/menu-section:bg-transparent">
       {isCollapsible ? (
         <Button
-          onClick={() => navigationStore.getState().setSectionOpen(options.entityType, !isSectionVisible)}
+          onClick={() => {
+            // Collapsing hides the button that ends editing
+            if (isEditing) onToggleEditing();
+            navigationStore.getState().setSectionOpen(options.entityType, !isSectionVisible);
+          }}
           aria-expanded={isSectionVisible}
           aria-label={isSectionVisible ? undefined : foldedToggleLabel(t, t(options.label), activeCount, sectionUnseenCount)}
           // Inset focus ring: the next sticky header would cover one outside
