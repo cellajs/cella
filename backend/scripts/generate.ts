@@ -13,6 +13,17 @@ const args = process.argv.slice(2).filter((arg, index) => index > 0 || arg !== '
 const squash = args.includes('--squash');
 const drizzleKitArgs = squash ? [...args.filter((arg) => arg !== '--squash'), '--name', 'baseline'] : args;
 
+// Drizzle splits a migration at every breakpoint text: one inside a comment runs the rest of that comment as SQL.
+const splitComments = migrationFolders().flatMap((folder) =>
+  migrationSql(folder)
+    .split('\n')
+    .flatMap((line, index) => (/^\s*--.*--> statement-breakpoint/.test(line) ? [`${migrationFile(folder)}:${index + 1}`] : [])),
+);
+if (splitComments.length) {
+  console.error(`Reword each comment that holds \`--> statement-breakpoint\`, where drizzle splits the file:\n  ${splitComments.join('\n  ')}`);
+  process.exit(1);
+}
+
 // `--squash` replaces the history with one baseline: every folder goes, and drizzle-kit generates the whole schema anew.
 const newest = squash ? migrationFolders().at(-1) : undefined;
 if (squash && !newest) {

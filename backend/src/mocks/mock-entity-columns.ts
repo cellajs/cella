@@ -110,6 +110,6 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
     archived: options.archived ?? false,
     expiresAt: options.expiresAt ?? null,
     toolsConfig: options.toolsConfig ?? {},
-    path: hierarchy.resolvePath(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id }),
+    path: hierarchy.resolvePath<string>(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id }),
   };
 };

@@ -34,7 +34,7 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
 
     // Read as null, the row would count as homed higher up, and a move out of the channel would go unseen.
     it.each([undefined, 42])('throws for an ancestor id of %s', (projectId) => {
-      expect(() => h.resolveNonNullAncestors('item', { ...fullDepthRow, projectId })).toThrow(/projectId/);
+      expect(() => h.resolveNonNullAncestors<string>('item', { ...fullDepthRow, projectId })).toThrow(/projectId/);
     });
   });
 
@@ -79,7 +79,7 @@ describe('the deepest non-null ancestor rule of EntityHierarchy', () => {
       });
       const atCourse = h.resolveAncestorIdsAt('item', 'course', { id: 'c1', organizationId: 'o1' });
       expect(atCourse).toEqual({ projectId: null, courseSectionId: null, courseId: 'c1', organizationId: 'o1' });
-      expect(atCourse && h.resolveHomeId('item', atCourse)).toBe('c1');
+      expect(atCourse && h.resolveHomeId<string>('item', atCourse)).toBe('c1');
     });
 
     it('leaves out a column the channel row lacks, and is null for a channel off the chain', () => {

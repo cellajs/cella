@@ -5,7 +5,7 @@ import { hierarchy, visitorViews } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { entityTables } from '#/tables';
 import { parseMessage } from '../pipeline/parse-message';
-import { dmlMessage } from './factories';
+import { dmlMessage, noChannelIds } from './factories';
 
 const apiKey = {
   id: 'k1',
@@ -42,8 +42,9 @@ describe('parseMessage strips secret columns from the row images the handlers em
     const shared = { ...unshared, shared: true, shared_by: 'p-owner', share_ends_at: '2027-01-01T00:00:00.000Z' };
     const result = parseMessage(dmlMessage('update', table, shared, unshared));
 
-    expect(result?.rowData).toEqual({ id: 'r1', organizationId: 'o1', name: 'report', shared: true, shareEndsAt: '2027-01-01T00:00:00.000Z' });
-    expect(result?.oldRowData).toEqual({ id: 'r1', organizationId: 'o1', name: 'report', shared: false, shareEndsAt: null });
+    const parsed = { ...noChannelIds(), id: 'r1', organizationId: 'o1', name: 'report' };
+    expect(result?.rowData).toEqual({ ...parsed, shared: true, shareEndsAt: '2027-01-01T00:00:00.000Z' });
+    expect(result?.oldRowData).toEqual({ ...parsed, shared: false, shareEndsAt: null });
   });
 
   it('keeps a column named like a secret on a table that declares none', () => {

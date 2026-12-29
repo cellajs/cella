@@ -38,7 +38,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
   if (!entity || entity.organizationId !== organizationId) throw notFound();
 
-  const row = rowToCheck(entityType, entity);
+  const row = rowToCheck<ProductEntityType>(entityType, entity);
   const access = accessFrom(ctx);
 
   const allows = (asked: EntityActionType) => checkAccess(access, asked, row).allowed;

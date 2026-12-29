@@ -162,8 +162,8 @@ interface ShapeEdit {
   file: string;
   from: string;
   to: string;
-  /** Homes the attachments in the project. No template test creates a project: the suites run without this edit. */
-  typecheckOnly?: true;
+  /** What the suites run on: no template test creates a project, so their attachments may stay above it. */
+  toInSuites?: string;
 }
 
 /** The channel shape's table, in a folder the migration generator and `write-module-lists.ts` read; the check writes it and removes the folder again. */
@@ -182,8 +182,8 @@ export const projectsTable = defineTable('projects', { ...channelColumns('projec
 
 /**
  * Edits that give the repo a `project` channel below the organization that holds every attachment: the registrations an
- * app's first channel takes, without a module of its own. `check-config-shape.ts channels` typechecks all of them, and
- * `app` runs the suites on those that leave the attachments in the organization.
+ * app's first channel takes, without a module of its own. `check-config-shape.ts channels` typechecks them, and `app`
+ * runs the suites on them with an attachment that may also hang at the organization, its `project` id null.
  */
 export const channelShapeEdits: readonly ShapeEdit[] = [
   {
@@ -200,7 +200,7 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
     file: 'shared/config/hierarchy-config.ts',
     from: ".product('attachment', { parent: 'organization', drafts: true })",
     to: ".product('attachment', { parent: 'project', drafts: true })",
-    typecheckOnly: true,
+    toInSuites: ".product('attachment', { parent: 'project', nullableAncestors: ['project'], drafts: true })",
   },
   {
     file: 'shared/config/permissions-config.ts',
@@ -211,7 +211,6 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
     file: 'shared/config/permissions-config.ts',
     from: "    case 'attachment':\n",
     to: "    case 'attachment':\n      channels.project.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.project.member({ create: 1, read: 1, update: 'own', delete: 'own' });\n",
-    typecheckOnly: true,
   },
   { file: 'shared/config/config.default.ts', from: 'nestedType: null } as const],', to: "nestedType: 'project' } as const]," },
   { file: 'shared/config/config.default.ts', from: '      user: 1000,\n', to: '      user: 1000,\n      project: 100,\n' },

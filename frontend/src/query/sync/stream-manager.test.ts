@@ -474,7 +474,9 @@ describe('a follower whose cursor passed a move it never heard of', () => {
 
     const lane = { organizationId: 'org-1', productType: 'attachment' } as const;
     const keys = createEntityKeys<Record<string, never>>('attachment');
-    const edited = { id: 'edited', organizationId: 'org-1', seq: 9 };
+    const { hierarchy } = await import('shared');
+    const orgHome = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: 'org-1' });
+    const edited = { ...orgHome, id: 'edited', organizationId: 'org-1', seq: 9 };
     registerEntityQueryKeys(keys, async () => ({ results: [edited], totalSize: 1 }));
     syncStore.setState({ generation: 1, caughtUpAt: Date.now() });
     setCursor(lane, 7);

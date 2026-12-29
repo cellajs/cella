@@ -60,7 +60,7 @@ describe('SQL ≍ JS path parity on a live deep-chain table', () => {
     const stored = await seedDb.execute<{ id: string; path: string }>(sql.raw('select id, path from test_path_parity_projects order by id'));
     for (const { id, path } of stored.rows) {
       const row = projectRows.find((r) => r.id === id);
-      expect(path, `project ${id}`).toBe(deepH.resolvePath('project', row ?? {}));
+      expect(path, `project ${id}`).toBe(row && deepH.resolvePath('project', row));
     }
   });
 });

@@ -2,6 +2,7 @@
 
 import '~/query/tests/query-client-env';
 import { QueryObserver } from '@tanstack/react-query';
+import { hierarchy } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/query/on-error', () => ({ onError: vi.fn() }));
@@ -18,7 +19,15 @@ const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, syncStore } = await 
 const lane = { organizationId: 'org-1', productType: 'attachment' as const };
 const keys = createEntityKeys<Record<string, never>>('attachment');
 const homeKey = keys.list.home('org-1');
-const row = (id: string, name: string, seq: number, deletedAt: string | null = null) => ({ id, name, seq, deletedAt, organizationId: 'org-1' });
+const orgHome = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: 'org-1' });
+const row = (id: string, name: string, seq: number, deletedAt: string | null = null) => ({
+  ...orgHome,
+  id,
+  name,
+  seq,
+  deletedAt,
+  organizationId: 'org-1',
+});
 type Row = ReturnType<typeof row>;
 const list = (...results: Row[]) => ({ results, totalSize: results.length });
 const isInvalidated = (key: readonly unknown[] = homeKey) => queryClient.getQueryState(key)?.isInvalidated;

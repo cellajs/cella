@@ -21,17 +21,25 @@ export interface WideElevated {
 }
 
 /** Sibling channels, deep products and guest roles; a membership below the organization also gives a `participant` one. */
-export const makeWideHierarchy = (elevated: WideElevated = {}) =>
+export const makeWideHierarchy = (elevated: WideElevated = {}, projectDrafts = false) =>
   createEntityHierarchy(wideRoles)
     .organization({ roles: ['admin', 'member', 'participant'], elevated: elevated.organization })
     .channel('workspace', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.workspace })
-    .channel('project', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.project })
+    .channel('project', {
+      parent: 'organization',
+      roles: ['admin', 'member', 'guest'],
+      elevated: elevated.project,
+      ...(projectDrafts && { drafts: { prepareRoles: ['admin'] } }),
+    })
     .product('task', { parent: 'project' })
     .product('label', { parent: 'project' })
     .product('attachment', { parent: 'project' })
     .build();
 
 export const wideHierarchy = makeWideHierarchy();
+
+/** `wideHierarchy` whose projects can be drafts. */
+export const wideDraftHierarchy = makeWideHierarchy({}, true);
 
 export const wideEntityTypes: readonly WideEntityType[] = ['user', 'organization', 'workspace', 'project', 'task', 'label', 'attachment'];
 

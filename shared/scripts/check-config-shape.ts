@@ -113,7 +113,7 @@ const shapeMigrationName = 'shape_channel';
  */
 const checkAppShape = () => {
   const ownDatabase = Boolean(process.env.CI || process.env.DATABASE_TEST_PORT);
-  const edits = ownDatabase ? channelShapeEdits.filter((edit) => !edit.typecheckOnly) : [];
+  const edits = ownDatabase ? channelShapeEdits.map((edit) => ({ ...edit, to: edit.toInSuites ?? edit.to })) : [];
   if (!ownDatabase) console.info('Without a channel below the organization: set `DATABASE_TEST_PORT` to a database of your own to add it.');
   withRestoredPaths(
     ownDatabase ? ['shared/config', ...edits.map(({ file }) => file), 'backend/drizzle', ...generatedPaths] : ['shared/config'],

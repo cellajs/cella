@@ -138,7 +138,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   if (!ids) throw new Error(`[product-home] ${entityType} has no ancestor ${home?.type}`);
   const { organizationId: _, ...stamped } = ids;
 
-  requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }));
+  requireCanCreate(ctx, rowToCheck<ProductEntityType>(entityType, { ...row, ...stamped }));
   // Casts: columns and home are built dynamically per hierarchy level.
   return { columns: stamped as ResolvedHome<T>, home: home as HomeChannel<T> | null };
 };
