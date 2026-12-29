@@ -7,7 +7,7 @@ import { type AccessScope, accessScopes, appConfig, withConfiguredDevPorts } fro
 import type { Env } from '#/core/context';
 import { buildExtensionEntries } from '#/core/openapi-extensions';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
-import { normalizeOpenApiDocument, validateOpenApiDocument } from '#/core/openapi-validation';
+import { normalizeOpenApiDocument, validateOpenApiDocument, validateRoutes } from '#/core/openapi-validation';
 import { getExtensionValueMetadata } from '#/core/x-middleware';
 import { describeRetention } from '#/db/retention-schedule';
 import { ltiNrps } from '#/lib/lti-vocabulary';
@@ -22,6 +22,7 @@ const scopeDescription = (scope: string): string => {
 /** Register OpenAPI schemas and mount the /openapi.json endpoint. */
 export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
   const registry = app.openAPIRegistry;
+  validateRoutes(registry.definitions);
 
   const extensions = buildExtensionEntries(getExtensionValueMetadata());
 

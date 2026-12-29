@@ -179,7 +179,7 @@ describe('wsClient.send', () => {
     // A BigInt has no JSON form: the row itself fails the flush.
     const acknowledge = vi.fn(async () => {});
     const buffer = new FlushBuffer(
-      async () => sendMessageToApi({ ...mockCdcActivity(), id: 'act-1' }, { id: 'row-1', size: 10n }, {} as never),
+      async () => sendMessageToApi({ ...mockCdcActivity(), id: 'act-1' }, { id: 'row-1', size: 10n }),
       acknowledge,
       10,
       1,

@@ -6,7 +6,7 @@ import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import { fetchableUrlSchema, isFetchableUrl } from '#/lib/guarded-fetch';
 import { canvasMembers, lisRoleUri, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { orderByQuerySchema, pageQuerySchema, validDomainSchema, validUuidSchema } from '#/schemas';
+import { booleanTransformSchema, orderByQuerySchema, pageQuerySchema, validDomainSchema, validUuidSchema } from '#/schemas';
 import { channelBaseSchema } from '#/schemas/entity-base';
 
 /** What a platform opens the registration link with. */
@@ -129,6 +129,7 @@ export const ltiKeySetSchema = z.object({
 export const listLtiContextsQuerySchema = pageQuerySchema.extend({
   connectionId: validUuidSchema.optional().describe('Filter contexts to a single LTI connection.'),
   channelId: validUuidSchema.optional().describe('Filter contexts to the ones mapped to a single channel.'),
+  hasImportIssue: booleanTransformSchema.describe('Return only contexts whose last member import did not complete.'),
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc'),
 });
 

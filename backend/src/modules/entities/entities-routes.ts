@@ -88,7 +88,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Stream catchup',
     description:
-      "Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per-organization signal counters.",
+      "Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per organization its signal counters and sync counter generation.",
     request: { body: jsonBody(streamCatchupBodySchema) },
     responses: { 200: json('Catchup response', streamCatchupResponseSchema, mockCatchupResponse()) },
   }),

@@ -86,6 +86,7 @@ describe('the per-user database follows who is signed in', () => {
     const sent: string[] = [];
     onlineManager.setOnline(false);
     const edit = new MutationObserver(queryClient, {
+      ...syncWriteOptions,
       mutationKey: ['thing', 'update'],
       retryDelay: 0,
       mutationFn: async () => {

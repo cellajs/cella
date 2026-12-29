@@ -22,6 +22,20 @@ import { getIsoDate, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Whether these redirect URIs lead to a program on the user's own computer (RFC 8252 §7.3). The provider then treats the client
+ * as `native`: any port passes, and every request asks for consent. A mix returns false: the provider rejects a `native` client
+ * with another `http` host or an `https` loopback host.
+ */
+export function redirectsToLoopback(redirectUris: readonly string[]): boolean {
+  const urls = redirectUris.map((redirectUri) => URL.parse(redirectUri));
+  const hostsOf = (protocol: string) => urls.flatMap((url) => (url?.protocol === protocol ? [url.hostname] : []));
+  const httpHosts = hostsOf('http:');
+  return httpHosts.length > 0 && httpHosts.every((host) => loopbackHosts.has(host)) && !hostsOf('https:').some((host) => loopbackHosts.has(host));
+}
+
 /** LTI installation metadata attached to an LTI token client (`id` is the installation service account id). */
 const ltiInstallationMetadataSchema = z.object({ id: z.string(), organization_id: z.string(), granted_scopes: z.array(z.enum(accessScopes.all)) });
 
@@ -108,6 +122,7 @@ async function findClient(id: string): Promise<ProviderClientMetadata | undefine
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       redirect_uris: app.redirectUris,
+      application_type: redirectsToLoopback(app.redirectUris) ? 'native' : 'web',
       logo_uri: app.logoUri ?? undefined,
       client_kind: 'registered',
     };

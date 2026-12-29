@@ -1,11 +1,14 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 29f1350d)
 
 import {
+  addBreadcrumb,
   type Breadcrumb,
+  breadcrumbsIntegration,
   browserSessionIntegration,
   browserTracingCoreIntegration,
   captureException,
   captureSession,
+  type ErrorEvent,
   fetchTracingIntegration,
   getIsolationScope,
   init,
@@ -51,6 +54,18 @@ const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
 const withoutLabels = (breadcrumb: Breadcrumb): Breadcrumb => {
   if (breadcrumb.category?.startsWith('ui.') && breadcrumb.message) breadcrumb.message = breadcrumb.message.replace(labelAttributes, '');
   return breadcrumb;
+};
+
+/** An address holds an organization's handle and row ids: a report carries the route pattern. */
+const withRoutePattern = (event: ErrorEvent): ErrorEvent => {
+  const pattern = event.tags?.['url.template']?.toString();
+  const url = `${window.location.origin}${pattern ?? ''}`;
+  event.transaction = pattern;
+  event.request = { url, headers: { 'User-Agent': navigator.userAgent } };
+  // An error without a stack gets one frame, with the address as its file.
+  for (const { stacktrace } of event.exception?.values ?? [])
+    for (const frame of stacktrace?.frames ?? []) if (frame.filename === window.location.href) frame.filename = url;
+  return event;
 };
 
 const hostOf = (url: string) => {
@@ -123,14 +138,16 @@ if (monitoringEnabled) {
       // Propagates trace headers to API requests without sampling client spans.
       browserTracingCoreIntegration(),
       fetchTracingIntegration(),
+      // History breadcrumbs hold addresses: `trackPageViews` adds one per page with the route pattern.
+      breadcrumbsIntegration({ history: false }),
     ],
     tracePropagationTargets: traceTargets(),
     propagateTraceparent: true,
-    // Disable IP inference and cookies; only attach the id set by `identify`.
-    dataCollection: { userInfo: false, cookies: false },
+    // Disable IP inference, cookies and URL queries; only attach the id set by `identify`.
+    dataCollection: { userInfo: false, cookies: false, urlQueryParams: false },
     // Skip `ApiError` because the backend already reports failed responses on the shared trace.
     // Every string is redacted, breadcrumbs included: a URL can sit in any field, and its fragment can carry a handoff or a shared row's link code.
-    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : redactValues(event)),
+    beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : redactValues(withRoutePattern(event))),
     beforeSendLog: (record) => redactValues(record),
     // Keep only warning and error console breadcrumbs.
     beforeBreadcrumb: (breadcrumb) =>
@@ -158,6 +175,7 @@ export const trackPageViews = (router: AnyRouter) => {
     // An error carries the route pattern of the page shown, by which an issue counts pages.
     setTag('url.template', notFound ? undefined : route.fullPath);
     if (notFound) return;
+    addBreadcrumb({ category: 'navigation', data: { to: route.fullPath } });
     const boundary = boundaryOf(matches.map((match) => match.staticData));
     void whenPageOpened().then(() => {
       logger.info(pageViewEvent, {

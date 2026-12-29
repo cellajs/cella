@@ -6,7 +6,7 @@ import { nanoid } from 'nanoid';
 import { deleteAuthorizedApp, listAttachments, listAuthorizedApps, updateOrganization } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { resourceMetadataUrl, resourceUri } from '#/modules/oauth-server/resources';
@@ -19,6 +19,7 @@ import {
   clientCredentialsToken,
   serveClientMetadataDocuments,
   serviceAccountWithKey,
+  startAuthorization,
   startTestOauthServer,
   type TestOauthServer,
 } from './oauth-helpers';
@@ -73,14 +74,14 @@ describe('OAuth authorization server', async () => {
     expect(status).toBe(200);
     expect(body.token_type).toBe('Bearer');
 
-    const token = await verifyAccessToken(String(body.access_token), [{ type: 'api', organizationId: client.org.id }]);
+    const token = await verifyAccessToken(String(body.access_token), { type: 'api', organizationId: client.org.id });
     expect(token).toMatchObject({ kind: 'service_account', actorId: client.clientId, organizationId: client.org.id, scopes: ['attachment:read'] });
 
     // Scheme, host and organization id in capitals name the same resource; the token carries the audience the guards build.
     const shouted = `${appConfig.apiUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/organizations/${client.org.id.toUpperCase()}`;
     const capitals = await clientCredentials(client, { scope: 'attachment:read', resource: shouted });
     expect(capitals.status).toBe(200);
-    await expect(verifyAccessToken(String(capitals.body.access_token), [{ type: 'api', organizationId: client.org.id }])).resolves.toMatchObject({
+    await expect(verifyAccessToken(String(capitals.body.access_token), { type: 'api', organizationId: client.org.id })).resolves.toMatchObject({
       kind: 'service_account',
     });
   });
@@ -114,9 +115,36 @@ describe('OAuth authorization server', async () => {
       headers: bearerHeaders(jwt),
     });
     expect({ status: write.response.status, error: write.error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
+    // The client asks for the missing scope the challenge lists; an API key gets none.
+    const metadata = resourceMetadataUrl({ type: 'api', organizationId: client.org.id });
+    expect(write.response.headers.get('www-authenticate')).toBe(
+      `Bearer error="insufficient_scope", resource_metadata="${metadata}", scope="organization:write"`,
+    );
 
     const otherOrganization = await call(listAttachments, { path: { organizationId: generateId() }, headers: bearerHeaders(jwt) });
     expect(otherOrganization.response.status).toBe(401);
+  });
+
+  it('responds with 503 and a wait, never invalid_token, while the signing keys cannot be read', async () => {
+    const client = await serviceAccountClient();
+    const path = { organizationId: client.org.id };
+    const { body } = await clientCredentials(client, { scope: 'attachment:read', resource: resourceUri({ type: 'api', ...path }) });
+    const read = () => call(listAttachments, { path, headers: bearerHeaders(String(body.access_token)) });
+
+    // Past the lifetime of the cached signing keys, the read that renews them finds no database.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60 * 1000);
+    const select = vi.spyOn(db, 'select').mockImplementationOnce(() => {
+      throw new Error('Connection terminated unexpectedly');
+    });
+    const outage = await read().finally(() => {
+      clock.mockRestore();
+      select.mockRestore();
+    });
+    expect({ status: outage.response.status, error: outage.error }).toMatchObject({ status: 503, error: { type: 'service_unavailable' } });
+    expect(outage.response.headers.get('retry-after')).toBeTruthy();
+    expect(outage.response.headers.get('www-authenticate')).toBeNull();
+
+    expect((await read()).response.status).toBe(200);
   });
 
   it('gives every machine 401 at the API a challenge that points to the organization metadata (RFC 9728 §5.1)', async () => {
@@ -174,7 +202,7 @@ describe('OAuth authorization server', async () => {
       // The page states where the authorization goes, which the client's own host does not tell.
       expect(result.consent).toMatchObject({ client: { id: clientId, kind: 'cimd' }, redirectHost: 'localhost:9999', rejection: null });
       expect(result.status).toBe(200);
-      const token = await verifyAccessToken(String(result.body.access_token), [{ type: 'mcp', organizationId: org.id }]);
+      const token = await verifyAccessToken(String(result.body.access_token), { type: 'mcp', organizationId: org.id });
       expect(token).toMatchObject({ kind: 'user', actorId: user.id, clientId, scopes: ['attachment:read'] });
       // The standard claims beside the app's own: how the consenting session was proven, and when.
       const claims = decodeJwt(String(result.body.access_token));
@@ -192,6 +220,32 @@ describe('OAuth authorization server', async () => {
       });
       expect(federated.status).toBe(200);
       expect(decodeJwt(String(federated.body.access_token)).amr).toEqual(expect.arrayContaining(['ext:surfconext', 'mfa']));
+    } finally {
+      restore();
+    }
+  });
+
+  it('lets a desktop client that declares a loopback redirect URI use any port, and tells the consent page', async () => {
+    const clientId = 'https://desktop-client.example/metadata.json';
+    // No `application_type`, and no port: the client binds a free one per sign-in.
+    const restore = serveClientMetadataDocuments({
+      [clientId]: { client_name: 'Desktop client', redirect_uris: ['http://localhost/callback'], token_endpoint_auth_method: 'none' },
+    });
+    try {
+      const { org, user } = await orgWithAdmin();
+      const input = {
+        clientId,
+        scope: 'attachment:read',
+        resource: resourceUri({ type: 'mcp', organizationId: org.id }),
+        sessionCookie: user.sessionCookie,
+      };
+      const { status, consent } = await authorizationCodeToken(oauth.issuer, { ...input, redirectUri: 'http://localhost:51234/callback' });
+      expect({ status, consent }).toMatchObject({ status: 200, consent: { redirectHost: 'localhost:51234', loopback: true } });
+
+      // Only the port is free: another path, or another host, is no redirect URI of this client.
+      for (const redirectUri of ['http://localhost:51234/other', 'http://evil.example:51234/callback']) {
+        expect(await startAuthorization(oauth.issuer, { ...input, redirectUri })).toMatchObject({ status: 400, uid: null });
+      }
     } finally {
       restore();
     }

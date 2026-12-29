@@ -4,7 +4,7 @@ import { z } from '@hono/zod-openapi';
 import { calculateJwkThumbprint, exportJWK, generateKeyPair, importJWK, type JWK } from 'jose';
 import { isRecord } from 'shared/utils/as-record';
 import type { ConnectionModel } from '#/modules/connections/connections-db';
-import { decryptData, encryptData } from '#/utils/data-encryption';
+import { decryptData, encryptData, reencryptData } from '#/utils/data-encryption';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -39,6 +39,14 @@ const encryptKeys = (connectionId: string, keys: ConnectionKey[]) => encryptData
 
 /** A new RS256 key, encrypted for `connections.privateJwk`; each connection signs with its own key. */
 export const generateConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
+
+/**
+ * Encrypts a connection's stored keys again under the first data key.
+ * @returns Null when the first key already decrypts them, or the connection holds none.
+ * @throws When no listed data key decrypts them for its row.
+ */
+export const reencryptConnectionKeys = ({ id, privateJwk }: KeyHolder): string | null =>
+  privateJwk ? reencryptData(privateJwk, encryptionPurpose(id)) : null;
 
 /** A connection's keys, oldest first; empty, with an error logged, when they fail to decrypt for its row. */
 const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {

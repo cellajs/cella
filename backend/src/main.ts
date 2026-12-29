@@ -2,7 +2,7 @@
 
 import { appConfig, recordFromKeys } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
-import { runAsService } from 'shared/service/service-lifecycle';
+import { closeServer, runAsService } from 'shared/service/service-lifecycle';
 import { waitForApi } from 'shared/service/wait-for-api';
 import { env } from '#/env';
 import { type AppBackendServiceName, appBackendServiceNames, type ProcessService } from '#/env-service-secrets';
@@ -16,7 +16,6 @@ type StandaloneService = Exclude<ProcessService, 'api' | 'migrate'>;
  */
 async function runStandalone(name: StandaloneService, load: () => Promise<Pick<BackendService, 'start' | 'stop'>>) {
   if (!appConfig.services[name].enabled) return console.info(`[${name}] disabled by appConfig`);
-  // Before the service's code: tracing patches only a `pg` loaded after it.
   const { otel } = await import('#/lib/tracing');
   const { baseLog } = await import('#/lib/pino');
   const { start, stop } = await load();
@@ -57,10 +56,7 @@ async function jobsService(): Promise<Pick<BackendService, 'start' | 'stop'>> {
       await startJobsService();
       server = serve({ fetch: healthEndpoint.fetch, hostname: listenHost(), port }, () => baseLog.info(`Jobs service listening on port ${port}`));
     },
-    stop: async () => {
-      server?.close();
-      await Promise.all([stopJobsService(), stopPgBoss()]);
-    },
+    stop: () => Promise.all([closeServer(server), stopJobsService(), stopPgBoss()]),
   };
 }
 

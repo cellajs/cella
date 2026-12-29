@@ -7,11 +7,13 @@ import { appConfig } from 'shared';
 import { healthStatusSchema } from 'shared/health-status';
 import { isRecord } from 'shared/utils/as-record';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { baseDb } from '#/db/db';
 import { serviceSecret } from '#/env';
-import { type ActivityEvent, activityBus, messageRowSchema, messageTraceSchema } from '#/lib/activity-bus';
+import { type ActivityEvent, activityBus, messageRowSchema } from '#/lib/activity-bus';
 import { cdcReportStaleMs } from '#/lib/health-grades';
 import { activitySchema } from '#/modules/activities/activities-schema';
-import { resyncStreams } from '#/modules/entities/helpers/session-streams';
+import { findOrganizationIdsRebuiltAfter } from '#/modules/entities/entities-queries';
+import { closeOrganizationStreams } from '#/modules/entities/helpers/session-streams';
 import { productEntityTypeSchema } from '#/schemas/common-schemas';
 import { log } from '#/utils/logger';
 import { safeEqual } from '#/utils/safe-equal';
@@ -23,13 +25,11 @@ const cdcMessageSchema = z.union([
     // The channel id columns the rows share, by column; a column the table lacks is absent.
     ancestorIds: z.record(z.string(), z.string().nullable()),
     rows: z.array(messageRowSchema).min(1),
-    _trace: messageTraceSchema.optional(),
   }),
   z.object({
     activity: activitySchema,
     rowData: z.record(z.string(), z.unknown()),
     requestId: z.string().optional(),
-    _trace: messageTraceSchema.optional(),
   }),
 ]);
 
@@ -37,14 +37,13 @@ const cdcMessageSchema = z.union([
 export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 
 function eventOf(message: z.infer<typeof cdcMessageSchema>): ActivityEvent {
-  const trace = message._trace ?? null;
   if ('rows' in message) {
     const { activity, ancestorIds } = message;
     const rows = message.rows.map((row) => ({ ...row, rowData: { ...ancestorIds, ...row.rowData, organizationId: activity.organizationId } }));
-    return { ...activity, rows, rowData: null, trace };
+    return { ...activity, rows, rowData: null };
   }
   const { rowData, requestId } = message;
-  return { ...message.activity, rowData, rows: null, requestId, trace };
+  return { ...message.activity, rowData, rows: null, requestId };
 }
 
 /** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */
@@ -65,7 +64,7 @@ const cdcHealthReportSchema = z.object({
   reasons: z.array(z.string()),
   /** Diagnosis for a person; `failure` is the failure CDC reads again from. */
   details: z.looseObject({ replication: z.string().optional(), failure: z.record(z.string(), z.unknown()).nullable().optional() }).optional(),
-  /** Generation of the sync counters: incremented when CDC rebuilds them. */
+  /** Number of CDC's last rebuild of sync counters; the counter row of each rebuilt organization holds the number of its own. */
   generation: z.number().optional(),
 });
 
@@ -87,7 +86,10 @@ class CdcSocket {
   private currentConnection: WebSocket | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private cdcHealth: ReceivedHealthReport | null = null;
+  /** The last rebuild number whose streams this process ended; null before the first report, which is the baseline. */
   private generation: number | null = null;
+  /** True while the streams of a higher number end: a report meanwhile is left to the next one. */
+  private endingStreams = false;
   /** Since when CDC has not read for this process, starting at boot; null while it reads. */
   private notReadingSince: number | null = Date.now();
 
@@ -159,14 +161,31 @@ class CdcSocket {
     }
   }
 
-  /** A changed generation means sync counters were corrected or rebuilt: client cursors no longer apply. */
-  private noteGeneration(generation: unknown): void {
-    if (typeof generation !== 'number' || generation === this.generation) return;
-    const moved = this.generation !== null;
-    this.generation = generation;
-    if (!moved) return;
-    log.warn('The sync counters moved to another generation: clients reconnect and refetch', { generation });
-    void resyncStreams();
+  /**
+   * A higher number means CDC rebuilt sync counters: client cursors in the rebuilt organizations no longer apply, and their streams end.
+   * The number is held once they ended: after a failed read the next report tries again.
+   */
+  private async noteGeneration(generation: unknown): Promise<void> {
+    if (typeof generation !== 'number' || this.endingStreams) return;
+    const held = this.generation;
+    if (held === null || generation <= held) {
+      this.generation = generation;
+      return;
+    }
+    this.endingStreams = true;
+    try {
+      const organizationIds = await findOrganizationIdsRebuiltAfter({ var: { db: baseDb } }, held);
+      log.warn('Sync counters were rebuilt: the clients of their organizations reconnect and refetch', {
+        generation,
+        organizationCount: organizationIds.length,
+      });
+      await closeOrganizationStreams(organizationIds, 'resync');
+      this.generation = generation;
+    } catch (error) {
+      log.warn('Could not end the streams of rebuilt organizations: the next health report tries again', { err: error, generation });
+    } finally {
+      this.endingStreams = false;
+    }
   }
 
   /** A report of another release's shape is held as unreadable, and its generation still counts. */
@@ -181,7 +200,7 @@ class CdcSocket {
     this.cdcHealth = { health, receivedAt: new Date() };
     // A report this process cannot read says nothing about reading: it counts as not reading.
     this.noteReading(!!health && health.status !== 'unhealthy' && health.details?.replication === 'active' && !health.details.failure);
-    this.noteGeneration(isRecord(message.payload) ? message.payload.generation : undefined);
+    void this.noteGeneration(isRecord(message.payload) ? message.payload.generation : undefined);
   }
 
   private noteReading(reading: boolean): void {

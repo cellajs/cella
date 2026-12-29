@@ -9,8 +9,8 @@ import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 const { queryClient } = await import('~/query/query-client');
 const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
 
-// The app's own client with its mutation defaults; only `retryDelay` is shortened so the retry budget runs out at once.
-describe('mutation pausing on connectivity failure', () => {
+// A sync write on the app's own client; `retryDelay` is shortened so its retry runs at once.
+describe('sync write pausing on connectivity failure', () => {
   beforeEach(() => onlineManager.setOnline(true));
 
   afterEach(() => {
@@ -18,10 +18,11 @@ describe('mutation pausing on connectivity failure', () => {
     onlineManager.setOnline(true);
   });
 
-  it('pauses a network-failed mutation instead of erroring, then resumes on reconnect', async () => {
+  it('pauses a sync write that got no response, then resumes on reconnect', async () => {
     onlineManager.setOnline(false);
 
     const observer = new MutationObserver(queryClient, {
+      ...syncWriteOptions,
       mutationKey: ['thing', 'update'],
       retryDelay: 0,
       mutationFn: async (vars: { id: string }) => {

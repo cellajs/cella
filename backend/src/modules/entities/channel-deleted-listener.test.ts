@@ -39,7 +39,6 @@ const projectEvent = (action: 'update' | 'delete', id: string) =>
     organizationId: org,
     rowData: { ...unusedChannelColumns, id, organizationId: org, createdBy: null },
     rows: null,
-    trace: null,
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
 const readersOf = (id: string) => ({ kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'project', id }) });
@@ -73,7 +72,6 @@ const organizationEvent = (action: 'create' | 'update' | 'delete') =>
     organizationId: org,
     rowData: { id: org, createdBy: null },
     rows: null,
-    trace: null,
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
 describe("entities listeners: an organization's own row changes", () => {

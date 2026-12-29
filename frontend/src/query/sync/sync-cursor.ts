@@ -13,7 +13,7 @@ import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { rangesUnderWayOf, writeServerRows } from '~/query/sync/sync-cache';
-import { cursorOf, keepOrgs, type Lane, setCursor, setLastMove, setRoles, syncStore } from '~/query/sync/sync-store';
+import { cursorOf, generationOf, type Lane, resetOrg, setCursor, setLastMove, setRoles, syncStore } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 
 // Every cached product query reflects all changes through its lane's cursor or is invalidated.
@@ -38,24 +38,24 @@ const readsUnderWay = new Map<string, ReadUnderWay>();
 
 // #region The cursor moves
 
-/** Lane sequence range scoped to one sync counter generation. */
+/** Lane sequence range scoped to one sync counter generation of its organization. */
 export interface LaneRange extends Lane, SeqRange {
-  /** Null for a range announced before the first catchup, which any generation takes. */
-  generation: number | null;
+  /** Undefined for a range announced before the organization's first catchup, which any generation takes. */
+  generation: number | undefined;
 }
 
 export const rangeOf = (organizationId: string, productType: ProductEntityType, range: SeqRange): LaneRange => ({
   organizationId,
   productType,
   ...range,
-  generation: syncStore.getState().generation,
+  generation: generationOf(organizationId),
 });
 
 /** Applies fetched rows (`null`: fetch failed, lane invalidated) and advances the cursor; returns applied rows, `[]` if covered, or `null` if stale. */
 export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'active' | 'none'): RowBase[] | null {
-  const { generation, orgs } = syncStore.getState();
   // Sync counters were reset or the organization was removed mid-flight.
-  if ((range.generation !== null && range.generation !== generation) || !orgs[range.organizationId]) return null;
+  if (range.generation !== undefined && range.generation !== generationOf(range.organizationId)) return null;
+  if (!syncStore.getState().orgs[range.organizationId]) return null;
 
   const cursor = cursorOf(range);
   if (cursor !== undefined && cursor >= range.untilSeq) return [];
@@ -76,9 +76,8 @@ export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'a
   return applied;
 }
 
-/** Invalidates all cached queries for `lane` and for the hosts that embed its rows, and optionally advances its cursor. */
-export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
-  if (cursor !== undefined) setCursor(lane, cursor);
+/** Invalidates the cached queries of the lane's own rows, those being read included. */
+function invalidateQueriesOf(lane: Lane, refetch: 'active' | 'none'): void {
   for (const read of [...readsOf(lane), ...rangesUnderWayOf(lane)]) read.missed = true;
 
   const { list, detail } = getEntityQueryKeys(lane.productType);
@@ -88,6 +87,12 @@ export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: 
     refetchType: refetch,
     predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === lane.organizationId,
   });
+}
+
+/** Invalidates all cached queries for `lane` and for the hosts that embed its rows, and optionally advances its cursor. */
+export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
+  if (cursor !== undefined) setCursor(lane, cursor);
+  invalidateQueriesOf(lane, refetch);
   // A host can be on screen while the lane of the rows it embeds is not.
   invalidateEmbeddingHosts(lane.productType, lane.organizationId);
 }
@@ -116,19 +121,20 @@ export function dropRows(lane: Lane, ids: string[]): void {
   for (const range of rangesUnderWayOf(lane)) for (const id of ids) range.goneIds.add(id);
 }
 
-/** Full reset: each lane starts at the frontier catchup returned, every cached product query is invalidated, and those on screen refetch. */
-export function startOver(lanes: CatchUpMyStreamResponse['lanes']): void {
-  const organizationIds = new Set(Object.keys(syncStore.getState().orgs));
-  keepOrgs(new Set());
-  keepOrgs(organizationIds);
+/**
+ * Full reset of the organizations: each of their lanes starts at the frontier catchup returned, their cached product queries are
+ * invalidated, and those on screen refetch.
+ */
+export function startOver(organizationIds: string[], lanes: CatchUpMyStreamResponse['lanes']): void {
+  for (const organizationId of organizationIds) {
+    resetOrg(organizationId);
+    // Without `invalidateLane`: it refetches embedding hosts at once, also in a hidden browser tab, and every host's type is in this loop.
+    for (const productType of getRegisteredProductEntityTypes()) invalidateQueriesOf({ organizationId, productType }, 'none');
+  }
   for (const { organizationId, productType, frontier = 0, lastMoveSeq } of lanes) {
+    if (!organizationIds.includes(organizationId)) continue;
     setCursor({ organizationId, productType }, frontier);
     if (lastMoveSeq !== undefined) setLastMove({ organizationId, productType }, lastMoveSeq);
-  }
-  for (const read of readsUnderWay.values()) read.missed = true;
-  for (const { list, detail } of getRegisteredProductEntityTypes().map(getEntityQueryKeys)) {
-    void queryClient.invalidateQueries({ queryKey: list.base, refetchType: 'none' });
-    void queryClient.invalidateQueries({ queryKey: detail.base, refetchType: 'none' });
   }
   void refetchOnScreen();
 }

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { RetentionStep, RuntimePrivilege, SweepRule } from '#/tables';
+import type { RuntimePrivilege, SweepRule } from '#/tables';
 
 /**
  * `runtime_role` privileges on app tables, merged over template defaults; release verify rejects undeclared privileges.
@@ -22,6 +22,7 @@ export const appSweepRules: SweepRule[] = [];
 
 /**
  * SQL statements the nightly retention run executes first, for work that reads rows before they age out, such as a
- * roll-up of daily counts. A step that fails ends the run: nothing ages out that night.
+ * roll-up of daily counts. Each runs in its own transaction, as a write of the job. One that fails ends the run:
+ * nothing ages out that night.
  */
-export const appRetentionSteps: RetentionStep[] = [];
+export const appRetentionSteps: string[] = [];

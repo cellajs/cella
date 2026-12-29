@@ -7,7 +7,7 @@ import { calculateJwkThumbprint, createLocalJWKSet, errors, exportJWK, generateK
 import { baseDb, type DbOrTx } from '#/db/db';
 import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { type SigningKeyModel, signingKeysTable } from '#/modules/oauth-server/signing-keys-db';
-import { decryptData, encryptData } from '#/utils/data-encryption';
+import { decryptData, encryptData, reencryptData } from '#/utils/data-encryption';
 import { isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
@@ -73,6 +73,27 @@ export async function rotateSigningKeys(): Promise<boolean> {
   });
   if (rotated) verifyCache = null;
   return rotated;
+}
+
+/**
+ * Replaces each signing key an older data key encrypted by a copy under the first one, all or none.
+ * A row is replaced, not updated: `private_jwk` is immutable.
+ * @returns How many keys it replaced.
+ * @throws When no listed data key decrypts a key.
+ */
+export async function reencryptSigningKeys(): Promise<number> {
+  return baseDb.transaction(async (tx) => {
+    await takeAdvisoryLock({ var: { db: tx } }, 'signing_key_rotation');
+    let replaced = 0;
+    for (const row of await tx.select().from(signingKeysTable)) {
+      const privateJwk = reencryptData(row.privateJwk, encryptionPurpose);
+      if (!privateJwk) continue;
+      await tx.delete(signingKeysTable).where(eq(signingKeysTable.id, row.id));
+      await tx.insert(signingKeysTable).values({ ...row, privateJwk });
+      replaced++;
+    }
+    return replaced;
+  });
 }
 
 /** Returns decrypted private JWKs ordered `current`, `next`, `previous`; only `current` signs. */

@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { type SignInWithPasskeyResponse, signInWithPasskey } from 'sdk';
-import { ApiError } from '~/lib/api';
+import { ApiError, isNetworkError } from '~/lib/api';
 import { getPasskeyVerifyCredential } from '~/modules/auth/passkey-credentials';
 import { useNavigateAfterAuth } from '~/modules/auth/post-auth-redirect';
 import type { PasskeyVerifyPurpose } from '~/modules/auth/types';
@@ -26,8 +26,9 @@ export function usePasskeySignIn(purpose: PasskeyVerifyPurpose) {
       if (purpose === 'mfa' && error instanceof ApiError) {
         void navigate({ to: '/error', search: { error: error.type, severity: error.severity } });
       }
-      // A rejection by the server is toasted by the global handler; the browser's own failure (a cancelled prompt) is not
-      if (purpose === 'authentication' && !(error instanceof ApiError)) toaster.error(t('error:passkey_verification_failed'));
+      // The global handler toasts a rejection and a request without a response; the browser's own failure (a cancelled prompt) is left
+      if (purpose === 'authentication' && !(error instanceof ApiError) && !isNetworkError(error))
+        toaster.error(t('error:passkey_verification_failed'));
     },
   });
 

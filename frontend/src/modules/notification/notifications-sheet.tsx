@@ -51,18 +51,21 @@ export function NotificationsSheet() {
         <NavSheetDivider />
       </div>
 
-      <div className="flex flex-col gap-2 px-3 py-2">
-        {isLoading && <Spinner className="mt-8" />}
+      {isLoading && (
+        <div className="flex flex-1 items-center justify-center">
+          <Spinner size="lg" />
+        </div>
+      )}
+      {!data && error && <ErrorPlaceholder error={error} className="flex-1" />}
+      {data && items.length === 0 && <ContentPlaceholder icon={BellIcon} title="c:no_notifications" className="flex-1" />}
 
-        {!data && error && <ErrorPlaceholder error={error} />}
-        {data && items.length === 0 && <ContentPlaceholder icon={BellIcon} title="c:no_notifications" />}
-
-        <ul className="flex flex-col gap-1 pb-60">
+      {items.length > 0 && (
+        <ul className="flex flex-col gap-1 px-3 pt-2 pb-62">
           {items.map((notification) => (
             <NotificationRow key={notification.id} notification={notification} showOrganization={showOrganization} onOpen={markRead} />
           ))}
         </ul>
-      </div>
+      )}
     </NavSheetFrame>
   );
 }

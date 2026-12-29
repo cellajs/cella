@@ -12,7 +12,7 @@ import { ltiNrps } from '#/lib/lti-vocabulary';
 import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, cookieSecrets, knownAuthMethods, stepUpProofs } from '#/modules/auth/core';
-import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
+import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf, redirectsToLoopback } from '#/modules/oauth-server/adapter';
 import { usedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
 import { findSigningJwks } from '#/modules/oauth-server/keystore';
@@ -113,14 +113,16 @@ async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Pr
   }
 }
 
-/** Rejects CIMD metadata documents that set internal adapter fields or non-`none` auth methods. */
-function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
+/** Rejects CIMD metadata documents that set internal adapter fields or non-`none` auth methods, and makes a loopback client `native`. */
+function allowClient(_ctx: KoaContextWithOIDC, client: { redirectUris?: readonly string[] }): boolean {
   const claimed = appClientProperties.find((property) => property in client);
   if (claimed) throw new errors.InvalidClientMetadata(`client_id metadata document must not set ${claimed}`);
   // Disallow signing auth methods on CIMD clients to prevent unguarded JWKS fetches.
   if ('tokenEndpointAuthMethod' in client && client.tokenEndpointAuthMethod !== 'none') {
     throw new errors.InvalidClientMetadata('client_id metadata document must use token_endpoint_auth_method none');
   }
+  // A static document cannot list the port a desktop client binds, and a missing `application_type` means `web`.
+  if (redirectsToLoopback(client.redirectUris ?? [])) Object.assign(client, { applicationType: 'native' });
   return true;
 }
 

@@ -5,12 +5,12 @@ import { ApiError, type NetworkError } from '~/lib/api';
 import { onReadsRateLimited } from '~/lib/rate-limits';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import type { QueryMeta } from '~/query/query-meta';
-import { mutationRetry, retryDelayMs } from '~/query/writes/mutation-retry';
+import { retryDelayMs } from '~/query/writes/mutation-retry';
 
 // A static import closes a cycle through on-error and end-session: HMR re-evaluation hits a TDZ error on `onError`.
-const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined) =>
+const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined, fromMutation = false) =>
   import('~/query/on-error')
-    .then(({ onError }) => onError(error, meta))
+    .then(({ onError }) => onError(error, meta, fromMutation))
     .catch((loadError) => console.error('[QueryClient] Error handler failed:', loadError));
 
 // While the API's read rate limit is spent, reads wait in the client without failing: this made-up 429 toasts the wait.
@@ -29,7 +29,7 @@ export const queryClient: QueryClient =
   import.meta.hot?.data?.queryClient ??
   new QueryClient({
     mutationCache: new MutationCache({
-      onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta),
+      onError: (error, _variables, _onMutateResult, mutation) => handleError(error, mutation.meta, true),
     }),
     queryCache: new QueryCache({
       onError: (error, query) => handleError(error, query.meta),
@@ -46,9 +46,9 @@ export const queryClient: QueryClient =
         retry: false,
       },
       mutations: {
-        // A connectivity failure persists for replay; a server error toasts and rolls back at once, without a retry.
+        // Sent once: a write without a response may still run on the server. A sync write sets its own retry.
         networkMode: 'offlineFirst',
-        retry: mutationRetry,
+        retry: false,
         retryDelay: retryDelayMs,
       },
     },

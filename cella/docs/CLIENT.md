@@ -64,7 +64,7 @@ Signal handlers work the other way around: when a server signal arrives (such as
 
 Mutations (defined in each entity module's `query.ts`) apply optimistic updates before the server responds, then reconcile with the saved row (or refetch on a 4xx error).
 
-Synced writes (mutations that spread `syncWriteOptions`, see [Sync engine](./SYNC_ENGINE.md#selective-sync)) retry network failures indefinitely until the server responds. Because creates are idempotent by row ID, retrying after a dropped response recovers the committed row instead of rolling it back. Other writes retry network failures three times.
+Synced writes (mutations that spread `syncWriteOptions`, see [Sync engine](./SYNC_ENGINE.md#selective-sync)) retry network failures indefinitely until the server responds. Because creates are idempotent by row ID, retrying after a dropped response recovers the committed row instead of rolling it back. Other writes are sent once: a write without a response may still run on the server, and a toast says so.
 
 ### Paused writes
 

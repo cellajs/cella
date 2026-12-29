@@ -2,7 +2,8 @@
 
 import { customAlphabet } from 'nanoid';
 
-const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+/** Characters of a nanoid and of a link code. The link code column default holds the string: a change needs a migration. */
+export const nanoidAlphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 /** 24 characters by default. */
-export const nanoid = customAlphabet(alphabet, 24);
+export const nanoid = customAlphabet(nanoidAlphabet, 24);

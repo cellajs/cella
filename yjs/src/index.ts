@@ -1,6 +1,5 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 4d771bb6)
 
-import './lib/tracing'; // Registers OTel gauges, including when hosted inside the API process under singleVM.
 import { appConfig } from 'shared';
 import { waitForApi } from 'shared/service/wait-for-api';
 import { validateLogin } from '#/db/create-pg-connection';
@@ -10,6 +9,9 @@ import { db } from './data/db';
 import { startLogListener } from './data/listener';
 import { log } from './lib/pino';
 import { closeWsServer, startWsServer } from './server/ws-server';
+
+/** The relay's telemetry, its gauges included: a process that hosts the relay shuts it down after `stopYjsRelay`. */
+export { otel } from './lib/tracing';
 
 let stopOrphanedLogsTimer: (() => void) | undefined;
 

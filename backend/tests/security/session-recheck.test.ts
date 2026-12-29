@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, v
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { env } from '#/env';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
+import { startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { usersTable } from '#/modules/user/user-db';
 import { overrideConfig } from '../fixtures';
 import { createSystemAdminUser, createTestUser } from '../helpers';
@@ -28,6 +29,8 @@ const recheckIntervalMs = 60_000;
 beforeAll(() => {
   // Only interval timers are fake: the stream and the database run in real time.
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  // The API starts it as a daemon; the tests run no daemons.
+  startStreamSessionRecheck();
 });
 
 afterAll(() => vi.useRealTimers());

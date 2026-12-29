@@ -15,8 +15,16 @@ import { missingServiceSecrets, processServices, type ServiceSecret } from '#/en
 loadRootEnv(import.meta.url);
 const exampleEnvFile = new URL('../../.env.example', import.meta.url);
 
-/** The schema's secrets: the cookie secret list, and each one `secretString` adds. */
-const secretNames = new Set(['COOKIE_SECRET']);
+/** The schema's secrets, which `secretString` and `secretList` add. */
+const secretNames = new Set<string>();
+
+/** One secret or a comma-separated list, which allows a rotation: a short entry stops the boot. */
+const secretList = (name: string, min = minSecretLength) => {
+  secretNames.add(name);
+  return z.string().refine((value) => value.split(',').every((entry) => entry.trim().length >= min), {
+    message: `Every ${name} entry must be at least ${min} characters`,
+  });
+};
 
 const secretString = (name: string, min?: number) => {
   secretNames.add(name);
@@ -86,10 +94,8 @@ const envSchema = serviceEnvBase
     // The bot's access token for `appConfig.matrix`; unset, system messages go out by email.
     MATRIX_ACCESS_TOKEN: z.string().optional(),
 
-    // One secret or a comma-separated list: the first entry signs, any verifies, and a short entry stops the boot.
-    COOKIE_SECRET: z.string().refine((value) => value.split(',').every((entry) => entry.trim().length >= minSecretLength), {
-      message: `Every COOKIE_SECRET entry must be at least ${minSecretLength} characters`,
-    }),
+    // The first entry signs, any verifies.
+    COOKIE_SECRET: secretList('COOKIE_SECRET'),
 
     // Operator-managed runtime secret; unset, sys-admin routes stay off until an operator sets the allowlist.
     SYSTEM_ADMIN_IP_ALLOWLIST: z
@@ -132,7 +138,8 @@ const envSchema = serviceEnvBase
     YJS_RELAY_SECRET: secretString('YJS_RELAY_SECRET').optional(),
     CDC_SECRET: secretString('CDC_SECRET').optional(),
     DATA_HASH_SECRET: secretString('DATA_HASH_SECRET').optional(),
-    DATA_ENCRYPTION_KEY: secretString('DATA_ENCRYPTION_KEY', 32),
+    // The first entry encrypts, any decrypts.
+    DATA_ENCRYPTION_KEY: secretList('DATA_ENCRYPTION_KEY', 32),
 
     // GeoIP: a GEOIP_SOURCE_URL of 'off' disables the refresh, empty means the geoip/ prefix of the public bucket.
     GEOIP_COUNTRY_DB_PATH: z.string().default('./geoip/dbip-country-lite.mmdb'),

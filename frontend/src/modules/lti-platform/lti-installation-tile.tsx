@@ -1,40 +1,33 @@
 // review:unreviewed
 
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { BlocksIcon, CheckIcon, PowerIcon, PowerOffIcon, TrashIcon, XIcon } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ListLtiInstallationTabsResponse, LtiInstallation } from 'sdk';
+import type { LtiInstallation } from 'sdk';
 import { zUpdateLtiInstallationBody } from 'sdk/zod.gen';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
-import { DateTooltip } from '~/modules/common/date-tooltip';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
-import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
+import { ExpandableTile, ExpandableTileDetail, TileSection } from '~/modules/common/expandable-tile';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { scopeLabel } from '~/modules/common/scope-badges';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toaster } from '~/modules/common/toaster/toaster';
-import { type EntityRoute, getChannelPageRoute } from '~/modules/entities/channel-route';
 import { launchHosts } from '~/modules/lti-platform/lti-tabs';
 import {
-  ltiInstallationTabsQueryOptions,
   useApproveLtiInstallationMutation,
   useDeleteLtiInstallationMutation,
-  useDeleteLtiResourceLinkMutation,
   useSetLtiInstallationStatusMutation,
   useUpdateLtiInstallationMutation,
 } from '~/modules/lti-platform/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Button } from '~/modules/ui/button';
-import { HelpText } from '~/modules/ui/help-toggle';
 import { Switch } from '~/modules/ui/switch';
+import { TileWriterDetail, TileWriterDetails } from '~/modules/user/tile-writer-details';
 import type { QueryOrgContext } from '~/query/types';
-import { dateShort } from '~/utils/format-date';
 
 type PersonalField = LtiInstallation['requestedFields'][number];
 
@@ -54,7 +47,7 @@ const statusVariants = { pending: 'warning', active: 'info', disabled: 'muted' }
 
 const statusLabels = { pending: 'c:waiting_for_approval', active: 'c:active', disabled: 'c:disabled' } as const;
 
-type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
+const totalTabs = ({ tabCounts }: LtiInstallation) => tabCounts.reduce((total, { count }) => total + count, 0);
 
 function FieldList({ fields }: { fields: PersonalField[] }) {
   const { t } = useTranslation();
@@ -149,87 +142,14 @@ function ApproveLtiToolDialog({ installation, context }: { installation: LtiInst
   );
 }
 
-interface SettingsSectionProps {
-  title: string;
-  help: string;
-  children: ReactNode;
-}
-
-function SettingsSection({ title, help, children }: SettingsSectionProps) {
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <HelpText content={help}>
-        <h4 id={titleId} className="text-sm font-medium">
-          {title}
-        </h4>
-      </HelpText>
-      {children}
-    </section>
-  );
-}
-
 function SettingsRows({ children }: { children: ReactNode }) {
   return <div className="flex flex-col rounded-md border text-sm">{children}</div>;
 }
 
-/** A tab is `deletable` for whoever may update its channel; channels switch tabs on and off in their own Tabs card. */
-function InstallationTabs({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
-  const { t } = useTranslation();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
-  const { mutate: remove } = useDeleteLtiResourceLinkMutation();
-  const tabs = data?.results ?? [];
-
-  const openRemoveConfirm = (event: MouseEvent<HTMLButtonElement>, tab: (typeof tabs)[number]) =>
-    openConfirm(event.currentTarget, {
-      id: `remove-lti-tab-${tab.id}`,
-      title: <NamedText i18nKey="c:confirm.remove_lti_tab" name={tab.channelName} />,
-      label: 'c:remove',
-      variant: 'destructive',
-      icon: XIcon,
-      onConfirm: () => remove({ path: { ...context, ltiResourceLinkId: tab.id }, channelId: tab.channelId }),
-    });
-
-  return (
-    <SettingsSection title={t('c:lti_tool_tabs')} help={t('c:lti_tool_tabs.text')}>
-      {tabs.length > 0 && (
-        <SettingsRows>
-          {tabs.map((tab) => {
-            const route: EntityRoute = getChannelPageRoute({ ...context, channelType: tab.channelType, channelId: tab.channelId });
-            const closed = tab.enabled ? tab.blockReason && t(`error:${tab.blockReason}`) : t('c:lti_tab_off');
-            return (
-              <div key={tab.id} className="flex min-h-11 items-center gap-2 py-0.5 pr-0.5 pl-3 not-last:border-b">
-                <div className="flex min-w-0 grow flex-wrap items-baseline gap-x-2 py-1.5">
-                  <Link {...route} className="link-reveal max-w-full truncate font-medium">
-                    {tab.channelName}
-                  </Link>
-                  <span className="text-muted-foreground">{t(`c:${tab.channelType}`)}</span>
-                  {closed && <span className="text-muted-foreground">{closed}</span>}
-                  <span className="text-muted-foreground max-sm:w-full sm:ml-auto">{t(`c:lti_audience.${tab.audience}`)}</span>
-                </div>
-                {tab.deletable && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0"
-                    aria-label={`${tab.channelName}: ${t('c:remove_resource', { resource: t('c:tab') })}`}
-                    onClick={(event) => openRemoveConfirm(event, tab)}
-                  >
-                    <XIcon className="size-4" />
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </SettingsRows>
-      )}
-      {data && !tabs.length && <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:tabs') })}</p>}
-    </SettingsSection>
-  );
-}
-
 interface ConsentRowProps {
   label: string;
+  /** Muted, beside the switch. */
+  note?: string;
   on: boolean;
   disabled: boolean;
   /** Gets the switch, where a confirmation opens. */
@@ -237,13 +157,16 @@ interface ConsentRowProps {
 }
 
 /** One consent the organization gives an LTI tool: a field shared, an access scope or a channel type allowed. */
-function ConsentRow({ label, on, disabled, onChange }: ConsentRowProps) {
+function ConsentRow({ label, note, on, disabled, onChange }: ConsentRowProps) {
   const switchId = useId();
   const switchRef = useRef<HTMLElement>(null);
 
   return (
     <label htmlFor={switchId} className="flex min-h-11 items-center gap-4 px-3 py-1.5 not-last:border-b">
-      <span className="min-w-0 grow">{label}</span>
+      <span className="flex min-w-0 grow flex-wrap gap-x-4">
+        {label}
+        {note && <span className="text-muted-foreground sm:ml-auto">{note}</span>}
+      </span>
       <Switch
         id={switchId}
         ref={switchRef}
@@ -267,7 +190,7 @@ function InstallationReleasedFields({ installation, context }: { installation: L
     mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { releasedFields: toggled(releasedFields, field) } });
 
   return (
-    <SettingsSection title={t('c:released_fields')} help={t('c:released_fields.text')}>
+    <TileSection title={t('c:released_fields')} help={t('c:released_fields.text')}>
       <SettingsRows>
         {installation.requestedFields.map((field) => (
           <ConsentRow
@@ -279,7 +202,7 @@ function InstallationReleasedFields({ installation, context }: { installation: L
           />
         ))}
       </SettingsRows>
-    </SettingsSection>
+    </TileSection>
   );
 }
 
@@ -302,7 +225,7 @@ function InstallationApiAccess({ installation, context }: { installation: LtiIns
     });
 
   return (
-    <SettingsSection title={t('c:api_access')} help={t('c:api_access.text')}>
+    <TileSection title={t('c:api_access')} help={t('c:api_access.text')}>
       <SettingsRows>
         {installation.requestedScopes.map((scope) => {
           const granted = grantedScopes.includes(scope);
@@ -317,24 +240,23 @@ function InstallationApiAccess({ installation, context }: { installation: LtiIns
           );
         })}
       </SettingsRows>
-    </SettingsSection>
+    </TileSection>
   );
 }
 
-/** Withdrawing a channel type states how many tabs of that type stop opening. */
+/** Withdrawing a channel type states how many tabs stay closed. */
 function InstallationChannelTypes({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending, variables } = useUpdateLtiInstallationMutation();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
   const channelTypes = (isPending && variables.body.channelTypes) || installation.channelTypes;
 
   const toggle = (channelType: TabChannelType) =>
     mutate({ path: { ...context, ltiInstallationId: installation.id }, body: { channelTypes: toggled(channelTypes, channelType) } });
 
-  const tabs = data?.results ?? [];
+  const tabCount = (channelType: TabChannelType) => installation.tabCounts.find((counted) => counted.channelType === channelType)?.count ?? 0;
 
   const openWithdrawConfirm = (trigger: HTMLElement, channelType: TabChannelType) => {
-    const count = tabs.filter((tab) => !tab.blockReason && tab.channelType === channelType).length;
+    const count = tabCount(channelType);
     const i18nKey =
       count > 1
         ? 'c:confirm.withdraw_lti_channel_type_tab_counted'
@@ -361,14 +283,16 @@ function InstallationChannelTypes({ installation, context }: { installation: Lti
     });
 
   return (
-    <SettingsSection title={t('c:lti_tab_channel_types')} help={t('c:lti_tab_channel_types.text')}>
+    <TileSection title={t('c:lti_tab_channel_types')} help={t('c:lti_tab_channel_types.text')}>
       <SettingsRows>
         {tabChannelTypes.map((channelType) => {
           const allowed = channelTypes.includes(channelType);
+          const count = tabCount(channelType);
           return (
             <ConsentRow
               key={channelType}
               label={t(`c:${channelType}`)}
+              note={count > 0 ? t(allowed && installation.status === 'active' ? 'c:tab_count' : 'c:tab_count_closed', { count }) : undefined}
               on={allowed}
               disabled={isPending}
               onChange={(trigger) => (allowed ? openWithdrawConfirm(trigger, channelType) : openAllowConfirm(trigger, channelType))}
@@ -377,46 +301,34 @@ function InstallationChannelTypes({ installation, context }: { installation: Lti
         })}
       </SettingsRows>
       {!channelTypes.length && (
-        <p className="text-muted-foreground text-sm">{t(tabs.length ? 'c:lti_tab_channel_types.none_closed' : 'c:lti_tab_channel_types.none')}</p>
+        <p className="text-muted-foreground text-sm">
+          {t(totalTabs(installation) ? 'c:lti_tab_channel_types.none_closed' : 'c:lti_tab_channel_types.none')}
+        </p>
       )}
-    </SettingsSection>
-  );
-}
-
-function DeletedTabs({ tabs }: { tabs: LtiInstallationTab[] }) {
-  const { t } = useTranslation();
-  if (!tabs.length) return <p>{t('c:lti_tool_delete.no_tabs')}</p>;
-  if (tabs.length === 1)
-    return (
-      <p>
-        <NamedText i18nKey="c:lti_tool_delete.tab" name={tabs[0].channelName} />
-      </p>
-    );
-  return (
-    <div className="flex flex-col gap-2">
-      <p>{t('c:lti_tool_delete.tab_counted', { count: tabs.length })}</p>
-      <ul className="flex flex-col gap-1">
-        {tabs.map((tab) => (
-          <li key={tab.id} className="flex min-w-0 items-baseline gap-2">
-            <span className="min-w-0 truncate font-medium">{tab.channelName}</span>
-            <span className="text-muted-foreground">{t(`c:${tab.channelType}`)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </TileSection>
   );
 }
 
 /** Deleting an LTI tool takes along its tabs and what it was shared or granted. */
 function DeleteLtiToolForm({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const overlay = useOverlayClose();
-  const { data } = useQuery(ltiInstallationTabsQueryOptions(context, installation.id));
+  const count = totalTabs(installation);
   const { mutate: remove, isPending } = useDeleteLtiInstallationMutation();
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      {data && <DeletedTabs tabs={data.results} />}
+      <p>{count ? t('c:lti_tool_delete.tabs', { count }) : t('c:lti_tool_delete.no_tabs')}</p>
+      {count > 1 && (
+        <ul className="flex flex-col rounded-md border">
+          {installation.tabCounts.map((counted) => (
+            <li key={counted.channelType} className="flex justify-between gap-4 px-3 py-2 not-last:border-b">
+              {t(`c:${counted.channelType}`, { count: counted.count })}
+              <span className="text-muted-foreground tabular-nums">{counted.count.toLocaleString(i18n.language)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {(installation.releasedFields.length > 0 || installation.grantedScopes.length > 0) && <p>{t('c:lti_tool_delete.access')}</p>}
       <DeleteForm
         resource="c:lti_tool"
@@ -453,6 +365,8 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
   const context = { organizationId: organization.id };
   const isPending = installation.status === 'pending';
   const pages = ltiToolPages(t, installation);
+  const tabCount = totalTabs(installation);
+  const hosts = launchHosts(installation.launchOrigins);
 
   const openApproveDialog = () =>
     dialoger.getState().create(<ApproveLtiToolDialog installation={installation} context={context} />, {
@@ -504,7 +418,7 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
       icon={<BlocksIcon />}
       title={installation.name}
       status={{ variant: statusVariants[installation.status], label: t(statusLabels[installation.status]) }}
-      meta={launchHosts(installation.launchOrigins)}
+      meta={tabCount ? `${t('c:page_count', { count: tabCount })} · ${hosts}` : hosts}
       details={
         <>
           {installation.description && (
@@ -512,11 +426,6 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
               {installation.description}
             </ExpandableTileDetail>
           )}
-          <ExpandableTileDetail label={t('c:added')}>
-            <DateTooltip date={installation.createdAt}>
-              <span>{dateShort(installation.createdAt)}</span>
-            </DateTooltip>
-          </ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:launch_origins')} wide="phone">
             <Origins origins={installation.launchOrigins} />
           </ExpandableTileDetail>
@@ -534,6 +443,9 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
               <FieldList fields={installation.requestedFields} />
             </ExpandableTileDetail>
           )}
+          <TileWriterDetails byLabel={t('c:created_by')} by={installation.createdBy} atLabel={t('c:created_at')} at={installation.createdAt} />
+          <TileWriterDetail label={t('c:approved_by')} writer={installation.approvedBy} />
+          <TileWriterDetails byLabel={t('c:disabled_by')} by={installation.disabledBy} atLabel={t('c:disabled')} at={installation.disabledAt} />
         </>
       }
       actions={
@@ -570,7 +482,6 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
               content: (
                 <>
                   <InstallationChannelTypes installation={installation} context={context} />
-                  <InstallationTabs installation={installation} context={context} />
                   {installation.requestedFields.length > 0 && <InstallationReleasedFields installation={installation} context={context} />}
                   {installation.requestedScopes.length > 0 && <InstallationApiAccess installation={installation} context={context} />}
                 </>

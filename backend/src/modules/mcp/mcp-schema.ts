@@ -23,3 +23,8 @@ export const jsonRpcResponseSchema = z.object({
 });
 
 export type JsonRpcResponse = z.infer<typeof jsonRpcResponseSchema>;
+
+/** A JSON-RPC 2.0 response that reports a failure. */
+export const jsonRpcErrorSchema = jsonRpcResponseSchema.required({ error: true });
+
+export type JsonRpcError = z.infer<typeof jsonRpcErrorSchema>;

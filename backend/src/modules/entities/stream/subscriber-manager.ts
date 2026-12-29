@@ -1,6 +1,8 @@
 // review:unreviewed
 
+import { appConfig } from 'shared';
 import { dbPoolPressure } from '#/db/db';
+import { otel } from '#/lib/tracing';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 
@@ -64,6 +66,17 @@ class StreamSubscriberManager {
 /** The open SSE streams of this process, by topic. */
 export const streamSubscriberManager = new StreamSubscriberManager();
 
+/** Reports this process's open streams and their cap at every metric collection. Every service loads this module: the API alone calls it. */
+export function registerStreamMetrics(): void {
+  const meter = otel.meterProvider.getMeter('app-sync');
+  meter
+    .createObservableGauge('sync.streams.open', { description: 'Open event streams of this API process', unit: '{stream}' })
+    .addCallback((result) => result.observe(streamSubscriberManager.size));
+  meter
+    .createObservableGauge('sync.streams.limit', { description: 'Open event streams one API process allows', unit: '{stream}' })
+    .addCallback((result) => result.observe(appConfig.maxStreamsPerProcess));
+}
+
 /**
  * Updates the memberships that decide every read on a user's open streams in this process.
  * A write may apply it after its commit: the CDC delivery that follows applies it again and changes nothing.
@@ -78,8 +91,11 @@ export function updateStreamMemberships(userId: string, removedIds: string[], ad
 /** A reconnecting page cost the API about 7 ms of CPU on a laptop (catchup and its first requests): 15 ms apart left half a core free. */
 const reconnectSpreadMsPerStream = 15;
 
-/** How wide the open streams of this process spread their reconnects once it ends them all, in ms. */
-export const reconnectSpreadMs = (): number => streamSubscriberManager.size * reconnectSpreadMsPerStream;
+/**
+ * How wide streams that end together spread their reconnects, in ms.
+ * @param streams - How many end; every open stream of this process by default.
+ */
+export const reconnectSpreadMs = (streams = streamSubscriberManager.size): number => streams * reconnectSpreadMsPerStream;
 
 /** ~20ms of client jitter per open stream that hears of a change: 10 streams -> near-instant. */
 const jitterMsPerSubscriber = 20;

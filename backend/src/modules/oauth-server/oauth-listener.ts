@@ -14,6 +14,7 @@ import { env } from '#/env';
 import { appErrorHandler } from '#/lib/error-handler';
 import { gradeDatabase, type HealthComponent } from '#/lib/health-grades';
 import { setRequestId } from '#/middlewares/request-id';
+import { instrumentRequest } from '#/middlewares/request-middlewares';
 import { createLtiIssuerRoutes } from '#/modules/lti-platform/issuer-routes';
 import { createInteractionRoutes } from '#/modules/oauth-server/interaction-routes';
 import { currentSigningKeyId } from '#/modules/oauth-server/keystore';
@@ -42,11 +43,16 @@ type Listener = (req: IncomingMessage, res: ServerResponse) => void;
 function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
+  app.use(instrumentRequest);
   app.use(setRequestId);
   app.use((ctx, next) => runWithLogContext(ctx, next));
   app.all('*', async (c) => {
     await handle(c.env.incoming, c.env.outgoing);
-    return RESPONSE_ALREADY_SENT;
+    // The span reads its status from this marker: the provider wrote the response to `outgoing` itself.
+    const sent = new Response(null, { status: c.env.outgoing.statusCode, headers: RESPONSE_ALREADY_SENT.headers });
+    // Reading `body` makes node-server see the marker: it would write the headers of an unread `Response` again.
+    void sent.body;
+    return sent;
   });
   const listener = getRequestListener(app.fetch, { autoCleanupIncoming: false });
   return (req, res) => void listener(req, res);

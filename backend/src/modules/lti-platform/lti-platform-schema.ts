@@ -23,6 +23,7 @@ import {
   validNameSchema,
   validUuidSchema,
 } from '#/schemas';
+import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { booleanTransformSchema, boundedRecord } from '#/schemas/common-schemas';
 import { auditShape } from '#/schemas/entity-base';
 
@@ -152,7 +153,13 @@ export const ltiInstallationSchema = z
       .describe('Access scopes granted by an admin as the upper bound for installation tokens on placed channels.'),
     channelTypes: z.array(z.enum(ltiTabChannelTypes)).describe('Channel types where an admin allows this installation to have tabs.'),
     status: z.enum(serviceAccountStatuses).describe('`pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`.'),
+    tabCounts: z
+      .array(z.object({ channelType: channelEntityTypeSchema, count: z.number().int() }))
+      .describe('Number of channels where the tool has a tab, enabled or disabled, per channel type; types without a tab are left out.'),
     approvedAt: z.string().nullable(),
+    approvedBy: nullableActorRefSchema,
+    disabledAt: z.string().nullable().describe('Timestamp when the tool was disabled, or null while it is not.'),
+    disabledBy: nullableActorRefSchema,
     createdAt: z.string(),
     updatedAt: z.string().nullable(),
     ...auditShape,
@@ -169,11 +176,11 @@ export const ltiResourceLinkParamSchema = organizationParamSchema.extend({ ltiRe
 
 export const listLtiInstallationsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
-/** Query params for an installation's LTI page tabs, defaulting to oldest first. */
-export const listLtiInstallationTabsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc') });
-
-/** Query params for a channel's LTI page tabs, in the same order. */
-export const listLtiChannelTabsQuerySchema = listLtiInstallationTabsQuerySchema.extend(channelRefSchema.shape);
+/** Query params for a channel's LTI page tabs, defaulting to oldest first. */
+export const listLtiChannelTabsQuerySchema = pageQuerySchema.extend({
+  ...channelRefSchema.shape,
+  orderBy: orderByQuerySchema(['createdAt'], 'createdAt asc'),
+});
 
 const ltiAudienceSchema = z
   .enum(ltiAudiences)
@@ -220,15 +227,6 @@ export const ltiTabSchema = ltiInstallationSchema
       .pick({ id: true, enabled: true, audience: true })
       .nullable()
       .describe('Placed tab configuration (enabled or disabled), or null if never placed in this channel.'),
-  });
-
-/** Installation-scoped LTI tab entry linking a resource link to its channel. */
-export const ltiInstallationTabSchema = ltiResourceLinkSchema
-  .pick({ id: true, channelType: true, channelId: true, enabled: true, audience: true })
-  .extend({
-    channelName: z.string(),
-    blockReason: ltiTabBlockReasonSchema,
-    deletable: z.boolean().describe('Whether the caller has permission to update the channel and remove this tab.'),
   });
 
 export const createLtiResourceLinkBodySchema = channelRefSchema.extend({

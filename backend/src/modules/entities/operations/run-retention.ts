@@ -27,7 +27,7 @@ export async function runRetention(): Promise<void> {
   const ctx = { var: { db } };
   // Each statement runs as a write of the job: a captured row it soft-deletes or archives records the job as its source.
   const run = (statement: string) => writeTransaction(ctx, (txCtx) => txCtx.var.db.execute<never>(sql.raw(statement)));
-  for (const step of appRetentionSteps) await run(step.sql);
+  for (const statement of appRetentionSteps) await run(statement);
   for (const statement of retentionBatches) {
     let touched = 1;
     while (touched > 0) touched = (await run(statement)).rowCount ?? 0;

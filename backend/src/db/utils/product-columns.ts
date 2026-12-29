@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { bigint, index, type PgColumn, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
 import { linkCodeLength } from 'shared/short-link';
+import { nanoidAlphabet } from 'shared/utils/nanoid';
 import { tombstoneColumns } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { stxColumns } from '#/db/utils/stx-columns';
@@ -26,7 +27,7 @@ const strongInt = "(('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint)"
 const drawnLinkCode = sql.raw(
   `(${[
     `(${strongInt} % 10)::text`,
-    ...Array.from({ length: linkCodeLength - 1 }, () => `substr('0123456789abcdefghijklmnopqrstuvwxyz', (${strongInt} % 36)::int + 1, 1)`),
+    ...Array.from({ length: linkCodeLength - 1 }, () => `substr('${nanoidAlphabet}', (${strongInt} % ${nanoidAlphabet.length})::int + 1, 1)`),
   ].join(' || ')})`,
 );
 

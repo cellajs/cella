@@ -6,7 +6,6 @@ import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { type GetRedeemedLinkResponse, type GetSignInOfferResponse, sendMagicLink } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { ApiError } from '~/lib/api';
 import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore } from '~/modules/auth/auth-store';
@@ -15,7 +14,6 @@ import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { Spinner } from '~/modules/common/spinner';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
 
 /** Landing step for a signed-out visitor holding an invitation. */
@@ -37,10 +35,6 @@ export function InvitationStep({
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
     // A `userId` means an account holds the invited address by now: the link signs in.
     onSuccess: () => authStore.getState().setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
-    // The global handler toasts an ApiError; a failure without a server response gets this toast
-    onError: (error) => {
-      if (!(error instanceof ApiError)) toaster.error(t('error:reported_try_later'));
-    },
   });
 
   // The ways in are ordered once the institution lookup settles.

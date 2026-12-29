@@ -29,6 +29,8 @@ const seqKeyPrefixes = [frontierPrefix, lastMovePrefix];
 const maxMergePrefixes = [...activityAtPrefixes, ...seqKeyPrefixes];
 /** Organization sequence reservation counter key. */
 export const sequenceKey = 'sequence';
+/** The number of an organization's last sync counter rebuild, on its own counter row: absent reads as 0, and a recount keeps it. */
+export const generationKey = 'generation';
 
 const startsWithAny = (key: string, prefixes: string[]) => prefixes.some((prefix) => key.startsWith(prefix));
 const likeAny = (column: string, prefixes: string[]) => prefixes.map((prefix) => `${column} LIKE '${prefix}%'`).join(' OR ');

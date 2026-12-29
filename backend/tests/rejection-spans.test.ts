@@ -15,7 +15,7 @@ import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import { log } from '#/utils/logger';
 import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';
 import { authCookie, createTestOrganization, createTestUser, insertTestSession } from './helpers';
-import { bearerHeaders, serviceAccountWithKey } from './oauth-helpers';
+import { bearerHeaders, serviceAccountWithKey, startTestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 
 interface CapturedResponse {
@@ -185,6 +185,10 @@ describe('rejections on request spans', async () => {
     for (const index of reasons.keys()) await read(`reason ${index}`, await probe.request(`/reason-${index}`));
     await read('outer', await probe.request('/outer'));
     await read('redirected crash', await redirecting.request('/crash'));
+    const oauth = await startTestOauthServer();
+    vi.spyOn(oauth.provider, 'interactionDetails').mockRejectedValue(new Error('broken interaction'));
+    await read('oauth crash', await fetch(`${oauth.issuer}/interaction/x/details`));
+    await oauth.close();
     errorLineMetas = errorLines.mock.calls.map(([, meta]) => meta);
     await otel.shutdown();
   }, 60_000);
@@ -275,6 +279,13 @@ describe('rejections on request spans', async () => {
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);
   });
 
+  it('records the exception of a 500 on an OAuth interaction route on its server span', () => {
+    expect(responses['oauth crash'].status).toBe(500);
+    const span = probeSpan('GET /oauth/interaction/:uid/details');
+    expect(span?.kind).toBe(SpanKind.SERVER);
+    expect(span?.events.map((event) => event.name)).toEqual(['exception']);
+  });
+
   it('marks the log line of a crash its span records, and never that of a rejection logged at error, which opens an issue of its own', () => {
     const lineOf = (path: string) => errorLineMetas.find((meta) => meta?.path === path);
     expect(lineOf('/broken')).toMatchObject({ spanHoldsException: true });
@@ -296,11 +307,11 @@ describe('rejections on request spans', async () => {
     expect(rejectionOf(span).reason).toBe(reason);
   });
 
-  it("gives a dispatch's internal span no rejection, and the request's server span its own response alone", () => {
+  it("records a dispatch's rejection on its internal span, and on the request's server span its own response alone", () => {
     const traceId = probeSpan('GET /outer')?.spanContext().traceId;
     const spans = exported.filter((span) => span.spanContext().traceId === traceId);
     expect(spans.map((span) => [span.kind, rejectionOf(span)])).toEqual([
-      [SpanKind.INTERNAL, { status: 403, type: undefined, rejectionStatus: undefined, reason: undefined }],
+      [SpanKind.INTERNAL, { status: 403, type: 'forbidden', rejectionStatus: 403, reason: 'csrf' }],
       [SpanKind.SERVER, { status: 204, type: undefined, rejectionStatus: undefined, reason: undefined }],
     ]);
   });

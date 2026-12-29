@@ -17,7 +17,11 @@ vi.mock('~/query/sync/sync-cache', async (importOriginal) => ({
 /** The ranges read, in order. */
 const rangesFetched = () => fetchRange.mock.calls.map(([{ afterSeq, untilSeq }]) => ({ afterSeq, untilSeq }));
 const getSyncTier = vi.fn();
-vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: (...a: unknown[]) => getSyncTier(...a), isPathOnScreen: () => false }));
+vi.mock('~/query/sync/on-screen', () => ({
+  backgroundTierMs: { min: 2_000, max: 30_000 },
+  getSyncTier: (...a: unknown[]) => getSyncTier(...a),
+  isPathOnScreen: () => false,
+}));
 vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
 
 // The node environment has no document: the stub lets `installListeners` add the promote-on-observe path.

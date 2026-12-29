@@ -69,7 +69,7 @@ export const ltiToolGuard = xMiddleware(
       throw unauthorized('access_token_required');
     }
     const { found, scopes } = await challengeRejection(ctx, ref, async () => {
-      const token = await verifyAccessToken(jwt, [ref]);
+      const token = await verifyAccessToken(jwt, ref);
       return { found: await resolveInstallationToken(token), scopes: token.scopes };
     });
     const proof = { type: 'access_token', id: found.client.id } as const;

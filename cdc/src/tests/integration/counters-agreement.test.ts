@@ -111,7 +111,7 @@ const { compareSyncCounters } = await import('../../pipeline/sync-counters');
 const { TransactionBuffer } = await import('../../lib/transaction-buffer');
 const { applyFlushDeltas } = await import('../../utils/apply-flush-deltas');
 const { planFlushDeltas } = await import('../../utils/plan-flush-deltas');
-const { computeChannelCounters } = await import('#/modules/entities/counters-queries');
+const { computeChannelCounters, recountChannelCounters } = await import('#/modules/entities/counters-queries');
 
 type Tx = Parameters<Parameters<typeof cdcDb.transaction>[0]>[0];
 
@@ -400,14 +400,15 @@ function workloadOn(tx: Tx, seed: number) {
     },
   ];
 
-  /** What a verify would find wrong: the stored counters against a count from the tables. */
-  const differences = async () => {
+  const storedCounters = async () => {
     const stored = await tx.execute<{ channel_id: string; counts: Record<string, number> }>(sql`SELECT channel_id, counts FROM channel_counters`);
-    const counted = await computeChannelCounters({ var: { db: tx } });
-    return compareSyncCounters(new Map(stored.rows.map((row) => [row.channel_id, row.counts])), counted, new Map());
+    return new Map(stored.rows.map((row) => [row.channel_id, row.counts]));
   };
 
-  return { random, steps, log, newId, insert, run, differences };
+  /** What a verify would find wrong: the stored counters against a count from the tables. */
+  const differences = async () => compareSyncCounters(await storedCounters(), await computeChannelCounters({ var: { db: tx } }), new Map());
+
+  return { random, steps, log, newId, insert, run, storedCounters, differences };
 }
 
 /** Runs `body` on synthetic tables that exist for its transaction only. */
@@ -459,6 +460,13 @@ describe.skipIf(!ready)('The sync counters on a deep hierarchy with an embedding
         expect(await workload.differences()).toEqual([]);
         // The run did something: it is not a workload of steps that all found nothing to do.
         expect(workload.log.length).toBeGreaterThan(100);
+
+        // Recounts of one organization at a time write what a count of all gives, each in its own rows.
+        await tx.execute(sql`TRUNCATE channel_counters`);
+        await recountChannelCounters({ var: { db: tx } }, [organizations[0]]);
+        expect((await workload.storedCounters()).has(organizations[1])).toBe(false);
+        await recountChannelCounters({ var: { db: tx } }, [organizations[1]]);
+        expect(await workload.storedCounters()).toEqual(await computeChannelCounters({ var: { db: tx } }));
       });
     },
     120_000,

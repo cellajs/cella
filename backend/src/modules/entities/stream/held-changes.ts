@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type ActivityAction, actionToVerb, activityActions, entityIdColumnKey, hierarchy } from 'shared';
-import { userReadFraction } from 'shared/sync/sync-pace';
+import { userReadFraction } from 'shared/api-constants';
 import { chunks } from 'shared/utils/chunks';
 import type { ActivityRow, ProductActivityEvent } from '#/lib/activity-bus';
 import { readRateLimit } from '#/middlewares/rate-limiter/read-rate-limit';

@@ -15,7 +15,7 @@ import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
 import { catchUpMyStreamOp } from '#/modules/entities/operations/catch-up-my-stream';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
-import { closeStaleStreams, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
+import { closeStaleStreams } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
 import { organizationTopic, reconnectSpreadMs, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamPing } from '#/schemas';
@@ -90,7 +90,6 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
 
     // User topic carries personal membership signals across all organizations.
     streamSubscriberManager.register(subscriber, [...organizationIds].map(organizationTopic));
-    startStreamSessionRecheck();
     log.debug('Stream subscriber registered', { subscriberId: subscriber.id, orgCount: organizationIds.size });
 
     stream.onAbort(

@@ -18,6 +18,10 @@ import { log } from './pino';
 export interface DiscardedTransaction {
   /** Bulk write label, or `oversized` when `maxChanges` was exceeded. */
   label: string;
+  /** True for a declared backfill batch that only updated rows: clients hold what the API serves, and nothing is rebuilt. */
+  contentKept: boolean;
+  /** The organizations of its changes, of a backfill batch only those of created and deleted rows: a rebuild covers them. */
+  organizationIds: string[];
   xid: number;
   /** Captured change counts per table, including changes before discard. */
   changes: Record<string, number>;
@@ -53,10 +57,16 @@ export class TransactionBuffer {
   /** Total captured changes per table in the current transaction (kept and suppressed). */
   private readonly tableCounts = new Map<string, number>();
 
-  /** Entity count deltas for suppressed cascaded deletes, per channel id. */
-  private cascadeCounts: CounterDeltas = new Map();
+  /** Entity count deltas for suppressed cascaded deletes, per organization id. */
+  private readonly cascadeCounts = new Map<string, CounterDeltas>();
 
-  private discarded: DiscardedTransaction | null = null;
+  /** The organizations of the transaction's changes, for the rebuild that replaces a discarded one. */
+  private readonly organizationIds = new Set<string>();
+
+  private discarded: Omit<DiscardedTransaction, 'organizationIds'> | null = null;
+
+  /** True while the discarded transaction is a declared backfill batch. */
+  private backfill = false;
 
   private readonly onKeptChanges: (changes: PendingChange[]) => Promise<void>;
 
@@ -88,6 +98,7 @@ export class TransactionBuffer {
 
     const { activity } = result;
     activity.createdAt = transaction.commitTime;
+    if (activity.organizationId) this.organizationIds.add(activity.organizationId);
 
     if (activity.action === 'delete' && hierarchy.isChannel(activity.entityType) && activity.subjectId) {
       this.deletedChannelIds.add(activity.subjectId);
@@ -111,15 +122,20 @@ export class TransactionBuffer {
     }
   }
 
-  /** Discards buffered changes for the open transaction; subsequent changes are counted only. */
-  discard(label: string): void {
+  /**
+   * Discards buffered changes for the open transaction; subsequent changes are counted only.
+   * @param backfill - The transaction declared itself a backfill batch.
+   */
+  discard(label: string, backfill = false): void {
     const { transaction } = this;
     if (!transaction) throw new Error(`The bulk write ${label} was declared outside a transaction`);
     if (this.discarded) return;
-    this.discarded = { label, xid: transaction.xid, changes: Object.fromEntries(this.tableCounts), committedAt: transaction.commitTime };
+    const changes = Object.fromEntries(this.tableCounts);
+    this.discarded = { label, contentKept: backfill, xid: transaction.xid, changes, committedAt: transaction.commitTime };
+    this.backfill = backfill;
     this.keptChanges = [];
     this.deletedChannelIds.clear();
-    this.cascadeCounts = new Map();
+    this.cascadeCounts.clear();
   }
 
   /** Records transaction provenance; the latest message wins for nested writes. */
@@ -133,9 +149,17 @@ export class TransactionBuffer {
     return this.discarded !== null;
   }
 
-  onDiscardedChange(table: string): void {
+  /**
+   * Counts a change of the discarded transaction, and notes the organization whose counters it can move.
+   * @param organizationId - The organization of the row; null for a row outside every organization.
+   */
+  onDiscardedChange(table: string, tag: 'insert' | 'update' | 'delete', organizationId: string | null): void {
     if (!this.discarded) throw new Error('No transaction is being discarded');
     this.discarded.changes[table] = (this.discarded.changes[table] ?? 0) + 1;
+    if (this.backfill && tag === 'update') return;
+    // A created or deleted row changes what the counters count, whatever the transaction declared.
+    this.discarded.contentKept = false;
+    if (organizationId) this.organizationIds.add(organizationId);
   }
 
   /**
@@ -147,8 +171,9 @@ export class TransactionBuffer {
     if (commitEndLsn === null) throw new Error('COMMIT carries no end position');
     const { discarded } = this;
     if (discarded) {
+      const organizationIds = [...this.organizationIds];
       this.reset();
-      return discarded;
+      return { ...discarded, organizationIds };
     }
     const kept: PendingChange[] = this.keptChanges.map((change) => ({ ...change, commitEndLsn }));
     if (this.suppressedCount > 0) {
@@ -178,24 +203,37 @@ export class TransactionBuffer {
     this.deletedChannelIds.clear();
     this.suppressedCount = 0;
     this.tableCounts.clear();
-    this.cascadeCounts = new Map();
+    this.cascadeCounts.clear();
+    this.organizationIds.clear();
     this.discarded = null;
+    this.backfill = false;
   }
 
   /** Accumulates entity count deltas for a suppressed cascaded delete. */
   private countCascadedDelete({ tableMeta, activity, rowData, oldRowData }: ParseMessageResult): void {
+    // Entities are counted per organization: a row without one moves no entity count.
+    if (!activity.organizationId) return;
+    const cascadeCounts = this.cascadeCounts.getOrInsertComputed(activity.organizationId, () => new Map());
     for (const { channelId, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData ?? null)) {
       const counts = Object.fromEntries(Object.entries(deltas).filter(([key]) => key.startsWith(entityCountPrefix)));
-      if (Object.keys(counts).length > 0) mergeDelta(this.cascadeCounts, channelId, counts);
+      if (Object.keys(counts).length > 0) mergeDelta(cascadeCounts, channelId, counts);
     }
   }
 
-  /** Attaches cascade count deltas to the first kept channel delete, excluding deleted channels. */
+  /**
+   * Attaches each organization's cascade count deltas to its first kept channel delete, excluding deleted channels.
+   * A fence judges a change by its organization, and the counts it carries with it.
+   */
   private attachCascadeCounts(kept: PendingChange[]): void {
-    for (const channelId of this.deletedChannelIds) this.cascadeCounts.delete(channelId);
-    if (this.cascadeCounts.size === 0) return;
-    const carrier = kept.find(({ result: { activity } }) => activity.action === 'delete' && hierarchy.isChannel(activity.entityType));
-    if (carrier) carrier.cascadeCounts = this.cascadeCounts;
+    for (const [organizationId, cascadeCounts] of this.cascadeCounts) {
+      for (const channelId of this.deletedChannelIds) cascadeCounts.delete(channelId);
+      if (cascadeCounts.size === 0) continue;
+      const carrier = kept.find(
+        ({ result: { activity } }) =>
+          activity.action === 'delete' && hierarchy.isChannel(activity.entityType) && activity.organizationId === organizationId,
+      );
+      if (carrier) carrier.cascadeCounts = cascadeCounts;
+    }
   }
 
   /** True when a delete targets a non-channel row under a channel deleted in this transaction. */

@@ -32,10 +32,10 @@ export function parseResource(uri: string): ResourceRef | null {
 }
 
 /** Read-only scopes offered initially to MCP clients before write step-up. */
-const readScopes = accessScopes.offered.filter((scope) => scope.endsWith(':read'));
+export const mcpReadScopes = accessScopes.offered.filter((scope) => scope.endsWith(':read'));
 
 /** Space-separated read scopes advertised in MCP 401 challenges. */
-export const mcpInitialScope = readScopes.join(' ');
+export const mcpInitialScope = mcpReadScopes.join(' ');
 
 /** Returns the RFC 9728 protected resource metadata URL for `ref`. */
 export function resourceMetadataUrl(ref: ResourceRef): string {
@@ -67,7 +67,7 @@ export function protectedResourceMetadata(ref: ResourceRef) {
     resource_name: `${appConfig.name} ${ref.type === 'mcp' ? 'MCP' : 'API'}`,
     authorization_servers: [appConfig.oauthUrl],
     // Advertise read scopes initially for MCP clients; write scopes require step-up.
-    scopes_supported: ref.type === 'mcp' ? readScopes : [...accessScopes.offered],
+    scopes_supported: ref.type === 'mcp' ? mcpReadScopes : [...accessScopes.offered],
     bearer_methods_supported: ['header'],
     resource_documentation: `${appConfig.frontendUrl}/docs`,
   };

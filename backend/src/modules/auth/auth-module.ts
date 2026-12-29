@@ -11,6 +11,7 @@ import { authPasskeysHandlers } from '#/modules/auth/flows/passkeys/passkeys-han
 import { authSsoHandlers } from '#/modules/auth/flows/sso/sso-handlers';
 import { authStepUpHandlers } from '#/modules/auth/flows/step-up/step-up-handlers';
 import { authTotpsHandlers } from '#/modules/auth/flows/totps/totps-handlers';
+import { reencryptStoredValues } from '#/modules/auth/reencrypt-stored-values';
 import { accountSecurityEmail, invitationAddressEmail, magicLinkEmail, ssoRequiredEmail, stepUpEmail } from '../../../emails';
 
 const ltiProtocolPosts = new Set(['/auth/lti/login', '/auth/lti/launch']);
@@ -23,8 +24,12 @@ defineBackendModule({
     supporting magic links, passkeys (WebAuthn), and federated institutional SSO (such as SURFconext). Also includes
     LTI tool endpoints for Dynamic Registration, context member imports, import status listing, and connection key
     rotation.`,
-  // Daily: the steps of a rotation are days apart.
-  jobs: [{ name: 'lti.rotate-connection-keys', cron: '40 4 * * *', run: () => rotateLtiConnectionKeys() }],
+  jobs: [
+    // Daily: the steps of a rotation are days apart.
+    { name: 'lti.rotate-connection-keys', cron: '40 4 * * *', run: () => rotateLtiConnectionKeys() },
+    // Hourly: an operator waits for its log line before dropping an older data key.
+    { name: 'data-keys.rewrite', cron: '20 * * * *', run: () => reencryptStoredValues() },
+  ],
   routes: [
     { path: '/auth/', app: authGeneralHandlers },
     { path: '/auth/', app: authAccountHandlers },

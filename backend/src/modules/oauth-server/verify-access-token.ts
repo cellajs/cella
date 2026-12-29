@@ -6,6 +6,7 @@ import { type AccessScope, accessScopes, appConfig } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
+import { isDatabaseUnavailable } from '#/db/driver-client';
 import { type AuthMethod, knownAuthMethods } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
 import { type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
@@ -55,18 +56,17 @@ export function bearerJwtFrom(ctx: RequestContext): string | null {
 }
 
 /**
- * Verifies an access token locally: its audience must be one of the route's resources (RFC 8707).
- * @param audiences - The resources the route serves, all of one organization.
+ * Verifies an access token locally: its audience must be the resource the route serves (RFC 8707).
  * @throws AppError 401 `unauthorized` with `meta.reason` `token_expired` for an expired token, else `invalid_token`.
+ *   A failed read of the signing keys keeps its own error: it says nothing about the token.
  */
-export async function verifyAccessToken(jwt: string, audiences: ResourceRef[]): Promise<VerifiedAccessToken> {
+export async function verifyAccessToken(jwt: string, audience: ResourceRef): Promise<VerifiedAccessToken> {
+  const keySet = await getPublicJwkSet();
   try {
-    // An empty list never means any audience: a route without a resource accepts no token.
-    if (!audiences.length) throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'invalid_token' } });
     // Enforce `at+jwt` to distinguish access tokens from other issuer JWTs (RFC 9068 §4).
-    const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), {
+    const { payload } = await jwtVerify(jwt, keySet, {
       issuer: appConfig.oauthUrl,
-      audience: audiences.map(resourceUri),
+      audience: resourceUri(audience),
       typ: 'at+jwt',
     });
     const claims = accessTokenClaimsSchema.parse(payload);
@@ -85,7 +85,8 @@ export async function verifyAccessToken(jwt: string, audiences: ResourceRef[]): 
         return unhandled(claims);
     }
   } catch (error) {
-    if (error instanceof AppError) throw error;
+    // An unknown `kid` reads the signing keys again in here.
+    if (isDatabaseUnavailable(error)) throw error;
     const reason = error instanceof errors.JWTExpired ? 'token_expired' : 'invalid_token';
     throw new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
   }

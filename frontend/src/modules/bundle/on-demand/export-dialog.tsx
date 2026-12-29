@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { CircleCheckIcon, DownloadIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, InfoIcon, LoaderCircleIcon, PackageIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Bundle } from 'sdk';
@@ -304,7 +304,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
             disabled={!nameValid}
             aria-describedby={isOnline ? undefined : offlineId}
           >
-            <DownloadIcon />
+            <PackageIcon />
             {t('c:export')}
           </Button>
         </div>

@@ -2,7 +2,8 @@
 
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion';
 import { ChevronDownIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
+import { DateTooltip } from '~/modules/common/date-tooltip';
 import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { sheetLayerOf } from '~/modules/common/overlay/sheet-layer';
@@ -12,6 +13,7 @@ import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
 import { HelpText } from '~/modules/ui/help-toggle';
 import { cn } from '~/utils/cn';
+import { dateShort } from '~/utils/format-date';
 
 export const variantTextClasses: Record<StatusDotVariant, string> = {
   primary: 'text-primary',
@@ -91,13 +93,16 @@ export interface ExpandableTileProps extends TileHeadProps {
   actions?: ReactNode;
   /** What a person sets, under the facts and actions. While its tile is open, the page around the tile dims. */
   settings?: TileSettings;
+  /** What a tile without settings lists, in the settings' place. */
+  list?: ReactNode;
   className?: string;
   panelClassName?: string;
 }
 
 /** Goes inside an `Accordion`, each tile with a `value` of its own. */
-export function ExpandableTile({ value, lead, details, actions, settings, className, panelClassName, ...head }: ExpandableTileProps) {
+export function ExpandableTile({ value, lead, details, actions, settings, list, className, panelClassName, ...head }: ExpandableTileProps) {
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+  const below = settings?.content ?? list;
 
   const dismiss = () => {
     if (isDropdownPress()) return;
@@ -129,14 +134,12 @@ export function ExpandableTile({ value, lead, details, actions, settings, classN
         <ChevronDownIcon className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-data-panel-open/expandable-tile:rotate-180" />
       </AccordionPrimitive.Trigger>
       <AccordionContent className="pb-0">
-        <div className={cn('flex flex-col gap-3 pr-3 pb-3 pl-12', settings && 'gap-4 pb-4', panelClassName)}>
+        <div className={cn('flex flex-col gap-3 pr-3 pb-3 pl-12', below && 'gap-4 pb-4', panelClassName)}>
           {lead}
           {details && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{details}</dl>}
           {actions && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
         </div>
-        {settings && (
-          <div className="border-muted-foreground/30 flex flex-col gap-6 border-t border-dashed pt-4 pr-3 pb-4 pl-12">{settings.content}</div>
-        )}
+        {below && <div className="border-muted-foreground/30 flex flex-col gap-6 border-t border-dashed pt-4 pr-3 pb-4 pl-12">{below}</div>}
       </AccordionContent>
     </AccordionPrimitive.Item>
   );
@@ -146,15 +149,47 @@ interface ExpandableTileDetailProps {
   label: string;
   /** Takes the whole row, everywhere or on a phone, and wraps where another detail is cut off. */
   wide?: boolean | 'phone';
+  newRow?: boolean;
   children: ReactNode;
 }
 
-export function ExpandableTileDetail({ label, wide, children }: ExpandableTileDetailProps) {
+export function ExpandableTileDetail({ label, wide, newRow, children }: ExpandableTileDetailProps) {
   return (
-    <div className={cn('min-w-0', wide === 'phone' ? 'max-sm:col-span-full' : wide && 'col-span-full')}>
+    <div className={cn('min-w-0', newRow && 'sm:col-start-1', wide === 'phone' ? 'max-sm:col-span-full' : wide && 'col-span-full')}>
       <dt className="group-label text-xs">{label}</dt>
       <dd className={cn('text-sm', !wide && 'truncate')}>{children}</dd>
     </div>
+  );
+}
+
+export function TileDateDetail({ label, date, newRow }: { label: string; date: string; newRow?: boolean }) {
+  return (
+    <ExpandableTileDetail label={label} newRow={newRow}>
+      <DateTooltip date={date}>
+        <span>{dateShort(date)}</span>
+      </DateTooltip>
+    </ExpandableTileDetail>
+  );
+}
+
+interface TileSectionProps {
+  title: string;
+  help: string;
+  children: ReactNode;
+}
+
+/** A part of a tile's settings or list. */
+export function TileSection({ title, help, children }: TileSectionProps) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+      <HelpText content={help}>
+        <h4 id={titleId} className="text-sm font-medium">
+          {title}
+        </h4>
+      </HelpText>
+      {children}
+    </section>
   );
 }
 

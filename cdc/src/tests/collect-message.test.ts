@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../pipeline/record-flush', () => ({ recordFlush: vi.fn() }));
 vi.mock('../pipeline/sync-counters', () => ({ rebuildSyncCounters: vi.fn(async () => {}) }));
 
-vi.mock('../pipeline/parse-message', () => ({
+vi.mock('../pipeline/parse-message', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../pipeline/parse-message')>()),
   parseMessage: vi.fn(() => ({
     activity: {
       action: 'update',
@@ -39,7 +40,7 @@ const mocked = vi.mocked(parseMessage);
 const { recordFlush } = await import('../pipeline/record-flush');
 const { rebuildSyncCounters } = await import('../pipeline/sync-counters');
 
-const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id });
+const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id, organization_id: 'org-1' });
 
 const begin = (commitLsn: string) => collectMessage(commitLsn, { tag: 'begin', xid: 7, commitLsn, commitTime: BigInt(0) });
 const commit = (commitEndLsn: string) => collectMessage(commitEndLsn, { tag: 'commit', commitEndLsn } as never);
@@ -206,7 +207,7 @@ describe('collectMessage: the message of a recount', () => {
 
   it('flushes what came before it, then tells the fence the stream has passed', async () => {
     serviceWith();
-    fence.open('verify', '100:100:', 'fence-1');
+    fence.open('verify', '100:100:', 'fence-1', null);
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
@@ -228,7 +229,7 @@ describe('collectMessage: the message of a recount', () => {
 
   it('must not tell the fence when the subscription ended while it flushed: what was pending is read again', async () => {
     serviceWith();
-    fence.open('verify', '100:100:', 'fence-1');
+    fence.open('verify', '100:100:', 'fence-1', null);
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
@@ -360,7 +361,7 @@ describe('collectMessage: a bulk transaction', () => {
     expect(mocked).not.toHaveBeenCalled();
     expect(recordFlush).toHaveBeenCalledTimes(2);
     const committedAt = new Date(0).toISOString();
-    expect(rebuildSyncCounters).toHaveBeenCalledExactlyOnceWith('bulk_write', {
+    expect(rebuildSyncCounters).toHaveBeenCalledExactlyOnceWith('bulk_write', ['org-1'], {
       error: 'migrate:20261109_backfill',
       xid: 7,
       discardedChanges: { tasks: 3 },
@@ -380,6 +381,61 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/D8');
 
     expect(rebuildSyncCounters).not.toHaveBeenCalled();
+    expect(acknowledge.mock.calls).toEqual([['0/D8']]);
+  });
+
+  it.each([
+    { batch: 'only updates rows', tags: ['update', 'update'] as const, rebuilds: 0 },
+    { batch: 'creates a row', tags: ['update', 'insert'] as const, rebuilds: 1 },
+    { batch: 'deletes a row', tags: ['delete'] as const, rebuilds: 1 },
+  ])('rebuilds $rebuilds times for a backfill batch that $batch', async ({ tags, rebuilds }) => {
+    const { acknowledge } = serviceWith();
+
+    await begin('0/D0');
+    await collectMessage('0/C0', dmlMessage('insert', 'sync_bulk_writes', { id: 'bulk-1', label: 'stored-shape', last_id: 'tsk-9' }));
+    for (const tag of tags) await collectMessage('0/D1', mockDmlMessage(tag, 'tsk-1'));
+    await commit('0/D8');
+    await vi.runAllTimersAsync();
+
+    expect(rebuildSyncCounters).toHaveBeenCalledTimes(rebuilds);
+    expect(recordFlush).not.toHaveBeenCalled();
+    expect(acknowledge.mock.calls).toEqual([['0/D8']]);
+  });
+
+  const inOrganization = (tag: 'insert' | 'update' | 'delete', organizationId: string) =>
+    dmlMessage(tag, 'attachments', { id: 'att-1', organization_id: organizationId });
+  it.each([
+    { of: 'one organization', changes: [inOrganization('insert', 'org-1'), inOrganization('update', 'org-1')], rebuilt: ['org-1'] },
+    { of: 'two organizations', changes: [inOrganization('update', 'org-1'), inOrganization('delete', 'org-2')], rebuilt: ['org-1', 'org-2'] },
+    {
+      of: 'an organization and a user',
+      changes: [inOrganization('update', 'org-1'), dmlMessage('update', 'users', { id: 'usr-1' })],
+      rebuilt: ['org-1'],
+    },
+    {
+      of: 'an organization row and a tenant row',
+      changes: [dmlMessage('update', 'organizations', { id: 'org-1' }), dmlMessage('delete', 'tenants', { id: 'org-2' })],
+      rebuilt: ['org-1', 'org-2'],
+    },
+    { of: 'a user alone', changes: [dmlMessage('update', 'users', { id: 'usr-1' })], rebuilt: null },
+    {
+      of: 'a backfill batch that creates a row in one of its organizations',
+      backfill: true,
+      changes: [inOrganization('update', 'org-1'), inOrganization('insert', 'org-2')],
+      rebuilt: ['org-2'],
+    },
+  ])('rebuilds the organizations whose counters $of can move', async ({ backfill = false, changes, rebuilt }) => {
+    const { acknowledge } = serviceWith();
+
+    await begin('0/D0');
+    await collectMessage(
+      '0/C0',
+      dmlMessage('insert', 'sync_bulk_writes', { id: 'bulk-1', label: 'stored-shape', last_id: backfill ? 'att-1' : null }),
+    );
+    for (const change of changes) await collectMessage('0/D1', change);
+    await commit('0/D8');
+
+    expect(vi.mocked(rebuildSyncCounters).mock.calls.map(([, organizationIds]) => organizationIds)).toEqual(rebuilt ? [rebuilt] : []);
     expect(acknowledge.mock.calls).toEqual([['0/D8']]);
   });
 

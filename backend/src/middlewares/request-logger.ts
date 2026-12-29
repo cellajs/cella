@@ -19,7 +19,7 @@ export const requestLoggerMiddleware: MiddlewareHandler<Env> = async (ctx, next)
   const status = ctx.res.status;
   const responseTime = Date.now() - start;
   const { user, organizationId, requestId, session } = ctx.var;
-  // Absent without a user: an exported `user.id` is a user's id.
+  // Absent without a user: on every line a `userId` is a user's id.
   const userId = user?.id;
   const sessionId = session?.id;
 

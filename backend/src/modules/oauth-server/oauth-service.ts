@@ -4,6 +4,7 @@ import '#/lib/tracing';
 import { createServer, type Server } from 'node:http';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
+import { closeServer } from 'shared/service/service-lifecycle';
 import { baseLog } from '#/lib/pino';
 
 let server: Server | undefined;
@@ -48,7 +49,7 @@ export async function startOauthService(): Promise<void> {
 }
 
 /** Stops the key check and closes the OAuth service's listener. */
-export function stopOauthService(): void {
+export function stopOauthService(): Promise<void> {
   clearInterval(keyCheckTimer);
-  server?.close();
+  return closeServer(server);
 }

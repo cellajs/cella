@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "89e37384-8180-4dd5-bcc7-188308c1851c",
+  "prevIds": [
+    "630e567a-2ba4-4853-b6dc-6c8589224b83"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_bulk_writes",
+        "last_id"
+      ],
+      "writes": [
+        "s|col|public.sync_bulk_writes.last_id",
+        "n|col|public.sync_bulk_writes.last_id",
+        "e|col|public.sync_bulk_writes.last_id"
+      ],
+      "reads": [
+        "n|tbl|public.sync_bulk_writes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sync_incidents",
+        "organization_ids"
+      ],
+      "writes": [
+        "s|col|public.sync_incidents.organization_ids",
+        "n|col|public.sync_incidents.organization_ids",
+        "e|col|public.sync_incidents.organization_ids"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_bulk_writes",
+        "name": "last_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sync_incidents",
+        "name": "organization_ids",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

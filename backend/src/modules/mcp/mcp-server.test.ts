@@ -10,7 +10,7 @@ import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
 import { publicGuard } from '#/middlewares/guard';
 import type { JsonRpcMessage } from '#/modules/mcp/mcp-schema';
-import { handleMcpMessage, protocolVersions } from '#/modules/mcp/mcp-server';
+import { handleMcpMessage } from '#/modules/mcp/mcp-server';
 import { buildMcpTools, type McpToolDescriptor } from '#/modules/mcp/mcp-tools';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
@@ -19,18 +19,20 @@ import { defaultHook } from '#/utils/default-hook';
 const contextWith = (scopes: string[] | null) =>
   ({
     var: { actor: { kind: 'service_account', scopes }, organizationId: 'org-1' },
-    req: { url: 'http://localhost/organizations/org-1/mcp', header: () => undefined },
+    req: {
+      url: 'http://localhost/organizations/org-1/mcp',
+      header: (name: string) => (name === 'mcp-protocol-version' ? '2025-11-25' : undefined),
+    },
     env: undefined,
   }) as unknown as RequestContext & OrgContext;
 
 const { apiApp } = await import('#/routes');
 const appTools = buildMcpTools(apiApp);
-const handle = (scopes: string[] | null, message: JsonRpcMessage) => handleMcpMessage(contextWith(scopes), message, appTools);
+const handle = async (scopes: string[] | null, message: JsonRpcMessage) => (await handleMcpMessage(contextWith(scopes), message, appTools))?.body;
 
 describe('mcp-server', () => {
   it('responds to initialize with protocol version, capabilities, and server info', async () => {
     const res = await handle(null, { jsonrpc: '2.0', id: 1, method: 'initialize' });
-    expect(res).not.toBeNull();
     const result = res?.result as Record<string, unknown>;
     expect(result.protocolVersion).toBeTypeOf('string');
     expect(result.capabilities).toMatchObject({ tools: { listChanged: false } });
@@ -40,9 +42,9 @@ describe('mcp-server', () => {
   // MCP lifecycle: the requested revision when the server implements it, else another it does; never one it does not.
   it.each([
     ['2025-06-18', '2025-06-18'],
-    ['2026-07-28', protocolVersions[0]],
-    ['2099-01-01', protocolVersions[0]],
-    [undefined, protocolVersions[0]],
+    ['2026-07-28', '2025-11-25'],
+    ['2099-01-01', '2025-11-25'],
+    [undefined, '2025-11-25'],
   ])('responds to initialize asking for %s with %s', async (requested, chosen) => {
     const res = await handle(null, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: requested } });
     expect(res?.result).toMatchObject({ protocolVersion: chosen });
@@ -106,7 +108,7 @@ describe('mcp-server', () => {
 
   it('returns no response for notifications', async () => {
     const res = await handle(null, { jsonrpc: '2.0', method: 'notifications/initialized' });
-    expect(res).toBeNull();
+    expect(res).toBeUndefined();
   });
 
   it('errors on unknown method (method not found)', async () => {
@@ -154,8 +156,10 @@ describe('mcp-server', () => {
     app.route('/:organizationId/things', failing);
     const failingTools = buildMcpTools(app);
 
-    const call = (name: string, args = {}) =>
-      handleMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, failingTools);
+    const call = async (name: string, args = {}) => {
+      const message = { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } };
+      return (await handleMcpMessage(contextWith(null), message, failingTools))?.body;
+    };
 
     it('turns an argument the route rejects into a result the model can act on', async () => {
       const rejected = await call('numberedThingTool', { number: 'seven' });
@@ -174,7 +178,8 @@ describe('mcp-server', () => {
       expect(message).not.toBe('');
 
       const res = await call('missingThingTool');
-      expect(res?.result).toEqual({ content: [{ type: 'text', text: `not_found: ${message}` }], isError: true });
+      const text = `not_found: ${message} {"entityType":"attachment"}`;
+      expect(res?.result).toEqual({ content: [{ type: 'text', text }], isError: true });
     });
   });
 

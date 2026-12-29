@@ -2,16 +2,27 @@
 
 import type { CatchUpMyStreamResponse } from 'sdk';
 import { appConfig, syncAwayMarginDays } from 'shared';
-import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import { enqueueRange } from '~/query/sync/fetch-prioritizer';
+import { backgroundTierMs } from '~/query/sync/on-screen';
 import { handleStreamSignal } from '~/query/sync/stream-signals';
 import { invalidateLane, noteRoles, startOver } from '~/query/sync/sync-cursor';
 import { emitRowsMissed } from '~/query/sync/sync-events';
-import { cursorOf, keepOrgs, type Lane, lastMoveOf, setLastMove, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
+import {
+  cursorOf,
+  generationOf,
+  keepOrgs,
+  type Lane,
+  lastMoveOf,
+  setGeneration,
+  setLastMove,
+  setSignalCounter,
+  signalCounterOf,
+  syncStore,
+} from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
 import { pause } from '~/utils/waits';
 
@@ -23,16 +34,23 @@ export async function declareLanesFromMemberships(): Promise<void> {
   keepOrgs(new Set(memberships.map((membership) => membership.organizationId)));
 }
 
+/** The organizations whose sync counters were rebuilt since this client's last catchup: its cursors in them no longer apply. */
+const rebuiltIdsOf = (organizations: CatchUpMyStreamResponse['organizations']): string[] =>
+  Object.entries(organizations).flatMap(([organizationId, { generation }]) => {
+    const known = generationOf(organizationId);
+    return known !== undefined && known !== generation ? [organizationId] : [];
+  });
+
 /**
  * Initializes lane cursors or queues the changes between each lane's cursor and the server frontier.
  * @throws The reason of `signal` when it aborts the wait before a full reset.
  */
 export async function handleStreamCatchup(response: CatchUpMyStreamResponse, signal?: AbortSignal): Promise<void> {
-  const { organizations, lanes, generation } = response;
-  const { generation: known } = syncStore.getState();
-  if (known !== null && known !== generation) {
-    // Every client hears of the rebuild at once: each resets at its own moment of the widest jitter window.
-    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow));
+  const { organizations, lanes } = response;
+  const announcedIds = rebuiltIdsOf(organizations);
+  if (announcedIds.length > 0) {
+    // Every client of a rebuilt organization hears of it at once: each resets at its own moment of the widest jitter window.
+    const jitterWindowMs = Math.max(...announcedIds.map((organizationId) => organizations[organizationId].jitterWindow));
     await pause(Math.random() * Math.min(jitterWindowMs, backgroundTierMs.max), signal);
   }
   // Read after the wait: another catchup of this browser tab may have reset the store meanwhile.
@@ -40,14 +58,16 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse, sig
   // First catchup records frontiers only; route loaders just fetched fresh data.
   const isFirstCatchup = held.caughtUpAt === null;
 
-  const rebuilt = held.generation !== null && held.generation !== generation;
   // Trigger full reset if disconnected longer than tombstone retention (minus safety margin).
   const away = held.caughtUpAt !== null && Date.now() - held.caughtUpAt > (appConfig.retention.deletedDays - syncAwayMarginDays) * dayMs;
-  if (rebuilt || away) {
-    console.debug(`[Catchup] ${rebuilt ? 'The sync counters were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
-    startOver(lanes);
+  const resetIds = away ? Object.keys(held.orgs) : rebuiltIdsOf(organizations);
+  if (resetIds.length > 0) {
+    const reason = away ? 'Away longer than tombstones live' : 'The sync counters were rebuilt';
+    console.debug(`[Catchup] ${reason} → synced data of ${resetIds.length} orgs refetched`);
+    startOver(resetIds, lanes);
   }
-  syncStore.setState({ generation, caughtUpAt: Date.now() });
+  for (const [organizationId, { generation }] of Object.entries(organizations)) setGeneration(organizationId, generation);
+  syncStore.setState({ caughtUpAt: Date.now() });
 
   for (const { organizationId, productType, frontier = 0, lastMoveSeq } of lanes) {
     if (!hasEntityQueryKeys(productType)) continue;

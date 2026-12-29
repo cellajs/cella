@@ -1,8 +1,8 @@
 // review:unreviewed
 
+import { type Link, TraceFlags } from '@opentelemetry/api';
 import { sql } from 'drizzle-orm';
-import { type EntityType, hierarchy, type ProductEntityType } from 'shared';
-import type { CleanSpanAttributes } from 'shared/telemetry/tracing';
+import { hierarchy, type ProductEntityType } from 'shared';
 import { chunks } from 'shared/utils/chunks';
 import { type ActivityModel, activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
@@ -11,7 +11,7 @@ import { cdcDb } from '../lib/db';
 import { addCounts, fence, plainCounts } from '../lib/fence';
 import { log } from '../lib/pino';
 import { withSpan } from '../lib/tracing';
-import type { CounterDeltas, PendingChange, PendingEntry } from '../types';
+import type { Act, CounterDeltas, PendingChange, PendingEntry } from '../types';
 import { applyFlushDeltas } from '../utils/apply-flush-deltas';
 import { isSequenceable, planFlushDeltas } from '../utils/plan-flush-deltas';
 import { sendNamedEvents } from './send-named-events';
@@ -27,28 +27,15 @@ const activityChunkSize = 1000;
 /** Row ids per `seq` read-back query on redelivery (one parameter each). */
 const readBackChunkSize = 5000;
 
-/** Span attributes for a CDC message handoff. */
-const cdcAttributes = ({ lsn, tag, table }: { lsn: string; tag: string; table: string }): CleanSpanAttributes => ({
-  'cdc.lsn': lsn,
-  'cdc.tag': tag,
-  'cdc.table': table,
-});
-
-interface ActivityInput {
-  type: string;
-  /** Null for acts, which modify no table row. */
-  action: string | null;
-  subjectId?: string | null;
-  entityType?: EntityType | null;
+/** One link per trace among the writes; an activity without its trace or its span gets none. The SDK keeps 128 and counts the rest. */
+function linksOf(activities: Act[]): Link[] {
+  const linkByTraceId = new Map<string, Link>();
+  for (const { traceId, sourceDetails } of activities) {
+    const spanId = sourceDetails?.spanId;
+    if (traceId && spanId) linkByTraceId.set(traceId, { context: { traceId, spanId, traceFlags: TraceFlags.NONE, isRemote: true } });
+  }
+  return [...linkByTraceId.values()];
 }
-
-/** Span attributes for an activity recording span; defaults missing subject to `'unknown'`. */
-const activityAttributes = (input: ActivityInput): CleanSpanAttributes => ({
-  'activity.type': input.type,
-  'activity.action': input.action,
-  'activity.subject_id': input.subjectId ?? 'unknown',
-  'activity.entity_type': input.entityType ?? null,
-});
 
 function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
   return tableMeta.kind === 'entity' && hierarchy.isProduct(tableMeta.type) ? tableMeta.type : null;
@@ -74,8 +61,8 @@ async function persistFlush(prepared: PreparedChange[], acts: ActivityModel[]): 
     freshActs = acts.filter(({ id }) => insertedIds.has(id));
     if (fresh.length > 0) {
       const plan = planFlushDeltas(fresh);
-      // Exclude transactions already visible to an active recount snapshot.
-      const seen = fresh.filter((change) => fence.sawTransaction(change.xid));
+      // Exclude changes an active recount already counted.
+      const seen = fresh.filter(({ xid, result }) => fence.sawChange(xid, result.activity.organizationId));
       if (seen.length > 0) {
         counted = plainCounts(planFlushDeltas(seen).countDeltasByChannelId);
         // Rebuilds already counted these rows; verify fences only track them for comparison.
@@ -115,22 +102,25 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
   // Acts are persisted to activities only and not forwarded to the API.
   const prepared: PreparedChange[] = [];
   const acts: ActivityModel[] = [];
-  for (const entry of transactions.flat()) {
+  const entries = transactions.flat();
+  for (const entry of entries) {
     if ('result' in entry) prepared.push({ change: entry, activity: { ...entry.result.activity, id: generateActivityId(entry) } });
     else acts.push({ ...entry.activity, id: actId(entry.lsn) });
   }
 
-  const first = prepared[0]?.activity ?? acts[0];
-  const { fresh, freshActs } = await withSpan('cdc.activity.create', activityAttributes(first), () => persistFlush(prepared, acts));
+  const attributes = { 'cdc.lsn': entries[0].lsn, 'cdc.changes': prepared.length, 'cdc.acts': acts.length };
+  const links = linksOf([...prepared.map(({ activity }) => activity), ...acts]);
+  await withSpan('cdc.flush', { attributes, links }, () => persistAndSend(prepared, acts));
+}
+
+async function persistAndSend(prepared: PreparedChange[], acts: ActivityModel[]): Promise<void> {
+  const { fresh, freshActs } = await persistFlush(prepared, acts);
   // Started before the hand-over: after a failed one these changes are no longer new, and no replay sends their events.
   void sendNamedEvents(fresh, freshActs);
 
   // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {
-    if (productTypeOf(change)) continue;
-    await withSpan('cdc.message.send', cdcAttributes({ lsn: change.lsn, tag: activity.action, table: activity.tableName }), async (traceContext) =>
-      sendMessageToApi(activity, change.result.rowData, traceContext),
-    );
+    if (!productTypeOf(change)) sendMessageToApi(activity, change.result.rowData);
   }
 
   // Batch product rows by type and action, one message per place in the hierarchy.
@@ -143,18 +133,16 @@ export async function recordFlush(transactions: PendingEntry[][]): Promise<void>
     const { productType, activity } = group[0];
     const { action } = activity;
 
-    await withSpan('cdc.message.send', cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
-      // Read `seq` after persistence (assigned now or read back on redelivery).
-      const rows = group.map((item) => ({
-        activity: item.activity,
-        rowData: item.change.result.rowData,
-        seq: item.change.seq,
-        movedFrom: item.change.result.movedFrom,
-      }));
-      sendProductMessagesToApi(productType, rows, traceContext);
-      // Runs outside the flush transaction; failures abort the flush.
-      if (action === 'delete') await stripEmbeddingReferences(productType, changes);
-    });
+    // Read `seq` after persistence (assigned now or read back on redelivery).
+    const rows = group.map((item) => ({
+      activity: item.activity,
+      rowData: item.change.result.rowData,
+      seq: item.change.seq,
+      movedFrom: item.change.result.movedFrom,
+    }));
+    sendProductMessagesToApi(productType, rows);
+    // Runs outside the flush transaction; failures abort the flush.
+    if (action === 'delete') await stripEmbeddingReferences(productType, changes);
 
     log.trace('Group processed', { groupSize: group.length, entityType: activity.entityType, action });
   }

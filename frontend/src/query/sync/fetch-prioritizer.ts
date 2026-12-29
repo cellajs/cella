@@ -3,17 +3,16 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { jitterHash } from 'shared/sync/jitter-hash';
-import { backgroundTierMs } from 'shared/sync/sync-pace';
 import { uuidv7 } from 'uuidv7';
 import { isPageVisible, onPageVisibilityChange } from '~/lib/page-visibility';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
-import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
+import { backgroundTierMs, getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
 import * as cacheOps from '~/query/sync/sync-cache';
 import { applyRange, invalidateLane, type LaneRange, rangeOf } from '~/query/sync/sync-cursor';
 import { emitRowsMissed, emitSyncedRows } from '~/query/sync/sync-events';
-import { cursorOf, type Lane, syncStore } from '~/query/sync/sync-store';
+import { cursorOf, generationOf, type Lane } from '~/query/sync/sync-store';
 import { getRouter } from '~/routes/-router-instance';
 
 // One id per page load: browser tabs of one user fetch at different moments of a jitter window.
@@ -162,7 +161,7 @@ async function flushDue(): Promise<void> {
 async function flushGroup(pending: OwedRange): Promise<void> {
   const { productType, organizationId, untilSeq, generation } = pending;
   // Sync counters were reset while queued; `applyRange` would reject the response.
-  if (generation !== null && generation !== syncStore.getState().generation) return;
+  if (generation !== undefined && generation !== generationOf(organizationId)) return;
 
   // Advance `afterSeq` to the latest cursor and skip if already covered.
   const range = { ...pending, afterSeq: cursorOf(pending) ?? pending.afterSeq };

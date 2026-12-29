@@ -30,6 +30,14 @@ const challengeHeader = {
   },
 } satisfies Record<string, HeaderDoc>;
 
+const scopeChallengeHeader = {
+  'WWW-Authenticate': {
+    description:
+      'Sent when an access token lacks a scope the operation requires. Contains a `Bearer` challenge with `error="insufficient_scope"` and the required `scope` (RFC 6750), which a client uses to request a token with more scopes.',
+    schema: { type: 'string' },
+  },
+} satisfies Record<string, HeaderDoc>;
+
 const retryAfterHeader = {
   'Retry-After': { description: 'Minimum number of seconds to wait before retrying (at least 1).', schema: { type: 'integer', minimum: 1 } },
 } satisfies Record<string, HeaderDoc>;
@@ -67,6 +75,7 @@ const errorResponseOptions = [
     description: 'Forbidden',
     schemaDescription:
       'The caller is authenticated but not authorized for this action, either due to insufficient permissions or a missing step-up check. Check `type` for the specific reason, such as `step_up_required`.',
+    headers: scopeChallengeHeader,
   },
   {
     code: 404,

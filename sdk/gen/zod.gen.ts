@@ -387,6 +387,17 @@ export const zConnection = z.object({
 });
 
 /**
+ * Registered LTI platform with the number of contexts it launched.
+ */
+export const zLtiConnection = zConnection.and(
+  z.object({
+    contextCount: z.int(),
+    issueCount: z.int(),
+    importIssue: z.enum(['register_again', 'scope_not_granted', 'token_rejected']).nullable(),
+  }),
+);
+
+/**
  * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.
  */
 export const zStreamChange = z.object({
@@ -462,7 +473,16 @@ export const zLtiInstallation = z.object({
   ),
   channelTypes: z.array(z.enum(['organization'])),
   status: z.enum(['pending', 'active', 'disabled']),
+  tabCounts: z.array(
+    z.object({
+      channelType: z.enum(['organization']),
+      count: z.int(),
+    }),
+  ),
   approvedAt: z.string().nullable(),
+  approvedBy: zActorRef.nullable(),
+  disabledAt: z.string().nullable(),
+  disabledBy: zActorRef.nullable(),
   createdAt: z.string(),
   updatedAt: z.string().nullable(),
   createdBy: zActorRef.nullable(),
@@ -727,6 +747,7 @@ export const zApiKey = z.object({
   revokedAt: z.string().nullable(),
   createdBy: zActorRef.nullable(),
   createdAt: z.string(),
+  revokedBy: zActorRef.nullable(),
 });
 
 /**
@@ -1685,6 +1706,10 @@ export const zListLtiContextsQuery = z.object({
   skip: z.int().gte(0).optional().default(0),
   connectionId: z.uuid().optional(),
   channelId: z.uuid().optional(),
+  hasImportIssue: z
+    .union([z.enum(['true', 'false']), z.boolean()])
+    .optional()
+    .default('false'),
   orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt desc'),
 });
 
@@ -2014,7 +2039,7 @@ export const zListLtiConnectionsQuery = z.object({
  * LTI connections
  */
 export const zListLtiConnectionsResponse = z.object({
-  results: z.array(zConnection),
+  results: z.array(zLtiConnection),
   nextPageToken: z.string().optional(),
   totalSize: z.int().gte(0),
   totalCapped: z.literal(true).optional(),
@@ -2042,6 +2067,20 @@ export const zDeleteLtiConnectionPath = z.object({
  * Connection deleted
  */
 export const zDeleteLtiConnectionResponse = z.void();
+
+export const zUpdateLtiConnectionBody = z.object({
+  status: z.enum(['active', 'disabled']),
+});
+
+export const zUpdateLtiConnectionPath = z.object({
+  organizationId: z.string().max(50),
+  ltiConnectionId: z.string().max(50),
+});
+
+/**
+ * LTI connection updated
+ */
+export const zUpdateLtiConnectionResponse = zLtiConnection;
 
 export const zCheckSlugBody = z.object({
   slug: z
@@ -2125,6 +2164,7 @@ export const zCatchUpMyStreamResponse = z.object({
     z.string(),
     z.object({
       signals: z.record(z.string(), z.int()),
+      generation: z.int(),
       jitterWindow: z.int(),
     }),
   ),
@@ -2136,7 +2176,6 @@ export const zCatchUpMyStreamResponse = z.object({
       lastMoveSeq: z.int().optional(),
     }),
   ),
-  generation: z.int(),
 });
 
 export const zResolveLinkCardBody = z.object({
@@ -2197,48 +2236,6 @@ export const zListLtiInstallationsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
-export const zListLtiInstallationTabsPath = z.object({
-  organizationId: z.string().max(50),
-  ltiInstallationId: z.string().max(50),
-});
-
-export const zListLtiInstallationTabsQuery = z.object({
-  pageToken: z.string().max(2048).optional(),
-  maxPageSize: z.int().gte(0).optional(),
-  skip: z.int().gte(0).optional().default(0),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
-});
-
-/**
- * LTI installation tabs
- */
-export const zListLtiInstallationTabsResponse = z.object({
-  results: z.array(
-    z.object({
-      id: z.string(),
-      channelType: z.enum(['organization']),
-      channelId: z.string(),
-      enabled: z.boolean(),
-      audience: z.enum(['members', 'editors']),
-      channelName: z.string(),
-      blockReason: z
-        .enum([
-          'lti_tab_switched_off',
-          'lti_installation_not_active',
-          'lti_tab_type_holds_no_tabs',
-          'lti_tab_type_not_allowed',
-          'lti_tab_channel_archived',
-        ])
-        .nullable(),
-      deletable: z.boolean(),
-    }),
-  ),
-  nextPageToken: z.string().optional(),
-  totalSize: z.int().gte(0),
-  totalCapped: z.literal(true).optional(),
-  positionLost: z.literal(true).optional(),
-});
-
 export const zApproveLtiInstallationPath = z.object({
   organizationId: z.string().max(50),
   ltiInstallationId: z.string().max(50),
@@ -2292,9 +2289,9 @@ export const zListLtiTabsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
+  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
 });
 
 /**
@@ -2342,9 +2339,9 @@ export const zListLtiResourceLinksQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
   skip: z.int().gte(0).optional().default(0),
-  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
+  orderBy: z.enum(['createdAt', 'createdAt asc', 'createdAt desc']).optional().default('createdAt asc'),
 });
 
 /**
@@ -2465,41 +2462,25 @@ export const zGetMcpProtectedResourceMetadataPath = z.object({
  */
 export const zGetMcpProtectedResourceMetadataResponse = zProtectedResourceMetadata;
 
-export const zReceiveMcpMessageBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
+export const zReceiveMcpMessageBody = z.unknown();
 
 export const zReceiveMcpMessagePath = z.object({
   organizationId: z.string().max(50),
 });
 
 export const zReceiveMcpMessageResponse = z.union([
-  z.union([
-    z.object({
-      jsonrpc: z.enum(['2.0']),
-      id: z.union([z.string(), z.number()]).nullable(),
-      result: z.unknown().optional(),
-      error: z
-        .object({
-          code: z.int(),
-          message: z.string(),
-          data: z.unknown().optional(),
-        })
-        .optional(),
-    }),
-    z.array(
-      z.object({
-        jsonrpc: z.enum(['2.0']),
-        id: z.union([z.string(), z.number()]).nullable(),
-        result: z.unknown().optional(),
-        error: z
-          .object({
-            code: z.int(),
-            message: z.string(),
-            data: z.unknown().optional(),
-          })
-          .optional(),
-      }),
-    ),
-  ]),
+  z.object({
+    jsonrpc: z.enum(['2.0']),
+    id: z.union([z.string(), z.number()]).nullable(),
+    result: z.unknown().optional(),
+    error: z
+      .object({
+        code: z.int(),
+        message: z.string(),
+        data: z.unknown().optional(),
+      })
+      .optional(),
+  }),
   z.unknown(),
 ]);
 

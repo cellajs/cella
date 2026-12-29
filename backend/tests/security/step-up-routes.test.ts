@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   createApiKey,
   createPasskey,
@@ -14,6 +14,7 @@ import {
   startSsoAddIdentity,
   stepUp,
   toggleMfa,
+  updateLtiConnection,
   updateMembership,
   updateServiceAccount,
 } from 'sdk';
@@ -24,6 +25,7 @@ import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
+import { connectionsTable } from '#/modules/connections/connections-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -56,7 +58,7 @@ import {
   type TestSession,
 } from './session-helpers';
 
-setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] });
+setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso', 'lti'] });
 
 afterEach(async () => await clearSecurityTestData());
 
@@ -336,6 +338,42 @@ describe('account-security routes need a step-up', async () => {
     await expectStepUpRequired(await setStatus(stale, 'active'));
     expect((await issuing.accounts())[0]?.status).toBe('disabled');
     expect((await setStatus(factor, 'active')).response.status).toBe(200);
+  });
+
+  it("must not re-enable a disabled LTI connection without a second factor, or as another organization's admin", async () => {
+    const { path, admin } = await keyIssuing('platform-enabler');
+    const [{ id }] = await db
+      .insert(connectionsTable)
+      .values({
+        ...path,
+        kind: 'lti',
+        issuer: 'https://lms.test',
+        clientId: 'lms',
+        name: 'lms',
+        status: 'active',
+        privateJwk: 'a key the check needs, never decrypted',
+      })
+      .returning();
+    const setStatus = (session: TestSession, status: 'active' | 'disabled', of = path) =>
+      call(updateLtiConnection, { path: { ...of, ltiConnectionId: id }, body: { status }, headers: session.headers });
+
+    const stale = await insertStaleSession(admin);
+    expect(dataOf(await setStatus(stale, 'disabled'))).toMatchObject({ status: 'disabled', updatedBy: { id: admin.id } });
+    await expectStepUpRequired(await setStatus(stale, 'active'));
+
+    const other = await keyIssuing('other-platform-enabler');
+    await insertPasskey(other.admin);
+    const otherFactor = await insertSteppedUpSession(other.admin, 'passkey');
+    await expectRejection(await setStatus(otherFactor, 'active', other.path), 404, 'not_found');
+    expect((await setStatus(otherFactor, 'active')).response.status).toBe(403);
+    expect(await db.$count(connectionsTable, and(eq(connectionsTable.id, id), eq(connectionsTable.status, 'disabled')))).toBe(1);
+
+    // Positive control. The second request changes nothing and returns the stored row, without its private key.
+    await insertPasskey(admin);
+    const factor = await insertSteppedUpSession(admin, 'passkey');
+    const enabled = dataOf(await setStatus(factor, 'active'));
+    expect(enabled.status).toBe('active');
+    expect(dataOf(await setStatus(factor, 'active'))).toEqual(enabled);
   });
 
   it("must not pass the guard via a step-up of the user's other session", async () => {

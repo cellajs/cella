@@ -274,9 +274,6 @@ import type {
   ListLtiInstallationsData,
   ListLtiInstallationsErrors,
   ListLtiInstallationsResponses,
-  ListLtiInstallationTabsData,
-  ListLtiInstallationTabsErrors,
-  ListLtiInstallationTabsResponses,
   ListLtiMembersData,
   ListLtiMembersErrors,
   ListLtiMembersResponses,
@@ -464,6 +461,9 @@ import type {
   UpdateConnectionData,
   UpdateConnectionErrors,
   UpdateConnectionResponses,
+  UpdateLtiConnectionData,
+  UpdateLtiConnectionErrors,
+  UpdateLtiConnectionResponses,
   UpdateLtiInstallationData,
   UpdateLtiInstallationErrors,
   UpdateLtiInstallationResponses,
@@ -576,7 +576,6 @@ import {
   zListLtiConnectionsResponse,
   zListLtiContextsResponse,
   zListLtiInstallationsResponse,
-  zListLtiInstallationTabsResponse,
   zListLtiMembersResponse,
   zListLtiResourceLinksResponse,
   zListLtiTabsResponse,
@@ -631,6 +630,7 @@ import {
   zUnsubscribeNotificationsResponse,
   zUpdateAttachmentResponse,
   zUpdateConnectionResponse,
+  zUpdateLtiConnectionResponse,
   zUpdateLtiInstallationResponse,
   zUpdateLtiResourceLinkResponse,
   zUpdateMembershipResponse,
@@ -663,7 +663,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * List attachments
  *
- * Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.
+ * Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns results and nextPageToken for pagination.
  *
  * **GET /organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
  *
@@ -2061,6 +2061,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
  * @param {integer=} options.query.skip - `integer` (optional)
  * @param {string=} options.query.connectionId - `string` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
+ * @param {enum | boolean=} options.query.hasImportIssue - `enum | boolean` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
@@ -2402,7 +2403,7 @@ export const updateConnection = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI connections
  *
- * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
+ * Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.
  *
  * **GET /organizations/{organizationId}/lti-connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/lti-connections) ·· _connections · cella_
  *
@@ -2464,6 +2465,33 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
     responseStyle: 'data',
     url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
     ...options,
+  });
+
+/**
+ * Update LTI connection
+ *
+ * Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.
+ *
+ * **PATCH /organizations/{organizationId}/lti-connections/{ltiConnectionId}** ·· [updateLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/organizations/{organizationId}/lti-connections/{ltiConnectionId}) ·· _connections · cella_
+ *
+ * @param {updateLtiConnectionData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.path.ltiConnectionId - `string`
+ * @param {enum} options.body.status - `enum`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const updateLtiConnection = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateLtiConnectionData, ThrowOnError>,
+): RequestResult<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).patch<UpdateLtiConnectionResponses, UpdateLtiConnectionErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zUpdateLtiConnectionResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**
@@ -2572,7 +2600,7 @@ export const getMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Stream catchup
  *
- * Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per-organization signal counters.
+ * Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per organization its signal counters and sync counter generation.
  *
  * **POST /me/stream:catch-up** ·· [catchUpMyStream](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/me/stream:catch-up) ·· _entities · cella_
  *
@@ -2650,7 +2678,7 @@ export const startLtiToolRegistration = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI installations
  *
- * Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.
+ * Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details and how many tabs each has. Requires permission to update the organization.
  *
  * **GET /organizations/{organizationId}/lti-installations** ·· [listLtiInstallations](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-installations) ·· _lti-platform · cella_
  *
@@ -2669,32 +2697,6 @@ export const listLtiInstallations = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zListLtiInstallationsResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/lti-installations',
-    ...options,
-  });
-
-/**
- * Get LTI installation tabs
- *
- * Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.
- *
- * **GET /organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs** ·· [listLtiInstallationTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs) ·· _lti-platform · cella_
- *
- * @param {listLtiInstallationTabsData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.path.ltiInstallationId - `string`
- * @param {string=} options.query.pageToken - `string` (optional)
- * @param {integer=} options.query.maxPageSize - `integer` (optional)
- * @param {integer=} options.query.skip - `integer` (optional)
- * @param {enum=} options.query.orderBy - `enum` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 429
- */
-export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
-  options: Options<ListLtiInstallationTabsData, ThrowOnError>,
-): RequestResult<ListLtiInstallationTabsResponses, ListLtiInstallationTabsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).get<ListLtiInstallationTabsResponses, ListLtiInstallationTabsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zListLtiInstallationTabsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs',
     ...options,
   });
 
@@ -2783,9 +2785,9 @@ export const updateLtiInstallation = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
- * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
+ * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listLtiTabs = <ThrowOnError extends boolean = true>(
@@ -2810,9 +2812,9 @@ export const listLtiTabs = <ThrowOnError extends boolean = true>(
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
- * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
+ * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
@@ -2978,7 +2980,7 @@ export const getMcpProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * MCP endpoint
  *
- * Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.
+ * Handles one Model Context Protocol message (JSON-RPC 2.0 over Streamable HTTP) authenticated with an authorization server access token. The `MCP-Protocol-Version` header selects the revision: `2026-07-28` (`server/discover`, `tools/list`, `tools/call`, with the protocol version and client capabilities in the `_meta` of each request), or, with an older supported revision or no header, the revisions that open with `initialize`. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge. Disallowed browser `Origin` headers return 403, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.
  *
  * **POST /organizations/{organizationId}/mcp** ·· [receiveMcpMessage](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/organizations/{organizationId}/mcp) ·· _mcp · cella_
  *

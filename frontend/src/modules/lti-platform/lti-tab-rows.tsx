@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, ChevronDownIcon, PencilIcon, UsersIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { CheckIcon, ChevronDownIcon, PencilIcon, UsersIcon, XIcon } from 'lucide-react';
+import { type MouseEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LtiResourceLink } from 'sdk';
 import { zLtiResourceLink } from 'sdk/zod.gen';
@@ -15,7 +15,12 @@ import { NamedText } from '~/modules/common/named-text';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { launchHosts } from '~/modules/lti-platform/lti-tabs';
-import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiResourceLinkMutation } from '~/modules/lti-platform/query';
+import {
+  ltiTabsQueryOptions,
+  useCreateLtiResourceLinkMutation,
+  useDeleteLtiResourceLinkMutation,
+  useUpdateLtiResourceLinkMutation,
+} from '~/modules/lti-platform/query';
 import type { LtiTab } from '~/modules/lti-platform/types';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
@@ -110,7 +115,33 @@ interface LtiTabCellProps {
   tabIndex: number;
 }
 
-function LtiTabHelp({ channel, row }: Omit<LtiTabCellProps, 'tabIndex'>) {
+/** Unlike switching it off, this deletes the resource link: the LTI tool no longer finds what it stored for the tab. */
+function RemoveLtiTab({ channel, row, tabIndex }: LtiTabCellProps) {
+  const { t } = useTranslation();
+  const { mutate: remove, isPending } = useDeleteLtiResourceLinkMutation();
+  const link = row.tab.resourceLink;
+  if (!link) return null;
+
+  const openRemoveConfirm = (event: MouseEvent<HTMLButtonElement>) =>
+    openConfirm(event.currentTarget, {
+      id: `remove-lti-tab-${link.id}`,
+      title: <NamedText i18nKey="c:confirm.remove_lti_tab" name={row.name} />,
+      label: 'c:remove',
+      variant: 'destructive',
+      icon: XIcon,
+      align: 'start',
+      onConfirm: () => remove({ path: { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id }, channelId: channel.id }),
+    });
+
+  return (
+    <Button variant="secondary" size="xs" tabIndex={tabIndex} className="mt-1 w-fit" loading={isPending} onClick={openRemoveConfirm}>
+      <XIcon />
+      {t('c:remove_resource', { resource: t('c:tab') })}
+    </Button>
+  );
+}
+
+function LtiTabHelp({ channel, row, tabIndex }: LtiTabCellProps) {
   const { t } = useTranslation();
   const { launchOrigins, createdAt, readsMembers, blockReason } = row.tab;
   return (
@@ -122,6 +153,7 @@ function LtiTabHelp({ channel, row }: Omit<LtiTabCellProps, 'tabIndex'>) {
         </p>
       )}
       {blockReason && <p>{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</p>}
+      <RemoveLtiTab channel={channel} row={row} tabIndex={tabIndex} />
     </div>
   );
 }
@@ -144,7 +176,7 @@ export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
         )}
       </div>
       <HelpCollapse open={helpOpen}>
-        <LtiTabHelp channel={channel} row={row} />
+        <LtiTabHelp channel={channel} row={row} tabIndex={tabIndex} />
       </HelpCollapse>
     </>
   );

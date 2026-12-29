@@ -45,7 +45,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xMcpTool: { entity: 'attachment' },
     summary: 'List attachments',
     description:
-      'Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.',
+      'Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns results and nextPageToken for pagination.',
     request: { params: organizationParamSchema, query: attachmentListQuerySchema },
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),

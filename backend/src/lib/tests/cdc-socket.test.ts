@@ -7,9 +7,13 @@ import { type CdcHealthReport, cdcSocket } from '#/lib/cdc-socket';
 import { mockActivity } from '#/modules/activities/activities-mocks';
 import { log } from '#/utils/logger';
 
-// A generation move ends every stream: the case counts the calls.
-const { resyncStreams } = vi.hoisted(() => ({ resyncStreams: vi.fn(() => Promise.resolve()) }));
-vi.mock('#/modules/entities/helpers/session-streams', () => ({ resyncStreams }));
+// A higher generation ends the streams of the organizations the counter rows give: the cases count the calls.
+const { closeOrganizationStreams, findOrganizationIdsRebuiltAfter } = vi.hoisted(() => ({
+  closeOrganizationStreams: vi.fn(async (_organizationIds: string[], _reason: string) => {}),
+  findOrganizationIdsRebuiltAfter: vi.fn(async (_ctx: unknown, _generation: number): Promise<string[]> => []),
+}));
+vi.mock('#/modules/entities/helpers/session-streams', () => ({ closeOrganizationStreams }));
+vi.mock('#/modules/entities/entities-queries', () => ({ findOrganizationIdsRebuiltAfter }));
 
 const fakeSocket = () => {
   const handlers: Record<string, (...args: unknown[]) => void> = {};
@@ -72,6 +76,9 @@ const onBus = (type: Parameters<typeof activityBus.on>[0], act: () => void): Act
 };
 
 const deletesOnBus = (act: () => void) => onBus('attachment.deleted', act);
+
+/** Lets the socket end what a report started. */
+const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 afterEach(() => {
   cdcSocket.close();
@@ -177,19 +184,49 @@ describe('CDC socket: a message as the bus receives it', () => {
 });
 
 describe('CDC socket: control messages', () => {
-  it('holds the report of a CDC process of another release as unreadable, and still follows its generation: a move ends every stream once', () => {
+  it('holds the report of a CDC process of another release as unreadable, and still follows its generation: a move ends the streams once', async () => {
     const cdc = connect();
     const olderReport = (generation: number) => ({ _control: 'health', payload: { replicationStatus: 'active', lastLsn: null, generation } });
 
     cdc.send(olderReport(41));
     expect(cdcSocket.getHealthReport()).toMatchObject({ health: null });
-    resyncStreams.mockClear();
+    await settled();
+    closeOrganizationStreams.mockClear();
     cdc.send(olderReport(42));
+    await settled();
     cdc.send({ _control: 'health' });
     cdc.send({ _control: 'health', payload: { status: 'fine', reasons: [], details: {}, generation: 42 } });
+    await settled();
 
     expect(cdcSocket.getHealthReport()).toMatchObject({ health: null });
-    expect(resyncStreams).toHaveBeenCalledOnce();
+    expect(closeOrganizationStreams).toHaveBeenCalledOnce();
+  });
+
+  it('ends the streams of the organizations rebuilt since the held number alone, none for the same number, and tries again after a failed read', async () => {
+    const cdc = connect();
+    const report = async (generation: number) => {
+      cdc.send(healthReport({ generation }));
+      await settled();
+    };
+    // The socket lives as long as the process: above every number of the cases before.
+    await report(100);
+    closeOrganizationStreams.mockClear();
+    findOrganizationIdsRebuiltAfter.mockClear();
+
+    await report(100);
+    expect(findOrganizationIdsRebuiltAfter).not.toHaveBeenCalled();
+
+    // Forgetting the read here would leave the clients of a rebuilt organization on their old cursors.
+    findOrganizationIdsRebuiltAfter.mockRejectedValueOnce(new Error('Connection terminated'));
+    await report(103);
+    expect(closeOrganizationStreams).not.toHaveBeenCalled();
+
+    findOrganizationIdsRebuiltAfter.mockResolvedValueOnce(['org-1', 'org-2']);
+    await report(103);
+    await report(103);
+
+    expect(findOrganizationIdsRebuiltAfter.mock.calls.map(([, held]) => held)).toEqual([100, 100]);
+    expect(closeOrganizationStreams.mock.calls).toEqual([[['org-1', 'org-2'], 'resync']]);
   });
 
   it('ignores a control message it does not know, without a warning or an error in the log', () => {

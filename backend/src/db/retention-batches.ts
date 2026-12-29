@@ -38,7 +38,7 @@ export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: Un
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
     WHERE t.deleted_at IS NULL AND t.id IN (
       SELECT e.id FROM ${table} e
-      WHERE e.deleted_at IS NULL AND e.created_at < now() - ${intervalOf(lifecyclePeriods.unreferenced.period)}
+      WHERE e.deleted_at IS NULL AND e.created_at < now() - ${intervalOf(lifecyclePeriods.unreferenced)}
         ${hosts.map(notNamedBy).join('\n        ')}
         ${keptHomes.map((home) => `AND ${homeId} IS DISTINCT FROM e.${entityIdColumnName(home)}`).join('\n        ')}
       LIMIT ${batchSize}
@@ -53,7 +53,7 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
       SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
       FROM (
         SELECT d.ctid FROM ${table} d
-        WHERE d.deleted_at IS NULL AND (${rule.aged({ after: intervalOf(rule.period) })})
+        WHERE d.deleted_at IS NULL AND ${agedSql(rule)}
         LIMIT ${batchSize}
       ) due
       WHERE t.ctid = due.ctid`;
@@ -70,7 +70,7 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
 /** Deletes one batch of a product table's tombstones past the deleted-items period. */
 const tombstoneBatchSql = (table: string): string => `DELETE FROM ${table} t USING (
       SELECT d.ctid FROM ${table} d
-      WHERE d.deleted_at < now() - ${intervalOf(lifecyclePeriods.tombstone.period)}
+      WHERE d.deleted_at < now() - ${intervalOf(lifecyclePeriods.tombstone)}
       LIMIT ${batchSize}
     ) due WHERE t.ctid = due.ctid`;
 
@@ -118,12 +118,12 @@ const quietChannelSql = (channelType: string, after: string, tables: typeof chan
  */
 export const quietChannelBatchSql = (channelType: string, tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
   const table = tables[channelType];
-  const quiet = intervalOf(lifecyclePeriods.quietChannel.period);
+  const quiet = intervalOf(lifecyclePeriods.quietChannel);
   const insideOpenChannels = h
     .getOrderedAncestors(channelType)
     .map((type) => `AND NOT EXISTS (SELECT 1 FROM ${tables[type]} a WHERE a.id = c.${entityIdColumnName(type)} AND a.archived)`);
   return `UPDATE ${table} t
-    SET archived = true, expires_at = now() + ${intervalOf(lifecyclePeriods.archivedChannel.period)}, updated_at = now(), updated_by = NULL
+    SET archived = true, expires_at = now() + ${intervalOf(lifecyclePeriods.archivedChannel)}, updated_at = now(), updated_by = NULL
     WHERE NOT t.archived AND t.id IN (
       SELECT c.id FROM ${table} c
       WHERE NOT c.archived
@@ -144,7 +144,7 @@ const countedTenantKinds = objectEntries(appConfig.tenantKinds)
  * person was active in it and nothing changed in or below it. A write of the tenant, as a restore is, counts as a change.
  */
 export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
-  const after = intervalOf(lifecyclePeriods.quietOrganization.period);
+  const after = intervalOf(lifecyclePeriods.quietOrganization);
   return `SELECT t.id FROM tenants t JOIN ${tables.organization} c ON c.id = t.id
     WHERE t.status = 'active' AND t.expires_at IS NULL AND coalesce(t.updated_at, t.created_at) < now() - ${after}
       AND t.kind = ANY (ARRAY[${countedTenantKinds.join(', ')}]::text[])

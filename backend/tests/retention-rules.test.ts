@@ -277,7 +277,7 @@ describe('runRetention() row rules', () => {
         lastSignInAt,
         createdAt: at.toISOString(),
       });
-      if (launched) await db.update(actorsTable).set({ lastSignInAt }).where(eq(actorsTable.id, account.id));
+      await db.update(actorsTable).set({ lastSignInAt, createdAt: at.toISOString() }).where(eq(actorsTable.id, account.id));
       if (member) {
         await db.insert(membershipsTable).values({
           organizationId: organization.id,

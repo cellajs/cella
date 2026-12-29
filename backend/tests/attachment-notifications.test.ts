@@ -122,7 +122,6 @@ describe('Attachment mentions (template notification source)', async () => {
       organizationId: tenant.organization.id,
       ...nullAncestorScopes,
       rowData: null,
-      trace: null,
       rows,
     });
 

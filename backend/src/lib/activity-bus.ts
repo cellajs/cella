@@ -2,19 +2,12 @@
 
 import { EventEmitter } from 'node:events';
 import { z } from '@hono/zod-openapi';
-import { SpanStatusCode, trace } from '@opentelemetry/api';
-import type { ChangeEventType, EntityType, ProductEntityType } from 'shared';
+import type { ChangeEventType, ProductEntityType } from 'shared';
 import { type PermissionRowData, permissionRowDataSchema } from 'shared/sync/permission-row-data';
-import { remoteParentContext } from 'shared/telemetry/tracing';
 import { otel } from '#/lib/tracing';
 import { activitySchema, type WireActivity } from '#/modules/activities/activities-schema';
 import type { CapturedModel, CapturedType } from '#/tables';
 import { log } from '#/utils/logger';
-
-/** The CDC span that sent a message. It stays internal, for OTel correlation. */
-export const messageTraceSchema = z.object({ traceId: z.string(), spanId: z.string(), traceFlags: z.number() });
-
-export type TraceContext = z.infer<typeof messageTraceSchema>;
 
 /** One product row as CDC sends it: `seq` is its sequence value, `movedFrom` a moved row's permission fields before the move. */
 export const messageRowSchema = z.object({
@@ -38,7 +31,6 @@ export interface RowActivityEvent extends WireActivity {
   rows: null;
   /** The request that wrote the change; absent on a write no request made. */
   requestId?: string;
-  trace: TraceContext | null;
 }
 
 /** In-memory CDC event of product rows in one place: their channel ids are equal. A row holds its permission fields and no content. */
@@ -47,7 +39,6 @@ export interface ProductActivityEvent extends Pick<WireActivity, 'type' | 'actio
   organizationId: string;
   rowData: null;
   rows: ActivityRow[];
-  trace: TraceContext | null;
 }
 
 export type ActivityEvent = RowActivityEvent | ProductActivityEvent;
@@ -68,8 +59,6 @@ export function getEventRow<T extends Exclude<CapturedType, ProductEntityType>>(
 }
 
 type ActivityListener<T extends ChangeEventType> = (event: ActivityEventOf<T>) => void | Promise<void>;
-
-const tracer = trace.getTracer('app-sync');
 
 const cdcMessagesReceived = otel.meterProvider.getMeter('app-sync').createCounter('sync.cdc.messages_received', {
   description: 'Messages received from CDC over its socket',
@@ -96,19 +85,14 @@ class ActivityBus {
   }
 
   emit(event: ActivityEvent): void {
-    const { subjectId, entityType }: { subjectId?: string | null; entityType: EntityType | null } = event;
-    const span = tracer.startSpan('sync.activitybus.receive', {}, event.trace ? remoteParentContext(event.trace) : undefined);
-    span.setAttribute('event.type', event.type);
-    if (subjectId) span.setAttribute('event.subject_id', subjectId);
-    if (entityType) span.setAttribute('event.entity_type', entityType);
+    cdcMessagesReceived.add(1, { entity_type: event.entityType || 'unknown' });
 
-    cdcMessagesReceived.add(1, { entity_type: entityType || 'unknown' });
-
-    this.emitter.emit(event.type, event);
+    try {
+      this.emitter.emit(event.type, event);
+    } catch (err) {
+      log.error('An activity listener failed', { type: event.type, err });
+    }
     log.trace('ActivityBus emitted event', { type: event.type });
-
-    span.setStatus({ code: SpanStatusCode.OK });
-    span.end();
   }
 }
 

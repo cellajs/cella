@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
-import { context, DiagConsoleLogger, diag, type Logger, logs, propagation, SpanKind, type TextMapPropagator, trace } from '@opentelemetry/api';
+import { context, DiagConsoleLogger, diag, type Logger, logs, propagation, type TextMapPropagator, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   CompositePropagator,
@@ -20,20 +20,10 @@ import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runti
 import { BatchLogRecordProcessor, LoggerProvider, type LogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import type { MeterProvider } from '@opentelemetry/sdk-metrics';
 import { AggregationTemporality, InstrumentType, PeriodicExportingMetricReader, MeterProvider as SdkMeterProvider } from '@opentelemetry/sdk-metrics';
-import {
-  AlwaysOffSampler,
-  AlwaysOnSampler,
-  BatchSpanProcessor,
-  ParentBasedSampler,
-  type Sampler,
-  SamplingDecision,
-  type SpanExporter,
-  type SpanProcessor,
-  TraceIdRatioBasedSampler,
-  TracerProvider,
-} from '@opentelemetry/sdk-trace';
+import { AlwaysOnSampler, BatchSpanProcessor, type SpanExporter, type SpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_INSTANCE_ID, ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { appConfig } from '../config-builder/app-config.ts';
+import { lineLoggerByService } from './log-record.ts';
 import { serviceResource } from './otel-resource.ts';
 import type { OtlpSignal } from './otlp-sink.ts';
 import { type ObservedPool, registerPoolMetrics } from './pool-metrics.ts';
@@ -72,37 +62,6 @@ const inboundBaggagePropagator: TextMapPropagator = {
   fields: () => [],
 };
 
-/** Records every request this service serves, even one its client flags not sampled: the span records who made it. */
-const requestsRecorded: Sampler = {
-  shouldSample: (_context, _traceId, _name, kind) => ({
-    decision: kind === SpanKind.SERVER ? SamplingDecision.RECORD_AND_SAMPLED : SamplingDecision.NOT_RECORD,
-  }),
-  toString: () => 'RequestsRecorded',
-};
-
-const samplerFromEnv = (): Sampler => {
-  const ratio = () => {
-    const value = getNumberFromEnv('OTEL_TRACES_SAMPLER_ARG');
-    return value !== undefined && value >= 0 && value <= 1 ? value : 1;
-  };
-  switch (getStringFromEnv('OTEL_TRACES_SAMPLER')) {
-    case 'always_on':
-      return new AlwaysOnSampler();
-    case 'always_off':
-      return new AlwaysOffSampler();
-    case 'parentbased_always_on':
-      return new ParentBasedSampler({ root: new AlwaysOnSampler() });
-    case 'parentbased_always_off':
-      return new ParentBasedSampler({ root: new AlwaysOffSampler() });
-    case 'traceidratio':
-      return new TraceIdRatioBasedSampler(ratio());
-    case 'parentbased_traceidratio':
-      return new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(ratio()) });
-    default:
-      return new ParentBasedSampler({ root: new AlwaysOnSampler(), remoteParentNotSampled: requestsRecorded });
-  }
-};
-
 export interface OtelSDKOptions {
   service: ServiceTelemetry;
   /** Registered by `start()` when spans are recorded; each hooks module loading from its construction on. */
@@ -110,7 +69,7 @@ export interface OtelSDKOptions {
   /** Span processors that run after redaction and before the exporter. */
   spanProcessors?: SpanProcessor[];
   // instrumentation-pg miscounts connections once a process holds two pools.
-  /** The service's main database pool, whose connections `start()` reports. */
+  /** The service's main database pool, reported from the SDK's construction on. */
   pool?: ObservedPool;
   /** Receives finished spans; defaults to an OTLP exporter for the sink. */
   traceExporter?: SpanExporter;
@@ -125,6 +84,8 @@ export interface OtelSDK {
   /** Absent when nothing is exported and no local span processor is set. */
   tracerProvider: TracerProvider | undefined;
   meterProvider: MeterProvider;
+  /** For the records a service emits itself, such as named events: they carry its `service.name` in any process. */
+  loggerProvider: LoggerProvider;
   /** Milliseconds a metric callback may run before its collection goes on without it. */
   callbackTimeoutMs: number;
   start: () => void;
@@ -136,7 +97,7 @@ export interface OtelSDK {
 
 /**
  * Tracer, meter and logger providers for one service, registered globally with the instrumentations by `start()`.
- * Log lines reach the sink through the pino transport (`otel-log-transport.ts`), which builds the same resource.
+ * The service's log lines are exported from the SDK's construction on, through `lineLoggerByService`.
  */
 export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const { service, instrumentations = [], spanProcessors = [], pool } = options;
@@ -175,6 +136,8 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   // Present even with export off: callers register gauges unconditionally and the observations go nowhere.
   const meterProvider = new SdkMeterProvider({ readers: metricReader ? [metricReader] : [], resource });
+  // Before `start()`: the API process never starts the SDK of a CDC or Yjs relay it runs.
+  if (metricReader && pool) registerPoolMetrics(meterProvider.getMeter('db-pool'), pool);
 
   const traceExporter = options.traceExporter ?? (exporterOptions ? new OTLPTraceExporter(exporterOptions('traces')) : undefined);
 
@@ -185,12 +148,10 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     resource,
     // Redaction runs first. The queue takes the named events of a large member import; a record past it is dropped without a log line.
     processors: logRecordExporter
-      ? [
-          createRedactingLogRecordProcessor(),
-          new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000, maxQueueSize: 20_000 }),
-        ]
+      ? [createRedactingLogRecordProcessor(), new BatchLogRecordProcessor({ exporter: logRecordExporter, maxQueueSize: 20_000 })]
       : [],
   });
+  if (logRecordExporter) lineLoggerByService.set(serviceName, loggerProvider.getLogger(serviceName));
   // Each export holds one counts record: a collector rejecting it does not drop other records.
   const countsExporter =
     options.logRecordExporter ?? (exporterOptions && new OTLPLogExporter({ ...exporterOptions('logs'), timeoutMillis: countsExportTimeoutMs }));
@@ -202,6 +163,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     return {
       tracerProvider: undefined,
       meterProvider,
+      loggerProvider,
       callbackTimeoutMs,
       start: () => {
         logs.setGlobalLoggerProvider(loggerProvider);
@@ -222,7 +184,8 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   const tracerProvider = new TracerProvider({
     resource,
-    sampler: samplerFromEnv(),
+    // A monitor counts requests, users and rejections from spans: a caller's `traceparent` flag switches none off.
+    sampler: new AlwaysOnSampler(),
     // Redaction runs first; downstream processors and the exporter see only redacted spans.
     spanProcessors: [
       createRedactingSpanProcessor(),
@@ -233,11 +196,10 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
 
   function start(): void {
     registerInstrumentations({ instrumentations });
-    // Only a started SDK registers these meters: a process reports its runtime and pool once, under one service name.
+    // Only a started SDK registers these meters: a process reports its runtime once, under one service name.
     if (metricReader) {
       new RuntimeNodeInstrumentation().setMeterProvider(meterProvider);
       registerProcessMetrics(meterProvider.getMeter('process'));
-      if (pool) registerPoolMetrics(meterProvider.getMeter('db-pool'), pool);
     }
     const contextManager = new AsyncLocalStorageContextManager();
     contextManager.enable();
@@ -249,12 +211,13 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   }
 
   async function runWithTimeout(operation: Promise<unknown>, label: string): Promise<void> {
-    const shutdownTimeoutMs = 10_000;
+    // A collector that takes no export must not hold a stopping service until its forced exit (`service-lifecycle.ts`).
+    const exportWaitMs = 1500;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        console.warn(`[otel] ${serviceName}: ${label} timed out after ${shutdownTimeoutMs}ms`);
+        console.warn(`[otel] ${serviceName}: ${label} timed out after ${exportWaitMs}ms`);
         resolve();
-      }, shutdownTimeoutMs);
+      }, exportWaitMs);
       if (typeof timer.unref === 'function') timer.unref();
 
       operation.then(
@@ -303,7 +266,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
           processors: [new SimpleLogRecordProcessor({ exporter: probeExporter })],
         });
         verifyLogProvider.getLogger(serviceName).emit({
-          // Matches the pino transport's level fields; 9 is SeverityNumber.INFO, inlined to avoid importing api-logs.
+          // Matches the level fields of a log line (`toLogRecord`); 9 is SeverityNumber.INFO, inlined to avoid importing api-logs.
           severityNumber: 9,
           severityText: 'info',
           body: `[otel] ${serviceName} initialized`,
@@ -319,5 +282,5 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     }
   }
 
-  return { tracerProvider, meterProvider, callbackTimeoutMs, start, shutdown, forceFlush, verifyConnection };
+  return { tracerProvider, meterProvider, loggerProvider, callbackTimeoutMs, start, shutdown, forceFlush, verifyConnection };
 }

@@ -14,9 +14,6 @@ const dbCtx = { var: { db: baseDb } };
 
 const recheckIntervalMs = 60_000;
 
-let recheckTimer: ReturnType<typeof setInterval> | null = null;
-let rechecking = false;
-
 /** `<membership id>:<role>` pairs in one order, whichever side they come from. */
 const sorted = (grants: string[]) => grants.sort().join();
 
@@ -66,16 +63,11 @@ export async function closeStaleStreams(subscribers: StreamSubscriber[]): Promis
   log.info('Closed streams whose session or memberships no longer hold', { closed: stale.length });
 }
 
-/** Starts the recheck with the first open stream; it stops once no stream is open. Idempotent. */
-export function startStreamSessionRecheck(): void {
-  if (recheckTimer) return;
-  recheckTimer = setInterval(() => {
-    if (streamSubscriberManager.size === 0) {
-      if (recheckTimer) clearInterval(recheckTimer);
-      recheckTimer = null;
-      return;
-    }
-    if (rechecking) return;
+/** Rechecks the open streams every minute, one recheck at a time; returns the stop. */
+export function startStreamSessionRecheck(): () => void {
+  let rechecking = false;
+  const timer = setInterval(() => {
+    if (rechecking || streamSubscriberManager.size === 0) return;
     rechecking = true;
     closeStaleStreams(streamSubscriberManager.all())
       .catch((error) => log.error('Stream session recheck failed', { error }))
@@ -83,5 +75,6 @@ export function startStreamSessionRecheck(): void {
         rechecking = false;
       });
   }, recheckIntervalMs);
-  recheckTimer.unref();
+  timer.unref();
+  return () => clearInterval(timer);
 }

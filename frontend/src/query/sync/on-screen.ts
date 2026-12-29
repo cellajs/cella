@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { entityIdColumnKey, hierarchy } from 'shared';
-import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
+import { userReadFraction } from 'shared/api-constants';
 import { isPageVisible } from '~/lib/page-visibility';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { everyHome, isFilterSegment } from '~/query/lists/create-query-keys';
@@ -43,7 +43,9 @@ export interface SyncTier {
 }
 
 const tierOnScreen: SyncTier = { min: 0, max: 0 };
-const tierBackground: SyncTier = backgroundTierMs;
+
+/** How long after a change frame the client reads a lane on its background tier, in ms. */
+export const backgroundTierMs: SyncTier = { min: 2_000, max: 30_000 };
 
 /** True when `path` is displayed by the active route or a mounted list query. */
 export function isPathOnScreen(organizationId: string, path: string): boolean {
@@ -54,6 +56,6 @@ export function isPathOnScreen(organizationId: string, path: string): boolean {
 
 /** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
-  if (!isPathOnScreen(organizationId, path)) return tierBackground;
-  return !isPageVisible() || rateLimitWaitMs(userReadFraction) > 0 ? tierBackground : tierOnScreen;
+  if (!isPathOnScreen(organizationId, path)) return backgroundTierMs;
+  return !isPageVisible() || rateLimitWaitMs(userReadFraction) > 0 ? backgroundTierMs : tierOnScreen;
 }

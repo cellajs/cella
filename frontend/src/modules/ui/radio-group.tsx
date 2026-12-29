@@ -14,7 +14,7 @@ export function RadioGroupItem({ className, ...props }: Radio.Root.Props) {
     <Radio.Root
       data-slot="radio-group-item"
       className={cn(
-        'focus-effect border-input field-hover:border-input-hover text-primary aria-invalid:border-destructive relative inline-flex aspect-square size-4 shrink-0 rounded-full border transition-[color,box-shadow] data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        'focus-effect border-input field-hover:border-input-hover text-primary aria-invalid:border-destructive data-checked:border-primary relative inline-flex aspect-square size-4 shrink-0 rounded-full border transition-[color,box-shadow] data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className,
       )}
       {...props}

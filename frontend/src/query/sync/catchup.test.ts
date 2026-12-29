@@ -41,6 +41,7 @@ vi.mock('~/query/lists/route-organization', () => ({
 }));
 
 vi.mock('~/query/sync/on-screen', () => ({
+  backgroundTierMs: { min: 2_000, max: 30_000 },
   // Viewing tier by default: a queued range is due at once.
   getSyncTier: vi.fn(() => ({ min: 0, max: 0 })),
   isPathOnScreen: () => true,
@@ -54,8 +55,19 @@ stubLocalStorage();
 const { createEntityKeys, createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys, rangeChunkSize } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
-const { catchupLanes, cursorOf, resetSyncCheckpoint, restoreSyncCheckpoint, setCursor, setLastMove, setSignalCounter, signalCounterOf, syncStore } =
-  await import('~/query/sync/sync-store');
+const {
+  catchupLanes,
+  cursorOf,
+  generationOf,
+  resetSyncCheckpoint,
+  restoreSyncCheckpoint,
+  setCursor,
+  setGeneration,
+  setLastMove,
+  setSignalCounter,
+  signalCounterOf,
+  syncStore,
+} = await import('~/query/sync/sync-store');
 const { getSyncTier } = await import('~/query/sync/on-screen');
 const { enqueueRange, flushAllNow, resetFetchPrioritizer } = await import('~/query/sync/fetch-prioritizer');
 const { declareLanesFromMemberships, handleStreamCatchup } = await import('~/query/sync/catchup');
@@ -92,7 +104,6 @@ const catchUp = async (response: CatchUpMyStreamResponse) => {
 const okLaneResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
   lanes: [{ organizationId: 'org-1', productType: 'attachment', frontier }],
-  generation: 1,
 });
 
 const observeList = (queryKey: readonly unknown[]) => {
@@ -191,7 +202,6 @@ describe('catchup processor (lane-driven)', () => {
     const movedLaneResponse: CatchUpMyStreamResponse = {
       organizations: {},
       lanes: [{ ...lane, frontier: 9, lastMoveSeq: 8 }],
-      generation: 1,
     };
     setLastMove(lane, 5);
     setCursor(lane, 9);
@@ -221,7 +231,7 @@ describe('catchup processor (lane-driven)', () => {
     queryClient.setQueryData(attachmentKeys.list.org('org-1'), hostList(label('label-1', 'old', 3)));
     queryClient.setQueryData(labelKeys.detail.byId('label-1'), label('label-1', 'old', 3));
 
-    await handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }], generation: 1 });
+    await handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }] });
 
     expect(cursorOf(labelLane)).toBe(9);
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
@@ -238,7 +248,7 @@ describe('catchup after the server rebuilt its sync counters', () => {
     vi.clearAllMocks();
   });
 
-  const rebuiltResponse = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
+  const rebuiltResponse = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, generation: 2, jitterWindow: 10_000 } } };
 
   const startOnOldCounters = () => {
     vi.useFakeTimers();
@@ -246,7 +256,7 @@ describe('catchup after the server rebuilt its sync counters', () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    syncStore.setState({ generation: 1 });
+    setGeneration('org-1', 1);
     // Sequence values restart after a rebuild: 40 says nothing about the sync counters the frontier 12 belongs to.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 40);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
@@ -271,12 +281,12 @@ describe('catchup after the server rebuilt its sync counters', () => {
     // Every client hears of the rebuild at once: none resets before its share of the spread.
     await vi.advanceTimersByTimeAsync(4_999);
     expect(listFetch).not.toHaveBeenCalled();
-    expect(syncStore.getState().generation).toBe(1);
+    expect(generationOf('org-1')).toBe(1);
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(listFetch).toHaveBeenCalledOnce();
     expect(rangeFetch).not.toHaveBeenCalled();
-    expect(syncStore.getState().generation).toBe(2);
+    expect(generationOf('org-1')).toBe(2);
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(12);
     expect(queryClient.getQueryState(keys.detail.byId('attachment-1'))?.isInvalidated).toBe(true);
     unsubscribe();
@@ -312,7 +322,7 @@ describe('catchup after the device was away longer than the activity window', ()
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
-    syncStore.setState({ generation: 1 });
+    setGeneration('org-1', 1);
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 40);
     syncStore.setState({ caughtUpAt: Date.now() });
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
@@ -352,7 +362,7 @@ describe('catchup → fetch prioritizer fold', () => {
     queryClient.setQueryData(attachmentKeys.list.org('org-1'), hostList(...labels));
     return rangeFetch;
   };
-  const catchUpLabels = () => handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }], generation: 1 });
+  const catchUpLabels = () => handleStreamCatchup({ organizations: {}, lanes: [{ ...labelLane, frontier: 9 }] });
   const hostCopies = () =>
     queryClient.getQueryData<ReturnType<typeof hostList>>(attachmentKeys.list.org('org-1'))?.results[0].labels.map(({ name }) => name);
 
@@ -396,10 +406,9 @@ describe('a durable signal heard live', () => {
     vi.clearAllMocks();
   });
 
-  const signalsResponse = (counter: number): CatchUpMyStreamResponse => ({
-    organizations: { 'org-1': { signals: { 'channel.deleted': counter }, jitterWindow: 0 } },
+  const signalsResponse = (counter: number, generation = 1): CatchUpMyStreamResponse => ({
+    organizations: { 'org-1': { signals: { 'channel.deleted': counter }, generation, jitterWindow: 0 } },
     lanes: [],
-    generation: 1,
   });
   const deleted = { type: 'channel.deleted', organizationId: 'org-1', subjectId: 'project-5' };
 
@@ -419,10 +428,10 @@ describe('a durable signal heard live', () => {
 
   it('must not hide one after the sync counters were rebuilt, whose new count reaches the stored counter by coincidence', async () => {
     vi.useFakeTimers();
-    syncStore.setState({ generation: 1 });
+    setGeneration('org-1', 1);
     setSignalCounter('org-1', 'channel.deleted', 5);
 
-    await handleStreamCatchup({ ...signalsResponse(5), generation: 2 });
+    await handleStreamCatchup(signalsResponse(5, 2));
     vi.useRealTimers();
 
     expect(channelDeleted).toHaveBeenCalledExactlyOnceWith({ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true });
@@ -462,9 +471,8 @@ describe('catchup processor: a new generation', () => {
   });
 
   const generationResponse = (generation: number, jitterWindow: number): CatchUpMyStreamResponse => ({
-    organizations: { 'org-1': { signals: {}, jitterWindow }, 'org-2': { signals: {}, jitterWindow } },
+    organizations: { 'org-1': { signals: {}, generation, jitterWindow }, 'org-2': { signals: {}, generation, jitterWindow } },
     lanes: [],
-    generation,
   });
 
   it('in a hidden tab invalidates every synced list and fetches nothing until the tab is shown, and then the viewed organization alone', async () => {
@@ -477,7 +485,7 @@ describe('catchup processor: a new generation', () => {
     const other = observeList(keys.list.org('org-2'));
     await vi.waitFor(() => expect(viewed.listFetch).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(other.listFetch).toHaveBeenCalledOnce());
-    syncStore.setState({ generation: 1 });
+    for (const organizationId of ['org-1', 'org-2']) setGeneration(organizationId, 1);
     tab.hide();
 
     await handleStreamCatchup(generationResponse(2, 0));
@@ -499,7 +507,7 @@ describe('catchup processor: a new generation', () => {
   it('must not reset a store after the stream it came from closed during the wait', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    syncStore.setState({ generation: 1 });
+    setGeneration('org-1', 1);
     const stream = new AbortController();
 
     const caughtUp = handleStreamCatchup(generationResponse(2, 20_000), stream.signal);
@@ -507,9 +515,45 @@ describe('catchup processor: a new generation', () => {
     await expect(caughtUp).rejects.toBe(stream.signal.reason);
     await vi.advanceTimersByTimeAsync(20_000);
 
-    expect(syncStore.getState().generation).toBe(1);
+    expect(generationOf('org-1')).toBe(1);
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('must not touch an organization that was not rebuilt: its list, its cursor and its queued range stay, and its window delays nothing', async () => {
+    const keys = createEntityKeys<Record<string, never>>('attachment');
+    const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
+    registerEntityQueryKeys(keys, rangeFetch);
+    const other = { organizationId: 'org-2', productType: 'attachment' } as const;
+    for (const [organizationId, generation, cursor] of [['org-1', 1, 40] as const, ['org-2', 5, 7] as const]) {
+      setGeneration(organizationId, generation);
+      setCursor({ organizationId, productType: 'attachment' }, cursor);
+      queryClient.setQueryData(keys.list.org(organizationId), { results: [], totalSize: 0 });
+      queryClient.setQueryData(keys.detail.byId(`of-${organizationId}`), { id: `of-${organizationId}`, organizationId });
+    }
+    vi.mocked(getSyncTier).mockReturnValueOnce({ min: 8_000, max: 8_000 });
+    enqueueRange({ ...other, path: 'org-2', afterSeq: 7, untilSeq: 9, hasCreates: false });
+
+    await handleStreamCatchup({
+      organizations: { 'org-1': { signals: {}, generation: 6, jitterWindow: 0 }, 'org-2': { signals: {}, generation: 5, jitterWindow: 600_000 } },
+      lanes: [
+        { organizationId: 'org-1', productType: 'attachment', frontier: 12 },
+        { ...other, frontier: 7 },
+      ],
+    });
+
+    const invalidated = (organizationId: string) =>
+      [keys.list.org(organizationId), keys.detail.byId(`of-${organizationId}`)].map((key) => queryClient.getQueryState(key)?.isInvalidated);
+    expect([invalidated('org-1'), invalidated('org-2')]).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    expect([cursorOf({ organizationId: 'org-1', productType: 'attachment' }), cursorOf(other)]).toEqual([12, 7]);
+    expect([generationOf('org-1'), generationOf('org-2')]).toEqual([6, 5]);
+
+    await flushAllNow();
+    expect(rangeFetch).toHaveBeenCalledExactlyOnceWith({ ...rangeRequest(7, 9), organizationId: 'org-2' });
+    expect(cursorOf(other)).toBe(9);
   });
 });
 
@@ -518,7 +562,7 @@ describe('catchup after the roles of this user changed while away', () => {
   const attachments = createEntityKeys<Record<string, never>>('attachment');
   // Test mock: the fields the catchup reads.
   const membership = (organizationId: string, channelId: string, role = 'member') => ({ organizationId, channelId, role }) as MembershipBase;
-  const caughtUp = { organizations: {}, lanes: [], generation: 1 };
+  const caughtUp = { organizations: {}, lanes: [] };
 
   const catchUpWith = async (memberships: MembershipBase[]) => {
     queryClient.setQueryData(meKeys.memberships, { results: memberships, totalSize: memberships.length });

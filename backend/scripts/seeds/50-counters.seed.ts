@@ -26,7 +26,7 @@ export const countersSeed = async () => {
     return;
   }
 
-  const { channelRows } = await db.transaction((tx) => recountChannelCounters({ var: { db: tx } }));
+  const { channelRows } = await db.transaction((tx) => recountChannelCounters({ var: { db: tx } }, null));
   succeedSpinner(`Recalculated counters for ${channelRows} channel entities, ${productRows} product entities`);
 };
 

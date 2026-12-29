@@ -60,6 +60,8 @@ function Row<TRow>({
           role="row"
           // Position only: rows keep their size on reorder, and scaling would distort cell borders.
           layout={reducedMotion ? false : 'position'}
+          // Only a new index animates: content that grows above the grid moves the rows at once.
+          layoutDependency={rowIdx}
           className={className}
           style={rowStyle}
           // React's drag and animation handler types collide with motion's; the runtime props are compatible.

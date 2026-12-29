@@ -8,15 +8,22 @@ import { type ActivityEvent, type ActivityRow, activityBus } from '#/lib/activit
 import { cdcSocket } from '#/lib/cdc-socket';
 import { defineBackendModule } from '#/lib/module';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
-import { streamChangeSchema, streamErrorSchema } from '#/schemas/stream-schemas';
+import { streamChangeSchema, streamErrorSchema, streamPingSchema } from '#/schemas/stream-schemas';
 import { log } from '#/utils/logger';
 import { memberRole } from '../../../tests/fixtures';
 import { changeBurst, changeHoldMs, sendHeldChanges, sendHeldChangesOnStop } from './stream/held-changes';
-import { streamSubscriberManager } from './stream/subscriber-manager';
+import { reconnectSpreadMs, streamSubscriberManager } from './stream/subscriber-manager';
 import { organizationMembership, streamSubscriber } from './stream/tests/stream-subscriber';
 import './entities-listeners';
 
 const org = 'org-listeners';
+
+// The counter rows, which this file has no database for.
+const { findOrganizationIdsRebuiltAfter } = vi.hoisted(() => ({ findOrganizationIdsRebuiltAfter: vi.fn(async (): Promise<string[]> => []) }));
+vi.mock('#/modules/entities/entities-queries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/modules/entities/entities-queries')>()),
+  findOrganizationIdsRebuiltAfter,
+}));
 
 // The memberships module declares the signal; this file loads the listeners alone.
 defineBackendModule({
@@ -57,7 +64,6 @@ const membershipEvent = (action: 'create' | 'update' | 'delete', userId: string,
     organizationId: org,
     rowData: organizationMembership(org, memberRole, userId),
     rows: null,
-    trace: null,
   }) as unknown as ActivityEvent;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -139,7 +145,6 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
     organizationId: org,
     rowData: null,
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}-${row.seq}`, actorId: null, changedFields: null, ...row })),
-    trace: null,
   });
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]) => productEvent('update', rows);
 
@@ -196,24 +201,36 @@ describe('entities listeners: a change that could not be sent', () => {
 });
 
 describe('entities listeners: CDC rebuilt its sync counters', () => {
-  it('ends every stream with reconnect when the generation moves, and leaves them alone while it stays', async () => {
+  it("ends a rebuilt organization's streams with reconnect when the generation moves, and leaves them alone while it stays", async () => {
     cdcReports(4);
     const first = fakeSubscriber('first-user');
     const second = fakeSubscriber('second-user');
+    const elsewhere = streamSubscriber(
+      'other-user',
+      first.subscriber.stream,
+      [organizationMembership('org-elsewhere', memberRole, 'other-user')],
+      'org-elsewhere',
+    );
+    streamSubscriberManager.register(elsewhere);
 
     // The same generation again: nothing happened.
     cdcReports(4);
     await settle();
     expect(first.isEnded()).toBe(false);
 
+    findOrganizationIdsRebuiltAfter.mockResolvedValueOnce([org]);
     cdcReports(5);
     await settle();
 
     for (const { sent, isEnded } of [first, second]) {
-      expect(sent.map((message) => [message.event, streamErrorSchema.parse(JSON.parse(message.data)).code])).toEqual([['error', 'reconnect']]);
+      const [ping, error] = sent.map((message) => JSON.parse(message.data));
+      expect(sent.map(({ event }) => event)).toEqual(['ping', 'error']);
+      // The spread of the two streams that end, whatever else is open.
+      expect(streamPingSchema.parse(ping).reconnectSpreadMs).toBe(reconnectSpreadMs(2));
+      expect(streamErrorSchema.parse(error).code).toBe('reconnect');
       expect(isEnded()).toBe(true);
     }
-    expect(streamSubscriberManager.all()).toEqual([]);
+    expect(streamSubscriberManager.all()).toEqual([elsewhere]);
   });
 });
 

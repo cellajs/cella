@@ -6,7 +6,7 @@ import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import type { unsentActivityColumns, WireActivity } from '#/modules/activities/activities-schema';
 import { createActivity } from '../lib/create-activity';
-import { changesOf, isTombstone, rowImageOf, stripRowData } from '../lib/row-image';
+import { changesOf, getStringValue, isTombstone, rowImageOf, stripRowData } from '../lib/row-image';
 import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 import { parseUpdate } from './parse-update';
@@ -25,6 +25,17 @@ export interface ParseMessageResult {
   /** Previous permission fields when a product row moved, for dropping subscribers who lost access. */
   movedFrom?: PermissionRowData | null;
   tableMeta: TableMeta;
+}
+
+/**
+ * The organization of a changed row, read without parsing the row; a trigger keeps a row in its organization.
+ * @returns Null for a row outside every organization.
+ */
+export function organizationIdOf(message: DmlMessage): string | null {
+  const type = tableRegistry.get(message.relation.name)?.type;
+  const row: RowData | null = message.tag === 'delete' ? message.old : message.new;
+  // Organization and tenant rows have no `organization_id` column; their own id is the organization's.
+  return row && getStringValue(row, type === 'organization' || type === 'tenant' ? 'id' : 'organization_id');
 }
 
 function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {

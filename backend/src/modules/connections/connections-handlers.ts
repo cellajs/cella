@@ -10,6 +10,7 @@ import { deleteLtiConnectionOp } from '#/modules/connections/operations/delete-l
 import { listConnectionsOp } from '#/modules/connections/operations/list-connections';
 import { listLtiConnectionsOp } from '#/modules/connections/operations/list-lti-connections';
 import { updateConnectionOp } from '#/modules/connections/operations/update-connection';
+import { updateLtiConnectionOp } from '#/modules/connections/operations/update-lti-connection';
 import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
@@ -44,6 +45,10 @@ ltiApp.openapi(ltiConnectionRoutes.listLtiConnections, async (ctx) => {
 });
 
 ltiApp.openapi(ltiConnectionRoutes.createLtiRegistrationLink, async (ctx) => ctx.json(await createLtiRegistrationLinkOp(ctx), 200));
+
+ltiApp.openapi(ltiConnectionRoutes.updateLtiConnection, async (ctx) =>
+  ctx.json(await updateLtiConnectionOp(ctx, ctx.req.valid('param').ltiConnectionId, ctx.req.valid('json')), 200),
+);
 
 ltiApp.openapi(ltiConnectionRoutes.deleteLtiConnection, async (ctx) => {
   await deleteLtiConnectionOp(ctx, ctx.req.valid('param').ltiConnectionId);

@@ -18,15 +18,17 @@ export interface SyncCorrection {
   counted: number;
 }
 
-/** Active rebuild marker; if present on CDC startup, the interrupted rebuild restarts. */
+/** Active rebuild marker; a CDC process that finds one it does not hold open restarts that rebuild before it reads the stream. */
 export interface SyncFence {
   /** Logical WAL message id emitted after the snapshot; its arrival clears the fence. */
   id: string;
+  /** The organizations of the rebuild; null when it covers every organization. */
+  organizationIds: string[] | null;
 }
 
 /**
- * Singleton table tracking the current sync counter generation; clients with a different generation trigger a full reset.
- * Generation advances on each rebuild (at least epoch minutes) to distinguish counter states.
+ * Singleton table of the sync counter rebuilds. `generation` is the last number given out: a rebuild takes the next one (at
+ * least epoch minutes) and writes it on the counter row of each organization it covers, whose clients then start over.
  */
 export const syncStateTable = defineTable('sync_state', {
   id: varchar({ length: maxLength.field }).primaryKey().default(syncStateId),
@@ -53,6 +55,8 @@ export const syncIncidentsTable = defineTable('sync_incidents', {
   unrecordedFrom: isoTimestamp(),
   unrecordedUntil: isoTimestamp(),
   corrections: jsonb().$type<SyncCorrection[]>().notNull().default([]),
+  /** The organizations the rebuild covered; null when it covered every organization. */
+  organizationIds: uuid().array(),
   generation: integer().notNull(),
 });
 
@@ -62,7 +66,12 @@ export const syncIncidentsTable = defineTable('sync_incidents', {
  */
 export const syncBulkWritesTable = defineTable('sync_bulk_writes', {
   id: uuid().primaryKey().defaultRandom(),
-  /** Identifier recorded on the rebuild incident (`migrate:<name>` for migrations). */
+  /** Identifier recorded on the rebuild incident (`migrate:<name>` for migrations), or the name of a backfill. */
   label: varchar({ length: maxLength.field }).notNull(),
+  /**
+   * Set by a backfill batch: the last row it converted, where the next batch starts (`runBackfill`).
+   * CDC rebuilds nothing for a transaction that opens with such a row and only updates rows.
+   */
+  lastId: uuid(),
   createdAt: isoTimestamp().notNull().defaultNow(),
 });

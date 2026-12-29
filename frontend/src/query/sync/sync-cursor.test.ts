@@ -14,7 +14,7 @@ const { syncedListOptions } = await import('~/query/lists/synced-list-options');
 const { queryClient } = await import('~/query/query-client');
 const { fetchRange } = await import('~/query/sync/sync-cache');
 const { applyRange, dropRows, invalidateLane, rangeOf, startOver } = await import('~/query/sync/sync-cursor');
-const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, syncStore } = await import('~/query/sync/sync-store');
+const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, setGeneration } = await import('~/query/sync/sync-store');
 
 const lane = { organizationId: 'org-1', productType: 'attachment' as const };
 const keys = createEntityKeys<Record<string, never>>('attachment');
@@ -55,7 +55,7 @@ async function readDuring(meanwhile: () => void, page = list(row('a', 'old', 1),
 beforeEach(() => {
   registerEntityQueryKeys(keys);
   keepOrgs(new Set(['org-1']));
-  syncStore.setState({ generation: 1 });
+  setGeneration('org-1', 1);
   setCursor(lane, 1);
 });
 
@@ -84,8 +84,8 @@ describe('a change is in every cached query, or the query is invalidated', () =>
   it('drops a range of the old sync counters that returns after they were rebuilt', () => {
     const range = rangeTo(24, 20);
     queryClient.setQueryData(homeKey, list(row('a', 'old', 1)));
-    startOver([{ ...lane, frontier: 16 }]);
-    syncStore.setState({ generation: 2 });
+    startOver(['org-1'], [{ ...lane, frontier: 16 }]);
+    setGeneration('org-1', 2);
 
     expect(applyRange(range, [row('a', 'of the old sync counters', 21)], 'active')).toBeNull();
     expect(cursorOf(lane)).toBe(16);

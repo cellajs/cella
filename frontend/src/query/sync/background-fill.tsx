@@ -3,7 +3,7 @@
 import type { InfiniteQueryExecuteOptions, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { isSwitchOn } from 'shared';
-import { userReadFraction } from 'shared/sync/sync-pace';
+import { userReadFraction } from 'shared/api-constants';
 import { sleep } from 'shared/utils/sleep';
 import { useStore } from 'zustand';
 import type { ApiError } from '~/lib/api';

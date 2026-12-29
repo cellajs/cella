@@ -7,7 +7,7 @@ import { decodeJwt, exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 
 import { nanoid } from 'nanoid';
 import { deleteLtiConnection, getMe, getOrganization, inviteMembers, listMyMemberships } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
-import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
+import { embeddedSessionHeader, embeddedSessionParam } from 'shared/api-constants';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/app-error';

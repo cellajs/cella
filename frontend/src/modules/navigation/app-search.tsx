@@ -7,10 +7,14 @@ import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListUsersResponse, MembershipBase, UserBase } from 'sdk';
 import { hierarchy } from 'shared';
+import { useOfflineShown } from '~/hooks/use-offline-shown';
+import { useOnlineManager } from '~/hooks/use-online-manager';
+import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { OfflineNote } from '~/modules/common/offline-note';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { oneValueFilter } from '~/modules/common/search/filter-group';
 import { SearchRecentRemoveButton } from '~/modules/common/search/search-buttons';
@@ -23,6 +27,7 @@ import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-rout
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
+import { findOnDevice } from '~/modules/navigation/device-search';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { RecentSelection } from '~/modules/navigation/types';
 import { ComboboxGroup, ComboboxGroupLabel, ComboboxItem } from '~/modules/ui/combobox';
@@ -56,6 +61,18 @@ interface FoundQuery {
   isLoading: boolean;
   fetchNextPage: () => Promise<unknown>;
 }
+
+/** One type's rows on this device in the shape of a fetched list: one page that holds them all. */
+const foundOnDevice = (entityType: SearchableEntityType, q: string): FoundQuery => {
+  const results = findOnDevice(entityType, q);
+  return {
+    data: { pages: [{ results, totalSize: results.length }] },
+    hasNextPage: false,
+    isFetching: false,
+    isLoading: false,
+    fetchNextPage: () => Promise.resolve(),
+  };
+};
 
 /** One type's found rows; a list that does not run holds none, also when the cache has its key. */
 function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: boolean) {
@@ -123,7 +140,7 @@ function MoreRow({ label, onPick }: { label: string; onPick: () => void }) {
   );
 }
 
-/** Finds people and channels; a type narrows to one list, and a row opens what it shows. */
+/** Finds people and channels; a type narrows to one list, and a row opens what it shows. Offline it finds what the lists on this device hold. */
 export function AppSearch() {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
@@ -134,17 +151,22 @@ export function AppSearch() {
   const recentSearches = useNavigationStore((state) => state.recentSearches);
   const recentSelections = useNavigationStore((state) => state.recentSelections);
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+  const online = useOnlineManager();
+  const offlineShown = useOfflineShown();
 
   const hasQuery = q.length > 0;
   // Words count every type for the type row; a type picked alone lists that type
-  const runsType = (type: SearchableEntityType) => hasQuery || type === entityType;
+  const runsType = (type: SearchableEntityType) => isSearchable(type) && (hasQuery || type === entityType);
+  const fetchesType = (type: SearchableEntityType) => online && runsType(type);
 
-  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: runsType('user') && isSearchable('user') });
-  const channelQueries = useChannelListQueries(hierarchy.channelTypes, { q }, runsType);
-  const lists = [
-    foundList('user', userQuery, runsType('user') && isSearchable('user')),
-    ...channelQueries.map((list) => foundList(list.entityType, list.query, runsType(list.entityType))),
-  ].filter((list) => isSearchable(list.entityType));
+  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: fetchesType('user') });
+  const channelQueries = useChannelListQueries(hierarchy.channelTypes, { q }, fetchesType);
+  // Offline no fetch runs: the lists on this device are searched
+  const listOf = (type: SearchableEntityType, query: FoundQuery) =>
+    foundList(type, runsType(type) && !online ? foundOnDevice(type, q) : query, runsType(type));
+  const lists = [listOf('user', userQuery), ...channelQueries.map((list) => listOf(list.entityType, list.query))].filter((list) =>
+    isSearchable(list.entityType),
+  );
   const runningLists = lists.filter((list) => list.runs);
   const shownLists = entityType ? lists.filter((list) => list.entityType === entityType) : lists;
 
@@ -219,6 +241,11 @@ export function AppSearch() {
   const isLoading = showsResults && (search.isPending || runningLists.some((list) => list.isLoading));
   const foundNothing = showsResults && !isLoading && shownLists.every((list) => list.items.length === 0);
   const isEmptyAtRest = !showsResults && !recents.length && !recentlyOpened.length;
+  const emptyState: { title: TKey; description?: TKey } = !foundNothing
+    ? { title: 'c:global_search.text' }
+    : online
+      ? { title: 'c:no_resource_found' }
+      : { title: 'c:offline.no_device_match', description: 'c:offline.no_device_match.text' };
 
   const results = showsResults ? (
     <SearchScope q={q}>
@@ -278,6 +305,7 @@ export function AppSearch() {
       label={t('c:placeholder.search')}
       resultCount={resultCount}
       isSearching={runningLists.some((list) => list.isFetching)}
+      note={offlineShown ? <OfflineNote>{t('c:offline.device_results')}</OfflineNote> : undefined}
       results={results}
       recentlyOpened={
         !showsResults &&
@@ -298,12 +326,7 @@ export function AppSearch() {
         isLoading && shownLists.every((list) => list.items.length === 0) ? (
           <SearchResultsSkeleton />
         ) : foundNothing || isEmptyAtRest ? (
-          <ContentPlaceholder
-            icon={SearchIcon}
-            title={foundNothing ? 'c:no_resource_found' : 'c:global_search.text'}
-            titleOptions={{ resource: t('c:results') }}
-            className="sm:h-[36vh]"
-          />
+          <ContentPlaceholder icon={SearchIcon} {...emptyState} titleOptions={{ resource: t('c:results') }} className="sm:h-[36vh]" />
         ) : null
       }
       // 2rem is the rows' avatar size: the field's icon lines up with the avatars and its text with the names

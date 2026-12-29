@@ -11,7 +11,7 @@ import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction-buffer';
 import { dropMessage, parseAct, parseWriteProvenance } from './parse-activity-message';
-import { type DmlMessage, parseMessage } from './parse-message';
+import { type DmlMessage, organizationIdOf, parseMessage } from './parse-message';
 import { recordFlush } from './record-flush';
 import { rebuildSyncCounters } from './sync-counters';
 
@@ -48,14 +48,20 @@ flushBuffer.onFailed = (error, position) => {
 
 const txBuffer = new TransactionBuffer((changes) => flushBuffer.enqueue(changes));
 
-/** Replaces a discarded transaction's flush: flushes prior changes, rebuilds sync counters if any captured rows changed, then acknowledges COMMIT. */
-async function replaceDiscardedTransaction({ label, xid, changes, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
+/**
+ * Replaces a discarded transaction's flush: flushes prior changes, rebuilds the sync counters of the organizations whose rows changed, then acknowledges COMMIT.
+ * A backfill batch that kept every row's content rebuilds nothing, nor does a transaction outside every organization.
+ */
+async function replaceDiscardedTransaction(discarded: DiscardedTransaction, commitEndLsn: string): Promise<void> {
+  const { label, contentKept, organizationIds, xid, changes, committedAt } = discarded;
   await flushBuffer.flush();
   if (flushBuffer.failed) return;
   const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
-  if (changeCount > 0) {
+  if (changeCount > 0 && !contentKept) {
     const error = label === 'oversized' ? `oversized:${changeCount}` : label;
-    await rebuildSyncCounters('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
+    const details = { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt };
+    if (organizationIds.length > 0) await rebuildSyncCounters('bulk_write', organizationIds, details);
+    else log.warn('A discarded transaction changed rows of no organization: they move no counter, and nothing is rebuilt', details);
   }
   if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
 }
@@ -160,12 +166,14 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
   if (msg.relation.name === syncBulkWritesTableName) {
     if (index > 0 || msg.tag !== 'insert') return;
     const label = String(msg.new.label);
-    log.info('A bulk transaction is declared: its changes are discarded and the sync counters rebuilt at its commit', { label });
-    return txBuffer.discard(label);
+    const backfill = typeof msg.new.last_id === 'string';
+    if (backfill) log.debug('A backfill batch is declared: its changes are discarded', { label });
+    else log.info('A bulk transaction is declared: its changes are discarded and the sync counters rebuilt at its commit', { label });
+    return txBuffer.discard(label, backfill);
   }
 
   // Count remaining changes in a discarded transaction without parsing.
-  if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange(msg.relation.name);
+  if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange(msg.relation.name, msg.tag, organizationIdOf(msg));
 
   log.trace('CDC message received', { lsn, tag: msg.tag, table: msg.relation.name });
 

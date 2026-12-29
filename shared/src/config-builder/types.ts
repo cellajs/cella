@@ -128,8 +128,6 @@ export interface AppServiceConfig {
 export interface AppBackendServiceConfig extends AppServiceConfig {
   /** Service-bound secrets it reads; `Uppercase` keeps each name literal for env-service-secrets.ts. */
   reads?: readonly Uppercase<string>[];
-  /** Enables request-level server tracing spans for `createBaseApp` listeners. */
-  traceRequests?: boolean;
 }
 
 /** Template services take only the base fields, a routed one with its `path`. */
@@ -447,6 +445,7 @@ export interface RequiredConfig {
   maxEmbeddedSessionsPerUser: number;
   maxDevicesPerUser: number;
   maxStreamsPerProcess: number;
+  maxReplicationLagBytes: number;
 
   apiVersion: string;
   cookieVersion: string;

@@ -1,12 +1,13 @@
 // review:unreviewed
 
 import { randomUUID } from 'node:crypto';
-import { context, propagation, trace } from '@opentelemetry/api';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectingLogger, failedLookup } from '../testing/telemetry.ts';
+import { context, logs, propagation, trace } from '@opentelemetry/api';
+import { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { collectingExporter, collectingLogger, failedLookup } from '../testing/telemetry.ts';
+import { toLogRecord } from './log-record.ts';
 import { createOtelSDK } from './otel.ts';
-import { toLogRecord } from './otel-log-transport.ts';
-import { createLog } from './pino.ts';
+import { createLog, createLogger } from './pino.ts';
 
 describe('createLogger', () => {
   it('must not leak a secret via a logged key or a logged url', () => {
@@ -85,27 +86,6 @@ describe('createLogger', () => {
     expect(JSON.stringify(line)).not.toMatch(/facade_secret|code_secret/);
     expect(line?.msg).toBe('oauth callback failed');
   });
-
-  it('repeats a line whose span holds its exception apart: the `repeated` of another line of its message counts no crash', () => {
-    vi.useFakeTimers();
-    try {
-      const { logger, parsed } = collectingLogger();
-      const log = createLog(logger);
-      log.error('Error: server_error', { spanHoldsException: true });
-      log.error('Error: server_error');
-      log.error('Error: server_error', { spanHoldsException: true });
-      vi.advanceTimersByTime(30_000);
-      log.error('Error: server_error');
-
-      expect(parsed().map(({ spanHoldsException, repeated }) => [spanHoldsException, repeated])).toEqual([
-        [true, undefined],
-        [undefined, undefined],
-        [undefined, undefined],
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
 });
 
 describe('trace link on exported logs', () => {
@@ -113,15 +93,17 @@ describe('trace link on exported logs', () => {
     trace.disable();
     context.disable();
     propagation.disable();
+    logs.disable();
   });
 
-  it('links a line logged inside a span to that span once the transport has read it', async () => {
-    const otel = createOtelSDK({
-      service: { name: 'test-service' },
-      spanProcessors: [{ onStart: () => {}, onEnd: () => {}, forceFlush: async () => {}, shutdown: async () => {} }],
-    });
+  // A monitor joins a log record to its span by these ids.
+  it('links a line logged inside a span to that span', async () => {
+    const service = { name: 'test-service' };
+    // Built before the SDK, as a service's logger is.
+    const logger = createLogger({ level: 'info', secretKeys: new Set(), service, destination: { write: () => {} } });
+    const logRecordExporter = new InMemoryLogRecordExporter();
+    const otel = createOtelSDK({ service, traceExporter: collectingExporter([]), logRecordExporter });
     otel.start();
-    const { logger, parsed } = collectingLogger();
 
     const spanContext = trace.getTracer('test').startActiveSpan('work', (span) => {
       logger.info({ msg: 'inside the span' });
@@ -129,17 +111,17 @@ describe('trace link on exported logs', () => {
       return span.spanContext();
     });
     logger.info({ msg: 'outside any span' });
-    await otel.shutdown();
+    await otel.forceFlush();
 
-    const [inside = {}, outside = {}] = parsed();
-    const pinoConfig = { messageKey: 'msg', levels: logger.levels };
-    const record = toLogRecord(inside, pinoConfig);
-    expect(trace.getSpanContext(record.context)).toMatchObject({ traceId: spanContext.traceId, spanId: spanContext.spanId });
-    // The ids move from the attributes into the record's own trace fields.
-    expect(record.attributes).not.toHaveProperty('trace_id');
-    // Positive control: a line outside a span carries no ids and gets no link.
-    expect(outside).not.toHaveProperty('trace_id');
-    expect(trace.getSpanContext(toLogRecord(outside, pinoConfig).context)).toBeUndefined();
+    const [inside, outside] = logRecordExporter.getFinishedLogRecords();
+    expect(inside).toMatchObject({ body: 'inside the span', severityNumber: 9, severityText: 'info' });
+    expect(inside?.spanContext).toMatchObject({ traceId: spanContext.traceId, spanId: spanContext.spanId });
+    // The record's own trace fields hold the ids, not its attributes.
+    expect(inside?.attributes).toEqual({});
+    // Positive control: a line outside a span is exported without a link.
+    expect(outside?.body).toBe('outside any span');
+    expect(outside?.spanContext).toBeUndefined();
+    await otel.shutdown();
   });
 });
 
@@ -154,7 +136,7 @@ describe('ids on exported logs', () => {
     ['a dotted key over its camelCase twin', { 'user.id': 'u2', userId: 'u1' }, { 'user.id': 'u2' }],
     ['a dotted key over its camelCase twin written first', { organizationId: 'o1', 'organization.id': 'o2' }, { 'organization.id': 'o2' }],
   ])('identifies %s', (_name, fields, attributes) => {
-    const record = toLogRecord({ time: 1, level: 30, msg: 'Done', ...fields }, { messageKey: 'msg', levels: { labels: { 30: 'info' } } });
+    const record = toLogRecord({ time: 1, level: 'INFO', msg: 'Done', ...fields });
     expect(record.attributes).toEqual(attributes);
   });
 });

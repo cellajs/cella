@@ -93,7 +93,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
 
   it('rebuilds sequence, frontier, subtree and home counters from row state', async () => {
     // Recalculation is an admin path: it reads every RLS table in a transaction without a tenant.
-    await recountChannelCounters({ var: { db: seedDb } });
+    await recountChannelCounters({ var: { db: seedDb } }, null);
 
     const orgRow = await readCounts(tenant.organization.id);
     const orgCounts = orgRow.counts as Record<string, number>;
@@ -110,7 +110,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
   });
 
   it('counts the same without writing, for the worker to compare with', async () => {
-    await recountChannelCounters({ var: { db: seedDb } });
+    await recountChannelCounters({ var: { db: seedDb } }, null);
     const [stored] = await db
       .select({ counts: channelCountersTable.counts })
       .from(channelCountersTable)
@@ -131,7 +131,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
       WHERE channel_id = ${tenant.organization.id}
     `);
 
-    await recountChannelCounters({ var: { db: seedDb } });
+    await recountChannelCounters({ var: { db: seedDb } }, null);
 
     const [row] = await db
       .select({ counts: channelCountersTable.counts })
@@ -145,7 +145,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
   });
 
   it('must not leave the count of a home standing whose rows are all gone, nor take back a sequence value or a frontier', async () => {
-    await recountChannelCounters({ var: { db: seedDb } });
+    await recountChannelCounters({ var: { db: seedDb } }, null);
     const orgBefore = (await readCounts(tenant.organization.id)).counts;
     const homeBefore = (await readCounts(homeChannelId())).counts;
     expect(homeBefore[`e:c:h:${PRODUCT}`]).toBe(2);
@@ -153,7 +153,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
 
     // With every row gone, the recount yields no entry for the home's count.
     await seedDb.execute(sql`DELETE FROM attachments WHERE organization_id = ${tenant.organization.id}`);
-    await recountChannelCounters({ var: { db: seedDb } });
+    await recountChannelCounters({ var: { db: seedDb } }, null);
 
     const org = (await readCounts(tenant.organization.id)).counts;
     const home = (await readCounts(homeChannelId())).counts;

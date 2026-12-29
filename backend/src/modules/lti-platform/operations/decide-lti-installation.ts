@@ -5,7 +5,6 @@ import { AppError } from '#/core/app-error';
 import type { DbContext, OrgContext, UserContext } from '#/core/context';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import { requestedFields } from '#/modules/lti-platform/helpers/platform-offer';
 import type { LtiReleasableField } from '#/modules/lti-platform/lti-installations-db';
 import {
@@ -16,7 +15,7 @@ import {
   updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
 import type { UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-platform-schema';
-import { toLtiInstallation } from '#/modules/lti-platform/operations/list-lti-installations';
+import { toLtiInstallations } from '#/modules/lti-platform/operations/list-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { countActiveServiceAccounts } from '#/modules/service-accounts/service-accounts-queries';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
@@ -65,7 +64,8 @@ export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id
   invalidateCache.serviceAccount(approved.account);
 
   log.info('LTI installation approved', { installationId: id, organizationId });
-  return withActorRef(ctx, toLtiInstallation(approved));
+  const [response] = await toLtiInstallations(ctx, [approved]);
+  return response;
 }
 
 const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
@@ -101,7 +101,8 @@ export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id:
 
   const { releasedFields, grantedScopes, channelTypes } = updated.installation;
   log.info('LTI installation updated', { installationId: id, organizationId, releasedFields, grantedScopes, channelTypes });
-  return withActorRef(ctx, toLtiInstallation(updated));
+  const [response] = await toLtiInstallations(ctx, [updated]);
+  return response;
 }
 
 /**

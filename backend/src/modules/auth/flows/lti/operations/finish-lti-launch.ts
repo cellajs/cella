@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { appConfig, type ChannelEntityType } from 'shared';
-import { embeddedHandoffKey, pageHiddenHeader } from 'shared/embedded-session';
+import { embeddedHandoffKey, pageHiddenHeader } from 'shared/api-constants';
 import { buildNotificationPath } from 'shared/notification-link';
 import { AppError } from '#/core/app-error';
 import type { DbContext, RequestContext } from '#/core/context';

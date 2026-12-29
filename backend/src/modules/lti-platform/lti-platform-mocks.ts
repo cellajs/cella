@@ -26,13 +26,21 @@ export const mockLtiInstallationResponse = (key = 'ltiInstallation:default') => 
       requestedScopes: ['member:read' as const],
       grantedScopes: ['member:read' as const],
       channelTypes: ['organization' as const],
+      tabCounts: [{ channelType: 'organization' as const, count: 1 }],
       status: 'active' as const,
       approvedAt: createdAt,
+      disabledAt: null,
       createdAt,
       updatedAt: createdAt,
     };
   });
-  return { ...installation, createdBy: mockActorRef(`${key}:created-by`), updatedBy: mockActorRef(`${key}:updated-by`) };
+  return {
+    ...installation,
+    createdBy: mockActorRef(`${key}:created-by`),
+    updatedBy: mockActorRef(`${key}:updated-by`),
+    approvedBy: mockActorRef(`${key}:approved-by`),
+    disabledBy: null,
+  };
 };
 
 export const mockLtiResourceLinkResponse = (key = 'ltiResourceLink:default') => {

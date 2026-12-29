@@ -35,6 +35,8 @@
         "src/db/utils/published-column.ts",
         // Unused by cella itself: an app whose product rows change channel calls it from its `~move` route.
         "src/modules/entities/operations/move-product.ts",
+        // Unused by cella itself: an app's job calls it to convert stored rows in batches after a release.
+        "src/db/backfill.ts",
         // Unused by cella itself, which has no channel below the organization: an app's channel delete route calls it.
         "src/modules/entities/operations/delete-channels.ts",
         // `pnpm cella bench` runs bench/run.ts, which imports each scenario; data-setup imports every *.bench.ts.
@@ -77,10 +79,6 @@
       ],
       // vite.config.ts aliases `#pdfjs` to the pdfjs-dist react-pdf pins exactly: the app lists no copy of its own.
       "ignoreDependencies": ["pdfjs-dist"]
-    },
-    "shared": {
-      // pino resolves transport targets by name.
-      "ignoreDependencies": ["pino-pretty"]
     },
     "yjs": {
       "entry": ["src/tests/integration/global-setup.ts"],

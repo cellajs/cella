@@ -10,7 +10,9 @@ import {
   connectionSchema,
   createConnectionBodySchema,
   ltiConnectionParamSchema,
+  ltiConnectionSchema,
   updateConnectionBodySchema,
+  updateLtiConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
 import { listPageSchema, organizationParamSchema, pageQuerySchema, tenantParamSchema } from '#/schemas';
 import { issuedUrlSchema } from '#/schemas/common-schemas';
@@ -75,9 +77,10 @@ export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI connections',
-    description: "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
+    description:
+      "Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.",
     request: { params: organizationParamSchema, query: pageQuerySchema },
-    responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
+    responses: { 200: json('LTI connections', listPageSchema(ltiConnectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
   }),
   createLtiRegistrationLink: xRoute({
     method: 'post',
@@ -95,6 +98,18 @@ export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
     },
+  }),
+  updateLtiConnection: xRoute({
+    method: 'patch',
+    path: '/{ltiConnectionId}',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Update LTI connection',
+    description:
+      'Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.',
+    request: { params: ltiConnectionParamSchema, body: jsonBody(updateLtiConnectionBodySchema) },
+    responses: { 200: json('LTI connection updated', ltiConnectionSchema) },
   }),
   deleteLtiConnection: xRoute({
     method: 'delete',

@@ -5,48 +5,26 @@ import type { RetentionConfig } from './config-builder/types.ts';
 /** A key of `appConfig.retention`: a period in days. */
 export type RetentionKey = keyof RetentionConfig;
 
-/**
- * Reference timestamp for a retention rule: `end` (revocation/expiry), `lastChange` (write/creation),
- * `lastActivity` (activity/write), `archive`, `removal` (parent delete), `cap` (per-user limit), `replacement`, or `completion`.
- */
-export type RetentionAnchor =
-  | 'creation'
-  | 'delete'
-  | 'end'
-  | 'expiry'
-  | 'use'
-  | 'lastSignIn'
-  | 'lastSeen'
-  | 'decline'
-  | 'windowEnd'
-  | 'removal'
-  | 'cap'
-  | 'replacement'
-  | 'completion'
-  | 'lastChange'
-  | 'lastActivity'
-  | 'archive';
-
-export interface RetentionPeriod {
-  /** Null for a rule bound to its anchor alone: a row's own expiry, a cap, the removal of what it belongs to. */
-  period: RetentionKey | null;
-  /** The period's value; 0 when `period` is null. */
+/** A wait that ends at the next run of `job` after `days`. */
+export interface RetentionWait {
   days: number;
-  anchor: RetentionAnchor;
-}
-
-/** A period a job applies, effective at the job's next run after the period ends. */
-export interface RetentionRule extends RetentionPeriod {
   /** A key of `RetentionSchedule.jobs`. */
   job: string;
 }
 
+/** A wait whose `days` are the value of `period`. */
+export interface RetentionRule extends RetentionWait {
+  period: RetentionKey;
+}
+
 /** The rows of one table that age out under one rule. */
-export interface RetentionDataKind extends RetentionRule {
+export interface RetentionDataKind extends RetentionWait {
   table: string;
   what: string;
-  /** For anchor `cap`: the `appConfig` key and its count per user. */
-  cap?: { key: string; count: number };
+  /** SQL of the moment `days` count from; absent when the rows go by their state alone. */
+  since?: string;
+  /** Absent when the rows go at `since` itself, with 0 `days`. */
+  period?: RetentionKey;
 }
 
 /**
@@ -69,8 +47,10 @@ export interface RetentionEntity {
 }
 
 /** A copy outside the database, which the deploy's infra expires. */
-export interface RetentionCopy extends RetentionPeriod {
+export interface RetentionCopy {
   what: string;
+  period: RetentionKey;
+  days: number;
 }
 
 /** The OpenAPI document's `x-retention`: how long each kind of data lives, derived from the code that removes it. */
@@ -79,7 +59,5 @@ export interface RetentionSchedule {
   jobs: Record<string, { everyHours: number }>;
   entities: RetentionEntity[];
   dataKinds: RetentionDataKind[];
-  /** The app's steps, which the `retention` job runs before anything ages out. */
-  steps: { what: string }[];
   copies: RetentionCopy[];
 }

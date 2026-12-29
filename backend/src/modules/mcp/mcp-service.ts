@@ -4,6 +4,7 @@ import '#/lib/tracing';
 import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
+import { closeServer } from 'shared/service/service-lifecycle';
 import { baseLog } from '#/lib/pino';
 // Registers every backend module: tool calls run through the module routes `#/routes` mounts.
 import '#/modules.gen';
@@ -26,6 +27,6 @@ export async function startMcpService(): Promise<void> {
 }
 
 /** Closes the MCP listener: its own process's shutdown, and the API's cleanup under `singleVM`. */
-export function stopMcpService(): void {
-  server?.close();
+export function stopMcpService(): Promise<void> {
+  return closeServer(server);
 }

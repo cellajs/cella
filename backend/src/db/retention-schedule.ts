@@ -2,16 +2,15 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
-import type { RetentionAnchor, RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
+import type { RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
 import { quietChannelTypes } from '#/db/retention-batches';
 import { copyRules, expiryRules, expiryTableOf, lifecyclePeriods, sweepRules, unreferencedRules } from '#/db/retention-rules';
 import { storageColumnsOf } from '#/db/storage-columns';
-import { appRetentionSteps } from '#/db/tables.app';
 import { getBackendJobs } from '#/lib/module';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
-import { entityTables } from '#/tables';
+import { type AgedRows, entityTables } from '#/tables';
 
 const { retention } = appConfig;
 
@@ -42,11 +41,12 @@ export function describeRetention(): RetentionSchedule {
     jobs[name] = { everyHours: everyHours(name, cron) };
     return name;
   };
-  const rule = ({ period, anchor }: { period: RetentionKey | null; anchor: RetentionAnchor }, name: string): RetentionRule => ({
-    period,
-    days: period ? retention[period] : 0,
-    anchor,
-    job: job(name),
+  const rule = (period: RetentionKey, name: string): RetentionRule => ({ period, days: retention[period], job: job(name) });
+  const dataKind = (table: string, what: string, { since, period }: AgedRows): RetentionDataKind => ({
+    table,
+    what,
+    since,
+    ...(period ? rule(period, 'retention') : { days: 0, job: job('retention') }),
   });
 
   const ownedTables = new Set(unreferencedRules.map(({ table }) => table));
@@ -84,23 +84,24 @@ export function describeRetention(): RetentionSchedule {
   });
 
   const dataKinds: RetentionDataKind[] = [
-    ...expiryRules.map((expiry) => ({ table: expiryTableOf(expiry), what: expiry.what, ...rule(expiry, 'retention') })),
-    ...sweepRules.map((sweep) => ({
-      table: sweep.table,
-      what: sweep.what,
-      ...rule(sweep, 'retention'),
-      ...(sweep.cap && { cap: { key: sweep.cap, count: appConfig[sweep.cap] } }),
-    })),
-    { table: getTableName(tenantsTable), what: 'Demo tenants, with everything in them', ...rule(lifecyclePeriods.demoTenant, 'tenants-removal') },
+    ...expiryRules.map((expiry) => dataKind(expiryTableOf(expiry), expiry.what, expiry)),
+    ...sweepRules.map((sweep) => dataKind(sweep.table, sweep.what, sweep)),
+    {
+      table: getTableName(tenantsTable),
+      what: 'Demo tenants, with everything in them',
+      since: 'created_at',
+      ...rule(lifecyclePeriods.demoTenant, 'tenants-removal'),
+    },
     {
       table: getTableName(usersTable),
       what: 'Accounts with no membership, no invitation and no system role',
+      // The moment `inactiveAccountWhere` compares.
+      since: 'greatest(last_seen_at, last_sign_in_at, created_at)',
       ...rule(lifecyclePeriods.inactiveAccount, 'retention'),
     },
   ];
 
-  const steps = appRetentionSteps.map(({ what }) => ({ what }));
-  const copies = copyRules.map(({ what, period, anchor }) => ({ what, period, days: retention[period], anchor }));
+  const copies = copyRules.map(({ what, period }) => ({ what, period, days: retention[period] }));
 
-  return { jobs, entities, dataKinds, steps, copies };
+  return { jobs, entities, dataKinds, copies };
 }

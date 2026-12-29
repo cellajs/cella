@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { context, TraceFlags, trace } from '@opentelemetry/api';
+import { context } from '@opentelemetry/api';
+import { suppressTracing } from '@opentelemetry/core';
 import { and, eq, sql } from 'drizzle-orm';
 import { getAttachment, listAttachments } from 'sdk';
 import { createOtelSDK } from 'shared/telemetry/otel';
@@ -268,9 +269,8 @@ describe('a request span', async () => {
   beforeAll(() => otel.start());
   afterAll(() => otel.shutdown());
 
-  // A parent span that is not sampled leaves the request's own span recording nothing.
-  const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
-  const unrecorded = <T>(send: () => Promise<T>) => context.with(trace.setSpan(context.active(), unsampled), send);
+  /** Sends with tracing suppressed, which leaves the request's own span recording nothing. */
+  const unrecorded = <T>(send: () => Promise<T>) => context.with(suppressTracing(context.active()), send);
 
   const spansIn = async (organizationId: string) => {
     await otel.tracerProvider?.forceFlush();

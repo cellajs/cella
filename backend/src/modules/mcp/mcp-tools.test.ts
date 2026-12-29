@@ -4,8 +4,9 @@ import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '#/core/app-error';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
+import { xMiddleware } from '#/core/x-middleware';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { publicGuard } from '#/middlewares/guard';
+import { mockUuid } from '#/mocks/mock-ids';
 import { stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
@@ -13,11 +14,20 @@ import { buildMcpTools, getMcpTools, type McpTool } from './mcp-tools';
 
 const itemSchema = z.object({ name: z.string(), stx: stxBaseSchema.optional() });
 
+/** Accepts every request as one with an access token: a tool takes its scope from a route that accepts one. */
+const tokenProofGuard = xMiddleware(
+  { functionName: 'tokenProofGuard', type: 'x-guard', security: [{ oauth2: [] }], provides: ['actor'] },
+  async (ctx, next) => {
+    ctx.set('actor', { kind: 'user', id: mockUuid(), bindings: [], scopes: null, authMethod: 'passkey', connectionId: null });
+    await next();
+  },
+);
+
 const thingRoutes = createXRoutes(['things'], {
   listThings: xRoute({
     method: 'get',
     path: '/{id}',
-    xGuard: [publicGuard],
+    xGuard: [tokenProofGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'List things',
     request: {
@@ -29,16 +39,26 @@ const thingRoutes = createXRoutes(['things'], {
   createThings: xRoute({
     method: 'post',
     path: '/',
-    xGuard: [publicGuard],
+    xGuard: [tokenProofGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Create things',
     request: { params: z.object({ organizationId: z.string() }), body: jsonBody(z.array(itemSchema)) },
     responses: { 201: json('Created', z.any()) },
   }),
+  previewThings: xRoute({
+    method: 'post',
+    path: '/~preview',
+    xGuard: [tokenProofGuard],
+    xScope: 'attachment:read',
+    xMcpTool: { entity: 'attachment' },
+    summary: 'Preview things',
+    request: { params: z.object({ organizationId: z.string() }), body: jsonBody(z.object({ q: z.string() })) },
+    responses: { 200: json('Preview', z.any()) },
+  }),
   rejectThing: xRoute({
     method: 'delete',
     path: '/{id}',
-    xGuard: [publicGuard],
+    xGuard: [tokenProofGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Reject thing',
     request: { params: z.object({ organizationId: z.string(), id: z.string() }) },
@@ -52,6 +72,7 @@ things.openapi(thingRoutes.listThings, (ctx) =>
   ctx.json({ params: ctx.req.valid('param'), query: ctx.req.valid('query'), ip: ctx.req.header('x-forwarded-for') }, 200),
 );
 things.openapi(thingRoutes.createThings, (ctx) => ctx.json(ctx.req.valid('json'), 201));
+things.openapi(thingRoutes.previewThings, (ctx) => ctx.json(ctx.req.valid('json'), 200));
 things.openapi(thingRoutes.rejectThing, (ctx) => {
   if (ctx.req.valid('param').id === 'broken') throw new Error('select secret from things');
   throw new AppError(404, 'not_found', 'warn');
@@ -88,6 +109,17 @@ describe('buildMcpTools', () => {
     });
     // A rejected argument gets the route's own validation error, which identifies it.
     expect(await list.call(ctx, { id: 'thing-1', limit: 'five' })).toMatchObject({ ok: false, detail: expect.stringMatching(/^limit: /) });
+  });
+
+  it('rejects an argument the tool does not have, which would return the unfiltered list', async () => {
+    const outcome = await named('listThings').call(ctx, { id: 'thing-1', search: 'x' });
+    expect(outcome).toEqual({ ok: false, type: 'invalid_request', detail: 'search: unknown argument' });
+  });
+
+  it('lists a post whose route declares a read scope as a read', () => {
+    const { _meta, annotations } = named('previewThings').descriptor;
+    expect(_meta.scope).toBe('attachment:read');
+    expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
   });
 
   it('must not run another route via a path param that is a dot segment or empty', async () => {
@@ -128,7 +160,7 @@ describe('buildMcpTools', () => {
       searchThings: xRoute({
         method: 'get',
         path: '/search',
-        xGuard: [publicGuard],
+        xGuard: [tokenProofGuard],
         xMcpTool: { entity: 'attachment', description: 'Model-specific search description.' },
         summary: 'Search things',
         description: 'OpenAPI route description.',
@@ -148,7 +180,7 @@ describe('buildMcpTools', () => {
       addThing: xRoute({
         method: 'post',
         path: '/add',
-        xGuard: [publicGuard],
+        xGuard: [tokenProofGuard],
         xMcpTool: { entity: 'attachment', destructive: false },
         summary: 'Add thing',
         description: 'Adds one thing.',
@@ -201,5 +233,11 @@ describe('mounted MCP tool contract', () => {
         expect(prop.description, `${name}.${key}: missing field description`).toBeTruthy();
       }
     }
+  });
+
+  it('forbids no member in an output schema: a client checks results against the list it cached', async () => {
+    const outputs = (await getMcpTools()).flatMap(({ descriptor }) => descriptor.outputSchema ?? []);
+    expect(outputs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(outputs)).not.toContain('"additionalProperties":false');
   });
 });

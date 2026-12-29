@@ -26,7 +26,7 @@ function LegalDialog({ initialPage }: { initialPage: LegalPageId }) {
 
   return (
     <LegalDialogNavContext value={setPage}>
-      <Suspense fallback={<Spinner size="lg" className="mt-10" />}>
+      <Suspense fallback={<Spinner className="my-16" />}>
         <div className="prose max-w-none">
           <PageText />
         </div>

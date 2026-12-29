@@ -3,7 +3,7 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { PgBoss, Queue } from 'pg-boss';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
-import { activeSpanIsSampled } from 'shared/telemetry/tracing';
+import { activeSpanRecords } from 'shared/telemetry/tracing';
 import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBackendJobs, getBackendQueues } from '#/lib/module';
 import { baseLog } from '#/lib/pino';
 import { sendNamedEvent } from '#/lib/send-named-event';
@@ -115,7 +115,7 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
           baseLog.error(`jobs: ${job.name} failed`, {
             err: error,
             ms: Date.now() - startedAt,
-            ...(activeSpanIsSampled() && { spanHoldsException: true }),
+            ...(activeSpanRecords() && { spanHoldsException: true }),
           });
           sendNamedEvent('job.failed', { key: 'job', value: job.name });
           throw error;
@@ -136,7 +136,7 @@ const workHandler =
         baseLog.error(`jobs: ${name} handler failed`, {
           err: error,
           jobs: jobs.map((job) => job.id),
-          ...(activeSpanIsSampled() && { spanHoldsException: true }),
+          ...(activeSpanRecords() && { spanHoldsException: true }),
         });
         throw error;
       }

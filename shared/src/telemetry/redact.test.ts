@@ -103,6 +103,12 @@ describe('redactText', () => {
       expect(redactText(`https://x-access-token:${githubToken}@github.com/o/r.git`)).toBe('https://[REDACTED]@github.com/o/r.git');
     });
 
+    it('must not keep a password that holds a quote or a backslash, as plain text and inside JSON text', () => {
+      const url = 'postgresql://app:hun"te\\r2@db/x';
+      expect(redactText(url)).toBe('postgresql://[REDACTED]@db/x');
+      expect(JSON.parse(redactText(JSON.stringify([url, 'a@b'])))).toEqual(['postgresql://[REDACTED]@db/x', 'a@b']);
+    });
+
     it('leaves an at sign outside the authority alone', () => {
       expect(redactText('https://example.com/u?email=a@b.com')).toBe('https://example.com/u?email=a@b.com');
     });
@@ -116,6 +122,14 @@ describe('redactText', () => {
         'request to https://matrix.example/_matrix/client/v3/rooms/r/send?access_token=[REDACTED] failed, then /auth/invoke-token/magic/[REDACTED] 404',
       );
     });
+
+    it('keeps JSON text valid, and the values beside a name that reads like a secret', () => {
+      const organizations = (name: string) => [
+        ['o1', name, [3]],
+        ['o2', 'Other school', [40]],
+      ];
+      expect(JSON.parse(redactText(JSON.stringify(organizations('?q='))))).toEqual(organizations('?q=[REDACTED]'));
+    });
   });
 
   describe('a URL inside a query value', () => {
@@ -123,6 +137,10 @@ describe('redactText', () => {
       expect(redactText('https://app.example/auth/authenticate?redirect=%2Flink%2F4k2v9q7m1x0b9z')).toBe(
         'https://app.example/auth/authenticate?redirect=%2Flink%2F%5BREDACTED%5D',
       );
+    });
+
+    it('must not keep a link code via an address cut off inside an escape', () => {
+      expect(redactText('/auth/authenticate?redirect=%2Flink%2F4k2v9q7m1x0b9z%2')).toBe('/auth/authenticate?redirect=%2Flink%2F%5BREDACTED%5D');
     });
 
     it('must not keep a token via a URL encoded once or twice, and keeps the parameters around it', () => {

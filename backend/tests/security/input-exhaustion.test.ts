@@ -2,7 +2,7 @@
 
 import { eq, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { batchCreateAttachments, receiveMcpMessage, updateAttachment } from 'sdk';
+import { batchCreateAttachments, updateAttachment } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,15 +12,7 @@ import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createTestOrganization, expectRejection, maintenanceDb } from '../helpers';
 import { attachmentBody, cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
-import {
-  bearerHeaders,
-  clientCredentialsToken,
-  serveClientMetadataDocuments,
-  serviceAccountWithKey,
-  startAuthorization,
-  startTestOauthServer,
-  type TestOauthServer,
-} from '../oauth-helpers';
+import { serveClientMetadataDocuments, startAuthorization, startTestOauthServer, type TestOauthServer } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
@@ -160,23 +152,6 @@ describe('Input exhaustion', async () => {
     } finally {
       restore();
     }
-  });
-
-  it('must not run an MCP batch of ten thousand calls', async () => {
-    const client = await serviceAccountWithKey(org, user.sessionCookie);
-    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
-    const token = await clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
-    const batch = (size: number) =>
-      call(receiveMcpMessage, {
-        path: { organizationId: org.id },
-        body: Array.from({ length: size }, (_, id) => ({ jsonrpc: '2.0', id, method: 'tools/list' })),
-        headers: bearerHeaders(String(token.body.access_token)),
-      });
-
-    await expectRejection(await batch(10_000), 400, 'form.custom');
-    const rightful = await batch(2);
-    expect(rightful.response.status).toBe(200);
-    expect(rightful.data).toHaveLength(2);
   });
 
   it('must not store a megabyte storage key', async () => {

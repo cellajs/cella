@@ -1,5 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 46264af6)
 
+import i18n from 'i18next';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { appConfig } from 'shared';
 import { isSessionLost } from 'shared/session-lost';
@@ -37,10 +38,18 @@ const getToastDescription = (error: ApiError, message: string): ReactNode => {
   return createElement(ApiErrorDescription, { message, cause, report });
 };
 
-/** Global handler for API request errors; a lost session's 401 ends the session on any page. */
-export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
+/**
+ * Global handler for API request errors; a lost session's 401 ends the session on any page.
+ * @param fromMutation - A write without a response gets a toast: it may still have run on the server.
+ */
+export const onError = (error: Error | ApiError, meta?: QueryMeta, fromMutation = false) => {
   // The API client reports a request without a response.
-  if (isNetworkError(error)) return;
+  if (isNetworkError(error)) {
+    if (fromMutation && meta?.suppressGlobalErrorToast !== true) {
+      toaster.warning(i18n.t('error:write_unconfirmed'), { description: i18n.t('error:write_unconfirmed.text') });
+    }
+    return;
+  }
 
   if (!(error instanceof ApiError)) return;
   const { type, instance, path, status } = error;

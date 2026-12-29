@@ -6,6 +6,14 @@ import { chunks } from 'shared/utils/chunks';
 import { AppError } from '#/core/app-error';
 import { env } from '#/env';
 
+const connectionTimeoutMs = 3000;
+
+/** For one attempt, until the response starts. */
+const requestTimeoutMs = 10_000;
+
+/** With both timeouts, 26 seconds at most: a storage check runs inside a transaction that ends after 30 idle seconds by default. */
+const maxAttempts = 2;
+
 let s3Client: S3Client | undefined;
 
 /** Whether the backend holds S3 keys: without them it can neither sign, check nor delete stored objects. */
@@ -24,7 +32,14 @@ export function getS3Client(): S3Client {
     throw new AppError(503, 'server_error', 'error', { message: 'S3 credentials are not configured, cannot reach stored objects' });
   }
 
-  s3Client = new S3Client({ region: appConfig.s3.region, endpoint: `https://${appConfig.s3.host}`, credentials: { accessKeyId, secretAccessKey } });
+  s3Client = new S3Client({
+    region: appConfig.s3.region,
+    endpoint: `https://${appConfig.s3.host}`,
+    credentials: { accessKeyId, secretAccessKey },
+    maxAttempts,
+    // Without `throwOnRequestTimeout` a request past its timeout only logs a warning.
+    requestHandler: { connectionTimeout: connectionTimeoutMs, requestTimeout: requestTimeoutMs, throwOnRequestTimeout: true },
+  });
 
   return s3Client;
 }

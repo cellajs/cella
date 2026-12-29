@@ -184,7 +184,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** `accessDecisions` per change and per signal, a change sent too wide, a signal's ids as an existence leak, a membership change mid-stream, a session end closing the stream, the stream session recheck, CR or LF in `frame.event` and `id` passed to `writeSSE`, the subscriber cap (`streamConnectLimiter`), catchup frontiers (none for a lane without a read grant), the `pg_notify` payload.
 - **Advisories:** 1 (hono SSE control-field injection through CR or LF).
 - **Sheets:** WebSocket_Security.
-- **Search:** start in `backend/src/modules/entities/stream/`, `backend/src/modules/entities/helpers/` and `cdc/src/lib/`; grep `sendSignal`, `sendChange`, `sendMoveOuts`, `accessDecisions`, `rowReadDecisions`, `readerFrames`, `toReaders`, `closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`, `noteGeneration`, `session.revoked`, `catchUpMyStreamOp`, `streamChangeSchema`, `streamSignalSchema`.
+- **Search:** start in `backend/src/modules/entities/stream/`, `backend/src/modules/entities/helpers/` and `cdc/src/lib/`; grep `sendSignal`, `sendChange`, `sendMoveOuts`, `accessDecisions`, `rowReadDecisions`, `readerFrames`, `toReaders`, `closeStreams`, `closeOrganizationStreams`, `noteGeneration`, `session.revoked`, `catchUpMyStreamOp`, `streamChangeSchema`, `streamSignalSchema`.
 - **Holds:**
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
   - `session-recheck`: a session revoked on another instance, expired, deleted outside the API; a changed system role or factor leaves the stream open; a stalled reader stalls the recheck.
@@ -257,7 +257,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - Zod 4 drops `__proto__` from record and object input.
   - Records over an enum: `channelToolsConfigSchema` keys must be a storable slot of the row's type (`backend/src/schemas/tools-config.ts`); quota keys must be in `quotaKeys` (`tenants-schema.ts`); flag objects are `z.object` over config keys (`organization-schema.ts`, `user-schema.ts`).
   - `applyMergePatch` merges the parsed patch into the stored value and skips `__proto__`, `constructor` and `prototype` keys on top of Zod dropping `__proto__`.
-  - The persister's sync checkpoint saves `generation`, `caughtUpAt` and the `orgs` map; `contrast`, `publicAlertsSeen` and `hintsSeen` belong to `ui-store.ts`.
+  - The persister's sync checkpoint saves `caughtUpAt` and the `orgs` map with a `generation` per organization; `contrast`, `publicAlertsSeen` and `hintsSeen` belong to `ui-store.ts`.
   - `Object.fromEntries` in `auth/sso/helpers/transform-sso-claims.ts` uses config-listed keys (`federation.snapshotClaims`).
 - **Asks:** a record with `__proto__` through every record-taking route; the JSON column table; the dexie and immer version minimums.
 - **Not this class:** block JSON walking and HTML sanitizing belong to C4. The metadata document fetch by `oidc-provider` (`modules/oauth-server/provider.ts`) belongs to C5 and C7. Rate limit on that fetch belongs to C1. `sql.raw` keys (counter keys in `modules/entities/counters-queries.ts`) belong to C3. Record size caps belong to C1. Yjs map keys: no app code reads user map keys; document size belongs to C1.

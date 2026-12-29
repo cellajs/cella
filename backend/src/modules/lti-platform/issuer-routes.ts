@@ -10,6 +10,7 @@ import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { ltiLaunchLimiter, ltiToolRegistrationLimiter } from '#/middlewares/rate-limiter/limiters';
 import { setRequestId } from '#/middlewares/request-id';
+import { instrumentRequest } from '#/middlewares/request-middlewares';
 import { findSession } from '#/modules/auth/core';
 import { autoPostPage, launchRejectionPage } from '#/modules/lti-platform/helpers/launch-pages';
 import { ltiIssuerPaths, ltiPlatformConfiguration } from '#/modules/lti-platform/helpers/platform-offer';
@@ -35,6 +36,7 @@ const authenticationParams = async (ctx: RequestContext): Promise<Record<string,
 export function createLtiIssuerRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
+  app.use(instrumentRequest);
   app.use(setRequestId);
   app.use((ctx, next) => runWithLogContext(ctx, next));
   app.use(configSwitchMiddleware({ feature: 'ltiPlatform' }));

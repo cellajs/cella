@@ -12,6 +12,8 @@ const sentry = vi.hoisted(() => ({
 }));
 
 vi.mock('@sentry/browser', () => ({
+  addBreadcrumb: vi.fn(),
+  breadcrumbsIntegration: vi.fn(),
   browserSessionIntegration: vi.fn(),
   browserTracingCoreIntegration: vi.fn(),
   fetchTracingIntegration: vi.fn(),
