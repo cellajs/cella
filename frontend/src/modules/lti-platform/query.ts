@@ -171,9 +171,9 @@ export const useUpdateLtiInstallationMutation = () =>
     onSuccess: (updated, { path, body }) => {
       cacheUpdate(ltiPlatformKeys.installations(path), [updated]);
       toaster.success(
-        body.channelTypes
-          ? t('c:success.update_lti_tab_channel_types', { name: updated.name })
-          : t('c:success.update_resource', { resource: t(body.releasedFields ? 'c:released_fields' : 'c:api_access') }),
+        body.releasedFields
+          ? t('c:success.update_resource', { resource: t('c:released_fields') })
+          : t(body.channelTypes ? 'c:success.update_lti_tab_channel_types' : 'c:success.update_lti_permissions', { name: updated.name }),
       );
     },
     onSettled: (_data, _error, { path }) => {

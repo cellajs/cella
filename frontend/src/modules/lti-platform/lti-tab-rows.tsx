@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, ChevronDownIcon, PencilIcon, UsersIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LtiResourceLink } from 'sdk';
 import { zLtiResourceLink } from 'sdk/zod.gen';
@@ -14,13 +14,15 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { NamedText } from '~/modules/common/named-text';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { LtiToolOrigin } from '~/modules/lti-platform/lti-tool-origin';
+import { launchHosts } from '~/modules/lti-platform/lti-tabs';
 import { ltiTabsQueryOptions, useCreateLtiResourceLinkMutation, useUpdateLtiResourceLinkMutation } from '~/modules/lti-platform/query';
 import type { LtiTab } from '~/modules/lti-platform/types';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { Button } from '~/modules/ui/button';
+import { HelpCollapse, HelpToggle } from '~/modules/ui/help-toggle';
 import { Switch } from '~/modules/ui/switch';
 import { cn } from '~/utils/cn';
+import { dateStamp } from '~/utils/format-date';
 
 /** A row of a channel's tabs for an approved LTI tool, placed once its resource link exists, on or off. */
 export interface LtiTabRow {
@@ -38,26 +40,6 @@ export function useLtiTabRows(channel: EnrichedChannel) {
     .filter((row) => row.tab.resourceLink)
     .sort((a, b) => (a.tab.resourceLink?.id ?? '').localeCompare(b.tab.resourceLink?.id ?? ''));
   return { rows: [...placed, ...rows.filter((row) => !row.tab.resourceLink)], query };
-}
-
-/** While its tab is on and opens, the row's LTI tool reads the channel's people, for any audience. */
-function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
-  if (!row.tab.readsMembers || !row.tab.resourceLink?.enabled || row.tab.blockReason) return null;
-  return (
-    <span className="text-muted-foreground text-xs leading-tight">
-      <NamedText i18nKey="c:lti_tab_reads.text" name={channel.name} />
-    </span>
-  );
-}
-
-/** Why the row's tab cannot be switched on, or for a placed tab why it does not open. */
-function LtiTabBlockReason({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
-  const { t } = useTranslation();
-  const { blockReason } = row.tab;
-  if (!blockReason) return null;
-  return (
-    <span className="text-muted-foreground text-xs leading-tight">{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</span>
-  );
 }
 
 type LtiAudience = LtiResourceLink['audience'];
@@ -113,7 +95,7 @@ function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
       size="micro"
       tabIndex={tabIndex}
       aria-label={`${row.name}: ${t(`c:lti_audience.${audience}`)}`}
-      className="text-muted-foreground -ml-1 w-fit font-normal"
+      className="text-muted-foreground -my-1 w-fit font-normal max-sm:my-0 max-sm:-ml-1 max-sm:h-auto max-sm:text-left max-sm:whitespace-normal sm:ml-auto"
       onClick={open}
     >
       {t(`c:lti_audience.${audience}`)}
@@ -128,17 +110,42 @@ interface LtiTabCellProps {
   tabIndex: number;
 }
 
-/** The name cell of an LTI tool's row among a channel's tabs: the tool's origin, its audience, what it reads and why it is off. */
+function LtiTabHelp({ channel, row }: Omit<LtiTabCellProps, 'tabIndex'>) {
+  const { t } = useTranslation();
+  const { launchOrigins, createdAt, readsMembers, blockReason } = row.tab;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      <p>{t('c:lti_tab_origin.text', { hosts: launchHosts(launchOrigins), date: dateStamp(createdAt) })}</p>
+      {readsMembers && (
+        <p>
+          <NamedText i18nKey="c:lti_tab_reads.text" name={channel.name} />
+        </p>
+      )}
+      {blockReason && <p>{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</p>}
+    </div>
+  );
+}
+
+/** The name cell of an LTI tool's row among a channel's tabs, with its audience or, when blocked, why. */
 export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
+  const { t } = useTranslation();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { blockReason } = row.tab;
+
   return (
     <>
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className="text-sm leading-tight font-medium">{row.name}</span>
-        <LtiToolOrigin launchOrigins={row.tab.launchOrigins} createdAt={row.tab.createdAt} />
-      </span>
-      <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
-      <LtiTabReads row={row} channel={channel} />
-      <LtiTabBlockReason row={row} channel={channel} />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="max-w-[calc(100%-2rem)] text-sm leading-tight font-medium wrap-break-word">{row.name}</span>
+        <HelpToggle open={helpOpen} onToggle={() => setHelpOpen((prev) => !prev)} tabIndex={tabIndex} className="-my-1" />
+        {blockReason ? (
+          <span className="text-muted-foreground text-xs leading-tight max-sm:w-full sm:ml-auto">{t(`error:${blockReason}`)}</span>
+        ) : (
+          <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
+        )}
+      </div>
+      <HelpCollapse open={helpOpen}>
+        <LtiTabHelp channel={channel} row={row} />
+      </HelpCollapse>
     </>
   );
 }

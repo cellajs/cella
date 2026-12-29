@@ -2,8 +2,11 @@
 
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion';
 import { ChevronDownIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { isDropdownPress } from '~/modules/common/dropdowner/dropdowner-store';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { sheetLayerOf } from '~/modules/common/overlay/sheet-layer';
+import { useSpotlight } from '~/modules/common/spotlighter/spotlighter-store';
 import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
 import { AccordionContent } from '~/modules/ui/accordion';
 import { Card } from '~/modules/ui/card';
@@ -74,18 +77,36 @@ function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps
   );
 }
 
+interface TileSettings {
+  content: ReactNode;
+  open: boolean;
+  onClose: () => void;
+}
+
 export interface ExpandableTileProps extends TileHeadProps {
   value: string;
   lead?: ReactNode;
   /** `ExpandableTileDetail`s. */
   details?: ReactNode;
   actions?: ReactNode;
+  /** What a person sets, under the facts and actions. While its tile is open, the page around the tile dims. */
+  settings?: TileSettings;
   className?: string;
   panelClassName?: string;
 }
 
 /** Goes inside an `Accordion`, each tile with a `value` of its own. */
-export function ExpandableTile({ value, lead, details, actions, className, panelClassName, ...head }: ExpandableTileProps) {
+export function ExpandableTile({ value, lead, details, actions, settings, className, panelClassName, ...head }: ExpandableTileProps) {
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+
+  const dismiss = () => {
+    if (isDropdownPress()) return;
+    settings?.onClose();
+    // The panel unmounts with whatever had focus in it
+    trigger?.focus();
+  };
+  useSpotlight(`tile-${value}`, !!settings?.open, dismiss, sheetLayerOf(trigger));
+
   return (
     <AccordionPrimitive.Item
       value={value}
@@ -93,19 +114,29 @@ export function ExpandableTile({ value, lead, details, actions, className, panel
         <Card
           className={cn(
             'focus-ring:has-[>button:focus-visible]:ring-2 focus-ring:has-[>button:focus-visible]:ring-ring focus-ring:has-[>button:focus-visible]:ring-offset-2 focus-ring:has-[>button:focus-visible]:ring-offset-background gap-0 py-0 sm:gap-0 sm:py-0',
+            // A closing tile stays above the overlay until that has faded out
+            settings && 'data-open:spotlight-lift relative z-0 transition-[z-index] delay-200 duration-0 data-open:delay-0',
             className,
           )}
         />
       }
     >
-      <AccordionPrimitive.Trigger className="group/expandable-tile flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-hidden">
+      <AccordionPrimitive.Trigger
+        ref={settings && setTrigger}
+        className="group/expandable-tile flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-hidden"
+      >
         <TileHead {...head} />
         <ChevronDownIcon className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-data-panel-open/expandable-tile:rotate-180" />
       </AccordionPrimitive.Trigger>
-      <AccordionContent className={cn('flex flex-col gap-3 pr-3 pb-3 pl-12', panelClassName)}>
-        {lead}
-        {details && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{details}</dl>}
-        {actions && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
+      <AccordionContent className="pb-0">
+        <div className={cn('flex flex-col gap-3 pr-3 pb-3 pl-12', settings && 'gap-4 pb-4', panelClassName)}>
+          {lead}
+          {details && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{details}</dl>}
+          {actions && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{actions}</div>}
+        </div>
+        {settings && (
+          <div className="border-muted-foreground/30 flex flex-col gap-6 border-t border-dashed pt-4 pr-3 pb-4 pl-12">{settings.content}</div>
+        )}
       </AccordionContent>
     </AccordionPrimitive.Item>
   );
@@ -113,13 +144,14 @@ export function ExpandableTile({ value, lead, details, actions, className, panel
 
 interface ExpandableTileDetailProps {
   label: string;
-  wide?: boolean;
+  /** Takes the whole row, everywhere or on a phone, and wraps where another detail is cut off. */
+  wide?: boolean | 'phone';
   children: ReactNode;
 }
 
 export function ExpandableTileDetail({ label, wide, children }: ExpandableTileDetailProps) {
   return (
-    <div className={cn('min-w-0', wide && 'col-span-full')}>
+    <div className={cn('min-w-0', wide === 'phone' ? 'max-sm:col-span-full' : wide && 'col-span-full')}>
       <dt className="group-label text-xs">{label}</dt>
       <dd className={cn('text-sm', !wide && 'truncate')}>{children}</dd>
     </div>

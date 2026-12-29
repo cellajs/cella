@@ -8,6 +8,7 @@ import type { OverlayCloseDetails } from '~/modules/common/overlay/store-helpers
 import { drawerFinalFocusFor, touchInitialFocus } from '~/modules/common/overlay/trigger-focus';
 import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-transition';
 import { type InternalSheet, sheeter } from '~/modules/common/sheeter/sheeter-store';
+import { hasSpotlightIn } from '~/modules/common/spotlighter/spotlighter-store';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '~/modules/ui/drawer';
 import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
@@ -26,6 +27,11 @@ export function SheeterDrawer({ sheet }: { sheet: InternalSheet }) {
 
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
+    if (eventDetails.reason === 'escape-key' && hasSpotlightIn(popupRef.current)) {
+      eventDetails.cancel();
+      eventDetails.allowPropagation();
+      return;
+    }
     if (eventDetails.reason === 'outside-press' && isDropdownPress()) return;
     close();
   };
