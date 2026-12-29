@@ -30,8 +30,11 @@ No script: manual.
 
 ## Manual steps
 
-1. Not caught by the compiler. Give each row passed to `resolveNonNullAncestors`, `resolveHomeId` or `resolvePath` every ancestor id column, `null` where it has none.
-2. Not caught by the compiler. Pass `fields` to `rowToCheckFrom` for a type that declares drafts. A row that does not exist yet passes `{ publishedAt: true }`.
+1. Give each row passed to `resolveNonNullAncestors`, `resolveHomeId` or `resolvePath` every ancestor id column, `null` where it has none. Caught by the compiler where the call writes the entity type as one literal ([ancestor-ids-required](../20261229T0712-ancestor-ids-required/README.md)), not for a union of types or a plain `string`. Two shapes broke apps:
+   - A placement that holds one id, such as `{ projectId }` for a row that also has `organizationId`: `git grep -nE '(resolveNonNullAncestors|resolveHomeId|resolvePath)\('`.
+   - A row built from a `resolveRowHome` result, whose `columns` leave out `organizationId`: `git grep -n 'resolveRowHome('`.
+2. Not caught by the compiler. Pass `fields` to `rowToCheckFrom` for a type that declares drafts: `git grep -n 'rowToCheckFrom('`. A row that does not exist yet passes `{ publishedAt: true }`.
+   - The channel create of such a type, `requireCanCreate(ctx, rowToCheckFrom('project', { organizationId }))`, gave a member a 500. The create check now fills `publishedAt`: `git grep -n 'requireCanCreate('` finds the calls, which need no `fields`.
 3. Caught by the compiler. Code that builds a `UserActor` sets `authMethod` and `connectionId`, `null` where no sign-in is at hand.
 4. Not caught by the compiler. A later release that adds a channel type to the hierarchy bumps `appConfig.clientCacheVersion`: rows cached before it lack the new id column.
 

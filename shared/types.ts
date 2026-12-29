@@ -83,11 +83,30 @@ type ParentOf<TDeclared, TEntityType extends string> = TDeclared extends { name:
 
 /** `AncestorChannelType` in the hierarchy that declares `TDeclared`. */
 export type AncestorOf<TDeclared, TEntityType extends string> = TEntityType extends string
-  ? ParentOf<TDeclared, TEntityType> | AncestorOf<TDeclared, ParentOf<TDeclared, TEntityType>>
+  ? string extends ParentOf<TDeclared, TEntityType>
+    ? string
+    : ParentOf<TDeclared, TEntityType> | AncestorOf<TDeclared, ParentOf<TDeclared, TEntityType>>
   : never;
 
 /** Strict ancestor chain: `AncestorChannelType<'task'>` gives `'project' | 'organization'`. */
 export type AncestorChannelType<E extends string> = AncestorOf<DeclaredEntity, E>;
+
+/** `RequiredAncestorIds` in the hierarchy that declares `TDeclared`; an injected one, whose names are plain `string`, requires none. */
+export type RequiredAncestorIdsOf<TDeclared extends { name: string }, TEntityType extends string, TAll = TEntityType> = string extends
+  | TEntityType
+  | TDeclared['name']
+  ? unknown
+  : TEntityType extends string
+    ? [TAll] extends [TEntityType]
+      ? { readonly [T in AncestorOf<TDeclared, TEntityType> as `${T}Id`]: string | null }
+      : unknown
+    : never;
+
+/**
+ * Every ancestor id column of a row whose entity type is one literal: `RequiredAncestorIds<'task'>` gives `projectId` and `organizationId`.
+ * It requires nothing for a union of types or a plain `string`: which columns such a row needs is known at runtime alone.
+ */
+export type RequiredAncestorIds<TEntityType extends string> = RequiredAncestorIdsOf<DeclaredEntity, TEntityType>;
 
 /** `HomeChannelType` in the hierarchy that declares `TDeclared`. */
 export type HomeChannelOf<TDeclared, TProductType extends string> = Exclude<AncestorOf<TDeclared, TProductType>, 'organization'>;

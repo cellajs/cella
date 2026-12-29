@@ -61,7 +61,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   if (locked && '$client' in ctx.var.db) throw new Error('getValidChannel: forUpdate needs the transaction of the write it guards');
   const entity = await resolveChannelInOrganization(ctx, entityId, entityType, lookup);
 
-  const row = rowToCheck(entityType, entity);
+  const row = rowToCheck<ChannelEntityType>(entityType, entity);
   const access = accessFrom(ctx);
   const read = checkAccess(access, 'read', row);
   // Without an actor (a public route) `accessFrom` makes a visitor, who holds no binding.

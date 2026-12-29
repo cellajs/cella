@@ -21,5 +21,5 @@ export type { Access, Binding, ChannelIdColumns, PermissionRules, RowToCheck } f
 export { MissingAncestorError } from './missing-ancestor-error.ts';
 export { configurePermissions, type PermissionsConfigResult } from './policy-matrix.ts';
 export type { RowConditionName } from './row-conditions.ts';
-export { type CheckableRow, peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
+export { type AncestorIdColumns, type CheckableRow, peopleToCheck, rowToCheck, rowToCheckFrom } from './row-to-check.ts';
 export type { PolicyCallback, PolicyCellInput, PolicyMatrix, VisitorViews } from './types.ts';

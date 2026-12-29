@@ -31,7 +31,7 @@ function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: str
     if (Number.isNaN(recencyAt) || recencyAt <= cutoff) continue;
     if (!matchesUnseenFilters(productType, row)) continue;
 
-    const channelId = hierarchy.resolveHomeId(productType, row) ?? fallbackChannelId;
+    const channelId = hierarchy.resolveHomeId<ProductEntityType>(productType, row) ?? fallbackChannelId;
     const seen = isSeenLocally(row.id);
 
     if (isTombstone(row)) {

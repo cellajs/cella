@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { RequiredAncestorIdsOf } from '../../types.ts';
 import { entityIdColumnKey } from './entity-id-column.ts';
 
 type RoleRegistry<T extends readonly string[]> = { readonly all: T } & { readonly [K in T[number]]: K };
@@ -48,6 +49,10 @@ export interface ResolvedAncestor<TChannelName extends string = string> {
 
 /** A row as the `resolve` members read it: its own id and its ancestor id columns, loosely typed. */
 type AncestorIds<TChannelName extends string> = { readonly [K in `${TChannelName}Id` | 'id']?: unknown };
+
+/** `AncestorIds` with every ancestor id column of `TEntityType` required, where the call knows the one type. */
+type RowOf<TChannel extends DeclaredChannel, TProduct extends DeclaredProduct, TEntityType extends string> = AncestorIds<TChannel['name']> &
+  RequiredAncestorIdsOf<TChannel | TProduct, TEntityType>;
 
 interface UserEntry {
   kind: 'user';
@@ -238,7 +243,7 @@ export class EntityHierarchy<TChannel extends DeclaredChannel = DeclaredChannel,
    * The row's non-null ancestors, most-specific first, the organization last. An optimistic row holds `''` for an id it does not know yet.
    * @throws Error when the row lacks an ancestor id column: a narrowed select must not read as a row homed higher up.
    */
-  readonly resolveNonNullAncestors = (entityType: string, row: AncestorIds<TChannel['name']>): ResolvedAncestor<TChannel['name']>[] =>
+  readonly resolveNonNullAncestors = <T extends string>(entityType: T, row: RowOf<TChannel, TProduct, T>): ResolvedAncestor<TChannel['name']>[] =>
     this.getOrderedAncestors(entityType).flatMap((type) => {
       const key = entityIdColumnKey(type);
       const id = row[key];
@@ -249,10 +254,10 @@ export class EntityHierarchy<TChannel extends DeclaredChannel = DeclaredChannel,
     });
 
   /** The row's home channel id: its deepest non-null ancestor id, or null when every ancestor id is null. */
-  readonly resolveHomeId = (entityType: string, row: AncestorIds<TChannel['name']>): string | null =>
+  readonly resolveHomeId = <T extends string>(entityType: T, row: RowOf<TChannel, TProduct, T>): string | null =>
     this.resolveNonNullAncestors(entityType, row).at(0)?.id ?? null;
 
-  readonly isAtOrInside = (entityType: string, row: AncestorIds<TChannel['name']>, channelId: string): boolean =>
+  readonly isAtOrInside = <T extends string>(entityType: T, row: RowOf<TChannel, TProduct, T>, channelId: string): boolean =>
     row.id === channelId || this.getOrderedAncestors(entityType).some((type) => row[entityIdColumnKey(type)] === channelId);
 
   /** Ancestor id columns for a new `entityType` row homed at `channel`; null when `channelType` is not its ancestor. */
@@ -279,7 +284,7 @@ export class EntityHierarchy<TChannel extends DeclaredChannel = DeclaredChannel,
    * The row's path, organization first: its non-null ancestor ids, and for a channel its own id last.
    * Null without an organization id, and for a channel row without its own id.
    */
-  readonly resolvePath = (entityType: string, row: AncestorIds<TChannel['name']>): string | null => {
+  readonly resolvePath = <T extends string>(entityType: T, row: RowOf<TChannel, TProduct, T>): string | null => {
     const ancestors = this.resolveNonNullAncestors(entityType, row);
     if (entityType !== 'organization' && ancestors.at(-1)?.type !== 'organization') return null;
     const ids = ancestors.map(({ id }) => id).toReversed();

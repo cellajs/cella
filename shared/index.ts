@@ -16,6 +16,7 @@ export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty } from './src/config-builder/utils.ts';
 export { type ConfigSwitch, isAuthMethodEnabled, isSwitchOn } from './src/config-switch.ts';
 export type {
+  AncestorIdColumns,
   Binding,
   ChannelIdColumns,
   ChannelReadGrants,

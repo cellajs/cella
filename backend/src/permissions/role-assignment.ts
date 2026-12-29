@@ -50,7 +50,7 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
   if (roles.some((role) => !declared.includes(role))) throw new AppError(400, 'invalid_role', 'warn', { entityType: channelType });
 
   requirePeopleRead(stored, channelType, entity);
-  const row = rowToCheck(channelType, entity);
+  const row = rowToCheck<ChannelEntityType>(channelType, entity);
   for (const role of roles) requireRoleAssignment(stored, { channel: row, role, action });
   return { entity, stored };
 };

@@ -36,7 +36,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   // Organization rows lack organizationId: the lookup matched them by id.
   const entities = resolved.filter((entity) => !('organizationId' in entity) || entity.organizationId === organizationId);
 
-  const rows = entities.map((entity) => rowToCheck(entityType, entity));
+  const rows = entities.map((entity) => rowToCheck<ChannelEntityType | ProductEntityType>(entityType, entity));
   const access = accessFrom(ctx);
   const actions = action === 'read' ? [action] : (['read', action] as const);
   const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows));

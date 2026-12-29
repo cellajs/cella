@@ -3,7 +3,7 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { deepHierarchy } from './src/testing/deep-fixture.ts';
 import type { wideHierarchy } from './src/testing/wide-fixture.ts';
-import type { AncestorOf, HomeChannelOf, NullableAncestorOf } from './types.ts';
+import type { AncestorOf, HomeChannelOf, NullableAncestorOf, RequiredAncestorIdsOf } from './types.ts';
 
 type DeepEntity = typeof deepHierarchy._channel | typeof deepHierarchy._product;
 type DeepProduct = typeof deepHierarchy._product;
@@ -28,5 +28,16 @@ describe('hierarchy types with channels below the organization', () => {
     expectTypeOf<NullableAncestorOf<DeepProduct, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
     expectTypeOf<NullableAncestorOf<DeepProduct, 'task'>>().toBeNever();
     expectTypeOf<NullableAncestorOf<DeepProduct, 'project'>>().toBeNever();
+  });
+
+  it('requires the ancestor ids of one known type, and none of a union or a plain string', () => {
+    interface TaskIds {
+      readonly projectId: string | null;
+      readonly organizationId: string | null;
+    }
+    expectTypeOf<RequiredAncestorIdsOf<WideEntity, 'task'>>().toEqualTypeOf<TaskIds>();
+    expectTypeOf<{ projectId: string }>().not.toExtend<RequiredAncestorIdsOf<WideEntity, 'task'>>();
+    expectTypeOf<RequiredAncestorIdsOf<WideEntity, 'task' | 'label'>>().toBeUnknown();
+    expectTypeOf<RequiredAncestorIdsOf<WideEntity, string>>().toBeUnknown();
   });
 });
