@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { BirdIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Submission } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
@@ -22,7 +23,17 @@ export function SubmissionsTable() {
 
   const { q, orderBy } = search;
 
-  const columnState = useSubmissionsColumns();
+  // Held here: a row that scrolls out of view unmounts, and must come back as it was
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
+  const onToggleMessage = (id: string) => {
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+
+  const columnState = useSubmissionsColumns({ openIds, onToggleMessage });
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = submissionsListQueryOptions(search);
