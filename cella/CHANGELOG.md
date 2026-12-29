@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.57.0](https://github.com/cellajs/cella/compare/0.56.2...0.57.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* a full reset covers one organization, unsynced writes are sent once, an installed app counts its tabs, a retention rule states its moment, and every span is recorded ([#2166](https://github.com/cellajs/cella/issues/2166))
+* a row of a known entity type without every ancestor id is a compile error, a create without fields passes its check, and pnpm ts lists every package ([#2165](https://github.com/cellajs/cella/issues/2165))
+* a capped list total keeps its mark, and an unfiltered product list reads the organization's counter again ([#2164](https://github.com/cellajs/cella/issues/2164))
+* LTI tabs stay loaded, a list counts to 10,000, each client paces its own reads, and the contract and the hierarchy are each read from one place ([#2162](https://github.com/cellajs/cella/issues/2162))
+* **security:** one redaction walk for every telemetry exit, and a failed query's values stay out at the source ([#2161](https://github.com/cellajs/cella/issues/2161))
+* 19 app files and one config file go, replaced by generated lists, the modules themselves and the hierarchy ([#2160](https://github.com/cellajs/cella/issues/2160))
+* an update alone sends stx, as edit times in milliseconds, and the leader tab handles a change on arrival
+* one change frame shape, embedding hosts patched from range rows, one access decision per CDC message
+* sync code without an effect is gone, and a sync write is the mutation that spreads syncWriteOptions ([#2158](https://github.com/cellajs/cella/issues/2158))
+* every reader of a lane gets the frontier, and a range fetch keeps a saved own edit ([#2157](https://github.com/cellajs/cella/issues/2157))
+* files and exports take the name of what they hold, an app picks where the joined state shows, and a join misses no changes ([#2155](https://github.com/cellajs/cella/issues/2155))
+
+### 🎉 New features
+
+* a full reset covers one organization, unsynced writes are sent once, an installed app counts its tabs, a retention rule states its moment, and every span is recorded ([#2166](https://github.com/cellajs/cella/issues/2166)) ([a4b58ac](https://github.com/cellajs/cella/commit/a4b58acc32827c8dbac907077dc6176ab0ee03e1))
+* a submission's message opens in its row, the OAuth race tests pass in both orders, and minor dependency updates ([#2167](https://github.com/cellajs/cella/issues/2167)) ([c670f46](https://github.com/cellajs/cella/commit/c670f466d2fc316b27d07630ba6facc01b3cd85e))
+* every reader of a lane gets the frontier, and a range fetch keeps a saved own edit ([#2157](https://github.com/cellajs/cella/issues/2157)) ([fee10a4](https://github.com/cellajs/cella/commit/fee10a471bededf915ad7a717a6aaeb910e943e2))
+* **infra:** the data encryption key is marked as a list, which rotate-data-keys rotates ([#2168](https://github.com/cellajs/cella/issues/2168)) ([0a7930d](https://github.com/cellajs/cella/commit/0a7930ddb89f808deab364a87ca1fae5c5490a73))
+* LTI tabs stay loaded, a list counts to 10,000, each client paces its own reads, and the contract and the hierarchy are each read from one place ([#2162](https://github.com/cellajs/cella/issues/2162)) ([5382072](https://github.com/cellajs/cella/commit/5382072d6656ac66eb1b919015886ace30468f00))
+* the LTI app tile puts details first and dims the page, and an app tab is one line ([#2163](https://github.com/cellajs/cella/issues/2163)) ([60791d5](https://github.com/cellajs/cella/commit/60791d5f8a8e5deea69b81e678fa8556fa21bd25))
+
+
+### 🐞 Bug fixes
+
+* a capped list total keeps its mark, and an unfiltered product list reads the organization's counter again ([#2164](https://github.com/cellajs/cella/issues/2164)) ([b533e19](https://github.com/cellajs/cella/commit/b533e199bd50b11e473675655ca2ad2e74b497f8))
+* a row of a known entity type without every ancestor id is a compile error, a create without fields passes its check, and pnpm ts lists every package ([#2165](https://github.com/cellajs/cella/issues/2165)) ([150d107](https://github.com/cellajs/cella/commit/150d107718fd5a5317be0804e5d25943d11ed333))
+* **security:** one redaction walk for every telemetry exit, and a failed query's values stay out at the source ([#2161](https://github.com/cellajs/cella/issues/2161)) ([3050978](https://github.com/cellajs/cella/commit/3050978f5d528903aab1d263217f6d54f92d1ce7))
+
+
+### 🔧 Small improvements
+
+* 19 app files and one config file go, replaced by generated lists, the modules themselves and the hierarchy ([#2160](https://github.com/cellajs/cella/issues/2160)) ([b5365b7](https://github.com/cellajs/cella/commit/b5365b7d67f80cb3b09c0734f2afb1beef7dcc41))
+* an update alone sends stx, as edit times in milliseconds, and the leader tab handles a change on arrival ([ae302e2](https://github.com/cellajs/cella/commit/ae302e295142f65b06305364eff984def39dfd69))
+* files and exports take the name of what they hold, an app picks where the joined state shows, and a join misses no changes ([#2155](https://github.com/cellajs/cella/issues/2155)) ([abe5ac9](https://github.com/cellajs/cella/commit/abe5ac9fb19d89cbc31dd1fecaeb704a33ad28c5))
+* one change frame shape, embedding hosts patched from range rows, one access decision per CDC message ([ae302e2](https://github.com/cellajs/cella/commit/ae302e295142f65b06305364eff984def39dfd69))
+* sync code without an effect is gone, and a sync write is the mutation that spreads syncWriteOptions ([#2158](https://github.com/cellajs/cella/issues/2158)) ([a1b75dc](https://github.com/cellajs/cella/commit/a1b75dc58320df2f31028d840d148c2828bf5b12))
+
+
+### 🏗️ Build & deps
+
+* no nightly run, a one-core runner for short jobs, and no image check on a private app's feature PR ([#2154](https://github.com/cellajs/cella/issues/2154)) ([0e191bf](https://github.com/cellajs/cella/commit/0e191bf6b455d49078ed846d938953af6a3636db))
+
 ## [0.56.2](https://github.com/cellajs/cella/compare/0.56.1...0.56.2) (2026-12-25)
 
 
