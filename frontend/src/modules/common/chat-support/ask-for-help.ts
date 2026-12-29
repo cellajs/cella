@@ -5,9 +5,9 @@ import { openContactDialog } from '~/modules/common/contact-form/open-contact-di
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 
 /** Opens the support chat, or the contact form while the chat is not loaded. */
-export const askForHelp = (triggerRef: TriggerRef) => {
+export function askForHelp(triggerRef: TriggerRef) {
   if (!window.Gleap) return openContactDialog(triggerRef);
   window.Gleap.openConversations();
-};
+}
 
 export const setChatLanguage = (code: Language) => window.Gleap?.setLanguage(code);

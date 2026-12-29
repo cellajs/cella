@@ -8,10 +8,10 @@ type CrashSite = 'content' | 'layout';
 const useCrashStore = create<{ site: CrashSite | null }>(() => ({ site: null }));
 
 /** Makes the `DebugCrash` at `site` throw at its next render, once. */
-export const crashAt = (site: CrashSite) => {
+export function crashAt(site: CrashSite) {
   useCrashStore.setState({ site });
   setTimeout(() => useCrashStore.setState({ site: null }));
-};
+}
 
 export function DebugCrash({ site }: { site: CrashSite }) {
   const armed = useCrashStore((state) => state.site === site);

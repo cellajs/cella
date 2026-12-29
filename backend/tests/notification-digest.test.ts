@@ -18,13 +18,13 @@ import { setTestConfig } from './test-utils';
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** Noon UTC on the next `isoWeekday` (1 = Monday … 7 = Sunday) after today: past the send hour. */
-const nextNoonOn = (isoWeekday: number) => {
+function nextNoonOn(isoWeekday: number) {
   const date = new Date();
   date.setUTCHours(12, 0, 0, 0);
   do date.setUTCDate(date.getUTCDate() + 1);
   while ((date.getUTCDay() || 7) !== isoWeekday);
   return date;
-};
+}
 
 // Weekly is the default cadence: an account without a preferences row still gets the digest.
 describe('Weekly digest by default', async () => {

@@ -45,101 +45,6 @@ const widenClass = tw(
 );
 const widenOpenClass = tw('ml-2 w-10 opacity-100');
 
-interface MenuSheetSectionButtonProps {
-  options: MenuSectionOptions;
-  isEditing: boolean;
-  isCollapsible: boolean;
-  isSectionVisible: boolean;
-  surface: 'sheet' | 'page';
-  items: UserMenuItem[];
-  channelIds: string[];
-  onToggleEditing: () => void;
-  onCreate?: (ref: RefObject<HTMLButtonElement | null>) => void;
-}
-
-/** Reads the unseen count itself: a count change re-renders this row alone. */
-function MenuSheetSectionButton({
-  items,
-  channelIds,
-  options,
-  isEditing,
-  isCollapsible,
-  isSectionVisible,
-  surface,
-  onCreate,
-  onToggleEditing,
-}: MenuSheetSectionButtonProps) {
-  const { t } = useTranslation();
-
-  // Cumulative over the section's non-hidden, non-muted items and their subitems.
-  const sectionUnseenCount = useUnseenCount(channelIds);
-  const showsBadge = sectionUnseenCount > 0 && !isSectionVisible;
-  // Rows neither hidden nor archived, subitems left out
-  const activeCount = items.filter((item) => menuGroup(item) === 'active').length;
-
-  const createButtonRef = useRef<HTMLButtonElement>(null);
-  const hasSettings = isSectionVisible && items.length > 0;
-  const Label = surface === 'page' ? 'h1' : 'div';
-
-  return (
-    <div className="bg-card sticky top-0 z-10 flex items-center pt-2 group-data-[surface=page]/menu-section:static group-data-[surface=page]/menu-section:bg-transparent">
-      {isCollapsible ? (
-        <Button
-          onClick={() => {
-            // Collapsing hides the button that ends editing
-            if (isEditing) onToggleEditing();
-            navigationStore.getState().setSectionOpen(options.entityType, !isSectionVisible);
-          }}
-          aria-expanded={isSectionVisible}
-          aria-label={isSectionVisible ? undefined : foldedToggleLabel(t, t(options.label), activeCount, sectionUnseenCount)}
-          // Inset focus ring: the next sticky header would cover one outside
-          className="group/chevron-host group-label focus-inset aria-expanded:text-muted-foreground aria-expanded:hover:bg-hover aria-expanded:hover:text-foreground min-w-0 flex-1 gap-0 border-0 aria-expanded:bg-transparent"
-          variant="ghost"
-        >
-          <span className="flex min-w-0 grow items-center gap-2">
-            <span className="truncate">{t(options.label)}</span>
-            {activeCount > 0 && (
-              <span className="text-muted-foreground font-normal group-data-[visible=true]/menu-section:hidden">{activeCount}</span>
-            )}
-          </span>
-          {showsBadge && (
-            <RowEndSlot className="ml-2">
-              <CountBadge count={sectionUnseenCount} className="shrink-0" />
-            </RowEndSlot>
-          )}
-          <FoldingChevron
-            icon={ChevronDownIcon}
-            folded={showsBadge}
-            className="ml-2 transition-transform duration-200 group-data-[visible=true]/menu-section:rotate-180"
-          />
-        </Button>
-      ) : (
-        // Sized to sit where a collapsible section's toggle shows its label
-        <Label className="group-label group-data-[surface=page]/menu-section:text-foreground flex h-10 min-w-0 flex-1 items-center px-3 whitespace-nowrap group-data-[surface=page]/menu-section:text-lg group-data-[surface=page]/menu-section:font-semibold">
-          {t(options.label)}
-        </Label>
-      )}
-
-      <div inert={!hasSettings} className={cn(widenClass, hasSettings && widenOpenClass, 'max-sm:group-data-[surface=sheet]/menu-section:hidden')}>
-        <TooltipButton toolTipContent={t('c:manage_content')} sideOffset={10}>
-          <Button variant={isEditing ? 'secondary' : 'quiet'} size="icon" aria-pressed={isEditing} className="focus-inset" onClick={onToggleEditing}>
-            <Settings2Icon className="size-5" />
-          </Button>
-        </TooltipButton>
-      </div>
-      {onCreate && (
-        <div inert={!isSectionVisible} className={cn(widenClass, isSectionVisible && widenOpenClass)}>
-          <TooltipButton toolTipContent={t('c:create')} sideOffset={22} side="right">
-            <Button ref={createButtonRef} variant="quiet" size="icon" className="focus-inset" onClick={() => onCreate(createButtonRef)}>
-              <PlusIcon className="size-5" />
-            </Button>
-          </TooltipButton>
-        </div>
-      )}
-    </div>
-  );
-}
-
 interface MenuSheetSectionProps {
   items: UserMenuItem[];
   options: MenuSectionOptions;
@@ -284,6 +189,101 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
             </motion.ul>
           ))}
       </AnimatePresence>
+    </div>
+  );
+}
+
+interface MenuSheetSectionButtonProps {
+  options: MenuSectionOptions;
+  isEditing: boolean;
+  isCollapsible: boolean;
+  isSectionVisible: boolean;
+  surface: 'sheet' | 'page';
+  items: UserMenuItem[];
+  channelIds: string[];
+  onToggleEditing: () => void;
+  onCreate?: (ref: RefObject<HTMLButtonElement | null>) => void;
+}
+
+/** Reads the unseen count itself: a count change re-renders this row alone. */
+function MenuSheetSectionButton({
+  items,
+  channelIds,
+  options,
+  isEditing,
+  isCollapsible,
+  isSectionVisible,
+  surface,
+  onCreate,
+  onToggleEditing,
+}: MenuSheetSectionButtonProps) {
+  const { t } = useTranslation();
+
+  // Cumulative over the section's non-hidden, non-muted items and their subitems.
+  const sectionUnseenCount = useUnseenCount(channelIds);
+  const showsBadge = sectionUnseenCount > 0 && !isSectionVisible;
+  // Rows neither hidden nor archived, subitems left out
+  const activeCount = items.filter((item) => menuGroup(item) === 'active').length;
+
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const hasSettings = isSectionVisible && items.length > 0;
+  const Label = surface === 'page' ? 'h1' : 'div';
+
+  return (
+    <div className="bg-card sticky top-0 z-10 flex items-center pt-2 group-data-[surface=page]/menu-section:static group-data-[surface=page]/menu-section:bg-transparent">
+      {isCollapsible ? (
+        <Button
+          onClick={() => {
+            // Collapsing hides the button that ends editing
+            if (isEditing) onToggleEditing();
+            navigationStore.getState().setSectionOpen(options.entityType, !isSectionVisible);
+          }}
+          aria-expanded={isSectionVisible}
+          aria-label={isSectionVisible ? undefined : foldedToggleLabel(t, t(options.label), activeCount, sectionUnseenCount)}
+          // Inset focus ring: the next sticky header would cover one outside
+          className="group/chevron-host group-label focus-inset aria-expanded:text-muted-foreground aria-expanded:hover:bg-hover aria-expanded:hover:text-foreground min-w-0 flex-1 gap-0 border-0 aria-expanded:bg-transparent"
+          variant="ghost"
+        >
+          <span className="flex min-w-0 grow items-center gap-2">
+            <span className="truncate">{t(options.label)}</span>
+            {activeCount > 0 && (
+              <span className="text-muted-foreground font-normal group-data-[visible=true]/menu-section:hidden">{activeCount}</span>
+            )}
+          </span>
+          {showsBadge && (
+            <RowEndSlot className="ml-2">
+              <CountBadge count={sectionUnseenCount} className="shrink-0" />
+            </RowEndSlot>
+          )}
+          <FoldingChevron
+            icon={ChevronDownIcon}
+            folded={showsBadge}
+            className="ml-2 transition-transform duration-200 group-data-[visible=true]/menu-section:rotate-180"
+          />
+        </Button>
+      ) : (
+        // Sized to sit where a collapsible section's toggle shows its label
+        <Label className="group-label group-data-[surface=page]/menu-section:text-foreground flex h-10 min-w-0 flex-1 items-center px-3 whitespace-nowrap group-data-[surface=page]/menu-section:text-lg group-data-[surface=page]/menu-section:font-semibold">
+          {t(options.label)}
+        </Label>
+      )}
+
+      <div inert={!hasSettings} className={cn(widenClass, hasSettings && widenOpenClass, 'max-sm:group-data-[surface=sheet]/menu-section:hidden')}>
+        <TooltipButton toolTipContent={t('c:manage_content')} sideOffset={10}>
+          <Button variant={isEditing ? 'secondary' : 'quiet'} size="icon" aria-pressed={isEditing} className="focus-inset" onClick={onToggleEditing}>
+            <Settings2Icon className="size-5" />
+          </Button>
+        </TooltipButton>
+      </div>
+      {onCreate && (
+        <div inert={!isSectionVisible} className={cn(widenClass, isSectionVisible && widenOpenClass)}>
+          <TooltipButton toolTipContent={t('c:create')} sideOffset={22} side="right">
+            <Button ref={createButtonRef} variant="quiet" size="icon" className="focus-inset" onClick={() => onCreate(createButtonRef)}>
+              <PlusIcon className="size-5" />
+            </Button>
+          </TooltipButton>
+        </div>
+      )}
     </div>
   );
 }

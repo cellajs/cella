@@ -8,25 +8,6 @@ import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import type { SideEffectBlock } from './combine-side-effects';
 
-interface TableSpec {
-  tableName: string;
-  /** Publication row filter at the draft boundary. */
-  rowFilter?: string;
-}
-
-/**
- * Publishes all columns: a column list conflicts with the REPLICA IDENTITY FULL that CDC needs (PG error 42P10).
- * A draft-lifecycle table's row filter (PG 17+) keeps draft edits out of the replication stream.
- */
-function buildTableSpecs(): TableSpec[] {
-  const entitySpecs = Object.entries(entityTables).map(([entityType, table]) => ({
-    tableName: getTableName(table),
-    rowFilter: publicationRowFilter(entityType, table),
-  }));
-  const resourceSpecs = Object.values(resourceTables).map((table) => ({ tableName: getTableName(table) }));
-  return [...entitySpecs, ...resourceSpecs];
-}
-
 /** CDC creates its replication slot at startup: a logical slot cannot be created in a transaction that has written. */
 export function sideEffect(): SideEffectBlock {
   const tableSpecs = buildTableSpecs();
@@ -71,4 +52,23 @@ END $$;
       `Draft row filters (${filteredTables.length}): ${filteredTables.map((s) => s.tableName).join(', ') || 'none'}`,
     ],
   };
+}
+
+interface TableSpec {
+  tableName: string;
+  /** Publication row filter at the draft boundary. */
+  rowFilter?: string;
+}
+
+/**
+ * Publishes all columns: a column list conflicts with the REPLICA IDENTITY FULL that CDC needs (PG error 42P10).
+ * A draft-lifecycle table's row filter (PG 17+) keeps draft edits out of the replication stream.
+ */
+function buildTableSpecs(): TableSpec[] {
+  const entitySpecs = Object.entries(entityTables).map(([entityType, table]) => ({
+    tableName: getTableName(table),
+    rowFilter: publicationRowFilter(entityType, table),
+  }));
+  const resourceSpecs = Object.values(resourceTables).map((table) => ({ tableName: getTableName(table) }));
+  return [...entitySpecs, ...resourceSpecs];
 }

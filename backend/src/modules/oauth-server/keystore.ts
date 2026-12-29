@@ -21,6 +21,14 @@ const rotationPeriod = new TimeSpan(30, 'd');
 
 let verifyCache: { at: number; keySet: ReturnType<typeof createLocalJWKSet> } | null = null;
 
+/** Issues missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
+export async function issueMissingSigningKeys(): Promise<void> {
+  const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
+  const have = new Set(rows.map((row) => row.status));
+  if (!have.has('current')) await issueSigningKey(baseDb, 'current');
+  if (!have.has('next')) await issueSigningKey(baseDb, 'next');
+}
+
 async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
   const { privateKey, publicKey } = await generateKeyPair(alg, { extractable: true });
   const publicJwk = { ...(await exportJWK(publicKey)), alg, use: 'sig' };
@@ -40,22 +48,6 @@ async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<
   if (inserted.length > 0) log.info('Signing key issued', { kid, status });
 }
 
-/** Issues missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
-export async function issueMissingSigningKeys(): Promise<void> {
-  const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
-  const have = new Set(rows.map((row) => row.status));
-  if (!have.has('current')) await issueSigningKey(baseDb, 'current');
-  if (!have.has('next')) await issueSigningKey(baseDb, 'next');
-}
-
-async function rotationDue(db: DbOrTx): Promise<boolean> {
-  const [next] = await db
-    .select({ id: signingKeysTable.id })
-    .from(signingKeysTable)
-    .where(and(eq(signingKeysTable.status, 'next'), lt(signingKeysTable.createdAt, isoDateAgo(rotationPeriod))));
-  return next !== undefined;
-}
-
 /**
  * Rotates the keys once `next` is older than the rotation period; concurrent calls rotate once.
  * @returns Whether this call rotated.
@@ -73,6 +65,14 @@ export async function rotateSigningKeys(): Promise<boolean> {
   });
   if (rotated) verifyCache = null;
   return rotated;
+}
+
+async function rotationDue(db: DbOrTx): Promise<boolean> {
+  const [next] = await db
+    .select({ id: signingKeysTable.id })
+    .from(signingKeysTable)
+    .where(and(eq(signingKeysTable.status, 'next'), lt(signingKeysTable.createdAt, isoDateAgo(rotationPeriod))));
+  return next !== undefined;
 }
 
 /**
@@ -122,18 +122,6 @@ export async function currentSigningKeyId(): Promise<string | undefined> {
   return key?.id;
 }
 
-function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
-  return { ...createPublicKey(createPrivateKey({ key, format: 'jwk' })).export({ format: 'jwk' }), kid, alg, use };
-}
-
-async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
-  const { keys } = await findSigningJwks();
-  // Deduplicate by `kid`; duplicate `kid` entries fail JWK verification.
-  const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
-  verifyCache = { at: Date.now(), keySet };
-  return keySet;
-}
-
 /** Returns a cached local JWKSet for verification, refreshing on `JWKSNoMatchingKey`. */
 export async function getPublicJwkSet(): Promise<JWTVerifyGetKey> {
   const cached = verifyCache && Date.now() - verifyCache.at < verifyCacheMs ? verifyCache.keySet : null;
@@ -146,4 +134,16 @@ export async function getPublicJwkSet(): Promise<JWTVerifyGetKey> {
       return (await readPublicJwkSet())(header, token);
     }
   };
+}
+
+async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
+  const { keys } = await findSigningJwks();
+  // Deduplicate by `kid`; duplicate `kid` entries fail JWK verification.
+  const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
+  verifyCache = { at: Date.now(), keySet };
+  return keySet;
+}
+
+function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
+  return { ...createPublicKey(createPrivateKey({ key, format: 'jwk' })).export({ format: 'jwk' }), kid, alg, use };
 }

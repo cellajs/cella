@@ -22,12 +22,12 @@ const editor = BlockNoteEditor.create({
 });
 editor.mount(document.body.appendChild(document.createElement('div')));
 
-const paste = (text: string) => {
+function paste(text: string) {
   editor.replaceBlocks(editor.document, [{ type: 'paragraph' }]);
   editor.setTextCursorPosition(editor.document[0], 'end');
   pasteEvent(editor, { 'text/plain': text });
   return editor.document;
-};
+}
 
 const image = 'https://outside.test/a.png';
 const listItemHtml = `<ul><li>item <img src="${image}" alt="x"></li></ul>`;

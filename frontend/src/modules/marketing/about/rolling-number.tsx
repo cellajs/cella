@@ -7,31 +7,6 @@ const faces = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const durationSeconds = 1.4;
 const staggerSeconds = 0.2;
 
-interface RollingDigitProps {
-  digit: number;
-  delay: number;
-}
-
-function RollingDigit({ digit, delay }: RollingDigitProps) {
-  return (
-    // Faces are 1.5em apart: the edge fade stays clear of the resting digit and no neighbor shows through it.
-    <span aria-hidden="true" className="-my-[0.25em] h-[1.5em] overflow-hidden mask-y-from-83% tabular-nums select-none">
-      <motion.span
-        className="block"
-        initial={{ y: '0%' }}
-        animate={{ y: `${digit * -10}%` }}
-        transition={{ type: 'spring', duration: durationSeconds, bounce: 0, delay }}
-      >
-        {faces.map((face) => (
-          <span key={face} className="block py-[0.25em] leading-none">
-            {face}
-          </span>
-        ))}
-      </motion.span>
-    </span>
-  );
-}
-
 interface RollingNumberProps {
   value: number;
   /** While false, each digit waits at half its value; with reduced motion it never waits. */
@@ -66,5 +41,30 @@ export function RollingNumber({ value, roll }: RollingNumberProps) {
         })}
       </AnimatePresence>
     </>
+  );
+}
+
+interface RollingDigitProps {
+  digit: number;
+  delay: number;
+}
+
+function RollingDigit({ digit, delay }: RollingDigitProps) {
+  return (
+    // Faces are 1.5em apart: the edge fade stays clear of the resting digit and no neighbor shows through it.
+    <span aria-hidden="true" className="-my-[0.25em] h-[1.5em] overflow-hidden mask-y-from-83% tabular-nums select-none">
+      <motion.span
+        className="block"
+        initial={{ y: '0%' }}
+        animate={{ y: `${digit * -10}%` }}
+        transition={{ type: 'spring', duration: durationSeconds, bounce: 0, delay }}
+      >
+        {faces.map((face) => (
+          <span key={face} className="block py-[0.25em] leading-none">
+            {face}
+          </span>
+        ))}
+      </motion.span>
+    </span>
   );
 }

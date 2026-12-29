@@ -35,11 +35,6 @@ export interface StreamSubscriber {
 /** Minimal subscriber fields needed for permission checks. */
 export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'memberships'>;
 
-// SSE subscribers always use sessions (never API keys or access tokens).
-function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
-}
-
 /**
  * Evaluates `action` permission on `row` for each subscriber; invalid memberships deny only that subscriber, and errors deny all.
  * @returns Decisions aligned with `subscribers`.
@@ -54,6 +49,16 @@ export function accessDecisions(subscribers: readonly SubscriberAccess[], action
   }
 }
 
+// SSE subscribers always use sessions (never API keys or access tokens).
+function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
+  return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
+}
+
+/** Returns true if a single subscriber can read `row` from `event`. */
+export function canReceiveProductEvent(subscriber: SubscriberAccess, event: ProductActivityEvent, row: PermissionRowData): boolean {
+  return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
+}
+
 /**
  * Whether each access may read a product row; an unpublished draft reaches no stream, its author's included.
  * @throws When the row cannot be checked: the caller's send fails, and the organization's streams close.
@@ -61,11 +66,6 @@ export function accessDecisions(subscribers: readonly SubscriberAccess[], action
 function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row: PermissionRowData): boolean[] {
   if (isUnpublishedDraft(row)) return accesses.map(() => false);
   return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row }));
-}
-
-/** Returns true if a single subscriber can read `row` from `event`. */
-export function canReceiveProductEvent(subscriber: SubscriberAccess, event: ProductActivityEvent, row: PermissionRowData): boolean {
-  return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
 }
 
 /**

@@ -62,103 +62,6 @@ const inviteModes: Record<InviteMode, { label: TKey; crumb: TKey; icon: IconComp
   bulk: { label: 'c:invite_mode_bulk', crumb: 'c:paste', icon: ClipboardPasteIcon, Field: InviteBulkField },
 };
 
-interface InviteTitleProps {
-  formId: string;
-  mode: InviteMode | null;
-  onBack: () => void;
-}
-
-function InviteTitle({ formId, mode, onBack }: InviteTitleProps) {
-  const { t } = useTranslation();
-
-  return (
-    <span className="flex items-center gap-2">
-      {mode ? (
-        <button type="button" className="focus-effect link-reveal rounded-sm" onClick={onBack}>
-          {t('c:invite')}
-        </button>
-      ) : (
-        <UnsavedBadge title={t('c:invite')} formId={formId} />
-      )}
-      <AnimatePresence>
-        {mode && (
-          <motion.span className="flex items-center gap-2" {...fadeMotion}>
-            <ChevronRightIcon className="text-muted-foreground" />
-            <UnsavedBadge title={t(inviteModes[mode].crumb)} formId={formId} />
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </span>
-  );
-}
-
-interface SubmitLabelOptions {
-  invite: number;
-  resend: number;
-  isEmpty: boolean;
-  draft: boolean;
-}
-
-const submitLabel = ({ invite, resend, isEmpty, draft }: SubmitLabelOptions): TKey => {
-  if (!invite && !resend) return isEmpty ? 'c:invite' : 'c:nothing_to_send';
-  if (draft) return 'c:save';
-  if (invite && resend) return 'c:invite_and_resend';
-  return resend ? 'c:resend' : 'c:invite';
-};
-
-function RoleHelp({ entityType }: { entityType: ChannelEntityType }) {
-  const { t } = useTranslation();
-
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
-      {hierarchy.getInviteRoles(entityType).map((role) => (
-        <Fragment key={role}>
-          <dt className="font-medium">{t(`c:${role}`)}</dt>
-          <dd>{t(`c:role_description.${role}`)}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
-interface InviteRoleFieldProps {
-  form: InviteForm;
-  channel: EnrichedChannel;
-  /** The picked role's email waits for its draft channel's publish. */
-  draft: boolean;
-}
-
-function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
-  const { t } = useTranslation();
-
-  return (
-    <FormField
-      control={form.control}
-      name="role"
-      render={({ field: { value, onChange } }) => (
-        <FormItem>
-          <FormLabel nativeLabel={false} help={<RoleHelp entityType={channel.entityType} />}>
-            {t('c:join_as')}
-          </FormLabel>
-          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getInviteRoles(channel.entityType)} />
-          {isUnpublishedDraft(channel) && (
-            <Alert variant="info">
-              <ClockIcon />
-              <AlertDescription>
-                <NamedText
-                  i18nKey={draft ? 'c:invite_draft.text' : 'c:invite_prepare.text'}
-                  name={channel.name}
-                  values={{ roles: t(`c:${value}`, { count: 2 }) }}
-                />
-              </AlertDescription>
-            </Alert>
-          )}
-        </FormItem>
-      )}
-    />
-  );
-}
-
 interface InviteUsersProps {
   channel: EnrichedChannel;
 }
@@ -277,4 +180,101 @@ export function InviteUsers({ channel }: InviteUsersProps) {
       </FormProvider>
     </MotionConfig>
   );
+}
+
+interface InviteTitleProps {
+  formId: string;
+  mode: InviteMode | null;
+  onBack: () => void;
+}
+
+function InviteTitle({ formId, mode, onBack }: InviteTitleProps) {
+  const { t } = useTranslation();
+
+  return (
+    <span className="flex items-center gap-2">
+      {mode ? (
+        <button type="button" className="focus-effect link-reveal rounded-sm" onClick={onBack}>
+          {t('c:invite')}
+        </button>
+      ) : (
+        <UnsavedBadge title={t('c:invite')} formId={formId} />
+      )}
+      <AnimatePresence>
+        {mode && (
+          <motion.span className="flex items-center gap-2" {...fadeMotion}>
+            <ChevronRightIcon className="text-muted-foreground" />
+            <UnsavedBadge title={t(inviteModes[mode].crumb)} formId={formId} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+interface InviteRoleFieldProps {
+  form: InviteForm;
+  channel: EnrichedChannel;
+  /** The picked role's email waits for its draft channel's publish. */
+  draft: boolean;
+}
+
+function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
+  const { t } = useTranslation();
+
+  return (
+    <FormField
+      control={form.control}
+      name="role"
+      render={({ field: { value, onChange } }) => (
+        <FormItem>
+          <FormLabel nativeLabel={false} help={<RoleHelp entityType={channel.entityType} />}>
+            {t('c:join_as')}
+          </FormLabel>
+          <SelectRoleRadio value={value} onChange={onChange} options={hierarchy.getInviteRoles(channel.entityType)} />
+          {isUnpublishedDraft(channel) && (
+            <Alert variant="info">
+              <ClockIcon />
+              <AlertDescription>
+                <NamedText
+                  i18nKey={draft ? 'c:invite_draft.text' : 'c:invite_prepare.text'}
+                  name={channel.name}
+                  values={{ roles: t(`c:${value}`, { count: 2 }) }}
+                />
+              </AlertDescription>
+            </Alert>
+          )}
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function RoleHelp({ entityType }: { entityType: ChannelEntityType }) {
+  const { t } = useTranslation();
+
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
+      {hierarchy.getInviteRoles(entityType).map((role) => (
+        <Fragment key={role}>
+          <dt className="font-medium">{t(`c:${role}`)}</dt>
+          <dd>{t(`c:role_description.${role}`)}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+interface SubmitLabelOptions {
+  invite: number;
+  resend: number;
+  isEmpty: boolean;
+  draft: boolean;
+}
+
+function submitLabel({ invite, resend, isEmpty, draft }: SubmitLabelOptions): TKey {
+  if (!invite && !resend) return isEmpty ? 'c:invite' : 'c:nothing_to_send';
+  if (draft) return 'c:save';
+  if (invite && resend) return 'c:invite_and_resend';
+  return resend ? 'c:resend' : 'c:invite';
 }

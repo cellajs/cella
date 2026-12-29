@@ -9,8 +9,8 @@ export const editorInnerBlocks = (block: CustomBlock): CustomBlock[] =>
     : block.children;
 
 /** A block table with each cell's blocks replaced by `map`'s; any other block as it is. */
-export const withMappedCells = (block: InsertedBlock, map: (blocks: InsertedBlocks) => InsertedBlocks): InsertedBlock => {
+export function withMappedCells(block: InsertedBlock, map: (blocks: InsertedBlocks) => InsertedBlocks): InsertedBlock {
   if (block.type !== 'blockTable' || !block.content) return block;
   const rows = block.content.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => ({ ...cell, content: map(cell.content ?? []) })) }));
   return { ...block, content: { ...block.content, rows } };
-};
+}

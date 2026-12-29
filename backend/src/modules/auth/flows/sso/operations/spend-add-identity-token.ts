@@ -11,9 +11,9 @@ import { requireUser } from '#/modules/user/operations/require-user';
  * Spends this browser's `sso-add-identity` token while the issuing session is active, and returns its account.
  * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 404 `not_found` when its user is gone.
  */
-export const spendAddIdentityToken = async (ctx: RequestContext): Promise<UserWithActorTimes> => {
+export async function spendAddIdentityToken(ctx: RequestContext): Promise<UserWithActorTimes> {
   const addIdentityToken = await spendCookieToken(ctx, 'sso-add-identity');
   if (!addIdentityToken?.userId || !addIdentityToken.sessionId) throw new AppError(401, 'sso-add-identity_not_found', 'warn');
 
   return requireUser({ var: { db: baseDb } }, addIdentityToken.userId);
-};
+}

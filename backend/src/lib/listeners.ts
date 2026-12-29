@@ -32,15 +32,6 @@ export function servePublic(
   return serve({ fetch, hostname, port, serverOptions: { keepAlive: true, keepAliveTimeout: 30_000, requestTimeout: 30_000 } }, onListening);
 }
 
-/**
- * Rejects public peers before routes check secrets: an accidentally exposed port still serves private peers only.
- * Ignores forwarding headers: the internal load balancer ACL decides reachability.
- */
-function internalSourceRejection(remoteAddress: string | undefined): string | undefined {
-  if (!remoteAddress) return 'no peer address';
-  return isPublicPeer(remoteAddress) ? 'public address' : undefined;
-}
-
 /** The internal listener's routes; `serveInternal` admits the CDC socket's upgrade under the same source policy. */
 export const internalEndpoints = new Hono<Env>();
 // Mounted before source rejection to give rejected requests a server span.
@@ -53,6 +44,16 @@ internalEndpoints.use('*', async (ctx, next) => {
   log.warn('Internal listener rejected a request', { ip: peer, reason: rejection });
   return ctx.body(null, 403);
 });
+
+/**
+ * Rejects public peers before routes check secrets: an accidentally exposed port still serves private peers only.
+ * Ignores forwarding headers: the internal load balancer ACL decides reachability.
+ */
+function internalSourceRejection(remoteAddress: string | undefined): string | undefined {
+  if (!remoteAddress) return 'no peer address';
+  return isPublicPeer(remoteAddress) ? 'public address' : undefined;
+}
+
 internalEndpoints.use('*', setRequestId);
 // A relay route's write records this request as its source.
 internalEndpoints.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
@@ -68,11 +69,6 @@ export function isCdcUpgradePath(rawUrl: string | undefined): boolean {
   if (!rawUrl) return false;
   const queryStart = rawUrl.indexOf('?');
   return (queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart)) === cdcPath;
-}
-
-function rejectUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
-  socket.write(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\n\r\n`);
-  socket.destroy();
 }
 
 /** The internal listener admits private-network and loopback peers only, and each route still checks its own secret. */
@@ -103,4 +99,9 @@ export function serveInternal(
       server.close();
     },
   };
+}
+
+function rejectUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
+  socket.write(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\n\r\n`);
+  socket.destroy();
 }

@@ -10,6 +10,34 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/modules/ui/table';
 import { cn } from '~/utils/cn';
 
+export function Subprocessors() {
+  const { t } = useTranslation();
+
+  return (
+    <LegalTable label="Subprocessors" head={['Company', 'Country', 'Services', 'Personal data']}>
+      {subprocessors.map(({ slug, name, legalName, website, country, servicesProvided, categoriesOfPersonalData, retention }) => (
+        <TableRow key={slug} role="row" className="max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-3 max-sm:py-5">
+          <LegalCell className="whitespace-nowrap">
+            <a href={website} target="_blank" rel="noreferrer">
+              {legalName === appConfig.company.name ? `${name} (our own service)` : legalName.includes(name) ? legalName : `${name} (${legalName})`}
+            </a>
+          </LegalCell>
+          <LegalCell className="max-sm:text-muted-foreground">{country}</LegalCell>
+          <LegalCell label="Services" className="max-sm:w-full">
+            {servicesProvided.join(', ')}
+          </LegalCell>
+          <LegalCell label="Personal data" className="max-sm:w-full">
+            {categoriesOfPersonalData.join(', ')}
+            {retention && (
+              <span className="text-muted-foreground block">{t('c:retention.processor_kept', { what: retention.what, count: retention.days })}</span>
+            )}
+          </LegalCell>
+        </TableRow>
+      ))}
+    </LegalTable>
+  );
+}
+
 interface LegalTableProps {
   label: string;
   head: string[];
@@ -54,34 +82,6 @@ function LegalCell({ label, className, children, ...props }: LegalCellProps) {
       )}
       {children}
     </TableCell>
-  );
-}
-
-export function Subprocessors() {
-  const { t } = useTranslation();
-
-  return (
-    <LegalTable label="Subprocessors" head={['Company', 'Country', 'Services', 'Personal data']}>
-      {subprocessors.map(({ slug, name, legalName, website, country, servicesProvided, categoriesOfPersonalData, retention }) => (
-        <TableRow key={slug} role="row" className="max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-3 max-sm:py-5">
-          <LegalCell className="whitespace-nowrap">
-            <a href={website} target="_blank" rel="noreferrer">
-              {legalName === appConfig.company.name ? `${name} (our own service)` : legalName.includes(name) ? legalName : `${name} (${legalName})`}
-            </a>
-          </LegalCell>
-          <LegalCell className="max-sm:text-muted-foreground">{country}</LegalCell>
-          <LegalCell label="Services" className="max-sm:w-full">
-            {servicesProvided.join(', ')}
-          </LegalCell>
-          <LegalCell label="Personal data" className="max-sm:w-full">
-            {categoriesOfPersonalData.join(', ')}
-            {retention && (
-              <span className="text-muted-foreground block">{t('c:retention.processor_kept', { what: retention.what, count: retention.days })}</span>
-            )}
-          </LegalCell>
-        </TableRow>
-      ))}
-    </LegalTable>
   );
 }
 

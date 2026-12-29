@@ -15,23 +15,6 @@ import { Button } from '~/modules/ui/button';
 import { Input } from '~/modules/ui/input';
 import { cn } from '~/utils/cn';
 
-/** The last words of an address, as `.../photosynthesis-in-plants` gives "Photosynthesis in plants"; empty when its last part is an id. */
-const nameFromLinkUrl = (url: string) => {
-  const last = new URL(url).pathname.split('/').findLast(Boolean) ?? '';
-  let words: string[];
-  try {
-    words = decodeURIComponent(last)
-      .replace(/\.\w+$/, '')
-      .split(/[-_+\s]+/)
-      .filter(Boolean);
-  } catch {
-    return '';
-  }
-  if (words.length < 2 || words.some((word) => /\d/.test(word))) return '';
-  const text = words.join(' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
 interface LinkPanelProps {
   uppy: CustomUppy;
   hasFiles: boolean;
@@ -150,4 +133,21 @@ export function LinkPanel({ uppy, hasFiles, link, onClose }: LinkPanelProps) {
       </div>
     </SourceStage>
   );
+}
+
+/** The last words of an address, as `.../photosynthesis-in-plants` gives "Photosynthesis in plants"; empty when its last part is an id. */
+function nameFromLinkUrl(url: string) {
+  const last = new URL(url).pathname.split('/').findLast(Boolean) ?? '';
+  let words: string[];
+  try {
+    words = decodeURIComponent(last)
+      .replace(/\.\w+$/, '')
+      .split(/[-_+\s]+/)
+      .filter(Boolean);
+  } catch {
+    return '';
+  }
+  if (words.length < 2 || words.some((word) => /\d/.test(word))) return '';
+  const text = words.join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

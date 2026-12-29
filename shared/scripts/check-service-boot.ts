@@ -92,24 +92,6 @@ const images = {
 };
 const stagingRoots: string[] = [];
 
-/** Lays out the image's files outside the repo and its node_modules; returns the workspace folder. */
-const stage = (workspace: keyof typeof images) => {
-  const root = mkdtempSync(join(tmpdir(), `boot-check-${workspace}-`));
-  stagingRoots.push(root);
-  const place = (path: string, put: (target: string) => void) => {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    put(join(root, path));
-  };
-  for (const path of images[workspace].copy) place(path, (target) => cpSync(join(repoRoot, path), target, { recursive: true }));
-  for (const path of images[workspace].link) place(path, (target) => symlinkSync(join(repoRoot, path), target));
-  const { dependencies = {} } = JSON.parse(readFileSync(join(repoRoot, workspace, 'package.json'), 'utf8')) as {
-    dependencies?: Record<string, string>;
-  };
-  for (const name of Object.keys(dependencies))
-    place(`${workspace}/node_modules/${name}`, (target) => symlinkSync(realpathSync(join(repoRoot, workspace, 'node_modules', name)), target));
-  return join(root, workspace);
-};
-
 /** A service as its image starts it: the Dockerfile's `CMD`, from the workspace folder. */
 interface Service {
   name: string;
@@ -121,23 +103,6 @@ interface Service {
 const output = new Map<string, string[]>();
 const running = new Set<ChildProcess>();
 
-const start = (service: Service) => {
-  const lines: string[] = [];
-  output.set(service.name, lines);
-  // Spawns the node binary itself: no version manager's shim stands between a signal and the service.
-  const child = spawn(process.execPath, service.args, {
-    cwd: service.cwd,
-    env: { ...serviceEnv, ...service.env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const collect = (chunk: Buffer) => lines.push(...chunk.toString().split('\n').filter(Boolean));
-  child.stdout?.on('data', collect);
-  child.stderr?.on('data', collect);
-  running.add(child);
-  child.on('exit', () => running.delete(child));
-  return child;
-};
-
 const exited = (child: ChildProcess, name: string, timeoutMs: number) =>
   new Promise<number | null>((resolve, reject) => {
     if (child.exitCode !== null || child.signalCode !== null) return resolve(child.exitCode);
@@ -148,62 +113,6 @@ const exited = (child: ChildProcess, name: string, timeoutMs: number) =>
     });
   });
 
-const run = async (service: Service, timeoutMs: number) => {
-  const code = await exited(start(service), service.name, timeoutMs);
-  if (code !== 0) throw new Error(`${service.name} exited with code ${code}`);
-  console.info(`✓ ${service.name} exited 0`);
-};
-
-const healthy = async (child: ChildProcess, name: string, port: number, timeoutMs = 60_000) => {
-  const deadline = Date.now() + timeoutMs;
-  let last = 'no response';
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) before /health responded on port ${port}`);
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
-      if (response.status === 204) {
-        console.info(`✓ ${name} /health 204 on port ${port}`);
-        return;
-      }
-      last = `status ${response.status}`;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`${name} /health on port ${port} did not return 204 within ${timeoutMs / 1000} s (${last})`);
-};
-
-/** Waits for a query span of the service: none arrives when its bundle runs a `pg` that tracing never patched. */
-const tracesQueries = async (name: string, timeoutMs = 15_000) => {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (exportedScopes.has(`${appConfig.slug}-${name} @opentelemetry/instrumentation-pg`)) {
-      console.info(`✓ ${name} exports its query spans`);
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`${name} exported no query span within ${timeoutMs / 1000} s: check that backend/src/lib/tracing.ts patches its \`pg\``);
-};
-
-/** Adds a job to the scratch database's job store, where the running jobs service picks it up. */
-const enqueueJob = async (name: string) => {
-  const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres', database) });
-  await client.connect();
-  try {
-    await client.query(`INSERT INTO pgboss.job (name) VALUES ('${name}')`);
-  } finally {
-    await client.end();
-  }
-};
-
-const stop = async (child: ChildProcess, name: string) => {
-  child.kill('SIGTERM');
-  const code = await exited(child, name, 20_000);
-  if (code !== 0) throw new Error(`${name} exited with code ${code} after SIGTERM`);
-  console.info(`✓ ${name} stopped on SIGTERM, exit 0`);
-};
-
 const portTaken = (port: number) =>
   new Promise<boolean>((resolve) => {
     const socket = connect({ host: '127.0.0.1', port });
@@ -213,32 +122,6 @@ const portTaken = (port: number) =>
     });
     socket.once('error', () => resolve(false));
   });
-
-/** Drops the scratch database and its CDC replication slot; recreates the database when `fresh`. */
-const resetDatabase = async (fresh: boolean) => {
-  const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres') });
-  await client.connect().catch((error) => {
-    throw new Error(`No test database server on port ${dbPort} (pnpm docker:test starts it): ${error instanceof Error ? error.message : error}`);
-  });
-  const slots = `FROM pg_replication_slots WHERE database = '${database}'`;
-  try {
-    // A slot stays active for a moment after its service is killed.
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await client.query(`SELECT pg_terminate_backend(active_pid) ${slots} AND active`);
-        await client.query(`SELECT pg_drop_replication_slot(slot_name) ${slots}`);
-        break;
-      } catch (error) {
-        if (attempt === 10) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-    }
-    await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
-    if (fresh) await client.query(`CREATE DATABASE ${database}`);
-  } finally {
-    await client.end();
-  }
-};
 
 let failure: unknown;
 try {
@@ -302,6 +185,123 @@ try {
   receiver.closeAllConnections();
   for (const root of stagingRoots) rmSync(root, { recursive: true, force: true });
   await resetDatabase(false).catch((error) => console.error(`Could not drop the scratch database ${database}:`, error));
+}
+
+/** Lays out the image's files outside the repo and its node_modules; returns the workspace folder. */
+function stage(workspace: keyof typeof images) {
+  const root = mkdtempSync(join(tmpdir(), `boot-check-${workspace}-`));
+  stagingRoots.push(root);
+  const place = (path: string, put: (target: string) => void) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    put(join(root, path));
+  };
+  for (const path of images[workspace].copy) place(path, (target) => cpSync(join(repoRoot, path), target, { recursive: true }));
+  for (const path of images[workspace].link) place(path, (target) => symlinkSync(join(repoRoot, path), target));
+  const { dependencies = {} } = JSON.parse(readFileSync(join(repoRoot, workspace, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+  };
+  for (const name of Object.keys(dependencies))
+    place(`${workspace}/node_modules/${name}`, (target) => symlinkSync(realpathSync(join(repoRoot, workspace, 'node_modules', name)), target));
+  return join(root, workspace);
+}
+
+/** Drops the scratch database and its CDC replication slot; recreates the database when `fresh`. */
+async function resetDatabase(fresh: boolean) {
+  const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres') });
+  await client.connect().catch((error) => {
+    throw new Error(`No test database server on port ${dbPort} (pnpm docker:test starts it): ${error instanceof Error ? error.message : error}`);
+  });
+  const slots = `FROM pg_replication_slots WHERE database = '${database}'`;
+  try {
+    // A slot stays active for a moment after its service is killed.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await client.query(`SELECT pg_terminate_backend(active_pid) ${slots} AND active`);
+        await client.query(`SELECT pg_drop_replication_slot(slot_name) ${slots}`);
+        break;
+      } catch (error) {
+        if (attempt === 10) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+    await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    if (fresh) await client.query(`CREATE DATABASE ${database}`);
+  } finally {
+    await client.end();
+  }
+}
+
+async function run(service: Service, timeoutMs: number) {
+  const code = await exited(start(service), service.name, timeoutMs);
+  if (code !== 0) throw new Error(`${service.name} exited with code ${code}`);
+  console.info(`✓ ${service.name} exited 0`);
+}
+
+function start(service: Service) {
+  const lines: string[] = [];
+  output.set(service.name, lines);
+  // Spawns the node binary itself: no version manager's shim stands between a signal and the service.
+  const child = spawn(process.execPath, service.args, {
+    cwd: service.cwd,
+    env: { ...serviceEnv, ...service.env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const collect = (chunk: Buffer) => lines.push(...chunk.toString().split('\n').filter(Boolean));
+  child.stdout?.on('data', collect);
+  child.stderr?.on('data', collect);
+  running.add(child);
+  child.on('exit', () => running.delete(child));
+  return child;
+}
+
+async function healthy(child: ChildProcess, name: string, port: number, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = 'no response';
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) before /health responded on port ${port}`);
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
+      if (response.status === 204) {
+        console.info(`✓ ${name} /health 204 on port ${port}`);
+        return;
+      }
+      last = `status ${response.status}`;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`${name} /health on port ${port} did not return 204 within ${timeoutMs / 1000} s (${last})`);
+}
+
+/** Waits for a query span of the service: none arrives when its bundle runs a `pg` that tracing never patched. */
+async function tracesQueries(name: string, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (exportedScopes.has(`${appConfig.slug}-${name} @opentelemetry/instrumentation-pg`)) {
+      console.info(`✓ ${name} exports its query spans`);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`${name} exported no query span within ${timeoutMs / 1000} s: check that backend/src/lib/tracing.ts patches its \`pg\``);
+}
+
+/** Adds a job to the scratch database's job store, where the running jobs service picks it up. */
+async function enqueueJob(name: string) {
+  const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres', database) });
+  await client.connect();
+  try {
+    await client.query(`INSERT INTO pgboss.job (name) VALUES ('${name}')`);
+  } finally {
+    await client.end();
+  }
+}
+
+async function stop(child: ChildProcess, name: string) {
+  child.kill('SIGTERM');
+  const code = await exited(child, name, 20_000);
+  if (code !== 0) throw new Error(`${name} exited with code ${code} after SIGTERM`);
+  console.info(`✓ ${name} stopped on SIGTERM, exit 0`);
 }
 
 if (failure) {

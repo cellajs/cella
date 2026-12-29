@@ -16,7 +16,10 @@ interface MockUserOptions {
 const userSlug = mockUniqueEnforcer();
 const userEmail = mockUniqueEnforcer();
 
-const generateUser = ({ email: emailOverride, enforceUnique = false }: MockUserOptions = {}): UserModel & { userFlags: UserFlags } => {
+/** An insertable user with a unique email and slug. */
+export const mockUser = (overrides: Pick<MockUserOptions, 'email'> = {}): InsertUserModel => generateUser({ ...overrides, enforceUnique: true });
+
+function generateUser({ email: emailOverride, enforceUnique = false }: MockUserOptions = {}): UserModel & { userFlags: UserFlags } {
   const firstAndLastName = { firstName: faker.person.firstName(), lastName: faker.person.lastName() };
   const generateEmail = () => faker.internet.email(firstAndLastName).toLowerCase();
   const generateSlug = () => slugify(faker.internet.username(firstAndLastName), { lower: true, strict: true });
@@ -44,10 +47,7 @@ const generateUser = ({ email: emailOverride, enforceUnique = false }: MockUserO
     updatedAt: createdAt,
     updatedBy: null,
   };
-};
-
-/** An insertable user with a unique email and slug. */
-export const mockUser = (overrides: Pick<MockUserOptions, 'email'> = {}): InsertUserModel => generateUser({ ...overrides, enforceUnique: true });
+}
 
 export const mockUserResponse = (key = 'user:default') =>
   withFakerSeed(key, () => {
@@ -56,10 +56,10 @@ export const mockUserResponse = (key = 'user:default') =>
   });
 
 /** A user as another user sees them: the `UserBase` fields and the last-seen time. */
-export const mockMemberUserResponse = (key = 'member-user:default') => {
+export function mockMemberUserResponse(key = 'member-user:default') {
   const user = mockUserBase(`${key}:user`);
   return { ...user, lastSeenAt: user.updatedAt };
-};
+}
 
 export const mockUsersPageResponse = (count = 2) => mockListPage(mockMemberUserResponse, count);
 
@@ -77,6 +77,6 @@ export const mockAdmin = (id: string | undefined, email: string): InsertUserMode
   createdAt: mockPastIsoDate(),
 });
 
-export const mockEmail = (user: Pick<UserModel, 'id' | 'email'>): InsertEmailModel => {
+export function mockEmail(user: Pick<UserModel, 'id' | 'email'>): InsertEmailModel {
   return { email: user.email, userId: user.id, provenAt: mockPastIsoDate() };
-};
+}

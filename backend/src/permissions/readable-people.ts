@@ -10,14 +10,14 @@ import { type AccessContext, accessFrom } from '#/permissions/access';
 import { grantsWhere } from '#/permissions/read-grants';
 
 /** Membership rows the caller may read, in `organizationIds` or else every organization it holds a binding in. */
-export const readableMembershipsWhere = (access: Access<ActorBinding>, organizationIds?: string[]): SQL => {
+export function readableMembershipsWhere(access: Access<ActorBinding>, organizationIds?: string[]): SQL {
   const actor = 'visitor' in access ? undefined : access;
   const bound = actor?.bindings.map((membership) => membership.organizationId) ?? [];
   const clauses = [...new Set(organizationIds ?? bound)].map((organizationId) =>
     grantsWhere(readGrants(access, 'user', organizationId), membershipsTable, 'user', actor?.actorId),
   );
   return or(...clauses) ?? sql`false`;
-};
+}
 
 /** Everyone, or the reader (`userId`) and the people holding a membership row its access may read. */
 export type PeopleReader = 'everyone' | { access: Access<ActorBinding>; userId: string };
@@ -27,12 +27,12 @@ export const peopleReaderOf = (ctx: UserContext): PeopleReader =>
   ctx.var.isSystemAdmin ? 'everyone' : { access: accessFrom(ctx), userId: ctx.var.user.id };
 
 /** The people `reader` specifies, in one semi-join; no condition for `everyone`. */
-export const readableUsersWhere = (ctx: DbContext, reader: PeopleReader): SQL | undefined => {
+export function readableUsersWhere(ctx: DbContext, reader: PeopleReader): SQL | undefined {
   if (reader === 'everyone') return undefined;
   const { access, userId } = reader;
   const readable = ctx.var.db.select({ userId: membershipsTable.userId }).from(membershipsTable).where(readableMembershipsWhere(access));
   return inArray(usersTable.id, sql`(${readable} union select ${userId}::uuid)`);
-};
+}
 
 /** Whether the access reads the membership rows of a channel. */
 export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) =>
@@ -42,7 +42,7 @@ export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEn
  * Rejects a caller who may not read the channel's membership rows, with a 403 since the caller reads the channel.
  * @throws AppError 403 `forbidden` with `entityType: 'user'`
  */
-export const requirePeopleRead = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {
+export function requirePeopleRead(ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) {
   if (readsPeople(accessFrom(ctx), channelType, channel)) return;
   throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
-};
+}

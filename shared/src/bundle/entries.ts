@@ -34,7 +34,7 @@ const bidiControls = /[‎‏‪-‮⁦-⁩]/g;
 const windowsDeviceName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
 /** UTF-8 bytes of `text`, without encoding it; a lone surrogate counts as the 3 bytes of the U+FFFD it encodes as. */
-export const utf8Length = (text: string): number => {
+export function utf8Length(text: string): number {
   let bytes = 0;
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index);
@@ -46,17 +46,46 @@ export const utf8Length = (text: string): number => {
     } else bytes += 3;
   }
   return bytes;
-};
+}
 
-const splitExtension = (name: string): { base: string; extension: string } => {
+const withinCaps = (name: string) => Array.from(name).length <= maxSegmentLength && utf8Length(name) <= maxSegmentBytes;
+
+/** `text` without control characters and the bidi controls that show one string as another. */
+const withoutControls = (text: string): string =>
+  Array.from(text.replace(bidiControls, ''))
+    .filter((char) => !isControl(char.codePointAt(0) ?? 0))
+    .join('');
+
+/** A path segment any system unpacks as written, `file` when nothing is left; a name it made comes back unchanged. */
+export function safeFileName(name: string): string {
+  // Stripped before NFC: a control removed after it would leave a letter and its accent uncomposed
+  const cleaned = withoutControls(name)
+    .normalize('NFC')
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    // The packer evaluates `${...}` in a file's path and the zip's name
+    .replace(/\$(?=\{)/g, '_')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+  // Checked after the cut, which can leave a bare device name
+  const cut = capSegment(cleaned);
+  return (windowsDeviceName.test(cut) ? capSegment(`_${cut}`) : cut) || 'file';
+}
+
+function capSegment(name: string) {
+  if (withinCaps(name)) return name;
+  const { base, extension } = splitExtension(name);
+  return fitSegment(base, extension);
+}
+
+function splitExtension(name: string): { base: string; extension: string } {
   const dot = name.lastIndexOf('.');
   return dot > 0 && name.length - dot <= maxExtensionLength
     ? { base: name.slice(0, dot), extension: name.slice(dot) }
     : { base: name, extension: '' };
-};
+}
 
 /** `base` cut to the segment caps less `tail`, then `tail`, which is kept whole. */
-const fitSegment = (base: string, tail: string): string => {
+function fitSegment(base: string, tail: string): string {
   let charsLeft = maxSegmentLength - Array.from(tail).length;
   let bytesLeft = maxSegmentBytes - utf8Length(tail);
   let kept = '';
@@ -69,36 +98,7 @@ const fitSegment = (base: string, tail: string): string => {
   }
   // A cut that ends in a dot would meet the extension's dot
   return `${kept.replace(/[\s.]+$/, '')}${tail}`.replace(/[\s.]+$/, '');
-};
-
-const withinCaps = (name: string) => Array.from(name).length <= maxSegmentLength && utf8Length(name) <= maxSegmentBytes;
-
-const capSegment = (name: string) => {
-  if (withinCaps(name)) return name;
-  const { base, extension } = splitExtension(name);
-  return fitSegment(base, extension);
-};
-
-/** `text` without control characters and the bidi controls that show one string as another. */
-const withoutControls = (text: string): string =>
-  Array.from(text.replace(bidiControls, ''))
-    .filter((char) => !isControl(char.codePointAt(0) ?? 0))
-    .join('');
-
-/** A path segment any system unpacks as written, `file` when nothing is left; a name it made comes back unchanged. */
-export const safeFileName = (name: string): string => {
-  // Stripped before NFC: a control removed after it would leave a letter and its accent uncomposed
-  const cleaned = withoutControls(name)
-    .normalize('NFC')
-    .replace(/[\\/:*?"<>|]+/g, '_')
-    // The packer evaluates `${...}` in a file's path and the zip's name
-    .replace(/\$(?=\{)/g, '_')
-    .replace(/\.{2,}/g, '.')
-    .replace(/^[\s.]+|[\s.]+$/g, '');
-  // Checked after the cut, which can leave a bare device name
-  const cut = capSegment(cleaned);
-  return (windowsDeviceName.test(cut) ? capSegment(`_${cut}`) : cut) || 'file';
-};
+}
 
 /** A path that stays below the bundle's root: `/` between safe segments, with empty and dot-only segments dropped. */
 export const safePath = (path: string): string =>
@@ -123,7 +123,7 @@ export interface TakenPaths {
 export const takenPaths = (): TakenPaths => ({ keys: new Set(), nextCopy: new Map() });
 
 /** `path` or, when `taken` holds it in any letter case, the first free `name (n).ext`; adds the result to `taken`. */
-export const uniquePath = (path: string, taken: TakenPaths): string => {
+export function uniquePath(path: string, taken: TakenPaths): string {
   const key = bundlePathKey(path);
   let candidate = path;
   if (taken.keys.has(key)) {
@@ -137,13 +137,13 @@ export const uniquePath = (path: string, taken: TakenPaths): string => {
   }
   taken.keys.add(bundlePathKey(candidate));
   return candidate;
-};
+}
 
 /** The href from the document at `fromPath` to `toPath`, both bundle paths, each segment URI-encoded. */
-export const relativeHref = (fromPath: string, toPath: string): string => {
+export function relativeHref(fromPath: string, toPath: string): string {
   const from = fromPath.split('/').slice(0, -1);
   const to = toPath.split('/');
   let shared = 0;
   while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
   return [...from.slice(shared).map(() => '..'), ...to.slice(shared)].map(encodeURIComponent).join('/');
-};
+}

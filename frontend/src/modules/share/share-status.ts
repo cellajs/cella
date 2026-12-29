@@ -13,10 +13,10 @@ export interface ShareFields {
 export const shareMutationOptions = { networkMode: 'always', retry: false } as const;
 
 /** `ended` once the end has passed: the row stays `shared`, and its link opens to no visitor. */
-export const shareStatus = ({ shared, shareEndsAt }: ShareFields): 'none' | 'active' | 'ended' => {
+export function shareStatus({ shared, shareEndsAt }: ShareFields): 'none' | 'active' | 'ended' {
   if (!shared) return 'none';
   return shareEndsAt && Date.parse(shareEndsAt) <= Date.now() ? 'ended' : 'active';
-};
+}
 
 /** What a copy of a row's link says once done: the link of a shared row opens to anyone who holds it. */
 export const linkCopiedKey = (row: ShareFields) => (shareStatus(row) === 'active' ? 'c:share.link_copied' : 'c:copied');
@@ -25,7 +25,7 @@ export const linkCopiedKey = (row: ShareFields) => (shareStatus(row) === 'active
 const maxTimerDelayMs = 2 ** 31 - 1;
 
 /** `shareStatus` that re-renders to `ended` when the end passes. */
-export const useShareStatus = (row: ShareFields) => {
+export function useShareStatus(row: ShareFields) {
   const status = shareStatus(row);
   const [, setChecks] = useState(0);
   // Each render schedules the next check: a delay past the timer's maximum checks again when it fires.
@@ -35,7 +35,7 @@ export const useShareStatus = (row: ShareFields) => {
     return () => clearTimeout(timer);
   });
   return status;
-};
+}
 
 /**
  * True while any tenant kind shares publicly: no response tells a member the kind of the tenant at hand.

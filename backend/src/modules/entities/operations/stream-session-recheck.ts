@@ -17,27 +17,6 @@ const recheckIntervalMs = 60_000;
 /** `<membership id>:<role>` pairs in one order, whichever side they come from. */
 const sorted = (grants: string[]) => grants.sort().join();
 
-/** Why a stream may not stay open, or null while its session holds and acts with the stream's memberships. */
-async function staleReason(
-  subscriber: StreamSubscriber,
-  session: SessionState | undefined,
-  held: OrganizationGrants[],
-): Promise<EndingReason | null> {
-  if (!session) return 'session_deleted';
-  // A revoked row carries its reason (`sessions_revoked_reason_check`); an expired one carries none.
-  const rejection = sessionRejection(session);
-  if (rejection) return session.revocationReason ?? rejection;
-
-  const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
-  const admitted = await admitUserMemberships(dbCtx, person, sessionMemberships(held, session));
-  // A membership event changes no topic: only a reconnect registers the stream on the organizations it acts in now.
-  const organizationIds = new Set(admitted.map(({ organizationId }) => organizationId));
-  const registered = organizationIds.size === subscriber.organizationIds.size && subscriber.organizationIds.isSubsetOf(organizationIds);
-  const admittedGrants = admitted.flatMap(({ grants }) => grants.split(','));
-  const streamGrants = subscriber.memberships.map(({ id, role }) => `${id}:${role}`);
-  return registered && sorted(admittedGrants) === sorted(streamGrants) ? null : 'admission_changed';
-}
-
 /**
  * Closes each stream that its session or admitted memberships no longer allow. Both are read past the cache, the tenant is not.
  * A revoke or membership event reaches only registered streams: call it for a stream that just registered.
@@ -62,6 +41,27 @@ export async function closeStaleStreams(subscribers: StreamSubscriber[]): Promis
 
   await closeStreams(stale);
   log.info('Closed streams whose session or memberships no longer hold', { closed: stale.length });
+}
+
+/** Why a stream may not stay open, or null while its session holds and acts with the stream's memberships. */
+async function staleReason(
+  subscriber: StreamSubscriber,
+  session: SessionState | undefined,
+  held: OrganizationGrants[],
+): Promise<EndingReason | null> {
+  if (!session) return 'session_deleted';
+  // A revoked row carries its reason (`sessions_revoked_reason_check`); an expired one carries none.
+  const rejection = sessionRejection(session);
+  if (rejection) return session.revocationReason ?? rejection;
+
+  const person = { id: subscriber.userId, authMethod: session.authMethod, connectionId: session.connectionId };
+  const admitted = await admitUserMemberships(dbCtx, person, sessionMemberships(held, session));
+  // A membership event changes no topic: only a reconnect registers the stream on the organizations it acts in now.
+  const organizationIds = new Set(admitted.map(({ organizationId }) => organizationId));
+  const registered = organizationIds.size === subscriber.organizationIds.size && subscriber.organizationIds.isSubsetOf(organizationIds);
+  const admittedGrants = admitted.flatMap(({ grants }) => grants.split(','));
+  const streamGrants = subscriber.memberships.map(({ id, role }) => `${id}:${role}`);
+  return registered && sorted(admittedGrants) === sorted(streamGrants) ? null : 'admission_changed';
 }
 
 /** Rechecks the open streams every minute, one recheck at a time; returns the stop. */

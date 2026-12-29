@@ -19,7 +19,7 @@ interface MembersColumnsOptions {
   entityType: ChannelEntityType;
 }
 
-export const useMembersColumns = ({ canUpdate, canRemove, ownsPage, entityType }: MembersColumnsOptions) => {
+export function useMembersColumns({ canUpdate, canRemove, ownsPage, entityType }: MembersColumnsOptions) {
   const { t } = useTranslation();
 
   const [primaryStatType] = appConfig.memberCountProductTypes;
@@ -118,4 +118,4 @@ export const useMembersColumns = ({ canUpdate, canRemove, ownsPage, entityType }
   ];
 
   return useColumnVisibility(columns);
-};
+}

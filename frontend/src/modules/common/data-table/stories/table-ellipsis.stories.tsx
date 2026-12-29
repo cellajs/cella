@@ -133,7 +133,7 @@ export const DoubleClickIsNotAConfirmation: Story = {
   },
 };
 
-const sampleRights = async () => {
+async function sampleRights() {
   const rights: number[] = [];
   const start = performance.now();
   while (performance.now() - start < 400) {
@@ -143,7 +143,7 @@ const sampleRights = async () => {
     if (rect) rights.push(rect.right);
   }
   return rights;
-};
+}
 
 export const SwapKeepsItsCorner: Story = {
   name: 'The menu turns into the confirmation and back at the corner of its trigger',

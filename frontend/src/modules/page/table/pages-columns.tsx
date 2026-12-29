@@ -23,29 +23,8 @@ type PublishStatus = (typeof publishStatuses)[number];
 /** Past this many words a page is a candidate for splitting into child pages. */
 const splitWords = 3000;
 
-function PageSizeCell({ slug }: { slug: string }) {
-  const { t, i18n } = useTranslation();
-  const size = useDocSize(slug);
-  if (!size) return null;
-
-  const format = new Intl.NumberFormat(i18n.language);
-  const tooltip = { 'data-tooltip': 'true', 'data-tooltip-content': t('c:word_count', { count: size.words }) };
-  if (size.words > splitWords) {
-    return (
-      <Badge variant="warning" soft className="font-mono tabular-nums" {...tooltip}>
-        {format.format(size.chars)}
-      </Badge>
-    );
-  }
-  return (
-    <span className="text-muted-foreground font-mono text-xs tabular-nums" {...tooltip}>
-      {format.format(size.chars)}
-    </span>
-  );
-}
-
 /** `reorder` is the grip column; null where pages are read-only. */
-export const usePagesColumns = (reorder: TableColumn<PageTreeRow> | null, expandToggle: TableColumn<PageTreeRow>) => {
+export function usePagesColumns(reorder: TableColumn<PageTreeRow> | null, expandToggle: TableColumn<PageTreeRow>) {
   const { t } = useTranslation();
 
   const columns: TableColumn<PageTreeRow>[] = [
@@ -149,4 +128,25 @@ export const usePagesColumns = (reorder: TableColumn<PageTreeRow> | null, expand
   ];
 
   return useColumnVisibility(columns);
-};
+}
+
+function PageSizeCell({ slug }: { slug: string }) {
+  const { t, i18n } = useTranslation();
+  const size = useDocSize(slug);
+  if (!size) return null;
+
+  const format = new Intl.NumberFormat(i18n.language);
+  const tooltip = { 'data-tooltip': 'true', 'data-tooltip-content': t('c:word_count', { count: size.words }) };
+  if (size.words > splitWords) {
+    return (
+      <Badge variant="warning" soft className="font-mono tabular-nums" {...tooltip}>
+        {format.format(size.chars)}
+      </Badge>
+    );
+  }
+  return (
+    <span className="text-muted-foreground font-mono text-xs tabular-nums" {...tooltip}>
+      {format.format(size.chars)}
+    </span>
+  );
+}

@@ -9,40 +9,8 @@ import { checklistItemConfig } from 'shared/documents/blocknote-schema-configs';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import type { AnyBlockNoteEditor, CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-interface ChecklistItemViewProps {
-  checked: boolean;
-  contentRef: (node: HTMLElement | null) => void;
-  /** The editor's checkbox toggles the item; the exported HTML's is read-only. */
-  input: { readOnly: true } | { disabled: boolean; onChange: () => void };
-}
-
-function ChecklistItemView({ checked, contentRef, input }: ChecklistItemViewProps) {
-  return (
-    <div className="checklist-item" data-checked={checked}>
-      <div contentEditable={false} className="checklist-checkbox-wrapper">
-        <input type="checkbox" checked={checked} className="checklist-checkbox" {...input} />
-      </div>
-      <p className="checklist-content" ref={contentRef} />
-    </div>
-  );
-}
-
-type ChecklistItemRenderProps = ReactCustomBlockRenderProps<typeof checklistItemConfig>;
-
-function ChecklistItemRender({ block, editor, contentRef }: ChecklistItemRenderProps) {
-  const { toggles } = useExtensionState(checklistExtension, { editor });
-  const isChecked = block.props.checked ?? false;
-
-  const handleToggle = () => {
-    if (!toggles) return;
-    editor.updateBlock(block, { props: { checked: !isChecked } });
-  };
-
-  return <ChecklistItemView checked={isChecked} contentRef={contentRef} input={{ disabled: !toggles, onChange: handleToggle }} />;
-}
-
 /** Enter turns an empty item into a paragraph and splits a non-empty item; returns true when handled. */
-export const handleChecklistItemEnter = (editor: AnyBlockNoteEditor): boolean => {
+export function handleChecklistItemEnter(editor: AnyBlockNoteEditor): boolean {
   const { blockInfo, selectionEmpty } = editor.transact((tr) => ({
     blockInfo: getBlockInfoFromSelection(tr),
     selectionEmpty: tr.selection.anchor === tr.selection.head,
@@ -74,14 +42,7 @@ export const handleChecklistItemEnter = (editor: AnyBlockNoteEditor): boolean =>
     editor.setTextCursorPosition(newItem, 'start');
   }, 0);
   return true;
-};
-
-const convertToChecklistItem = (editor: AnyBlockNoteEditor): boolean => {
-  const { block } = editor.getTextCursorPosition();
-  if (editor.schema.blockSchema[block.type].content !== 'inline') return false;
-  editor.updateBlock(block, { type: 'checklistItem', props: {} });
-  return true;
-};
+}
 
 const checklistShortcutsExtension = createExtension({
   key: 'checklistShortcuts' as const,
@@ -100,6 +61,13 @@ const checklistShortcutsExtension = createExtension({
   ],
 });
 
+function convertToChecklistItem(editor: AnyBlockNoteEditor): boolean {
+  const { block } = editor.getTextCursorPosition();
+  if (editor.schema.blockSchema[block.type].content !== 'inline') return false;
+  editor.updateBlock(block, { type: 'checklistItem', props: {} });
+  return true;
+}
+
 export const checklistItemBlock = createReactBlockSpec(
   checklistItemConfig,
   {
@@ -111,6 +79,38 @@ export const checklistItemBlock = createReactBlockSpec(
   },
   [checklistShortcutsExtension],
 );
+
+type ChecklistItemRenderProps = ReactCustomBlockRenderProps<typeof checklistItemConfig>;
+
+function ChecklistItemRender({ block, editor, contentRef }: ChecklistItemRenderProps) {
+  const { toggles } = useExtensionState(checklistExtension, { editor });
+  const isChecked = block.props.checked ?? false;
+
+  const handleToggle = () => {
+    if (!toggles) return;
+    editor.updateBlock(block, { props: { checked: !isChecked } });
+  };
+
+  return <ChecklistItemView checked={isChecked} contentRef={contentRef} input={{ disabled: !toggles, onChange: handleToggle }} />;
+}
+
+interface ChecklistItemViewProps {
+  checked: boolean;
+  contentRef: (node: HTMLElement | null) => void;
+  /** The editor's checkbox toggles the item; the exported HTML's is read-only. */
+  input: { readOnly: true } | { disabled: boolean; onChange: () => void };
+}
+
+function ChecklistItemView({ checked, contentRef, input }: ChecklistItemViewProps) {
+  return (
+    <div className="checklist-item" data-checked={checked}>
+      <div contentEditable={false} className="checklist-checkbox-wrapper">
+        <input type="checkbox" checked={checked} className="checklist-checkbox" {...input} />
+      </div>
+      <p className="checklist-content" ref={contentRef} />
+    </div>
+  );
+}
 
 /** The side menu's type-switch entry: BlockNote's own items name only its `checkListItem`. */
 export const getChecklistTypeItem = (): BlockTypeSelectItem => ({ name: i18n.t('c:todos'), type: 'checklistItem', icon: SquareCheckBigIcon });

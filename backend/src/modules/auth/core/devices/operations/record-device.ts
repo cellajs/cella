@@ -11,8 +11,8 @@ const dbCtx = { var: { db: baseDb } };
  * Records the user's sign-in from this browser and whether it is their first from it.
  * Of parallel sign-ins exactly one sees `isNew`.
  */
-export const recordDevice = async (userId: string, deviceId: string) => {
+export async function recordDevice(userId: string, deviceId: string) {
   const deviceIdHash = hashDeviceIdForUser(deviceId, userId);
   const { isNew } = await upsertDevice(dbCtx, { userId, deviceIdHash });
   return { deviceIdHash, isNew };
-};
+}

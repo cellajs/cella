@@ -7,6 +7,15 @@ import { productLink } from '~/modules/entities/product-link';
 import { openShareDialog } from '~/modules/share/share-dialog';
 import { ShareLinkForm } from '~/modules/share/share-link-form';
 
+export const openShareAttachmentDialog = (attachment: Attachment, triggerRef: TriggerRef) =>
+  openShareDialog({
+    entityType: 'attachment',
+    rowId: attachment.id,
+    name: attachment.name,
+    triggerRef,
+    content: <ShareAttachment attachment={attachment} />,
+  });
+
 function ShareAttachment({ attachment }: { attachment: Attachment }) {
   const row = useCachedAttachment(attachment.id) ?? attachment;
   const { organizationId, id } = row;
@@ -22,12 +31,3 @@ function ShareAttachment({ attachment }: { attachment: Attachment }) {
     />
   );
 }
-
-export const openShareAttachmentDialog = (attachment: Attachment, triggerRef: TriggerRef) =>
-  openShareDialog({
-    entityType: 'attachment',
-    rowId: attachment.id,
-    name: attachment.name,
-    triggerRef,
-    content: <ShareAttachment attachment={attachment} />,
-  });

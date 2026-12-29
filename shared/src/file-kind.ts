@@ -98,10 +98,10 @@ export const codeLanguages: Record<string, { name: string; extensions: [string, 
 };
 
 /** A file name's base and lowercased extension, split at the last dot; `.env` has no extension. */
-export const splitFileName = (name: string) => {
+export function splitFileName(name: string) {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? { base: name.slice(0, dot), extension: name.slice(dot + 1).toLowerCase() } : { base: name, extension: '' };
-};
+}
 
 /** Content types by file extension. A browser types some text formats wrong or not at all (`.ts` as MPEG video): the file name decides first. */
 export const textFileTypes: Record<string, string> = {
@@ -113,16 +113,16 @@ export const textFileTypes: Record<string, string> = {
 };
 
 /** The content type a file name's extension gives a text format; undefined for any other name. */
-export const textFileTypeOf = (name?: string | null): string | undefined => {
+export function textFileTypeOf(name?: string | null): string | undefined {
   const { extension } = splitFileName(name ?? '');
   return Object.hasOwn(textFileTypes, extension) ? textFileTypes[extension] : undefined;
-};
+}
 
 /** A file's kind by its name for a text format, else by its content type; `file` when neither matches. */
-export const fileKindOf = (contentType?: string | null, name?: string | null): FileKindName => {
+export function fileKindOf(contentType?: string | null, name?: string | null): FileKindName {
   const type = textFileTypeOf(name) ?? contentType;
   return (type && fileKindMatches.find(([, match]) => match.some((part) => type.includes(part)))?.[0]) || 'file';
-};
+}
 
 /** An attachment's kind: `link` by its content type, whatever its hostname ends in, else its file's kind. */
 export const attachmentKindOf = (contentType: string, filename: string): AttachmentKind =>

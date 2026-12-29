@@ -10,10 +10,10 @@ import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-querie
  * Deletes the user's membership of a channel, plus those below it for an organization.
  * @returns Every membership it deleted; none when the user holds no membership of the channel.
  */
-export const deleteMyMembership = async (
+export async function deleteMyMembership(
   ctx: DbContext,
   { userId, channelType, channelId }: Pick<MembershipModel, 'userId' | 'channelType' | 'channelId'>,
-) => {
+) {
   const ofChannel = and(
     eq(membershipsTable.userId, userId),
     eq(membershipsTable.channelType, channelType),
@@ -33,4 +33,4 @@ export const deleteMyMembership = async (
       )
       .returning();
   });
-};
+}

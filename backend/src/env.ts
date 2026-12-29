@@ -18,47 +18,6 @@ const exampleEnvFile = new URL('../../.env.example', import.meta.url);
 /** The schema's secrets, which `secretString` and `secretList` add. */
 const secretNames = new Set<string>();
 
-/** One secret or a comma-separated list, which allows a rotation: a short entry stops the boot. */
-const secretList = (name: string, min = minSecretLength) => {
-  secretNames.add(name);
-  return z.string().refine((value) => value.split(',').every((entry) => entry.trim().length >= min), {
-    message: `Every ${name} entry must be at least ${min} characters`,
-  });
-};
-
-const secretString = (name: string, min?: number) => {
-  secretNames.add(name);
-  return secretEnv(name, min);
-};
-
-/**
- * Secrets still equal to their public `.env.example` value: through a tunnel, anyone could sign cookies with them.
- * @returns The offending names; empty outside tunnel mode or without the example file.
- */
-const publishedSecrets = (): string[] => {
-  if (appConfig.mode !== 'tunnel' || !existsSync(exampleEnvFile)) return [];
-  const example = parseDotenv(readFileSync(exampleEnvFile, 'utf8'));
-  return [...secretNames].filter((name) => {
-    const published = example[name];
-    // A cookie secret list verifies with every entry, so one published entry forges as well as the first.
-    // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
-    return !!published && !!process.env[name]?.split(',').some((entry) => entry.trim() === published);
-  });
-};
-
-/**
- * The relay's key that matches the signing key, when the relay's differs: a relay started beside the backend reads
- * the same `.env`, and with another key it rejects every editor token.
- * @returns Undefined when the pair matches or either half is absent, as on a deployed API.
- */
-const matchingYjsPublicKey = (privateKey: string | undefined): string | undefined => {
-  // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
-  const publicKey = process.env.YJS_TOKEN_PUBLIC_KEY;
-  if (!privateKey || !publicKey) return;
-  const matching = yjsTokenPublicKey(privateKey);
-  return matching === publicKey ? undefined : matching;
-};
-
 /** Each federation's client id and secret, optional: a federation is active only once both are set. */
 const federationSecrets = Object.fromEntries(
   Object.keys(appConfig.federations).flatMap((key) => {
@@ -172,6 +131,47 @@ const envSchema = serviceEnvBase
       ctx.addIssue({ code: 'custom', path: ['YJS_TOKEN_PUBLIC_KEY'], message });
     }
   });
+
+function secretString(name: string, min?: number) {
+  secretNames.add(name);
+  return secretEnv(name, min);
+}
+
+/** One secret or a comma-separated list, which allows a rotation: a short entry stops the boot. */
+function secretList(name: string, min = minSecretLength) {
+  secretNames.add(name);
+  return z.string().refine((value) => value.split(',').every((entry) => entry.trim().length >= min), {
+    message: `Every ${name} entry must be at least ${min} characters`,
+  });
+}
+
+/**
+ * Secrets still equal to their public `.env.example` value: through a tunnel, anyone could sign cookies with them.
+ * @returns The offending names; empty outside tunnel mode or without the example file.
+ */
+function publishedSecrets(): string[] {
+  if (appConfig.mode !== 'tunnel' || !existsSync(exampleEnvFile)) return [];
+  const example = parseDotenv(readFileSync(exampleEnvFile, 'utf8'));
+  return [...secretNames].filter((name) => {
+    const published = example[name];
+    // One published entry is enough to forge a cookie: a cookie secret list verifies with every entry.
+    // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
+    return !!published && !!process.env[name]?.split(',').some((entry) => entry.trim() === published);
+  });
+}
+
+/**
+ * The relay's key that matches the signing key, when the relay's differs: a relay started beside the backend reads
+ * the same `.env`, and with another key it rejects every editor token.
+ * @returns Undefined when the pair matches or either half is absent, as on a deployed API.
+ */
+function matchingYjsPublicKey(privateKey: string | undefined): string | undefined {
+  // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
+  const publicKey = process.env.YJS_TOKEN_PUBLIC_KEY;
+  if (!privateKey || !publicKey) return;
+  const matching = yjsTokenPublicKey(privateKey);
+  return matching === publicKey ? undefined : matching;
+}
 
 // biome-ignore lint/style/noProcessEnv: this file IS the env loader.
 export const env = parseEnv(envSchema, process.env);

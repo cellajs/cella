@@ -29,6 +29,11 @@ export function isReturnedEcho(id: string, requestId: string | undefined): boole
   return until !== undefined && until > Date.now() && requestId !== undefined && isOwnWrite(requestId);
 }
 
+/** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
+export function invalidateMemberQueries(organizationId: string | null): void {
+  invalidateMemberLists((filters) => !organizationId || filters.organizationId === organizationId);
+}
+
 /** Member and pending invitation lists whose filter set passes `picks`. */
 function invalidateMemberLists(picks: (filters: Record<string, unknown>) => boolean): void {
   for (const queryKey of [memberQueryKeys.list.base, ['invites', ...memberQueryKeys.list.base]]) {
@@ -40,11 +45,6 @@ function invalidateMemberLists(picks: (filters: Record<string, unknown>) => bool
   }
 }
 
-/** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
-export function invalidateMemberQueries(organizationId: string | null): void {
-  invalidateMemberLists((filters) => !organizationId || filters.organizationId === organizationId);
-}
-
 /** How long a refresh waits for more signals: an import of members sends one per membership, in one burst. */
 const burstMs = 100;
 
@@ -52,23 +52,6 @@ const burstMs = 100;
 const owed = { organizationIds: new Set<string | null>(), channelIds: new Set<string>() };
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshDueAt = Number.POSITIVE_INFINITY;
-
-function refreshOwed(): void {
-  const organizationIds = [...owed.organizationIds];
-  const channelIds = new Set(owed.channelIds);
-  owed.organizationIds.clear();
-  owed.channelIds.clear();
-  refreshTimer = undefined;
-  refreshDueAt = Number.POSITIVE_INFINITY;
-
-  for (const organizationId of organizationIds) {
-    invalidateMemberQueries(organizationId);
-    invalidateChannelDetails(organizationId, 'active');
-  }
-  if (channelIds.size === 0) return;
-  invalidateMemberLists((filters) => typeof filters.channelId === 'string' && channelIds.has(filters.channelId));
-  invalidateChannelDetailsOf(channelIds);
-}
 
 /**
  * Reads the member lists and counts of the signal's channel again, at this client's moment in its `jitterWindow`.
@@ -88,4 +71,21 @@ export function refreshMembersAtSlot({
   clearTimeout(refreshTimer);
   refreshDueAt = dueAt;
   refreshTimer = setTimeout(refreshOwed, dueAt - Date.now());
+}
+
+function refreshOwed(): void {
+  const organizationIds = [...owed.organizationIds];
+  const channelIds = new Set(owed.channelIds);
+  owed.organizationIds.clear();
+  owed.channelIds.clear();
+  refreshTimer = undefined;
+  refreshDueAt = Number.POSITIVE_INFINITY;
+
+  for (const organizationId of organizationIds) {
+    invalidateMemberQueries(organizationId);
+    invalidateChannelDetails(organizationId, 'active');
+  }
+  if (channelIds.size === 0) return;
+  invalidateMemberLists((filters) => typeof filters.channelId === 'string' && channelIds.has(filters.channelId));
+  invalidateChannelDetailsOf(channelIds);
 }

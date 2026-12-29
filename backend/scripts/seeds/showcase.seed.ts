@@ -86,38 +86,22 @@ const durations = new Map([
   ['y', 31_536_000_000],
 ]);
 
-const timeAgo = (ago: string) => {
+function timeAgo(ago: string) {
   const [, amount, unit] = /^(\d+)([a-z]+)$/.exec(ago) ?? [];
   const ms = unit ? durations.get(unit) : undefined;
   if (!ms) throw new Error(`showcase.app.json: "${ago}" is no duration (25min, 2h, 3d, 1w, 5mo or 2y)`);
   return new Date(Date.now() - Number(amount) * ms).toISOString();
-};
+}
 
 /** A random time between `from` and now: uniform at `recency` 1, nearer now for a higher `recency`. */
 const sinceThen = (from: string, recency = 1) =>
   new Date(Date.now() - (Date.now() - Date.parse(from)) * faker.number.float() ** recency).toISOString();
 
-const organizationRole = (role: string) => {
+function organizationRole(role: string) {
   const match = hierarchy.getRoles('organization').find((declared) => declared === role);
   if (!match) throw new Error(`showcase.app.json: the organization declares no role "${role}"`);
   return match;
-};
-
-/** Rejects a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
-const rejectOwnDatabase = () => {
-  const envFile = new URL('../../../.env', import.meta.url);
-  const fileEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
-  // The app's showcase rows go through its operations, which write on the runtime pool
-  const own =
-    env.DATABASE_ADMIN_URL === (fileEnv.DATABASE_ADMIN_URL ?? localDatabaseUrl('dev', 'postgres')) ||
-    env.DATABASE_URL === (fileEnv.DATABASE_URL ?? localDatabaseUrl('dev', 'runtime_role'));
-  if (own) {
-    throw new Error('the showcase rejects the database .env specifies: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
-  }
-  if ((env.ADMIN_EMAIL ?? defaultAdminUser.email) !== showcase.admin.email) {
-    throw new Error(`the showcase admin is ${showcase.admin.email}: export ADMIN_EMAIL=${showcase.admin.email}.`);
-  }
-};
+}
 
 /** An organization with its tenant and members; a re-seed draws the same ids and people. */
 const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
@@ -200,47 +184,8 @@ const planAttachments = (org: ShowcaseOrganization, homes: AttachmentSeedHome[],
     ),
   );
 
-/** Gives the admin the showcase name, and MFA through a passkey and an authenticator app nobody can sign in with. */
-const finishAdmin = async () => {
-  const { givenName, familyName, age } = showcase.admin;
-  await updateUser(ctx, {
-    id: adminId,
-    values: { givenName, familyName, name: `${givenName} ${familyName}`, mfaRequired: true, createdAt: timeAgo(age), ...updateStamps(adminId) },
-  });
-
-  const randomKey = () => encodeBase32(getRandomValues(new Uint8Array(20)));
-  await db.insert(passkeysTable).values({
-    userId: adminId,
-    credentialId: `showcase-${adminId}`,
-    publicKey: randomKey(),
-    deviceName: 'MacBook Pro',
-    deviceType: 'desktop',
-    deviceOs: 'macOS',
-    browser: 'Chrome',
-    nameOnDevice: `${showcase.admin.email} (Swift Phoenix)`,
-  });
-  // Last used two hours ago: the account page shows the step as a time, and step 0 reads as 1970
-  const lastUsedStep = Math.floor((Date.now() - 2 * 3_600_000) / 1000 / appConfig.totp.intervalInSeconds);
-  await insertTotp(ctx, { userId: adminId, secret: randomKey(), lastUsedStep });
-};
-
-/** Leaves only the admin's newest `unread` notifications unread, overriding what the notification seed drew. */
-const readAllBut = async (unread: number) => {
-  const newest = await db
-    .select({ id: notificationsTable.id })
-    .from(notificationsTable)
-    .where(eq(notificationsTable.userId, adminId))
-    .orderBy(desc(notificationsTable.createdAt))
-    .limit(unread);
-  const newestIds = newest.map(({ id }) => id);
-  await db
-    .update(notificationsTable)
-    .set({ readAt: sql`case when ${inArray(notificationsTable.id, newestIds)} then null else ${notificationsTable.createdAt} end` })
-    .where(eq(notificationsTable.userId, adminId));
-};
-
 /** Seeds the curated `showcase.app.json` dataset the marketing screenshots show, in place of the random seed. */
-export const showcaseSeed = async () => {
+export async function showcaseSeed() {
   const [existing] = await db.select({ id: organizationsTable.id }).from(organizationsTable).limit(1);
   if (existing) throw new Error('The showcase seeds an empty database: this one holds organizations.');
   await initSeed();
@@ -302,6 +247,61 @@ export const showcaseSeed = async () => {
   await notificationsSeed();
   await readAllBut(showcase.unreadNotifications);
   console.info(`${checkMark} Marked all but the newest ${showcase.unreadNotifications} mentions read`);
-};
+}
+
+/** Gives the admin the showcase name, and MFA through a passkey and an authenticator app nobody can sign in with. */
+async function finishAdmin() {
+  const { givenName, familyName, age } = showcase.admin;
+  await updateUser(ctx, {
+    id: adminId,
+    values: { givenName, familyName, name: `${givenName} ${familyName}`, mfaRequired: true, createdAt: timeAgo(age), ...updateStamps(adminId) },
+  });
+
+  const randomKey = () => encodeBase32(getRandomValues(new Uint8Array(20)));
+  await db.insert(passkeysTable).values({
+    userId: adminId,
+    credentialId: `showcase-${adminId}`,
+    publicKey: randomKey(),
+    deviceName: 'MacBook Pro',
+    deviceType: 'desktop',
+    deviceOs: 'macOS',
+    browser: 'Chrome',
+    nameOnDevice: `${showcase.admin.email} (Swift Phoenix)`,
+  });
+  // Last used two hours ago: the account page shows the step as a time, and step 0 reads as 1970
+  const lastUsedStep = Math.floor((Date.now() - 2 * 3_600_000) / 1000 / appConfig.totp.intervalInSeconds);
+  await insertTotp(ctx, { userId: adminId, secret: randomKey(), lastUsedStep });
+}
+
+/** Leaves only the admin's newest `unread` notifications unread, overriding what the notification seed drew. */
+async function readAllBut(unread: number) {
+  const newest = await db
+    .select({ id: notificationsTable.id })
+    .from(notificationsTable)
+    .where(eq(notificationsTable.userId, adminId))
+    .orderBy(desc(notificationsTable.createdAt))
+    .limit(unread);
+  const newestIds = newest.map(({ id }) => id);
+  await db
+    .update(notificationsTable)
+    .set({ readAt: sql`case when ${inArray(notificationsTable.id, newestIds)} then null else ${notificationsTable.createdAt} end` })
+    .where(eq(notificationsTable.userId, adminId));
+}
 
 export const seedConfig: SeedScript = { name: 'showcase', run: showcaseSeed, explicit: true, precheck: rejectOwnDatabase };
+
+/** Rejects a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
+function rejectOwnDatabase() {
+  const envFile = new URL('../../../.env', import.meta.url);
+  const fileEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
+  // The app's showcase rows go through its operations, which write on the runtime pool
+  const own =
+    env.DATABASE_ADMIN_URL === (fileEnv.DATABASE_ADMIN_URL ?? localDatabaseUrl('dev', 'postgres')) ||
+    env.DATABASE_URL === (fileEnv.DATABASE_URL ?? localDatabaseUrl('dev', 'runtime_role'));
+  if (own) {
+    throw new Error('the showcase rejects the database .env specifies: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
+  }
+  if ((env.ADMIN_EMAIL ?? defaultAdminUser.email) !== showcase.admin.email) {
+    throw new Error(`the showcase admin is ${showcase.admin.email}: export ADMIN_EMAIL=${showcase.admin.email}.`);
+  }
+}

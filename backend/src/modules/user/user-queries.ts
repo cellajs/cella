@@ -33,13 +33,13 @@ const sharesOrgFilter = (ctx: DbContext, organizationIds: string[]) =>
   );
 
 /** Whether the account holds a proven address; false for an anonymous account. */
-export const isProvenAccount = async (ctx: DbContext, { userId }: { userId: string }) => {
+export async function isProvenAccount(ctx: DbContext, { userId }: { userId: string }) {
   const [row] = await ctx.var.db
     .select({ proven: hasProvenEmail(usersTable.id) })
     .from(usersTable)
     .where(eq(usersTable.id, userId));
   return row?.proven === true;
-};
+}
 
 interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
   /** Searches name and email. */
@@ -54,7 +54,7 @@ interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
 }
 
 /** A page of users as members see them, each with its system role (null without one), and the total. */
-export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => {
+export async function findUsersPage(ctx: DbContext, opts: FindUsersPageOpts) {
   const { db } = ctx.var;
   const { q, role, reader, sharing, provenOnly = false, field, direction, limit, offset } = opts;
 
@@ -106,10 +106,10 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
     .leftJoin(systemRolesTable, systemRoleJoin)
     .where(where);
   return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
-};
+}
 
 /** Matches proven addresses only: every `emailsTable` row is a proven, unique address. */
-export const findUserByEmail = async (ctx: DbContext, { email }: { email: string }) => {
+export async function findUserByEmail(ctx: DbContext, { email }: { email: string }) {
   const rows = await ctx.var.db
     .select(userSelect)
     .from(usersTable)
@@ -118,20 +118,20 @@ export const findUserByEmail = async (ctx: DbContext, { email }: { email: string
     .where(eq(emailsTable.email, email))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** The user with the actor times of its `actors` row; undefined when no user has `id`. */
-export const findUserById = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findUserById(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db.select(userSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
   return rows.at(0);
-};
+}
 
 /** The user as served in `User`: `email` is a proven address or null; undefined when no user has `id`. */
-export const findServedUserById = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findServedUserById(ctx: DbContext, { id }: { id: string }) {
   const query = ctx.var.db.select(servedUserSelect).from(usersTable).innerJoin(actorsTable, userActorJoin).where(eq(usersTable.id, id)).limit(1);
   const rows = await executeNamed(query);
   return rows.at(0);
-};
+}
 
 interface FindMemberUserOpts {
   /** An id, or a slug when `bySlug`. */
@@ -141,7 +141,7 @@ interface FindMemberUserOpts {
 }
 
 /** A user as members see them; undefined when none matches, which includes a user `reader` does not see. */
-export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = false, reader }: FindMemberUserOpts) => {
+export async function findMemberUser(ctx: DbContext, { identifier, bySlug = false, reader }: FindMemberUserOpts) {
   const filters = [bySlug ? eq(usersTable.slug, identifier) : eq(usersTable.id, identifier), readableUsersWhere(ctx, reader)];
   const rows = await ctx.var.db
     .select(memberSelect)
@@ -150,28 +150,28 @@ export const findMemberUser = async (ctx: DbContext, { identifier, bySlug = fals
     .where(and(...filters))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** Locks the user's row until the transaction ends; the factor rules read `mfaRequired` under that lock. */
-export const findUserForUpdate = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findUserForUpdate(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db
     .select({ id: usersTable.id, mfaRequired: usersTable.mfaRequired })
     .from(usersTable)
     .where(eq(usersTable.id, id))
     .for('update');
   return rows.at(0);
-};
+}
 
 /** The time of the user's last sign-in, null for a user who never signed in; undefined when no actor row exists. */
-export const findLastSignInAt = async (ctx: DbContext, { userId }: { userId: string }) => {
+export async function findLastSignInAt(ctx: DbContext, { userId }: { userId: string }) {
   const rows = await ctx.var.db.select({ lastSignInAt: actorsTable.lastSignInAt }).from(actorsTable).where(eq(actorsTable.id, userId));
   return rows.at(0)?.lastSignInAt;
-};
+}
 
 /** Stamps the sign-in on the user's `actors` row, outside the CDC publication that carries `users`. */
-export const updateLastSignInAt = async (ctx: DbContext, { userId, lastSignInAt }: { userId: string; lastSignInAt: string }) => {
+export async function updateLastSignInAt(ctx: DbContext, { userId, lastSignInAt }: { userId: string; lastSignInAt: string }) {
   await ctx.var.db.update(actorsTable).set({ lastSignInAt }).where(eq(actorsTable.id, userId));
-};
+}
 
 interface InsertUsersOpts {
   users: InsertUserModel[];
@@ -180,7 +180,7 @@ interface InsertUsersOpts {
 }
 
 /** The only way to insert users: after their `actors` rows in one transaction, which a failed insert rolls back. */
-export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing = false }: InsertUsersOpts): Promise<UserModel[]> => {
+export async function insertUsers(ctx: DbContext, { users, onConflictDoNothing = false }: InsertUsersOpts): Promise<UserModel[]> {
   if (users.length === 0) return [];
   const withIds = users.map((user) => ({ ...user, id: user.id ?? generateId() }));
 
@@ -197,7 +197,7 @@ export const insertUsers = async (ctx: DbContext, { users, onConflictDoNothing =
     }
     return inserted;
   });
-};
+}
 
 export interface EmailProofOpts {
   userId: string;
@@ -220,22 +220,22 @@ const proofStamps = (via: EmailProof, now: string) => ({
 });
 
 /** Stores an address as proven now; fails on the unique constraint when any account holds the address. */
-export const insertEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
+export async function insertEmail(ctx: DbContext, opts: EmailProofOpts) {
   await ctx.var.db.insert(emailsTable).values(provenEmailRow(opts, getIsoDate()));
-};
+}
 
 /** Stamps a proof on the user's own row for the address; undefined when the user has no row for it. */
-export const updateEmailProof = async (ctx: DbContext, { userId, email, via }: EmailProofOpts) => {
+export async function updateEmailProof(ctx: DbContext, { userId, email, via }: EmailProofOpts) {
   const rows = await ctx.var.db
     .update(emailsTable)
     .set(proofStamps(via, getIsoDate()))
     .where(and(eq(emailsTable.email, email), eq(emailsTable.userId, userId)))
     .returning({ id: emailsTable.id });
   return rows.at(0);
-};
+}
 
 /** Inserts a proven address or stamps the user's own row for it; undefined when another account holds the address. */
-export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) => {
+export async function upsertProvenEmail(ctx: DbContext, opts: EmailProofOpts) {
   const now = getIsoDate();
   const rows = await ctx.var.db
     .insert(emailsTable)
@@ -243,7 +243,7 @@ export const upsertProvenEmail = async (ctx: DbContext, opts: EmailProofOpts) =>
     .onConflictDoUpdate({ target: emailsTable.email, set: proofStamps(opts.via, now), setWhere: eq(emailsTable.userId, opts.userId) })
     .returning({ id: emailsTable.id });
   return rows.at(0);
-};
+}
 
 interface SecondaryEmailsOpts {
   userId: string;
@@ -262,13 +262,13 @@ export const findSecondaryEmails = async (ctx: DbContext, opts: SecondaryEmailsO
     .orderBy(emailsTable.provenAt);
 
 /** Removes proven addresses besides the primary: the one with `id`, or every one; returns the removed addresses. */
-export const deleteSecondaryEmails = async (ctx: DbContext, { id, ...opts }: SecondaryEmailsOpts & { id?: string }) => {
+export async function deleteSecondaryEmails(ctx: DbContext, { id, ...opts }: SecondaryEmailsOpts & { id?: string }) {
   const rows = await ctx.var.db
     .delete(emailsTable)
     .where(and(secondaryEmailsWhere(opts), id ? eq(emailsTable.id, id) : undefined))
     .returning({ email: emailsTable.email });
   return rows.map(({ email }) => email);
-};
+}
 
 interface FindMfaRequiredOpts {
   userId: string;
@@ -277,7 +277,7 @@ interface FindMfaRequiredOpts {
 }
 
 /** A user's MFA switch; undefined when no user matches, which includes a user outside `memberOfAny`. */
-export const findMfaRequired = async (ctx: DbContext, { userId, memberOfAny }: FindMfaRequiredOpts) => {
+export async function findMfaRequired(ctx: DbContext, { userId, memberOfAny }: FindMfaRequiredOpts) {
   const filters: SQL[] = [eq(usersTable.id, userId)];
   if (memberOfAny !== 'any') filters.push(sharesOrgFilter(ctx, memberOfAny));
   const rows = await ctx.var.db
@@ -286,7 +286,7 @@ export const findMfaRequired = async (ctx: DbContext, { userId, memberOfAny }: F
     .where(and(...filters))
     .limit(1);
   return rows.at(0)?.mfaRequired;
-};
+}
 
 interface UserIdsOpts {
   ids: string[];
@@ -303,14 +303,14 @@ export const findExistingUserIds = async (ctx: DbContext, { ids }: UserIdsOpts) 
 const hasNoMembership = sql`NOT EXISTS (SELECT 1 FROM ${membershipsTable} WHERE ${membershipsTable.userId} = ${usersTable.id})`;
 
 /** The ids among `ids` of anonymous accounts left with no proven address and no membership. */
-export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: UserIdsOpts): Promise<string[]> => {
+export async function findOrphanedAnonymousUserIds(ctx: DbContext, { ids }: UserIdsOpts): Promise<string[]> {
   if (ids.length === 0) return [];
   const rows = await ctx.var.db
     .select({ id: usersTable.id })
     .from(usersTable)
     .where(and(inArray(usersTable.id, ids), sql`NOT ${hasProvenEmail(usersTable.id)}`, hasNoMembership));
   return rows.map(({ id }) => id);
-};
+}
 
 /**
  * Accounts with no membership, no invitation and no system role whose holder was last seen before `seenBefore`: the
@@ -325,7 +325,7 @@ const inactiveAccountWhere = ({ var: { db } }: DbContext, seenBefore: string) =>
   );
 
 /** Up to `limit` inactive accounts (`inactiveAccountWhere`), read without a lock. */
-export const findInactiveAccountIds = async (ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> => {
+export async function findInactiveAccountIds(ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> {
   const rows = await ctx.var.db
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -333,13 +333,13 @@ export const findInactiveAccountIds = async (ctx: DbContext, { seenBefore, limit
     .where(inactiveAccountWhere(ctx, seenBefore))
     .limit(limit);
   return rows.map(({ id }) => id);
-};
+}
 
 /**
  * Locks the user rows of `ids` until the transaction ends, then returns those still inactive.
  * An account that signed in or joined since the unlocked read is left out; a sign-in or a join after the lock waits for the delete.
  */
-export const lockInactiveAccountIds = async (txCtx: DbContext, { seenBefore, ids }: { seenBefore: string; ids: string[] }): Promise<string[]> => {
+export async function lockInactiveAccountIds(txCtx: DbContext, { seenBefore, ids }: { seenBefore: string; ids: string[] }): Promise<string[]> {
   const { db } = txCtx.var;
   await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, ids)).orderBy(usersTable.id).for('update');
   const rows = await db
@@ -348,12 +348,12 @@ export const lockInactiveAccountIds = async (txCtx: DbContext, { seenBefore, ids
     .innerJoin(actorsTable, userActorJoin)
     .where(and(inArray(usersTable.id, ids), inactiveAccountWhere(txCtx, seenBefore)));
   return rows.map(({ id }) => id);
-};
+}
 
 /** Deletes the user rows; `deleteAccounts` clears what else an account holds. */
-export const deleteUsersByIds = async (ctx: DbContext, { ids }: UserIdsOpts) => {
+export async function deleteUsersByIds(ctx: DbContext, { ids }: UserIdsOpts) {
   return writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(usersTable).where(inArray(usersTable.id, ids)));
-};
+}
 
 interface UpdateUserOpts {
   id: string;
@@ -366,7 +366,7 @@ interface UpdateUserOpts {
  * Writes `values` to one user; `userFlags` is an RFC 7396 merge patch, applied by `||` because flags are flat booleans.
  * @returns The updated row, undefined when no user has `id` or the user is outside `where`.
  */
-export const updateUser = async (ctx: DbContext, { id, values, where }: UpdateUserOpts) => {
+export async function updateUser(ctx: DbContext, { id, values, where }: UpdateUserOpts) {
   const { userFlags, ...rest } = values;
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
@@ -376,7 +376,7 @@ export const updateUser = async (ctx: DbContext, { id, values, where }: UpdateUs
       .returning(),
   );
   return rows.at(0);
-};
+}
 
 /** Sets the user's MFA switch as their own write; the caller ends the sessions that turning it on replaces. */
 export const updateUserMfa = async (ctx: DbContext, { id, mfaRequired }: { id: string; mfaRequired: boolean }) =>

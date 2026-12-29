@@ -21,21 +21,8 @@ const actorRefSelect = {
 const actorRefCache = new TTLCache<ActorRef>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 /** After a change to the name, slug or picture of a user or a service account, or its deletion. */
-export const dropCachedActorRef = (actorId: string): void => {
+export function dropCachedActorRef(actorId: string): void {
   actorRefCache.delete(actorId);
-};
-
-/** An actor without a kind row, such as a deleted user's, is absent from the result. */
-async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorRef[]> {
-  if (ids.length === 0) return [];
-  const query = ctx.var.db
-    .select(actorRefSelect)
-    .from(actorsTable)
-    .leftJoin(usersTable, eq(usersTable.id, actorsTable.id))
-    .leftJoin(serviceAccountsTable, eq(serviceAccountsTable.id, actorsTable.id))
-    // One array parameter: the text, and so the statement's name, is the same for any number of ids.
-    .where(and(sql`${actorsTable.id} = any(${sql.param(ids)}::uuid[])`, or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
-  return executeNamed(query);
 }
 
 const actorKeys = ['createdBy', 'updatedBy', 'deletedBy', 'fileReplacedBy', 'approvedBy', 'disabledBy', 'revokedBy'] as const;
@@ -80,6 +67,19 @@ export async function withActorRefs<T extends Partial<Record<ActorKey, string | 
     }
     return resolved as WithActorRefs<T>;
   });
+}
+
+/** An actor without a kind row, such as a deleted user's, is absent from the result. */
+async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorRef[]> {
+  if (ids.length === 0) return [];
+  const query = ctx.var.db
+    .select(actorRefSelect)
+    .from(actorsTable)
+    .leftJoin(usersTable, eq(usersTable.id, actorsTable.id))
+    .leftJoin(serviceAccountsTable, eq(serviceAccountsTable.id, actorsTable.id))
+    // One array parameter: the text, and so the statement's name, is the same for any number of ids.
+    .where(and(sql`${actorsTable.id} = any(${sql.param(ids)}::uuid[])`, or(isNotNull(usersTable.id), isNotNull(serviceAccountsTable.id))));
+  return executeNamed(query);
 }
 
 /**

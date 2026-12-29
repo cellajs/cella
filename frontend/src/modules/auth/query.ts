@@ -98,7 +98,7 @@ export const useDecideConsentMutation = (uid: string) =>
   });
 
 /** Emails a magic link; the server decides whether the link signs in or signs up. */
-export const useSendMagicLinkMutation = () => {
+export function useSendMagicLinkMutation() {
   const navigate = useNavigate();
   const { tokenId, redirect } = useSearch({ from: '/_public/auth/authenticate' });
 
@@ -114,7 +114,7 @@ export const useSendMagicLinkMutation = () => {
       void navigate({ to: '/auth/sso/$connectionId', params: { connectionId }, search: redirect ? { redirect } : {}, replace: true });
     },
   });
-};
+}
 
 export const useRedeemHeldLinkMutation = () =>
   useMutation({

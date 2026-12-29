@@ -61,30 +61,8 @@ interface DropdownerStoreState {
 
 const findOpen = (dropdowns: InternalDropdown[]) => dropdowns.find((dropdown) => dropdown.open);
 
-/** Takes `data-dropdowner-active` off the open dropdown's trigger and remembers that trigger for the guard in `create`. */
-function releaseTrigger(dropdowns: InternalDropdown[]) {
-  const trigger = findOpen(dropdowns)?.trigger ?? null;
-  trigger?.removeAttribute('data-dropdowner-active');
-  return { lastRemovedTrigger: trigger, lastRemovedAt: Date.now() };
-}
-
 let openCount = 0;
 let doneTimer: ReturnType<typeof setTimeout> | undefined;
-
-function endDone() {
-  clearTimeout(doneTimer);
-  const { done } = useDropdowner.getState();
-  if (!done?.open) return;
-  done.trigger.removeAttribute('data-dropdowner-done');
-  useDropdowner.setState({ done: { ...done, open: false } });
-}
-
-function showDone(trigger: HTMLElement, label: string) {
-  endDone();
-  trigger.setAttribute('data-dropdowner-done', '');
-  useDropdowner.setState({ done: { trigger, label, open: true, key: Date.now() } });
-  doneTimer = setTimeout(endDone, doneShownMs);
-}
 
 export const useDropdowner = create<DropdownerStoreState>((set, get) => ({
   dropdowns: [],
@@ -163,15 +141,37 @@ export const useDropdowner = create<DropdownerStoreState>((set, get) => ({
   get: (id) => get().dropdowns.find((dropdown) => dropdown.id === id && dropdown.open),
 }));
 
+function endDone() {
+  clearTimeout(doneTimer);
+  const { done } = useDropdowner.getState();
+  if (!done?.open) return;
+  done.trigger.removeAttribute('data-dropdowner-done');
+  useDropdowner.setState({ done: { ...done, open: false } });
+}
+
+/** Takes `data-dropdowner-active` off the open dropdown's trigger and remembers that trigger for the guard in `create`. */
+function releaseTrigger(dropdowns: InternalDropdown[]) {
+  const trigger = findOpen(dropdowns)?.trigger ?? null;
+  trigger?.removeAttribute('data-dropdowner-active');
+  return { lastRemovedTrigger: trigger, lastRemovedAt: Date.now() };
+}
+
+function showDone(trigger: HTMLElement, label: string) {
+  endDone();
+  trigger.setAttribute('data-dropdowner-done', '');
+  useDropdowner.setState({ done: { trigger, label, open: true, key: Date.now() } });
+  doneTimer = setTimeout(endDone, doneShownMs);
+}
+
 /** @public */
 export const isDropdownOpen = () => !!findOpen(useDropdowner.getState().dropdowns);
 
 let pressedWhileOpen = false;
 
 /** Runs on each `pointerdown`, before an open dropdown closes on it. */
-export const rememberPress = () => {
+export function rememberPress() {
   pressedWhileOpen = isDropdownOpen();
-};
+}
 
 /** True for a press that began with a dropdown open: it closes the dropdown alone, not the overlay under it. */
 export const isDropdownPress = () => pressedWhileOpen;

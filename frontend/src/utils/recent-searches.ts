@@ -36,10 +36,10 @@ export const readWordsOnlySearches = (stored: unknown): RecentSearch[] =>
   Array.isArray(stored) ? stored.flatMap((entry) => (typeof entry === 'string' ? [{ q: entry, filters: {} }] : [])) : [];
 
 /** Returns `entries` itself when nothing matches: a store then skips its persisted write. */
-export const withoutRecentEntry = <T>(entries: T[], entry: T): T[] => {
+export function withoutRecentEntry<T>(entries: T[], entry: T): T[] {
   const key = JSON.stringify(entry);
   const rest = entries.filter((other) => JSON.stringify(other) !== key);
   return rest.length === entries.length ? entries : rest;
-};
+}
 
 export const addRecentEntry = <T>(entries: T[], entry: T): T[] => [entry, ...withoutRecentEntry(entries, entry)].slice(0, maxRecentSearches);

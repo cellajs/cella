@@ -14,41 +14,6 @@ import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-gro
 import { MenuSheetItem } from '~/modules/navigation/menu-sheet/item';
 import type { UserMenuItem } from '~/modules/navigation/types';
 
-function OpenChannelTabs({ channel }: { channel: UserMenuItem }) {
-  const matchRoute = useMatchRoute();
-  const { to, params } = getChannelRoute(channel);
-  if (!matchRoute({ to, params, fuzzy: true })) return null;
-
-  return <MenuSheetChannelTabs channel={channel} className="py-1 pl-12" />;
-}
-
-interface SubmenuGroupProps {
-  submenu: UserMenuItem[];
-  itemId: string;
-  group: Exclude<MenuGroup, 'active'>;
-}
-
-/** A row's hidden or archived sub-rows behind a toggle, which carries their unseen count. */
-function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
-  const [isOpen, setIsOpen] = useSubmenuGroupOpen(itemId, group);
-  const groupItems = submenu.filter((sub) => menuGroup(sub) === group);
-  if (!groupItems.length) return null;
-
-  return (
-    <MenuSheetHiddenGroup
-      entityType={submenu[0].entityType}
-      variant={group}
-      isSubmenu
-      isOpen={isOpen}
-      onToggle={() => setIsOpen(!isOpen)}
-      count={groupItems.length}
-      mode={{ type: 'view', channelIds: groupItems.flatMap((sub) => menuUnseenChannelIds(sub, false)) }}
-    >
-      <MenuSheetItemsList entityType={submenu[0].entityType} items={submenu} group={group} isSubmenu />
-    </MenuSheetHiddenGroup>
-  );
-}
-
 export function MenuSheetNoItems({ entityType }: { entityType: ChannelEntityType }) {
   const { t } = useTranslation();
 
@@ -89,4 +54,39 @@ export function MenuSheetItemsList({ items, entityType, group, isSubmenu = false
       </li>
     );
   });
+}
+
+function OpenChannelTabs({ channel }: { channel: UserMenuItem }) {
+  const matchRoute = useMatchRoute();
+  const { to, params } = getChannelRoute(channel);
+  if (!matchRoute({ to, params, fuzzy: true })) return null;
+
+  return <MenuSheetChannelTabs channel={channel} className="py-1 pl-12" />;
+}
+
+interface SubmenuGroupProps {
+  submenu: UserMenuItem[];
+  itemId: string;
+  group: Exclude<MenuGroup, 'active'>;
+}
+
+/** A row's hidden or archived sub-rows behind a toggle, which carries their unseen count. */
+function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
+  const [isOpen, setIsOpen] = useSubmenuGroupOpen(itemId, group);
+  const groupItems = submenu.filter((sub) => menuGroup(sub) === group);
+  if (!groupItems.length) return null;
+
+  return (
+    <MenuSheetHiddenGroup
+      entityType={submenu[0].entityType}
+      variant={group}
+      isSubmenu
+      isOpen={isOpen}
+      onToggle={() => setIsOpen(!isOpen)}
+      count={groupItems.length}
+      mode={{ type: 'view', channelIds: groupItems.flatMap((sub) => menuUnseenChannelIds(sub, false)) }}
+    >
+      <MenuSheetItemsList entityType={submenu[0].entityType} items={submenu} group={group} isSubmenu />
+    </MenuSheetHiddenGroup>
+  );
 }

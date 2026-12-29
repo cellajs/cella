@@ -32,16 +32,6 @@ interface ShareLinkFormProps {
   unshare: () => Promise<unknown>;
 }
 
-/** A choice's name over what it means. */
-function AccessLabel({ name, text }: { name: string; text: string }) {
-  return (
-    <span className="flex min-w-0 flex-col items-start text-left leading-tight">
-      <span className="max-w-full truncate">{name}</span>
-      <span className="text-muted-foreground text-xs font-normal whitespace-normal">{text}</span>
-    </span>
-  );
-}
-
 /** A share runs through its last day, to its end on this device's clock. */
 const endOfDay = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999).toISOString();
 
@@ -156,5 +146,15 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
         </InputGroupAddon>
       </InputGroup>
     </div>
+  );
+}
+
+/** A choice's name over what it means. */
+function AccessLabel({ name, text }: { name: string; text: string }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+      <span className="max-w-full truncate">{name}</span>
+      <span className="text-muted-foreground text-xs font-normal whitespace-normal">{text}</span>
+    </span>
   );
 }

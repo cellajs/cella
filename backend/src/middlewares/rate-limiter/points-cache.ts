@@ -22,12 +22,6 @@ export const maxWindowMs = 60 * 60 * 1000;
 
 const pointsCache = new TTLCache<PointsEntry>({ maxEntries, defaultTtlMs: maxWindowMs });
 
-/** The cache keeps an entry past its window, up to an hour after its last write. */
-const activeEntry = (key: string): PointsEntry | undefined => {
-  const entry = pointsCache.get(key);
-  return entry && Date.now() < entry.windowEnd ? entry : undefined;
-};
-
 /**
  * Counts a consume in process as debt for `takeDebt`: a process reaches the threshold before its first flush.
  * @param windowMs - The limiter's counting window, which a limiter key's first consume starts.
@@ -45,6 +39,12 @@ export function tryFastConsume(key: string, cost: number, budget: number, window
     pointsCache.set(key, { consumed: cost, flushed: 0, windowEnd: Date.now() + windowMs });
   }
   return 'allow';
+}
+
+/** The cache keeps an entry past its window, up to an hour after its last write. */
+function activeEntry(key: string): PointsEntry | undefined {
+  const entry = pointsCache.get(key);
+  return entry && Date.now() < entry.windowEnd ? entry : undefined;
 }
 
 /**

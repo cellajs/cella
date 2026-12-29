@@ -29,12 +29,6 @@ const words = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** True for a title of only the site's own words, as "- YouTube" on youtube.com or "Meet" on meet.google.com. */
-const saysOnlySite = (head: PageHead, url: string) => {
-  const site = new Set([...words(new URL(url).hostname), ...words(head.siteName)]);
-  return words(head.title).every((word) => site.has(word));
-};
-
 /** A page behind a sign-in: the card takes nothing from the response, only the address and the site's icon. */
 const signInCard = (url: string): ResponseCard => ({
   title: '',
@@ -48,7 +42,7 @@ const signInCard = (url: string): ResponseCard => ({
  * link), and keeps the page's title only when the page also shows a picture or description and states more than its site.
  * @throws AppError 400 `link_card_unavailable` for any other status than 200, 401 or 403, or a response that is no HTML page.
  */
-export const cardFromResponse = (url: string, response: GuardedResponse): ResponseCard => {
+export function cardFromResponse(url: string, response: GuardedResponse): ResponseCard {
   if (response.status === 401 || response.status === 403) return signInCard(url);
   if (response.status !== 200) throw linkUnavailable(`status_${response.status}`, url);
   const contentType = response.headers.get('content-type') ?? '';
@@ -67,4 +61,10 @@ export const cardFromResponse = (url: string, response: GuardedResponse): Respon
     card: { url: cardUrl, kind: head.video ? 'video' : 'page', description: head.description, playerUrl },
     images: { image: head.image, icon: head.icon ?? siteIcon(response.url) },
   };
-};
+}
+
+/** True for a title of only the site's own words, as "- YouTube" on youtube.com or "Meet" on meet.google.com. */
+function saysOnlySite(head: PageHead, url: string) {
+  const site = new Set([...words(new URL(url).hostname), ...words(head.siteName)]);
+  return words(head.title).every((word) => site.has(word));
+}

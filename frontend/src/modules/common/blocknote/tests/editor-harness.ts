@@ -31,14 +31,14 @@ interface MountedView extends HTMLElement {
   editor: { schema: { cached: { blockNoteEditor: CustomBlockNoteEditor } } };
 }
 
-export const editorIn = (container: ParentNode) => {
+export function editorIn(container: ParentNode) {
   const editor = container.querySelector<MountedView>('.ProseMirror')?.editor.schema.cached.blockNoteEditor;
   if (!editor) throw new Error('No editor is mounted in the container');
   return editor;
-};
+}
 
 /** Dispatches a paste the way a browser does, with `data` keyed by MIME type. */
-export const pasteEvent = (editor: Pick<CustomBlockNoteEditor, 'prosemirrorView'>, data: Record<string, string>, files: File[] = []) => {
+export function pasteEvent(editor: Pick<CustomBlockNoteEditor, 'prosemirrorView'>, data: Record<string, string>, files: File[] = []) {
   const event = new Event('paste', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'clipboardData', {
     value: {
@@ -49,10 +49,10 @@ export const pasteEvent = (editor: Pick<CustomBlockNoteEditor, 'prosemirrorView'
     },
   });
   editor.prosemirrorView?.dom.dispatchEvent(event);
-};
+}
 
 /** Errors that `run` throws out of event listeners, caught to keep them from failing the test. */
-export const uncaughtIn = (run: () => void) => {
+export function uncaughtIn(run: () => void) {
   const uncaught: unknown[] = [];
   const onError = (event: ErrorEvent) => {
     event.preventDefault();
@@ -62,7 +62,7 @@ export const uncaughtIn = (run: () => void) => {
   run();
   window.removeEventListener('error', onError);
   return uncaught;
-};
+}
 
 interface Inline {
   text?: string;

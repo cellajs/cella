@@ -54,62 +54,15 @@ interface PendingRows {
 
 const createdIdsOf = (variables: unknown): string[] => createRowsOf(variables).flatMap(({ id }) => (typeof id === 'string' ? [id] : []));
 
-/** The rows of pending mutations, and with `readStartedAt` (epoch ms) of those that started and succeeded since. */
-function pendingRows(client: QueryClient, entityType: ProductEntityType, readStartedAt = Number.POSITIVE_INFINITY): PendingRows {
-  const rowIds = (idsOf?: (variables: unknown) => string[]) =>
-    rowIdsOfMutations(
-      client,
-      entityType,
-      { predicate: (mutation) => mutation.state.status === 'pending' || succeededSince(mutation, readStartedAt) },
-      idsOf,
-    );
-  return { ids: rowIds(), deleted: rowIds(deletedIdsOf), created: rowIds(createdIdsOf) };
-}
-
 const union = (a: PendingRows, b: PendingRows): PendingRows => ({
   ids: new Set([...a.ids, ...b.ids]),
   deleted: new Set([...a.deleted, ...b.deleted]),
   created: new Set([...a.created, ...b.created]),
 });
 
-/** Adds each row of `ids` the cached page holds and `results` lacks, after the row it follows in the cached page. */
-function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<string>): RowBase[] {
-  const resultIds = new Set(results.map(({ id }) => id));
-  const following = new Map<string | undefined, RowBase[]>();
-  let previous: string | undefined;
-  for (const row of cachedPage) {
-    if (resultIds.has(row.id)) previous = row.id;
-    else if (ids.has(row.id)) following.set(previous, [...(following.get(previous) ?? []), row]);
-  }
-  return [...(following.get(undefined) ?? []), ...results.flatMap((row) => [row, ...(following.get(row.id) ?? [])])];
-}
-
 /** A later page of a refetch has no copy: a sealed token never repeats. */
 const cachedCopyOf = (cached: PagedList<unknown>, pageParam: PageParam): RowBase[] =>
   listRows<RowBase>(cached.pages.find((_, index) => cached.pageParams[index] === pageParam));
-
-// Preserves pending mutation rows over fetched list data and hides optimistically deleted rows.
-function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
-  const cached = client.getQueryData(queryKey);
-  const pending = union(atStart, atEnd);
-  if ((!isListPage(cached) && !isPagedList(cached)) || !pending.ids.size) return read;
-
-  const cachedRows = new Map(
-    listRows<RowBase>(cached)
-      .filter(({ id }) => pending.ids.has(id))
-      .map((row) => [row.id, row]),
-  );
-  const hidden = new Set(read.results.filter(({ id }) => pending.deleted.has(id) && !cachedRows.has(id)).map(({ id }) => id));
-  const results = read.results.flatMap((row) => (hidden.has(row.id) ? [] : [cachedRows.get(row.id) ?? row]));
-  if (pageParam !== undefined) {
-    const page = withCachedRows(results, isPagedList(cached) ? cachedCopyOf(cached, pageParam) : [], pending.created);
-    return { ...read, results: page, totalSize: read.totalSize + page.length - read.results.length };
-  }
-
-  const readIds = new Set(read.results.map(({ id }) => id));
-  const takenBack = [...cachedRows.values()].filter(({ id }) => !readIds.has(id));
-  return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
-}
 
 // Refetches invalidated lists on mount while online; offline shows cached data until reconnect.
 const refetchOnMount = (): boolean => onlineManager.isOnline();
@@ -149,4 +102,51 @@ export function syncedListOptions(options: AnyListOptions, { staleTime }: ListSt
       return keepPendingRows(client, queryKey, list, pendingAtStart, pendingRows(client, entityType, startedAt));
     },
   });
+}
+
+/** The rows of pending mutations, and with `readStartedAt` (epoch ms) of those that started and succeeded since. */
+function pendingRows(client: QueryClient, entityType: ProductEntityType, readStartedAt = Number.POSITIVE_INFINITY): PendingRows {
+  const rowIds = (idsOf?: (variables: unknown) => string[]) =>
+    rowIdsOfMutations(
+      client,
+      entityType,
+      { predicate: (mutation) => mutation.state.status === 'pending' || succeededSince(mutation, readStartedAt) },
+      idsOf,
+    );
+  return { ids: rowIds(), deleted: rowIds(deletedIdsOf), created: rowIds(createdIdsOf) };
+}
+
+// Preserves pending mutation rows over fetched list data and hides optimistically deleted rows.
+function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
+  const cached = client.getQueryData(queryKey);
+  const pending = union(atStart, atEnd);
+  if ((!isListPage(cached) && !isPagedList(cached)) || !pending.ids.size) return read;
+
+  const cachedRows = new Map(
+    listRows<RowBase>(cached)
+      .filter(({ id }) => pending.ids.has(id))
+      .map((row) => [row.id, row]),
+  );
+  const hidden = new Set(read.results.filter(({ id }) => pending.deleted.has(id) && !cachedRows.has(id)).map(({ id }) => id));
+  const results = read.results.flatMap((row) => (hidden.has(row.id) ? [] : [cachedRows.get(row.id) ?? row]));
+  if (pageParam !== undefined) {
+    const page = withCachedRows(results, isPagedList(cached) ? cachedCopyOf(cached, pageParam) : [], pending.created);
+    return { ...read, results: page, totalSize: read.totalSize + page.length - read.results.length };
+  }
+
+  const readIds = new Set(read.results.map(({ id }) => id));
+  const takenBack = [...cachedRows.values()].filter(({ id }) => !readIds.has(id));
+  return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
+}
+
+/** Adds each row of `ids` the cached page holds and `results` lacks, after the row it follows in the cached page. */
+function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<string>): RowBase[] {
+  const resultIds = new Set(results.map(({ id }) => id));
+  const following = new Map<string | undefined, RowBase[]>();
+  let previous: string | undefined;
+  for (const row of cachedPage) {
+    if (resultIds.has(row.id)) previous = row.id;
+    else if (ids.has(row.id)) following.set(previous, [...(following.get(previous) ?? []), row]);
+  }
+  return [...(following.get(undefined) ?? []), ...results.flatMap((row) => [row, ...(following.get(row.id) ?? [])])];
 }

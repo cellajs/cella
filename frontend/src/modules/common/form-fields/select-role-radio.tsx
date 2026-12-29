@@ -13,18 +13,6 @@ interface SelectRoleRadioProps<TRole extends EntityRole> {
   className?: string;
 }
 
-function RoleSegment({ role }: { role: EntityRole }) {
-  const { t } = useTranslation();
-  const labelId = useId();
-
-  // A `FormItem` around the group labels every radio with the field's label.
-  return (
-    <SegmentedControlItem value={role} aria-labelledby={labelId}>
-      <span id={labelId}>{t(role)}</span>
-    </SegmentedControlItem>
-  );
-}
-
 export function SelectRoleRadio<TRole extends EntityRole>({ options, value, onChange, className }: SelectRoleRadioProps<TRole>) {
   return (
     <div className={cn('inline-flex items-center gap-3', className)}>
@@ -39,5 +27,17 @@ export function SelectRoleRadio<TRole extends EntityRole>({ options, value, onCh
         ))}
       </SegmentedControl>
     </div>
+  );
+}
+
+function RoleSegment({ role }: { role: EntityRole }) {
+  const { t } = useTranslation();
+  const labelId = useId();
+
+  // A `FormItem` around the group labels every radio with the field's label.
+  return (
+    <SegmentedControlItem value={role} aria-labelledby={labelId}>
+      <span id={labelId}>{t(role)}</span>
+    </SegmentedControlItem>
   );
 }

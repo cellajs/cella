@@ -22,7 +22,10 @@ const keyStart = `${appConfig.slug}_sk_`;
 /** What a well-formed key of this app says about itself. */
 type ParsedApiKey = Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'>;
 
-const toBase62 = (n: number, length: number): string => {
+/** The CRC-32 of a key's body in six base62 characters, the key's last six. */
+export const checksumOf = (body: string): string => toBase62(crc32(body), checksumLength);
+
+function toBase62(n: number, length: number): string {
   let out = '';
   let value = n >>> 0;
   for (let i = 0; i < length; i++) {
@@ -30,17 +33,7 @@ const toBase62 = (n: number, length: number): string => {
     value = Math.floor(value / 62);
   }
   return out;
-};
-
-/** Uniform over the alphabet: `randomInt` rejects the biased tail a `byte % 62` would keep. */
-const randomBase62 = (length: number): string => {
-  let out = '';
-  for (let i = 0; i < length; i++) out += base62[randomInt(62)];
-  return out;
-};
-
-/** The CRC-32 of a key's body in six base62 characters, the key's last six. */
-export const checksumOf = (body: string): string => toBase62(crc32(body), checksumLength);
+}
 
 const keyPattern = new RegExp(`^${keyStart}(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
@@ -52,6 +45,13 @@ export function generateApiKey(): { key: string; parsed: ParsedApiKey } {
   const parsed = parseApiKey(key);
   if (!parsed) throw new Error('Generated key failed its own parse');
   return { key, parsed };
+}
+
+/** Uniform over the alphabet: `randomInt` rejects the biased tail a `byte % 62` would keep. */
+function randomBase62(length: number): string {
+  let out = '';
+  for (let i = 0; i < length; i++) out += base62[randomInt(62)];
+  return out;
 }
 
 /** Null for anything that is not a well-formed key of this app; the checksum rejects typos before a database lookup. */

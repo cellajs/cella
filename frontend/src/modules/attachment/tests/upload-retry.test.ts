@@ -17,11 +17,11 @@ bindLocalUserDb('test-user');
 const id = 'att-1:raw';
 const { uploadRetryAttempts } = mockAttachmentAppConfig.localBlobStorage;
 
-const row = async () => {
+async function row() {
   const blob = await attachmentsDb.blobs.get(id);
   if (!blob) throw new Error('blob row missing');
   return blob;
-};
+}
 
 describe('a failed upload', () => {
   afterEach(() => attachmentsDb.blobs.clear());

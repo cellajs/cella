@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 
-const stringToSeed = (key: string): number => {
+function stringToSeed(key: string): number {
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     const char = key.charCodeAt(i);
@@ -10,13 +10,13 @@ const stringToSeed = (key: string): number => {
     hash = hash & hash; // Convert to 32-bit integer
   }
   return Math.abs(hash);
-};
+}
 
 /** The seeded generators now running, outermost first. */
 const running: { key: string; nestedCalls: number }[] = [];
 
 /** The same `key` always produces the same fake data; calls may nest. */
-export const withFakerSeed = <T>(key: string, generator: () => T): T => {
+export function withFakerSeed<T>(key: string, generator: () => T): T {
   running.push({ key, nestedCalls: 0 });
   faker.seed(stringToSeed(key));
   try {
@@ -33,4 +33,4 @@ export const withFakerSeed = <T>(key: string, generator: () => T): T => {
       faker.seed([...crypto.getRandomValues(new Uint32Array(8))]);
     }
   }
-};
+}

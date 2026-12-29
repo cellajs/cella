@@ -28,7 +28,7 @@ import { readsPeople } from '#/permissions/readable-people';
  * Shapes a channel's counter map into `channelIncludedSchema` before {@link countsReadableBy}.
  * @param counts - Counter keys from `channel_counters`; missing counts default to 0 and missing activity timestamps to null.
  */
-export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<Record<string, number>>) => {
+export function toChannelCounts(channelType: ChannelEntityType, counts: Partial<Record<string, number>>) {
   const descendants = hierarchy.getOrderedDescendants(channelType);
   // Clamp negative drift to 0 in responses; CDC's daily counter check catches and repairs negatives.
   const countOf = (key: string) => Math.max(0, counts[key] ?? 0);
@@ -48,7 +48,7 @@ export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<
       }),
     ),
   };
-};
+}
 
 /** Full channel counts shaped by {@link toChannelCounts}. */
 export type ChannelCounts = ReturnType<typeof toChannelCounts>;
@@ -56,7 +56,7 @@ export type ChannelCounts = ReturnType<typeof toChannelCounts>;
 /**
  * Filters channel counts to what `access` may read: descendant counts require full-channel read, member counts require people read, and `pending` also requires channel update.
  */
-export const countsReadableBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
+export function countsReadableBy(access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) {
   const idAt = channelIdsAt(channelType, channel);
   const readable = new Set<string>(
     hierarchy.getOrderedDescendants(channelType).filter((type) => readsWholeChannel(readGrants(access, type, idAt.organization), idAt)),
@@ -72,7 +72,7 @@ export const countsReadableBy = (access: Access<ActorBinding>, channelType: Chan
     entitiesSelf: readableOf(counts.entitiesSelf),
     activity: readableOf(counts.activity),
   };
-};
+}
 
 /** Permission-filtered channel counts returned by {@link countsReadableBy}. */
 export type ReadableChannelCounts = ReturnType<typeof countsReadableBy>;

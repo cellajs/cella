@@ -54,14 +54,6 @@ interface ChartLegendContentProps {
 
 const ChartContext = createContext<ChartContextProps | null>(null);
 
-function useChart() {
-  const context = use(ChartContext);
-
-  if (!context) throw new Error('useChart must be used within a <ChartContainer />');
-
-  return context;
-}
-
 export function ChartContainer({
   id,
   className,
@@ -212,6 +204,14 @@ export function ChartTooltipContent({
       </div>
     </div>
   );
+}
+
+function useChart() {
+  const context = use(ChartContext);
+
+  if (!context) throw new Error('useChart must be used within a <ChartContainer />');
+
+  return context;
 }
 
 export const ChartLegend = RechartsPrimitive.Legend;

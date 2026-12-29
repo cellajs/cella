@@ -35,12 +35,6 @@ const navSheetData = (id: NavItemId, triggerRef: RefObject<HTMLButtonElement | n
   onClose: () => navigationStore.getState().setNavSheetOpen(null),
 });
 
-/** A route with `keepNavSheet` keeps the open nav sheet. */
-const keepsNavSheet = (pathname: string) => {
-  const [targetRoutes] = getRouter().getMatchedRoutes(pathname);
-  return !!targetRoutes.at(-1)?.options.staticData?.keepNavSheet;
-};
-
 interface OpenNavSheetOptions {
   /** The organization the menu sheet shows alone. */
   organization?: SheetOrganization;
@@ -54,6 +48,12 @@ export function openNavSheet(
 ) {
   navigationStore.getState().setNavSheetOpen(id, organization?.id);
   sheeter.getState().replace(content, { ...navSheetData(id, triggerRef, organization), id: navSheetId, keepOnRouteChange: keepsNavSheet });
+}
+
+/** A route with `keepNavSheet` keeps the open nav sheet. */
+function keepsNavSheet(pathname: string) {
+  const [targetRoutes] = getRouter().getMatchedRoutes(pathname);
+  return !!targetRoutes.at(-1)?.options.staticData?.keepNavSheet;
 }
 
 /** Opens `id` over the menu sheet, for a layout with no nav bar to open it from. */

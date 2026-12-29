@@ -92,19 +92,6 @@ export const ltiTabsQueryOptions = (channel: OrgChannel) =>
       ),
   });
 
-/** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
-const setCachedResourceLink = (organizationId: string, channelId: string, linkId: string, link: LtiResourceLink | null) => {
-  void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(organizationId, channelId) });
-  queryClient.setQueryData(ltiPlatformKeys.tabs(organizationId, channelId), (oldData: ListPage<LtiTab> | undefined) => {
-    if (!oldData) return oldData;
-    const results = oldData.results.map((tab) => {
-      if (link ? tab.id !== link.installationId : tab.resourceLink?.id !== linkId) return tab;
-      return { ...tab, resourceLink: link && { id: link.id, enabled: link.enabled, audience: link.audience } };
-    });
-    return { ...oldData, results };
-  });
-};
-
 /** Returns the URL the registration frame opens. */
 export const useStartLtiToolRegistrationMutation = () =>
   useMutation<StartLtiToolRegistrationResponse, ApiError, MutationData<StartLtiToolRegistrationData>>({
@@ -186,6 +173,19 @@ export const useCreateLtiResourceLinkMutation = () =>
       void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.installations(path) });
     },
   });
+
+/** Patches the cached tabs (`null` removes the link); the server decides which tabs the caller's bar shows. */
+function setCachedResourceLink(organizationId: string, channelId: string, linkId: string, link: LtiResourceLink | null) {
+  void queryClient.invalidateQueries({ queryKey: ltiPlatformKeys.resourceLinks(organizationId, channelId) });
+  queryClient.setQueryData(ltiPlatformKeys.tabs(organizationId, channelId), (oldData: ListPage<LtiTab> | undefined) => {
+    if (!oldData) return oldData;
+    const results = oldData.results.map((tab) => {
+      if (link ? tab.id !== link.installationId : tab.resourceLink?.id !== linkId) return tab;
+      return { ...tab, resourceLink: link && { id: link.id, enabled: link.enabled, audience: link.audience } };
+    });
+    return { ...oldData, results };
+  });
+}
 
 /** Switches a tab on or off or changes whom it opens for; the resource link and its id stay. */
 export const useUpdateLtiResourceLinkMutation = () =>

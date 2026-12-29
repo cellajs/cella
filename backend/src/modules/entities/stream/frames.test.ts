@@ -4,14 +4,14 @@ import { SSEStreamingApi } from 'hono/streaming';
 import { describe, expect, it } from 'vitest';
 import { keepAlive } from './frames';
 
-const openStream = () => {
+function openStream() {
   const { readable, writable } = new TransformStream();
   const stream = new SSEStreamingApi(writable, readable);
   const reader = stream.responseReadable.getReader();
   const decoder = new TextDecoder();
   const nextFrame = async () => decoder.decode((await reader.read()).value);
   return { stream, nextFrame };
-};
+}
 
 describe('stream keepalive', () => {
   it('sends a named ping event with a data line: an event EventSource hands to client code', async () => {

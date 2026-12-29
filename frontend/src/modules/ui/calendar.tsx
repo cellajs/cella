@@ -14,26 +14,6 @@ import {
 import { Button, buttonVariants } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-function CalendarRoot({ className, rootRef, ...props }: RootProps) {
-  return <div data-slot="calendar" ref={rootRef} className={className} {...props} />;
-}
-
-function CalendarChevron({ className, orientation, ...props }: ChevronProps) {
-  if (orientation === 'left') return <ChevronLeftIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
-
-  if (orientation === 'right') return <ChevronRightIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
-
-  return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
-}
-
-function CalendarWeekNumber({ children, week: _week, ...props }: WeekNumberProps) {
-  return (
-    <td {...props}>
-      <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
-    </td>
-  );
-}
-
 export function Calendar({
   className,
   classNames,
@@ -103,6 +83,26 @@ export function Calendar({
       components={{ Root: CalendarRoot, Chevron: CalendarChevron, DayButton: CalendarDayButton, WeekNumber: CalendarWeekNumber, ...components }}
       {...props}
     />
+  );
+}
+
+function CalendarRoot({ className, rootRef, ...props }: RootProps) {
+  return <div data-slot="calendar" ref={rootRef} className={className} {...props} />;
+}
+
+function CalendarChevron({ className, orientation, ...props }: ChevronProps) {
+  if (orientation === 'left') return <ChevronLeftIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
+
+  if (orientation === 'right') return <ChevronRightIcon className={cn('size-4 rtl:rotate-180', className)} {...props} />;
+
+  return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
+}
+
+function CalendarWeekNumber({ children, week: _week, ...props }: WeekNumberProps) {
+  return (
+    <td {...props}>
+      <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
+    </td>
   );
 }
 

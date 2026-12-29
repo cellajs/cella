@@ -20,25 +20,25 @@ import { log } from '#/utils/logger';
 const dbCtx = { var: { db: baseDb } };
 
 /** Records a sign-in on an SSO identity and refreshes its address, claims snapshot and connection. */
-export const touchSsoIdentity = async (
+export async function touchSsoIdentity(
   identity: IdentityModel,
   { profile, snapshot, connection }: Pick<SsoSignInFacts, 'profile' | 'snapshot' | 'connection'>,
-) => {
+) {
   await updateIdentity(dbCtx, {
     id: identity.id,
     values: { lastSignInAt: getIsoDate(), email: profile.email ?? identity.email, data: snapshot, connectionId: connection.id },
   });
-};
+}
 
 /**
  * Adds an institution identity to the user identified by the `sso-add-identity` token; marks the new identity verified immediately.
  * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 409 `sso_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */
-export const addSsoIdentity = async (
+export async function addSsoIdentity(
   ctx: RequestContext,
   { federation, connection, claims, profile, provenEmail, snapshot, identity }: SsoSignInFacts,
-): Promise<UserWithActorTimes> => {
+): Promise<UserWithActorTimes> {
   const user = await spendAddIdentityToken(ctx);
 
   if (identity) {
@@ -79,4 +79,4 @@ export const addSsoIdentity = async (
   log.info('SSO identity added', { userId: user.id, authMethod: federation.key, connectionId: connection.id });
 
   return user;
-};
+}

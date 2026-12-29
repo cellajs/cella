@@ -30,10 +30,7 @@ interface MockTenantEntityColumns<T extends TenantEntityType> {
 type MockTenantEntityColumnOptions = Partial<Omit<MockTenantEntityColumns<TenantEntityType>, 'entityType'>>;
 
 /** Mirrors `tenantEntityColumns`, drawing from the calling code's faker seed. */
-const mockTenantEntityColumns = <T extends TenantEntityType>(
-  entityType: T,
-  options: MockTenantEntityColumnOptions = {},
-): MockTenantEntityColumns<T> => {
+function mockTenantEntityColumns<T extends TenantEntityType>(entityType: T, options: MockTenantEntityColumnOptions = {}): MockTenantEntityColumns<T> {
   const createdAt = options.createdAt ?? mockPastIsoDate();
   return {
     createdAt,
@@ -42,7 +39,7 @@ const mockTenantEntityColumns = <T extends TenantEntityType>(
     name: options.name ?? faker.lorem.words(3),
     updatedAt: options.updatedAt === undefined ? createdAt : options.updatedAt,
   };
-};
+}
 
 interface MockProductColumns<T extends ProductEntityType> extends MockTenantEntityColumns<T> {
   stx: StxBase;
@@ -59,7 +56,7 @@ interface MockProductColumns<T extends ProductEntityType> extends MockTenantEnti
 type MockProductColumnOptions = Partial<Omit<MockProductColumns<ProductEntityType>, 'entityType'>>;
 
 /** Mirrors `productColumns`; an entity's own and hierarchy-derived columns come from its module's mock. */
-export const mockProductColumns = <T extends ProductEntityType>(entityType: T, options: MockProductColumnOptions = {}): MockProductColumns<T> => {
+export function mockProductColumns<T extends ProductEntityType>(entityType: T, options: MockProductColumnOptions = {}): MockProductColumns<T> {
   const createdBy = options.createdBy === undefined ? mockUuid() : options.createdBy;
   return {
     ...mockTenantEntityColumns(entityType, options),
@@ -73,7 +70,7 @@ export const mockProductColumns = <T extends ProductEntityType>(entityType: T, o
     seq: options.seq ?? faker.number.int({ min: 1, max: 500 }),
     linkCode: options.linkCode ?? `${faker.string.numeric(1)}${faker.string.alphanumeric({ length: linkCodeLength - 1, casing: 'lower' })}`,
   };
-};
+}
 
 /** Mirrors `shareColumns`, for a row that is not shared. */
 export const mockShareColumns = () => ({ shared: false, sharedBy: null, shareEndsAt: null });
@@ -96,7 +93,7 @@ interface MockChannelColumnOptions extends Partial<Omit<MockChannelColumns<Chann
 }
 
 /** Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`. */
-export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> => {
+export function mockChannelColumns<T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> {
   const base = mockTenantEntityColumns(entityType, options);
   const noAncestorIds = recordFromKeys(hierarchy.getOrderedAncestors(entityType).map(entityIdColumnKey), () => null);
   return {
@@ -112,4 +109,4 @@ export const mockChannelColumns = <T extends ChannelEntityType>(entityType: T, o
     toolsConfig: options.toolsConfig ?? {},
     path: hierarchy.resolvePath<string>(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id }),
   };
-};
+}

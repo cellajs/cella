@@ -25,7 +25,7 @@ const rules = configureDeepPermissions(({ entityType, channels }) => {
 
 const membership = (channelType: string, channelId: string, role: string) => actorMembership(channelType, channelId, role, orgId);
 
-const project = (publishedAt: string | null): RowToCheck => {
+function project(publishedAt: string | null): RowToCheck {
   const row = { id: 'project-1', publishedAt, createdBy: 'author', organizationId: orgId, courseId: 'course-1', courseSectionId: 'section-1' };
   return deepRow({
     entityType: 'project',
@@ -34,7 +34,7 @@ const project = (publishedAt: string | null): RowToCheck => {
     channelIds: { organization: orgId, course: 'course-1', courseSection: 'section-1' },
     fields: row,
   });
-};
+}
 
 const actorWith = (memberships: MembershipBase[]): Access<MembershipBase> => ({ actorId: 'actor', bindings: memberships, scopes: null });
 

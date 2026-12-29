@@ -9,23 +9,10 @@ import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-q
 import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organization-queries';
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 
-/**
- * Rejects deleting an organization's last admin: another member becomes admin, or the organization goes, first.
- * @throws AppError 409 `last_admin` with those organizations in `organizationIds` and `organizationNames`.
- */
-async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {
-  const left = await findOrganizationsLeftWithoutAdmin(ctx, { userIds });
-  if (left.length === 0) return;
-  const organizations = [...new Map(left.map((organization) => [organization.id, organization])).values()];
-  throw new AppError(409, 'last_admin', 'warn', {
-    meta: { organizationIds: organizations.map(({ id }) => id), organizationNames: organizations.map(({ name }) => name) },
-  });
-}
-
 /** The delete took the session rows along: the cache drop and the stream close follow its commit. */
-export const closeDeletedSessions = (userIds: string[]) => {
+export function closeDeletedSessions(userIds: string[]) {
   for (const userId of userIds) closeSessions(userId, 'all', 'user_deleted');
-};
+}
 
 /**
  * Deletes the users with their authorization server rows and sessions, in the caller's transaction. No organization goes
@@ -38,6 +25,19 @@ export async function deleteAccountRows(txCtx: DbContext, { userIds }: { userIds
   await deleteUsersByIds(txCtx, { ids: userIds });
   await clearActorTimes(txCtx, { ids: userIds });
   await deleteProviderRowsByUsers(txCtx, { userIds });
+}
+
+/**
+ * Rejects deleting an organization's last admin: another member becomes admin, or the organization goes, first.
+ * @throws AppError 409 `last_admin` with those organizations in `organizationIds` and `organizationNames`.
+ */
+async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {
+  const left = await findOrganizationsLeftWithoutAdmin(ctx, { userIds });
+  if (left.length === 0) return;
+  const organizations = [...new Map(left.map((organization) => [organization.id, organization])).values()];
+  throw new AppError(409, 'last_admin', 'warn', {
+    meta: { organizationIds: organizations.map(({ id }) => id), organizationNames: organizations.map(({ name }) => name) },
+  });
 }
 
 /**

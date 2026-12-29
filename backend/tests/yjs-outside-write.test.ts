@@ -42,13 +42,13 @@ const description = (...blocks: object[]) => JSON.stringify(blocks);
 const texts = (state: Uint8Array | null) => (state ? parseBlocks(stateToBlocksJson(state))?.map(inlineTextFromBlock) : []);
 
 /** Top-level children of the editor's fragment: one block group for one document, two when two histories merged. */
-const blockGroups = (state: Uint8Array) => {
+function blockGroups(state: Uint8Array) {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);
   const groups = doc.getXmlFragment(yjsFragmentName).length;
   doc.destroy();
   return groups;
-};
+}
 
 /**
  * An outside write appends its update in the writing transaction; only a deletion retires the document.

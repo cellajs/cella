@@ -11,10 +11,30 @@ import { readSideEffects, sideEffectsNamePrefix } from '../side-effects/side-eff
 import { squashedFolder } from './baseline';
 import { createDbRoles } from './create-db-roles';
 
-type Migration = ReturnType<typeof readMigrationFiles>[number];
-
 /** Drizzle's list of applied migrations, under its default table name. */
 const migrationsTableName = `"${migrateConfig.migrationsSchema}".__drizzle_migrations`;
+
+/**
+ * Applies the migrations, each opened with a bulk write row once that table exists: CDC skips the writes of a transaction that opens with one.
+ * In a transaction, drizzle applies them in a savepoint of it.
+ * @param db - The maintenance connection, or a transaction of it: the migrations give privileges to the logins it owns.
+ * @param migrationsFolder - Absolute, or relative to the working directory.
+ */
+export async function runMigrations(db: DbOrTx, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
+  const local = readMigrationFiles({ ...migrateConfig, migrationsFolder });
+  await recordBaseline(db, local[0]);
+  const bulkWrites = `public.${getTableName(syncBulkWritesTable)}`;
+  const migrations = [...local, ...sideEffectsMigration(migrationsFolder)].map((migration) => ({
+    ...migration,
+    sql: [
+      `DO $$ BEGIN IF to_regclass('${bulkWrites}') IS NOT NULL THEN INSERT INTO ${bulkWrites} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
+      ...migration.sql,
+    ],
+  }));
+  await migrate(migrations, db, migrateConfig);
+}
+
+type Migration = ReturnType<typeof readMigrationFiles>[number];
 
 /**
  * Records a squashed history's baseline as applied in a database that applied the history it replaces. Drizzle knows a
@@ -51,26 +71,6 @@ function sideEffectsMigration(migrationsFolder: string): Migration[] {
   const { name, hash } = sideEffects;
   const forget = `DELETE FROM ${migrationsTableName} WHERE starts_with(name, '${sideEffectsNamePrefix}')`;
   return [{ name, hash, bps: true, folderMillis: Date.now(), sql: [forget, ...sideEffects.sql] }];
-}
-
-/**
- * Applies the migrations, each opened with a bulk write row once that table exists: CDC skips the writes of a transaction that opens with one.
- * In a transaction, drizzle applies them in a savepoint of it.
- * @param db - The maintenance connection, or a transaction of it: the migrations give privileges to the logins it owns.
- * @param migrationsFolder - Absolute, or relative to the working directory.
- */
-export async function runMigrations(db: DbOrTx, migrationsFolder = migrateConfig.migrationsFolder): Promise<void> {
-  const local = readMigrationFiles({ ...migrateConfig, migrationsFolder });
-  await recordBaseline(db, local[0]);
-  const bulkWrites = `public.${getTableName(syncBulkWritesTable)}`;
-  const migrations = [...local, ...sideEffectsMigration(migrationsFolder)].map((migration) => ({
-    ...migration,
-    sql: [
-      `DO $$ BEGIN IF to_regclass('${bulkWrites}') IS NOT NULL THEN INSERT INTO ${bulkWrites} (label) VALUES ('migrate:${migration.name}'); END IF; END $$`,
-      ...migration.sql,
-    ],
-  }));
-  await migrate(migrations, db, migrateConfig);
 }
 
 /**

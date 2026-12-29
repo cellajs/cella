@@ -37,7 +37,7 @@ export interface Reservation {
  * @returns Reservation to settle with `settleTiers` once the outcome is known.
  * @throws AppError 429 `too_many_requests` (or `rejectionType`) while a tier is spent, with `rejectionReason`.
  */
-export const reserveTiers = async (tiers: Tier[], key: string, rejectionType?: ErrorKey, rejectionReason?: string): Promise<Reservation> => {
+export async function reserveTiers(tiers: Tier[], key: string, rejectionType?: ErrorKey, rejectionReason?: string): Promise<Reservation> {
   const reservation: Reservation = { key, held: [] };
   for (const tier of tiers) {
     let taken: AttemptReservation;
@@ -54,13 +54,13 @@ export const reserveTiers = async (tiers: Tier[], key: string, rejectionType?: E
     reservation.held.push({ tier, store: taken.store, count: taken.state.consumedPoints });
   }
   return reservation;
-};
+}
 
 /**
  * Settles a reserved attempt once its outcome is known: nothing but a counted failure ever blocks a limiter key.
  * @returns The tiers this failure locked out by taking their last attempt, once per lockout.
  */
-export const settleTiers = async ({ key, held }: Reservation, outcome: Outcome): Promise<Tier[]> => {
+export async function settleTiers({ key, held }: Reservation, outcome: Outcome): Promise<Tier[]> {
   const lockedOut: Tier[] = [];
   for (const { tier, store, count } of held) {
     try {
@@ -78,4 +78,4 @@ export const settleTiers = async ({ key, held }: Reservation, outcome: Outcome):
     }
   }
   return lockedOut;
-};
+}

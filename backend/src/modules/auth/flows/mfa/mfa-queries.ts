@@ -19,11 +19,11 @@ export const heldFactorsSql = (userId: string | AnyColumn) => ({
  * The second factors the user holds and whether MFA is on; `mfaRequired` is null for a user that is gone.
  * Inside `mfaFactorRules.locked`, pass the context it hands over: the read must see the change made there.
  */
-export const findHeldFactors = async (ctx: DbContext, { userId }: { userId: string }) => {
+export async function findHeldFactors(ctx: DbContext, { userId }: { userId: string }) {
   const held = heldFactorsSql(userId);
   const { rows } = await ctx.var.db.execute<{ mfaRequired: boolean | null; passkey: boolean; totp: boolean }>(sql`
     select (select ${usersTable.mfaRequired} from ${usersTable} where ${usersTable.id} = ${userId}) as "mfaRequired",
       ${held.passkey} as passkey,
       ${held.totp} as totp`);
   return rows[0];
-};
+}

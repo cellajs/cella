@@ -7,6 +7,8 @@ import { startCdcService, stopCdcService } from './index';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
 
+await run();
+
 /** Runs CDC as a standalone service; waits for the API to start and run migrations in dev stack. */
 async function run() {
   if (!appConfig.services.cdc.enabled) return log.info('CDC disabled by appConfig');
@@ -21,5 +23,3 @@ async function run() {
     stop: stopCdcService,
   });
 }
-
-await run();

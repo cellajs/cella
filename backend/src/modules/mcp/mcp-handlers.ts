@@ -14,12 +14,6 @@ const app = new OpenAPIHono<Env>();
 
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
-/** Rejects a request from another origin with 403: a page that rebinds DNS to this host reaches no tool. */
-const requireAllowedOrigin = (ctx: RequestContext) => {
-  const origin = ctx.req.header('origin');
-  if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
-};
-
 app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
   const { organizationId } = ctx.req.valid('param');
   return ctx.json(protectedResourceMetadata({ type: 'mcp', organizationId: organizationId.toLowerCase() }), 200);
@@ -43,5 +37,11 @@ app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
   }
   return ctx.json(reply.body, reply.status);
 });
+
+/** Rejects a request from another origin with 403: a page that rebinds DNS to this host reaches no tool. */
+function requireAllowedOrigin(ctx: RequestContext) {
+  const origin = ctx.req.header('origin');
+  if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
+}
 
 export const mcpHandlers = app;

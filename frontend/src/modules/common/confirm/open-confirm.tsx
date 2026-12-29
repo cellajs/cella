@@ -41,6 +41,20 @@ type ConfirmOptions = {
   align?: DropdownData['align'];
 } & (ContentConfirm | DeleteAct | LabelledAct);
 
+/** Opens a confirmation on `trigger`, a button that has no menu of its own. */
+export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
+  const { create, remove } = dropdowner.getState();
+  const content = 'content' in options ? options.content : actForm(options, () => remove(options.id));
+
+  create(<PopConfirm title={options.title}>{content}</PopConfirm>, {
+    id: options.id,
+    triggerRef: { current: trigger },
+    align: options.align ?? 'end',
+    kind: 'menu',
+    popupClassName: 'min-w-(--anchor-width)',
+  });
+}
+
 function actForm(act: DeleteAct | LabelledAct, close: () => void) {
   const cancelLabel = act.cancelLabel && i18n.t(act.cancelLabel);
   const confirm = () => {
@@ -60,20 +74,6 @@ function actForm(act: DeleteAct | LabelledAct, close: () => void) {
       icon={act.icon}
     />
   );
-}
-
-/** Opens a confirmation on `trigger`, a button that has no menu of its own. */
-export function openConfirm(trigger: HTMLElement, options: ConfirmOptions) {
-  const { create, remove } = dropdowner.getState();
-  const content = 'content' in options ? options.content : actForm(options, () => remove(options.id));
-
-  create(<PopConfirm title={options.title}>{content}</PopConfirm>, {
-    id: options.id,
-    triggerRef: { current: trigger },
-    align: options.align ?? 'end',
-    kind: 'menu',
-    popupClassName: 'min-w-(--anchor-width)',
-  });
 }
 
 interface DeleteDialogOptions {

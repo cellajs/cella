@@ -12,7 +12,7 @@ export const releaseHeaderMiddleware: MiddlewareHandler<Env> = async (ctx, next)
 };
 
 /** Whether the request specifies a different release than this API (false when header is absent). */
-export const isFromAnotherRelease = (ctx: RequestContext): boolean => {
+export function isFromAnotherRelease(ctx: RequestContext): boolean {
   const named = ctx.req.header(releaseHeader);
   return !!named && named !== env.RELEASE_SHA;
-};
+}

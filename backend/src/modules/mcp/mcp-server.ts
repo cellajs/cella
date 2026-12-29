@@ -49,34 +49,6 @@ const readableId = (message: unknown): string | number | null =>
 const isJsonRpcResponse = (message: unknown) =>
   typeof message === 'object' && message !== null && !('method' in message) && ('result' in message || 'error' in message);
 
-/**
- * The first way a request breaks the envelope of the revision its header selects. A stateless request's headers must equal
- * its body: a gateway may route on them.
- */
-function envelopeViolation(
-  ctx: RequestContext,
-  { method, params }: JsonRpcMessage,
-  stateless: boolean,
-): { code: number; message: string } | undefined {
-  const meta = isRecord(params?._meta) ? params._meta : {};
-  const version = meta[metaKey('protocolVersion')];
-  const mismatch = (header: string) => ({ code: -32020, message: `Header mismatch: ${header} is missing or differs from the request body` });
-  if (!stateless) {
-    // Only `initialize` may omit the header, and a body that states the stateless revision would run as an older one.
-    const unversioned = ctx.req.header('mcp-protocol-version') === undefined && method !== 'initialize';
-    return unversioned || version === statelessVersion ? mismatch('MCP-Protocol-Version') : undefined;
-  }
-  if (typeof version !== 'string' || !isRecord(meta[metaKey('clientCapabilities')])) {
-    return { code: -32602, message: `Invalid params: _meta must carry ${metaKey('protocolVersion')} and ${metaKey('clientCapabilities')}` };
-  }
-  if (version !== statelessVersion) return mismatch('MCP-Protocol-Version');
-  if (ctx.req.header('mcp-method') !== method) return mismatch('Mcp-Method');
-  if (method !== 'tools/call' || typeof params?.name !== 'string') return undefined;
-  // A name that is no plain ASCII header value arrives in this Base64 form.
-  const forms = [params.name, `=?base64?${Buffer.from(params.name).toString('base64')}?=`];
-  return forms.some((form) => form === ctx.req.header('mcp-name')) ? undefined : mismatch('Mcp-Name');
-}
-
 /** Handles one MCP JSON-RPC 2.0 message under the revision its header selects; returns `null` for a message that gets no response. */
 export async function handleMcpMessage(ctx: RequestContext & OrgContext, message: unknown, appTools: readonly McpTool[]): Promise<McpReply | null> {
   const version = ctx.req.header('mcp-protocol-version');
@@ -158,4 +130,32 @@ export async function handleMcpMessage(ctx: RequestContext & OrgContext, message
     }
   }
   return fail(-32601, `Method not found: ${method}`, stateless ? 404 : 200);
+}
+
+/**
+ * The first way a request breaks the envelope of the revision its header selects. A stateless request's headers must equal
+ * its body: a gateway may route on them.
+ */
+function envelopeViolation(
+  ctx: RequestContext,
+  { method, params }: JsonRpcMessage,
+  stateless: boolean,
+): { code: number; message: string } | undefined {
+  const meta = isRecord(params?._meta) ? params._meta : {};
+  const version = meta[metaKey('protocolVersion')];
+  const mismatch = (header: string) => ({ code: -32020, message: `Header mismatch: ${header} is missing or differs from the request body` });
+  if (!stateless) {
+    // Only `initialize` may omit the header, and a body that states the stateless revision would run as an older one.
+    const unversioned = ctx.req.header('mcp-protocol-version') === undefined && method !== 'initialize';
+    return unversioned || version === statelessVersion ? mismatch('MCP-Protocol-Version') : undefined;
+  }
+  if (typeof version !== 'string' || !isRecord(meta[metaKey('clientCapabilities')])) {
+    return { code: -32602, message: `Invalid params: _meta must carry ${metaKey('protocolVersion')} and ${metaKey('clientCapabilities')}` };
+  }
+  if (version !== statelessVersion) return mismatch('MCP-Protocol-Version');
+  if (ctx.req.header('mcp-method') !== method) return mismatch('Mcp-Method');
+  if (method !== 'tools/call' || typeof params?.name !== 'string') return undefined;
+  // A name that is no plain ASCII header value arrives in this Base64 form.
+  const forms = [params.name, `=?base64?${Buffer.from(params.name).toString('base64')}?=`];
+  return forms.some((form) => form === ctx.req.header('mcp-name')) ? undefined : mismatch('Mcp-Name');
 }

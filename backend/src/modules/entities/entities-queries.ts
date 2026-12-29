@@ -44,7 +44,7 @@ export const findChannelCounters = async (ctx: DbContext, { channelIds }: { chan
  * Finds each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
  * @returns Readable counts keyed by channel id.
  */
-export const findChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
+export async function findChannelCounts(ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) {
   const rows = channels.length ? await findChannelCounters(ctx, { channelIds: channels.map(({ id }) => id) }) : [];
   const stored = new Map(rows.map(({ channelId, counts }) => [channelId, counts]));
   const access = accessFrom(ctx);
@@ -54,10 +54,10 @@ export const findChannelCounts = async (ctx: DbContext & AccessContext, channelT
       countsReadableBy(access, channelType, channel, toChannelCounts(channelType, stored.get(channel.id) ?? {})),
     ]),
   );
-};
+}
 
 /** Returns the unique viewer count for a product (0 if unviewed). */
-export const findProductViewCount = async (ctx: DbContext, { productId }: { productId: string }) => {
+export async function findProductViewCount(ctx: DbContext, { productId }: { productId: string }) {
   const query = ctx.var.db
     .select({ viewCount: productCountersTable.viewCount })
     .from(productCountersTable)
@@ -65,24 +65,13 @@ export const findProductViewCount = async (ctx: DbContext, { productId }: { prod
     .limit(1);
   const [counters] = await executeNamed(query);
   return counters?.viewCount ?? 0;
-};
+}
 
 /** Pair with {@link productViewCountJoin}. */
 export const productViewCountSelect = () => sql<number>`coalesce(${productCountersTable.viewCount}, 0)`.as('view_count');
 
 /** Join condition linking `product_counters` to a product id column. */
 export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
-
-interface GetOrganizationPublishedCountOpts {
-  organizationId: string;
-  entityType: EntityType;
-}
-
-// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
-const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
-  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
-  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
-};
 
 interface ProductListTotalOpts {
   /** True when no search, channel, or field filters are applied beyond read grants. */
@@ -92,23 +81,34 @@ interface ProductListTotalOpts {
 }
 
 /** The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted. */
-export const productListTotal = (ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource => {
+export function productListTotal(ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource {
   const organizationId = ctx.var.organization.id;
   if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
     return cappedTotal(ctx.var.db, rows);
   }
   return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
-};
+}
+
+interface GetOrganizationPublishedCountOpts {
+  organizationId: string;
+  entityType: EntityType;
+}
+
+// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
+async function getOrganizationPublishedCount(ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) {
+  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
+  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
+}
 
 /** The column holding a row's organization id: on `organizations`, the row's own id. */
-export const organizationColumnOf = (entityType: ChannelEntityType | ProductEntityType): PgColumn => {
+export function organizationColumnOf(entityType: ChannelEntityType | ProductEntityType): PgColumn {
   if (entityType === 'organization') return getEntityTable('organization').id;
   const table: AnyPgTable & { organizationId: PgColumn } = getEntityTable(entityType);
   return table.organizationId;
-};
+}
 
 /** Counts existing `entityType` rows (including drafts) directly on the table; runs in `tenantRead` for RLS-protected products. */
-export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) => {
+export async function countTenantEntityRows(ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) {
   const table: AnyPgTable = getEntityTable(entityType);
   const countRows = async (readCtx: DbContext) => {
     const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
@@ -119,16 +119,16 @@ export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: {
     return row.total;
   };
   return hierarchy.isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
-};
+}
 
 /** Finds the organizations whose last sync counter rebuild has a number above `generation`. */
-export const findOrganizationIdsRebuiltAfter = async (ctx: DbContext, generation: number): Promise<string[]> => {
+export async function findOrganizationIdsRebuiltAfter(ctx: DbContext, generation: number): Promise<string[]> {
   const rows = await ctx.var.db
     .select({ organizationId: channelCountersTable.channelId })
     .from(channelCountersTable)
     .where(sql`(${channelCountersTable.counts} ->> ${generationKey})::bigint > ${generation}`);
   return rows.map((row) => row.organizationId);
-};
+}
 
 interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   entityType: T;
@@ -140,22 +140,15 @@ interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   forUpdate?: boolean;
 }
 
-const lookupWhere = (entityType: ChannelEntityType | ProductEntityType, organizationId: string, identity: SQL) => {
-  // Guard against an empty organization id matching across organizations.
-  if (!organizationId) throw new Error('Entity lookup rejected: no organization');
-  const table: AnyPgTable = getEntityTable(entityType);
-  return and(eq(organizationColumnOf(entityType), organizationId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
-};
-
 /**
  * Fetches a single entity row within `organizationId` (served columns only, no permission check).
  * @returns The row, or undefined if missing, soft-deleted, or in another organization.
  * @throws Error when `organizationId` is empty.
  */
-export const resolveEntity = async <T extends ChannelEntityType | ProductEntityType>(
+export async function resolveEntity<T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
   { entityType, identifier, organizationId, bySlug = false, forUpdate = false }: ResolveEntityOpts<T>,
-): Promise<EntityModel<T> | undefined> => {
+): Promise<EntityModel<T> | undefined> {
   const table: ResolvableTable = getEntityTable(entityType);
 
   if (bySlug && !hasSlug(table)) return undefined;
@@ -168,10 +161,17 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
     .where(lookupWhere(entityType, organizationId, identity));
   const [entity] = await executeNamed(forUpdate ? query.for(hierarchy.isProduct(entityType) ? 'no key update' : 'update') : query);
   return entity as EntityModel<T> | undefined;
-};
+}
+
+function lookupWhere(entityType: ChannelEntityType | ProductEntityType, organizationId: string, identity: SQL) {
+  // Guard against an empty organization id matching across organizations.
+  if (!organizationId) throw new Error('Entity lookup rejected: no organization');
+  const table: AnyPgTable = getEntityTable(entityType);
+  return and(eq(organizationColumnOf(entityType), organizationId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
+}
 
 /** Fetches served columns for matching `ids` within `organizationId`; missing or foreign ids are omitted. */
-export const resolveEntities = async <T extends ChannelEntityType | ProductEntityType>(
+export async function resolveEntities<T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
   {
     entityType,
@@ -185,7 +185,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     /** Locks rows in id order to prevent deadlocks across concurrent writes. */
     forUpdate?: boolean;
   },
-): Promise<EntityModel<T>[]> => {
+): Promise<EntityModel<T>[]> {
   if (!ids.length) return [];
 
   const table: ResolvableTable = getEntityTable(entityType);
@@ -196,7 +196,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     .where(lookupWhere(entityType, organizationId, inArray(table.id, ids)));
   const entities = forUpdate ? await query.orderBy(table.id).for(hierarchy.isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entities as EntityModel<T>[];
-};
+}
 
 /** Scope for slug uniqueness: within an organization for channels below it, across tenants for organizations and users. */
 export type SlugLookup = { entityType: ChannelTypeBelowOrganization; organizationId: string } | { entityType: 'organization' | 'user' };
@@ -205,14 +205,14 @@ export type SlugLookup = { entityType: ChannelTypeBelowOrganization; organizatio
  * Returns true if an existing row in the lookup scope already uses `slug`.
  * @throws Error when `organizationId` is empty.
  */
-export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) => {
+export async function slugTaken(ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) {
   const table: TableWithIdAndSlug = getEntityTable(lookup.entityType);
   const identity = eq(table.slug, slug);
   const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
   const where = 'organizationId' in lookup ? lookupWhere(lookup.entityType, lookup.organizationId, identity) : and(identity, live);
   const [row] = await ctx.var.db.select({ id: table.id }).from(table).where(where).limit(1);
   return !!row;
-};
+}
 
 interface FindNamedFileKeysOpts {
   organizationId: string;
@@ -222,10 +222,10 @@ interface FindNamedFileKeysOpts {
 }
 
 /** Returns the subset of `keys` still referenced by file tables in `organizationId`. */
-export const findNamedFileKeys = async (
+export async function findNamedFileKeys(
   ctx: DbContext,
   { organizationId, keys, includeTombstones = false }: FindNamedFileKeysOpts,
-): Promise<Set<string>> => {
+): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
   const inOrganization = sql`${sql.identifier(entityIdColumnName('organization'))} = ${organizationId}`;
   const namingWhere = includeTombstones ? inOrganization : sql`${inOrganization} AND deleted_at IS NULL`;
@@ -235,7 +235,7 @@ export const findNamedFileKeys = async (
     FROM (${sql.join(files, sql` UNION ALL `)}) AS file, jsonb_each_text(file.keys) AS variant
     WHERE variant.value IN ${keys}`);
   return new Set(rows.map((row) => row.key));
-};
+}
 
 interface FindNamedImageKeysOpts {
   keys: string[];
@@ -244,7 +244,7 @@ interface FindNamedImageKeysOpts {
 }
 
 /** Returns the subset of `keys` still referenced by image columns in `holder`, parsed like `publicKeyOf`. */
-export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> => {
+export async function findNamedImageKeys(ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
   const base = `${appConfig.s3.publicCDNUrl}/`;
   const users = { table: getTableName(usersTable), column: 'id' };
@@ -263,4 +263,4 @@ export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindN
     FROM (${sql.join(urls, sql` UNION ALL `)}) AS image
     WHERE starts_with(image.url, ${base}) AND ${keyOfUrl} IN ${keys}`);
   return new Set(rows.map((row) => row.key));
-};
+}

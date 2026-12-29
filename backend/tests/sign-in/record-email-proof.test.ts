@@ -10,10 +10,10 @@ import { clearDatabase } from '../test-utils';
 
 afterEach(async () => await clearDatabase());
 
-const emailRow = async (email: string) => {
+async function emailRow(email: string) {
   const [row] = await db.select().from(emailsTable).where(eq(emailsTable.email, email));
   return row;
-};
+}
 
 describe('recordEmailProof', () => {
   it('stamps every proof but keeps the first verification time', async () => {

@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 /** Emits an attachment delete the way CDC does: one frame per reader, no notification. */
-const emitAttachmentDeleted = (org: { id: string }, authorId: string, home: Record<string, string | null>) => {
+function emitAttachmentDeleted(org: { id: string }, authorId: string, home: Record<string, string | null>) {
   const id = generateId();
   // The stream routes a frame by the row's ancestor columns, null for an ancestor below the row's home
   const ancestorColumns = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [entityIdColumnKey(type), null]));
@@ -65,7 +65,7 @@ const emitAttachmentDeleted = (org: { id: string }, authorId: string, home: Reco
       },
     ],
   } as never);
-};
+}
 
 const changesOf = (stream: { events: { event: string; data: string }[] }) => stream.events.filter((e) => e.event === 'change');
 

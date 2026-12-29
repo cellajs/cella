@@ -9,11 +9,11 @@ import { TenantConnectionsBusyError, withTenantConnection } from '#/db/tenant-co
 const fourConnectionPool = () => createPgConnection(testDatabaseUrl, { max: 4 });
 
 /** Tenant A's part of the pool, held by three transactions that run until the test ends them. */
-const holdPart = (db: DB) => {
+function holdPart(db: DB) {
   const held = [0, 1, 2].map(() => Promise.withResolvers<void>());
   const running = held.map(({ promise }) => withTenantConnection(db, 'tenant-a', () => promise));
   return { held, running };
-};
+}
 
 /** One tenant's users must not hold every database connection of a pool. */
 describe('a tenant at its part of the pool', () => {

@@ -32,10 +32,10 @@ const views: Record<SourceView, { icon: IconComponent; label: TKey }> = { files:
 const isSource = (plugin: Plugins[number]): plugin is Source => plugin in sources;
 
 /** The sources this browser can use: a phone gets no screen capture, and a page outside a secure context no camera. */
-export const useUsableSources = (plugins: Plugins) => {
+export function useUsableSources(plugins: Plugins) {
   const isMobile = useBreakpointBelow('sm');
   return plugins.filter(isSource).filter((source) => sources[source].usable(isMobile));
-};
+}
 
 interface SourcePickerProps {
   sources: Source[];

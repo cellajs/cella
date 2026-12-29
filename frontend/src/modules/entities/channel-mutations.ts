@@ -30,17 +30,6 @@ const channelIdColumns = hierarchy.channelTypes.map((type) => entityIdColumnKey(
 
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
 
-/**
- * Whether a cached channel list with these filters shows a channel its user just created.
- * A list of another channel, another member or another role does not, and a list that searches waits for its refetch.
- */
-function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<string, unknown>, membership: MembershipBase | undefined): boolean {
-  if (isSet(filters.q)) return false;
-  if (isSet(filters.memberUserId) && filters.memberUserId !== membership?.userId) return false;
-  if (isSet(filters.role) && filters.role !== membership?.role) return false;
-  return channelIdColumns.every((column) => !isSet(filters[column]) || filters[column] === row[column]);
-}
-
 export function channelCreateOptions<TRow extends { id: string; included: ChannelIncluded }, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateResponse<TRow>>,
@@ -64,6 +53,17 @@ export function channelCreateOptions<TRow extends { id: string; included: Channe
     },
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   };
+}
+
+/**
+ * Whether a cached channel list with these filters shows a channel its user just created.
+ * A list of another channel, another member or another role does not, and a list that searches waits for its refetch.
+ */
+function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<string, unknown>, membership: MembershipBase | undefined): boolean {
+  if (isSet(filters.q)) return false;
+  if (isSet(filters.memberUserId) && filters.memberUserId !== membership?.userId) return false;
+  if (isSet(filters.role) && filters.role !== membership?.role) return false;
+  return channelIdColumns.every((column) => !isSet(filters[column]) || filters[column] === row[column]);
 }
 
 /** The `channel.updated` signal refetches the row's other caches, in the writer's browser tab too. */

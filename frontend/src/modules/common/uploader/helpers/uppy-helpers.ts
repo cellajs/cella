@@ -24,17 +24,8 @@ import { prepareFilesForOffline, recordUploadsFailed, recordUploadsStored, store
 import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
 import { getLocalUserDb } from '~/query/local-user-db';
 
-const cleanFileName = (name: string): string => {
-  const originalName = name || 'na';
-  const lastDotIndex = originalName.lastIndexOf('.');
-  const hasExtension = lastDotIndex !== -1;
-  const baseName = hasExtension ? originalName.slice(0, lastDotIndex) : originalName;
-  const extension = hasExtension ? originalName.slice(lastDotIndex) : '';
-  return `${slugify(baseName, { lower: true, strict: true, replacement: '-' })}${extension}`;
-};
-
 /** Stores each blob in IndexedDB before it uploads; a public template rejects files while it cannot upload. */
-export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> => {
+export async function createUppy(restrictions: UploadRestrictions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> {
   let cloudToken: UploadToken | null = null;
   let hasCloudUpload = false;
   // `local-only` means the server has no cloud storage; offline or a failed token request leaves `pending`.
@@ -120,25 +111,34 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
   }
 
   return uppy;
-};
+}
 
-const onBeforeFileAdded = (file: CustomUppyFile) => {
+function cleanFileName(name: string): string {
+  const originalName = name || 'na';
+  const lastDotIndex = originalName.lastIndexOf('.');
+  const hasExtension = lastDotIndex !== -1;
+  const baseName = hasExtension ? originalName.slice(0, lastDotIndex) : originalName;
+  const extension = hasExtension ? originalName.slice(lastDotIndex) : '';
+  return `${slugify(baseName, { lower: true, strict: true, replacement: '-' })}${extension}`;
+}
+
+function onBeforeFileAdded(file: CustomUppyFile) {
   // Uppy's own file id only has to be unique within this Uppy instance
   file.id = nanoid();
   // Generate the attachment id up front so the local blob is stored under the id its row will get
   file.meta.attachmentId = generateId();
   return file;
-};
+}
 
 const webmVideo = 'video/webm;codecs=vp9';
 
 /** True when the restrictions let a recorded video in: a capture panel offers recording only then. */
-export const takesVideo = (uppy: CustomUppy) => {
+export function takesVideo(uppy: CustomUppy) {
   const types = uppy.opts.restrictions.allowedFileTypes;
   return !types || types.some((type) => type === '*/*' || type.startsWith('video/'));
-};
+}
 
-export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins) => {
+export function registerUppyPlugins(uppy: CustomUppy, plugins: Plugins) {
   if (plugins.includes('webcam')) {
     const webcamOptions: WebcamOptions<Meta, Body> = { videoConstraints: { width: 1280, height: 720 }, preferredVideoMimeType: webmVideo };
     if (!takesVideo(uppy)) webcamOptions.modes = ['picture'];
@@ -146,15 +146,15 @@ export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins) => {
   }
   if (plugins.includes('url')) uppy.use(Url, { companionUrl: COMPANION_URL, companionAllowedHosts: COMPANION_ALLOWED_HOSTS });
   if (plugins.includes('screen-capture')) uppy.use(ScreenCapture, { preferredVideoMimeType: webmVideo });
-};
+}
 
 /**
  * Adds the file a link points to, which Companion fetches; the Url plugin's own form calls the same method.
  * @returns the added file's id, or undefined when the link fails or a restriction rejects the file.
  */
-export const addLinkFile = (uppy: CustomUppy, link: string): Promise<string | undefined> => {
+export function addLinkFile(uppy: CustomUppy, link: string): Promise<string | undefined> {
   const plugin = uppy.getPlugin('Url');
   if (!plugin) throw new Error('Url plugin is not registered');
   // biome-ignore lint/complexity/useLiteralKeys: `addFile` is private in the plugin's types
   return plugin['addFile'](link);
-};
+}

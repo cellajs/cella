@@ -11,7 +11,7 @@ import { organizationParamSchema, validIdSchema } from '#/schemas';
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
 /** `~share` and `~unshare` routes on one row of a product type with a visitor view. */
-export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
+export function shareRoutes<S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) {
   const idParam = entityIdColumnKey(entityType);
   const typeName = typeNameOf(entityType);
   const params = organizationParamSchema.extend({ [idParam]: validIdSchema });
@@ -47,14 +47,14 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
   });
 
   return { share, unshare, idParam };
-};
+}
 
 /** How every visitor route rejects, as its description states it. */
 export const visitorRejections =
   'Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled.';
 
 /** The visitor's `~open-share` of a shared product; a visitor route takes the link code in its body. */
-export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
+export function openShareRoute<S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) {
   const typeName = typeNameOf(entityType);
   const { [`open${typeName}Share`]: open } = createXRoutes(tags, {
     [`open${typeName}Share`]: xRoute({
@@ -70,4 +70,4 @@ export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityTyp
     }),
   });
   return open;
-};
+}

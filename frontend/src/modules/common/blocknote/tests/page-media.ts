@@ -4,9 +4,9 @@ const recorded: string[] = [];
 let pattern: RegExp | undefined;
 
 // A media element of the page fetches its address as soon as it has one, shown or not, in a container or not
-const notice = (element: Element, value: string) => {
+function notice(element: Element, value: string) {
   if (element.ownerDocument === document && /^(IMG|VIDEO|AUDIO|SOURCE)$/.test(element.tagName) && pattern?.test(value)) recorded.push(value);
-};
+}
 
 const install = () => {
   const setAttribute = Element.prototype.setAttribute;
@@ -52,8 +52,8 @@ const install = () => {
 };
 
 /** Records each address matching `matching` that a page media element is given; empty the list to start over. */
-export const watchPageMedia = (matching: RegExp): string[] => {
+export function watchPageMedia(matching: RegExp): string[] {
   if (!pattern) install();
   pattern = matching;
   return recorded;
-};
+}

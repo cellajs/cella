@@ -10,10 +10,10 @@ import { partitionByPermission } from '#/permissions/split-by-permission';
  * @param held - Ids already stored on the host row (kept without re-checking); pass `[]` on create.
  * @throws AppError 500 if `tenantGuard` or `orgGuard` did not run.
  */
-export const filterExistingProductIds = async (
+export async function filterExistingProductIds(
   ctx: ActorContext,
   { entityType, ids, held }: { entityType: ProductEntityType; ids: string[]; held: readonly string[] },
-) => {
+) {
   // Postgres uuid columns match case-insensitively and return lowercase.
   const stored = [...new Set(ids.map((id) => id.toLowerCase()))];
   const kept = new Set(held.map((id) => id.toLowerCase()));
@@ -24,4 +24,4 @@ export const filterExistingProductIds = async (
     for (const id of (await partitionByPermission(ctx, 'read', entityType, unheld)).allowedIds) kept.add(id);
   }
   return stored.filter((id) => kept.has(id));
-};
+}

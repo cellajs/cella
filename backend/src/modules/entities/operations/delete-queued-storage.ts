@@ -19,64 +19,6 @@ const batchSize = 500;
 // Stop starting new batches after 8 min (job expires at 15 min).
 const runBudgetMs = 8 * 60 * 1000;
 
-interface StoredObject {
-  bucketName: string;
-  key: string;
-}
-
-// Extracts storage objects under the row's org/user prefix; skips seeded or external objects.
-function storedObjectsOf({ entityType, entityId, organizationId, storage }: DeletedStorageModel): StoredObject[] {
-  const objects: StoredObject[] = [];
-  const { bucket_name: bucketName, keys } = storage;
-  if (typeof bucketName === 'string' && organizationId && keys && typeof keys === 'object') {
-    for (const key of Object.values(keys)) {
-      if (typeof key === 'string' && !isLocalStorageKey(key) && isSignableKey(key, bucketName, organizationId)) objects.push({ bucketName, key });
-    }
-  }
-  const prefixId = entityType === 'user' ? entityId : organizationId;
-  for (const column of imageColumns) {
-    const url = storage[column];
-    const key = typeof url === 'string' ? publicKeyOf(url) : null;
-    // `isOrganizationKey` enforces the upload prefix rule for both orgs and user personal uploads.
-    if (key && prefixId && isOrganizationKey(key, prefixId)) objects.push({ bucketName: appConfig.s3.publicBucketName, key });
-  }
-  return objects;
-}
-
-// Retires Yjs documents and deletes unreferenced files for an organization's queue rows (user rows have null `organizationId`).
-async function deleteOrganizationFiles(organizationId: string | null, rows: DeletedStorageModel[]): Promise<void> {
-  const objects = rows.flatMap(storedObjectsOf);
-  let released = objects;
-  const documents = new Map<ProductEntityType, string[]>();
-  for (const row of rows) {
-    if (!row.replaced && hierarchy.isProduct(row.entityType) && getYjsMaterializer(row.entityType))
-      documents.set(row.entityType, [...(documents.get(row.entityType) ?? []), row.entityId]);
-  }
-
-  if (organizationId && (objects.length > 0 || documents.size > 0)) {
-    released = await tenantWriteById(organizationId, async (db) => {
-      for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
-      const keys = objects.map(({ key }) => key);
-      const named = await findNamedFileKeys({ var: { db } }, { organizationId, keys });
-      for (const key of await findNamedImageKeys({ var: { db } }, { keys, holder: { organizationId } })) named.add(key);
-      return objects.filter(({ key }) => !named.has(key));
-    });
-  }
-
-  if (!isObjectStorageConfigured()) return;
-  for (const bucketName of new Set(released.map((object) => object.bucketName))) {
-    const keys = released.filter((object) => object.bucketName === bucketName).map(({ key }) => key);
-    await deleteStoredObjects(bucketName, keys);
-  }
-  for (const { entityType, entityId } of rows) {
-    if (entityType !== 'organization') continue;
-    // Delete both slash variants because stored keys may keep a leading slash.
-    for (const prefix of [`${entityId}/`, `/${entityId}/`]) {
-      for (const bucketName of [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName]) await deleteStoredPrefix(bucketName, prefix);
-    }
-  }
-}
-
 /**
  * Processes the `deleted_storage` queue to retire Yjs documents and delete unreferenced S3 objects.
  * @returns Number of queue rows deleted.
@@ -116,4 +58,62 @@ export async function deleteQueuedStorage(): Promise<number> {
   if (deleted > 0) log.info('Queued storage deleted', { rows: deleted });
   if (failed.size > 0) throw new Error(`Deleting queued storage failed for ${failed.size} organization(s)`);
   return deleted;
+}
+
+// Retires Yjs documents and deletes unreferenced files for an organization's queue rows (user rows have null `organizationId`).
+async function deleteOrganizationFiles(organizationId: string | null, rows: DeletedStorageModel[]): Promise<void> {
+  const objects = rows.flatMap(storedObjectsOf);
+  let released = objects;
+  const documents = new Map<ProductEntityType, string[]>();
+  for (const row of rows) {
+    if (!row.replaced && hierarchy.isProduct(row.entityType) && getYjsMaterializer(row.entityType))
+      documents.set(row.entityType, [...(documents.get(row.entityType) ?? []), row.entityId]);
+  }
+
+  if (organizationId && (objects.length > 0 || documents.size > 0)) {
+    released = await tenantWriteById(organizationId, async (db) => {
+      for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
+      const keys = objects.map(({ key }) => key);
+      const named = await findNamedFileKeys({ var: { db } }, { organizationId, keys });
+      for (const key of await findNamedImageKeys({ var: { db } }, { keys, holder: { organizationId } })) named.add(key);
+      return objects.filter(({ key }) => !named.has(key));
+    });
+  }
+
+  if (!isObjectStorageConfigured()) return;
+  for (const bucketName of new Set(released.map((object) => object.bucketName))) {
+    const keys = released.filter((object) => object.bucketName === bucketName).map(({ key }) => key);
+    await deleteStoredObjects(bucketName, keys);
+  }
+  for (const { entityType, entityId } of rows) {
+    if (entityType !== 'organization') continue;
+    // Delete both slash variants because stored keys may keep a leading slash.
+    for (const prefix of [`${entityId}/`, `/${entityId}/`]) {
+      for (const bucketName of [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName]) await deleteStoredPrefix(bucketName, prefix);
+    }
+  }
+}
+
+interface StoredObject {
+  bucketName: string;
+  key: string;
+}
+
+// Extracts storage objects under the row's org/user prefix; skips seeded or external objects.
+function storedObjectsOf({ entityType, entityId, organizationId, storage }: DeletedStorageModel): StoredObject[] {
+  const objects: StoredObject[] = [];
+  const { bucket_name: bucketName, keys } = storage;
+  if (typeof bucketName === 'string' && organizationId && keys && typeof keys === 'object') {
+    for (const key of Object.values(keys)) {
+      if (typeof key === 'string' && !isLocalStorageKey(key) && isSignableKey(key, bucketName, organizationId)) objects.push({ bucketName, key });
+    }
+  }
+  const prefixId = entityType === 'user' ? entityId : organizationId;
+  for (const column of imageColumns) {
+    const url = storage[column];
+    const key = typeof url === 'string' ? publicKeyOf(url) : null;
+    // `isOrganizationKey` enforces the upload prefix rule for both orgs and user personal uploads.
+    if (key && prefixId && isOrganizationKey(key, prefixId)) objects.push({ bucketName: appConfig.s3.publicBucketName, key });
+  }
+  return objects;
 }

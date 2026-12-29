@@ -15,7 +15,7 @@ import { type CustomBlock, type CustomBlockNoteEditor, type InsertedBlocks, isMe
 import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
 /** The document to store: a waiting block holds its fallback or nothing, never a file that may not arrive. */
-export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] => {
+export function settledDocument(editor: CustomBlockNoteEditor): CustomBlock[] {
   const current = editor.document;
   const waiting = waitingBlocks(editor, current);
   if (waiting.length === 0) return current;
@@ -31,11 +31,11 @@ export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] =>
     typeof editorBlockNoteSchema.inlineContentSchema,
     typeof editorBlockNoteSchema.styleSchema
   >(settled.doc);
-};
+}
 
 const waitsForUpload = (uploading: ReadonlySet<string>, block: CustomBlock) => uploading.has(block.id) && isMediaBlock(block) && !block.props.url;
 
-const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => {
+function waitingBlocks(editor: CustomBlockNoteEditor, blocks: CustomBlock[]) {
   const { uploading } = uploadsStore(editor).state;
   const waiting: string[] = [];
   const collect = (list: CustomBlock[]) => {
@@ -46,17 +46,17 @@ const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => 
   };
   if (uploading.size) collect(blocks);
   return waiting;
-};
+}
 
 /** Waiting blocks that `settledDocument` fills with pasted content, in upload order, found without a document walk. */
-export const waitingFallbackIds = (editor: CustomBlockNoteEditor): string[] => {
+export function waitingFallbackIds(editor: CustomBlockNoteEditor): string[] {
   const { state } = uploadsStore(editor);
   if (!state.fallbacks.size) return [];
   return [...state.uploading].filter((id) => {
     const block = state.fallbacks.has(id) && editor.getBlock(id);
     return !!block && waitsForUpload(state.uploading, block);
   });
-};
+}
 
 const outOfHistory =
   (change: DocumentChange): DocumentChange =>
@@ -72,7 +72,7 @@ export const putInFallback = (editor: CustomBlockNoteEditor, id: string, fallbac
   !!fallback && changeWithinLimit(editor, [(tr) => void insertBlocks(tr, fallback, id, 'before'), takeOut(id)]);
 
 /** Replaces each waiting block with its fallback, without a toast; a block with no fallback or past the limit stays. */
-export const settleUploads = (editor: CustomBlockNoteEditor) => {
+export function settleUploads(editor: CustomBlockNoteEditor) {
   const { fallbacks } = uploadsStore(editor).state;
   for (const id of waitingBlocks(editor, editor.document)) putInFallback(editor, id, fallbacks.get(id)?.());
-};
+}

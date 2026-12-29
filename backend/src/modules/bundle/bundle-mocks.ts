@@ -45,10 +45,10 @@ export const mockBundle = (key = 'bundle:default'): BundleModel =>
   });
 
 /** Bundle wire response with its writer ids resolved to actor references. */
-export const mockBundleResponse = (key = 'bundle:default') => {
+export function mockBundleResponse(key = 'bundle:default') {
   const bundle = servedRow(bundlesTable, mockBundle(key));
   return { ...bundle, ...mockActorRefs(bundle, key), deletedBy: null };
-};
+}
 
 export const mockBundlesPageResponse = (count = 2) => mockListPage(mockBundleResponse, count);
 

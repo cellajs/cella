@@ -11,10 +11,7 @@ interface Geometry {
 
 const measure = (anchor: HTMLElement): Geometry => ({ x: (anchor.parentElement?.offsetLeft ?? 0) + anchor.offsetLeft, width: anchor.offsetWidth });
 
-function paintedGeometry(bar: HTMLElement): Geometry {
-  const { a, e } = new DOMMatrixReadOnly(getComputedStyle(bar).transform);
-  return { x: e, width: a * bar.offsetWidth };
-}
+export type TabIndicator = ReturnType<typeof createTabIndicator>;
 
 /** Moves the bar with `transform` only: the glide stays smooth while the tab switch mounts the next page. */
 function createTabIndicator() {
@@ -93,7 +90,10 @@ function createTabIndicator() {
   };
 }
 
-export type TabIndicator = ReturnType<typeof createTabIndicator>;
+function paintedGeometry(bar: HTMLElement): Geometry {
+  const { a, e } = new DOMMatrixReadOnly(getComputedStyle(bar).transform);
+  return { x: e, width: a * bar.offsetWidth };
+}
 
 /** `TabNavShell` renders the indicator's bar; `ActiveTabAnchor` moves it. */
 export function useTabIndicator(): TabIndicator {

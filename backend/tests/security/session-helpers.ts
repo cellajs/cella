@@ -74,14 +74,14 @@ export const warmSession = async ({ cookie }: { cookie: string }) => expect((awa
 export const expectSignedOut = async (cookie: string, type: SessionLostType) => expectRejection(await meWith(cookie), 401, type);
 
 /** The session behind a cookie's token: a row stores the token's hash only. */
-const sessionIdFor = async (token: string) => {
+async function sessionIdFor(token: string) {
   const [row] = await db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
     .where(eq(sessionsTable.secretHash, hashToken(token)));
   if (!row) throw new Error('No session stores this token');
   return row.id;
-};
+}
 
 /** The token inside a signed cookie pair: the sealed value is `<token>.<expiresAt>.<mac>`. */
 const tokenOf = (pair: string) => decodeURIComponent(pair.slice(pair.indexOf('=') + 1)).split('.')[0];

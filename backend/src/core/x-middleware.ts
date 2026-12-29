@@ -51,10 +51,10 @@ type Promised<Q extends readonly Guarded[]> = number extends Q['length'] ? never
  * Attaches OpenAPI introspection metadata (`__`-prefixed) and `.name` to `middleware`.
  * Handler sees `requires` context; downstream route handlers also see `provides` context.
  */
-export const xMiddleware = <const P extends readonly Guarded[] = [], const Q extends readonly Guarded[] = []>(
+export function xMiddleware<const P extends readonly Guarded[] = [], const Q extends readonly Guarded[] = []>(
   options: XMiddlewareOpts<P, Q>,
   middleware: MiddlewareHandler<GuardEnv<Promised<Q>>>,
-): XMiddlewareHandler<GuardEnv<Promised<Q>>, P> => {
+): XMiddlewareHandler<GuardEnv<Promised<Q>>, P> {
   const { functionName, type, name, description, errors, requires } = options;
   const { security, provides, limiters } = options.type === 'x-guard' ? options : {};
   const policy = options.type === 'x-rate-limiter' ? options.policy : undefined;
@@ -76,4 +76,4 @@ export const xMiddleware = <const P extends readonly Guarded[] = [], const Q ext
   // name requires Object.defineProperty since function.name is read-only in JS.
   Object.defineProperty(extended, 'name', { value: functionName, writable: false });
   return extended;
-};
+}

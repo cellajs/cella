@@ -8,14 +8,6 @@ import { tableRegistry } from '../table-registry';
 import { cdcDb, type Executor } from './db';
 import { log } from './pino';
 
-/** Expected `pg_publication_tables.rowfilter` for a captured table, or null. */
-function expectedRowFilter(table: string): string | null {
-  const meta = tableRegistry.get(table);
-  const filter = meta?.kind === 'entity' ? publicationRowFilter(meta.type, meta.table) : undefined;
-  // Postgres wraps stored publication filters in parentheses.
-  return filter ? `(${filter})` : null;
-}
-
 /**
  * Checks whether `wal_level` supports logical replication (Postgres 19+ also accepts `replica`).
  * @returns Problem description, or null when valid.
@@ -99,4 +91,12 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
   if (keepSize === '-1') log.warn('max_slot_wal_keep_size is unlimited: a CDC process that is down keeps WAL until the disk is full. Set a limit');
 
   return problems;
+}
+
+/** Expected `pg_publication_tables.rowfilter` for a captured table, or null. */
+function expectedRowFilter(table: string): string | null {
+  const meta = tableRegistry.get(table);
+  const filter = meta?.kind === 'entity' ? publicationRowFilter(meta.type, meta.table) : undefined;
+  // Postgres wraps stored publication filters in parentheses.
+  return filter ? `(${filter})` : null;
 }

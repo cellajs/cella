@@ -29,9 +29,9 @@ const tokenUrls = [
 
 const scrubbedUnsubscribeUrl = `http://localhost/notifications/unsubscribe?user=${unsubscribeUserId}&category=digest&token=[REDACTED]`;
 
-const expectNoSecret = (text: string) => {
+function expectNoSecret(text: string) {
   for (const secret of Object.values(secrets)) expect(text).not.toContain(secret);
-};
+}
 
 /** A request span holds the full URL and a request log line the path: neither may export a token. */
 describe('telemetry redaction', () => {

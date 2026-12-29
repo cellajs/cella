@@ -5,34 +5,6 @@ import { useTranslation } from 'react-i18next';
 import type { RetentionEntity } from 'shared/retention-schedule';
 import { hoursUntilRemoved, lastCopyHours, retentionDataKinds, retentionSchedule } from '~/modules/docs/retention-schedule';
 
-function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table>
-        <thead>
-          <tr>
-            {head.map((label) => (
-              <th key={label}>{label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Hours as days and hours, an upper bound to the hour. */
-function useDuration() {
-  const { t } = useTranslation();
-  return (hours: number) => {
-    if (!hours) return t('c:docs.retention_at_once');
-    const days = Math.floor(hours / 24);
-    if (hours % 24) return t('c:docs.retention_days_hours', { days, hours: hours % 24 });
-    return t('c:docs.retention_days', { days });
-  };
-}
-
 export function RetentionEntities() {
   const { t } = useTranslation();
   const duration = useDuration();
@@ -90,6 +62,34 @@ export function RetentionEntities() {
         ];
       })}
     </ScheduleTable>
+  );
+}
+
+/** Hours as days and hours, an upper bound to the hour. */
+function useDuration() {
+  const { t } = useTranslation();
+  return (hours: number) => {
+    if (!hours) return t('c:docs.retention_at_once');
+    const days = Math.floor(hours / 24);
+    if (hours % 24) return t('c:docs.retention_days_hours', { days, hours: hours % 24 });
+    return t('c:docs.retention_days', { days });
+  };
+}
+
+function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto">
+      <table>
+        <thead>
+          <tr>
+            {head.map((label) => (
+              <th key={label}>{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   );
 }
 

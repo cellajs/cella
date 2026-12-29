@@ -6,11 +6,6 @@ import { fadeMotion } from '~/modules/common/motion-presets';
 
 const fastExit = { opacity: 0, transition: { duration: 0.08 } };
 
-function scrollToTop(element: HTMLElement | null) {
-  const scroller = element?.closest('[data-slot="scroll-area-viewport"], [data-slot="drawer-content"]');
-  if (scroller) scroller.scrollTop = 0;
-}
-
 export function ContentKeyTransition({ contentKey, children }: { contentKey?: string; children: ReactNode }) {
   if (!contentKey) return children;
 
@@ -22,4 +17,9 @@ export function ContentKeyTransition({ contentKey, children }: { contentKey?: st
       </motion.div>
     </AnimatePresence>
   );
+}
+
+function scrollToTop(element: HTMLElement | null) {
+  const scroller = element?.closest('[data-slot="scroll-area-viewport"], [data-slot="drawer-content"]');
+  if (scroller) scroller.scrollTop = 0;
 }

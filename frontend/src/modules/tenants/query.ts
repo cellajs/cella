@@ -36,7 +36,7 @@ const tenantQueryKeys = {
   update: ['tenant', 'update'] as const,
 };
 
-export const tenantsListQueryOptions = (params: TenantsRouteSearchParams & { limit?: number }) => {
+export function tenantsListQueryOptions(params: TenantsRouteSearchParams & { limit?: number }) {
   const {
     q = tenantsSearchDefaults.q,
     status,
@@ -51,7 +51,7 @@ export const tenantsListQueryOptions = (params: TenantsRouteSearchParams & { lim
     queryKey: tenantQueryKeys.list.filtered(filters),
     ...tokenPaging(limit, (page, signal) => listTenants({ query: { ...filters, ...page }, signal })),
   });
-};
+}
 
 /** @public The server sets a demo session, and the app reloads on the demo organization's page with it. */
 export const useCreateDemoMutation = () =>
@@ -61,7 +61,7 @@ export const useCreateDemoMutation = () =>
     onSuccess: (tenant) => window.location.assign(`/@${tenant.organization.slug}/organization`),
   });
 
-export const useTenantUpdateMutation = () => {
+export function useTenantUpdateMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<Tenant, ApiError, MutationData<UpdateTenantData>>({
@@ -71,7 +71,7 @@ export const useTenantUpdateMutation = () => {
       void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
     },
   });
-};
+}
 
 /** A system admin joins a tenant's organization at its most privileged role. */
 export const useJoinOrganizationMutation = () =>
@@ -92,7 +92,7 @@ export const connectionsQueryOptions = (tenantId: string) =>
     meta: inPlaceErrorMeta(),
   });
 
-export const useConnectionCreateMutation = () => {
+export function useConnectionCreateMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<Connection, ApiError, MutationData<CreateConnectionData>>({
@@ -102,9 +102,9 @@ export const useConnectionCreateMutation = () => {
       void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
-};
+}
 
-export const useConnectionUpdateMutation = () => {
+export function useConnectionUpdateMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<Connection, ApiError, MutationData<UpdateConnectionData>>({
@@ -114,9 +114,9 @@ export const useConnectionUpdateMutation = () => {
       void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
-};
+}
 
-export const useConnectionDeleteMutation = () => {
+export function useConnectionDeleteMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<void, ApiError, MutationData<DeleteConnectionData>>({
@@ -128,4 +128,4 @@ export const useConnectionDeleteMutation = () => {
       void queryClient.invalidateQueries({ queryKey: connectionQueryKeys.list(path.tenantId) });
     },
   });
-};
+}

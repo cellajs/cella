@@ -18,6 +18,17 @@ const tabMessageVersion = 2;
 const handlers = new Set<(message: TabMessage) => void>();
 let channel: BroadcastChannel | null = null;
 
+// Re-scope the BroadcastChannel on user change to isolate edits across accounts.
+subscribeLocalUserChange(() => {
+  closeChannel();
+  if (handlers.size > 0) currentChannel();
+});
+
+function closeChannel() {
+  channel?.close();
+  channel = null;
+}
+
 // Lazily opens the user-scoped BroadcastChannel; null while signed out.
 function currentChannel(): BroadcastChannel | null {
   const name = getLocalUserDb()?.name;
@@ -34,17 +45,6 @@ function currentChannel(): BroadcastChannel | null {
   };
   return channel;
 }
-
-function closeChannel() {
-  channel?.close();
-  channel = null;
-}
-
-// Re-scope the BroadcastChannel on user change to isolate edits across accounts.
-subscribeLocalUserChange(() => {
-  closeChannel();
-  if (handlers.size > 0) currentChannel();
-});
 
 export const postTabMessage = (message: TabMessage): void => currentChannel()?.postMessage(message);
 

@@ -25,6 +25,20 @@ const trackVariants = cva(
 const segmentClassName =
   'focus-effect active:press relative inline-flex min-w-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-(--segment-px) font-medium text-muted-foreground transition-colors hover:text-foreground not-data-checked:not-aria-[current=page]:hover:bg-hover data-disabled:pointer-events-none data-disabled:opacity-50 data-checked:text-foreground aria-[current=page]:text-foreground';
 
+export function SegmentedControl<Value>({
+  className,
+  size,
+  children,
+  ...props
+}: RadioGroupPrimitive.Props<Value> & VariantProps<typeof trackVariants>) {
+  return (
+    <RadioGroupPrimitive data-slot="segmented-control" className={cn(trackVariants({ size }), className)} {...props}>
+      {children}
+      <SegmentedPill />
+    </RadioGroupPrimitive>
+  );
+}
+
 function SegmentedPill() {
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -63,20 +77,6 @@ function SegmentedPill() {
       aria-hidden
       className="inset-ring-input bg-background dark:inset-ring-input-hover dark:bg-input pointer-events-none absolute inset-y-0.5 left-0 -z-1 rounded-sm inset-ring motion-safe:data-placed:transition-[width,transform] motion-safe:data-placed:duration-200"
     />
-  );
-}
-
-export function SegmentedControl<Value>({
-  className,
-  size,
-  children,
-  ...props
-}: RadioGroupPrimitive.Props<Value> & VariantProps<typeof trackVariants>) {
-  return (
-    <RadioGroupPrimitive data-slot="segmented-control" className={cn(trackVariants({ size }), className)} {...props}>
-      {children}
-      <SegmentedPill />
-    </RadioGroupPrimitive>
   );
 }
 

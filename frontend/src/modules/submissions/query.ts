@@ -45,14 +45,14 @@ const withDefaults = ({ q = submissionsSearchDefaults.q, orderBy = submissionsSe
 const fetchSubmissionsPage = (filters: SubmissionFilters, page: PageRequest, signal?: AbortSignal) =>
   listSubmissions({ query: { ...withDefaults(filters), ...page }, signal });
 
-export const submissionsListQueryOptions = ({ limit = appConfig.pageSizes.submissions, ...params }: SubmissionsListParams) => {
+export function submissionsListQueryOptions({ limit = appConfig.pageSizes.submissions, ...params }: SubmissionsListParams) {
   const filters = withDefaults(params);
 
   return infiniteQueryOptions({
     queryKey: submissionsKeys.table.entries(filters),
     ...tokenPaging(limit, (page, signal) => fetchSubmissionsPage(filters, page, signal)),
   });
-};
+}
 
 /** Public forms send one-shot requests: a failure shows at once, and the form never waits on offline replay. */
 export const useCreateSubmissionMutation = () =>

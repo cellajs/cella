@@ -35,6 +35,30 @@ const cardProps = {
   className: 'flex w-75 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3 md:w-100',
 } as const;
 
+interface ExplainedValueProps {
+  item: AccessValue;
+  /** False shows the value alone, while the row's help shows every explanation. */
+  enabled: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+/** A value in an Access row that opens its explanation. */
+export function ExplainedValue({ item, enabled, className, children }: ExplainedValueProps) {
+  if (!enabled || !item.description) return children;
+
+  return (
+    <Popover>
+      <PopoverTrigger {...openBehavior} className={cn(triggerClass, className)}>
+        {children}
+      </PopoverTrigger>
+      <PopoverContent {...cardProps} aria-label={item.name}>
+        <Explanations items={[item]} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function Explanations({ items }: { items: AccessValue[] }) {
   const { t } = useTranslation();
 
@@ -58,30 +82,6 @@ function Explanations({ items }: { items: AccessValue[] }) {
         </Link>
       )}
     </>
-  );
-}
-
-interface ExplainedValueProps {
-  item: AccessValue;
-  /** False shows the value alone, while the row's help shows every explanation. */
-  enabled: boolean;
-  className?: string;
-  children: ReactNode;
-}
-
-/** A value in an Access row that opens its explanation. */
-export function ExplainedValue({ item, enabled, className, children }: ExplainedValueProps) {
-  if (!enabled || !item.description) return children;
-
-  return (
-    <Popover>
-      <PopoverTrigger {...openBehavior} className={cn(triggerClass, className)}>
-        {children}
-      </PopoverTrigger>
-      <PopoverContent {...cardProps} aria-label={item.name}>
-        <Explanations items={[item]} />
-      </PopoverContent>
-    </Popover>
   );
 }
 

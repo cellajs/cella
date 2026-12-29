@@ -3,6 +3,11 @@
 // A modal dialog hides the page's region from screen readers: each dialog gets its own.
 const regions = new WeakMap<Element, HTMLElement>();
 
+/** Creates the live region early: a screen reader reads only changes to a region it already knows. */
+export function prepareAnnouncement(element: Element) {
+  regionFor(element);
+}
+
 function regionFor(element: Element) {
   const host = element.closest('[role="dialog"], [role="alertdialog"]') ?? document.body;
   let region = regions.get(host);
@@ -14,11 +19,6 @@ function regionFor(element: Element) {
     regions.set(host, region);
   }
   return region;
-}
-
-/** Creates the live region early: a screen reader reads only changes to a region it already knows. */
-export function prepareAnnouncement(element: Element) {
-  regionFor(element);
 }
 
 /** Reads `message` out politely, from the live region of the dialog around `element` or of the page. */

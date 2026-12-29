@@ -25,7 +25,7 @@ interface StepUpContext {
  * Queried fresh from the database on every call: a stamp set in another process counts at once.
  * For a system-role account an SSO sign-in never counts, and an emailed code never replaces a factor it holds.
  */
-export const findStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
+export async function findStepUp(ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> {
   const { session, stepUpCookie } = ctx.var;
   const row = await findStepUpFacts(dbCtx, {
     sessionId: session.id,
@@ -86,7 +86,7 @@ export const findStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<
     proof: steppedUp ? row.stampedVia : null,
     provenAt: steppedUp ? row.steppedUpAt : null,
   };
-};
+}
 
 /** The 403 `step_up_required` rejection, with the methods the user can offer in `meta.methods`. */
 export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
@@ -95,8 +95,8 @@ export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'st
  * Rejects a session not stepped up for `kind`; the routes that step up admit no anonymous session.
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
-export const requireStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
+export async function requireStepUp(ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> {
   const state = await findStepUp(ctx, kind);
   if (!state.steppedUp) throw stepUpRequired(state.methods);
   return state;
-};
+}

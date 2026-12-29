@@ -9,7 +9,7 @@ import { uploadResultsOf } from '~/modules/common/uploader/types';
 const uploadTimeoutMs = 5 * 60 * 1000;
 
 /** Resolves with the rows unpersisted; offline it resolves at once, with the files stored on this device. */
-export const uploadAttachmentFiles = async (files: File[], organizationId: string): Promise<Attachment[]> => {
+export async function uploadAttachmentFiles(files: File[], organizationId: string): Promise<Attachment[]> {
   // Uppy and its plugins load with the first upload: the attachment module that imports this file runs at boot
   const { createUppy } = await import('~/modules/common/uploader/helpers/uppy-helpers');
   const { attachmentTypes, maxFilesPerUpload } = appConfig.uploads;
@@ -45,4 +45,4 @@ export const uploadAttachmentFiles = async (files: File[], organizationId: strin
     clearTimeout(timer);
     uppy.destroy();
   }
-};
+}

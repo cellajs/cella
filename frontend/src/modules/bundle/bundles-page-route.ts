@@ -7,7 +7,7 @@ import type { QueryOrgContext } from '~/query/types';
 /** The exports card's tool id, also the hash of a link to the card. */
 export const bundlesToolId = 'exports';
 
-export const bundlesPageRoute = ({ organizationId }: QueryOrgContext): ProductPageRoute => {
+export function bundlesPageRoute({ organizationId }: QueryOrgContext): ProductPageRoute {
   const { params } = getChannelPageRoute({ organizationId, channelType: 'organization', channelId: organizationId });
   return { to: '/@{$organizationSlug}/organization/settings', params, search: {}, hash: bundlesToolId };
-};
+}

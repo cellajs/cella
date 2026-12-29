@@ -39,70 +39,9 @@ const channelColumns = hierarchy.channelTypes.map((channelType) => entityIdColum
 const audienceOf = (event: ProductActivityEvent, row = event.rows[0].rowData) =>
   JSON.stringify([event.entityType, ...channelColumns.map((column) => row[column])]);
 
-/** Held changes that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
-function heldBefore(event: ProductActivityEvent): HeldChanges[] {
-  const moved = event.rows.flatMap(({ movedFrom }) => (movedFrom ? [audienceOf(event, movedFrom)] : []));
-  return [...new Set([audienceOf(event), ...moved])].flatMap((key) => heldByAudience.get(key) ?? []);
-}
-
-/**
- * Sends the change frames and an update's move-outs side by side: a stalled reader delays neither.
- * A failure closes the organization's streams: nothing tells which readers got the change, and a catchup reads it.
- */
-async function sendFrames(event: ProductActivityEvent): Promise<void> {
-  try {
-    await Promise.all([sendChange(event), event.action === 'update' && sendMoveOuts(event)]);
-  } catch (error) {
-    log.error('Failed to send entity change event', { error, activityIds: event.rows.map((row) => row.activityId) });
-    await closeOrganizationStreams([event.organizationId], 'send_failed');
-  }
-}
-
-/**
- * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame lists its rows.
- * Sends start in turn and each writes before it awaits, which keeps stream order.
- */
-function sendHeld(changes: HeldChanges): Promise<void>[] {
-  const held = [...changes.rows.values()];
-  changes.rows = new Map();
-  heldRows -= held.length;
-  return activityActions.flatMap((action) => {
-    const rows = held
-      .filter((entry) => entry.action === action)
-      .map(({ row }) => row)
-      .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
-    const type = `${changes.event.entityType}.${actionToVerb(action)}` as const;
-    return chunks(rows, maxStreamChangeRows).map((frameRows) => sendFrames({ ...changes.event, type, action, rows: frameRows }));
-  });
-}
-
-/** Holds each row once: a later change replaces the earlier, except that an update of a created row stays a create. */
-function hold(changes: HeldChanges, event: ProductActivityEvent): void {
-  for (const row of event.rows) {
-    const held = changes.rows.get(row.rowData.id);
-    if (!held) heldRows++;
-    changes.rows.set(row.rowData.id, { action: held?.action === 'create' && event.action === 'update' ? 'create' : event.action, row });
-  }
-}
-
 /** Whether an action's held rows fill a frame: sending them now keeps each tick under `maxPendingStreamBytes`. */
 const reachesRowBound = (changes: HeldChanges) =>
   activityActions.some((action) => [...changes.rows.values()].filter((entry) => entry.action === action).length >= maxStreamChangeRows);
-
-/** Sends the held rows and starts the next interval; an interval that held nothing returns one send to the burst. */
-function endInterval(key: string, changes: HeldChanges): void {
-  if (changes.rows.size === 0 && ++changes.sendsLeft === changeBurst) {
-    heldByAudience.delete(key);
-    return;
-  }
-  changes.timer = setTimeout(() => endInterval(key, changes), changeHoldMs);
-  if (changes.rows.size === 0) return;
-  try {
-    void Promise.all(sendHeld(changes));
-  } catch (error) {
-    log.error('Failed to send held stream changes', { error, audience: key });
-  }
-}
 
 /**
  * Sends a product event's change frames, paced per audience.
@@ -137,6 +76,67 @@ export async function sendOrHoldChange(event: ProductActivityEvent): Promise<voi
   hold(changes, event);
   if (heldRows >= maxHeldRows) await sendHeldChanges();
   else if (reachesRowBound(changes)) await Promise.all(sendHeld(changes));
+}
+
+/** Held changes that a change sent at once must not overtake: its audience's and each moved row's old audience's. */
+function heldBefore(event: ProductActivityEvent): HeldChanges[] {
+  const moved = event.rows.flatMap(({ movedFrom }) => (movedFrom ? [audienceOf(event, movedFrom)] : []));
+  return [...new Set([audienceOf(event), ...moved])].flatMap((key) => heldByAudience.get(key) ?? []);
+}
+
+/**
+ * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame lists its rows.
+ * Sends start in turn and each writes before it awaits, which keeps stream order.
+ */
+function sendHeld(changes: HeldChanges): Promise<void>[] {
+  const held = [...changes.rows.values()];
+  changes.rows = new Map();
+  heldRows -= held.length;
+  return activityActions.flatMap((action) => {
+    const rows = held
+      .filter((entry) => entry.action === action)
+      .map(({ row }) => row)
+      .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    const type = `${changes.event.entityType}.${actionToVerb(action)}` as const;
+    return chunks(rows, maxStreamChangeRows).map((frameRows) => sendFrames({ ...changes.event, type, action, rows: frameRows }));
+  });
+}
+
+/**
+ * Sends the change frames and an update's move-outs side by side: a stalled reader delays neither.
+ * A failure closes the organization's streams: nothing tells which readers got the change, and a catchup reads it.
+ */
+async function sendFrames(event: ProductActivityEvent): Promise<void> {
+  try {
+    await Promise.all([sendChange(event), event.action === 'update' && sendMoveOuts(event)]);
+  } catch (error) {
+    log.error('Failed to send entity change event', { error, activityIds: event.rows.map((row) => row.activityId) });
+    await closeOrganizationStreams([event.organizationId], 'send_failed');
+  }
+}
+
+/** Sends the held rows and starts the next interval; an interval that held nothing returns one send to the burst. */
+function endInterval(key: string, changes: HeldChanges): void {
+  if (changes.rows.size === 0 && ++changes.sendsLeft === changeBurst) {
+    heldByAudience.delete(key);
+    return;
+  }
+  changes.timer = setTimeout(() => endInterval(key, changes), changeHoldMs);
+  if (changes.rows.size === 0) return;
+  try {
+    void Promise.all(sendHeld(changes));
+  } catch (error) {
+    log.error('Failed to send held stream changes', { error, audience: key });
+  }
+}
+
+/** Holds each row once: a later change replaces the earlier, except that an update of a created row stays a create. */
+function hold(changes: HeldChanges, event: ProductActivityEvent): void {
+  for (const row of event.rows) {
+    const held = changes.rows.get(row.rowData.id);
+    if (!held) heldRows++;
+    changes.rows.set(row.rowData.id, { action: held?.action === 'create' && event.action === 'update' ? 'create' : event.action, row });
+  }
 }
 
 /** Sends everything held and ends every interval: the next change of each audience goes at once. */

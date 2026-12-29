@@ -64,20 +64,20 @@ export const regionCodeSchema = z
   .refine((code) => countryCodes.has(code), translatedError('error:invalid_country'))
   .openapi({ description: 'ISO 3166-1 alpha-2 country code.', example: 'NL' });
 
-const isTimeZone = (zone: string) => {
-  try {
-    return !!new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
-  } catch {
-    return false;
-  }
-};
-
 /** Valid IANA time zone identifier recognized by the runtime, including aliases. */
 export const timeZoneSchema = z
   .string()
   .max(maxLength.field)
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
   .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
+
+function isTimeZone(zone: string) {
+  try {
+    return !!new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
+  } catch {
+    return false;
+  }
+}
 
 /** The organization param of every route inside an organization, lowercased like the stored id; the guards read the raw param and lowercase it too. */
 export const organizationParamSchema = z.object({ organizationId: validIdSchema.toLowerCase() });
@@ -102,13 +102,13 @@ const directionSchema = z.enum(['asc', 'desc']);
 export type OrderDirection = z.infer<typeof directionSchema>;
 
 /** Page size query param (AEP-158): defaults when absent or 0, capped at `max`. */
-export const maxPageSizeSchema = (max: number) => {
+export function maxPageSizeSchema(max: number) {
   const fallback = Math.min(appConfig.pageSizes.default, max);
   return integerQuerySchema(translatedError('error:invalid_page_size'))
     .optional()
     .transform((size) => Math.min(size || fallback, max))
     .describe(`Maximum number of results per page. Defaults to ${fallback} when omitted or 0, capped at ${max}; a page may return fewer items.`);
-};
+}
 
 /** Pagination query params (AEP-158). */
 export const pageQuerySchema = z.object({
@@ -137,7 +137,7 @@ export const listQuerySchema = pageQuerySchema.extend({
 });
 
 /** Parses an AEP-132 `orderBy` query param into `{ field, direction }`, defaulting to `fallback`. */
-export const orderByQuerySchema = <const F extends readonly string[]>(fields: F, fallback: `${F[number]} ${OrderDirection}`) => {
+export function orderByQuerySchema<const F extends readonly string[]>(fields: F, fallback: `${F[number]} ${OrderDirection}`) {
   const fieldSchema = z.enum(fields);
   const values = fields.flatMap((field) => [field, `${field} asc`, `${field} desc`]);
   return z
@@ -148,7 +148,7 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
       return { field: fieldSchema.parse(field), direction: directionSchema.parse(direction) };
     })
     .openapi({ description: 'Sort field with an optional `asc` or `desc` direction (defaults to `asc`).', example: fallback });
-};
+}
 
 /** Parsed `{ field, direction }` type inferred from an `orderBy` query schema. */
 export type OrderBy<S extends z.ZodType<{ orderBy: { field: string; direction: OrderDirection } }>> = z.infer<S>['orderBy'];
@@ -165,8 +165,15 @@ const rangeListQuerySchema = listQuerySchema.extend({
 
 type RangeListQuery = z.infer<typeof rangeListQuerySchema>;
 
+/** Product list query supporting paginated reads or `(afterSeq, untilSeq]` range fetches including deleted rows. */
+export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
+  rangeListQuerySchema
+    .extend(shape)
+    // TypeScript cannot see the range and paging keys through a generic `extend`.
+    .superRefine((query, ctx) => refineSeqRange(query as RangeListQuery, ctx));
+
 /** Validates that range fetches supply both bounds without search, page token, or skip. */
-const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: RangeListQuery, ctx: z.RefinementCtx) => {
+function refineSeqRange({ afterSeq, untilSeq, q, pageToken, skip }: RangeListQuery, ctx: z.RefinementCtx) {
   if (afterSeq === undefined && untilSeq === undefined) return;
   if (afterSeq === undefined || untilSeq === undefined) {
     ctx.addIssue({ code: 'custom', path: [afterSeq === undefined ? 'afterSeq' : 'untilSeq'], message: 'A range fetch needs afterSeq and untilSeq' });
@@ -180,14 +187,7 @@ const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: RangeListQue
       path: [pageToken ? 'pageToken' : 'skip'],
       message: 'A range fetch takes no page token and no skip: the next chunk starts after the last position received',
     });
-};
-
-/** Product list query supporting paginated reads or `(afterSeq, untilSeq]` range fetches including deleted rows. */
-export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
-  rangeListQuerySchema
-    .extend(shape)
-    // TypeScript cannot see the range and paging keys through a generic `extend`.
-    .superRefine((query, ctx) => refineSeqRange(query as RangeListQuery, ctx));
+}
 
 /**
  * True returns fully hydrated relations.
@@ -292,21 +292,21 @@ export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
  */
 export const noDuplicateSlugsRefine = (items: { slug: string }[]) => new Set(items.map((i) => i.slug)).size === items.length;
 
-/** Lowercases case-insensitive URL scheme and host while preserving userinfo, path, query, and fragment. */
-const lowercaseSchemeAndHost = (url: string) => {
-  const match = /^([a-z][a-z\d+.-]*:\/\/)([^/\\?#]*)(.*)$/is.exec(url);
-  if (!match) return url;
-  const [, scheme, authority, rest] = match;
-  const hostStart = authority.lastIndexOf('@') + 1;
-  return `${scheme.toLowerCase()}${authority.slice(0, hostStart)}${authority.slice(hostStart).toLowerCase()}${rest}`;
-};
-
 /** Trimmed HTTPS URL with lowercased scheme and host. */
 export const validUrlSchema = z
   .string()
   .max(maxLength.url)
   .regex(/^https:\/\//, translatedError('error:invalid_url'))
   .transform((str) => lowercaseSchemeAndHost(str.trim()));
+
+/** Lowercases case-insensitive URL scheme and host while preserving userinfo, path, query, and fragment. */
+function lowercaseSchemeAndHost(url: string) {
+  const match = /^([a-z][a-z\d+.-]*:\/\/)([^/\\?#]*)(.*)$/is.exec(url);
+  if (!match) return url;
+  const [, scheme, authority, rest] = match;
+  const hostStart = authority.lastIndexOf('@') + 1;
+  return `${scheme.toLowerCase()}${authority.slice(0, hostStart)}${authority.slice(hostStart).toLowerCase()}${rest}`;
+}
 
 /** Response with a one-use URL. */
 export const issuedUrlSchema = z.object({

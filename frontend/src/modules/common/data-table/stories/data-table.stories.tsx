@@ -109,11 +109,11 @@ function ReorderableTable() {
 }
 
 // The story setup has no translations: a grip is found through its row.
-const gripOf = (canvasElement: HTMLElement, rowName: string) => {
+function gripOf(canvasElement: HTMLElement, rowName: string) {
   const row = within(canvasElement).getByText(rowName).closest<HTMLElement>('[role="row"]');
   if (!row) throw new Error(`No row holds ${rowName}`);
   return within(row).getByRole('button');
-};
+}
 
 /** The grip drags its row, and its arrow keys move the row while the grip has focus. */
 export const Reorderable: Story = {

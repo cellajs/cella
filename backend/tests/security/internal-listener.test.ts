@@ -17,10 +17,10 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 type Headers = Record<string, string>;
 
-const portOf = (server: ServerType) => {
+function portOf(server: ServerType) {
   const address = server.address();
   return typeof address === 'object' && address ? address.port : 0;
-};
+}
 
 /** Sends an upgrade with the request target unchanged: a URL-based client normalizes dot segments. */
 function upgradeStatus(port: number, target: string, headers: Headers): Promise<number> {

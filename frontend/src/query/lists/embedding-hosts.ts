@@ -87,12 +87,6 @@ function patchItems(items: RowBase[], hostColumn: string, fresh: Map<string, Row
   return mutated ? result : items;
 }
 
-/** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
-function isFresher(cached: Record<string, unknown>, fresh: RowBase): boolean {
-  const freshUpdatedAt = asRecord(fresh).updatedAt;
-  return typeof cached.updatedAt !== 'string' || !cached.updatedAt || (typeof freshUpdatedAt === 'string' && freshUpdatedAt > cached.updatedAt);
-}
-
 /** Returns `host` itself when nothing changes. */
 function patchSingleHost(host: RowBase, hostColumn: string, fresh: Map<string, RowBase>, removedIds: Set<string>): RowBase {
   const record = asRecord(host);
@@ -125,4 +119,10 @@ function patchSingleHost(host: RowBase, hostColumn: string, fresh: Map<string, R
   }
 
   return host;
+}
+
+/** A cached copy of the same age stays: replacing it could undo a concurrent edit. */
+function isFresher(cached: Record<string, unknown>, fresh: RowBase): boolean {
+  const freshUpdatedAt = asRecord(fresh).updatedAt;
+  return typeof cached.updatedAt !== 'string' || !cached.updatedAt || (typeof freshUpdatedAt === 'string' && freshUpdatedAt > cached.updatedAt);
 }

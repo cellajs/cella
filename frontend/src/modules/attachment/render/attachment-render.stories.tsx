@@ -32,29 +32,29 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Scale and offset of the pan layer as rendered: the offset lives in CSS variables, so read the computed matrix. */
-const panLayerOf = (img: HTMLElement) => {
+function panLayerOf(img: HTMLElement) {
   const { a: scale, e: x, f: y } = new DOMMatrixReadOnly(getComputedStyle(img.parentElement as HTMLElement).transform);
   return { scale, x, y };
-};
+}
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** Client coordinates `dx`/`dy` from the centre of the viewport around the pan layer, where the zoom anchors. */
-const fromCentre = (img: HTMLElement, dx = 0, dy = 0) => {
+function fromCentre(img: HTMLElement, dx = 0, dy = 0) {
   const rect = ((img.parentElement as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
   return { clientX: rect.left + rect.width / 2 + dx, clientY: rect.top + rect.height / 2 + dy };
-};
+}
 
-const wheel = async (img: HTMLElement, deltaY: number, init: WheelEventInit = {}) => {
+async function wheel(img: HTMLElement, deltaY: number, init: WheelEventInit = {}) {
   img.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, ...fromCentre(img), ...init }));
   await frame();
-};
+}
 
 /** `pointerId: 1` is Chrome's mouse, the active pointer a drag can capture. */
 const mousePointer = (type: string, at: { clientX: number; clientY: number }) =>
   new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...at });
 
-const drag = async (img: HTMLElement, dx: number, dy: number) => {
+async function drag(img: HTMLElement, dx: number, dy: number) {
   const rect = img.getBoundingClientRect();
   const start = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
   img.dispatchEvent(mousePointer('pointerdown', start));
@@ -64,20 +64,20 @@ const drag = async (img: HTMLElement, dx: number, dy: number) => {
   await frame();
   img.dispatchEvent(mousePointer('pointerup', end));
   await frame();
-};
+}
 
-const press = async (img: HTMLElement, dx: number, dy: number) => {
+async function press(img: HTMLElement, dx: number, dy: number) {
   const at = fromCentre(img, dx, dy);
   img.dispatchEvent(mousePointer('pointerdown', at));
   img.dispatchEvent(mousePointer('pointerup', at));
   img.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...at }));
   await frame();
-};
+}
 
-const controlsOf = (canvasElement: HTMLElement) => {
+function controlsOf(canvasElement: HTMLElement) {
   const [zoomIn, zoomOut, rotate, reset] = canvasElement.querySelectorAll<HTMLButtonElement>('.bottom-3 button');
   return { zoomIn, zoomOut, rotate, reset };
-};
+}
 
 export const Viewer: Story = {
   play: async ({ canvasElement, step }) => {

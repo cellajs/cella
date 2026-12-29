@@ -8,7 +8,7 @@ import type { RequestContext } from '#/core/context';
  * Entries further left are the client's own to choose.
  * @returns Null when the header holds fewer entries than the hops, or at 0 without a socket.
  */
-export const getIp = (ctx: RequestContext): string | null => {
+export function getIp(ctx: RequestContext): string | null {
   const hops = appConfig.trustedProxyHops;
   if (hops === 0) return ctx.env?.incoming?.socket.remoteAddress ?? null;
   const entries = (ctx.req.header('x-forwarded-for') ?? '')
@@ -16,4 +16,4 @@ export const getIp = (ctx: RequestContext): string | null => {
     .map((entry) => entry.trim())
     .filter(Boolean);
   return entries.at(-hops) ?? null;
-};
+}

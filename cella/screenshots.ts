@@ -5,14 +5,8 @@ import { listMyMemberships, listOrganizations } from '../sdk/gen/index.ts';
 import { fileKindNames } from '../shared/src/file-kind.ts';
 import { apiClient, openMenuSheet } from './a11y.ts';
 
-/** A fold takes its row out of the match: the loop clicks the first unfolded row until none is left. */
-const foldHidden = async (page: Page) => {
-  const unfolded = page.locator('#nav-sheet [data-hidden-visible="true"][data-has-hidden="true"] > button');
-  while (await unfolded.count()) await unfolded.first().click();
-};
-
 /** Opens the menu sheet and keeps it open beside the content. */
-export const openMenu = async (page: Page) => {
+export async function openMenu(page: Page) {
   await openMenuSheet(page);
   await page.locator('#nav-sheet').waitFor();
 
@@ -25,7 +19,13 @@ export const openMenu = async (page: Page) => {
   await preferences.click();
   await keepOpen.waitFor({ state: 'hidden' });
   await foldHidden(page);
-};
+}
+
+/** A fold takes its row out of the match: the loop clicks the first unfolded row until none is left. */
+async function foldHidden(page: Page) {
+  const unfolded = page.locator('#nav-sheet [data-hidden-visible="true"][data-has-hidden="true"] > button');
+  while (await unfolded.count()) await unfolded.first().click();
+}
 
 /** Hides dev-only UI via CSS: the health dot renders only after the sheet's health check responds. */
 export const hideDevUi = (page: Page) =>
@@ -41,13 +41,13 @@ export const membersFilled = (page: Page) =>
  * Hides, never removes, the header's dev-build entity id and "Upload cover" button: React still owns both nodes.
  * Locates by text, never by role: the open menu sheet takes the page behind it out of the accessibility tree.
  */
-export const tidyHeader = async (page: Page) => {
+export async function tidyHeader(page: Page) {
   const hide = (elements: HTMLElement[]) => {
     for (const element of elements) element.style.visibility = 'hidden';
   };
   await page.locator('#pt span', { hasText: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ }).evaluateAll(hide);
   await page.locator('button', { hasText: /^Upload cover$/ }).evaluateAll(hide);
-};
+}
 
 const marketing = 'frontend/public/static/marketing/screenshots';
 

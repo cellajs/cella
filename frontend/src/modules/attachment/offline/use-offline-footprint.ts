@@ -36,7 +36,7 @@ const almostFullRatio = 0.9;
 
 export const isAlmostFull = (bytes: number, budget: number) => budget > 0 && bytes >= budget * almostFullRatio;
 
-export const percentFull = (bytes: number, budget: number) => {
+export function percentFull(bytes: number, budget: number) {
   const ratio = bytes > 0 ? Math.min(1, Math.max(0.01, bytes / budget)) : 0;
   return new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(ratio);
-};
+}

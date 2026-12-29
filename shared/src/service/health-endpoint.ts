@@ -19,7 +19,7 @@ interface HealthEndpointOptions {
  * Health endpoint serving 204, `?depth=full` JSON, and `X-App-Version` (used by load balancer and `wait-for-version`).
  * Full responses are public and return 503 with all components if any component is unhealthy.
  */
-export const createHealthEndpoint = ({ version, components }: HealthEndpointOptions): Hono => {
+export function createHealthEndpoint({ version, components }: HealthEndpointOptions): Hono {
   const app = new Hono();
 
   // Scoped to `/health` to leave the API's own secure headers untouched where it mounts this endpoint.
@@ -43,4 +43,4 @@ export const createHealthEndpoint = ({ version, components }: HealthEndpointOpti
   app.notFound((c) => c.body(null, 404));
 
   return app;
-};
+}

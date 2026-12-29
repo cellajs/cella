@@ -41,12 +41,6 @@ const ltiInstallationMetadataSchema = z.object({ id: z.string(), organization_id
 
 type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
 
-/** Client metadata read by the provider; `client_kind` identifies the source table. */
-interface ProviderClientMetadata extends AdapterPayload {
-  client_kind: Exclude<OAuthClientKind, 'cimd'>;
-  lti_installation?: LtiInstallationMetadata;
-}
-
 /** Adapter-managed client metadata properties rejected if supplied by a client metadata document. */
 export const appClientProperties = ['client_kind', 'lti_installation'] as const;
 
@@ -61,95 +55,6 @@ export function clientKindOf(client: object): OAuthClientKind {
 export function ltiInstallationOf(client: object): LtiInstallationMetadata | null {
   if (clientKindOf(client) !== 'lti' || !('lti_installation' in client)) return null;
   return ltiInstallationMetadataSchema.safeParse(client.lti_installation).data ?? null;
-}
-
-/** Extracts `client_assertion` on token endpoint requests; LTI clients authenticate only at `/token`. */
-function tokenRequestAssertion(): string | undefined {
-  const oidc = Provider.ctx?.oidc;
-  const assertion = oidc?.route === 'token' ? oidc.params?.client_assertion : undefined;
-  return typeof assertion === 'string' ? assertion : undefined;
-}
-
-/** Returns the JWT `kid` header from an assertion, or undefined if missing or malformed. */
-function kidOf(assertion: string): string | undefined {
-  try {
-    return decodeProtectedHeader(assertion).kid;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Loads an LTI client with inline JWKS via `loadLtiKeySet`; oidc-provider never fetches tool URLs directly. */
-async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
-  if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
-  const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
-  if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
-
-  const signer = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
-  const jwks: JSONWebKeySet = await loadLtiKeySet(signer, kidOf(assertion)).catch((err) => {
-    if (!(err instanceof AppError)) throw err;
-    log.info('LTI key set unreadable at the token endpoint', { clientId: id, reason: err.meta?.reason });
-    return { keys: [] };
-  });
-  return {
-    client_id: id,
-    client_name: found.client.name,
-    token_endpoint_auth_method: 'private_key_jwt',
-    token_endpoint_auth_signing_alg: 'RS256',
-    grant_types: ['client_credentials'],
-    response_types: [],
-    redirect_uris: [],
-    jwks,
-    client_kind: 'lti',
-    lti_installation: { id: found.account.id, organization_id: found.account.organizationId, granted_scopes: found.installation.grantedScopes },
-  };
-}
-
-/** Looks up a client without caching; disabled accounts and redirect URI changes take effect immediately. */
-async function findClient(id: string): Promise<ProviderClientMetadata | undefined> {
-  // Exclude LTI registrations here; they have no secret and must not pass as public code-flow clients.
-  const [app] = await baseDb
-    .select()
-    .from(oauthClientsTable)
-    .where(and(eq(oauthClientsTable.id, id), isNull(oauthClientsTable.ltiToolConfig)))
-    .limit(1);
-  if (app) {
-    return {
-      client_id: app.id,
-      client_name: app.name,
-      client_secret: app.secretHash ?? undefined,
-      token_endpoint_auth_method: app.secretHash ? 'client_secret_basic' : 'none',
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-      redirect_uris: app.redirectUris,
-      application_type: redirectsToLoopback(app.redirectUris) ? 'native' : 'web',
-      logo_uri: app.logoUri ?? undefined,
-      client_kind: 'registered',
-    };
-  }
-  const assertion = tokenRequestAssertion();
-  const lti = assertion ? await findLtiTokenClient(id, assertion) : undefined;
-  if (lti) return lti;
-
-  // Guard the UUID column against metadata document URLs; LTI installations use JWT assertions, not API keys.
-  if (!isUuid(id)) return undefined;
-  const [account] = await baseDb
-    .select()
-    .from(serviceAccountsTable)
-    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.status, 'active'), isNull(serviceAccountsTable.oauthClientId)))
-    .limit(1);
-  if (!account) return undefined;
-  return {
-    client_id: account.id,
-    client_name: account.name,
-    // Placeholder secret marks the client confidential; `compareClientSecret` checks API key hashes.
-    client_secret: 'hashed',
-    token_endpoint_auth_method: 'client_secret_basic',
-    grant_types: ['client_credentials'],
-    response_types: [],
-    redirect_uris: [],
-    client_kind: 'service',
-  };
 }
 
 /** Models stored by SHA-256 hash of their token value with `jti` stripped from the payload. */
@@ -254,6 +159,101 @@ export class DrizzleAdapter implements Adapter {
 
   async revokeByGrantId(grantId: string): Promise<void> {
     await baseDb.delete(oidcPayloadsTable).where(this.modelRows(eq(oidcPayloadsTable.grantId, grantId)));
+  }
+}
+
+/** Client metadata read by the provider; `client_kind` identifies the source table. */
+interface ProviderClientMetadata extends AdapterPayload {
+  client_kind: Exclude<OAuthClientKind, 'cimd'>;
+  lti_installation?: LtiInstallationMetadata;
+}
+
+/** Looks up a client without caching; disabled accounts and redirect URI changes take effect immediately. */
+async function findClient(id: string): Promise<ProviderClientMetadata | undefined> {
+  // Exclude LTI registrations here; they have no secret and must not pass as public code-flow clients.
+  const [app] = await baseDb
+    .select()
+    .from(oauthClientsTable)
+    .where(and(eq(oauthClientsTable.id, id), isNull(oauthClientsTable.ltiToolConfig)))
+    .limit(1);
+  if (app) {
+    return {
+      client_id: app.id,
+      client_name: app.name,
+      client_secret: app.secretHash ?? undefined,
+      token_endpoint_auth_method: app.secretHash ? 'client_secret_basic' : 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      redirect_uris: app.redirectUris,
+      application_type: redirectsToLoopback(app.redirectUris) ? 'native' : 'web',
+      logo_uri: app.logoUri ?? undefined,
+      client_kind: 'registered',
+    };
+  }
+  const assertion = tokenRequestAssertion();
+  const lti = assertion ? await findLtiTokenClient(id, assertion) : undefined;
+  if (lti) return lti;
+
+  // Guard the UUID column against metadata document URLs; LTI installations use JWT assertions, not API keys.
+  if (!isUuid(id)) return undefined;
+  const [account] = await baseDb
+    .select()
+    .from(serviceAccountsTable)
+    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.status, 'active'), isNull(serviceAccountsTable.oauthClientId)))
+    .limit(1);
+  if (!account) return undefined;
+  return {
+    client_id: account.id,
+    client_name: account.name,
+    // Placeholder secret marks the client confidential; `compareClientSecret` checks API key hashes.
+    client_secret: 'hashed',
+    token_endpoint_auth_method: 'client_secret_basic',
+    grant_types: ['client_credentials'],
+    response_types: [],
+    redirect_uris: [],
+    client_kind: 'service',
+  };
+}
+
+/** Extracts `client_assertion` on token endpoint requests; LTI clients authenticate only at `/token`. */
+function tokenRequestAssertion(): string | undefined {
+  const oidc = Provider.ctx?.oidc;
+  const assertion = oidc?.route === 'token' ? oidc.params?.client_assertion : undefined;
+  return typeof assertion === 'string' ? assertion : undefined;
+}
+
+/** Loads an LTI client with inline JWKS via `loadLtiKeySet`; oidc-provider never fetches tool URLs directly. */
+async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
+  if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
+  const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
+  if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
+
+  const signer = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
+  const jwks: JSONWebKeySet = await loadLtiKeySet(signer, kidOf(assertion)).catch((err) => {
+    if (!(err instanceof AppError)) throw err;
+    log.info('LTI key set unreadable at the token endpoint', { clientId: id, reason: err.meta?.reason });
+    return { keys: [] };
+  });
+  return {
+    client_id: id,
+    client_name: found.client.name,
+    token_endpoint_auth_method: 'private_key_jwt',
+    token_endpoint_auth_signing_alg: 'RS256',
+    grant_types: ['client_credentials'],
+    response_types: [],
+    redirect_uris: [],
+    jwks,
+    client_kind: 'lti',
+    lti_installation: { id: found.account.id, organization_id: found.account.organizationId, granted_scopes: found.installation.grantedScopes },
+  };
+}
+
+/** Returns the JWT `kid` header from an assertion, or undefined if missing or malformed. */
+function kidOf(assertion: string): string | undefined {
+  try {
+    return decodeProtectedHeader(assertion).kid;
+  } catch {
+    return undefined;
   }
 }
 

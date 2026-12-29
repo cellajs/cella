@@ -12,12 +12,6 @@ import { StickyBox } from '~/modules/common/sticky-box';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-const truncateMiddle = (text: string, maxLength: number) => {
-  if (text.length <= maxLength) return text;
-  const edgeLength = Math.floor((maxLength - 1) / 2);
-  return `${text.slice(0, edgeLength)}…${text.slice(-edgeLength)}`;
-};
-
 // A tab in a row that holds the page's title is 64 px high, level with the sidebar's first button
 const tabNavItemClass = tw(
   'focus-effect focus-inset group/tab text-muted-foreground standalone:[-webkit-touch-callout:none] hover:text-foreground focus-visible:text-foreground data-[active=true]:text-foreground relative rounded-sm px-2 py-3 font-medium transition-colors select-none group-data-title-row/sticky:py-5 last:mr-4 lg:px-4',
@@ -29,18 +23,6 @@ export type TabLabel = { label: TKey; resource?: TKey } | { text: string };
 export const tabText = (t: TFunction, tab: TabLabel) => ('text' in tab ? tab.text : t(tab.label, { resource: tab.resource ? t(tab.resource) : '' }));
 
 type TabNavLabelProps = TabLabel & { icon?: ReactNode };
-
-function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
-  const { t } = useTranslation();
-  const text = tabText(t, caption);
-  const shortText = truncateMiddle(text, 20);
-  return (
-    <span className={cn('group-active/tab:press block', icon && 'flex items-center gap-1.5')} title={shortText === text ? undefined : text}>
-      {icon}
-      {shortText}
-    </span>
-  );
-}
 
 type TabNavItemProps = TabNavLabelProps & {
   render: useRender.RenderProp;
@@ -62,6 +44,24 @@ export function TabNavItem({ render, isActive, indicator, ...caption }: TabNavIt
       ),
     },
   });
+}
+
+function TabNavLabel({ icon, ...caption }: TabNavLabelProps) {
+  const { t } = useTranslation();
+  const text = tabText(t, caption);
+  const shortText = truncateMiddle(text, 20);
+  return (
+    <span className={cn('group-active/tab:press block', icon && 'flex items-center gap-1.5')} title={shortText === text ? undefined : text}>
+      {icon}
+      {shortText}
+    </span>
+  );
+}
+
+function truncateMiddle(text: string, maxLength: number) {
+  if (text.length <= maxLength) return text;
+  const edgeLength = Math.floor((maxLength - 1) / 2);
+  return `${text.slice(0, edgeLength)}…${text.slice(-edgeLength)}`;
 }
 
 interface TabNavShellProps {

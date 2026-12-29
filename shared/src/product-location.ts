@@ -11,10 +11,10 @@ export type ProductRowLocation = Required<ProductLocation>;
  * Location of a product row, shared between API responses and client rows.
  * @throws Error for a row without an ancestor id.
  */
-export const productLocationOf = (
+export function productLocationOf(
   productType: ProductEntityType,
   row: Record<string, unknown> & { id: string; organizationId: string },
-): ProductRowLocation => {
+): ProductRowLocation {
   const [home] = hierarchy.resolveNonNullAncestors(productType, row);
   if (!home) throw new Error(`productLocationOf: ${productType} row carries no ancestor id`);
   return {
@@ -25,4 +25,4 @@ export const productLocationOf = (
     subjectId: row.id,
     threadId: row.id,
   };
-};
+}

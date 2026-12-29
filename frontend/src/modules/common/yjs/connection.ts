@@ -67,52 +67,33 @@ const endMessages: Partial<Record<EndReason, TKey>> = {
   expired: 'error:sync_token_expired.text',
 };
 
-function pauseTransports(conn: YjsConnection) {
-  clearTimeout(conn.wsDeadline);
-  conn.wsDeadline = undefined;
-  conn.parts.link.leave();
-  setTransport(conn, 'none');
-}
+/** Acquires or increments the reference count on the entity's collaborative connection. */
+export function acquireConnection(docRef: YjsDocKey, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
+  const existing = connections.get(docRef.entityId);
+  if (existing) {
+    retainConnection(existing);
+    return existing;
+  }
 
-// Marks the connection ready and applies any pending post-rebuild rebase or cache restore.
-function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
-  if (!setReady(conn, transport)) return setTransport(conn, transport);
-  if (conn.pendingRebase) rebase(conn, conn.pendingRebase);
-  if (!conn.restorePending) return;
-  conn.restorePending = false;
-  restoreDescription(conn);
-  reapConnection(conn);
-}
-
-// Order matters: presence, transport, storage, settle, then ready (earlier steps may reap the connection).
-function socketSynced(conn: YjsConnection, parts: DocParts, synced: boolean) {
-  patchFlags(conn, { presenceLive: synced });
-  if (!synced) return;
-  clearTimeout(conn.wsDeadline);
-  conn.wsDeadline = undefined;
-  // In-flight HTTP posts still settle; the socket handshake proves the full document.
-  parts.link.leave();
-  setTransport(conn, 'ws');
-  startStoring(conn, stateOf(conn).unsaved);
-  settleConnection(conn, parts);
-  if (isCurrent(conn, parts)) becomeReady(conn, 'ws');
-}
-
-async function enterHttp(conn: YjsConnection, parts: DocParts) {
-  if (!(await parts.link.enter()) || !isCurrent(conn, parts) || stateOf(conn).phase === 'ended' || parts.provider.synced) return;
-  becomeReady(conn, 'http');
-  if (!isCurrent(conn, parts)) return;
-  startStoring(conn, stateOf(conn).unsaved);
-  // Settle in case HTTP finished syncing before `becomeReady` switched transport.
-  settleConnection(conn, parts);
-}
-
-function armHttpDeadline(conn: YjsConnection, parts: DocParts) {
-  if (conn.wsDeadline || transportOf(conn) === 'http' || parts.provider.synced) return;
-  conn.wsDeadline = setTimeout(() => {
-    conn.wsDeadline = undefined;
-    if (isOpen(conn) && !parts.provider.synced && onlineManager.isOnline()) void enterHttp(conn, parts);
-  }, wsSyncDeadlineMs);
+  const conn: YjsConnection = {
+    docRef,
+    parts: openParts(docRef, () => conn),
+    refCount: 1,
+    stored: false,
+    seedId: null,
+    uploading: new Set(),
+    offlineSeed,
+    // Keep IndexedDB on soft sign-out; hard sign-out lists pending edits before wiping.
+    unsubscribeUser: userStore.subscribe((state, prev) => {
+      if (state.user || !prev.user) return;
+      setUnsaved(conn, false);
+      stopConnection(conn, 'signed-out');
+      reapConnection(conn);
+    }),
+  };
+  connections.set(docRef.entityId, conn);
+  loadConnection(conn);
+  return conn;
 }
 
 // Creates a document instance bound to both relay WebSocket and HTTP fallback transports.
@@ -189,27 +170,6 @@ function openParts(docRef: YjsDocKey, connOf: () => YjsConnection): DocParts {
   return parts;
 }
 
-// Permanently stops the connection and switches the editor to read-only.
-function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
-  const state = stateOf(conn);
-  if (state.phase === 'ended') return;
-  conn.parts.release();
-  conn.parts.provider.disconnect();
-  pauseTransports(conn);
-  setPhase(conn, { phase: 'ended', reason, wasReady: state.phase === 'ready' });
-  const message = endMessages[reason];
-  if (message && warns) toaster.warning(i18n.t(message));
-}
-
-// Parks unsaveable edits (suppressing the plain warning toast when a parked notice is shown).
-function endConnection(conn: YjsConnection, reason: ServerEndReason) {
-  const { unsaved } = stateOf(conn);
-  void parkEdits({ ...conn.parts, unsaved }, conn.docRef, reason);
-  setUnsaved(conn, false);
-  stopConnection(conn, reason, !unsaved);
-  reapConnection(conn);
-}
-
 // Rebuilds the document for a reseeded server history and parks unsaved edits.
 function rebuildConnection(conn: YjsConnection) {
   const { parts, seedBase } = conn;
@@ -241,33 +201,73 @@ function rebuildConnection(conn: YjsConnection) {
   if (conn.refCount === 0 && !conn.graceTimer) startGrace(conn);
 }
 
-/** Acquires or increments the reference count on the entity's collaborative connection. */
-export function acquireConnection(docRef: YjsDocKey, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
-  const existing = connections.get(docRef.entityId);
-  if (existing) {
-    retainConnection(existing);
-    return existing;
-  }
+// Parks unsaveable edits (suppressing the plain warning toast when a parked notice is shown).
+function endConnection(conn: YjsConnection, reason: ServerEndReason) {
+  const { unsaved } = stateOf(conn);
+  void parkEdits({ ...conn.parts, unsaved }, conn.docRef, reason);
+  setUnsaved(conn, false);
+  stopConnection(conn, reason, !unsaved);
+  reapConnection(conn);
+}
 
-  const conn: YjsConnection = {
-    docRef,
-    parts: openParts(docRef, () => conn),
-    refCount: 1,
-    stored: false,
-    seedId: null,
-    uploading: new Set(),
-    offlineSeed,
-    // Keep IndexedDB on soft sign-out; hard sign-out lists pending edits before wiping.
-    unsubscribeUser: userStore.subscribe((state, prev) => {
-      if (state.user || !prev.user) return;
-      setUnsaved(conn, false);
-      stopConnection(conn, 'signed-out');
-      reapConnection(conn);
-    }),
-  };
-  connections.set(docRef.entityId, conn);
-  loadConnection(conn);
-  return conn;
+// Permanently stops the connection and switches the editor to read-only.
+function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
+  const state = stateOf(conn);
+  if (state.phase === 'ended') return;
+  conn.parts.release();
+  conn.parts.provider.disconnect();
+  pauseTransports(conn);
+  setPhase(conn, { phase: 'ended', reason, wasReady: state.phase === 'ready' });
+  const message = endMessages[reason];
+  if (message && warns) toaster.warning(i18n.t(message));
+}
+
+function pauseTransports(conn: YjsConnection) {
+  clearTimeout(conn.wsDeadline);
+  conn.wsDeadline = undefined;
+  conn.parts.link.leave();
+  setTransport(conn, 'none');
+}
+
+function armHttpDeadline(conn: YjsConnection, parts: DocParts) {
+  if (conn.wsDeadline || transportOf(conn) === 'http' || parts.provider.synced) return;
+  conn.wsDeadline = setTimeout(() => {
+    conn.wsDeadline = undefined;
+    if (isOpen(conn) && !parts.provider.synced && onlineManager.isOnline()) void enterHttp(conn, parts);
+  }, wsSyncDeadlineMs);
+}
+
+async function enterHttp(conn: YjsConnection, parts: DocParts) {
+  if (!(await parts.link.enter()) || !isCurrent(conn, parts) || stateOf(conn).phase === 'ended' || parts.provider.synced) return;
+  becomeReady(conn, 'http');
+  if (!isCurrent(conn, parts)) return;
+  startStoring(conn, stateOf(conn).unsaved);
+  // Settle in case HTTP finished syncing before `becomeReady` switched transport.
+  settleConnection(conn, parts);
+}
+
+// Marks the connection ready and applies any pending post-rebuild rebase or cache restore.
+function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
+  if (!setReady(conn, transport)) return setTransport(conn, transport);
+  if (conn.pendingRebase) rebase(conn, conn.pendingRebase);
+  if (!conn.restorePending) return;
+  conn.restorePending = false;
+  restoreDescription(conn);
+  reapConnection(conn);
+}
+
+// Order matters: presence, transport, storage, settle, then ready (earlier steps may reap the connection).
+function socketSynced(conn: YjsConnection, parts: DocParts, synced: boolean) {
+  patchFlags(conn, { presenceLive: synced });
+  if (!synced) return;
+  clearTimeout(conn.wsDeadline);
+  conn.wsDeadline = undefined;
+  // In-flight HTTP posts still settle; the socket handshake proves the full document.
+  parts.link.leave();
+  setTransport(conn, 'ws');
+  startStoring(conn, stateOf(conn).unsaved);
+  settleConnection(conn, parts);
+  if (isCurrent(conn, parts)) becomeReady(conn, 'ws');
 }
 
 /** Uploads a stored document's unsaved edits in the background; resolves on completion or `resumeWaitMs`. */

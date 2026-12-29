@@ -9,12 +9,6 @@ export type SlugCheckIn = { entityType: 'organization' } | { entityType: Exclude
 
 type SlugCheck = SlugCheckIn & { slug: string };
 
-const fetchSlugAvailability = async (check: SlugCheck, signal: AbortSignal) => {
-  if (check.entityType === 'organization') return (await checkOrganizationSlug({ body: { slug: check.slug }, signal })).available;
-  const { organizationId, slug, entityType } = check;
-  return (await checkSlug({ path: { organizationId }, body: { slug, entityType }, signal })).available;
-};
-
 export const slugAvailabilityQueryOptions = (check?: SlugCheck) =>
   queryOptions({
     queryKey: ['slugAvailability', check],
@@ -22,3 +16,9 @@ export const slugAvailabilityQueryOptions = (check?: SlugCheck) =>
     retry: false,
     meta: { persist: false },
   });
+
+async function fetchSlugAvailability(check: SlugCheck, signal: AbortSignal) {
+  if (check.entityType === 'organization') return (await checkOrganizationSlug({ body: { slug: check.slug }, signal })).available;
+  const { organizationId, slug, entityType } = check;
+  return (await checkSlug({ path: { organizationId }, body: { slug, entityType }, signal })).available;
+}

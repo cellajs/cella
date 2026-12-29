@@ -19,23 +19,12 @@ const firstLineCellClass = tw('grid grid-rows-(--dg-row-height) content-start');
 // A closed message folds to the row's height; an open one grows the row, which the grid measures
 const growingRow = { wrapText: true, estimateLines: () => 1 };
 
-function SubmissionKind({ submission: { kind, invited } }: { submission: Submission }) {
-  const { t } = useTranslation();
-  const status = invited ? t('c:pending') : t('c:not_processed');
-  return (
-    <div className="flex items-center gap-2" {...(kind === 'waitlist' && { 'data-tooltip': 'true', 'data-tooltip-content': status })}>
-      {t(`c:${kind}`)}
-      {kind === 'waitlist' && <StatusDot variant={invited ? 'warning' : 'muted'} pulse={false} label={status} />}
-    </div>
-  );
-}
-
 interface SubmissionsColumnsOptions {
   openIds: ReadonlySet<string>;
   onToggleMessage: (id: string) => void;
 }
 
-export const useSubmissionsColumns = ({ openIds, onToggleMessage }: SubmissionsColumnsOptions) => {
+export function useSubmissionsColumns({ openIds, onToggleMessage }: SubmissionsColumnsOptions) {
   const { t } = useTranslation();
   // Without room for a message column, the email cell holds the whole submission
   const stacked = useBreakpointBelow('md');
@@ -108,4 +97,15 @@ export const useSubmissionsColumns = ({ openIds, onToggleMessage }: SubmissionsC
   ];
 
   return useColumnVisibility(columns);
-};
+}
+
+function SubmissionKind({ submission: { kind, invited } }: { submission: Submission }) {
+  const { t } = useTranslation();
+  const status = invited ? t('c:pending') : t('c:not_processed');
+  return (
+    <div className="flex items-center gap-2" {...(kind === 'waitlist' && { 'data-tooltip': 'true', 'data-tooltip-content': status })}>
+      {t(`c:${kind}`)}
+      {kind === 'waitlist' && <StatusDot variant={invited ? 'warning' : 'muted'} pulse={false} label={status} />}
+    </div>
+  );
+}

@@ -6,11 +6,23 @@ import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { Member } from '~/modules/memberships/types';
 
+export function MentionMenu({ members, editor }: { members?: Member[]; editor: CustomBlockNoteEditor }) {
+  if (!members?.length) return null;
+  return (
+    <SuggestionMenuController
+      triggerCharacter="@"
+      getItems={async (query: string) => getMentionMenuItems(members, editor, query)}
+      suggestionMenuComponent={MentionMenuList}
+      minQueryLength={0}
+    />
+  );
+}
+
 interface MentionMenuItem extends DefaultReactSuggestionItem {
   id: string;
 }
 
-const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, query: string): MentionMenuItem[] => {
+function getMentionMenuItems(members: Member[], editor: CustomBlockNoteEditor, query: string): MentionMenuItem[] {
   const typed = query.toLowerCase();
   return members
     .filter(({ name }) => name.toLowerCase().includes(typed))
@@ -20,7 +32,7 @@ const getMentionMenuItems = (members: Member[], editor: CustomBlockNoteEditor, q
       onItemClick: () => editor.insertInlineContent([{ type: 'mention', props: { name, id, slug } }]),
       icon: <EntityAvatar entity={{ entityType: 'user', id, name, thumbnailUrl }} className="size-5" />,
     }));
-};
+}
 
 /** BlockNote's default list keys its rows by title, and two members can share a name. */
 function MentionMenuList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionMenuItem>) {
@@ -37,17 +49,5 @@ function MentionMenuList({ items, selectedIndex, onItemClick }: SuggestionMenuPr
         />
       ))}
     </SuggestionList>
-  );
-}
-
-export function MentionMenu({ members, editor }: { members?: Member[]; editor: CustomBlockNoteEditor }) {
-  if (!members?.length) return null;
-  return (
-    <SuggestionMenuController
-      triggerCharacter="@"
-      getItems={async (query: string) => getMentionMenuItems(members, editor, query)}
-      suggestionMenuComponent={MentionMenuList}
-      minQueryLength={0}
-    />
   );
 }

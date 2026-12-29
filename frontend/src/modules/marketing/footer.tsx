@@ -25,60 +25,6 @@ type ShownLink = Required<FooterLinkProps>;
 const isShown = <T extends FooterLinkProps>(link: T): link is T & ShownLink =>
   !!link.href && (link.title !== 'c:sign_up' || appConfig.has.selfRegistration);
 
-/** A footer link; a web page opens in a new tab, an app route in this one. */
-function FooterLink({ title, href }: ShownLink) {
-  const { t } = useTranslation();
-  const isExternal = href.startsWith('http');
-
-  return (
-    <Link
-      to={href}
-      target={isExternal ? '_blank' : undefined}
-      rel={isExternal ? 'noreferrer' : undefined}
-      draggable={false}
-      className="focus-effect link-reveal rounded-sm box-decoration-clone p-1 transition"
-    >
-      {t(title)}
-    </Link>
-  );
-}
-
-function FooterLinks() {
-  const { t } = useTranslation();
-
-  return (
-    <nav>
-      <ul className="columns-2 gap-8 sm:grid sm:columns-auto sm:grid-cols-3">
-        {footerSections.map((section) => (
-          <li key={section.title} className="break-inside-avoid max-sm:mb-8 max-sm:last:mb-0">
-            <div className="font-heading text-sm font-semibold tracking-wider text-white/60">{t(section.title)}</div>
-
-            <ul className="mt-4 text-sm text-white/90">
-              {section.links.filter(isShown).map((link) => (
-                <li key={link.title} className="-mx-1 mt-4">
-                  <FooterLink title={link.title} href={link.href} />
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-/** `Trans` passes the company's name as `children`. */
-function CompanyLink({ children }: { children?: ReactNode }) {
-  const { companyUrl } = appConfig.company;
-  if (!companyUrl) return children;
-
-  return (
-    <a href={companyUrl} target="_blank" rel="noreferrer" className="link-inline">
-      {children}
-    </a>
-  );
-}
-
 export function MarketingFooter() {
   const { t } = useTranslation();
   const isAboutPage = useIsAboutPage();
@@ -123,5 +69,59 @@ export function MarketingFooter() {
         </p>
       </div>
     </section>
+  );
+}
+
+function FooterLinks() {
+  const { t } = useTranslation();
+
+  return (
+    <nav>
+      <ul className="columns-2 gap-8 sm:grid sm:columns-auto sm:grid-cols-3">
+        {footerSections.map((section) => (
+          <li key={section.title} className="break-inside-avoid max-sm:mb-8 max-sm:last:mb-0">
+            <div className="font-heading text-sm font-semibold tracking-wider text-white/60">{t(section.title)}</div>
+
+            <ul className="mt-4 text-sm text-white/90">
+              {section.links.filter(isShown).map((link) => (
+                <li key={link.title} className="-mx-1 mt-4">
+                  <FooterLink title={link.title} href={link.href} />
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** A footer link; a web page opens in a new tab, an app route in this one. */
+function FooterLink({ title, href }: ShownLink) {
+  const { t } = useTranslation();
+  const isExternal = href.startsWith('http');
+
+  return (
+    <Link
+      to={href}
+      target={isExternal ? '_blank' : undefined}
+      rel={isExternal ? 'noreferrer' : undefined}
+      draggable={false}
+      className="focus-effect link-reveal rounded-sm box-decoration-clone p-1 transition"
+    >
+      {t(title)}
+    </Link>
+  );
+}
+
+/** `Trans` passes the company's name as `children`. */
+function CompanyLink({ children }: { children?: ReactNode }) {
+  const { companyUrl } = appConfig.company;
+  if (!companyUrl) return children;
+
+  return (
+    <a href={companyUrl} target="_blank" rel="noreferrer" className="link-inline">
+      {children}
+    </a>
   );
 }

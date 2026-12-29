@@ -33,6 +33,21 @@ interface CollapsibleTagItemProps<T> {
   onPrerender?: () => void;
 }
 
+const collapsibleTagItemEqual = <T,>(prev: CollapsibleTagItemProps<T>, next: CollapsibleTagItemProps<T>) =>
+  prev.reference === next.reference &&
+  prev.clearSearch === next.clearSearch &&
+  prev.label === next.label &&
+  prev.isActive === next.isActive &&
+  prev.isAtTag === next.isAtTag &&
+  prev.isOnRoute === next.isOnRoute &&
+  prev.isExpanded === next.isExpanded &&
+  prev.activeItemIndex === next.activeItemIndex &&
+  prev.tag === next.tag &&
+  prev.items === next.items;
+
+// `memo` drops the generic type parameter, which the cast restores
+export const CollapsibleTagItem = memo(CollapsibleTagItemBase, collapsibleTagItemEqual) as typeof CollapsibleTagItemBase;
+
 function CollapsibleTagItemBase<T>({
   reference,
   clearSearch,
@@ -98,18 +113,3 @@ function CollapsibleTagItemBase<T>({
     </Collapsible>
   );
 }
-
-const collapsibleTagItemEqual = <T,>(prev: CollapsibleTagItemProps<T>, next: CollapsibleTagItemProps<T>) =>
-  prev.reference === next.reference &&
-  prev.clearSearch === next.clearSearch &&
-  prev.label === next.label &&
-  prev.isActive === next.isActive &&
-  prev.isAtTag === next.isAtTag &&
-  prev.isOnRoute === next.isOnRoute &&
-  prev.isExpanded === next.isExpanded &&
-  prev.activeItemIndex === next.activeItemIndex &&
-  prev.tag === next.tag &&
-  prev.items === next.items;
-
-// `memo` drops the generic type parameter, which the cast restores
-export const CollapsibleTagItem = memo(CollapsibleTagItemBase, collapsibleTagItemEqual) as typeof CollapsibleTagItemBase;

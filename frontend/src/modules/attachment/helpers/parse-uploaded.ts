@@ -15,10 +15,10 @@ const uploadIdOf = (originalId: UploadedFile['original_id']) => (Array.isArray(o
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
 /** Keys of one uploaded original and of the converted, preview, thumbnail and waveform variants made from it. */
-export const uploadedFileKeys = (
+export function uploadedFileKeys(
   result: UploadResults<'attachment'>,
   original: UploadedFile,
-): { keys: Attachment['keys']; convertedContentType: string | null } => {
+): { keys: Attachment['keys']; convertedContentType: string | null } {
   const keys: Attachment['keys'] = { original: original.url ?? '' };
   let convertedContentType: string | null = null;
 
@@ -47,14 +47,14 @@ export const uploadedFileKeys = (
   }
 
   return { keys, convertedContentType };
-};
+}
 
-export const parseUploadedAttachments = (
+export function parseUploadedAttachments(
   result: UploadResults<'attachment'>,
   organizationId: string,
   /** Absent when the organization is home. */
   homeIds?: AttachmentHomeIds,
-): Attachment[] => {
+): Attachment[] {
   const originalFiles = result[':original'] ?? [];
   const groupId = originalFiles.length > 1 ? generateId() : null;
   // Storage comes from the template, matching the server's stamp; the upload's metadata has no say.
@@ -83,4 +83,4 @@ export const parseUploadedAttachments = (
 
     return attachment;
   });
-};
+}

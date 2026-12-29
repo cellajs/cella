@@ -33,19 +33,15 @@ const topicOf = (channelId: string) => createHash('sha256').update(channelId).di
 /** A 429 throttles the whole push service, identified by the endpoint's host. */
 const serviceOf = (endpoint: string) => new URL(endpoint).host;
 
-/** When a 429's `Retry-After` (seconds or an HTTP date) ends, in epoch ms; null for a missing or unreadable header. */
-function retryAfterEnd(error: WebPushError, now: number): number | null {
-  const value = error.headers['retry-after'];
-  if (!value) return null;
-  const seconds = Number(value);
-  const end = Number.isFinite(seconds) ? now + seconds * 1000 : Date.parse(value);
-  return Number.isNaN(end) ? null : Math.min(end, now + maxServicePauseMs);
-}
-
 type VapidDetails = NonNullable<RequestOptions['vapidDetails']>;
 
 /** Undefined until checked; null while sending is off. */
 let vapid: VapidDetails | null | undefined;
+
+/** Sending needs the flag AND both keys, accepted by web-push; otherwise the module is receive-only. */
+export function isPushSendConfigured(): boolean {
+  return getVapid() !== null;
+}
 
 /** Checks the VAPID keys and subject on first use: a value web-push rejects turns sending off, logged once. */
 function getVapid(): VapidDetails | null {
@@ -65,11 +61,6 @@ function getVapid(): VapidDetails | null {
     });
   }
   return vapid;
-}
-
-/** Sending needs the flag AND both keys, accepted by web-push; otherwise the module is receive-only. */
-export function isPushSendConfigured(): boolean {
-  return getVapid() !== null;
 }
 
 /** The VAPID public key while sending is on, else null: a browser subscribes only where a push can reach it. */
@@ -183,4 +174,13 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
   } catch (error) {
     log.error('Push send pass failed', { error, activityId: payload.activityId });
   }
+}
+
+/** When a 429's `Retry-After` (seconds or an HTTP date) ends, in epoch ms; null for a missing or unreadable header. */
+function retryAfterEnd(error: WebPushError, now: number): number | null {
+  const value = error.headers['retry-after'];
+  if (!value) return null;
+  const seconds = Number(value);
+  const end = Number.isFinite(seconds) ? now + seconds * 1000 : Date.parse(value);
+  return Number.isNaN(end) ? null : Math.min(end, now + maxServicePauseMs);
 }

@@ -38,6 +38,23 @@ const toastRootClassName = cn(
   'data-ending-style:data-[swipe-direction=up]:[--toast-exit:translateY(calc(var(--toast-swipe-movement-y)-150%))]',
 );
 
+export function Toaster({ children, position = 'bottom', ...props }: ToastPrimitive.Provider.Props & { position?: ToastPosition }) {
+  return (
+    <ToastPrimitive.Provider {...props}>
+      {children}
+      <ToastPrimitive.Portal data-slot="toast-portal">
+        <ToastPrimitive.Viewport
+          data-slot="toast-viewport"
+          data-position={position}
+          className="group/toast-viewport pointer-events-none fixed inset-x-4 z-500 mx-auto w-auto max-w-115 outline-hidden [--toast-dir:1] data-[position=bottom]:bottom-4 data-[position=top]:top-[calc(1rem+env(safe-area-inset-top,0px))] data-[position=top]:[--toast-dir:-1] sm:right-4 sm:left-auto sm:mx-0 sm:w-full"
+        >
+          <ToastList position={position} />
+        </ToastPrimitive.Viewport>
+      </ToastPrimitive.Portal>
+    </ToastPrimitive.Provider>
+  );
+}
+
 function ToastList({ position }: { position: ToastPosition }) {
   const { toasts } = ToastPrimitive.useToastManager<ToastData>();
   const swipeDirection: ToastPrimitive.Root.Props['swipeDirection'] = position === 'top' ? ['up', 'right'] : ['down', 'right'];
@@ -72,21 +89,4 @@ function ToastList({ position }: { position: ToastPosition }) {
       </ToastPrimitive.Content>
     </ToastPrimitive.Root>
   ));
-}
-
-export function Toaster({ children, position = 'bottom', ...props }: ToastPrimitive.Provider.Props & { position?: ToastPosition }) {
-  return (
-    <ToastPrimitive.Provider {...props}>
-      {children}
-      <ToastPrimitive.Portal data-slot="toast-portal">
-        <ToastPrimitive.Viewport
-          data-slot="toast-viewport"
-          data-position={position}
-          className="group/toast-viewport pointer-events-none fixed inset-x-4 z-500 mx-auto w-auto max-w-115 outline-hidden [--toast-dir:1] data-[position=bottom]:bottom-4 data-[position=top]:top-[calc(1rem+env(safe-area-inset-top,0px))] data-[position=top]:[--toast-dir:-1] sm:right-4 sm:left-auto sm:mx-0 sm:w-full"
-        >
-          <ToastList position={position} />
-        </ToastPrimitive.Viewport>
-      </ToastPrimitive.Portal>
-    </ToastPrimitive.Provider>
-  );
 }

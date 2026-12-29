@@ -25,7 +25,7 @@ const errorTexts = {
 };
 
 /** The response body of `AppError(status, <its type>)`, at `warn` unless the entry specifies a severity. */
-export const mockApiError = (status: keyof typeof errorTexts = 400) => {
+export function mockApiError(status: keyof typeof errorTexts = 400) {
   const { type, title, detail, ...members } = errorTexts[status];
   return {
     type,
@@ -37,4 +37,4 @@ export const mockApiError = (status: keyof typeof errorTexts = 400) => {
     timestamp: '2025-01-01T12:00:00.000Z',
     ...members,
   };
-};
+}

@@ -32,7 +32,7 @@ const notNamedBy = ({ table, column }: HostReference): string =>
 /**
  * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period, except rows homed at a kept home.
  */
-export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: UnreferencedRule, h: EntityHierarchy = hierarchy): string => {
+export function unreferencedBatchSql({ entityType, table, hosts, keptHomes }: UnreferencedRule, h: EntityHierarchy = hierarchy): string {
   const homeId = homeIdSql(entityType, 'e', h);
   return `UPDATE ${table} t
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL
@@ -43,10 +43,10 @@ export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: Un
         ${keptHomes.map((home) => `AND ${homeId} IS DISTINCT FROM e.${entityIdColumnName(home)}`).join('\n        ')}
       LIMIT ${batchSize}
     )`;
-};
+}
 
 /** Soft-deletes one batch an expiry rule ages out and queues its files: a soft delete fires no delete trigger. */
-export const expiryBatchSql = (rule: ExpiryRule): string => {
+export function expiryBatchSql(rule: ExpiryRule): string {
   const table = expiryTableOf(rule);
   const storage = storageColumnsOf(table);
   const update = `UPDATE ${table} t
@@ -65,7 +65,7 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
     INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
     SELECT ${literal(rule.entityType)}, id, organization_id, jsonb_build_object(${storage.map((column) => `${literal(column)}, ${column}`).join(', ')})
     FROM expired`;
-};
+}
 
 /** Deletes one batch of a product table's tombstones past the deleted-items period. */
 const tombstoneBatchSql = (table: string): string => `DELETE FROM ${table} t USING (
@@ -95,28 +95,11 @@ const changedSql = (row: string, lastWrite: string, after: string): string => `(
             AND activity.at::numeric >= extract(epoch FROM now() - ${after}) * 1000))`;
 
 /**
- * The condition under which nothing changed in or below channel row `c` within `after`.
- * A channel below it that this job archived counts from its creation: its last write is that archive, by no writer.
- * @param tables - Each channel type's table name; a test passes those of a fixture hierarchy.
- */
-const quietChannelSql = (channelType: string, after: string, tables: typeof channelTableByType, h: EntityHierarchy): string => {
-  const lastWriteBelow = 'CASE WHEN b.archived AND b.updated_by IS NULL THEN b.created_at ELSE coalesce(b.updated_at, b.created_at) END';
-  const below = h
-    .getOrderedDescendants(channelType)
-    .filter(h.isChannel)
-    .map(
-      (type) => `NOT EXISTS (SELECT 1 FROM ${tables[type]} b WHERE b.${entityIdColumnName(channelType)} = c.id
-        AND ${changedSql('b', lastWriteBelow, after)})`,
-    );
-  return [`NOT ${changedSql('c', 'coalesce(c.updated_at, c.created_at)', after)}`, ...below].join('\n      AND ');
-};
-
-/**
  * Archives one batch of a channel type's rows that were quiet for `quietChannelDays`, in a tenant that was active as
  * long; `expires_at` is when `deleteExpiredChannels` deletes each. A channel inside an archived one stays open: its
  * ancestor closes it already.
  */
-export const quietChannelBatchSql = (channelType: string, tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
+export function quietChannelBatchSql(channelType: string, tables = channelTableByType, h: EntityHierarchy = hierarchy): string {
   const table = tables[channelType];
   const quiet = intervalOf(lifecyclePeriods.quietChannel);
   const insideOpenChannels = h
@@ -132,7 +115,24 @@ export const quietChannelBatchSql = (channelType: string, tables = channelTableB
       ${insideOpenChannels.join('\n      ')}
       LIMIT ${batchSize}
     )`;
-};
+}
+
+/**
+ * The condition under which nothing changed in or below channel row `c` within `after`.
+ * A channel below it that this job archived counts from its creation: its last write is that archive, by no writer.
+ * @param tables - Each channel type's table name; a test passes those of a fixture hierarchy.
+ */
+function quietChannelSql(channelType: string, after: string, tables: typeof channelTableByType, h: EntityHierarchy): string {
+  const lastWriteBelow = 'CASE WHEN b.archived AND b.updated_by IS NULL THEN b.created_at ELSE coalesce(b.updated_at, b.created_at) END';
+  const below = h
+    .getOrderedDescendants(channelType)
+    .filter(h.isChannel)
+    .map(
+      (type) => `NOT EXISTS (SELECT 1 FROM ${tables[type]} b WHERE b.${entityIdColumnName(channelType)} = c.id
+        AND ${changedSql('b', lastWriteBelow, after)})`,
+    );
+  return [`NOT ${changedSql('c', 'coalesce(c.updated_at, c.created_at)', after)}`, ...below].join('\n      AND ');
+}
 
 /** Tenant kinds whose people's active days are recorded: only such a tenant is known to be unused. */
 const countedTenantKinds = objectEntries(appConfig.tenantKinds)
@@ -143,14 +143,14 @@ const countedTenantKinds = objectEntries(appConfig.tenantKinds)
  * Selects the active tenants with no end of their own whose organization was quiet for `quietOrganizationDays`: no
  * person was active in it and nothing changed in or below it. A write of the tenant, as a restore is, counts as a change.
  */
-export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
+export function quietTenantsSql(tables = channelTableByType, h: EntityHierarchy = hierarchy): string {
   const after = intervalOf(lifecyclePeriods.quietOrganization);
   return `SELECT t.id FROM tenants t JOIN ${tables.organization} c ON c.id = t.id
     WHERE t.status = 'active' AND t.expires_at IS NULL AND coalesce(t.updated_at, t.created_at) < now() - ${after}
       AND t.kind = ANY (ARRAY[${countedTenantKinds.join(', ')}]::text[])
       AND NOT EXISTS (SELECT 1 FROM active_days d WHERE d.organization_id = c.id AND d.last_day >= (now() - ${after})::date)
       AND ${quietChannelSql('organization', after, tables, h)}`;
-};
+}
 
 /** Channel types below the organization the job archives when quiet: a type nothing sits below shows no sign of use. */
 export const quietChannelTypes = hierarchy.channelTypesBelowOrganization.filter(

@@ -61,7 +61,7 @@ export const hiddenChannelIds = (ctx: UserContext, channelType: ChannelEntityTyp
  * Builds the `where` clause, `sortColumns`, and `total` source for a channel list query.
  * Uses `displayOrder` from the caller's memberships when `readsAs === 'own'`; falls back to `name` otherwise.
  */
-export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) => {
+export function channelListQuery(ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) {
   const { db, user } = ctx.var;
   const { q, organizationId, includeArchived, narrowedBy = [] } = filters;
   const table = channelTables[channelType]();
@@ -105,4 +105,4 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
   };
 
   return { where, sortColumns, total: cappedTotal(db, db.select({ id: table.id }).from(table).where(where)) };
-};
+}

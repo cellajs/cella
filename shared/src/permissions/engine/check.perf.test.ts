@@ -63,7 +63,7 @@ const createRows = (count: number): RowToCheck[] =>
     fields: existingRowColumns('attachment'),
   }));
 
-const measureAverage = (fn: () => void, runs = 10): number => {
+function measureAverage(fn: () => void, runs = 10): number {
   for (let i = 0; i < 3; i++) fn();
 
   const times: number[] = [];
@@ -74,7 +74,7 @@ const measureAverage = (fn: () => void, runs = 10): number => {
   }
 
   return times.reduce((a, b) => a + b, 0) / times.length;
-};
+}
 
 describe('Permission batch performance', () => {
   const bindings = createMemberships(50);

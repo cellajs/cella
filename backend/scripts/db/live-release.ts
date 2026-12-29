@@ -15,17 +15,6 @@ const productionStackFile = 'cella/infra/Pulumi.production.yaml';
 /** Runs git at the repository root and returns its output. */
 export const git = (...args: string[]): string => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim();
 
-/** Fetches the commit production serves; undefined when three requests return none. */
-async function fetchServedCommit(): Promise<string | undefined> {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    if (attempt > 1) await sleep(5_000);
-    const response = await fetch(`${appConfig.productionUrl}/api/health`, { signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
-    const release = response?.headers.get(releaseHeader);
-    if (release && /^[0-9a-f]{40}$/.test(release)) return release;
-  }
-  return undefined;
-}
-
 /**
  * The release production's database is on. A release tag alone does not tell: its deploy may have failed.
  * An outage does not block the release that repairs it: the newest tag stands in while production does not respond.
@@ -38,6 +27,17 @@ export async function findLiveRelease(): Promise<string | undefined> {
   const tag = git('describe', '--tags', '--abbrev=0');
   console.warn(`${appConfig.productionUrl} does not respond with its release: ${tag}, the newest release tag, stands in`);
   return tag;
+}
+
+/** Fetches the commit production serves; undefined when three requests return none. */
+async function fetchServedCommit(): Promise<string | undefined> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) await sleep(5_000);
+    const response = await fetch(`${appConfig.productionUrl}/api/health`, { signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
+    const release = response?.headers.get(releaseHeader);
+    if (release && /^[0-9a-f]{40}$/.test(release)) return release;
+  }
+  return undefined;
 }
 
 /**

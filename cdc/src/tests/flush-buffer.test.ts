@@ -17,7 +17,7 @@ const transaction = (first: number, count = 1, commitEndLsn = position(first + c
 const lsnsOf = (transactions: PendingEntry[][]) => transactions.map((entries) => entries.map((entry) => entry.lsn));
 
 /** A `recordFlush` that holds every flush until the test releases it. */
-const heldFlushes = (flushes: PendingEntry[][][]) => {
+function heldFlushes(flushes: PendingEntry[][][]) {
   const releases: (() => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
   const recordFlush = vi.fn(
@@ -29,13 +29,13 @@ const heldFlushes = (flushes: PendingEntry[][][]) => {
       }),
   );
   return { recordFlush, releases, failures };
-};
+}
 
 /** Flushes one change at `0/0`: a change enqueued next waits until that flush's window ends. */
-const flushFirst = async (buffer: FlushBuffer) => {
+async function flushFirst(buffer: FlushBuffer) {
   await buffer.enqueue(transaction(0));
   await vi.advanceTimersByTimeAsync(0);
-};
+}
 
 describe('FlushBuffer', () => {
   let flushes: PendingEntry[][][];

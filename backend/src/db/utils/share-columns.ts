@@ -33,10 +33,10 @@ export const hasShareColumns = (table: PgTable): table is ShareTable => 'sharedB
  * It compares a share's end with the clock, as `matchesRowCondition` does: an ended share keeps `shared` set.
  * @returns undefined when the list request omits `shared`.
  */
-export const sharedQueryWhere = (table: ShareTable, shared: boolean | undefined): SQL | undefined => {
+export function sharedQueryWhere(table: ShareTable, shared: boolean | undefined): SQL | undefined {
   if (shared === undefined) return undefined;
   const now = getIsoDate();
   return shared
     ? and(eq(table.shared, true), or(isNull(table.shareEndsAt), gt(table.shareEndsAt, now)))
     : or(eq(table.shared, false), lte(table.shareEndsAt, now));
-};
+}

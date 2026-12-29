@@ -122,27 +122,6 @@ const products = new Map<ProductEntityType, ProductModuleConfig>();
 const emailTemplates = new Map<string, AnyEmailTemplateDef>();
 
 /**
- * Rejects at boot any product module route lacking `xEnabledBy`, which would stay open while the product is disabled.
- * Routes guarded by another switch pass (each route carries one switch).
- */
-function validateProductSwitches(moduleName: string, entityType: ProductEntityType, routes: BackendRoute[]): void {
-  for (const mount of routes) {
-    if (!(mount.app instanceof OpenAPIHono)) {
-      throw new Error(
-        `Module '${moduleName}' declares product '${entityType}' and mounts at ${mount.path} an app without an OpenAPI registry. Build it with OpenAPIHono and createXRoute, which gives each route its xEnabledBy.`,
-      );
-    }
-    for (const definition of mount.app.openAPIRegistry.definitions) {
-      if (definition.type !== 'route' || 'x-enabled-by' in definition.route) continue;
-      const { method, path } = definition.route;
-      throw new Error(
-        `Module '${moduleName}' declares product '${entityType}', but its route ${method.toUpperCase()} ${path} at ${mount.path} has no xEnabledBy. It would stay open while the product is switched off: give the route xEnabledBy: { product: '${entityType}' }.`,
-      );
-    }
-  }
-}
-
-/**
  * Registers a module's metadata and backend capabilities; call it once, at module load.
  * @throws Error for a product or an email name another module already declares, or a product route without `xEnabledBy`.
  */
@@ -166,6 +145,27 @@ export function defineBackendModule(module: BackendModule): void {
   if (service) backendServices.push(service);
   backendCrossSiteRequests.push(...crossSiteRequests);
   for (const listener of listeners) listener(module);
+}
+
+/**
+ * Rejects at boot any product module route lacking `xEnabledBy`, which would stay open while the product is disabled.
+ * Routes guarded by another switch pass (each route carries one switch).
+ */
+function validateProductSwitches(moduleName: string, entityType: ProductEntityType, routes: BackendRoute[]): void {
+  for (const mount of routes) {
+    if (!(mount.app instanceof OpenAPIHono)) {
+      throw new Error(
+        `Module '${moduleName}' declares product '${entityType}' and mounts at ${mount.path} an app without an OpenAPI registry. Build it with OpenAPIHono and createXRoute, which gives each route its xEnabledBy.`,
+      );
+    }
+    for (const definition of mount.app.openAPIRegistry.definitions) {
+      if (definition.type !== 'route' || 'x-enabled-by' in definition.route) continue;
+      const { method, path } = definition.route;
+      throw new Error(
+        `Module '${moduleName}' declares product '${entityType}', but its route ${method.toUpperCase()} ${path} at ${mount.path} has no xEnabledBy. It would stay open while the product is switched off: give the route xEnabledBy: { product: '${entityType}' }.`,
+      );
+    }
+  }
 }
 
 /** Every module's route mounts, in the registration order the entrypoint applies them in. */

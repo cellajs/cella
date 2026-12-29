@@ -17,7 +17,7 @@ const sourceRoots = ['shared/src', 'backend/src', 'frontend/src', 'yjs/src', 'cd
 const engineImportPattern =
   /import\s*(?:type\s*)?\{[^}]*\b(?:getDecision|getDecisionsPerRow|getDecisionsForAccesses|readGrantsOf|channelReadGrantsOf|mayAssignRole)\b[^}]*\}\s*from\s*['"][^'"]+['"]/s;
 
-const walk = (dir: string): string[] => {
+function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -31,7 +31,7 @@ const walk = (dir: string): string[] => {
     }
   }
   return out;
-};
+}
 
 // Production code reaches the permission engine only through the wrappers in `check-access.ts`: no other file decides on rules of its own.
 describe('permission engine boundary', () => {

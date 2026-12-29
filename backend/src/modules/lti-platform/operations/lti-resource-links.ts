@@ -43,14 +43,6 @@ const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
   updatedBy: link.updatedBy,
 });
 
-/** Loads an organization resource link and checks `update` permission on its channel. */
-async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: string) {
-  const link = await findLtiResourceLink(ctx, { id, organizationId: ctx.var.organizationId });
-  if (!link) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  await getValidChannel(ctx, link.channelId, link.channelType, 'update');
-  return link;
-}
-
 /** Lists a channel's active LTI tabs accessible to the caller using launch eligibility rules. */
 export async function listLtiResourceLinksOp(
   ctx: UserContext & OrgContext,
@@ -147,6 +139,14 @@ export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id:
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)
     log.info(`LTI resource link switched ${changes.enabled ? 'on' : 'off'}`, { resourceLinkId: link.id, installationId: link.installationId });
   return withActorRef(ctx, toLtiResourceLink(updated, found.client.name));
+}
+
+/** Loads an organization resource link and checks `update` permission on its channel. */
+async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: string) {
+  const link = await findLtiResourceLink(ctx, { id, organizationId: ctx.var.organizationId });
+  if (!link) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
+  await getValidChannel(ctx, link.channelId, link.channelType, 'update');
+  return link;
 }
 
 /** Deletes an LTI resource link and its active launch records. */

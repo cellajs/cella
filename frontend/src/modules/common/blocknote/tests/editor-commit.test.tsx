@@ -46,10 +46,10 @@ type CustomPartialBlock = PartialBlock<
 const headless = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true, extensions: [checklistExtension()] });
 
 /** The editor's serialization of `blocks`: an untouched editor holds exactly this string. */
-const serialize = (blocks: CustomPartialBlock[]) => {
+function serialize(blocks: CustomPartialBlock[]) {
   headless.replaceBlocks(headless.document, blocks);
   return JSON.stringify(headless.document);
-};
+}
 
 const checklist = (text: string): CustomPartialBlock[] => [{ id: 'item', type: 'checklistItem', content: text }];
 const stored = serialize(checklist('todo'));
@@ -101,7 +101,7 @@ type BlockNoteProps = Partial<ComponentProps<typeof BlockNote>>;
 type HostProps = Partial<ComponentProps<typeof CollaborativeBlockNote>>;
 
 /** With Yjs off, `CollaborativeBlockNote` hosts the standalone editor on the stored description. */
-const withYjsOff = () => {
+function withYjsOff() {
   const enabled = appConfig.services.yjs.enabled;
   beforeEach(() => {
     appConfig.services.yjs.enabled = false;
@@ -109,7 +109,7 @@ const withYjsOff = () => {
   afterEach(() => {
     appConfig.services.yjs.enabled = enabled;
   });
-};
+}
 
 const renderHost = (props: HostProps) =>
   act(async () =>

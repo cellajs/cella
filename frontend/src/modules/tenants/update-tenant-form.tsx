@@ -31,23 +31,6 @@ type SignInMethod = Tenant['authMethods'][number];
 
 export const updateTenantFormId = (tenantId: string) => `update-tenant-${tenantId}`;
 
-function StatusHelp() {
-  const { t } = useTranslation();
-
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
-      {tenantStatuses.map((status) => (
-        <Fragment key={status}>
-          <dt className="font-medium">
-            <TenantStatus status={status} />
-          </dt>
-          <dd>{t(`c:tenant_status_description.${status}`, { days: appConfig.retention.deletedDays })}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
 export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
@@ -118,5 +101,22 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
         </FormActions>
       </form>
     </FormProvider>
+  );
+}
+
+function StatusHelp() {
+  const { t } = useTranslation();
+
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
+      {tenantStatuses.map((status) => (
+        <Fragment key={status}>
+          <dt className="font-medium">
+            <TenantStatus status={status} />
+          </dt>
+          <dd>{t(`c:tenant_status_description.${status}`, { days: appConfig.retention.deletedDays })}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }

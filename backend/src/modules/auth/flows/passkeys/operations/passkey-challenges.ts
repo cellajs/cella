@@ -52,7 +52,7 @@ interface IssuePasskeyChallengeOpts {
  * Hands this browser a new challenge for `purpose` and drops its previous one; the row stores only the hash.
  * @returns The challenge (32 random bytes, base64url) and `userId`'s passkeys with their reported transports.
  */
-export const issuePasskeyChallenge = async (ctx: RequestContext, { purpose, userId }: IssuePasskeyChallengeOpts) => {
+export async function issuePasskeyChallenge(ctx: RequestContext, { purpose, userId }: IssuePasskeyChallengeOpts) {
   const previous = getAuthCookie(ctx, 'passkey-challenge');
   if (previous) await deletePasskeyChallenge(dbCtx, { challengeHash: hashToken(previous) });
 
@@ -65,31 +65,14 @@ export const issuePasskeyChallenge = async (ctx: RequestContext, { purpose, user
   const passkeys = userId ? await findPasskeyCredentialsByUser(dbCtx, { userId }) : [];
   const credentials = passkeys.map(({ credentialId, transports }) => (transports ? { id: credentialId, transports } : { id: credentialId }));
   return { challenge, credentials };
-};
-
-/**
- * Deletes this browser's challenge before checking the response: each challenge is consumed once, pass or fail.
- * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is already used or expired,
- *   was issued for another purpose, or for another account than `userId`.
- */
-const spendPasskeyChallenge = async (ctx: RequestContext, purpose: PasskeyChallengePurpose, userId?: string) => {
-  const challenge = getAuthCookie(ctx, 'passkey-challenge');
-  deleteAuthCookie(ctx, 'passkey-challenge');
-  if (!challenge) throw verificationFailed();
-
-  const issued = await deletePasskeyChallenge(dbCtx, { challengeHash: hashToken(challenge) });
-  if (!issued || issued.purpose !== purpose || isExpiredDate(issued.expiresAt)) throw verificationFailed();
-  if (issued.userId !== (userId ?? null)) throw verificationFailed();
-
-  return challenge;
-};
+}
 
 /**
  * Verifies a passkey registration response against the registration challenge this browser holds for `userId`.
  * @throws AppError 401 `passkey_verification_failed` without an active registration challenge, 400
  *   `passkey_registration_failed` for a response that does not verify.
  */
-export const verifyPasskeyRegistration = async (ctx: RequestContext, attestation: WebAuthnAttestation, userId: string) => {
+export async function verifyPasskeyRegistration(ctx: RequestContext, attestation: WebAuthnAttestation, userId: string) {
   const challenge = await spendPasskeyChallenge(ctx, 'registration', userId);
 
   const { verified, registrationInfo } = await verifyRegistrationResponse({
@@ -119,7 +102,24 @@ export const verifyPasskeyRegistration = async (ctx: RequestContext, attestation
     backupEligible: credentialDeviceType === 'multiDevice',
     backupState: credentialBackedUp,
   };
-};
+}
+
+/**
+ * Deletes this browser's challenge before checking the response: each challenge is consumed once, pass or fail.
+ * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is already used or expired,
+ *   was issued for another purpose, or for another account than `userId`.
+ */
+async function spendPasskeyChallenge(ctx: RequestContext, purpose: PasskeyChallengePurpose, userId?: string) {
+  const challenge = getAuthCookie(ctx, 'passkey-challenge');
+  deleteAuthCookie(ctx, 'passkey-challenge');
+  if (!challenge) throw verificationFailed();
+
+  const issued = await deletePasskeyChallenge(dbCtx, { challengeHash: hashToken(challenge) });
+  if (!issued || issued.purpose !== purpose || isExpiredDate(issued.expiresAt)) throw verificationFailed();
+  if (issued.userId !== (userId ?? null)) throw verificationFailed();
+
+  return challenge;
+}
 
 interface VerifyPasskeyAssertionOpts {
   assertion: WebAuthnAssertion;
@@ -134,7 +134,7 @@ interface VerifyPasskeyAssertionOpts {
  * @throws AppError 401 `passkey_verification_failed`, or 404 `passkey_not_found` for a credential that is not
  *   registered (to the account `userId` specifies).
  */
-export const verifyPasskeyAssertion = async (ctx: RequestContext, { assertion, purpose, userId }: VerifyPasskeyAssertionOpts): Promise<string> => {
+export async function verifyPasskeyAssertion(ctx: RequestContext, { assertion, purpose, userId }: VerifyPasskeyAssertionOpts): Promise<string> {
   const challenge = await spendPasskeyChallenge(ctx, purpose, userId);
 
   const passkey = await findPasskeyByCredentialId(dbCtx, { credentialId: assertion.id, userId });
@@ -161,4 +161,4 @@ export const verifyPasskeyAssertion = async (ctx: RequestContext, { assertion, p
   if (!stored) throw verificationFailed();
 
   return passkey.userId;
-};
+}

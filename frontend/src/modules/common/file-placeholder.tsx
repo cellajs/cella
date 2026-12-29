@@ -39,10 +39,10 @@ export const getFileKind = (contentType?: string, name?: string): FileKind => fi
 
 export const fileKindView = (kind: FileKindName): FileKind => fileKinds[kind];
 
-export const isTextFile = (contentType?: string, name?: string) => {
+export function isTextFile(contentType?: string, name?: string) {
   const type = textFileTypeOf(name) ?? contentType;
   return !!type && (type.startsWith('text/') || type.includes('json'));
-};
+}
 
 interface FilePlaceholderProps {
   contentType?: string;

@@ -102,7 +102,7 @@ const claimsOf = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const seedConnection = async (overrides: Partial<InsertConnectionModel> = {}) => {
+async function seedConnection(overrides: Partial<InsertConnectionModel> = {}) {
   const organization = await createTestOrganization();
   const [connection] = await db
     .insert(connectionsTable)
@@ -119,7 +119,7 @@ const seedConnection = async (overrides: Partial<InsertConnectionModel> = {}) =>
     })
     .returning();
   return { organization, connection };
-};
+}
 
 const identitiesOf = (userId: string) => db.select().from(identitiesTable).where(eq(identitiesTable.userId, userId));
 const membershipsOf = (userId: string) => db.select().from(membershipsTable).where(eq(membershipsTable.userId, userId));

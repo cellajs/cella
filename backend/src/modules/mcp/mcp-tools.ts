@@ -47,71 +47,22 @@ const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => s
 /** Whether a path param value would run another route than its tool's: `new URL` resolves dots, and a colon starts a custom method. */
 const isUnroutable = (value: string) => value === '' || value === '.' || value === '..' || value.includes(':');
 
-/** `schema` without `stx`, which is never model input: a field sent without a time counts as edited on arrival. */
-function withoutStx(schema: z.ZodType): z.ZodType {
-  if (isZodObject(schema) && 'stx' in schema.shape) {
-    // Rebuild from shape because `.omit()` rejects refined objects; the route schema still validates the call.
-    const { stx: _stx, ...shape } = schema.shape;
-    return z.object(shape);
-  }
-  if (schema instanceof z.ZodArray) {
-    const item = withoutStx(schema.element as z.ZodType);
-    if (item !== schema.element) {
-      const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0])?.description;
-      const rebuilt = z.array(item);
-      return arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt;
-    }
-  }
-  return schema;
-}
-
-/** JSON Schema for `tools/list`, open to new members in an output, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
-function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, {
-    io,
-    unrepresentable: 'any',
-    override: ({ zodSchema, jsonSchema }) => {
-      const meta = zodSchema instanceof z.ZodType ? getOpenApiMetadata(zodSchema) : undefined;
-      if (meta?.description && !jsonSchema.description) jsonSchema.description = meta.description;
-      if (meta?.example !== undefined && jsonSchema.examples === undefined) jsonSchema.examples = [meta.example];
-      // A client validates results against the tool list it cached: a closed object would reject a member added since.
-      if (io === 'output' && jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
-    },
-  });
-  if (io === 'input' && json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
-  return json;
-}
-
-/** Derives an MCP `outputSchema` from the route's 200 or 201 JSON response when it is an object schema. */
-function extractOutputSchema(route: RouteConfig): Record<string, unknown> | undefined {
-  const responses = route.responses as Record<string | number, { content?: Record<string, { schema?: unknown }> }> | undefined;
-  const ok = responses?.[200] ?? responses?.[201] ?? responses?.['200'] ?? responses?.['201'];
-  const schema = ok?.content?.['application/json']?.schema;
-  if (!(schema instanceof z.ZodType)) return undefined;
-  const json = toJsonSchema(schema, 'output');
-  return json.type === 'object' ? json : undefined;
-}
-
 /** Problem members left out of an outcome's detail: every fixed one but `entityType`, and `field`, which leads the text. */
 const omittedMembers = new Set([...Object.keys(apiErrorSchema.omit({ entityType: true }).shape), 'field']);
 
-/**
- * Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals.
- * The detail ends with the problem's other members as JSON, such as `retryAfter` or `reason`; a 5xx adds `retryAfter` alone.
- */
-async function toOutcome(response: Response): Promise<McpToolOutcome> {
-  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
-  if (response.ok) return { ok: true, output: body };
-  const problem = isRecord(body) ? body : {};
-  if (response.status === 403 && problem.reason === 'insufficient_scope' && typeof problem.scope === 'string')
-    return { ok: false, missingScope: problem.scope };
-  const type = typeof problem.type === 'string' ? problem.type : undefined;
-  const failed = response.status >= 500;
-  const members = Object.entries(problem).filter(([key]) => (failed ? key === 'retryAfter' : !omittedMembers.has(key)));
-  const suffix = members.length ? ` ${JSON.stringify(Object.fromEntries(members))}` : '';
-  if (failed) return { ok: false, type: type ?? 'server_error', detail: `Internal server error${suffix}` };
-  const detail = `${typeof problem.detail === 'string' ? problem.detail : response.statusText}${suffix}`;
-  return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
+/** Builds one MCP tool per route with `xMcpTool` on the given mounted app. */
+export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
+  const tools: McpTool[] = [];
+  for (const definition of app.openAPIRegistry.definitions) {
+    if (definition.type !== 'route') continue;
+    const route: RouteConfig & GenOperationExtensions = definition.route;
+    const spec = route['x-mcp-tool'];
+    if (!spec) continue;
+    const tool = buildTool(app, route, spec);
+    if (tools.some((existing) => existing.name === tool.name)) throw new Error(`[MCP] Tool ${tool.name} is registered twice`);
+    tools.push(tool);
+  }
+  return tools;
 }
 
 function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExtensions, spec: XMcpTool): McpTool {
@@ -204,19 +155,68 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExten
   };
 }
 
-/** Builds one MCP tool per route with `xMcpTool` on the given mounted app. */
-export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
-  const tools: McpTool[] = [];
-  for (const definition of app.openAPIRegistry.definitions) {
-    if (definition.type !== 'route') continue;
-    const route: RouteConfig & GenOperationExtensions = definition.route;
-    const spec = route['x-mcp-tool'];
-    if (!spec) continue;
-    const tool = buildTool(app, route, spec);
-    if (tools.some((existing) => existing.name === tool.name)) throw new Error(`[MCP] Tool ${tool.name} is registered twice`);
-    tools.push(tool);
+/** `schema` without `stx`, which is never model input: a field sent without a time counts as edited on arrival. */
+function withoutStx(schema: z.ZodType): z.ZodType {
+  if (isZodObject(schema) && 'stx' in schema.shape) {
+    // Rebuild from shape because `.omit()` rejects refined objects; the route schema still validates the call.
+    const { stx: _stx, ...shape } = schema.shape;
+    return z.object(shape);
   }
-  return tools;
+  if (schema instanceof z.ZodArray) {
+    const item = withoutStx(schema.element as z.ZodType);
+    if (item !== schema.element) {
+      const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0])?.description;
+      const rebuilt = z.array(item);
+      return arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt;
+    }
+  }
+  return schema;
+}
+
+/** Derives an MCP `outputSchema` from the route's 200 or 201 JSON response when it is an object schema. */
+function extractOutputSchema(route: RouteConfig): Record<string, unknown> | undefined {
+  const responses = route.responses as Record<string | number, { content?: Record<string, { schema?: unknown }> }> | undefined;
+  const ok = responses?.[200] ?? responses?.[201] ?? responses?.['200'] ?? responses?.['201'];
+  const schema = ok?.content?.['application/json']?.schema;
+  if (!(schema instanceof z.ZodType)) return undefined;
+  const json = toJsonSchema(schema, 'output');
+  return json.type === 'object' ? json : undefined;
+}
+
+/** JSON Schema for `tools/list`, open to new members in an output, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
+function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, {
+    io,
+    unrepresentable: 'any',
+    override: ({ zodSchema, jsonSchema }) => {
+      const meta = zodSchema instanceof z.ZodType ? getOpenApiMetadata(zodSchema) : undefined;
+      if (meta?.description && !jsonSchema.description) jsonSchema.description = meta.description;
+      if (meta?.example !== undefined && jsonSchema.examples === undefined) jsonSchema.examples = [meta.example];
+      // A client validates results against the tool list it cached: a closed object would reject a member added since.
+      if (io === 'output' && jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
+    },
+  });
+  if (io === 'input' && json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
+  return json;
+}
+
+/**
+ * Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals.
+ * The detail ends with the problem's other members as JSON, such as `retryAfter` or `reason`; a 5xx adds `retryAfter` alone.
+ */
+async function toOutcome(response: Response): Promise<McpToolOutcome> {
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.ok) return { ok: true, output: body };
+  const problem = isRecord(body) ? body : {};
+  if (response.status === 403 && problem.reason === 'insufficient_scope' && typeof problem.scope === 'string')
+    return { ok: false, missingScope: problem.scope };
+  const type = typeof problem.type === 'string' ? problem.type : undefined;
+  const failed = response.status >= 500;
+  const members = Object.entries(problem).filter(([key]) => (failed ? key === 'retryAfter' : !omittedMembers.has(key)));
+  const suffix = members.length ? ` ${JSON.stringify(Object.fromEntries(members))}` : '';
+  if (failed) return { ok: false, type: type ?? 'server_error', detail: `Internal server error${suffix}` };
+  const detail = `${typeof problem.detail === 'string' ? problem.detail : response.statusText}${suffix}`;
+  return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
 }
 
 let appTools: Promise<readonly McpTool[]> | undefined;

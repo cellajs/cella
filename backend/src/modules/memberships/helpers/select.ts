@@ -22,15 +22,15 @@ export const membershipBaseSelect: MembershipBaseSelect = pick(getColumns(member
 export const toMembershipBase = (membership: MembershipBase): MembershipBase => pick(membership, membershipBaseKeys);
 
 /** A membership as `readerId` may see it; hide, mute and menu order are left out unless it is the reader's own. */
-export const membershipShownTo = <M extends Pick<MembershipBase, 'userId' | MemberSettingKey>>(
+export function membershipShownTo<M extends Pick<MembershipBase, 'userId' | MemberSettingKey>>(
   membership: M,
   readerId: string,
-): M | Omit<M, MemberSettingKey> => {
+): M | Omit<M, MemberSettingKey> {
   if (membership.userId === readerId) return membership;
   const shown = { ...membership };
   for (const key of memberSettingKeys) Reflect.deleteProperty(shown, key);
   return shown;
-};
+}
 
 /** Whether an `actor.bindings` element is a user's membership row; a service account's binding is not. */
 export const isMembershipRow = (grant: ActorBinding): grant is MembershipBase => 'userId' in grant;

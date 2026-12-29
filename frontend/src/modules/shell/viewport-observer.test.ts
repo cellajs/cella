@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { initViewportObserver } from '~/modules/shell/viewport-observer';
 
 let frames: FrameRequestCallback[] = [];
-const flushFrames = () => {
+function flushFrames() {
   const pending = frames;
   frames = [];
   for (const frame of pending) frame(0);
-};
+}
 
 describe('initViewportObserver', () => {
   it('ignores browser chrome lag below keyboard size', () => {

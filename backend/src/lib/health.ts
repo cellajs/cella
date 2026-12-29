@@ -19,19 +19,6 @@ import { log } from '#/utils/logger';
 /** One database check per 5 s, shared by concurrent requests: a check opens a connection and the route is public. */
 const databaseCache = new TTLCache<boolean>({ maxEntries: 1, defaultTtlMs: 5_000 });
 
-/** Checks the database on a connection of its own: a frozen server counts as unreachable at the check's deadline. */
-function checkDatabase(): Promise<boolean> {
-  const pool = baseDb.$client;
-  if (!isPool(pool)) return Promise.resolve(false);
-  return databaseCache.load('database', () => databaseResponds(pool.options));
-}
-
-function gradeCdcSocket(): HealthComponent {
-  const received = cdcSocket.getHealthReport();
-  const report = received && { health: received.health, ageMs: Date.now() - received.receivedAt.getTime() };
-  return gradeCdc(cdcSocket.isConnected(), report);
-}
-
 /** One jobs read per 10 s, shared by concurrent requests: a read scans the whole job table and the route is public. */
 const jobsCache = new TTLCache<HealthComponent>({ maxEntries: 1, defaultTtlMs: 10_000 });
 
@@ -42,18 +29,8 @@ const cachedJobsGrade = () => jobsCache.load('jobs', gradeJobStore);
 
 const jobsUnreadable: HealthComponent = { status: 'degraded', reason: 'jobs_unreadable' };
 
-async function gradeJobStore(): Promise<HealthComponent> {
-  try {
-    return gradeJobs(
-      await findJobsHealth(),
-      getBackendJobs().map(({ name }) => name),
-    );
-  } catch (err) {
-    // The diagnostics are public, and a failed query's message is its SQL: the log line states the database's reason.
-    log.error('Reading the job store for health failed', { err });
-    return jobsUnreadable;
-  }
-}
+/** Health routes for both listeners, returning the release SHA required by the load balancer contract. */
+export const healthEndpoint = createHealthEndpoint({ version: env.RELEASE_SHA, components: getHealthComponents });
 
 /** Grades every dependency and sibling service this service checks, one component per name, and adds the app's. */
 async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
@@ -81,5 +58,28 @@ async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
   return components;
 }
 
-/** Health routes for both listeners, returning the release SHA required by the load balancer contract. */
-export const healthEndpoint = createHealthEndpoint({ version: env.RELEASE_SHA, components: getHealthComponents });
+/** Checks the database on a connection of its own: a frozen server counts as unreachable at the check's deadline. */
+function checkDatabase(): Promise<boolean> {
+  const pool = baseDb.$client;
+  if (!isPool(pool)) return Promise.resolve(false);
+  return databaseCache.load('database', () => databaseResponds(pool.options));
+}
+
+async function gradeJobStore(): Promise<HealthComponent> {
+  try {
+    return gradeJobs(
+      await findJobsHealth(),
+      getBackendJobs().map(({ name }) => name),
+    );
+  } catch (err) {
+    // The diagnostics are public, and a failed query's message is its SQL: the log line states the database's reason.
+    log.error('Reading the job store for health failed', { err });
+    return jobsUnreadable;
+  }
+}
+
+function gradeCdcSocket(): HealthComponent {
+  const received = cdcSocket.getHealthReport();
+  const report = received && { health: received.health, ageMs: Date.now() - received.receivedAt.getTime() };
+  return gradeCdc(cdcSocket.isConnected(), report);
+}

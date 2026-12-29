@@ -40,7 +40,7 @@ import { clearSecurityTestData } from './helpers';
 setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 
 /** Fails the next read from `table` with the error a pool without a free connection throws. */
-const failNextReadOf = (table: PgTable) => {
+function failNextReadOf(table: PgTable) {
   const prototype = PgAsyncDatabase.prototype;
   // The `select` overloads share one runtime shape: the mock forwards `fields` as given.
   const original = prototype.select as (this: typeof prototype, fields?: unknown) => { from: (source: unknown) => unknown };
@@ -55,7 +55,7 @@ const failNextReadOf = (table: PgTable) => {
     return builder as never;
   });
   onTestFinished(() => spy.mockRestore());
-};
+}
 
 /** A magic link row for `user`, optionally already opened with a single-use token (hash at rest). */
 const magicLink = (user: { id: string; email: string }, opened?: { singleUse: string }) =>

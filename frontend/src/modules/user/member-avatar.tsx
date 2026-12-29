@@ -13,6 +13,37 @@ interface MemberAvatarProps {
   className?: string;
 }
 
+interface MemberAvatarGroupProps {
+  members: MemberAvatarProps['member'][];
+  /** Count of all members; those beyond `members` fold into a +N bubble. */
+  total: number;
+  /** Sizes each avatar and the bubble alike. */
+  itemClassName: string;
+  className?: string;
+}
+
+export function MemberAvatarGroup({ members, total, itemClassName, className }: MemberAvatarGroupProps) {
+  const overflow = total - members.length;
+
+  return (
+    <AvatarGroup className={className}>
+      {members.map((member) => (
+        <MemberAvatar key={member.id} member={member} className={cn('border-background/70', itemClassName)} />
+      ))}
+      {overflow > 0 && (
+        <div
+          className={cn(
+            'border-background/70 more-contrast:border-black/85 bg-muted/75 more-contrast:text-foreground text-muted-foreground z-10 flex items-center justify-center rounded-full border-2 bg-clip-padding text-xs font-semibold tracking-tighter backdrop-blur-xs',
+            itemClassName,
+          )}
+        >
+          +{formatCount(overflow)}
+        </div>
+      )}
+    </AvatarGroup>
+  );
+}
+
 function MemberAvatar({ member, className }: MemberAvatarProps) {
   const openUserSheet = useOpenUserSheet();
 
@@ -44,36 +75,5 @@ function MemberAvatar({ member, className }: MemberAvatarProps) {
         {avatar}
       </button>
     </TooltipButton>
-  );
-}
-
-interface MemberAvatarGroupProps {
-  members: MemberAvatarProps['member'][];
-  /** Count of all members; those beyond `members` fold into a +N bubble. */
-  total: number;
-  /** Sizes each avatar and the bubble alike. */
-  itemClassName: string;
-  className?: string;
-}
-
-export function MemberAvatarGroup({ members, total, itemClassName, className }: MemberAvatarGroupProps) {
-  const overflow = total - members.length;
-
-  return (
-    <AvatarGroup className={className}>
-      {members.map((member) => (
-        <MemberAvatar key={member.id} member={member} className={cn('border-background/70', itemClassName)} />
-      ))}
-      {overflow > 0 && (
-        <div
-          className={cn(
-            'border-background/70 more-contrast:border-black/85 bg-muted/75 more-contrast:text-foreground text-muted-foreground z-10 flex items-center justify-center rounded-full border-2 bg-clip-padding text-xs font-semibold tracking-tighter backdrop-blur-xs',
-            itemClassName,
-          )}
-        >
-          +{formatCount(overflow)}
-        </div>
-      )}
-    </AvatarGroup>
   );
 }

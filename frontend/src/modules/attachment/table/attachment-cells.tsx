@@ -32,6 +32,10 @@ interface AttachmentCellProps {
 
 const linkThumbnailClass = 'size-8 shrink-0 rounded-md transition-transform sm:group-hover/cell-button:scale-110';
 
+export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
+  return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} /> : <FileThumbnailCell row={row} tabIndex={tabIndex} />;
+}
+
 /** A link's cell opens the page in a new browser tab: the row holds no file to open or save. */
 function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; tabIndex: number; download?: boolean }) {
   const { t } = useTranslation();
@@ -59,10 +63,6 @@ function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; ta
       )}
     </Button>
   );
-}
-
-export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
-  return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} /> : <FileThumbnailCell row={row} tabIndex={tabIndex} />;
 }
 
 function FileThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
@@ -116,22 +116,6 @@ function UploadStatusBadge({ row }: Pick<AttachmentCellProps, 'row'>) {
   );
 }
 
-/** Saves the stored blob, else the cloud file; throws when neither exists. */
-async function saveAttachment(row: Attachment, download: (url: string, filename: string) => Promise<unknown>) {
-  const local = await attachmentStorage.createBlobUrlWithVariant(row.id, 'original', true);
-  if (local) {
-    try {
-      await download(local.url, row.filename);
-    } finally {
-      URL.revokeObjectURL(local.url);
-    }
-    return;
-  }
-  const url = await getCloudUrl(row, 'original');
-  if (!url) throw new Error('No cloud URL for attachment');
-  await download(url, row.filename);
-}
-
 export function DownloadCell({ row, tabIndex }: AttachmentCellProps) {
   return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} download /> : <FileDownloadCell row={row} tabIndex={tabIndex} />;
 }
@@ -174,6 +158,22 @@ function FileDownloadCell({ row, tabIndex }: AttachmentCellProps) {
       )}
     </Button>
   );
+}
+
+/** Saves the stored blob, else the cloud file; throws when neither exists. */
+async function saveAttachment(row: Attachment, download: (url: string, filename: string) => Promise<unknown>) {
+  const local = await attachmentStorage.createBlobUrlWithVariant(row.id, 'original', true);
+  if (local) {
+    try {
+      await download(local.url, row.filename);
+    } finally {
+      URL.revokeObjectURL(local.url);
+    }
+    return;
+  }
+  const url = await getCloudUrl(row, 'original');
+  if (!url) throw new Error('No cloud URL for attachment');
+  await download(url, row.filename);
 }
 
 /** A row not in the cache (an unsynced upload) has nothing to edit yet. */

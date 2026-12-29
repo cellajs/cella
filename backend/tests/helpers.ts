@@ -77,10 +77,10 @@ export const emailsTo = (email: string) => sentEmails().filter(({ recipient }) =
 export const waitForEmail = (assert: () => void) => vi.waitFor(assert, { timeout: 10_000 });
 
 /** Sends this test's email through the real Brevo path and fails its next request like an unreachable Brevo. */
-export const failNextEmailSend = () => {
+export function failNextEmailSend() {
   onTestFinished(overrideConfig(env, { BREVO_API_KEY: 'test-brevo-key' }));
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError('fetch failed'));
-};
+}
 
 /** Ends the window of every bucket under `keyPrefix`; email caps keep their buckets across tests and runs. */
 export const endRateLimitWindows = (keyPrefix: string) => maintenanceDb.delete(rateLimitsTable).where(like(rateLimitsTable.key, `${keyPrefix}:%`));
@@ -141,11 +141,11 @@ export async function createMfaToken(user: { id: string; email: string }, authMe
 export const testTotpSecret = 'JBSWY3DPEHPK3PXP';
 
 /** The authenticator code for `secret` in the time step `stepsAhead` steps from now (0: the current code). */
-export const totpCode = (secret = testTotpSecret, stepsAhead = 0) => {
+export function totpCode(secret = testTotpSecret, stepsAhead = 0) {
   const { intervalInSeconds, digits } = appConfig.totp;
   const now = Math.floor(Date.now() / 1000);
   return generateTOTP(decodeBase32(secret), intervalInSeconds, digits, now + stepsAhead * intervalInSeconds);
-};
+}
 
 /** The current code with its first digit changed. */
 export const wrongTotpCode = (secret = testTotpSecret) => totpCode(secret).replace(/^./, (digit) => String((Number(digit) + 5) % 10));
@@ -358,14 +358,14 @@ export function authCookie(name: CookieName, content: string, maxAgeSeconds = 60
 }
 
 /** One Set-Cookie line (or `Cookie` pair) as a browser reads it: a past expiry or an empty value leaves no cookie. */
-const readSetCookie = (line: string) => {
+function readSetCookie(line: string) {
   const [pair, ...attributes] = line.split(';');
   const index = pair.indexOf('=');
   const name = index > 0 ? pair.slice(0, index).trim() : '';
   const value = pair.slice(index + 1).trim();
   const removed = !value || attributes.some((attribute) => /^\s*(max-age=0|expires=.*1970)/i.test(attribute));
   return { name, pair: `${name}=${value}`, line, removed };
-};
+}
 
 /** The last Set-Cookie line for the auth cookie `name`: a browser keeps the last one. */
 const lastSetCookie = (response: Response, name: CookieName) =>

@@ -27,13 +27,20 @@ if (!isObjectStorageConfigured()) {
 
 const s3Client = getS3Client();
 
-async function readOrigins(bucket: string): Promise<string[]> {
-  try {
-    const current = await s3Client.send(new GetBucketCorsCommand({ Bucket: bucket }));
-    return [...new Set(current.CORSRules?.flatMap((r) => r.AllowedOrigins ?? []) ?? [])];
-  } catch (err) {
-    if (err instanceof Error && err.name === 'NoSuchCORSConfiguration') return [];
-    throw err;
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+
+async function main(): Promise<void> {
+  console.info(`Adding origin(s) ${requestedOrigins.join(', ')} to CORS on ${buckets.length} bucket(s)`);
+
+  for (const bucket of buckets) {
+    try {
+      await addOrigins(bucket);
+    } catch (err) {
+      warnSpinner(`${bucket}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 }
 
@@ -54,19 +61,12 @@ async function addOrigins(bucket: string): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  console.info(`Adding origin(s) ${requestedOrigins.join(', ')} to CORS on ${buckets.length} bucket(s)`);
-
-  for (const bucket of buckets) {
-    try {
-      await addOrigins(bucket);
-    } catch (err) {
-      warnSpinner(`${bucket}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+async function readOrigins(bucket: string): Promise<string[]> {
+  try {
+    const current = await s3Client.send(new GetBucketCorsCommand({ Bucket: bucket }));
+    return [...new Set(current.CORSRules?.flatMap((r) => r.AllowedOrigins ?? []) ?? [])];
+  } catch (err) {
+    if (err instanceof Error && err.name === 'NoSuchCORSConfiguration') return [];
+    throw err;
   }
 }
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});

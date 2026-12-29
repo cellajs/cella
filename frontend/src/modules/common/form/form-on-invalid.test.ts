@@ -11,11 +11,11 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
 
 const { defaultOnInvalid } = await import('~/modules/common/form/form-on-invalid');
 
-const toastedLines = () => {
+function toastedLines() {
   const description = toaster.error.mock.lastCall?.[1]?.description as ReactElement<{ children: ReactElement<{ children: string }>[] }>;
   expect(isValidElement(description)).toBe(true);
   return description.props.children.map((line) => line.props.children);
-};
+}
 
 beforeAll(async () => {
   await i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], defaultNS: 'c' });

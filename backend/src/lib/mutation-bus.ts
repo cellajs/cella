@@ -50,13 +50,6 @@ export function onMutation<E extends MutationEventType>(event: E, handler: Mutat
 
 let capturedTables: Map<string, Table> | undefined;
 
-const tableOf = (event: MutationEventType): Table => {
-  capturedTables ??= new Map(Object.entries({ ...entityTables, ...resourceTables }));
-  const table = capturedTables.get(event.slice(0, event.indexOf('.')));
-  if (!table) throw new Error(`[mutation-bus] ${event} identifies no captured table`);
-  return table;
-};
-
 /** Awaits handlers in registration order and rejects on the first error; a transactional ctx joins the write. */
 export async function dispatchMutation<E extends MutationEventType>(ctx: MutationContext<E>, event: E, rows: MutationRows<E>): Promise<void> {
   const eventHandlers = handlers.get(event);
@@ -67,4 +60,11 @@ export async function dispatchMutation<E extends MutationEventType>(ctx: Mutatio
   const { before, after }: { before?: HandedRows<E>; after?: HandedRows<E> } = rows;
   const handed = { ...rows, ...(before && { before: hand(before) }), ...(after && { after: hand(after) }) };
   for (const handler of eventHandlers) await handler(ctx, handed);
+}
+
+function tableOf(event: MutationEventType): Table {
+  capturedTables ??= new Map(Object.entries({ ...entityTables, ...resourceTables }));
+  const table = capturedTables.get(event.slice(0, event.indexOf('.')));
+  if (!table) throw new Error(`[mutation-bus] ${event} identifies no captured table`);
+  return table;
 }

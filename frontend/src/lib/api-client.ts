@@ -17,24 +17,11 @@ import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
 import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
 
-// 4xx statuses omit `type` so HTTP status determines the error.
-const apiErrorFromStatus = (status: number) => {
-  const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
-  return new ApiError({ status, type, severity: status >= 500 ? 'error' : 'warn' });
-};
-
 // Matches RFC 9457 API error bodies while passing through extension members.
 const errorBodySchema = zApiError.partial().required({ type: true, status: true }).loose();
 
-const failedResponseError = async (response: Response) => {
-  const body = errorBodySchema.safeParse(await response.json().catch(() => null)).data;
-  const error = body ? new ApiError(body) : apiErrorFromStatus(response.status);
-  if (error.type === 'service_unavailable') serverDownStore.getState().setDown(true);
-  return error;
-};
-
 /** The SDK's error interceptor: an ok response whose body fails the response check becomes an `ApiError` the user can report. */
-export const rejectedResponseError = (error: unknown, response: Response | undefined, request: Request | undefined) => {
+export function rejectedResponseError(error: unknown, response: Response | undefined, request: Request | undefined) {
   if (!response?.ok || !request || !(error instanceof z.ZodError)) return error;
   const path = new URL(request.url).pathname;
   reportRejectedResponse(error, path, response.status);
@@ -49,7 +36,7 @@ export const rejectedResponseError = (error: unknown, response: Response | undef
     method: request.method,
     path,
   });
-};
+}
 
 // Pending request duration that triggers a connectivity probe for hanging links.
 const responseWaitMs = 3000;
@@ -62,8 +49,32 @@ const jsonBodyLimitMs = 30_000;
 
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
 
+/** Fetches an API request, retrying reads automatically when held by the read rate limit. */
+export async function apiFetch(input: RequestInfo | URL, init?: RequestInit) {
+  // Firefox drops `keepalive` when constructing a Request from another Request.
+  const keepalive = input instanceof Request ? input.keepalive : init?.keepalive;
+  const request = new Request(input, { ...init, credentials: 'include', keepalive });
+  // Only pages that receive update prompts send their release header for `update_required` checks.
+  if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
+  // Embedded session header stays empty until the handoff completes.
+  if (isEmbedded) {
+    request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
+    if (!isPageVisible()) request.headers.set(pageHiddenHeader, 'true');
+  }
+  setPageSessionBaggage(request.headers);
+
+  for (;;) {
+    // Wait for rate-limit headroom before starting per-request timeouts.
+    if (isRead(request)) await waitForReadRateLimit(request.signal);
+    const response = await send(request);
+    if (response.ok) return response;
+    // Only reads wait on the read rate limiter; retry non-read rejections via caller logic.
+    if (!isRead(request) || !isReadRejection(response)) throw await failedResponseError(response);
+  }
+}
+
 // Sends one request and updates connectivity, server-down, rate-limit, and release state.
-const send = async (request: Request): Promise<Response> => {
+async function send(request: Request): Promise<Response> {
   const unreachable = new AbortController();
   const giveUp = () => unreachable.abort();
   const stopListening = onlineManager.subscribe((online) => {
@@ -105,31 +116,20 @@ const send = async (request: Request): Promise<Response> => {
   noteRateLimit(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
-};
+}
 
-/** Fetches an API request, retrying reads automatically when held by the read rate limit. */
-export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  // Firefox drops `keepalive` when constructing a Request from another Request.
-  const keepalive = input instanceof Request ? input.keepalive : init?.keepalive;
-  const request = new Request(input, { ...init, credentials: 'include', keepalive });
-  // Only pages that receive update prompts send their release header for `update_required` checks.
-  if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
-  // Embedded session header stays empty until the handoff completes.
-  if (isEmbedded) {
-    request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
-    if (!isPageVisible()) request.headers.set(pageHiddenHeader, 'true');
-  }
-  setPageSessionBaggage(request.headers);
+async function failedResponseError(response: Response) {
+  const body = errorBodySchema.safeParse(await response.json().catch(() => null)).data;
+  const error = body ? new ApiError(body) : apiErrorFromStatus(response.status);
+  if (error.type === 'service_unavailable') serverDownStore.getState().setDown(true);
+  return error;
+}
 
-  for (;;) {
-    // Wait for rate-limit headroom before starting per-request timeouts.
-    if (isRead(request)) await waitForReadRateLimit(request.signal);
-    const response = await send(request);
-    if (response.ok) return response;
-    // Only reads wait on the read rate limiter; retry non-read rejections via caller logic.
-    if (!isRead(request) || !isReadRejection(response)) throw await failedResponseError(response);
-  }
-};
+// 4xx statuses omit `type` so HTTP status determines the error.
+function apiErrorFromStatus(status: number) {
+  const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
+  return new ApiError({ status, type, severity: status >= 500 ? 'error' : 'warn' });
+}
 
 /** Runtime config for the generated SDK client: {@link https://heyapi.dev/openapi-ts/get-started} */
 export const createClientConfig: CreateClientConfig = (baseConfig) => ({

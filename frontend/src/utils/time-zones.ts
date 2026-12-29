@@ -31,22 +31,12 @@ const zoneName = (zone: string, language: string, style: Intl.DateTimeFormatOpti
   new Intl.DateTimeFormat(language, { timeZone: zone, timeZoneName: style }).formatToParts().find((part) => part.type === 'timeZoneName')?.value ??
   '';
 
-const offsetMinutes = (zone: string) => {
-  const match = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(zoneName(zone, 'en-US', 'shortOffset'));
-  if (!match) return 0;
-  const [, sign, hours, minutes = '0'] = match;
-  return (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
-};
-
-const offsetLabel = (minutes: number) => {
-  const abs = Math.abs(minutes);
-  const rest = abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : '';
-  return `GMT${minutes < 0 ? '-' : '+'}${Math.floor(abs / 60)}${rest}`;
-};
-
 const tables = new Map<string, Map<string, TimeZoneEntry>>();
 
-const entriesByZone = (language: string) => {
+/** Sorted by today's offset, then city. */
+export const timeZoneTable = (language: string) => [...entriesByZone(language).values()];
+
+function entriesByZone(language: string) {
   const cached = tables.get(language);
   if (cached) return cached;
 
@@ -77,13 +67,23 @@ const entriesByZone = (language: string) => {
   const table = new Map(entries.map((entry) => [entry.zone, entry]));
   tables.set(language, table);
   return table;
-};
+}
 
-/** Sorted by today's offset, then city. */
-export const timeZoneTable = (language: string) => [...entriesByZone(language).values()];
+function offsetMinutes(zone: string) {
+  const match = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(zoneName(zone, 'en-US', 'shortOffset'));
+  if (!match) return 0;
+  const [, sign, hours, minutes = '0'] = match;
+  return (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+}
+
+function offsetLabel(minutes: number) {
+  const abs = Math.abs(minutes);
+  const rest = abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : '';
+  return `GMT${minutes < 0 ? '-' : '+'}${Math.floor(abs / 60)}${rest}`;
+}
 
 /** One zone per generic name: the 29 zones of the United States make eight rows. */
-export const countryTimeZones = (country: string, language: string) => {
+export function countryTimeZones(country: string, language: string) {
   const table = entriesByZone(language);
   const names = new Set<string>();
   return (countryZones.get(country) ?? []).flatMap((zone) => {
@@ -92,24 +92,24 @@ export const countryTimeZones = (country: string, language: string) => {
     names.add(entry.genericName);
     return [entry];
   });
-};
+}
 
-export const soleTimeZone = (country: string, language: string) => {
+export function soleTimeZone(country: string, language: string) {
   const zones = countryTimeZones(country, language);
   return zones.length === 1 ? zones[0].zone : undefined;
-};
+}
 
 /** The device's zone as `countries.json` spells it: an older ICU returns Europe/Kiev for Europe/Kyiv. */
-export const deviceTimeZone = () => {
+export function deviceTimeZone() {
   const device = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (device === 'UTC' || zoneCountries.has(device)) return device;
   for (const zone of zoneCountries.keys()) {
     if (new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone === device) return zone;
   }
   return undefined;
-};
+}
 
-export const deviceCountry = () => {
+export function deviceCountry() {
   const zone = deviceTimeZone();
   return zone ? zoneCountries.get(zone) : undefined;
-};
+}

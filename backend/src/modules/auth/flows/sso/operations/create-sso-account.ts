@@ -26,10 +26,10 @@ const dbCtx = { var: { db: baseDb } };
  * @throws AppError 400 `sso_email_missing` without an address, 409 `sso_email_unproven` for an address the institution
  *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when `maySignUp` rejects it.
  */
-export const createSsoAccount = async (
+export async function createSsoAccount(
   ctx: RequestContext,
   { federation, connection, claims, profile, provenEmail, snapshot }: SsoSignInFacts,
-): Promise<UserWithActorTimes> => {
+): Promise<UserWithActorTimes> {
   const email = profile.email;
   if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { authMethod: federation.key } });
 
@@ -80,4 +80,4 @@ export const createSsoAccount = async (
   log.info('User provisioned through SSO', { userId: created.id, authMethod: federation.key, connectionId: connection.id });
 
   return requireUser(dbCtx, created.id);
-};
+}

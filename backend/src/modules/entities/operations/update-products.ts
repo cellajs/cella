@@ -29,21 +29,21 @@ type RowOutcome<M> =
  * Locks updatable rows for `ids` in id order until the transaction ends; missing or unauthorized ids are omitted.
  * @public
  */
-export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: ActorContext, entityType: K, ids: string[]) => {
+export async function lockUpdatableRows<K extends ProductEntityType>(txCtx: ActorContext, entityType: K, ids: string[]) {
   const { allowed } = await partitionByPermission(txCtx, 'update', entityType, ids, { forUpdate: true });
   return new Map(allowed.map((row) => [row.id, row]));
-};
+}
 
 /**
  * Runs `writeRow` per item in a savepoint; a 403 rejects and rolls back only that row.
  * @public
  */
-export const writeEachRow = async <K extends ProductEntityType, I extends { id: string }>(
+export async function writeEachRow<K extends ProductEntityType, I extends { id: string }>(
   txCtx: ActorContext,
   items: I[],
   rows: Map<string, EntityModel<K>>,
   writeRow: RowWriter<K, I>,
-): Promise<RowOutcome<EntityModel<K>>[]> => {
+): Promise<RowOutcome<EntityModel<K>>[]> {
   const outcomes: RowOutcome<EntityModel<K>>[] = [];
   for (const item of items) {
     const { id } = item;
@@ -61,26 +61,26 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
     }
   }
   return outcomes;
-};
+}
 
 /**
  * Dispatches `<entityType>.updated` for written rows; the mutation bus requires `before` and `after` index-aligned.
  * @public
  */
-export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorContext, entityType: K, outcomes: RowOutcome<EntityModel<K>>[]) => {
+export async function dispatchUpdated<K extends ProductEntityType>(txCtx: ActorContext, entityType: K, outcomes: RowOutcome<EntityModel<K>>[]) {
   const written = outcomes.filter((outcome) => outcome.outcome === 'written');
   if (!written.length) return;
 
   const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
   await dispatchMutation(txCtx, event, { before: written.map(({ before }) => before), after: written.map(({ row }) => row) });
-};
+}
 
 /**
  * Returns batch update results and rejected ids in request order.
  * @throws AppError 403 when every row is rejected.
  * @public
  */
-export const batchUpdateResponse = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; rejectedIds: string[] } => {
+export function batchUpdateResponse<M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; rejectedIds: string[] } {
   const results: M[] = [];
   const rejectedIds: string[] = [];
   for (const outcome of outcomes) {
@@ -89,7 +89,7 @@ export const batchUpdateResponse = <M>(entityType: ProductEntityType, outcomes: 
   }
   if (!results.length) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return { results, rejectedIds };
-};
+}
 
 interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
   entityType: K;

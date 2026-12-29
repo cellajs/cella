@@ -26,12 +26,12 @@ export const ltiContextChannelType = ({ types }: LtiContext): ChannelEntityType 
  * give them no membership: the launch assigns their mapped role after this returns.
  * Never called while `ltiContextChannelType` returns `'organization'`.
  */
-export const createLtiContextChannel = async (
+export async function createLtiContextChannel(
   _memberCtx: OrganizationMemberContext,
   { context }: LtiContextChannelFacts,
-): Promise<MembershipChannel> => {
+): Promise<MembershipChannel> {
   throw new Error(`createLtiContextChannel: the template creates no channel for LTI context ${context.id}`);
-};
+}
 
 /** The context roles the template's `ltiContextRole` maps to the most privileged role. */
 const instructorRoles: readonly string[] = [lisContextRoles.instructor, lisContextRoles.administrator];
@@ -44,10 +44,10 @@ const instructorRoles: readonly string[] = [lisContextRoles.instructor, lisConte
  * - Any other context role: least privileged role
  * - Institution/system roles alone or no roles: null
  */
-export const ltiContextRole = ({ channelType, ltiRoles }: LtiRoleFacts): MembershipModel['role'] | null => {
+export function ltiContextRole({ channelType, ltiRoles }: LtiRoleFacts): MembershipModel['role'] | null {
   if (ltiRoles.some((role) => instructorRoles.includes(role))) return hierarchy.getMostPrivilegedRole(channelType);
   return ltiRoles.some(isLisContextRole) ? hierarchy.getLeastPrivilegedRole(channelType) : null;
-};
+}
 
 // The app as an LTI platform: a channel's tab launches an external tool.
 

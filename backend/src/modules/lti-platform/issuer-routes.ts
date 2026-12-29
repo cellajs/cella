@@ -18,12 +18,6 @@ import { authorizeLtiLaunchOp } from '#/modules/lti-platform/operations/authoriz
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
 import { runWithLogContext } from '#/utils/logger';
 
-/** A registration error shaped by OpenID Connect Dynamic Client Registration, section 3.3. */
-const registrationError = (ctx: RequestContext, status: 400 | 401, error: string, description?: string) => {
-  if (status === 401) ctx.header('WWW-Authenticate', `Bearer error="${error}"`);
-  return ctx.json({ error, ...(description && { error_description: description }) }, status);
-};
-
 const bearerToken = (header: string | undefined) => /^Bearer +(\S{1,512})$/i.exec(header ?? '')?.[1];
 
 const authenticationParams = async (ctx: RequestContext): Promise<Record<string, unknown>> =>
@@ -72,4 +66,10 @@ export function createLtiIssuerRoutes(provider: Provider): Hono<Env> {
   });
 
   return app;
+}
+
+/** A registration error shaped by OpenID Connect Dynamic Client Registration, section 3.3. */
+function registrationError(ctx: RequestContext, status: 400 | 401, error: string, description?: string) {
+  if (status === 401) ctx.header('WWW-Authenticate', `Bearer error="${error}"`);
+  return ctx.json({ error, ...(description && { error_description: description }) }, status);
 }

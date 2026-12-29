@@ -27,18 +27,6 @@ const requestOptions = (options: FederationClientOpts) => ({
 
 const discovered = new Map<string, Promise<oauth.AuthorizationServer>>();
 
-/** One discovery per federation and process: oauth4webapi keys its JWKS cache on the returned object. */
-const discoverFederation = (federation: Federation, options: FederationClientOpts = {}): Promise<oauth.AuthorizationServer> => {
-  const pending = discovered.get(federation.key);
-  if (pending) return pending;
-
-  const issuer = new URL(federation.issuer);
-  const discovery = oauth.discoveryRequest(issuer, requestOptions(options)).then((response) => oauth.processDiscoveryResponse(issuer, response));
-  discovery.catch(() => discovered.delete(federation.key));
-  discovered.set(federation.key, discovery);
-  return discovery;
-};
-
 /** Drops the cached discovery of a federation. */
 export const forgetFederation = (key: string) => discovered.delete(key);
 
@@ -54,11 +42,11 @@ interface AuthorizationUrlInput {
 }
 
 /** The federation's authorization URL: PKCE S256, a nonce the id_token must echo and an essential `auth_time`. */
-export const createFederationAuthorizationUrl = async (
+export async function createFederationAuthorizationUrl(
   federation: Federation,
   { state, codeVerifier, nonce, loginHint }: AuthorizationUrlInput,
   options: FederationClientOpts = {},
-): Promise<URL> => {
+): Promise<URL> {
   const as = await discoverFederation(federation, options);
   if (!as.authorization_endpoint) throw new AppError(400, 'sso_failed', 'error', { meta: { authMethod: federation.key } });
 
@@ -66,7 +54,19 @@ export const createFederationAuthorizationUrl = async (
   const url = await authorizationUrl(as.authorization_endpoint, { clientId, redirectUri, scopes, state, codeVerifier, nonce, loginHint });
   url.searchParams.set('claims', essentialClaims);
   return url;
-};
+}
+
+/** One discovery per federation and process: oauth4webapi keys its JWKS cache on the returned object. */
+function discoverFederation(federation: Federation, options: FederationClientOpts = {}): Promise<oauth.AuthorizationServer> {
+  const pending = discovered.get(federation.key);
+  if (pending) return pending;
+
+  const issuer = new URL(federation.issuer);
+  const discovery = oauth.discoveryRequest(issuer, requestOptions(options)).then((response) => oauth.processDiscoveryResponse(issuer, response));
+  discovery.catch(() => discovered.delete(federation.key));
+  discovered.set(federation.key, discovery);
+  return discovery;
+}
 
 interface CodeExchangeInput extends AuthorizationResponse {
   codeVerifier: string;
@@ -77,11 +77,11 @@ interface CodeExchangeInput extends AuthorizationResponse {
  * Exchanges the code for the sign-in's claims; `iss` must identify the federation (RFC 9207) because the callback is shared.
  * @throws AppError 401 `invalid_proof` when the federation rejects the code or token verification fails.
  */
-export const exchangeFederationCode = async (
+export async function exchangeFederationCode(
   federation: Federation,
   { code, state, iss, codeVerifier, nonce }: CodeExchangeInput,
   options: FederationClientOpts = {},
-): Promise<SsoClaims> => {
+): Promise<SsoClaims> {
   const as = await discoverFederation(federation, options);
   const client: oauth.Client = { client_id: federation.clientId };
   const clientAuth =
@@ -121,4 +121,4 @@ export const exchangeFederationCode = async (
     }
     throw error;
   }
-};
+}

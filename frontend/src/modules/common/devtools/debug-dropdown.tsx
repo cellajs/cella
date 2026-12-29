@@ -12,12 +12,6 @@ import { cn } from '~/utils/cn';
 // The library panels open through their own toggle buttons, which tailwind.css hides
 const clickHidden = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 
-/** Spares the user key: the sign-out forgets the user and deletes every database once the server ended the session. */
-const resetLocal = () => {
-  for (const key of Object.keys(localStorage)) if (key.startsWith(`${appConfig.slug}-`) && key !== userStorageKey) localStorage.removeItem(key);
-  window.location.assign('/auth/sign-out?redirect=/about');
-};
-
 const debugOptions = [
   { id: 'drizzle-studio', icon: '💦', onSelect: () => window.open(`https://local.drizzle.studio?port=${drizzleStudioPort()}`, '_self') },
   { id: 'storybook', icon: '📖', onSelect: () => window.open(`http://localhost:${storybookPort()}/`, '_self') },
@@ -29,6 +23,12 @@ const debugOptions = [
   { id: 'crash-content', icon: '💥', onSelect: () => crashAt('content') },
   { id: 'crash-layout', icon: '🧨', onSelect: () => crashAt('layout') },
 ];
+
+/** Spares the user key: the sign-out forgets the user and deletes every database once the server ended the session. */
+function resetLocal() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith(`${appConfig.slug}-`) && key !== userStorageKey) localStorage.removeItem(key);
+  window.location.assign('/auth/sign-out?redirect=/about');
+}
 
 /** 🐞 menu that toggles the panels mounted by `Devtools` and links to local dev tools. */
 export function DebugDropdown({ className }: { className?: string }) {

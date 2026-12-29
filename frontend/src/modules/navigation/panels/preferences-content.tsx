@@ -12,30 +12,6 @@ import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-c
 
 const slot = 'account.preferences';
 
-function ModeControl() {
-  const { t } = useTranslation();
-  const mode = useUIStore((state) => state.mode);
-
-  return (
-    <SegmentedControl
-      size="sm"
-      aria-label={t('c:appearance')}
-      value={mode}
-      onValueChange={uiStore.getState().setMode}
-      className="my-2 grid grid-cols-2 self-center rounded-full [--segment-px:--spacing(3)] *:rounded-full"
-    >
-      <SegmentedControlItem value="light">
-        <SunIcon className="size-4" />
-        {t('c:light')}
-      </SegmentedControlItem>
-      <SegmentedControlItem value="dark" className="group/mode">
-        <MoonIcon className="size-4 group-data-checked/mode:fill-current" />
-        {t('c:dark')}
-      </SegmentedControlItem>
-    </SegmentedControl>
-  );
-}
-
 export function PreferencesContent() {
   const { t } = useTranslation();
 
@@ -79,6 +55,30 @@ export function PreferencesContent() {
         </Suspense>
       ))}
     </div>
+  );
+}
+
+function ModeControl() {
+  const { t } = useTranslation();
+  const mode = useUIStore((state) => state.mode);
+
+  return (
+    <SegmentedControl
+      size="sm"
+      aria-label={t('c:appearance')}
+      value={mode}
+      onValueChange={uiStore.getState().setMode}
+      className="my-2 grid grid-cols-2 self-center rounded-full [--segment-px:--spacing(3)] *:rounded-full"
+    >
+      <SegmentedControlItem value="light">
+        <SunIcon className="size-4" />
+        {t('c:light')}
+      </SegmentedControlItem>
+      <SegmentedControlItem value="dark" className="group/mode">
+        <MoonIcon className="size-4 group-data-checked/mode:fill-current" />
+        {t('c:dark')}
+      </SegmentedControlItem>
+    </SegmentedControl>
   );
 }
 

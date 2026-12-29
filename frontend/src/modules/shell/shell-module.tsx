@@ -7,16 +7,6 @@ import { memoryBoot } from '~/lib/memory-boot';
 import { defineFrontendModule } from '~/lib/module';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 
-function PrereleaseNotice() {
-  const { t } = useTranslation();
-  return (
-    <AlertBanner id="prerelease" icon={InfoIcon} className="rounded-none border-0 border-b">
-      <strong className="mr-2">{t('about:prerelease')}</strong>
-      {t('c:experiment_notice.text')}
-    </AlertBanner>
-  );
-}
-
 defineFrontendModule({
   name: 'shell',
   maintainer: 'cella',
@@ -28,3 +18,13 @@ defineFrontendModule({
       ? [{ slot: 'app.alerts', id: 'prerelease', label: 'about:prerelease', render: () => <PrereleaseNotice /> }]
       : [],
 });
+
+function PrereleaseNotice() {
+  const { t } = useTranslation();
+  return (
+    <AlertBanner id="prerelease" icon={InfoIcon} className="rounded-none border-0 border-b">
+      <strong className="mr-2">{t('about:prerelease')}</strong>
+      {t('c:experiment_notice.text')}
+    </AlertBanner>
+  );
+}

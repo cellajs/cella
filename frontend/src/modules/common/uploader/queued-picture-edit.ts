@@ -12,7 +12,7 @@ const sourcesByEdited = new WeakMap<Blob, { original: Blob; layer: AnnotationLay
  * Puts an edited picture in a queued file's place, and redraws the file's thumbnail.
  * @throws When the queue no longer holds the file.
  */
-export const keepEditedPicture = (uppy: CustomUppy, fileId: string, { blob, layer }: EditedPicture) => {
+export function keepEditedPicture(uppy: CustomUppy, fileId: string, { blob, layer }: EditedPicture) {
   const file = uppy.getFile(fileId);
   if (!(file?.data instanceof Blob)) throw new Error(`The queue holds no file ${fileId} to edit`);
   sourcesByEdited.set(blob, { original: sourcesByEdited.get(file.data)?.original ?? file.data, layer });
@@ -21,10 +21,10 @@ export const keepEditedPicture = (uppy: CustomUppy, fileId: string, { blob, laye
   const name = pictureFileName(file.name, type);
   uppy.setFileState(fileId, { data: blob, size: blob.size, type, name, meta: { ...file.meta, name, type }, preview: undefined });
   uppy.emit('thumbnail:request', uppy.getFile(fileId));
-};
+}
 
 /** The edit of a queued picture, or null for a file that takes none; `onKept` runs once the queue holds the edited picture. */
-export const queuedPictureEdit = (uppy: CustomUppy, fileId: string, onKept: () => void): PictureEdit | null => {
+export function queuedPictureEdit(uppy: CustomUppy, fileId: string, onKept: () => void): PictureEdit | null {
   const file = uppy.getFile(fileId);
   if (!(file?.data instanceof Blob) || !editablePictureType.test(file.type)) return null;
   return {
@@ -39,4 +39,4 @@ export const queuedPictureEdit = (uppy: CustomUppy, fileId: string, onKept: () =
       onKept();
     },
   };
-};
+}

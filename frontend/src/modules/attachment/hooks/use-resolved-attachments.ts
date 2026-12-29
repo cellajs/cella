@@ -25,21 +25,6 @@ interface ResolvedAttachmentsResult {
 /** A resolved URL with the type of what it serves: a local file can be the upload while its row identifies a converted copy. */
 type ResolvedFile = Required<Pick<CarouselItemData, 'url' | 'isLocal' | 'convertedContentType'>>;
 
-function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemData {
-  const cached = findAttachmentInCache(item.id);
-  const row = item.keys ? item : cached;
-  return {
-    id: item.id,
-    ...file,
-    original: { url: item.id, attachmentId: item.id, context: { organizationId: row?.organizationId } },
-    name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
-    filename: item.filename ?? cached?.filename,
-    contentType: item.contentType ?? cached?.contentType,
-    description: item.description ?? cached?.description ?? null,
-    link: cached && productLink('attachment', cached),
-  };
-}
-
 export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachmentsResult {
   const [resolvedItems, setResolvedItems] = useState<CarouselItemData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -167,4 +152,19 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
   });
 
   return { items: liveRows, isLoading: isLoading || resolvedKey !== itemsKey, errorIds };
+}
+
+function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemData {
+  const cached = findAttachmentInCache(item.id);
+  const row = item.keys ? item : cached;
+  return {
+    id: item.id,
+    ...file,
+    original: { url: item.id, attachmentId: item.id, context: { organizationId: row?.organizationId } },
+    name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
+    filename: item.filename ?? cached?.filename,
+    contentType: item.contentType ?? cached?.contentType,
+    description: item.description ?? cached?.description ?? null,
+    link: cached && productLink('attachment', cached),
+  };
 }

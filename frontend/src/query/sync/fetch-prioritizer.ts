@@ -59,14 +59,6 @@ export function spreadMoment(spreadKey: string, windowMs: number): number {
   return windowMs > 0 ? jitterHash(`${jitterKey}:${spreadKey}`) % Math.min(windowMs, backgroundTierMs.max) : 0;
 }
 
-function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {
-  return Math.min(Math.max(tier.min, spreadMoment(key, windowMs)), tier.max);
-}
-
-function tierOf({ organizationId, paths }: Pick<OwedRange, 'organizationId' | 'paths'>): SyncTier {
-  return [...paths].map((path) => getSyncTier(organizationId, path)).reduce((fastest, tier) => (tier.min < fastest.min ? tier : fastest));
-}
-
 /** Enqueues an announced seq range for prioritized fetching (live when on screen). */
 export function enqueueRange(input: EnqueueInput): void {
   const { productType, organizationId, path, afterSeq, untilSeq, hasCreates } = input;
@@ -100,6 +92,10 @@ export function enqueueRange(input: EnqueueInput): void {
   armTimer();
 }
 
+function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {
+  return Math.min(Math.max(tier.min, spreadMoment(key, windowMs)), tier.max);
+}
+
 /** Flushes all pending ranges immediately (tests). */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) entry.dueAt = 0;
@@ -116,10 +112,6 @@ export function resetFetchPrioritizer(): void {
   }
 }
 
-function readableAt(entry: OwedRange): number {
-  return !onlineManager.isOnline() || busyGroups.has(groupOf(entry)) ? Number.POSITIVE_INFINITY : entry.dueAt;
-}
-
 function armTimer(): void {
   const now = Date.now();
   let earliest = Number.POSITIVE_INFINITY;
@@ -133,6 +125,10 @@ function armTimer(): void {
     timer = null;
     void flushDue();
   }, delay);
+}
+
+function readableAt(entry: OwedRange): number {
+  return !onlineManager.isOnline() || busyGroups.has(groupOf(entry)) ? Number.POSITIVE_INFINITY : entry.dueAt;
 }
 
 async function flushDue(): Promise<void> {
@@ -211,19 +207,6 @@ function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' 
   into.hasCreates ||= from.hasCreates;
 }
 
-function promoteOnScreen(): void {
-  const now = Date.now();
-  let changed = false;
-  for (const entry of dirty.values()) {
-    const promotedAt = Math.max(now, nextReadAt.get(groupOf(entry)) ?? 0);
-    if (promotedAt < entry.dueAt && tierOf(entry).min === 0) {
-      entry.dueAt = promotedAt;
-      changed = true;
-    }
-  }
-  if (changed) void flushDue();
-}
-
 function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
@@ -242,4 +225,21 @@ function installListeners(): void {
   });
 
   getRouter().subscribe('onLoad', promoteOnScreen);
+}
+
+function promoteOnScreen(): void {
+  const now = Date.now();
+  let changed = false;
+  for (const entry of dirty.values()) {
+    const promotedAt = Math.max(now, nextReadAt.get(groupOf(entry)) ?? 0);
+    if (promotedAt < entry.dueAt && tierOf(entry).min === 0) {
+      entry.dueAt = promotedAt;
+      changed = true;
+    }
+  }
+  if (changed) void flushDue();
+}
+
+function tierOf({ organizationId, paths }: Pick<OwedRange, 'organizationId' | 'paths'>): SyncTier {
+  return [...paths].map((path) => getSyncTier(organizationId, path)).reduce((fastest, tier) => (tier.min < fastest.min ? tier : fastest));
 }

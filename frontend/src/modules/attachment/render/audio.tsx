@@ -15,11 +15,6 @@ const playbackRates = [1, 1.25, 1.5, 2];
 const skipSeconds = 10;
 const arrowSeconds = 5;
 
-/** Fills the bars up to the played time: they read `--played` from the player. */
-const showPlayed = (root: HTMLElement | null, audio: HTMLAudioElement) => {
-  if (audio.duration && Number.isFinite(audio.duration)) root?.style.setProperty('--played', String(audio.currentTime / audio.duration));
-};
-
 interface RenderAudioProps {
   src: string;
   attachmentId: string;
@@ -224,4 +219,9 @@ export function RenderAudio({ src, attachmentId, recordedLevels, waveformUrl, ac
       </div>
     </div>
   );
+}
+
+/** Fills the bars up to the played time: they read `--played` from the player. */
+function showPlayed(root: HTMLElement | null, audio: HTMLAudioElement) {
+  if (audio.duration && Number.isFinite(audio.duration)) root?.style.setProperty('--played', String(audio.currentTime / audio.duration));
 }

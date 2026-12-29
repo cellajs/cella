@@ -19,7 +19,7 @@ interface OrganizationLayoutBeforeLoadArgs {
   cause: RouteCause;
 }
 
-export const organizationLayoutBeforeLoad = async ({ params, cause }: OrganizationLayoutBeforeLoadArgs): Promise<OrganizationRouteContext> => {
+export async function organizationLayoutBeforeLoad({ params, cause }: OrganizationLayoutBeforeLoadArgs): Promise<OrganizationRouteContext> {
   // A bare `/@` matches the layout with an empty slug.
   if (!params.organizationSlug) throw notFound();
 
@@ -35,18 +35,18 @@ export const organizationLayoutBeforeLoad = async ({ params, cause }: Organizati
   });
 
   return { organizationId: organization.id };
-};
+}
 
 interface OrganizationTabsBeforeLoadArgs {
   context: OrganizationRouteContext;
   matches: readonly TabGuardMatch[];
 }
 
-export const organizationTabsBeforeLoad = async ({ context, matches }: OrganizationTabsBeforeLoadArgs): Promise<void> => {
+export async function organizationTabsBeforeLoad({ context, matches }: OrganizationTabsBeforeLoadArgs): Promise<void> {
   const options = organizationQueryOptions(context.organizationId);
   const organization = await queryClient.query({ ...options, staleTime: 'static' });
   await guardChannelTabs(matches, '/_app/@{$organizationSlug}/organization', organization);
-};
+}
 
 // A slug starts with a letter or digit: `@` starts an organization path and `+` a short link.
 const slugStart = /^[a-z0-9]/i;

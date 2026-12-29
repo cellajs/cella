@@ -32,6 +32,35 @@ interface MenuSheetHiddenToggleProps {
 
 const emptyChannelIds: string[] = [];
 
+interface MenuSheetHiddenGroupProps extends MenuSheetHiddenToggleProps {
+  /** Travels with the moving row it sits under. */
+  movesWithRow?: boolean;
+  children: ReactNode;
+}
+
+/** A Hidden or Archived toggle with its rows, in a section or a row's submenu. */
+export function MenuSheetHiddenGroup({ movesWithRow, children, ...toggleProps }: MenuSheetHiddenGroupProps) {
+  const { count, isOpen } = toggleProps;
+
+  // State attributes sit on the toggle: on this wrapper, a submenu toggle in an open Hidden list would match them too
+  return (
+    <div>
+      {/* Travels with the rows a hide or show shifts; `layoutDependency` keeps other changes of place instant */}
+      <motion.div layout="position" layoutDependency={movesWithRow ? undefined : count}>
+        <MenuSheetHiddenToggle {...toggleProps} />
+      </motion.div>
+      <AnimatePresence initial={false}>
+        {/* An empty list stays open, which lets a first hidden row move in without waiting for an unfold */}
+        {(isOpen || !count) && (
+          <motion.ul key="hidden" {...menuListMotion}>
+            {children}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function MenuSheetHiddenToggle({ entityType, isSubmenu = false, onToggle, variant, count, mode, isOpen }: MenuSheetHiddenToggleProps) {
   const { t } = useTranslation();
   const isArchived = variant === 'archived';
@@ -101,35 +130,6 @@ function MenuSheetHiddenToggle({ entityType, isSubmenu = false, onToggle, varian
       </Button>
       {/* In a submenu the connector joins the last row above, down to 0.5625rem above the icon */}
       <SubmenuConnector className="-top-2 hidden h-4.25 group-data-[submenu=true]/hidden:flex" />
-    </div>
-  );
-}
-
-interface MenuSheetHiddenGroupProps extends MenuSheetHiddenToggleProps {
-  /** Travels with the moving row it sits under. */
-  movesWithRow?: boolean;
-  children: ReactNode;
-}
-
-/** A Hidden or Archived toggle with its rows, in a section or a row's submenu. */
-export function MenuSheetHiddenGroup({ movesWithRow, children, ...toggleProps }: MenuSheetHiddenGroupProps) {
-  const { count, isOpen } = toggleProps;
-
-  // State attributes sit on the toggle: on this wrapper, a submenu toggle in an open Hidden list would match them too
-  return (
-    <div>
-      {/* Travels with the rows a hide or show shifts; `layoutDependency` keeps other changes of place instant */}
-      <motion.div layout="position" layoutDependency={movesWithRow ? undefined : count}>
-        <MenuSheetHiddenToggle {...toggleProps} />
-      </motion.div>
-      <AnimatePresence initial={false}>
-        {/* An empty list stays open, which lets a first hidden row move in without waiting for an unfold */}
-        {(isOpen || !count) && (
-          <motion.ul key="hidden" {...menuListMotion}>
-            {children}
-          </motion.ul>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

@@ -28,14 +28,14 @@ export const insertAttachments = async (ctx: DbContext, { attachments }: { attac
  * Writes `values` to the attachment in the request's tenant and organization.
  * @returns Undefined when no such row exists.
  */
-export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof attachmentsTable> }) => {
+export async function updateAttachment(ctx: ActorContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof attachmentsTable> }) {
   const rows = await ctx.var.db
     .update(attachmentsTable)
     .set(values)
     .where(and(eq(attachmentsTable.id, id), requestOrganizationWhere(ctx, attachmentsTable)))
     .returning();
   return rows.at(0);
-};
+}
 
 /** The existing attachments among `ids` in the context's organization; any other id is absent from the result. */
 export const findAttachmentsByIds = async (ctx: DbContext & OrganizationIdContext, { ids }: { ids: string[] }) =>
@@ -82,7 +82,7 @@ interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySche
 }
 
 /** A page of the rows `filters` admit, with view counts; a range fetch also returns deleted rows, for caches to drop. */
-export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachmentsPageOpts) => {
+export async function findAttachmentsPage(ctx: OrgContext, opts: FindAttachmentsPageOpts) {
   const { db } = ctx.var;
   const { unfiltered, q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(attachmentsTable, range);
@@ -112,10 +112,10 @@ export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachments
       });
 
   return resolveListTotal(itemsQuery, totalSource, { limit, offset });
-};
+}
 
 /** Publishes the drafts among `ids` that the actor uploaded. The stored `stx` stays: this is a server-driven write. */
-export const publishDraftAttachments = async (ctx: ActorContext, { ids, now }: { ids: string[]; now: string }) => {
+export async function publishDraftAttachments(ctx: ActorContext, { ids, now }: { ids: string[]; now: string }) {
   if (ids.length === 0) return { before: [], after: [] };
   const { db } = ctx.var;
   const ownDrafts = and(
@@ -137,4 +137,4 @@ export const publishDraftAttachments = async (ctx: ActorContext, { ids, now }: {
     .returning();
   // Every updated row was locked above, so pairing by id keeps the two lists aligned.
   return { before: after.flatMap((row) => lockedById.get(row.id) ?? []), after };
-};
+}

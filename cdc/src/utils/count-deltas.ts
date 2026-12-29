@@ -79,11 +79,6 @@ function getTableDeltas(
   return [];
 }
 
-/** True for active, published rows included in entity counts and activity times. */
-function isCountableRow(row: CdcRowData): boolean {
-  return row.deletedAt == null && !isUnpublishedDraft(row);
-}
-
 /** Maps a WAL action relative to the countable set: entering -> create, exiting -> delete, outside -> null. */
 function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
   // Soft deletes include the prior row; creates and hard deletes carry one row image.
@@ -95,6 +90,11 @@ function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: C
   if (wasCountable && !nowCountable) return 'delete';
   if (!wasCountable && nowCountable) return 'create';
   return wasCountable && nowCountable ? 'update' : null;
+}
+
+/** True for active, published rows included in entity counts and activity times. */
+function isCountableRow(row: CdcRowData): boolean {
+  return row.deletedAt == null && !isUnpublishedDraft(row);
 }
 
 /** Returns null if required `channelId` or `role` is missing. */

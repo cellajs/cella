@@ -36,18 +36,6 @@ const reconnectReasons = new Set<EndingReason>([
 
 const lastWritesTimeoutMs = 1000;
 
-// Times out the last writes before aborting so stalled clients cannot block cleanup.
-// Streams keep HTTP 200; EventSource stops on the 401 from its next reconnect.
-async function closeStream({ id, stream }: StreamSubscriber, reason: EndingReason, ping: string): Promise<void> {
-  streamSubscriberManager.unregister(id);
-  const code = reconnectReasons.has(reason) ? 'reconnect' : 'unauthorized';
-  await withinTimeout(
-    writePing(stream, ping).then(() => writeError(stream, { code, message: reason })),
-    lastWritesTimeoutMs,
-  );
-  stream.abort();
-}
-
 /**
  * Closes streams in parallel so stalled clients do not block others.
  * Each gets one more ping, for its client to spread the reconnect over the streams closed here and not over all open ones.
@@ -59,6 +47,18 @@ export async function closeStreams(closings: { subscriber: StreamSubscriber; rea
       closeStream(subscriber, reason, ping).catch((error) => log.error('Failed to close a stream', { error, reason, subscriberId: subscriber.id })),
     ),
   );
+}
+
+// Times out the last writes before aborting so stalled clients cannot block cleanup.
+// Streams keep HTTP 200; EventSource stops on the 401 from its next reconnect.
+async function closeStream({ id, stream }: StreamSubscriber, reason: EndingReason, ping: string): Promise<void> {
+  streamSubscriberManager.unregister(id);
+  const code = reconnectReasons.has(reason) ? 'reconnect' : 'unauthorized';
+  await withinTimeout(
+    writePing(stream, ping).then(() => writeError(stream, { code, message: reason })),
+    lastWritesTimeoutMs,
+  );
+  stream.abort();
 }
 
 /** Closes all streams subscribed to any of `organizationIds` so clients reconnect and catch up. */

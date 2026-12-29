@@ -41,14 +41,6 @@ const sliderSelector = '[role="slider"]';
 const dragOutsideHold = (_api: unknown, event: MouseEvent | TouchEvent) =>
   !(event.target instanceof Element && event.target.closest(`${holdSelector}, ${sliderSelector}`));
 
-function useCarousel() {
-  const context = use(CarouselContext);
-
-  if (!context) throw new Error('useCarousel must be used within a <Carousel />');
-
-  return context;
-}
-
 export function Carousel({
   orientation = 'horizontal',
   arrowKeysAlways,
@@ -151,6 +143,14 @@ export function CarouselContent({ className, ...props }: ComponentProps<'div'>) 
       <div className={cn('flex', orientation === 'horizontal' ? '-ml-4' : '-mt-4 flex-col', className)} {...props} />
     </div>
   );
+}
+
+function useCarousel() {
+  const context = use(CarouselContext);
+
+  if (!context) throw new Error('useCarousel must be used within a <Carousel />');
+
+  return context;
 }
 
 export function CarouselItem({ className, ...props }: ComponentProps<'div'>) {

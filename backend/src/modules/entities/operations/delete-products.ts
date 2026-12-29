@@ -26,11 +26,18 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   where?: SQL;
 }
 
+/**
+ * Soft-deletes existing rows among `ids` and dispatches `<entityType>.deleted` inside a tenant write transaction.
+ * @returns Tombstoned rows; already-deleted, out-of-org, or `where`-filtered ids are omitted.
+ */
+export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
+  tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input));
+
 // Tombstones the existing rows among `ids` in the open transaction and dispatches `<entityType>.deleted`.
-const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
+async function tombstoneInOpenTransaction<T extends TombstoneTable>(
   txCtx: ActorContext,
   { entityType, table, ids, at, where }: TombstoneProductsInput<T>,
-): Promise<InferSelectModel<T>[]> => {
+): Promise<InferSelectModel<T>[]> {
   // Drizzle's generic `.update().set()` and `.returning()` lose column correlation with `T`.
   const values = deleteStamps(txCtx.var.actor.id, at) as PgUpdateSetSource<T>;
   const rows = await txCtx.var.db
@@ -42,14 +49,7 @@ const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
   // Drizzle cannot correlate generic `table` with `entityType`.
   await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as CapturedModel<ProductEntityType>[] });
   return deleted;
-};
-
-/**
- * Soft-deletes existing rows among `ids` and dispatches `<entityType>.deleted` inside a tenant write transaction.
- * @returns Tombstoned rows; already-deleted, out-of-org, or `where`-filtered ids are omitted.
- */
-export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
-  tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input));
+}
 
 interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;

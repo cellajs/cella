@@ -13,22 +13,6 @@ declare global {
   }
 }
 
-/** Hides Gleap's own button: the app's support buttons open the widget. */
-function initGleap() {
-  Gleap.initialize(appConfig.gleapToken);
-  Gleap.showFeedbackButton(false);
-}
-
-function setGleapUser(user: User) {
-  if (!window.Gleap) return;
-
-  window.Gleap.setLanguage(user.languageCode);
-
-  const contact = { email: user.email ?? undefined, name: user.name };
-  if (window.Gleap.isUserIdentified()) window.Gleap.updateContact(contact);
-  else window.Gleap.identify(user.id, { ...contact, createdAt: new Date(user.createdAt) });
-}
-
 /** `ChatSupport` leaves this component out offline and on any route whose address holds a secret. */
 export function GleapSupport() {
   useEffect(() => {
@@ -52,4 +36,20 @@ export function GleapSupport() {
   }, []);
 
   return null;
+}
+
+/** Hides Gleap's own button: the app's support buttons open the widget. */
+function initGleap() {
+  Gleap.initialize(appConfig.gleapToken);
+  Gleap.showFeedbackButton(false);
+}
+
+function setGleapUser(user: User) {
+  if (!window.Gleap) return;
+
+  window.Gleap.setLanguage(user.languageCode);
+
+  const contact = { email: user.email ?? undefined, name: user.name };
+  if (window.Gleap.isUserIdentified()) window.Gleap.updateContact(contact);
+  else window.Gleap.identify(user.id, { ...contact, createdAt: new Date(user.createdAt) });
 }

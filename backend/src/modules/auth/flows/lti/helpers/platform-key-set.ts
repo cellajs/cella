@@ -10,7 +10,7 @@ import type { LtiConnection } from '#/modules/connections/connections-db';
  * @returns Undefined for a signature, algorithm or key that fails.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be fetched, and what `guardedFetch` throws.
  */
-export const verifyPlatformSignedToken = async (token: string, connection: LtiConnection) => {
+export async function verifyPlatformSignedToken(token: string, connection: LtiConnection) {
   const signer = { id: connection.id, jwksUri: connection.config.jwksUri, meta: { connectionId: connection.id } };
   const keySet = await loadLtiKeySet(signer, decodeProtectedHeader(token).kid);
   try {
@@ -19,4 +19,4 @@ export const verifyPlatformSignedToken = async (token: string, connection: LtiCo
   } catch {
     return undefined;
   }
-};
+}

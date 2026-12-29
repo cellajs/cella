@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 /** Makes the session lookup by token hash throw once, as in a database outage, after `skip` lookups pass. */
-const failSessionLookup = ({ skip = 0 } = {}) => {
+function failSessionLookup({ skip = 0 } = {}) {
   const select = db.select.bind(db);
   let seen = 0;
   // One implementation stands in for every overload of `select`, which no single function signature matches.
@@ -27,7 +27,7 @@ const failSessionLookup = ({ skip = 0 } = {}) => {
     }
     return select(fields as never);
   }) as unknown as typeof db.select);
-};
+}
 
 /** A leaked `COOKIE_SECRET` or a read sessions row never yields a session: only the token's hash is kept. */
 describe('session model', async () => {

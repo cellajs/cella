@@ -59,17 +59,17 @@ const segmentCharacter = '[^/?#\\s"\\\\]';
 /** A segment that reads as a source position, such as `links-handlers.ts:42`: a stack frame's file in a folder a route shares its name with. */
 const sourcePosition = `${segmentCharacter}*\\.\\w+:\\d`;
 
+const secretPathPatterns = secretPathTemplates.map(toSecretPathPattern);
+
 /** Group 1 keeps the route up to the secret segment; any other `{param}` matches one segment, empty included. */
-const toSecretPathPattern = (template: string): RegExp => {
+function toSecretPathPattern(template: string): RegExp {
   const [head = ''] = template.split('{token}');
   const prefix = head
     .split(/\{[^}]+\}/)
     .map(escapeRegExp)
     .join(`${segmentCharacter}*`);
   return new RegExp(`(${prefix})(?!${sourcePosition})${segmentCharacter}+`, 'gi');
-};
-
-const secretPathPatterns = secretPathTemplates.map(toSecretPathPattern);
+}
 
 const sensitiveQueryPattern = new RegExp(`(^|[?&#])(${sensitiveQueryKeys.map(escapeRegExp).join('|')})=[^&#\\s"\\\\]*`, 'gi');
 
@@ -82,17 +82,13 @@ const stretchPattern = /[^\s"\\&=#?/]+/g;
 /** How many URLs deep a percent-encoded URL is read; a stretch encoded deeper is redacted whole. */
 const maxUrlDepth = 3;
 
-/** Redacts inside a percent-encoded stretch and encodes the result again; a stretch without a secret stays byte for byte. */
-const redactEncoded = (stretch: string, depth: number): string => {
-  // ASCII escapes alone: they hold every URL delimiter, and a cut escape beside them stays as it is.
-  const decoded = stretch.replace(/%[2-7][0-9a-f]/gi, (encoded) => String.fromCharCode(Number.parseInt(encoded.slice(1), 16)));
-  if (decoded === stretch) return stretch;
-  if (depth === maxUrlDepth) return redacted;
-  const safe = redactAtDepth(decoded, depth + 1);
-  return safe === decoded ? stretch : encodeURIComponent(safe);
-};
+/**
+ * Redacts secret query values, token route segments and userinfo from any text, also in a URL that a query value holds
+ * percent-encoded; the rest stays byte for byte.
+ */
+export const redactText = (text: string): string => redactAtDepth(text, 0);
 
-const redactAtDepth = (text: string, depth: number): string => {
+function redactAtDepth(text: string, depth: number): string {
   let output = text;
   // No pattern matches without its delimiter, and most strings of a span hold none.
   if (output.includes('/')) {
@@ -101,13 +97,17 @@ const redactAtDepth = (text: string, depth: number): string => {
   }
   if (output.includes('=')) output = output.replace(sensitiveQueryPattern, `$1$2=${redacted}`);
   return output.includes('%') ? output.replace(stretchPattern, (stretch) => redactEncoded(stretch, depth)) : output;
-};
+}
 
-/**
- * Redacts secret query values, token route segments and userinfo from any text, also in a URL that a query value holds
- * percent-encoded; the rest stays byte for byte.
- */
-export const redactText = (text: string): string => redactAtDepth(text, 0);
+/** Redacts inside a percent-encoded stretch and encodes the result again; a stretch without a secret stays byte for byte. */
+function redactEncoded(stretch: string, depth: number): string {
+  // ASCII escapes alone: they hold every URL delimiter, and a cut escape beside them stays as it is.
+  const decoded = stretch.replace(/%[2-7][0-9a-f]/gi, (encoded) => String.fromCharCode(Number.parseInt(encoded.slice(1), 16)));
+  if (decoded === stretch) return stretch;
+  if (depth === maxUrlDepth) return redacted;
+  const safe = redactAtDepth(decoded, depth + 1);
+  return safe === decoded ? stretch : encodeURIComponent(safe);
+}
 
 /** A plain object or an array: what a parsed log line, a span's attributes and a browser report are built from. */
 const isPlainContainer = (value: unknown): value is object =>
@@ -121,7 +121,7 @@ const noSecretKeys: ReadonlySet<string> = new Set();
  * @param secretKeys - Keys whose value is secret whatever it holds, such as a secret column's.
  * @throws When a value cannot be written: a string that stays unredacted must not leave the process.
  */
-export const redactValues = <T extends object>(target: T, secretKeys: ReadonlySet<string> = noSecretKeys, seen = new WeakSet<object>()): T => {
+export function redactValues<T extends object>(target: T, secretKeys: ReadonlySet<string> = noSecretKeys, seen = new WeakSet<object>()): T {
   if (seen.has(target)) return target;
   seen.add(target);
   for (const [key, value] of Object.entries(target)) {
@@ -130,4 +130,4 @@ export const redactValues = <T extends object>(target: T, secretKeys: ReadonlySe
     if (safe === value && isPlainContainer(value)) redactValues(value, secretKeys, seen);
   }
   return target;
-};
+}

@@ -12,6 +12,8 @@ import { costPerRow, type PipelineSnapshot, pipelineFindings, settlePipeline, sy
 import { baseUrl, dbUrl } from './config';
 import { benchSignInStatus, healthUrls, isPostgresReady, isServiceHealthy } from './preflight';
 
+await runBench({ target: baseUrl, preflight, seed, beforeAll, beforeEach, afterEach });
+
 /** Polls the services briefly for a stack that is still compiling; bench starts none itself. */
 async function preflight(): Promise<void> {
   if (!(await isPostgresReady())) {
@@ -52,6 +54,13 @@ async function beforeAll(): Promise<void> {
   );
 }
 
+/** Each scenario starts from cleared rate limits and a settled pipeline: only its own writes change anything. */
+async function beforeEach(): Promise<PipelineSnapshot | null> {
+  await clearRateLimits();
+  const { snapshot } = await settlePipeline();
+  return snapshot;
+}
+
 /** Clears password attempts and every budget counted per bench user: per-user limits span runs. */
 async function clearRateLimits(): Promise<void> {
   const pool = new pg.Pool({ connectionString: dbUrl });
@@ -60,13 +69,6 @@ async function clearRateLimits(): Promise<void> {
   } finally {
     await pool.end();
   }
-}
-
-/** Each scenario starts from cleared rate limits and a settled pipeline: only its own writes change anything. */
-async function beforeEach(): Promise<PipelineSnapshot | null> {
-  await clearRateLimits();
-  const { snapshot } = await settlePipeline();
-  return snapshot;
 }
 
 /** Checks what CDC made of a run; a run with rejected responses timed rejections and goes unchecked. */
@@ -96,5 +98,3 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
   if (!cost) return { checks: results };
   return { checks: results, columns: { 'CDC +s': (caughtUpMs / 1000).toFixed(1), 'Tx/row': cost.transactions, 'WAL/row': `${cost.walKb} kB` } };
 }
-
-await runBench({ target: baseUrl, preflight, seed, beforeAll, beforeEach, afterEach });

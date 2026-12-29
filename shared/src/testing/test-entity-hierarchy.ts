@@ -36,11 +36,11 @@ export interface BuildTestEntityHierarchyPlanOptions {
  * The channels a test row of `entityType` needs, seeded organization-first, and the id columns the row carries.
  * @throws Error when a channel below the organization is needed and `makeChannelId` is absent.
  */
-export const buildTestEntityHierarchyPlan = ({
+export function buildTestEntityHierarchyPlan({
   entityType,
   organizationId,
   makeChannelId,
-}: BuildTestEntityHierarchyPlanOptions): TestEntityHierarchyPlan => {
+}: BuildTestEntityHierarchyPlanOptions): TestEntityHierarchyPlan {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   const channelIdsByType: Partial<Record<ChannelEntityType, string>> = {};
   // A parameter keeps the type wide: in an organization-only app, `channelType` narrows to `never` past its branch.
@@ -90,19 +90,19 @@ export const buildTestEntityHierarchyPlan = ({
     sqlChannelColumns,
     seedChannelRows,
   };
-};
+}
 
 /**
  * The channels a row needs when it homes at its deepest strict ancestor: that ancestor and every channel above it.
  * @param ancestors - The row's ancestor types, deepest first.
  */
-export const channelsDownToStrictHome = <T extends string>(ancestors: readonly T[], nullable: readonly T[]): T[] => {
+export function channelsDownToStrictHome<T extends string>(ancestors: readonly T[], nullable: readonly T[]): T[] {
   const deepestStrict = ancestors.findIndex((type) => !nullable.includes(type));
   return deepestStrict === -1 ? [] : ancestors.slice(deepestStrict);
-};
+}
 
 /** `plan` with the row homed at its deepest strict ancestor, which every app's hierarchy allows as a home. */
-export const toStrictHomePlan = (plan: TestEntityHierarchyPlan): TestEntityHierarchyPlan => {
+export function toStrictHomePlan(plan: TestEntityHierarchyPlan): TestEntityHierarchyPlan {
   const needed = channelsDownToStrictHome<ChannelEntityType>(
     hierarchy.getOrderedAncestors(plan.entityType),
     hierarchy.getNullableAncestors(plan.entityType),
@@ -115,4 +115,4 @@ export const toStrictHomePlan = (plan: TestEntityHierarchyPlan): TestEntityHiera
     sqlChannelColumns,
     seedChannelRows: plan.seedChannelRows.filter((row) => needed.includes(row.channelType)),
   };
-};
+}

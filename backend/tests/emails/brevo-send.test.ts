@@ -46,11 +46,11 @@ const fillAsBrevo = (template: string, params: Record<string, string>) =>
 const paramValue = (params: Record<string, string>, key: string) =>
   Object.entries(params).find(([name]) => new RegExp(`^${key}_[0-9a-f]{16}$`).test(name))?.[1];
 
-const send = async <TStatic, TRecipient extends EmailRecipient>(
+async function send<TStatic, TRecipient extends EmailRecipient>(
   template: EmailTemplateDef<TStatic, TRecipient>,
   statics: TStatic,
   recipient: TRecipient,
-) => {
+) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 201 }));
   vi.stubGlobal('fetch', fetchMock);
   await mailer.sendEmails(template, statics, [recipient]);
@@ -58,7 +58,7 @@ const send = async <TStatic, TRecipient extends EmailRecipient>(
   const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as SentBody;
   const params = body.messageVersions[0]?.params ?? {};
   return { body, params, html: fillAsBrevo(body.htmlContent, params) };
-};
+}
 
 overrideConfig(env, { BREVO_API_KEY: 'test-brevo-key' });
 

@@ -15,21 +15,8 @@ import { type DmlMessage, organizationIdOf, parseMessage } from './parse-message
 import { recordFlush } from './record-flush';
 import { rebuildSyncCounters } from './sync-counters';
 
-function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
-  return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
-}
-
 /** Published alongside captured tables; only `admin_role` can write it to declare a bulk transaction. */
 const syncBulkWritesTableName = getTableName(syncBulkWritesTable);
-
-/** Acknowledges `lsn` to the replication slot and saves it for the status timer; returns whether sent. */
-async function acknowledgePosition(lsn: string): Promise<boolean> {
-  // Stop acknowledging after a failure to avoid advancing past the failed change.
-  if (flushBuffer.failed) return false;
-  if (!(await replicationState.client?.acknowledge(lsn))) return false;
-  replicationState.lastAckedLsn = lsn;
-  return true;
-}
 
 const flushBuffer = new FlushBuffer(
   recordFlush,
@@ -40,6 +27,15 @@ const flushBuffer = new FlushBuffer(
   resourceLimits.buffers.flushWindowMs,
 );
 
+/** Acknowledges `lsn` to the replication slot and saves it for the status timer; returns whether sent. */
+async function acknowledgePosition(lsn: string): Promise<boolean> {
+  // Stop acknowledging after a failure to avoid advancing past the failed change.
+  if (flushBuffer.failed) return false;
+  if (!(await replicationState.client?.acknowledge(lsn))) return false;
+  replicationState.lastAckedLsn = lsn;
+  return true;
+}
+
 // Failed flushes stop the subscription unacknowledged for replay on the next subscription.
 flushBuffer.onFailed = (error, position) => {
   replicationState.recordFailure(position, error);
@@ -47,24 +43,6 @@ flushBuffer.onFailed = (error, position) => {
 };
 
 const txBuffer = new TransactionBuffer((changes) => flushBuffer.enqueue(changes));
-
-/**
- * Replaces a discarded transaction's flush: flushes prior changes, rebuilds the sync counters of the organizations whose rows changed, then acknowledges COMMIT.
- * A backfill batch that kept every row's content rebuilds nothing, nor does a transaction outside every organization.
- */
-async function replaceDiscardedTransaction(discarded: DiscardedTransaction, commitEndLsn: string): Promise<void> {
-  const { label, contentKept, organizationIds, xid, changes, committedAt } = discarded;
-  await flushBuffer.flush();
-  if (flushBuffer.failed) return;
-  const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
-  if (changeCount > 0 && !contentKept) {
-    const error = label === 'oversized' ? `oversized:${changeCount}` : label;
-    const details = { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt };
-    if (organizationIds.length > 0) await rebuildSyncCounters('bulk_write', organizationIds, details);
-    else log.warn('A discarded transaction changed rows of no organization: they move no counter, and nothing is rebuilt', details);
-  }
-  if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
-}
 
 /** Count of in-flight data message handlers. */
 let inFlightMessages = 0;
@@ -74,12 +52,6 @@ let changesInTransaction = 0;
 
 /** Monotonic subscription counter to detect stale handlers after reconnect. */
 let subscriptionCount = 0;
-
-/** Parses a Postgres LSN (e.g. `16/B374D848`) into a 64-bit byte offset. */
-const lsnToBigInt = (lsn: string): bigint => {
-  const [high = '0', low = '0'] = lsn.split('/');
-  return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
-};
 
 /**
  * Acknowledges the latest keepalive LSN when idle and ahead, otherwise repeats the last acknowledged one (0/0 before the first).
@@ -96,6 +68,12 @@ export async function acknowledgeStatus(): Promise<void> {
     return;
   }
   await replicationState.client?.acknowledge(lastAckedLsn);
+}
+
+/** Parses a Postgres LSN (e.g. `16/B374D848`) into a 64-bit byte offset. */
+function lsnToBigInt(lsn: string): bigint {
+  const [high = '0', low = '0'] = lsn.split('/');
+  return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
 }
 
 /** Returns true if the current subscription ended due to a flush or handler failure. */
@@ -182,6 +160,28 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
   if (!parseResult) return;
 
   await txBuffer.onChange(lsn, parseResult, index);
+}
+
+/**
+ * Replaces a discarded transaction's flush: flushes prior changes, rebuilds the sync counters of the organizations whose rows changed, then acknowledges COMMIT.
+ * A backfill batch that kept every row's content rebuilds nothing, nor does a transaction outside every organization.
+ */
+async function replaceDiscardedTransaction(discarded: DiscardedTransaction, commitEndLsn: string): Promise<void> {
+  const { label, contentKept, organizationIds, xid, changes, committedAt } = discarded;
+  await flushBuffer.flush();
+  if (flushBuffer.failed) return;
+  const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
+  if (changeCount > 0 && !contentKept) {
+    const error = label === 'oversized' ? `oversized:${changeCount}` : label;
+    const details = { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt };
+    if (organizationIds.length > 0) await rebuildSyncCounters('bulk_write', organizationIds, details);
+    else log.warn('A discarded transaction changed rows of no organization: they move no counter, and nothing is rebuilt', details);
+  }
+  if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
+}
+
+function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
+  return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
 }
 
 /** Runs `fn` exclusively between flushes. */

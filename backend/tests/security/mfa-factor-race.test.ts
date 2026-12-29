@@ -26,20 +26,20 @@ vi.mock('#/modules/user/user-queries', async (importOriginal) => {
   };
 });
 
-const stateOf = async (userId: string) => {
+async function stateOf(userId: string) {
   const [user] = await db.select({ mfaRequired: usersTable.mfaRequired }).from(usersTable).where(eq(usersTable.id, userId));
   const totps = await db.select().from(totpsTable).where(eq(totpsTable.userId, userId));
   const passkeys = await passkeysOf(userId);
   return { mfaRequired: user.mfaRequired, totps: totps.length, passkeys: passkeys.length };
-};
+}
 
 /** Runs inside the toggle's request, on the `maintenanceDb` connection the helpers open at import. */
-const aQueryWaitsForALock = async () => {
+async function aQueryWaitsForALock() {
   const result = await maintenanceDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database()`,
   );
   return result.rows[0].waiting > 0;
-};
+}
 
 afterEach(async () => {
   hooks.beforeWrite = undefined;

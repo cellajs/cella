@@ -56,13 +56,6 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
 /** The cards' code, loaded before the page shows. No card arrives above another. */
 const codeBySlot = new Map<string, Promise<unknown>>();
 
-/** Returns one promise per slot, since `use` needs the same one on every render. */
-function loadCardCode(slot: `${ChannelEntityType}.settings`): Promise<unknown> {
-  const loading = codeBySlot.get(slot) ?? Promise.all(getTools(slot).map((tool) => tool.preload?.()));
-  codeBySlot.set(slot, loading);
-  return loading;
-}
-
 interface ChannelSettingsPageProps<C extends ChannelEntityType> {
   entity: ChannelSettingsHost<C>;
 }
@@ -90,4 +83,11 @@ export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: Cha
       </div>
     </AsideLayout>
   );
+}
+
+/** Returns one promise per slot, since `use` needs the same one on every render. */
+function loadCardCode(slot: `${ChannelEntityType}.settings`): Promise<unknown> {
+  const loading = codeBySlot.get(slot) ?? Promise.all(getTools(slot).map((tool) => tool.preload?.()));
+  codeBySlot.set(slot, loading);
+  return loading;
 }

@@ -4,7 +4,7 @@
 const maxSlots = 1_000_000;
 
 /** Row groups as CSS draws them: the first head, the rest in markup order (loose rows too), the first foot. */
-export const rowGroups = (table: HTMLTableElement) => {
+export function rowGroups(table: HTMLTableElement) {
   let head: HTMLTableRowElement[] | undefined;
   let foot: HTMLTableRowElement[] | undefined;
   const groups: HTMLTableRowElement[][] = [];
@@ -26,10 +26,10 @@ export const rowGroups = (table: HTMLTableElement) => {
     else groups.push(rows);
   }
   return [...(head ? [head] : []), ...groups, ...(foot ? [foot] : [])];
-};
+}
 
 /** The cell covering each slot in a browser's layout of the table; undefined past `maxSlots`. */
-export const tableSlots = (table: HTMLTableElement) => {
+export function tableSlots(table: HTMLTableElement) {
   // A row span stops at the end of its row group, and `0` reaches it
   const rows: HTMLTableRowElement[] = [];
   const groupEnds: number[] = [];
@@ -68,10 +68,10 @@ export const tableSlots = (table: HTMLTableElement) => {
   const keptRows = [...startRows].sort((a, b) => a - b);
   const keptColumns = [...startColumns].sort((a, b) => a - b);
   return { rows: keptRows.map((y) => rows[y]), slots: keptRows.map((y) => keptColumns.map((x) => owners[y][x])) };
-};
+}
 
 /** Each cell at the slot a browser starts it in, undefined elsewhere; undefined past `maxSlots`. */
-export const tableLayout = (table: HTMLTableElement): (HTMLTableCellElement | undefined)[][] | undefined => {
+export function tableLayout(table: HTMLTableElement): (HTMLTableCellElement | undefined)[][] | undefined {
   // A cell starts at the first slot it covers, read row by row
   const started = new Set<HTMLTableCellElement>();
   return tableSlots(table)?.slots.map((row) =>
@@ -81,4 +81,4 @@ export const tableLayout = (table: HTMLTableElement): (HTMLTableCellElement | un
       return cell;
     }),
   );
-};
+}

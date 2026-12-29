@@ -46,6 +46,17 @@ export function pathToSlug(path: string): string {
   return slug.replace(/\/$/, '');
 }
 
+const loadersFrom = (modules: typeof docComponentModules) => new Map(Object.entries(modules).map(([path, loader]) => [pathToSlug(path), loader]));
+
+// The visible list is kept beside the full one so selectors return a stable array between swaps.
+const indexState = (pages: DocPage[]) => ({ pages, visiblePages: pages.filter((page) => !page.draft && !page.hidden) });
+
+if (!docsIndex.config) console.warn('Docs content: no root index.mdx found; using the default docs config.');
+
+export const docsConfig: DocsConfig = docsIndex.config ?? defaultDocsConfig;
+
+const useDocsIndexStore = create(() => indexState(toDocPages(docsIndex)));
+
 /** Reads a build-time index: importing the page modules would pull every page body into this chunk. */
 function toDocPages(index: DocsIndex): DocPage[] {
   const slugs = new Set<string>();
@@ -72,17 +83,6 @@ function toDocPages(index: DocsIndex): DocPage[] {
   });
   return pages.sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
 }
-
-const loadersFrom = (modules: typeof docComponentModules) => new Map(Object.entries(modules).map(([path, loader]) => [pathToSlug(path), loader]));
-
-// The visible list is kept beside the full one so selectors return a stable array between swaps.
-const indexState = (pages: DocPage[]) => ({ pages, visiblePages: pages.filter((page) => !page.draft && !page.hidden) });
-
-if (!docsIndex.config) console.warn('Docs content: no root index.mdx found; using the default docs config.');
-
-export const docsConfig: DocsConfig = docsIndex.config ?? defaultDocsConfig;
-
-const useDocsIndexStore = create(() => indexState(toDocPages(docsIndex)));
 
 let loaders = loadersFrom(docComponentModules);
 

@@ -35,6 +35,30 @@ export function AccountAuthorizedAppsCard() {
   );
 }
 
+export function AccountDeleteCard() {
+  const { t } = useTranslation();
+  const user = useCurrentUser();
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+
+  const openDeleteDialog = () =>
+    dialoger.getState().create(<DeleteSelf />, {
+      id: 'delete-account',
+      triggerRef: deleteButtonRef,
+      className: 'sm:max-w-xl',
+      title: t('c:delete_account'),
+      description: <NamedText i18nKey="c:confirm.delete_account" values={{ email: user.email ?? '' }} />,
+    });
+
+  return (
+    <ToolCard title="c:delete_account" description={t('c:delete_account.text')}>
+      <Button ref={deleteButtonRef} variant="destructive" className="w-full sm:w-auto" onClick={openDeleteDialog}>
+        <TrashIcon />
+        {t('c:delete_account')}
+      </Button>
+    </ToolCard>
+  );
+}
+
 function DeleteSelf() {
   const navigate = useNavigate();
   const overlay = useOverlayClose();
@@ -60,29 +84,5 @@ function DeleteSelf() {
       )}
       <DeleteForm label="c:delete_account" onConfirm={deleteAndSignOut} loading={isPending} />
     </div>
-  );
-}
-
-export function AccountDeleteCard() {
-  const { t } = useTranslation();
-  const user = useCurrentUser();
-  const deleteButtonRef = useRef<HTMLButtonElement>(null);
-
-  const openDeleteDialog = () =>
-    dialoger.getState().create(<DeleteSelf />, {
-      id: 'delete-account',
-      triggerRef: deleteButtonRef,
-      className: 'sm:max-w-xl',
-      title: t('c:delete_account'),
-      description: <NamedText i18nKey="c:confirm.delete_account" values={{ email: user.email ?? '' }} />,
-    });
-
-  return (
-    <ToolCard title="c:delete_account" description={t('c:delete_account.text')}>
-      <Button ref={deleteButtonRef} variant="destructive" className="w-full sm:w-auto" onClick={openDeleteDialog}>
-        <TrashIcon />
-        {t('c:delete_account')}
-      </Button>
-    </ToolCard>
   );
 }

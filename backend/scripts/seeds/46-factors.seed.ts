@@ -26,7 +26,7 @@ const db = getSeedDb();
  * gets an authenticator app whose secret nobody keeps, and `session:issue` signs it in with that factor.
  * `pnpm seed factors` brings a database seeded before it up to date.
  */
-export const factorsSeed = async () => {
+export async function factorsSeed() {
   const startedAt = performance.now();
   if (appConfig.mode !== 'development' && appConfig.mode !== 'test') return console.info(`Skipping seed "factors": ${appConfig.mode} mode.`);
 
@@ -65,6 +65,6 @@ export const factorsSeed = async () => {
     await db.insert(totpsTable).values({ userId: defaultAgentUser.id, secret }).onConflictDoNothing();
     console.info(`${checkMark} Agent user ${pc.bold(defaultAgentUser.email)} holds an authenticator app${durationSuffix(startedAt)}`);
   }
-};
+}
 
 export const seedConfig: SeedScript = { name: 'factors', run: factorsSeed };

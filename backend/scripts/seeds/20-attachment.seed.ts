@@ -35,7 +35,7 @@ export interface AttachmentSeedHome {
 }
 
 /** Every channel of the nearest type an attachment cannot do without, in the organizations; in id order, which a re-seed repeats. */
-export const attachmentHomesIn = async (organizations: { id: string }[]): Promise<AttachmentSeedHome[]> => {
+export async function attachmentHomesIn(organizations: { id: string }[]): Promise<AttachmentSeedHome[]> {
   const homeType = hierarchy.getPossibleHomeChannels('attachment').at(-1) ?? 'organization';
   const organizationIds = new Set(organizations.map(({ id }) => id));
   const table = getEntityTable(homeType);
@@ -49,28 +49,10 @@ export const attachmentHomesIn = async (organizations: { id: string }[]): Promis
     // Cast: the id columns are built per hierarchy level.
     return [{ organizationId, home: home as ResolvedHome<'attachment'> }];
   });
-};
-
-const isAttachmentSeeded = async () => {
-  const rows = await db.select().from(attachmentsTable).limit(1);
-  return rows.length > 0;
-};
-
-/** A warning only: an offline seed still completes. */
-const warnWhenAssetsUnreachable = async () => {
-  const key = seedAssets[0]?.keys.original;
-  if (!key) return;
-  const url = `${appConfig.s3.publicCDNUrl}/${key}`;
-  try {
-    const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
-    if (!res.ok) noteSpinnerWarning(`Seed assets not reachable (HTTP ${res.status} on ${url}); run pnpm --filter backend seed:assets --check`);
-  } catch {
-    noteSpinnerWarning(`Seed assets not reachable (${url}); attachments will not render until the bucket is`);
-  }
-};
+}
 
 /** A public-bucket attachment row for a seed asset: any development environment renders it without S3 keys. */
-export const seedAttachmentRecord = (asset: SeedAsset, { organizationId, home }: AttachmentSeedHome, createdAt: string, createdBy: string) => {
+export function seedAttachmentRecord(asset: SeedAsset, { organizationId, home }: AttachmentSeedHome, createdAt: string, createdBy: string) {
   const extIndex = asset.filename.lastIndexOf('.');
   const paragraphs = seedDescriptions[asset.filename];
   const description = paragraphs ? textDescription(...paragraphs) : null;
@@ -97,10 +79,10 @@ export const seedAttachmentRecord = (asset: SeedAsset, { organizationId, home }:
     publicBucket: true,
     bucketName: appConfig.s3.publicBucketName,
   };
-};
+}
 
 /** Seeds one attachment row per published seed asset in each organization, round-robin over its homes. */
-export const attachmentsSeed = async () => {
+export async function attachmentsSeed() {
   if (!isSwitchOn({ product: 'attachment' })) return console.info('Attachment is switched off → skip seeding attachments');
 
   const spinner = startSpinner('Seeding attachments...');
@@ -140,6 +122,24 @@ export const attachmentsSeed = async () => {
   }
 
   succeedSpinner(`Created ${totalCreated} attachments across ${seedHomes.length} homes`);
-};
+}
+
+async function isAttachmentSeeded() {
+  const rows = await db.select().from(attachmentsTable).limit(1);
+  return rows.length > 0;
+}
+
+/** A warning only: an offline seed still completes. */
+async function warnWhenAssetsUnreachable() {
+  const key = seedAssets[0]?.keys.original;
+  if (!key) return;
+  const url = `${appConfig.s3.publicCDNUrl}/${key}`;
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+    if (!res.ok) noteSpinnerWarning(`Seed assets not reachable (HTTP ${res.status} on ${url}); run pnpm --filter backend seed:assets --check`);
+  } catch {
+    noteSpinnerWarning(`Seed assets not reachable (${url}); attachments will not render until the bucket is`);
+  }
+}
 
 export const seedConfig: SeedScript = { name: 'attachments', run: attachmentsSeed };

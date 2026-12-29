@@ -33,71 +33,6 @@ const defaultKeyRole = hierarchy.getLeastInviteRole('organization');
 
 const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 
-type FormValues = z.infer<typeof formSchema>;
-
-interface CreateApiKeyFormProps {
-  organization: EnrichedOrganization;
-  /** Gets the key from the create response, the only response that carries its plaintext. */
-  onCreated: (apiKey: CreateApiKeyResponse) => void;
-}
-
-function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
-  const { t } = useTranslation();
-  const overlay = useOverlayClose();
-  const canGrantRole = useCanAssignRole();
-  const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
-
-  // The backend caps the role at the maker's own; the form offers no role it would reject.
-  const grantableRoles = hierarchy.getInviteRoles('organization').filter((role) => canGrantRole(role, organization));
-
-  const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });
-  const { isDirty } = useFormState({ control: form.control });
-
-  const onSubmit = (values: FormValues) => {
-    const name = values.name.trim();
-    // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
-    const path = { organizationId: organization.id };
-    create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
-      ({ apiKey }) => {
-        if (apiKey) onCreated(apiKey);
-        overlay?.close();
-      },
-      // The mutation reports its own failures; the form stays open for another try.
-      () => {},
-    );
-  };
-
-  return (
-    <FormProvider {...form}>
-      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
-        <InputFormField
-          control={form.control}
-          name="name"
-          label={t('c:name')}
-          placeholder={t('c:placeholder.type_input', { inputLabel: t('c:name') })}
-          required
-        />
-
-        <FormField
-          control={form.control}
-          name="role"
-          render={({ field: { value, onChange } }) => (
-            <FormItem>
-              <FormLabel nativeLabel={false}>{t('c:role')}</FormLabel>
-              <SelectRoleRadio value={value} onChange={onChange} options={grantableRoles} />
-            </FormItem>
-          )}
-        />
-
-        <FormActions>
-          <SubmitButton loading={isPending}>{t('c:create')}</SubmitButton>
-          <CancelButton dirty={isDirty} onClick={() => form.reset()} />
-        </FormActions>
-      </form>
-    </FormProvider>
-  );
-}
-
 /** An active key with its account, or an account without an active key. */
 interface ActiveItem {
   /** The key's id, or the account's when it has no active key. */
@@ -198,5 +133,70 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
         </>
       )}
     </Accordion>
+  );
+}
+
+interface CreateApiKeyFormProps {
+  organization: EnrichedOrganization;
+  /** Gets the key from the create response, the only response that carries its plaintext. */
+  onCreated: (apiKey: CreateApiKeyResponse) => void;
+}
+
+type FormValues = z.infer<typeof formSchema>;
+
+function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
+  const { t } = useTranslation();
+  const overlay = useOverlayClose();
+  const canGrantRole = useCanAssignRole();
+  const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
+
+  // The backend caps the role at the maker's own; the form offers no role it would reject.
+  const grantableRoles = hierarchy.getInviteRoles('organization').filter((role) => canGrantRole(role, organization));
+
+  const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });
+  const { isDirty } = useFormState({ control: form.control });
+
+  const onSubmit = (values: FormValues) => {
+    const name = values.name.trim();
+    // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
+    const path = { organizationId: organization.id };
+    create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
+      ({ apiKey }) => {
+        if (apiKey) onCreated(apiKey);
+        overlay?.close();
+      },
+      // The mutation reports its own failures; the form stays open for another try.
+      () => {},
+    );
+  };
+
+  return (
+    <FormProvider {...form}>
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+        <InputFormField
+          control={form.control}
+          name="name"
+          label={t('c:name')}
+          placeholder={t('c:placeholder.type_input', { inputLabel: t('c:name') })}
+          required
+        />
+
+        <FormField
+          control={form.control}
+          name="role"
+          render={({ field: { value, onChange } }) => (
+            <FormItem>
+              <FormLabel nativeLabel={false}>{t('c:role')}</FormLabel>
+              <SelectRoleRadio value={value} onChange={onChange} options={grantableRoles} />
+            </FormItem>
+          )}
+        />
+
+        <FormActions>
+          <SubmitButton loading={isPending}>{t('c:create')}</SubmitButton>
+          <CancelButton dirty={isDirty} onClick={() => form.reset()} />
+        </FormActions>
+      </form>
+    </FormProvider>
   );
 }

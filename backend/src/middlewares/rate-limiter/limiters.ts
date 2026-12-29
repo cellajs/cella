@@ -123,17 +123,6 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
   description: 'Registrations for each user.',
 });
 
-/** True when a JSON body, or an item of a batch body, holds a slug. */
-const bodyHoldsSlug = async (ctx: RequestContext): Promise<boolean> => {
-  try {
-    const body: unknown = await ctx.req.json();
-    const items: unknown[] = Array.isArray(body) ? body : [body];
-    return items.some((item) => isRecord(item) && typeof item.slug === 'string');
-  } catch {
-    return false;
-  }
-};
-
 /**
  * One budget per actor for every response that tells whether any tenant holds an organization slug: the check, and the
  * 409 `slug_exists` of a create or a rename. Every such request counts, whatever the response; one without a slug is exempt.
@@ -144,6 +133,17 @@ export const organizationSlugCheckLimiter = rateLimiter('limit', 'organizationSl
   description: 'Organization slug checks, creates and renames for each user or service account, whatever the response.',
   exempt: async (ctx) => !(await bodyHoldsSlug(ctx)),
 });
+
+/** True when a JSON body, or an item of a batch body, holds a slug. */
+async function bodyHoldsSlug(ctx: RequestContext): Promise<boolean> {
+  try {
+    const body: unknown = await ctx.req.json();
+    const items: unknown[] = Array.isArray(body) ? body : [body];
+    return items.some((item) => isRecord(item) && typeof item.slug === 'string');
+  } catch {
+    return false;
+  }
+}
 
 /** Rate limit for link cards and image imports (each fetches a user-supplied host; cache hits also count). */
 export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
@@ -193,11 +193,6 @@ export const passkeyChallengeLimiter = rateLimiter('limit', 'passkeyChallenge', 
   description: 'Challenges for each IP address.',
 });
 
-const startBudgetText = () => {
-  const budget = defaultRestrictions().rateLimits.apiPointsPerHour;
-  return budget === 'unlimited' ? 'the ceiling' : budget.toLocaleString('en');
-};
-
 /**
  * Points per tenant, capped at the hourly ceiling; a missing budget takes the default, and `unlimited` the ceiling.
  * @param cost Static request cost, or zero to derive it from the request.
@@ -217,6 +212,11 @@ export const pointsLimiter = (cost = 1) =>
       return budget === 'unlimited' ? null : budget;
     },
   });
+
+function startBudgetText() {
+  const budget = defaultRestrictions().rateLimits.apiPointsPerHour;
+  return budget === 'unlimited' ? 'the ceiling' : budget.toLocaleString('en');
+}
 
 /** Charged per metadata fetch by `chargeLimiter`: an uncached client id may be a URL on a host the caller picks. */
 export const clientMetadataFetchLimiter = rateLimiter('limit', 'clientMetadataFetch', ['ip'], {

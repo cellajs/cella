@@ -45,24 +45,24 @@ export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL
 export const validateRuntimeLogin = () => validateLogin(baseDb, 'runtime_role');
 
 /** Queries waiting for a connection and transactions waiting for their tenant's turn, relative to pool size (0 = idle, 1 or more = queueing). */
-export const dbPoolPressure = (): number => {
+export function dbPoolPressure(): number {
   const client: unknown = baseDb.$client;
   if (!isPool(client)) return 0;
   const max = client.options.max;
   return max ? (client.waitingCount + tenantWaitingCount(baseDb)) / max : 0;
-};
+}
 
 /**
  * A runtime-pool connection that outlives one query; `release(true)` must end it: no session state returns to the pool.
  * @param onError - Attached before hand-out: an unhandled error on a checked-out client ends the process.
  */
-export const openDedicatedConnection = async (onError: (error: Error) => void): Promise<PoolClient> => {
+export async function openDedicatedConnection(onError: (error: Error) => void): Promise<PoolClient> {
   const pool = baseDb.$client;
   if (!isPool(pool)) throw new Error('A dedicated database connection needs the runtime pg pool');
   const client = await pool.connect();
   client.on('error', onError);
   return client;
-};
+}
 
 let maintenanceConnection: DB | undefined;
 
@@ -74,14 +74,14 @@ let maintenanceConnection: DB | undefined;
  * @param sessionTimeouts - First call's timeouts hold for the process; migrate bounds statements to fail fast on blocked locks.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
-export const getMaintenanceDb = (purpose: string, sessionTimeouts = env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined): DB => {
+export function getMaintenanceDb(purpose: string, sessionTimeouts = env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined): DB {
   if (ambientRequest())
     throw new Error(`Maintenance database access (${purpose}) rejected: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Maintenance database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
   maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, sessionTimeouts);
   return maintenanceConnection;
-};
+}
 
 /** The maintenance pool for seeds: RLS never hides what they insert. */
 export const getSeedDb = (): DB => getMaintenanceDb('seeds');

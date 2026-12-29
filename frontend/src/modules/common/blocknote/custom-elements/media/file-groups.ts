@@ -41,33 +41,30 @@ const visibleRows = 2;
 /** A block's prop as a string, '' for any other value a stored document holds there. */
 export const stringProp = (props: GroupedBlock['props'], name: string) => (typeof props[name] === 'string' ? props[name] : '');
 
-const pixelProp = (props: GroupedBlock['props'], name: string) => {
-  const value = props[name];
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-};
-
-// Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
-const lookOf = ({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null => {
-  if (type === linkCardBlockType)
-    return hasChildren || !isLinkCardUrl(props.url) ? null : props.look === 'inline' && isCardPlayer(props) ? 'inline' : 'tile';
-  const name = stringProp(props, 'name');
-  if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return null;
-  if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';
-  return type === 'file' && !textFormatOf(name, stringProp(props, 'mimeType')) ? 'tile' : null;
-};
-
 /** A member's shape from its stored pixel size: a video or picture whose size is unknown takes one tile. */
-export const tileShapeOf = ({ type, props }: Pick<GroupedBlock, 'type' | 'props'>): TileShape => {
+export function tileShapeOf({ type, props }: Pick<GroupedBlock, 'type' | 'props'>): TileShape {
   const width = pixelProp(props, 'width');
   const height = pixelProp(props, 'height');
   const landscape = height > 0 && width > height;
   if (type === 'video') return landscape ? 'landscapeVideo' : 'fixed';
   if (type === 'image') return landscape ? 'widens' : 'fixed';
   return 'widens';
-};
+}
+
+function pixelProp(props: GroupedBlock['props'], name: string) {
+  const value = props[name];
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Each member's span at 2, 3 and 4 columns, for the container query to pick from: a resize runs no script. */
+export const tileSpans = (shapes: readonly TileShape[]): TileSpans => ({
+  2: tileSpansAt(shapes, 2),
+  3: tileSpansAt(shapes, 3),
+  4: tileSpansAt(shapes, 4),
+});
 
 /** Fills an overflowing video's gap by widening the row's last `widens` member, else its last landscape video. */
-const tileSpansAt = (shapes: readonly TileShape[], columns: number): number[] => {
+function tileSpansAt(shapes: readonly TileShape[], columns: number): number[] {
   const spans: number[] = [];
   let row: number[] = [];
   let used = 0;
@@ -91,28 +88,7 @@ const tileSpansAt = (shapes: readonly TileShape[], columns: number): number[] =>
     }
   }
   return spans;
-};
-
-/** Each member's span at 2, 3 and 4 columns, for the container query to pick from: a resize runs no script. */
-export const tileSpans = (shapes: readonly TileShape[]): TileSpans => ({
-  2: tileSpansAt(shapes, 2),
-  3: tileSpansAt(shapes, 3),
-  4: tileSpansAt(shapes, 4),
-});
-
-/** The row each member of `spans` sits on, and whether it fills its row: spans that close every gap pack in order. */
-const rowsOf = (spans: readonly number[], columns: number) => {
-  let row = 0;
-  let used = 0;
-  return spans.map((span) => {
-    if (used + span > columns) {
-      row += 1;
-      used = 0;
-    }
-    used += span;
-    return { row, endsRow: used === columns };
-  });
-};
+}
 
 /** Bytes; null unless a positive safe integer: one absurd client size would make the group total no number. */
 export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(props.size) && Number(props.size) > 0 ? Number(props.size) : null);
@@ -121,18 +97,8 @@ export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(pr
 const tileSpansOf = (members: readonly GroupedBlock[]): TileSpans =>
   members.length > 1 ? tileSpans(members.map(tileShapeOf)) : { 2: [2], 3: [2], 4: [2] };
 
-const groupOf = (members: readonly GroupedBlock[], spans: TileSpans | null): FileGroup => {
-  const files = members.filter(({ type }) => type !== linkCardBlockType);
-  let size: number | null = 0;
-  for (const file of files) {
-    const bytes = sizeOf(file.props);
-    size = size === null || bytes === null ? null : size + bytes;
-  }
-  return { id: members[0].id, blockIds: members.map(({ id }) => id), fileCount: files.length, size, spans };
-};
-
 /** Each group with the index of its first block in `blocks`: a run of tiles, links among them, or one picture or video in the text. */
-export const placedFileGroups = (blocks: readonly GroupedBlock[]): { group: FileGroup; start: number }[] => {
+export function placedFileGroups(blocks: readonly GroupedBlock[]): { group: FileGroup; start: number }[] {
   const placed: { group: FileGroup; start: number }[] = [];
   let start = 0;
   for (const [index, block] of [...blocks, null].entries()) {
@@ -146,7 +112,27 @@ export const placedFileGroups = (blocks: readonly GroupedBlock[]): { group: File
     start = index + 1;
   }
   return placed;
-};
+}
+
+// Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
+function lookOf({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null {
+  if (type === linkCardBlockType)
+    return hasChildren || !isLinkCardUrl(props.url) ? null : props.look === 'inline' && isCardPlayer(props) ? 'inline' : 'tile';
+  const name = stringProp(props, 'name');
+  if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return null;
+  if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';
+  return type === 'file' && !textFormatOf(name, stringProp(props, 'mimeType')) ? 'tile' : null;
+}
+
+function groupOf(members: readonly GroupedBlock[], spans: TileSpans | null): FileGroup {
+  const files = members.filter(({ type }) => type !== linkCardBlockType);
+  let size: number | null = 0;
+  for (const file of files) {
+    const bytes = sizeOf(file.props);
+    size = size === null || bytes === null ? null : size + bytes;
+  }
+  return { id: members[0].id, blockIds: members.map(({ id }) => id), fileCount: files.length, size, spans };
+}
 
 /** Consecutive top-level file blocks shown as tiles and each picture or video in the text, derived from the document: no group is stored. */
 export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => placedFileGroups(blocks).map(({ group }) => group);
@@ -175,7 +161,33 @@ export const hiddenFileGroupMembers = (groups: readonly FileGroup[]): ReadonlySe
     }),
   );
 
-const groupAttributes = (group: FileGroup): Record<string, string>[] => {
+/** The row each member of `spans` sits on, and whether it fills its row: spans that close every gap pack in order. */
+function rowsOf(spans: readonly number[], columns: number) {
+  let row = 0;
+  let used = 0;
+  return spans.map((span) => {
+    if (used + span > columns) {
+      row += 1;
+      used = 0;
+    }
+    used += span;
+    return { row, endsRow: used === columns };
+  });
+}
+
+// Each reading of a document makes new groups: their members' attributes are laid out once per group
+const attributesByGroup = new WeakMap<FileGroup, Record<string, string>[]>();
+
+/** Attributes the grid's CSS lays out a member from, alike in the editor and the static render. */
+export function fileGroupMemberAttributes(group: FileGroup, index: number): Record<string, string> {
+  const known = attributesByGroup.get(group);
+  if (known) return known[index];
+  const attributes = groupAttributes(group);
+  attributesByGroup.set(group, attributes);
+  return attributes[index];
+}
+
+function groupAttributes(group: FileGroup): Record<string, string>[] {
   const { blockIds, spans } = group;
   if (!spans) return blockIds.map(() => ({ 'data-file-group': group.id, 'data-natural-shape': '' }));
   const attributes = blockIds.map((): Record<string, string> => ({ 'data-file-group': group.id }));
@@ -191,30 +203,18 @@ const groupAttributes = (group: FileGroup): Record<string, string>[] => {
     }
   }
   return attributes;
-};
+}
 
-// Each reading of a document makes new groups: their members' attributes are laid out once per group
-const attributesByGroup = new WeakMap<FileGroup, Record<string, string>[]>();
-
-/** Attributes the grid's CSS lays out a member from, alike in the editor and the static render. */
-export const fileGroupMemberAttributes = (group: FileGroup, index: number): Record<string, string> => {
-  const known = attributesByGroup.get(group);
-  if (known) return known[index];
-  const attributes = groupAttributes(group);
-  attributesByGroup.set(group, attributes);
-  return attributes[index];
-};
-
-export const createFileGroupFooter = (document: Document, groupId: string) => {
+export function createFileGroupFooter(document: Document, groupId: string) {
   const footer = document.createElement('div');
   footer.className = 'bn-file-group-footer';
   footer.setAttribute('contenteditable', 'false');
   footer.setAttribute('data-file-group-footer', groupId);
   return footer;
-};
+}
 
 /** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group of tiles. */
-export const decorateFileGroups = (html: string, groups: readonly FileGroup[]): string => {
+export function decorateFileGroups(html: string, groups: readonly FileGroup[]): string {
   if (groups.length === 0) return html;
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -232,4 +232,4 @@ export const decorateFileGroups = (html: string, groups: readonly FileGroup[]): 
     if (group.spans) outers.get(group.blockIds[group.blockIds.length - 1])?.after(createFileGroupFooter(document, group.id));
   }
   return template.innerHTML;
-};
+}

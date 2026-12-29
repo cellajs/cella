@@ -6,12 +6,12 @@ import { isTKey } from '~/lib/i18n-locales';
 import { Badge } from '~/modules/ui/badge';
 
 /** Reads a `<entity>:<read|write>` scope out in words, from the entity's plural key. */
-export const scopeLabel = (t: TFunction, scope: string) => {
+export function scopeLabel(t: TFunction, scope: string) {
   const [entity, verb] = scope.split(':');
   const plural = `c:${entity}_other`;
   const resource = isTKey(plural) ? t(plural) : entity;
   return t(verb === 'read' ? 'c:scope_read' : 'c:scope_write', { resource });
-};
+}
 
 export function ScopeBadges({ scopes, withLabels }: { scopes: string[]; withLabels?: boolean }) {
   const { t } = useTranslation();

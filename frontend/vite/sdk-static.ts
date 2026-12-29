@@ -17,12 +17,6 @@ const retentionId = 'virtual:retention-schedule';
 const resolvedRetentionId = `\0${retentionId}`;
 
 let docsCache: { mtimeMs: number; files: Map<string, string> } | undefined;
-const docsFiles = (): Map<string, string> => {
-  if (!existsSync(specPath)) return new Map();
-  const { mtimeMs } = statSync(specPath);
-  if (docsCache?.mtimeMs !== mtimeMs) docsCache = { mtimeMs, files: buildDocsFiles(readSpec()) };
-  return docsCache.files;
-};
 
 /**
  * Serves the API docs files at `/static/` and emits them there in a build: they are fetched, not bundled.
@@ -62,3 +56,10 @@ export const sdkStatic = (): Plugin => ({
     for (const [file, source] of docsFiles()) this.emitFile({ type: 'asset', fileName: `static/docs.gen/${file}`, source });
   },
 });
+
+function docsFiles(): Map<string, string> {
+  if (!existsSync(specPath)) return new Map();
+  const { mtimeMs } = statSync(specPath);
+  if (docsCache?.mtimeMs !== mtimeMs) docsCache = { mtimeMs, files: buildDocsFiles(readSpec()) };
+  return docsCache.files;
+}

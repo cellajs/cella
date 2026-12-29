@@ -40,10 +40,10 @@ export interface PermissionResult<T extends Binding = Binding> {
  * Whether the access may take `action` on the row; drafts follow the draft rule.
  * @see cella/docs/PERMISSIONS.md
  */
-export const checkAccess = <T extends Binding>(access: Access<T>, action: EntityActionType, row: RowToCheck): PermissionResult<T> => {
+export function checkAccess<T extends Binding>(access: Access<T>, action: EntityActionType, row: RowToCheck): PermissionResult<T> {
   const { can, membership } = getDecision(appRules, access, row);
   return { allowed: can[action], membership };
-};
+}
 
 /** Grants for a product type or `user` in one organization; empty when access scopes omit `<type>:read`. */
 export const readGrants = (access: Access<OrganizationBinding>, entityType: EntityType, organizationId: string): Grant[] =>
@@ -60,14 +60,14 @@ export const checkRoleAssignment = (access: Access, assignment: RoleAssignment):
  * One actor, many rows, in one engine pass.
  * @returns Keyed by row id, or `_idx:<position>` for a row without one.
  */
-export const checkAccessPerRow = <T extends Binding>(
+export function checkAccessPerRow<T extends Binding>(
   access: Access<T>,
   action: EntityActionType,
   rows: RowToCheck[],
-): Map<string, PermissionResult<T>> => {
+): Map<string, PermissionResult<T>> {
   const decisions = getDecisionsPerRow(appRules, access, rows);
   return new Map(decisions.map(({ can, membership }, i) => [rows[i].id ?? `_idx:${i}`, { allowed: can[action], membership }]));
-};
+}
 
 /**
  * Many actors, one row; an access with unreadable bindings is denied alone.

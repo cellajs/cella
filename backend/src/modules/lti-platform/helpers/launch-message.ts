@@ -18,15 +18,15 @@ export const launchTargetLinkUri = ({ ltiToolConfig }: LaunchClient) =>
   resourceLinkMessage(ltiToolConfig)?.target_link_uri ?? ltiToolConfig.target_link_uri;
 
 /** The origins an LTI tool's launches go to, which an admin approves; a launch page posts to these alone. */
-export const launchOrigins = ({
+export function launchOrigins({
   initiateLoginUri,
   redirectUris,
   ltiToolConfig,
-}: LaunchClient & { initiateLoginUri: string; redirectUris: string[] }) => {
+}: LaunchClient & { initiateLoginUri: string; redirectUris: string[] }) {
   const targets = ltiToolConfig.messages.flatMap(({ target_link_uri }) => target_link_uri ?? []);
   const urls = [initiateLoginUri, ...redirectUris, ltiToolConfig.target_link_uri, ...targets];
   return [...new Set(urls.map((url) => new URL(url).origin))];
-};
+}
 
 /** The `custom` claim: the LTI tool's custom parameters, overridden by its resource link message's. */
 export const launchCustom = ({ ltiToolConfig }: LaunchClient): Record<string, string> => ({

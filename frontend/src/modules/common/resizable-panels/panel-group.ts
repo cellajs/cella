@@ -31,21 +31,6 @@ type DragPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 
 let cursorStyleSheet: CSSStyleSheet | null = null;
 
-function setCursorOverride(cursor: string) {
-  if (!cursorStyleSheet) {
-    cursorStyleSheet = new CSSStyleSheet();
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, cursorStyleSheet];
-  }
-  cursorStyleSheet.replaceSync(`* { cursor: ${cursor} !important; }`);
-}
-
-function clearCursorOverride() {
-  if (cursorStyleSheet) {
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== cursorStyleSheet);
-    cursorStyleSheet = null;
-  }
-}
-
 /** How long a toggle glides the widths (T6): matches the `duration-200` on `ResizablePanel`. */
 export const panelGlideMs = 200;
 
@@ -53,29 +38,6 @@ export const panelGlideMs = 200;
 const swapWindowMs = panelGlideMs + 100;
 
 const openingTimers = new WeakMap<HTMLElement, number>();
-
-// `data-opening` outlasts the render that swaps in the expanded content: `hint-fade-out` content mounts with it set
-function setOpening(element: HTMLElement) {
-  clearTimeout(openingTimers.get(element));
-  element.setAttribute('data-opening', '');
-  openingTimers.set(
-    element,
-    window.setTimeout(() => element.removeAttribute('data-opening'), swapWindowMs),
-  );
-}
-
-// The open content stays faded at its open width until the collapsed content swaps in
-function releaseAfterSwap(element: HTMLElement) {
-  const release = () => {
-    observer.disconnect();
-    clearTimeout(timer);
-    element.style.removeProperty('--content-opacity');
-    element.style.removeProperty('--open-width');
-  };
-  const observer = new MutationObserver(release);
-  observer.observe(element, { childList: true, subtree: true });
-  const timer = window.setTimeout(release, swapWindowMs);
-}
 
 const resizeSaveDelayMs = 150;
 
@@ -522,6 +484,44 @@ export function createPanelGroup(getProps: () => PanelGroupProps) {
     expandPanel,
     observe,
   };
+}
+
+// `data-opening` outlasts the render that swaps in the expanded content: `hint-fade-out` content mounts with it set
+function setOpening(element: HTMLElement) {
+  clearTimeout(openingTimers.get(element));
+  element.setAttribute('data-opening', '');
+  openingTimers.set(
+    element,
+    window.setTimeout(() => element.removeAttribute('data-opening'), swapWindowMs),
+  );
+}
+
+// The open content stays faded at its open width until the collapsed content swaps in
+function releaseAfterSwap(element: HTMLElement) {
+  const release = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    element.style.removeProperty('--content-opacity');
+    element.style.removeProperty('--open-width');
+  };
+  const observer = new MutationObserver(release);
+  observer.observe(element, { childList: true, subtree: true });
+  const timer = window.setTimeout(release, swapWindowMs);
+}
+
+function setCursorOverride(cursor: string) {
+  if (!cursorStyleSheet) {
+    cursorStyleSheet = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, cursorStyleSheet];
+  }
+  cursorStyleSheet.replaceSync(`* { cursor: ${cursor} !important; }`);
+}
+
+function clearCursorOverride() {
+  if (cursorStyleSheet) {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== cursorStyleSheet);
+    cursorStyleSheet = null;
+  }
 }
 
 export type PanelGroup = ReturnType<typeof createPanelGroup>;

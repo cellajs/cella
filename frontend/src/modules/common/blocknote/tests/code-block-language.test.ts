@@ -11,14 +11,14 @@ const codeBlock = (language: string) => ({ type: 'codeBlock' as const, props: { 
 
 const mounted: { unmount: () => void }[] = [];
 
-const mount = (options: Parameters<typeof BlockNoteEditor.create>[0]) => {
+function mount(options: Parameters<typeof BlockNoteEditor.create>[0]) {
   const editor = BlockNoteEditor.create(options);
   const element = document.createElement('div');
   document.body.appendChild(element);
   editor.mount(element);
   mounted.push(editor);
   return { editor, element };
-};
+}
 
 describe('code block language', () => {
   afterEach(() => {

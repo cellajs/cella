@@ -74,7 +74,7 @@ const tsx = path.join(backendDir, 'node_modules/.bin/tsx');
 // Built at run time: stand-ins for generated secrets.
 const strong = () => randomBytes(24).toString('base64url');
 
-const boot = async (mode: 'production' | 'development' | 'tunnel', overrides: Record<string, string>) => {
+async function boot(mode: 'production' | 'development' | 'tunnel', overrides: Record<string, string>) {
   // A tunnel is a development build in another config mode.
   const nodeEnv = mode === 'tunnel' ? 'development' : mode;
   const env = { ...process.env, NODE_ENV: nodeEnv, APP_MODE: mode, COOKIE_SECRET: strong(), UNSUBSCRIBE_SECRET: strong(), ...overrides };
@@ -86,7 +86,7 @@ const boot = async (mode: 'production' | 'development' | 'tunnel', overrides: Re
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
     return { loaded: false, output: `${stdout}${stderr}` };
   }
-};
+}
 
 /** A blank or short `COOKIE_SECRET` entry stops the boot and never becomes a signing key. */
 describe('secret env validation', () => {
@@ -140,11 +140,11 @@ const secretNames = [
 const example = parseEnv(readFileSync(path.join(backendDir, '..', '.env.example'), 'utf8'));
 const exampleSecrets = Object.fromEntries(secretNames.map((name) => [name, example[name] ?? '']));
 const examplePublicKey = example.YJS_TOKEN_PUBLIC_KEY ?? '';
-const freshSecrets = () => {
+function freshSecrets() {
   const privateKey = strong();
   const secrets = Object.fromEntries(secretNames.map((name) => [name, strong()]));
   return { ...secrets, YJS_TOKEN_PRIVATE_KEY: privateKey, YJS_TOKEN_PUBLIC_KEY: yjsTokenPublicKey(privateKey) };
-};
+}
 
 /** The example values are public: a tunnel stack booted with one lets a stranger forge what that secret signs. */
 describe('published secrets', () => {

@@ -37,17 +37,17 @@ const newSignInEmailWindow = new TimeSpan(24, 'h');
 const dbCtx = { var: { db: baseDb } };
 
 /** Sends the security emails of a completed sign-in; an email failure never undoes the sign-in. */
-export const sendSignInEmails = ({ user, isSystemAdmin, context, authMethod, newDevice }: SignInEmail) => {
+export function sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice }: SignInEmail) {
   // Skipped in development, where every local sign-in would email the security inbox.
   if (isSystemAdmin && appConfig.mode !== 'development') {
     void sendSecurityInboxEmail('sysadmin-signin', { email: user.email, ip: context.rawIp ?? 'unknown' });
   }
 
   if (newDevice) void sendNewSignInEmail({ user, authMethod, newDevice });
-};
+}
 
 /** Emails the user about a sign-in from a browser they had not used before; never throws. */
-export const sendNewSignInEmail = async ({ user, authMethod, newDevice }: Pick<SignInEmail, 'user' | 'authMethod'> & { newDevice: NewDevice }) => {
+export async function sendNewSignInEmail({ user, authMethod, newDevice }: Pick<SignInEmail, 'user' | 'authMethod'> & { newDevice: NewDevice }) {
   if (!newDevice.previousSignInAt || inboxMethods.includes(authMethod)) return;
 
   try {
@@ -65,4 +65,4 @@ export const sendNewSignInEmail = async ({ user, authMethod, newDevice }: Pick<S
   } catch (err) {
     log.error('Failed to send new sign-in email', { userId: user.id, err });
   }
-};
+}

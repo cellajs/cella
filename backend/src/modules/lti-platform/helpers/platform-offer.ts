@@ -73,7 +73,7 @@ const claimValues = {
 } satisfies Record<(typeof ltiFieldClaims)[LtiReleasableField][number], (person: PersonalValues) => string | null>;
 
 /** The personal claims an LTI tool asked for, of released fields only, where the person has a value. */
-export const releasedClaims = (released: readonly LtiReleasableField[], asked: readonly string[], person: PersonalValues): Record<string, string> => {
+export function releasedClaims(released: readonly LtiReleasableField[], asked: readonly string[], person: PersonalValues): Record<string, string> {
   const claims: Record<string, string> = {};
   for (const field of released) {
     for (const claim of ltiFieldClaims[field]) {
@@ -82,4 +82,4 @@ export const releasedClaims = (released: readonly LtiReleasableField[], asked: r
     }
   }
   return claims;
-};
+}

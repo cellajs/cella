@@ -94,7 +94,7 @@ const ctx = { var: { db: baseDb } };
 let email = 0;
 
 /** A member and their organization; `stored` seeds both the organization's pair and the user's pair. */
-const seed = async (stored?: ActiveDays, organizationOverrides?: { timeZone: string }) => {
+async function seed(stored?: ActiveDays, organizationOverrides?: { timeZone: string }) {
   const organization = await createTestOrganization(organizationOverrides);
   const user = await createOrganizationAdminUser(`active-days-${email++}@example.com`, organization.id, memberRole);
   if (stored) {
@@ -104,9 +104,9 @@ const seed = async (stored?: ActiveDays, organizationOverrides?: { timeZone: str
     await baseDb.update(actorsTable).set({ lastActiveDay: stored.last, previousActiveDay: stored.previous }).where(eq(actorsTable.id, user.id));
   }
   return { user, organization, userId: user.id, organizationId: organization.id };
-};
+}
 
-const storedPairs = async (userId: string, organizationId: string) => {
+async function storedPairs(userId: string, organizationId: string) {
   const [organizationPair] = await baseDb
     .select({ last: activeDaysTable.lastDay, previous: activeDaysTable.previousDay })
     .from(activeDaysTable)
@@ -116,7 +116,7 @@ const storedPairs = async (userId: string, organizationId: string) => {
     .from(actorsTable)
     .where(eq(actorsTable.id, userId));
   return { organization: organizationPair, user: userPair };
-};
+}
 
 const waitingOnLock = () =>
   vi.waitFor(

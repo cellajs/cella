@@ -13,51 +13,6 @@ import { log } from '#/utils/logger';
 
 const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata_invalid', 'warn', { meta: { member } });
 
-/** Parses and filters an LTI registration payload; throws 400 `lti_tool_metadata_invalid` on the first invalid field. */
-const parseRegistrationRequest = (body: unknown) => {
-  const parsed = ltiToolRegistrationRequestSchema.safeParse(body);
-  if (!parsed.success) throw metadataInvalid(parsed.error.issues[0]?.path.map(String).join('.') || 'body');
-  const request = parsed.data;
-  const config = request[ltiToolConfigurationMember];
-
-  const messages = config.messages.filter(({ type }) => ltiMessageTypes.includes(type));
-  const { client_uri, tos_uri, policy_uri } = request;
-  const claims = config.claims.filter((claim) => ltiClaimsSupported.includes(claim));
-  const recorded: LtiToolConfig = { ...config, messages, claims, client_uri, tos_uri, policy_uri };
-  const asksMembers = request.grant_types.includes('client_credentials') && !!request.scope?.split(' ').includes(ltiNrps.scope);
-  const requestedScopes: AccessScope[] = asksMembers ? [ltiNrps.accessScope] : [];
-  return { request, recorded, requestedScopes };
-};
-
-interface RecordedRegistration {
-  request: LtiToolRegistrationRequest;
-  recorded: LtiToolConfig;
-  requestedScopes: AccessScope[];
-}
-
-/** Builds the Dynamic Registration 3.6.1 response with the installation id as `deployment_id`. */
-const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRegistration, clientId: string, deploymentId: string) => {
-  const { client_uri, tos_uri, policy_uri, ...ltiConfig } = recorded;
-  return {
-    client_id: clientId,
-    application_type: request.application_type,
-    grant_types: requestedScopes.length ? ['implicit', 'client_credentials'] : ['implicit'],
-    ...(requestedScopes.length > 0 && { scope: ltiNrps.scope }),
-    response_types: ['id_token'],
-    redirect_uris: request.redirect_uris,
-    initiate_login_uri: request.initiate_login_uri,
-    client_name: request.client_name,
-    jwks_uri: request.jwks_uri,
-    ...(request.logo_uri && { logo_uri: request.logo_uri }),
-    ...(client_uri && { client_uri }),
-    ...(tos_uri && { tos_uri }),
-    ...(policy_uri && { policy_uri }),
-    token_endpoint_auth_method: request.token_endpoint_auth_method,
-    id_token_signed_response_alg: 'RS256',
-    [ltiToolConfigurationMember]: { ...ltiConfig, deployment_id: deploymentId },
-  };
-};
-
 /**
  * Registers an LTI tool via Dynamic Registration in one transaction; rejected payloads roll back and leave the registration token unspent.
  * @throws AppError 400 (`lti_tool_metadata_invalid`) or 401 (missing or expired registration token).
@@ -88,4 +43,49 @@ export async function registerLtiToolOp({ registrationToken, body }: { registrat
     log.info('LTI tool registered', { clientId, installationId: installation.id, organizationId: token.organizationId, domain: recorded.domain });
     return registrationResponse(registration, clientId, installation.id);
   });
+}
+
+/** Parses and filters an LTI registration payload; throws 400 `lti_tool_metadata_invalid` on the first invalid field. */
+function parseRegistrationRequest(body: unknown) {
+  const parsed = ltiToolRegistrationRequestSchema.safeParse(body);
+  if (!parsed.success) throw metadataInvalid(parsed.error.issues[0]?.path.map(String).join('.') || 'body');
+  const request = parsed.data;
+  const config = request[ltiToolConfigurationMember];
+
+  const messages = config.messages.filter(({ type }) => ltiMessageTypes.includes(type));
+  const { client_uri, tos_uri, policy_uri } = request;
+  const claims = config.claims.filter((claim) => ltiClaimsSupported.includes(claim));
+  const recorded: LtiToolConfig = { ...config, messages, claims, client_uri, tos_uri, policy_uri };
+  const asksMembers = request.grant_types.includes('client_credentials') && !!request.scope?.split(' ').includes(ltiNrps.scope);
+  const requestedScopes: AccessScope[] = asksMembers ? [ltiNrps.accessScope] : [];
+  return { request, recorded, requestedScopes };
+}
+
+interface RecordedRegistration {
+  request: LtiToolRegistrationRequest;
+  recorded: LtiToolConfig;
+  requestedScopes: AccessScope[];
+}
+
+/** Builds the Dynamic Registration 3.6.1 response with the installation id as `deployment_id`. */
+function registrationResponse({ request, recorded, requestedScopes }: RecordedRegistration, clientId: string, deploymentId: string) {
+  const { client_uri, tos_uri, policy_uri, ...ltiConfig } = recorded;
+  return {
+    client_id: clientId,
+    application_type: request.application_type,
+    grant_types: requestedScopes.length ? ['implicit', 'client_credentials'] : ['implicit'],
+    ...(requestedScopes.length > 0 && { scope: ltiNrps.scope }),
+    response_types: ['id_token'],
+    redirect_uris: request.redirect_uris,
+    initiate_login_uri: request.initiate_login_uri,
+    client_name: request.client_name,
+    jwks_uri: request.jwks_uri,
+    ...(request.logo_uri && { logo_uri: request.logo_uri }),
+    ...(client_uri && { client_uri }),
+    ...(tos_uri && { tos_uri }),
+    ...(policy_uri && { policy_uri }),
+    token_endpoint_auth_method: request.token_endpoint_auth_method,
+    id_token_signed_response_alg: 'RS256',
+    [ltiToolConfigurationMember]: { ...ltiConfig, deployment_id: deploymentId },
+  };
 }

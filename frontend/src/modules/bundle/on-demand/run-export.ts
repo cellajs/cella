@@ -30,31 +30,36 @@ const startRetryDelaysMs = [1000, 2000, 4000, 8000];
 
 const zipFileName = (definition: ExportDefinition) => `${safeFileName(definition.name)}.zip`;
 
-function serverRejectionOf(error: unknown): ExportRejection | null {
-  if (!(error instanceof ApiError)) return null;
-  const rejected = (reason: ExportServerRejection): ExportRejection => ({ source: 'server', reason });
-  if (error.status === 429) return rejected('rate_limited');
-  if (error.type === 'bundle_limit_reached') return rejected('bundle_limit_reached');
-  if (error.type === 'restrict_by_app') return rejected('quota');
-  if (error.type === 'bundle_status') return rejected('bundle_status');
-  // The server reckons sizes from the files' own rows: a volume the plan passed can still be too large
-  if (error.type === 'invalid_request') {
-    return rejected(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
-  }
-  if (error.type === 'bundle_unavailable') return rejected(error.reason === 'packer_rejected' ? 'packer_unavailable' : 'bundle_unavailable');
-  // A rejected start identifies no file, and a missing file maps to `file_unreadable` too
-  if (error.status === 404 && error.entityType === 'attachment') return rejected('file_unreadable');
-  return null;
-}
-
-/** A resent start gets the same upload target, and `bundle_unavailable` means the server lacks the keys to pack. */
-const isStartRetryable = (error: unknown) => {
-  if (isNetworkError(error)) return true;
-  if (!(error instanceof ApiError) || error.type === 'bundle_unavailable') return false;
-  return (error.type === 'bundle_status' && error.reason === 'starting') || isGatewayError(error);
-};
-
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
+
+/**
+ * Without file entries the browser zips the text and nothing reaches the server.
+ * Call in a click's own task: an export without files opens its save picker before anything else.
+ * @throws The signal's reason once it aborts, or the failure, reported first; a stored export it made is deleted.
+ */
+export async function runExport(
+  definition: ExportDefinition,
+  { level, signal, onProgress }: { level: ExportLevel; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
+): Promise<ExportOutcome> {
+  const target = level === 'files' ? null : await openZipTarget(zipFileName(definition));
+  if (level !== 'files' && !target) return { kind: 'not_saved' };
+
+  let outcome: ExportOutcome;
+  try {
+    const { entries, content } = await collect(definition, level, signal, onProgress);
+    onProgress({ phase: 'planning' });
+    outcome = await plan(definition, entries, content, { level, target, signal, onProgress });
+  } catch (error) {
+    await target?.abort().catch(() => undefined);
+    if (!isAbort(error) && !signal.aborted) {
+      console.error('[export] the export failed', error);
+      if (!(error instanceof ApiError)) captureHandledError('export', error, { scopeType: definition.scope.entityType, level });
+    }
+    throw error;
+  }
+  if (outcome.kind === 'rejected') await target?.abort().catch(() => undefined);
+  return outcome;
+}
 
 async function collect(definition: ExportDefinition, level: ExportLevel, signal: AbortSignal, onProgress: (progress: ExportProgress) => void) {
   const source = definition.entries({
@@ -65,6 +70,40 @@ async function collect(definition: ExportDefinition, level: ExportLevel, signal:
   const { entries, content } = await collectBundle(source);
   signal.throwIfAborted();
   return { entries, content: definition.subset ? { ...content, scope: { ...content.scope, subset: definition.subset } } : content };
+}
+
+async function plan(
+  definition: ExportDefinition,
+  entries: BundleEntry[],
+  content: BundleManifestContent,
+  {
+    level,
+    target,
+    signal,
+    onProgress,
+  }: { level: ExportLevel; target: ZipTarget | null; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
+): Promise<ExportOutcome> {
+  const gaps: ExportGaps = {
+    filesLeftOut: content.filesLeftOut ?? 0,
+    failedRows: content.sections.reduce((sum, { failedRows = 0 }) => sum + failedRows, 0),
+  };
+  const file = entries.find(isFileEntry);
+  // An export asked without files stores nothing, even when its source yields a file entry
+  if (level !== 'files' && file) return { kind: 'rejected', rejection: { source: 'zip', reason: 'file_entry', path: file.path } };
+
+  const finished = finishBundle(entries, content, file ? bundleLimits : browserZipLimits);
+  if ('rejection' in finished) return { kind: 'rejected', rejection: { source: 'plan', reason: finished.rejection, path: finished.path } };
+
+  if (!file) {
+    // After the reads the click's activation has lapsed: this picker may fall back to a download from memory
+    const opened = target ?? (await openZipTarget(zipFileName(definition)));
+    if (!opened) return { kind: 'not_saved' };
+    return saveInBrowser(finished.volumes[0], opened, gaps, signal, onProgress);
+  }
+
+  // The volumes hold every entry now: emptying `entries` lets a volume's memory go once its uploads are in
+  entries.length = 0;
+  return handOver(definition, finished.volumes, gaps, signal, onProgress);
 }
 
 async function saveInBrowser(
@@ -81,30 +120,6 @@ async function saveInBrowser(
   } catch (error) {
     if (error instanceof ZipRejectedError) return { kind: 'rejected', rejection: { source: 'zip', reason: error.reason, path: error.path } };
     throw error;
-  }
-}
-
-async function startVolume(
-  definition: ExportDefinition,
-  bundleId: string,
-  number: number,
-  volume: BundleVolume,
-  signal: AbortSignal,
-): Promise<StartBundleVolumeResponse> {
-  const { organizationId } = definition.scope;
-  const body = {
-    volume: number,
-    files: volume.fileEntries.map(({ attachmentId, path }) => ({ attachmentId, path })),
-    textCount: volume.textEntries.length,
-    textBytes: volume.textEntries.reduce((sum, { text }) => sum + utf8Length(text), 0),
-  };
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await startBundleVolumeOf({ organizationId, bundleId }, body, signal);
-    } catch (error) {
-      if (signal.aborted || !isStartRetryable(error) || attempt >= startRetryDelaysMs.length) throw error;
-      await pause(startRetryDelaysMs[attempt], signal);
-    }
   }
 }
 
@@ -167,65 +182,50 @@ async function handOver(
   return { kind: 'handed_over', bundle, ...gaps };
 }
 
-async function plan(
-  definition: ExportDefinition,
-  entries: BundleEntry[],
-  content: BundleManifestContent,
-  {
-    level,
-    target,
-    signal,
-    onProgress,
-  }: { level: ExportLevel; target: ZipTarget | null; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
-): Promise<ExportOutcome> {
-  const gaps: ExportGaps = {
-    filesLeftOut: content.filesLeftOut ?? 0,
-    failedRows: content.sections.reduce((sum, { failedRows = 0 }) => sum + failedRows, 0),
-  };
-  const file = entries.find(isFileEntry);
-  // An export asked without files stores nothing, even when its source yields a file entry
-  if (level !== 'files' && file) return { kind: 'rejected', rejection: { source: 'zip', reason: 'file_entry', path: file.path } };
-
-  const finished = finishBundle(entries, content, file ? bundleLimits : browserZipLimits);
-  if ('rejection' in finished) return { kind: 'rejected', rejection: { source: 'plan', reason: finished.rejection, path: finished.path } };
-
-  if (!file) {
-    // After the reads the click's activation has lapsed: this picker may fall back to a download from memory
-    const opened = target ?? (await openZipTarget(zipFileName(definition)));
-    if (!opened) return { kind: 'not_saved' };
-    return saveInBrowser(finished.volumes[0], opened, gaps, signal, onProgress);
+function serverRejectionOf(error: unknown): ExportRejection | null {
+  if (!(error instanceof ApiError)) return null;
+  const rejected = (reason: ExportServerRejection): ExportRejection => ({ source: 'server', reason });
+  if (error.status === 429) return rejected('rate_limited');
+  if (error.type === 'bundle_limit_reached') return rejected('bundle_limit_reached');
+  if (error.type === 'restrict_by_app') return rejected('quota');
+  if (error.type === 'bundle_status') return rejected('bundle_status');
+  // The server reckons sizes from the files' own rows: a volume the plan passed can still be too large
+  if (error.type === 'invalid_request') {
+    return rejected(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
   }
-
-  // The volumes hold every entry now: emptying `entries` lets a volume's memory go once its uploads are in
-  entries.length = 0;
-  return handOver(definition, finished.volumes, gaps, signal, onProgress);
+  if (error.type === 'bundle_unavailable') return rejected(error.reason === 'packer_rejected' ? 'packer_unavailable' : 'bundle_unavailable');
+  // A rejected start identifies no file, and a missing file maps to `file_unreadable` too
+  if (error.status === 404 && error.entityType === 'attachment') return rejected('file_unreadable');
+  return null;
 }
 
-/**
- * Without file entries the browser zips the text and nothing reaches the server.
- * Call in a click's own task: an export without files opens its save picker before anything else.
- * @throws The signal's reason once it aborts, or the failure, reported first; a stored export it made is deleted.
- */
-export async function runExport(
+async function startVolume(
   definition: ExportDefinition,
-  { level, signal, onProgress }: { level: ExportLevel; signal: AbortSignal; onProgress: (progress: ExportProgress) => void },
-): Promise<ExportOutcome> {
-  const target = level === 'files' ? null : await openZipTarget(zipFileName(definition));
-  if (level !== 'files' && !target) return { kind: 'not_saved' };
-
-  let outcome: ExportOutcome;
-  try {
-    const { entries, content } = await collect(definition, level, signal, onProgress);
-    onProgress({ phase: 'planning' });
-    outcome = await plan(definition, entries, content, { level, target, signal, onProgress });
-  } catch (error) {
-    await target?.abort().catch(() => undefined);
-    if (!isAbort(error) && !signal.aborted) {
-      console.error('[export] the export failed', error);
-      if (!(error instanceof ApiError)) captureHandledError('export', error, { scopeType: definition.scope.entityType, level });
+  bundleId: string,
+  number: number,
+  volume: BundleVolume,
+  signal: AbortSignal,
+): Promise<StartBundleVolumeResponse> {
+  const { organizationId } = definition.scope;
+  const body = {
+    volume: number,
+    files: volume.fileEntries.map(({ attachmentId, path }) => ({ attachmentId, path })),
+    textCount: volume.textEntries.length,
+    textBytes: volume.textEntries.reduce((sum, { text }) => sum + utf8Length(text), 0),
+  };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await startBundleVolumeOf({ organizationId, bundleId }, body, signal);
+    } catch (error) {
+      if (signal.aborted || !isStartRetryable(error) || attempt >= startRetryDelaysMs.length) throw error;
+      await pause(startRetryDelaysMs[attempt], signal);
     }
-    throw error;
   }
-  if (outcome.kind === 'rejected') await target?.abort().catch(() => undefined);
-  return outcome;
+}
+
+/** A resent start gets the same upload target, and `bundle_unavailable` means the server lacks the keys to pack. */
+function isStartRetryable(error: unknown) {
+  if (isNetworkError(error)) return true;
+  if (!(error instanceof ApiError) || error.type === 'bundle_unavailable') return false;
+  return (error.type === 'bundle_status' && error.reason === 'starting') || isGatewayError(error);
 }

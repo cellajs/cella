@@ -13,7 +13,7 @@ const sampleWidth = 640;
 const sampleHeight = 400;
 
 /** A drawn stand-in for a screenshot: a header bar, a sidebar, a card and some text. */
-const samplePicture = () => {
+function samplePicture() {
   const canvas = document.createElement('canvas');
   canvas.width = sampleWidth;
   canvas.height = sampleHeight;
@@ -35,7 +35,7 @@ const samplePicture = () => {
   context.fillText('alex@example.com', 180, 100);
   context.fillText('Invoice 2026-114', 416, 100);
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No blob'))), 'image/png'));
-};
+}
 
 interface Saved {
   blob: Blob;

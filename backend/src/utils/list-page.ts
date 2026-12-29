@@ -38,18 +38,6 @@ type PagePosition = z.infer<typeof pagePositionSchema>;
 
 const idOf = (row: unknown) => (isRecord(row) && typeof row.id === 'string' ? row.id : undefined);
 
-/** `value` with object keys sorted and undefined members left out, so equal params serialize alike. */
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, member]) => member !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, member]) => [key, canonical(member)]),
-  );
-};
-
 /** A token decrypts only for the path and params that issued it; `maxPageSize` and `skip` may change per page. */
 const tokenPurpose = (path: string, params: object) =>
   `page-token:${createHash('sha256')
@@ -61,26 +49,9 @@ const tokenPurpose = (path: string, params: object) =>
 /** A client can neither read nor forge a page token (AEP-158), and its format is the server's to change. */
 const sealPageToken = (position: PagePosition, purpose: string) => encryptData(JSON.stringify(position), purpose);
 
-/** @throws AppError 400 `invalid_page_token` for a token altered or issued for another list or other params. */
-const openPageToken = (token: string, purpose: string): PagePosition => {
-  try {
-    return pagePositionSchema.parse(parseJson(decryptData(token, purpose)));
-  } catch {
-    throw new AppError(400, 'invalid_page_token', 'warn');
-  }
-};
-
 /** A total as a page reports it: `totalCapped` marks a count that stopped. */
 const totalFields = (total: ListTotal) =>
   typeof total === 'number' ? { totalSize: total } : { totalSize: total.atLeast, totalCapped: true as const };
-
-/** Rejects a range fetch whose list operation ignored the range: the client's cursor would move past deletions it never received. */
-const requireRowsInRange = (items: unknown[], { afterSeq, untilSeq }: SeqRange): void => {
-  const outside = items.some((row) => isRecord(row) && typeof row.seq === 'number' && (row.seq <= afterSeq || row.seq > untilSeq));
-  if (!outside) return;
-  const message = 'A range fetch returned rows outside its range: filter the list with seqRangeFetch (backend/src/utils/seq-range).';
-  throw new AppError(500, 'server_error', 'error', { message });
-};
 
 /**
  * One page of a list (AEP-158); a range fetch (`afterSeq`, `untilSeq`) is a sync chunk and returns no token.
@@ -135,6 +106,35 @@ export async function readListPage<T, E extends object = object>(
     ...totalFields(total),
     ...(positionLost && { positionLost: true as const }),
   };
+}
+
+/** Rejects a range fetch whose list operation ignored the range: the client's cursor would move past deletions it never received. */
+function requireRowsInRange(items: unknown[], { afterSeq, untilSeq }: SeqRange): void {
+  const outside = items.some((row) => isRecord(row) && typeof row.seq === 'number' && (row.seq <= afterSeq || row.seq > untilSeq));
+  if (!outside) return;
+  const message = 'A range fetch returned rows outside its range: filter the list with seqRangeFetch (backend/src/utils/seq-range).';
+  throw new AppError(500, 'server_error', 'error', { message });
+}
+
+/** `value` with object keys sorted and undefined members left out, so equal params serialize alike. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, member]) => member !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, member]) => [key, canonical(member)]),
+  );
+}
+
+/** @throws AppError 400 `invalid_page_token` for a token altered or issued for another list or other params. */
+function openPageToken(token: string, purpose: string): PagePosition {
+  try {
+    return pagePositionSchema.parse(parseJson(decryptData(token, purpose)));
+  } catch {
+    throw new AppError(400, 'invalid_page_token', 'warn');
+  }
 }
 
 /** A slice of a list held in memory, for a list too small to page through in the database. */

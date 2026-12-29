@@ -76,10 +76,10 @@ assumeMembersReadPeople(ltiToolRole);
 const ltiToolHost = 'peer-review.example.com';
 const launchUri = `https://${ltiToolHost}/launch`;
 
-const signingKey = async (kid: string) => {
+async function signingKey(kid: string) {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   return { kid, privateKey, jwk: { ...(await exportJWK(publicKey)), kid, alg: 'RS256', use: 'sig' } };
-};
+}
 
 type SigningKey = Awaited<ReturnType<typeof signingKey>>;
 

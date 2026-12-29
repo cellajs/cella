@@ -44,41 +44,6 @@ interface TileHeadProps {
   wrapMeta?: boolean;
 }
 
-function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps) {
-  return (
-    <>
-      <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
-        {icon}
-        {status && (
-          <StatusDot variant={status.variant} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
-            {status.ripple !== undefined && (
-              <span
-                key={status.ripple}
-                className="absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-inherit opacity-45 motion-reduce:hidden"
-              />
-            )}
-          </StatusDot>
-        )}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-sm font-medium">{title}</span>
-          {badges}
-        </span>
-        <span className={cn('text-muted-foreground text-sm', !wrapMeta && 'truncate')}>
-          {status && (
-            <>
-              <span className={variantTextClasses[status.variant]}>{status.label}</span>
-              {meta && ' · '}
-            </>
-          )}
-          {meta}
-        </span>
-      </span>
-    </>
-  );
-}
-
 interface TileSettings {
   content: ReactNode;
   open: boolean;
@@ -142,6 +107,41 @@ export function ExpandableTile({ value, lead, details, actions, settings, list, 
         {below && <div className="border-muted-foreground/30 flex flex-col gap-6 border-t border-dashed pt-4 pr-3 pb-4 pl-12">{below}</div>}
       </AccordionContent>
     </AccordionPrimitive.Item>
+  );
+}
+
+function TileHead({ icon, title, badges, status, meta, wrapMeta }: TileHeadProps) {
+  return (
+    <>
+      <span className="relative shrink-0 [&>img]:size-6 [&>svg]:size-6" aria-hidden="true">
+        {icon}
+        {status && (
+          <StatusDot variant={status.variant} pulse={false} className="ring-card absolute -right-0.5 bottom-0.5 size-2.5 ring-2">
+            {status.ripple !== undefined && (
+              <span
+                key={status.ripple}
+                className="absolute inset-0 animate-[ping_1.2s_ease-out_2_forwards] rounded-full bg-inherit opacity-45 motion-reduce:hidden"
+              />
+            )}
+          </StatusDot>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate text-sm font-medium">{title}</span>
+          {badges}
+        </span>
+        <span className={cn('text-muted-foreground text-sm', !wrapMeta && 'truncate')}>
+          {status && (
+            <>
+              <span className={variantTextClasses[status.variant]}>{status.label}</span>
+              {meta && ' · '}
+            </>
+          )}
+          {meta}
+        </span>
+      </span>
+    </>
   );
 }
 

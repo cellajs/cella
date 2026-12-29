@@ -9,10 +9,10 @@ import type { MenuItemDragData, UserMenuItem } from '~/modules/navigation/types'
 /** The list a menu row shows in: the active rows, or behind the Hidden or the Archived toggle below them. */
 export type MenuGroup = 'active' | 'hidden' | 'archived';
 
-export const menuGroup = (item: UserMenuItem): MenuGroup => {
+export function menuGroup(item: UserMenuItem): MenuGroup {
   if (item.archived) return 'archived';
   return item.membership.hidden ? 'hidden' : 'active';
-};
+}
 
 export const sortAndFilterMenu = (items: UserMenuItem[], group: MenuGroup): UserMenuItem[] =>
   items.filter((item) => menuGroup(item) === group).sort((a, b) => a.membership.displayOrder - b.membership.displayOrder);

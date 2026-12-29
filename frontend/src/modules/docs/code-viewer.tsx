@@ -12,17 +12,6 @@ interface CodeViewerProps {
 
 /** Uses shiki's raw JavaScript engine: the app CSP blocks WebAssembly, which its Oniguruma engine needs. */
 let highlighterPromise: Promise<HighlighterCore> | null = null;
-const getHighlighter = () => {
-  highlighterPromise ??= Promise.all([import('@shikijs/core'), import('@shikijs/engine-javascript/raw')]).then(
-    ([{ createHighlighterCore }, { createJavaScriptRawEngine }]) =>
-      createHighlighterCore({
-        themes: [codeTheme],
-        langs: [import('@shikijs/langs-precompiled/typescript')],
-        engine: createJavaScriptRawEngine(),
-      }),
-  );
-  return highlighterPromise;
-};
 
 // Shiki's FontStyle flag, written out so the enum does not pull its package into the docs route
 const italicBit = 1;
@@ -72,4 +61,16 @@ export function CodeViewer({ code }: CodeViewerProps) {
       </code>
     </CodeBlockContent>
   );
+}
+
+function getHighlighter() {
+  highlighterPromise ??= Promise.all([import('@shikijs/core'), import('@shikijs/engine-javascript/raw')]).then(
+    ([{ createHighlighterCore }, { createJavaScriptRawEngine }]) =>
+      createHighlighterCore({
+        themes: [codeTheme],
+        langs: [import('@shikijs/langs-precompiled/typescript')],
+        engine: createJavaScriptRawEngine(),
+      }),
+  );
+  return highlighterPromise;
 }

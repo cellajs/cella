@@ -18,16 +18,16 @@ const identityKeyWhere = (key: IdentityKey) =>
   );
 
 /** Locks an identity key, found or not, until the transaction ends: a second flow finds the identity the first made. */
-export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind, organizationId }: IdentityKey) => {
+export async function lockIdentityKey(ctx: DbContext, { provider, subject, kind, organizationId }: IdentityKey) {
   const key = ['identity', kind, ...(organizationId ? [organizationId] : []), provider, subject].join(':');
   await takeAdvisoryLock(ctx, key);
-};
+}
 
 /** The identity of an external account, by its key and never by its address. */
-export const findIdentityBySubject = async (ctx: DbContext, key: IdentityKey) => {
+export async function findIdentityBySubject(ctx: DbContext, key: IdentityKey) {
   const rows = await ctx.var.db.select().from(identitiesTable).where(identityKeyWhere(key));
   return rows.at(0);
-};
+}
 
 /** How many external accounts, of any kind, link to the user. */
 export const countUserIdentities = async (ctx: DbContext, { userId }: { userId: string }) =>
@@ -48,9 +48,9 @@ export const deleteSsoIdentities = async (ctx: DbContext, { userId, id }: { user
     .returning(pick(identitiesTable, ['id', 'provider', 'connectionId']));
 
 /** Deletes the SSO identities that came through a connection; an `lti` identity stays, as its platform may register again. */
-export const deleteConnectionIdentities = async (ctx: DbContext, { connectionId }: { connectionId: string }) => {
+export async function deleteConnectionIdentities(ctx: DbContext, { connectionId }: { connectionId: string }) {
   await ctx.var.db.delete(identitiesTable).where(and(eq(identitiesTable.connectionId, connectionId), eq(identitiesTable.kind, 'sso')));
-};
+}
 
 interface InsertIdentityOpts {
   /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the federation's assertion is the proof. */
@@ -59,10 +59,10 @@ interface InsertIdentityOpts {
 }
 
 /** Links an external account to a user. */
-export const insertIdentity = async (ctx: DbContext, { values }: InsertIdentityOpts): Promise<IdentityModel> => {
+export async function insertIdentity(ctx: DbContext, { values }: InsertIdentityOpts): Promise<IdentityModel> {
   const [identity] = await ctx.var.db.insert(identitiesTable).values(values).returning();
   return identity;
-};
+}
 
 interface UpdateIdentityOpts {
   id: string;
@@ -71,9 +71,9 @@ interface UpdateIdentityOpts {
 }
 
 /** Writes `values` onto the identity; with `userId`, only when the identity belongs to that user. */
-export const updateIdentity = async (ctx: DbContext, { id, userId, values }: UpdateIdentityOpts) => {
+export async function updateIdentity(ctx: DbContext, { id, userId, values }: UpdateIdentityOpts) {
   await ctx.var.db
     .update(identitiesTable)
     .set(values)
     .where(and(eq(identitiesTable.id, id), userId ? eq(identitiesTable.userId, userId) : undefined));
-};
+}

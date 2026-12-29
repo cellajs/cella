@@ -55,21 +55,6 @@ const entityTag = (entityType: string, id: string, updatedAt: string | null) =>
 /** One list element of entity tags (RFC 9110 section 8.8.3) with the separator after it. */
 const listedTag = /\s*(W\/)?"([\x21\x23-\x7e\x80-\xff]*)"\s*(?:,[\s,]*|$)/y;
 
-/** @returns Undefined for a value that is neither `*` nor a list of at least one entity tag, or longer than a field. */
-const parseTagList = (value: string): TagList | undefined => {
-  if (value.length > maxLength.field) return undefined;
-  const list = value.replace(/^[\s,]+/, '');
-  if (list.trim() === '*') return '*';
-  const tags: { opaque: string; weak: boolean }[] = [];
-  listedTag.lastIndex = 0;
-  while (listedTag.lastIndex < list.length) {
-    const match = listedTag.exec(list);
-    if (!match) return undefined;
-    tags.push({ opaque: match[2], weak: !!match[1] });
-  }
-  return tags.length ? tags : undefined;
-};
-
 const strongMatch = (list: TagList, tag: string) => list === '*' || list.some(({ opaque, weak }) => !weak && `"${opaque}"` === tag);
 const weakMatch = (list: TagList, tag: string) => list === '*' || list.some(({ opaque }) => `"${opaque}"` === tag);
 
@@ -81,12 +66,12 @@ const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, '
  * @throws AppError 412 `precondition_failed` on `If-Match` failure or `If-None-Match` match.
  * @throws When a tag list is evaluated for a write action without a row lock.
  */
-export const requirePreconditions = (
+export function requirePreconditions(
   ctx: PreconditionContext,
   entityType: string,
   row: { id: string; updatedAt: string | null },
   { action, locked }: PreconditionRead,
-) => {
+) {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
   const { ifMatch, ifNoneMatch } = conditions;
@@ -96,30 +81,30 @@ export const requirePreconditions = (
   conditions.evaluated = true;
   const tag = entityTag(entityType, row.id, row.updatedAt);
   if ((ifMatch && !strongMatch(ifMatch, tag)) || (ifNoneMatch && weakMatch(ifNoneMatch, tag))) throw preconditionFailed(conditions.entityType);
-};
+}
 
 /**
  * For a single-entity write that writes nothing.
  * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
  */
-export const requirePreconditionsChecked = (ctx: PreconditionContext, entityType: SingleEntityType) => {
+export function requirePreconditionsChecked(ctx: PreconditionContext, entityType: SingleEntityType) {
   const conditions = ctx.var.preconditions;
   if (!conditions || conditions.entityType !== entityType || conditions.evaluated) return;
   // `If-Match: *` alone is met by any row.
   if (Array.isArray(conditions.ifMatch) || conditions.ifNoneMatch !== undefined) throw preconditionFailed(entityType);
-};
+}
 
 const entityTypeOfIdParam = new Map<string, SingleEntityType>(
   [...hierarchy.channelTypes, ...hierarchy.productTypes].map((type) => [entityIdColumnKey(type), type]),
 );
 
 /** The channel or product a route acts on by id; a `get` custom method returns no entity and is skipped. */
-export const preconditionTarget = ({ method, path }: { method: string; path: string }): PreconditionTarget | undefined => {
+export function preconditionTarget({ method, path }: { method: string; path: string }): PreconditionTarget | undefined {
   const match = /\/\{(\w+)\}(\/~[a-z][a-z0-9-]*)?$/.exec(path);
   const entityType = match && entityTypeOfIdParam.get(match[1]);
   if (!match || !entityType || (match[2] && method === 'get')) return undefined;
   return { entityType, param: match[1], writes: method !== 'get', returnsEntity: !match[2] && (method === 'get' || method === 'patch') };
-};
+}
 
 const etagDescription =
   "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.";
@@ -155,7 +140,7 @@ export const preconditionHeaders = ({ writes }: PreconditionTarget): ParameterDo
 type ResponseDoc = RouteConfig['responses'][string];
 
 /** Adds `ETag` to a 200 entity response, plus 304 on read routes. */
-export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDoc | undefined) => {
+export function preconditionResponses(target: PreconditionTarget, ok: ResponseDoc | undefined) {
   if (!target.returnsEntity || !ok || '$ref' in ok) return {};
   const headers =
     ok.headers instanceof z.ZodObject
@@ -167,30 +152,9 @@ export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDo
       304: { description: 'Not modified\n\nThe resource still has an entity tag `If-None-Match` lists.', headers: etagHeader },
     }),
   };
-};
-
-/** Throws (500) in test mode; logs an error in all other modes. */
-const authoringMistake = (problem: string) => {
-  if (appConfig.mode === 'test') throw new Error(problem);
-  log.error(problem);
-};
+}
 
 const invalidHeader = (name: string, message: string) => new AppError(400, 'invalid_request', 'warn', { meta: { header: name }, message });
-
-const readTagList = (ctx: Parameters<MiddlewareHandler<Env>>[0], name: string) => {
-  const value = ctx.req.header(name);
-  if (value === undefined) return undefined;
-  const list = parseTagList(value);
-  if (!list) throw invalidHeader(name, `${name} takes * or quoted entity tags, at most ${maxLength.field} characters.`);
-  return list;
-};
-
-const versionOf = (body: unknown, entityType: string) => {
-  if (typeof body !== 'object' || body === null || !('entityType' in body) || !('id' in body) || !('updatedAt' in body)) return undefined;
-  const { id, updatedAt } = body;
-  if (body.entityType !== entityType || typeof id !== 'string' || (typeof updatedAt !== 'string' && updatedAt !== null)) return undefined;
-  return { id, updatedAt };
-};
 
 /** Date-based validators are unsupported and rejected on ETag routes (AEP-154). */
 const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
@@ -237,3 +201,39 @@ export const preconditionsMiddleware = ({ entityType, param, writes, returnsEnti
     if (!writes && ifNoneMatch && weakMatch(ifNoneMatch, tag)) ctx.res = new Response(null, { status: 304, headers });
     else for (const [name, value] of Object.entries(headers)) ctx.header(name, value);
   });
+
+function readTagList(ctx: Parameters<MiddlewareHandler<Env>>[0], name: string) {
+  const value = ctx.req.header(name);
+  if (value === undefined) return undefined;
+  const list = parseTagList(value);
+  if (!list) throw invalidHeader(name, `${name} takes * or quoted entity tags, at most ${maxLength.field} characters.`);
+  return list;
+}
+
+/** @returns Undefined for a value that is neither `*` nor a list of at least one entity tag, or longer than a field. */
+function parseTagList(value: string): TagList | undefined {
+  if (value.length > maxLength.field) return undefined;
+  const list = value.replace(/^[\s,]+/, '');
+  if (list.trim() === '*') return '*';
+  const tags: { opaque: string; weak: boolean }[] = [];
+  listedTag.lastIndex = 0;
+  while (listedTag.lastIndex < list.length) {
+    const match = listedTag.exec(list);
+    if (!match) return undefined;
+    tags.push({ opaque: match[2], weak: !!match[1] });
+  }
+  return tags.length ? tags : undefined;
+}
+
+/** Throws (500) in test mode; logs an error in all other modes. */
+function authoringMistake(problem: string) {
+  if (appConfig.mode === 'test') throw new Error(problem);
+  log.error(problem);
+}
+
+function versionOf(body: unknown, entityType: string) {
+  if (typeof body !== 'object' || body === null || !('entityType' in body) || !('id' in body) || !('updatedAt' in body)) return undefined;
+  const { id, updatedAt } = body;
+  if (body.entityType !== entityType || typeof id !== 'string' || (typeof updatedAt !== 'string' && updatedAt !== null)) return undefined;
+  return { id, updatedAt };
+}

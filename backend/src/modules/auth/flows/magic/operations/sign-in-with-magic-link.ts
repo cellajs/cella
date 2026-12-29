@@ -18,7 +18,7 @@ const dbCtx = { var: { db: baseDb } };
  * Spends the link after sign-in, including when an MFA challenge follows.
  * @throws AppError 401 `magic_not_found` when the account no longer holds the link's address.
  */
-export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel, followed: FollowedInvitation | null) => {
+export async function signInWithMagicLink(ctx: RequestContext, token: TokenModel, followed: FollowedInvitation | null) {
   if (!token.userId) throw new AppError(500, 'server_error', 'error');
 
   const user = await requireUser(dbCtx, token.userId);
@@ -33,4 +33,4 @@ export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel
   const response = await finishSignIn(ctx, user, 'magic', token.redirectPath ?? (joined && buildNotificationPath(joined)));
   await spendRedeemedLink(token.id);
   return response;
-};
+}

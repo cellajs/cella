@@ -44,7 +44,7 @@ export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
   });
 
 /** Attachment wire response with its writer ids resolved to actor references. */
-export const mockAttachmentResponse = (key = 'attachment:default') => {
+export function mockAttachmentResponse(key = 'attachment:default') {
   const attachment = servedRow(attachmentsTable, mockAttachment(key));
   return {
     ...attachment,
@@ -53,23 +53,23 @@ export const mockAttachmentResponse = (key = 'attachment:default') => {
     deletedBy: null,
     fileReplacedBy: null,
   };
-};
+}
 
 export const mockAttachmentsPageResponse = (count = 2) => mockListPage(mockAttachmentResponse, count);
 
 export const mockBatchAttachmentsResponse = (count = 2) => mockBatchResponse(mockAttachmentResponse, count);
 
+export const mockPresignedUrlsResponse = (count = 2) => mockBatchResponse(mockPresignedUrlItem, count);
+
 /** One signed URL; the `thumbnail` variant is not generated and resolves to the original key. */
-const mockPresignedUrlItem = (key = 'attachment:default') => {
+function mockPresignedUrlItem(key = 'attachment:default') {
   const attachment = mockAttachment(key);
   return {
     attachmentId: attachment.id,
     variant: 'thumbnail' as const,
     url: `https://${attachment.bucketName}.${appConfig.s3.host}/${attachment.keys.original}?X-Amz-Signature=…`,
   };
-};
-
-export const mockPresignedUrlsResponse = (count = 2) => mockBatchResponse(mockPresignedUrlItem, count);
+}
 
 // Request bodies build on the attachment mock to keep their ids in agreement.
 
@@ -86,13 +86,13 @@ export const mockBatchUpdateAttachmentsBody = () => [{ id: mockAttachment().id, 
 
 export const mockPresignedUrlsBody = () => ({ items: [{ attachmentId: mockAttachment().id, variant: 'thumbnail' as const }] });
 
-export const mockLinkAttachmentKeysBody = () => {
+export function mockLinkAttachmentKeysBody() {
   const { id, filename } = mockAttachment();
   const original = `uploads/${id}/${filename}`;
   return { keys: { original, thumbnail: `${original}.thumbnail.webp` }, convertedContentType: null };
-};
+}
 
-export const mockReplaceAttachmentFileBody = () => {
+export function mockReplaceAttachmentFileBody() {
   const { id, filename, contentType, size } = mockAttachment();
   return {
     keys: { original: `uploads/${id}/cropped-${filename}` },
@@ -102,4 +102,4 @@ export const mockReplaceAttachmentFileBody = () => {
     size,
     convertedContentType: null,
   };
-};
+}

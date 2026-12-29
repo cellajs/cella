@@ -36,7 +36,7 @@ interface MembershipToInsert {
  * Dispatches `membership.created` with every row it inserted, an organization membership it gave included.
  * @throws outside a transaction: its locks would end before the insert.
  */
-export const insertMemberships = async (ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> => {
+export async function insertMemberships(ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> {
   if ('$client' in ctx.var.db) throw new Error('insertMemberships: the membership locks need the transaction of the insert');
   if (!items.length) return [];
 
@@ -91,4 +91,4 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
   if (insertedTarget.length) log.info('Memberships created', { count: insertedTarget.length });
 
   return insertedTarget.map(toMembershipBase);
-};
+}

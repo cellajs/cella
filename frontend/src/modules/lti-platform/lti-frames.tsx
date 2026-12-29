@@ -35,22 +35,6 @@ const recentlyOpenedMs = 30 * dayMs;
 /** The page's own content goes first: no query or route load for this long. */
 const settledPageMs = 500;
 
-/** Calls `onSettled` once the page is quiet, in view and online. */
-function OncePageSettles({ onSettled }: { onSettled: () => void }) {
-  const isFetching = useIsFetching() > 0;
-  const isLoading = useRouterState({ select: (state) => state.isLoading });
-  const isVisible = usePageVisible();
-  const isOnline = useOnlineManager();
-  const isSettled = useDelayedFlag(!isFetching && !isLoading && isVisible && isOnline, settledPageMs);
-
-  const settle = useEffectEvent(onSettled);
-  useEffect(() => {
-    if (isSettled) settle();
-  }, [isSettled]);
-
-  return null;
-}
-
 /** A phone has less memory to spare, and a metered connection less data. */
 const mayLoadAhead = () =>
   !isTouchInteraction() && !('connection' in navigator && isRecord(navigator.connection) && navigator.connection.saveData === true);
@@ -125,4 +109,20 @@ export function LtiFrames({ channel, parentRouteId, slotConfig }: LtiFramesProps
       })}
     </>
   );
+}
+
+/** Calls `onSettled` once the page is quiet, in view and online. */
+function OncePageSettles({ onSettled }: { onSettled: () => void }) {
+  const isFetching = useIsFetching() > 0;
+  const isLoading = useRouterState({ select: (state) => state.isLoading });
+  const isVisible = usePageVisible();
+  const isOnline = useOnlineManager();
+  const isSettled = useDelayedFlag(!isFetching && !isLoading && isVisible && isOnline, settledPageMs);
+
+  const settle = useEffectEvent(onSettled);
+  useEffect(() => {
+    if (isSettled) settle();
+  }, [isSettled]);
+
+  return null;
 }

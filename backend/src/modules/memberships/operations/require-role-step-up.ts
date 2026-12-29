@@ -10,6 +10,6 @@ import { administersNothing } from '#/permissions/federation-roles';
  * Runs ahead of the write's transaction, as the proof is read through a pool connection of its own.
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
-export const requireRoleStepUp = async (ctx: UserContext, channelType: ChannelEntityType, role: string) => {
+export async function requireRoleStepUp(ctx: UserContext, channelType: ChannelEntityType, role: string) {
   if (!administersNothing(channelType, role)) await requireStepUp(ctx, 'code');
-};
+}

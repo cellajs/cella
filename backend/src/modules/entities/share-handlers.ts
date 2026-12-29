@@ -12,7 +12,7 @@ import { mountedVisitorViews, presentLinkCode, shareNotFound, type VisitorView }
  * The handler app of `~share` and `~unshare` for a product type with a visitor view.
  * @throws At boot when the type declares no visitor view or its table lacks the share columns.
  */
-export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
+export function shareHandlers<S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) {
   shareTableOf(entityType);
   const { share, unshare, idParam } = shareRoutes(entityType, entitySchema, tags);
   const app = new OpenAPIHono<Env>();
@@ -27,17 +27,13 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
   });
 
   return app;
-};
+}
 
 /**
  * The handler app of `~open-share`, which returns `shareNotFound` for every rejection; `presignAttachmentShareUrls` signs the row's files.
  * @throws At boot when the type declares no visitor view or its table lacks the share columns.
  */
-export const visitorHandlers = <S extends z.ZodType>(
-  entityType: ProductEntityType,
-  view: VisitorView<Record<string, unknown>, S>,
-  tags: string[],
-) => {
+export function visitorHandlers<S extends z.ZodType>(entityType: ProductEntityType, view: VisitorView<Record<string, unknown>, S>, tags: string[]) {
   shareTableOf(entityType);
   mountedVisitorViews.set(entityType, view);
   const open = openShareRoute(entityType, tags, view.schema);
@@ -54,4 +50,4 @@ export const visitorHandlers = <S extends z.ZodType>(
   });
 
   return app;
-};
+}

@@ -24,26 +24,6 @@ import { collectTagKinds } from '~/modules/docs/tag-table';
 /** `''` for missing or empty values: the comparator pins those last. */
 const arrayKey = (values: string[] | undefined): string => (values?.length ? [...values].sort().join(',') : '');
 
-const getSortValue = (row: GenOperationSummary, columnKey: string): string => {
-  if (columnKey.startsWith('tag-')) return arrayKey(Object.entries(row.tagsByKind).find(([kind]) => columnKey === `tag-${kind}`)?.[1]);
-  if (columnKey in row.extensions) return arrayKey(row.extensions[columnKey]);
-  return String(row[columnKey as keyof GenOperationSummary] ?? '');
-};
-
-function sortOperations(operations: GenOperationSummary[], sortColumns: SortColumn[]) {
-  if (!sortColumns.length) return operations;
-  const { columnKey, direction } = sortColumns[0];
-  const modifier = direction === 'ASC' ? 1 : -1;
-  return [...operations].sort((a, b) => {
-    const aValue = getSortValue(a, columnKey);
-    const bValue = getSortValue(b, columnKey);
-    if (!aValue && !bValue) return 0;
-    if (!aValue) return 1;
-    if (!bValue) return -1;
-    return aValue.localeCompare(bValue) * modifier;
-  });
-}
-
 export function OperationsTable() {
   const { t } = useTranslation();
   const focusView = useUIStore((state) => state.focusView);
@@ -93,4 +73,24 @@ export function OperationsTable() {
       </ScrollReset>
     </>
   );
+}
+
+function sortOperations(operations: GenOperationSummary[], sortColumns: SortColumn[]) {
+  if (!sortColumns.length) return operations;
+  const { columnKey, direction } = sortColumns[0];
+  const modifier = direction === 'ASC' ? 1 : -1;
+  return [...operations].sort((a, b) => {
+    const aValue = getSortValue(a, columnKey);
+    const bValue = getSortValue(b, columnKey);
+    if (!aValue && !bValue) return 0;
+    if (!aValue) return 1;
+    if (!bValue) return -1;
+    return aValue.localeCompare(bValue) * modifier;
+  });
+}
+
+function getSortValue(row: GenOperationSummary, columnKey: string): string {
+  if (columnKey.startsWith('tag-')) return arrayKey(Object.entries(row.tagsByKind).find(([kind]) => columnKey === `tag-${kind}`)?.[1]);
+  if (columnKey in row.extensions) return arrayKey(row.extensions[columnKey]);
+  return String(row[columnKey as keyof GenOperationSummary] ?? '');
 }

@@ -17,7 +17,7 @@ const everyKind: TKey[] = [...kindTypes.map(([kind]) => kind), 'c:file_other'];
 const kindOf = (type: string) => kindTypes.find(([, types]) => types.includes(type))?.[0] ?? 'c:file_other';
 
 /** The kinds, count and size an upload dialog takes, as its description. */
-export const restrictionNote = (t: TFunction, { allowedFileTypes, maxNumberOfFiles }: UploadRestrictions) => {
+export function restrictionNote(t: TFunction, { allowedFileTypes, maxNumberOfFiles }: UploadRestrictions) {
   const kinds = allowedFileTypes.includes('*/*') ? everyKind : [...new Set(allowedFileTypes.map(kindOf))];
 
   const labels: string[] = [];
@@ -30,4 +30,4 @@ export const restrictionNote = (t: TFunction, { allowedFileTypes, maxNumberOfFil
   labels.push(t('c:upload_note.max_size', { size: formatBytes(appConfig.uploads.maxFileBytes) }));
 
   return labels.join(' · ');
-};
+}

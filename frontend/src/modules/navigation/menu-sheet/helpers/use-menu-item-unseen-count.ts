@@ -27,7 +27,7 @@ export const organizationUnseenChannelIds = (organization: UserMenuItem, menu: U
 export const useMenuItemUnseenCount = (item: UserMenuItem, submenuShown: boolean) => useUnseenCount(menuUnseenChannelIds(item, !submenuShown));
 
 /** Read off the menu: each organization's total matches what its menu sheet shows. */
-export const useOrganizationUnseenCounts = (menu: UserMenu) => {
+export function useOrganizationUnseenCounts(menu: UserMenu) {
   const { data: unseenCounts } = useQuery(unseenCountsQueryOptions());
 
   const counts = new Map<string, number>();
@@ -38,4 +38,4 @@ export const useOrganizationUnseenCounts = (menu: UserMenu) => {
     if (count) counts.set(organization.id, count);
   }
   return counts;
-};
+}

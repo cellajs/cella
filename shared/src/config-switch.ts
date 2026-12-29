@@ -12,9 +12,9 @@ export type ConfigSwitch =
 export const isAuthMethodEnabled = (method: BaseAuthMethods): boolean => appConfig.enabledAuthMethods.some((enabled) => enabled === method);
 
 /** Whether a switch is on in this app's config, read per call: tests change the config at runtime. */
-export const isSwitchOn = (on: ConfigSwitch): boolean => {
+export function isSwitchOn(on: ConfigSwitch): boolean {
   if ('service' in on) return appConfig.services[on.service].enabled;
   if ('feature' in on) return appConfig.has[on.feature];
   if ('product' in on) return !appConfig.switchedOffProductTypes.some((type) => type === on.product);
   return isAuthMethodEnabled(on.authMethod);
-};
+}

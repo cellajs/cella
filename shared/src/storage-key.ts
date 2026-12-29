@@ -4,8 +4,11 @@ import { appConfig } from './config-builder/app-config.ts';
 import { isOrganizationKey } from './documents/media-ref.ts';
 import { isUuid } from './utils/entity-id.ts';
 
+/** Offline uploads hold a local blob URL or empty string until synced; neither identifies a stored object. */
+export const isLocalStorageKey = (key: string) => key === '' || isLocalBlobUrl(key);
+
 /** A browser-created blob URL in canonical form, with no dot segment, userinfo or query riding along. */
-const isLocalBlobUrl = (key: string): boolean => {
+function isLocalBlobUrl(key: string): boolean {
   if (!key.startsWith('blob:')) return false;
   try {
     const url = new URL(key.slice('blob:'.length));
@@ -13,10 +16,7 @@ const isLocalBlobUrl = (key: string): boolean => {
   } catch {
     return false;
   }
-};
-
-/** Offline uploads hold a local blob URL or empty string until synced; neither identifies a stored object. */
-export const isLocalStorageKey = (key: string) => key === '' || isLocalBlobUrl(key);
+}
 
 /** What every reader of an attachment's file takes: a link holds no `original`. */
 interface StoredKeys extends Partial<Record<string, unknown>> {
@@ -39,10 +39,10 @@ export const isSignableKey = (key: string, bucketName: string, organizationId: s
   isOrganizationKey(key, organizationId);
 
 /** The stored key of an attachment's `variant`, falling back to the original for a variant not generated; empty for a link. */
-export const variantKeyOf = (keys: StoredKeys, variant: string): string => {
+export function variantKeyOf(keys: StoredKeys, variant: string): string {
   const key = keys[variant];
   return typeof key === 'string' ? key : (keys.original ?? '');
-};
+}
 
 /** Whether the server signs an attachment's `variant`: the one test of what an export can pack, on both sides. */
 export const isSignableFile = (attachment: { keys: StoredKeys; bucketName: string; organizationId: string }, variant: string): boolean =>

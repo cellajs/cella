@@ -22,7 +22,7 @@ export interface InviteResultData {
 const namedLeftOut = 3;
 
 /** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not listed again. */
-export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName: string) => {
+export function describeInviteResult({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName: string) {
   let invited = 0;
   let resent = 0;
   let added = 0;
@@ -49,13 +49,13 @@ export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResult
   if (draft) notes.push(t('c:invite_result_draft', { name: channelName }));
 
   return { title, notes, anySent: invited + resent + added > 0 };
-};
+}
 
 /** The unsaved-values id of the invite form, one per channel. */
 export const inviteFormId = (channelId: string) => `invite-users-${channelId}`;
 
 /** Toasts a send's result and leaves in the form's unsaved values only what it could not send, whether or not the form is still open. */
-export const reportInviteSend = (result: InviteResultData, shownOut: string[], channel: EnrichedChannel) => {
+export function reportInviteSend(result: InviteResultData, shownOut: string[], channel: EnrichedChannel) {
   const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel.name);
   const { unsent } = result;
 
@@ -67,4 +67,4 @@ export const reportInviteSend = (result: InviteResultData, shownOut: string[], c
 
   const description = [...notes, ...(unsent.length ? [t('c:invite_result_unsent')] : [])].join(' ');
   (unsent.length || !anySent ? toaster.warning : toaster.success)(title, description ? { description } : undefined);
-};
+}

@@ -8,10 +8,10 @@ import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-l
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
 /** Returns the LTI context descriptor for a resource link's channel, or null if the channel type has no LIS context types. */
-export const linkContext = ({ channelType, channelId }: Pick<LtiResourceLinkModel, 'channelType' | 'channelId'>) => {
+export function linkContext({ channelType, channelId }: Pick<LtiResourceLinkModel, 'channelType' | 'channelId'>) {
   const types = ltiContextTypes(channelType);
   return types && { channelType, channelId, types };
-};
+}
 
 /** Returns whether a channel type supports LTI page tabs (organization or any LTI context type). */
 export const holdsLtiTabs = (channelType: ChannelEntityType) => channelType === 'organization' || !!ltiContextTypes(channelType);
@@ -38,7 +38,7 @@ export const ltiTabBlockReasons = [
 ] as const;
 
 /** Returns the current blocking error code for an LTI page tab, or null when it can open. */
-export const ltiTabBlockReason = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabBlockReasons)[number] | null => {
+export function ltiTabBlockReason({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabBlockReasons)[number] | null {
   if (!link.enabled) return 'lti_tab_switched_off';
   if (account.status !== 'active') return 'lti_installation_not_active';
   if (!holdsLtiTabs(link.channelType)) return 'lti_tab_type_holds_no_tabs';
@@ -46,14 +46,14 @@ export const ltiTabBlockReason = ({ link, account, installation, archivedChannel
   const channel = rowToCheck(link.channelType, { ...link, id: link.channelId });
   const archived = archivedChannelIds.has(link.channelId) || isBlockedByArchive('update', channel, archivedChannelIds);
   return archived ? 'lti_tab_channel_archived' : null;
-};
+}
 
 /**
  * Rejects a blocked LTI page tab with its channel type.
  * @throws AppError 403 `lti_tab_channel_archived`, or 409 for any other block reason.
  */
-export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
+export function requireLtiTabOpens(facts: LtiTabFacts, meta: Record<string, string>) {
   const blockReason = ltiTabBlockReason(facts);
   if (blockReason)
     throw new AppError(blockReason === 'lti_tab_channel_archived' ? 403 : 409, blockReason, 'warn', { entityType: facts.link.channelType, meta });
-};
+}

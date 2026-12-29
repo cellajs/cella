@@ -13,15 +13,6 @@ import { log } from '#/utils/logger';
 
 const emptyUpdate = Y.encodeStateAsUpdate(new Y.Doc());
 
-function isStateVector(bytes: Uint8Array): boolean {
-  try {
-    Y.decodeStateVector(bytes);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 interface PullYjsDocumentOpts {
   entityType: ProductEntityType;
   entityId: string;
@@ -67,4 +58,13 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
 
   const state = mergeLog(document.base, document.rows).state ?? emptyUpdate;
   return { seedId: document.seedId, update: Y.diffUpdate(state, stateVector), stateVector: Y.encodeStateVectorFromUpdate(state) };
+}
+
+function isStateVector(bytes: Uint8Array): boolean {
+  try {
+    Y.decodeStateVector(bytes);
+    return true;
+  } catch {
+    return false;
+  }
 }

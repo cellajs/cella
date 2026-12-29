@@ -2,53 +2,7 @@
 
 import { useEventListener } from '~/hooks/use-event-listener';
 
-interface KeyboardModifiers {
-  alt: boolean;
-  ctrl: boolean;
-  meta: boolean;
-  mod: boolean;
-  shift: boolean;
-}
-
-interface Hotkey extends KeyboardModifiers {
-  key?: string;
-}
-
 const modifierKeys = ['alt', 'ctrl', 'meta', 'shift', 'mod'];
-
-function parseHotkey(hotkey: string): Hotkey {
-  const keys =
-    hotkey === '+'
-      ? ['+']
-      : hotkey
-          .toLowerCase()
-          .split('+')
-          .map((part) => part.trim());
-
-  const modifiers: KeyboardModifiers = {
-    alt: keys.includes('alt'),
-    ctrl: keys.includes('ctrl'),
-    meta: keys.includes('meta'),
-    mod: keys.includes('mod'),
-    shift: keys.includes('shift'),
-  };
-
-  const freeKey = keys.find((key) => !modifierKeys.includes(key));
-
-  return { ...modifiers, key: freeKey };
-}
-
-function isExactHotkey(hotkey: Hotkey, event: KeyboardEvent): boolean {
-  const { alt, ctrl, meta, mod, shift, key } = hotkey;
-  const { altKey, ctrlKey, metaKey, shiftKey, key: pressedKey } = event;
-
-  // `mod` is the platform's command key: it accepts Ctrl or Meta and skips their exact checks
-  const modifierMatch = mod ? ctrlKey || metaKey : ctrl === ctrlKey && meta === metaKey;
-  if (alt !== altKey || shift !== shiftKey || !modifierMatch) return false;
-
-  const lowerKey = key?.toLowerCase();
-  return !!lowerKey && (pressedKey.toLowerCase() === lowerKey || event.code.replace('Key', '').toLowerCase() === lowerKey);
-}
 
 /** @public */
 export type HotkeyItem = [string, (event: KeyboardEvent) => void, { preventDefault?: boolean }?];
@@ -75,4 +29,50 @@ export function useHotkeys(hotkeys: HotkeyItem[], tagsToIgnore?: string[]) {
       handler(event);
     }
   });
+}
+
+interface KeyboardModifiers {
+  alt: boolean;
+  ctrl: boolean;
+  meta: boolean;
+  mod: boolean;
+  shift: boolean;
+}
+
+interface Hotkey extends KeyboardModifiers {
+  key?: string;
+}
+
+function isExactHotkey(hotkey: Hotkey, event: KeyboardEvent): boolean {
+  const { alt, ctrl, meta, mod, shift, key } = hotkey;
+  const { altKey, ctrlKey, metaKey, shiftKey, key: pressedKey } = event;
+
+  // `mod` is the platform's command key: it accepts Ctrl or Meta and skips their exact checks
+  const modifierMatch = mod ? ctrlKey || metaKey : ctrl === ctrlKey && meta === metaKey;
+  if (alt !== altKey || shift !== shiftKey || !modifierMatch) return false;
+
+  const lowerKey = key?.toLowerCase();
+  return !!lowerKey && (pressedKey.toLowerCase() === lowerKey || event.code.replace('Key', '').toLowerCase() === lowerKey);
+}
+
+function parseHotkey(hotkey: string): Hotkey {
+  const keys =
+    hotkey === '+'
+      ? ['+']
+      : hotkey
+          .toLowerCase()
+          .split('+')
+          .map((part) => part.trim());
+
+  const modifiers: KeyboardModifiers = {
+    alt: keys.includes('alt'),
+    ctrl: keys.includes('ctrl'),
+    meta: keys.includes('meta'),
+    mod: keys.includes('mod'),
+    shift: keys.includes('shift'),
+  };
+
+  const freeKey = keys.find((key) => !modifierKeys.includes(key));
+
+  return { ...modifiers, key: freeKey };
 }

@@ -19,20 +19,20 @@ const emailSlugSuffixLength = 6;
  * A new account's default slug; its random suffix keeps a slug check from telling whether an account holds an address.
  * @returns Empty when the part before the `@` has no slug characters, for `generateUniqueSlugs` to fill.
  */
-export const slugFromEmail = (email: string) => {
+export function slugFromEmail(email: string) {
   // Cut so that `generateUniqueSlugs`, which cuts a name at its suffix room, keeps the random part.
   const base = slugFromName(email.split('@')[0])
     .slice(0, maxLength.field - suffixRoom - emailSlugSuffixLength - 1)
     .replace(/-+$/, '');
   return base && `${base}-${nanoid(emailSlugSuffixLength)}`;
-};
+}
 
 /** A display name from the part before the `@`, for an address whose holder gave none. */
-export const displayNameFromEmail = (email: string) => {
+export function displayNameFromEmail(email: string) {
   const [localPart] = email.split('@');
   const words = localPart
     .split('+')[0]
     .split(/[._-]+/)
     .filter(Boolean);
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') || localPart;
-};
+}

@@ -4,14 +4,14 @@ import type { Federation } from '#/modules/auth/core/federations/federations';
 import type { SsoClaims } from '#/modules/auth/flows/sso/helpers/federation-client';
 import { displayNameFromEmail, slugFromEmail } from '#/utils/slug';
 
-const firstString = (value: unknown): string | undefined => {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : undefined;
-};
-
 /** The federation's tenant claim, lower case: RFC 1035 domains compare case-insensitively. */
 export const assertedInstitution = (federation: Federation, claims: SsoClaims): string | undefined =>
   firstString(claims[federation.tenantClaim])?.toLowerCase();
+
+function firstString(value: unknown): string | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : undefined;
+}
 
 /** The profile a sign-in asserts; `email` is undefined when the institution released none. */
 export interface SsoProfile {
@@ -22,13 +22,13 @@ export interface SsoProfile {
 }
 
 /** The profile the claims assert; a missing name falls back to a name from the address, then to the subject. */
-export const transformSsoClaims = (claims: SsoClaims): SsoProfile => {
+export function transformSsoClaims(claims: SsoClaims): SsoProfile {
   const email = firstString(claims.email)?.toLowerCase();
   const givenName = firstString(claims.given_name) ?? '';
   const familyName = firstString(claims.family_name) ?? '';
   const name = firstString(claims.name) ?? `${givenName} ${familyName}`.trim();
   return { email, givenName, familyName, name: name || (email ? displayNameFromEmail(email) : claims.sub) };
-};
+}
 
 /** The account a first sign-in creates: the profile with the slug its address gives. */
 export const newUserFromProfile = (profile: SsoProfile & { email: string }) => ({

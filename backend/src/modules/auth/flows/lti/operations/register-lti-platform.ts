@@ -40,92 +40,6 @@ const supportsLtiTool = (configuration: LtiPlatformConfiguration) =>
   configuration.id_token_signing_alg_values_supported.includes('RS256') &&
   configuration.response_types_supported.includes('id_token');
 
-const isUnder = (url: URL, base: URL) => {
-  const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
-  return url.origin === base.origin && url.pathname.startsWith(basePath);
-};
-
-/**
- * Rejects a disallowed configuration URL before making any outbound request.
- * @throws AppError 400 `lti_configuration_address_rejected` with the reason in `meta.reason`.
- */
-const vetConfigurationUrl = async (href: string, options: PlatformFetchOpts) => {
-  const addressRejected = (reason: unknown) => new AppError(400, 'lti_configuration_address_rejected', 'warn', { meta: { reason: String(reason) } });
-  const configurationUrl = URL.canParse(href) ? new URL(href) : null;
-  if (!configurationUrl || configurationUrl.hash) throw addressRejected('address');
-  await requirePublicHost(href, options.resolve).catch((err) => {
-    throw err instanceof AppError ? addressRejected(err.meta?.reason) : err;
-  });
-  return configurationUrl;
-};
-
-const platformUnreachable = (err: unknown) => {
-  if (!(err instanceof AppError) || (err.type !== 'outbound_request_failed' && err.type !== 'outbound_request_rejected')) return err;
-  const reason = String(err.meta?.reason);
-  const type = err.type === 'outbound_request_rejected' && reason !== 'redirect' ? 'lti_platform_address_rejected' : 'lti_platform_unreachable';
-  return new AppError(400, type, 'warn', { meta: { reason } });
-};
-
-const fetchPlatformConfiguration = async (configurationUrl: URL, options: PlatformFetchOpts) => {
-  const response = await guardedFetch(configurationUrl.href, { ...options, headers: { Accept: 'application/json' } });
-  if (response.status !== 200) throw invalidConfiguration('status');
-
-  const parsed = ltiPlatformConfigurationSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw invalidConfiguration('members');
-  // A configuration served from elsewhere could claim any issuer, letting it forge launches for that issuer.
-  if (!isUnder(configurationUrl, new URL(parsed.data.issuer))) throw invalidConfiguration('issuer');
-  if (!supportsLtiTool(parsed.data)) throw new AppError(400, 'lti_platform_unsupported', 'warn', { meta: { issuer: parsed.data.issuer } });
-  return parsed.data;
-};
-
-interface RegistrationCall {
-  configuration: LtiPlatformConfiguration;
-  connectionId: string;
-  registrationToken: string | undefined;
-}
-
-const registerAtPlatform = async ({ configuration, connectionId, registrationToken }: RegistrationCall, options: PlatformFetchOpts) => {
-  const response = await guardedFetch(configuration.registration_endpoint, {
-    ...options,
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(registrationToken ? { Authorization: `Bearer ${registrationToken}` } : {}),
-    },
-    body: JSON.stringify(ltiRegistrationRequest(connectionId, configuration[ltiPlatformConfigurationMember].product_family_code)),
-  });
-  const registrationRejected = (reason: string) =>
-    new AppError(400, 'lti_registration_rejected', 'warn', { meta: { reason, platformStatus: response.status, issuer: configuration.issuer } });
-  if (response.status !== 200 && response.status !== 201) throw registrationRejected('status');
-
-  const parsed = ltiRegistrationResponseSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw registrationRejected('members');
-  return parsed.data;
-};
-
-/**
- * Rejects a link whose tenant is deleted or has reached its LTI connection quota.
- * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
- *   `lti_connection_limit_reached`.
- */
-const requireTenantRoom = async (ctx: DbContext, organizationId: string) => {
-  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
-  if (!tenant) throw new AppError(401, 'lti-registration_not_found', 'warn');
-  await requireLtiConnectionQuota(ctx, tenant);
-};
-
-/** Returns a 409 error when the client id is already taken, else `err`; hides other organizations' connections. */
-const takenClientIdRejection = async (
-  err: unknown,
-  { organizationId, issuer, clientId }: { organizationId: string; issuer: string; clientId: string },
-) => {
-  if (constraintErrorType(err) !== 'lti_client_id_taken') return err;
-  const holder = await findLtiConnectionByClient(dbCtx, { issuer, clientId });
-  if (holder?.organizationId !== organizationId) return new AppError(409, 'lti_client_id_taken', 'warn', { meta: { issuer } });
-  return new AppError(409, 'lti_platform_already_connected', 'warn', { meta: { issuer } });
-};
-
 /**
  * Registers the app as an LTI tool by Dynamic Registration; the link is spent before any request to the platform.
  * The connection is stored first: a platform such as Brightspace reads its key set during the registration request.
@@ -136,7 +50,7 @@ const takenClientIdRejection = async (
  *   before the spend and `lti_connection_limit_reached_link_used` after it; 409 `lti_platform_already_connected` or
  *   `lti_client_id_taken` (`takenClientIdRejection`).
  */
-export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) => {
+export async function registerLtiPlatformOp(query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) {
   const kind = 'lti-registration';
   const link = await requireHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
@@ -206,4 +120,90 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     await deleteConnection(dbCtx, { id, organizationId: link.organizationId });
     throw error;
   }
-};
+}
+
+/**
+ * Rejects a link whose tenant is deleted or has reached its LTI connection quota.
+ * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
+ *   `lti_connection_limit_reached`.
+ */
+async function requireTenantRoom(ctx: DbContext, organizationId: string) {
+  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
+  if (!tenant) throw new AppError(401, 'lti-registration_not_found', 'warn');
+  await requireLtiConnectionQuota(ctx, tenant);
+}
+
+/**
+ * Rejects a disallowed configuration URL before making any outbound request.
+ * @throws AppError 400 `lti_configuration_address_rejected` with the reason in `meta.reason`.
+ */
+async function vetConfigurationUrl(href: string, options: PlatformFetchOpts) {
+  const addressRejected = (reason: unknown) => new AppError(400, 'lti_configuration_address_rejected', 'warn', { meta: { reason: String(reason) } });
+  const configurationUrl = URL.canParse(href) ? new URL(href) : null;
+  if (!configurationUrl || configurationUrl.hash) throw addressRejected('address');
+  await requirePublicHost(href, options.resolve).catch((err) => {
+    throw err instanceof AppError ? addressRejected(err.meta?.reason) : err;
+  });
+  return configurationUrl;
+}
+
+async function fetchPlatformConfiguration(configurationUrl: URL, options: PlatformFetchOpts) {
+  const response = await guardedFetch(configurationUrl.href, { ...options, headers: { Accept: 'application/json' } });
+  if (response.status !== 200) throw invalidConfiguration('status');
+
+  const parsed = ltiPlatformConfigurationSchema.safeParse(parseJson(response.text));
+  if (!parsed.success) throw invalidConfiguration('members');
+  // A configuration served from elsewhere could claim any issuer, letting it forge launches for that issuer.
+  if (!isUnder(configurationUrl, new URL(parsed.data.issuer))) throw invalidConfiguration('issuer');
+  if (!supportsLtiTool(parsed.data)) throw new AppError(400, 'lti_platform_unsupported', 'warn', { meta: { issuer: parsed.data.issuer } });
+  return parsed.data;
+}
+
+function isUnder(url: URL, base: URL) {
+  const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
+  return url.origin === base.origin && url.pathname.startsWith(basePath);
+}
+
+function platformUnreachable(err: unknown) {
+  if (!(err instanceof AppError) || (err.type !== 'outbound_request_failed' && err.type !== 'outbound_request_rejected')) return err;
+  const reason = String(err.meta?.reason);
+  const type = err.type === 'outbound_request_rejected' && reason !== 'redirect' ? 'lti_platform_address_rejected' : 'lti_platform_unreachable';
+  return new AppError(400, type, 'warn', { meta: { reason } });
+}
+
+interface RegistrationCall {
+  configuration: LtiPlatformConfiguration;
+  connectionId: string;
+  registrationToken: string | undefined;
+}
+
+async function registerAtPlatform({ configuration, connectionId, registrationToken }: RegistrationCall, options: PlatformFetchOpts) {
+  const response = await guardedFetch(configuration.registration_endpoint, {
+    ...options,
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(registrationToken ? { Authorization: `Bearer ${registrationToken}` } : {}),
+    },
+    body: JSON.stringify(ltiRegistrationRequest(connectionId, configuration[ltiPlatformConfigurationMember].product_family_code)),
+  });
+  const registrationRejected = (reason: string) =>
+    new AppError(400, 'lti_registration_rejected', 'warn', { meta: { reason, platformStatus: response.status, issuer: configuration.issuer } });
+  if (response.status !== 200 && response.status !== 201) throw registrationRejected('status');
+
+  const parsed = ltiRegistrationResponseSchema.safeParse(parseJson(response.text));
+  if (!parsed.success) throw registrationRejected('members');
+  return parsed.data;
+}
+
+/** Returns a 409 error when the client id is already taken, else `err`; hides other organizations' connections. */
+async function takenClientIdRejection(
+  err: unknown,
+  { organizationId, issuer, clientId }: { organizationId: string; issuer: string; clientId: string },
+) {
+  if (constraintErrorType(err) !== 'lti_client_id_taken') return err;
+  const holder = await findLtiConnectionByClient(dbCtx, { issuer, clientId });
+  if (holder?.organizationId !== organizationId) return new AppError(409, 'lti_client_id_taken', 'warn', { meta: { issuer } });
+  return new AppError(409, 'lti_platform_already_connected', 'warn', { meta: { issuer } });
+}

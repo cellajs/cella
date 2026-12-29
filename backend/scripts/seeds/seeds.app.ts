@@ -17,4 +17,4 @@ export const membersPerOrganization = 100;
 export const seedAppNotifications = async (_seeded: NotificationsSeeded): Promise<InsertNotificationModel[]> => [];
 
 /** The app's own rows in the showcase, written once its organizations and members exist. */
-export const seedAppShowcase = async (_seeded: ShowcaseSeeded) => {};
+export async function seedAppShowcase(_seeded: ShowcaseSeeded) {}

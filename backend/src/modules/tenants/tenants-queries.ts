@@ -64,7 +64,7 @@ interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
 }
 
 /** A page of tenants of `kinds`, each with its organization, and the total. */
-export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field, direction, limit, offset }: FindTenantsPageOpts) => {
+export async function findTenantsPage(ctx: DbContext, { q, status, kinds, field, direction, limit, offset }: FindTenantsPageOpts) {
   const filter = and(
     searchWhere([organizationsTable.name, organizationsTable.slug], q),
     status ? eq(tenantsTable.status, status) : undefined,
@@ -86,7 +86,7 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field,
     .innerJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .where(filter);
   return resolveListTotal(itemsQuery, cappedTotal(ctx.var.db, rows), { limit, offset });
-};
+}
 
 interface FindTenantOpts {
   where: SQL | undefined;
@@ -95,48 +95,48 @@ interface FindTenantOpts {
 }
 
 /** The first tenant matching `where`, in its response shape; undefined when none matches. */
-export const findTenant = async (ctx: DbContext, { where, forUpdate = false }: FindTenantOpts) => {
+export async function findTenant(ctx: DbContext, { where, forUpdate = false }: FindTenantOpts) {
   const query = selectTenants(ctx).where(where).limit(1);
   // The lock is the tenant row's alone: an organization write does not wait on it.
   const [row] = forUpdate ? await query.for('no key update', { of: tenantsTable }) : await query;
   return row ? toTenant(row) : undefined;
-};
+}
 
 /** The restrictions patch the tenant's row stores, without the config defaults; `{}` for an unknown id. */
-export const findStoredRestrictions = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findStoredRestrictions(ctx: DbContext, { id }: { id: string }) {
   const [row] = await ctx.var.db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, id));
   return row?.restrictions ?? {};
-};
+}
 
 interface TenantCreatorOpts {
   createdBy: string;
 }
 
 /** The demo tenant the user is a member of, also one they did not create: an app may seat guests in a demo. */
-export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
+export async function findDemoTenant(ctx: DbContext, { userId }: { userId: string }) {
   const memberOf = ctx.var.db
     .select({ organizationId: membershipsTable.organizationId })
     .from(membershipsTable)
     .where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep deletes it
   return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), tenantServesWhere()) });
-};
+}
 
 /** Serializes demo creations until the transaction ends: a burst at the day's cap is counted one at a time. */
-export const lockDemoCreation = async (ctx: DbContext) => {
+export async function lockDemoCreation(ctx: DbContext) {
   await takeAdvisoryLock(ctx, 'demo_creation');
-};
+}
 
 /** Serializes tenant creations per user in its own statement so subsequent reads snapshot after lock acquisition. */
-export const lockTenantCreation = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
+export async function lockTenantCreation(ctx: DbContext, { createdBy }: TenantCreatorOpts) {
   await takeAdvisoryLock(ctx, `tenant_creation:${createdBy}`);
-};
+}
 
 /** How many tenants the user created, deleted ones included. */
-export const countTenantsCreatedBy = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
+export async function countTenantsCreatedBy(ctx: DbContext, { createdBy }: TenantCreatorOpts) {
   const [{ total }] = await ctx.var.db.select({ total: count() }).from(tenantsTable).where(eq(tenantsTable.createdBy, createdBy));
   return total;
-};
+}
 
 interface CountTenantsCreatedSinceOpts {
   kind: TenantKind;
@@ -145,19 +145,19 @@ interface CountTenantsCreatedSinceOpts {
 }
 
 /** How many tenants of `kind` were created since `since`; a hard-deleted tenant no longer counts. */
-export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: CountTenantsCreatedSinceOpts) => {
+export async function countTenantsCreatedSince(ctx: DbContext, { kind, since }: CountTenantsCreatedSinceOpts) {
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
     .from(tenantsTable)
     .where(and(eq(tenantsTable.kind, kind), gte(tenantsTable.createdAt, since)));
   return total;
-};
+}
 
 /** Inserts a tenant and returns it with normalized restrictions overlaid on config defaults. */
-export const insertTenant = async (ctx: DbContext, { values }: { values: InsertTenantModel }): Promise<TenantModel> => {
+export async function insertTenant(ctx: DbContext, { values }: { values: InsertTenantModel }): Promise<TenantModel> {
   const [tenant] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(tenantsTable).values(values).returning());
   return { ...tenant, restrictions: normalizeRestrictions(tenant.restrictions) };
-};
+}
 
 interface UpdateTenantOpts {
   id: string;
@@ -172,7 +172,7 @@ interface UpdateTenantOpts {
  * Writes `values` with the stamps; a changed `status` also moves `statusChangedAt` to the same moment.
  * @returns The tenant's response columns, or undefined for an unknown id or a tenant outside `where`.
  */
-export const updateTenant = async (ctx: DbContext, { id, values, by, where }: UpdateTenantOpts) => {
+export async function updateTenant(ctx: DbContext, { id, values, by, where }: UpdateTenantOpts) {
   const at = getIsoDate();
   const statusChangedAt =
     values.status === undefined
@@ -188,7 +188,7 @@ export const updateTenant = async (ctx: DbContext, { id, values, by, where }: Up
       .returning(tenantColumns),
   );
   return rows.at(0);
-};
+}
 
 interface DueTenantsOpts {
   /** Tenants deleted before this ISO moment are due. */

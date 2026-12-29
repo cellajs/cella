@@ -7,7 +7,7 @@ import { generateMockMembershipCounts } from '#/mocks/mock-membership-counts';
 import { mockRefDate } from '#/mocks/mock-timestamps';
 
 /** Counts for the channel's configured descendants, matching `channelIncludedSchema`. */
-export const generateMockChannelCounts = (channelType: ChannelEntityType, key: string) => {
+export function generateMockChannelCounts(channelType: ChannelEntityType, key: string) {
   const descendants = hierarchy.getOrderedDescendants(channelType);
   const productDescendants = descendants.filter(hierarchy.isProduct);
 
@@ -27,4 +27,4 @@ export const generateMockChannelCounts = (channelType: ChannelEntityType, key: s
   );
 
   return { membership: generateMockMembershipCounts(`${key}:membership`), entities, entitiesSelf, activity };
-};
+}

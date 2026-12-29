@@ -10,8 +10,8 @@ import { getRouter } from '~/routes/-router-instance';
 export type LinkedRow = Record<string, unknown> & { id: string; organizationId: string; linkCode: string; number?: number };
 
 /** The link a person copies for a product row: its short link, or its page's address for a row made on this device that waits for its link code. */
-export const productLink = (productType: ProductEntityType, row: LinkedRow): string => {
+export function productLink(productType: ProductEntityType, row: LinkedRow): string {
   if (row.linkCode) return productShortLink(row.linkCode, productType, row.number);
   const { href } = getRouter().buildLocation(getProductRoute(productLocationOf(productType, row)));
   return new URL(href, appConfig.frontendUrl).href;
-};
+}

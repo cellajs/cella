@@ -4,9 +4,15 @@ import { entityIdColumnKey, hierarchy } from 'shared';
 import { type PermissionRowData, permissionRowDataSchema } from 'shared/sync/permission-row-data';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 
-/** Converts `snake_case` to `camelCase` (underscores before lowercase letters only). */
-function snakeToCamel(str: string): string {
-  return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+/**
+ * `convertRowKeys` for a captured table's row, with null for an ancestor id column it lacks: a change written before
+ * the migration that added the column still waits in the WAL, and its row had no such ancestor.
+ */
+export function rowImageOf(tableMeta: TableMeta, row: RowData): CdcRowData {
+  const image = convertRowKeys(row, tableMeta.columnNameMap);
+  if (tableMeta.kind !== 'entity') return image;
+  for (const ancestor of hierarchy.getOrderedAncestors(tableMeta.type)) image[entityIdColumnKey(ancestor)] ??= null;
+  return image;
 }
 
 /**
@@ -22,15 +28,9 @@ function convertRowKeys(row: RowData, columnNameMap: Map<string, string>): CdcRo
   return { ...result, id: result.id };
 }
 
-/**
- * `convertRowKeys` for a captured table's row, with null for an ancestor id column it lacks: a change written before
- * the migration that added the column still waits in the WAL, and its row had no such ancestor.
- */
-export function rowImageOf(tableMeta: TableMeta, row: RowData): CdcRowData {
-  const image = convertRowKeys(row, tableMeta.columnNameMap);
-  if (tableMeta.kind !== 'entity') return image;
-  for (const ancestor of hierarchy.getOrderedAncestors(tableMeta.type)) image[entityIdColumnKey(ancestor)] ??= null;
-  return image;
+/** Converts `snake_case` to `camelCase` (underscores before lowercase letters only). */
+function snakeToCamel(str: string): string {
+  return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 }
 
 /** Returns string value for `key` on a camelCase row, or null. */

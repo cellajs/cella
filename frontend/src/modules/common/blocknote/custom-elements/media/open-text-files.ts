@@ -22,19 +22,19 @@ export const useOpenTextFile = (key: string): OpenTextFile | undefined => useOpe
 
 const setFile = (key: string, file: OpenTextFile) => useOpenTextFileStore.setState(({ files }) => ({ files: { ...files, [key]: file } }));
 
-export const openTextFile = async (key: string, props: MediaBlockShape['props'], context: RefContext) => {
+export async function openTextFile(key: string, props: MediaBlockShape['props'], context: RefContext) {
   const loading: OpenTextFile = { status: 'loading' };
   setFile(key, loading);
   const text = await loadFileText(props, context, maxTextFileBytes);
   // Closed meanwhile, or closed and opened again
   if (useOpenTextFileStore.getState().files[key] !== loading) return;
   setFile(key, typeof text === 'string' ? { status: 'open', text } : { status: 'failed' });
-};
+}
 
-export const closeTextFile = (key: string) => {
+export function closeTextFile(key: string) {
   scrollTops.delete(key);
   useOpenTextFileStore.setState(({ files }) => ({ files: Object.fromEntries(Object.entries(files).filter(([openKey]) => openKey !== key)) }));
-};
+}
 
 const keptEvents = ['mousedown', 'click', 'keydown', 'copy'];
 

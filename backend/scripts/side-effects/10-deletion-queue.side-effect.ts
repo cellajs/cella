@@ -7,12 +7,30 @@ import { holdsReplaceableFiles, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock } from './combine-side-effects';
 
-/** The organization id column of a deleted row in the transition table `gone`. */
-const organizationColumn = (entityType: string): string => {
-  if (entityType === 'user') return 'NULL';
-  if (entityType === 'organization') return 'gone.id';
-  return 'gone.organization_id';
-};
+/** Every entity table records what a deleted row stored outside it, and a file table what a replace gave up. */
+export function sideEffect(): SideEffectBlock {
+  const tables = Object.entries(entityTables).map(([entityType, table]) => ({ entityType, tableName: getTableName(table) }));
+  const replaceable = tables.filter(({ tableName }) => holdsReplaceableFiles(tableName));
+
+  const migrationSql = `-- Deletion queue: every entity table records what a deleted row stored outside it
+-- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job. A file table whose rows
+-- take a replace also records the files a row gave up.
+
+${[
+  ...tables.map(({ entityType, tableName }) => deleteTriggerSql(entityType, tableName)),
+  ...replaceable.map(({ entityType, tableName }) => replaceTriggerSql(entityType, tableName)),
+].join('\n\n')}
+`;
+
+  return {
+    title: 'Delete and replace triggers feeding deleted_storage',
+    sql: migrationSql,
+    notes: [
+      ...tables.map(({ tableName }) => `${tableName}: ${storageColumnsOf(tableName).join(', ') || 'id only'}`),
+      ...replaceable.map(({ tableName }) => `${tableName}: replaced keys`),
+    ],
+  };
+}
 
 /**
  * Queues each deleted row's storage columns, FK cascades included: Postgres runs a referential action as a `DELETE`.
@@ -41,6 +59,13 @@ END;`;
   ].join('\n');
 }
 
+/** The organization id column of a deleted row in the transition table `gone`. */
+function organizationColumn(entityType: string): string {
+  if (entityType === 'user') return 'NULL';
+  if (entityType === 'organization') return 'gone.id';
+  return 'gone.organization_id';
+}
+
 /**
  * Queues the files a replace took from a row, once a stored key left its `keys`: a link, which stores local keys, queues nothing.
  * Runs as `admin_role`, as the delete triggers do.
@@ -63,29 +88,4 @@ END;`;
     function: name,
   });
   return [functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'definer', body }), trigger].join('\n');
-}
-
-/** Every entity table records what a deleted row stored outside it, and a file table what a replace gave up. */
-export function sideEffect(): SideEffectBlock {
-  const tables = Object.entries(entityTables).map(([entityType, table]) => ({ entityType, tableName: getTableName(table) }));
-  const replaceable = tables.filter(({ tableName }) => holdsReplaceableFiles(tableName));
-
-  const migrationSql = `-- Deletion queue: every entity table records what a deleted row stored outside it
--- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job. A file table whose rows
--- take a replace also records the files a row gave up.
-
-${[
-  ...tables.map(({ entityType, tableName }) => deleteTriggerSql(entityType, tableName)),
-  ...replaceable.map(({ entityType, tableName }) => replaceTriggerSql(entityType, tableName)),
-].join('\n\n')}
-`;
-
-  return {
-    title: 'Delete and replace triggers feeding deleted_storage',
-    sql: migrationSql,
-    notes: [
-      ...tables.map(({ tableName }) => `${tableName}: ${storageColumnsOf(tableName).join(', ') || 'id only'}`),
-      ...replaceable.map(({ tableName }) => `${tableName}: replaced keys`),
-    ],
-  };
 }

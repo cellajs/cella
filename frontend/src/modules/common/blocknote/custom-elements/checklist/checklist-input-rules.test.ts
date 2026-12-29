@@ -9,24 +9,24 @@ import { checklistExtension } from '~/modules/common/blocknote/custom-elements/c
 const mounted: { unmount: () => void }[] = [];
 
 /** Mounts an editor holding one paragraph: input rules and keymaps need a view. */
-const mountWithParagraph = (content: string) => {
+function mountWithParagraph(content: string) {
   const editor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, extensions: [checklistExtension()] });
   mounted.push(editor);
   editor.mount(document.createElement('div'));
   editor.replaceBlocks(editor.document, [{ type: 'paragraph', content }]);
   editor.setTextCursorPosition(editor.document[0], 'end');
   return editor;
-};
+}
 
 /** Types a space after `before`, the way a keystroke reaches the input rules. */
-const typeSpaceAfter = (before: string) => {
+function typeSpaceAfter(before: string) {
   const editor = mountWithParagraph(before);
   const view = editor.prosemirrorView;
   const { from, to } = view.state.selection;
   const insert = () => view.state.tr.insertText(' ', from, to);
   view.someProp('handleTextInput', (handle) => handle(view, from, to, ' ', insert));
   return editor.document[0];
-};
+}
 
 afterEach(() => {
   for (const editor of mounted.splice(0)) editor.unmount();

@@ -79,16 +79,16 @@ export const rateLimiterCoreMock = () => ({
 });
 
 /** Use at top level: vi.mock('#/middlewares/rate-limiter/buckets', rateLimiterHelpersMock) */
-export const rateLimiterHelpersMock = async (importOriginal: () => Promise<Record<string, unknown>>) => {
+export async function rateLimiterHelpersMock(importOriginal: () => Promise<Record<string, unknown>>) {
   const actual = await importOriginal();
   return {
     ...actual,
     checkRateLimitStatus: vi.fn().mockResolvedValue({ isLimited: false }),
   };
-};
+}
 
 /** Use at top level: vi.mock('oauth4webapi', oauth4webapiMock) */
-export const oauth4webapiMock = async () => {
+export async function oauth4webapiMock() {
   const actual = await vi.importActual('oauth4webapi');
   return {
     ...actual,
@@ -96,7 +96,7 @@ export const oauth4webapiMock = async () => {
     generateRandomCodeVerifier: () => `mock-code-verifier-${Math.random().toString(36).substring(7)}`,
     generateRandomNonce: () => `mock-nonce-${Math.random().toString(36).substring(7)}`,
   };
-};
+}
 
 /** Sets the sign-in methods and self-registration for the rest of the test file. */
 export function setTestConfig({ selfRegistration, ...overrides }: ConfigOverride) {

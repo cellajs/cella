@@ -11,73 +11,6 @@ import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-documen
 import { useCan } from '~/modules/entities/use-can';
 import { isComposingKey } from '~/utils/is-composing-key';
 
-interface InlineFieldProps {
-  label: string;
-  value: string;
-  onSave: (value: string) => void;
-  onCancel: () => void;
-}
-
-function InlineField({ label, value, onSave, onCancel }: InlineFieldProps) {
-  const [draft, setDraft] = useState(value);
-  return (
-    <input
-      // biome-ignore lint/a11y/noAutofocus: the field mounts after the person chose to edit it
-      autoFocus
-      className="bn-file-field"
-      aria-label={label}
-      value={draft}
-      maxLength={titleMaxLength}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => onSave(draft.trim())}
-      onKeyDown={(event) => {
-        // The editor around it commits and closes on these keys.
-        event.stopPropagation();
-        if (isComposingKey(event.nativeEvent)) return;
-        if (event.key === 'Enter') onSave(draft.trim());
-        if (event.key === 'Escape') onCancel();
-      }}
-    />
-  );
-}
-
-interface NameFieldProps extends MediaRenderProps {
-  onDone: () => void;
-}
-
-/** Also renames the file's attachment row when the cache holds it. */
-function NameField({ block, editor, onDone }: NameFieldProps) {
-  const { t } = useTranslation();
-  const row = findAttachmentInCache(attachmentIdOf(block.props) ?? '');
-  const { base } = splitFileName(block.props.name);
-  const rename = (name: string) => {
-    const renamed = !!name && !!editor.getBlock(block.id);
-    // Keeps the extension as written, with its dot and case.
-    if (renamed) editor.updateBlock(block.id, { props: { name: `${name}${block.props.name.slice(base.length)}` } });
-    onDone();
-    return renamed;
-  };
-  const field = { label: t('c:name'), value: base, onCancel: onDone };
-  return row ? <AttachmentNameField row={row} field={field} onRename={rename} /> : <InlineField {...field} onSave={rename} />;
-}
-
-interface AttachmentNameFieldProps {
-  row: Attachment;
-  field: Omit<InlineFieldProps, 'onSave'>;
-  /** Renames the block; false when it wrote nothing (no name, or a block another client removed). */
-  onRename: (name: string) => boolean;
-}
-
-function AttachmentNameField({ row, field, onRename }: AttachmentNameFieldProps) {
-  const can = useCan();
-  const update = useAttachmentUpdateMutation(row.organizationId);
-  const save = (name: string) => {
-    // Any editor renames the block; only someone who may update the attachment renames its row.
-    if (onRename(name) && name !== row.name && can('update', 'attachment', row)) update.mutate({ id: row.id, ops: { name } });
-  };
-  return <InlineField {...field} onSave={save} />;
-}
-
 export function ResizeHandles({ block, editor, onDrag }: MediaRenderProps & { onDrag: (width: number | undefined) => void }) {
   const start = (side: 'left' | 'right') => (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -130,4 +63,71 @@ export function MediaField({ block, editor, editing, onDone }: MediaFieldProps) 
     onDone();
   };
   return <InlineField label={t('c:caption')} value={block.props.caption} onSave={save} onCancel={onDone} />;
+}
+
+interface NameFieldProps extends MediaRenderProps {
+  onDone: () => void;
+}
+
+/** Also renames the file's attachment row when the cache holds it. */
+function NameField({ block, editor, onDone }: NameFieldProps) {
+  const { t } = useTranslation();
+  const row = findAttachmentInCache(attachmentIdOf(block.props) ?? '');
+  const { base } = splitFileName(block.props.name);
+  const rename = (name: string) => {
+    const renamed = !!name && !!editor.getBlock(block.id);
+    // Keeps the extension as written, with its dot and case.
+    if (renamed) editor.updateBlock(block.id, { props: { name: `${name}${block.props.name.slice(base.length)}` } });
+    onDone();
+    return renamed;
+  };
+  const field = { label: t('c:name'), value: base, onCancel: onDone };
+  return row ? <AttachmentNameField row={row} field={field} onRename={rename} /> : <InlineField {...field} onSave={rename} />;
+}
+
+interface InlineFieldProps {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+  onCancel: () => void;
+}
+
+interface AttachmentNameFieldProps {
+  row: Attachment;
+  field: Omit<InlineFieldProps, 'onSave'>;
+  /** Renames the block; false when it wrote nothing (no name, or a block another client removed). */
+  onRename: (name: string) => boolean;
+}
+
+function AttachmentNameField({ row, field, onRename }: AttachmentNameFieldProps) {
+  const can = useCan();
+  const update = useAttachmentUpdateMutation(row.organizationId);
+  const save = (name: string) => {
+    // Any editor renames the block; only someone who may update the attachment renames its row.
+    if (onRename(name) && name !== row.name && can('update', 'attachment', row)) update.mutate({ id: row.id, ops: { name } });
+  };
+  return <InlineField {...field} onSave={save} />;
+}
+
+function InlineField({ label, value, onSave, onCancel }: InlineFieldProps) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <input
+      // biome-ignore lint/a11y/noAutofocus: the field mounts after the person chose to edit it
+      autoFocus
+      className="bn-file-field"
+      aria-label={label}
+      value={draft}
+      maxLength={titleMaxLength}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => onSave(draft.trim())}
+      onKeyDown={(event) => {
+        // The editor around it commits and closes on these keys.
+        event.stopPropagation();
+        if (isComposingKey(event.nativeEvent)) return;
+        if (event.key === 'Enter') onSave(draft.trim());
+        if (event.key === 'Escape') onCancel();
+      }}
+    />
+  );
 }

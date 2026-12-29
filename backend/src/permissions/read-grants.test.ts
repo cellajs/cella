@@ -100,7 +100,7 @@ const parityRows: ParityRow[] = homeSlots.flatMap((homeChannelId) =>
 );
 
 /** Deterministic PRNG: a failure reproduces exactly. */
-const mulberry32 = (seed: number) => {
+function mulberry32(seed: number) {
   let a = seed;
   return () => {
     a |= 0;
@@ -109,13 +109,13 @@ const mulberry32 = (seed: number) => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-};
+}
 
-const pick = <T>(random: () => number, values: readonly T[]): T => {
+function pick<T>(random: () => number, values: readonly T[]): T {
   const value = values[Math.floor(random() * values.length)];
   if (value === undefined) throw new Error('pick: empty values');
   return value;
-};
+}
 
 const randomReadValue = (random: () => number): PolicyCellInput => pick(random, [0, 1, 'own'] as const);
 
@@ -148,7 +148,7 @@ const membership = (channelType: ChannelEntityType, channelId: string, role: Ent
     channelIds: { organizationId: rootId },
   });
 
-const randomScenario = (random: () => number): Scenario => {
+function randomScenario(random: () => number): Scenario {
   const visitor = random() < 0.1;
   if (visitor) {
     return {
@@ -170,7 +170,7 @@ const randomScenario = (random: () => number): Scenario => {
     memberships,
     userId: pick(random, users),
   };
-};
+}
 
 const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   entityType: 'attachment',
@@ -181,26 +181,26 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   fields: { createdBy: row.createdBy, ...existingRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 
-const engineReadableIds = (scenario: Scenario): Set<string> => {
+function engineReadableIds(scenario: Scenario): Set<string> {
   const readable = new Set<string>();
   for (const row of parityRows) {
     const { can } = getDecision(scenario.rules, accessOf(scenario), rowToCheckOf(row));
     if (can.read) readable.add(row.id);
   }
   return readable;
-};
+}
 
-const engineRowsWhere = (grants: Grant[], actorId: string | undefined) => {
+function engineRowsWhere(grants: Grant[], actorId: string | undefined) {
   const granted = grantsWhere(grants, parityTable, 'attachment', actorId);
   return or(listedWhere(granted, parityTable), ownDraftsAmongWhere(granted, parityTable, actorId));
-};
+}
 
 /** The same grants as SQL against Postgres; a visitor holds no binding. */
-const sqlReadableIds = async (scenario: Scenario): Promise<Set<string>> => {
+async function sqlReadableIds(scenario: Scenario): Promise<Set<string>> {
   const where = engineRowsWhere(readGrantsOf(scenario.rules, accessOf(scenario), 'attachment', rootId), scenario.userId);
   const rows = await seedDb.select({ id: parityTable.id }).from(parityTable).where(where);
   return new Set(rows.map((r) => r.id));
-};
+}
 
 beforeAll(async () => {
   await seedDb.execute(sql`drop table if exists test_permission_parity_rows`);
@@ -309,7 +309,7 @@ interface DeepScenario extends Scenario {
 }
 
 /** The `Access` union gives a visitor scenario no memberships. */
-const randomDeepScenario = (random: () => number, deepHierarchy: EntityHierarchy, entityType: 'item' | 'user' = 'item'): DeepScenario => {
+function randomDeepScenario(random: () => number, deepHierarchy: EntityHierarchy, entityType: 'item' | 'user' = 'item'): DeepScenario {
   const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(deepMembership('organization', rootId, pick(random, deepChannelRoles.organization)));
   if (random() < 0.5) memberships.push(deepMembership('course', 'c1', pick(random, deepChannelRoles.course)));
@@ -321,7 +321,7 @@ const randomDeepScenario = (random: () => number, deepHierarchy: EntityHierarchy
   const rules = deepRules(readValue, deepHierarchy, entityType);
   const userId = random() < 0.9 ? pick(random, users) : undefined;
   return { rules, memberships: userId === undefined ? [] : memberships, userId, entityType };
-};
+}
 
 const deepRowToCheckOf = (row: DeepParityRow, entityType: 'item' | 'user' = 'item'): RowToCheck =>
   deepRow({
@@ -331,22 +331,22 @@ const deepRowToCheckOf = (row: DeepParityRow, entityType: 'item' | 'user' = 'ite
     channelIds: { organization: rootId, course: row.courseId, courseSection: row.courseSectionId, project: row.projectId },
   });
 
-const deepEngineReadableIds = (scenario: DeepScenario): Set<string> => {
+function deepEngineReadableIds(scenario: DeepScenario): Set<string> {
   const readable = new Set<string>();
   for (const row of deepRows) {
     const { can } = getDecision(scenario.rules, accessOf(scenario), deepRowToCheckOf(row, scenario.entityType));
     if (can.read) readable.add(row.id);
   }
   return readable;
-};
+}
 
-const deepSqlReadableIds = async (scenario: DeepScenario): Promise<Set<string>> => {
+async function deepSqlReadableIds(scenario: DeepScenario): Promise<Set<string>> {
   const entityType = scenario.entityType === 'user' ? 'user' : deepItem;
   const grants = readGrantsOf(scenario.rules, accessOf(scenario), entityType, rootId);
   const where = listedWhere(grantsWhere(grants, deepParityTable, entityType, scenario.userId), deepParityTable);
   const rows = await seedDb.select({ id: deepParityTable.id }).from(deepParityTable).where(where);
   return new Set(rows.map((r) => r.id));
-};
+}
 
 const deepScenarioLabel = (seed: string, i: number, scenario: DeepScenario): string =>
   `seed ${seed} scenario ${i} (memberships: ${scenario.memberships
@@ -459,7 +459,7 @@ describe('elevated-role parity: home-scoped grants agree between engine and SQL'
 const realMembership = (channelType: ChannelEntityType, channelId: string, role: string, organizationId: string) =>
   actorMembership(channelType, channelId, role, organizationId);
 
-const randomRealScenario = (random: () => number): { memberships: MembershipBase[]; userId: string } => {
+function randomRealScenario(random: () => number): { memberships: MembershipBase[]; userId: string } {
   const memberships: MembershipBase[] = [];
   if (random() < 0.5) memberships.push(realMembership(root, rootId, pick(random, hierarchy.getRoles(root)), rootId));
   // A grant in a DIFFERENT org must contribute nothing to this org's collection
@@ -471,7 +471,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
   }
   // SSE subscribers are always authenticated; 'outsider' stands in for a user with no rows
   return { memberships, userId: random() < 0.85 ? pick(random, users) : 'outsider' };
-};
+}
 
 // Intermediate ancestors ride as null, like a real row's: `rowToCheckFrom` rejects an absent ancestor key.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({

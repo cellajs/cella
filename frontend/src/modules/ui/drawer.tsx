@@ -13,10 +13,6 @@ export function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 }
 
-function DrawerPortal({ ...props }: DrawerPrimitive.Portal.Props) {
-  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
-}
-
 export function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
   return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />;
 }
@@ -24,26 +20,6 @@ export function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
 /** Wrap `DrawerContent` in it when the sheet has a text field: it seats the sheet on the on-screen keyboard. */
 export function DrawerVirtualKeyboardProvider({ ...props }: DrawerPrimitive.VirtualKeyboardProvider.Props) {
   return <DrawerPrimitive.VirtualKeyboardProvider {...props} />;
-}
-
-function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) {
-  return (
-    <DrawerPrimitive.Backdrop
-      data-slot="drawer-overlay"
-      className={cn(
-        'bg-overlay fixed inset-0 transition-opacity transition-discrete duration-300',
-        // No `data-open:` opacity: it would outrank `starting:`.
-        'data-closed:opacity-0',
-        // Hidden under the scrim of a drawer opened later: one scrim dims the page.
-        'group-[:has(~[data-slot=drawer-portal]_[data-slot=drawer-overlay][data-open])]/drawer-portal:opacity-0',
-        'data-starting-style:opacity-0 starting:opacity-0',
-        'data-ending-style:opacity-0',
-        'data-swiping:opacity-[calc(1-var(--drawer-swipe-progress,0))] data-swiping:transition-none',
-        className,
-      )}
-      {...props}
-    />
-  );
 }
 
 export function DrawerContent({
@@ -99,6 +75,30 @@ export function DrawerContent({
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>
+  );
+}
+
+function DrawerPortal({ ...props }: DrawerPrimitive.Portal.Props) {
+  return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
+}
+
+function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) {
+  return (
+    <DrawerPrimitive.Backdrop
+      data-slot="drawer-overlay"
+      className={cn(
+        'bg-overlay fixed inset-0 transition-opacity transition-discrete duration-300',
+        // No `data-open:` opacity: it would outrank `starting:`.
+        'data-closed:opacity-0',
+        // Hidden under the scrim of a drawer opened later: one scrim dims the page.
+        'group-[:has(~[data-slot=drawer-portal]_[data-slot=drawer-overlay][data-open])]/drawer-portal:opacity-0',
+        'data-starting-style:opacity-0 starting:opacity-0',
+        'data-ending-style:opacity-0',
+        'data-swiping:opacity-[calc(1-var(--drawer-swipe-progress,0))] data-swiping:transition-none',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

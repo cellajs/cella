@@ -68,7 +68,7 @@ afterEach(async () => {
 });
 
 /** A tenant, its organization and an institution connection; `authMethods` holds the tenant's sign-in methods. */
-const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods: string[] = []) => {
+async function seed(overrides: Partial<InsertConnectionModel> = {}, authMethods: string[] = []) {
   const organization = await createTestOrganization();
   const [connection] = await db
     .insert(connectionsTable)
@@ -85,15 +85,15 @@ const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods:
     .returning();
   await setPolicy(organization.id, authMethods);
   return { organization, connection };
-};
+}
 
-const setPolicy = async (organizationId: string, authMethods: string[]) => {
+async function setPolicy(organizationId: string, authMethods: string[]) {
   await db
     .update(tenantsTable)
     .set({ authMethods: authMethods as never })
     .where(eq(tenantsTable.id, organizationId));
   invalidateCache.tenant(organizationId);
-};
+}
 
 describe("the tenant's sign-in methods", async () => {
   const call = await createAppClient();

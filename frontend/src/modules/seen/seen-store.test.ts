@@ -17,9 +17,9 @@ vi.stubGlobal('document', { visibilityState: 'visible' });
 
 const tracked: readonly ProductEntityType[] = appConfig.seenTrackedProductTypes;
 const meta = { organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
-const resolveAll = () => {
+function resolveAll() {
   for (const resolve of resolvers.splice(0)) resolve();
-};
+}
 
 // An id in flight read as unseen: a synced row or a second sighting counted the badge down again.
 describe('a seen flush still in flight', () => {

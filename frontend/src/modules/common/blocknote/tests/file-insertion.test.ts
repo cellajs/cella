@@ -61,7 +61,7 @@ const createEditor = () => BlockNoteEditor.create({ schema: editorBlockNoteSchem
 const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.filter(isMediaBlock).map(({ props }) => props);
 
 /** An editor that turns a paste past `maxLines` lines into a file, with the editor's default heading levels. */
-const createPastingEditor = (maxLines = 2) => {
+function createPastingEditor(maxLines = 2) {
   const editor = BlockNoteEditor.create({
     schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
@@ -69,28 +69,28 @@ const createPastingEditor = (maxLines = 2) => {
   });
   editor.mount(document.body.appendChild(document.createElement('div')));
   return editor;
-};
+}
 
 type CustomBlocks = ReturnType<typeof createPastingEditor>['document'];
 
 /** What "Put in" (`media-actions.tsx`) does with a text file's read content; false when rejected. */
-const putIn = (editor: ReturnType<typeof createPastingEditor>, id: string, format: Parameters<typeof blocksForText>[1], text: string) => {
+function putIn(editor: ReturnType<typeof createPastingEditor>, id: string, format: Parameters<typeof blocksForText>[1], text: string) {
   const blocks = blocksForText(editor, format, text);
   return !!blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]);
-};
+}
 
-const heldUploads = () => {
+function heldUploads() {
   const rejecters: (() => void)[] = [];
   uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('rejected')))));
   return rejecters;
-};
+}
 
 /** A first row of `width` cells, then `rows` rows of one; the editor fills the table to `(rows + 1) * width` cells. */
-const raggedTable = (width: number, rows: number) => {
+function raggedTable(width: number, rows: number) {
   const html = `<table><tr>${Array.from({ length: width }, (_, cell) => `<td>h${cell}</td>`).join('')}</tr>${Array.from({ length: rows }, (_, row) => `<tr><td>r${row}</td></tr>`).join('')}</table>`;
   const text = [Array.from({ length: width }, (_, cell) => `h${cell}`).join('\t'), ...Array.from({ length: rows }, (_, row) => `r${row}`)].join('\n');
   return { html, text };
-};
+}
 
 const tableCells = (blocks: { type: string; content?: unknown }[]) => blocks.flatMap((block) => tableRowsOf(block).map((row) => row.length));
 

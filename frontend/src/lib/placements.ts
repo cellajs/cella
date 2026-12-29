@@ -101,16 +101,6 @@ export type { Slot };
 
 const bySlot = new Map<ToolSlot, (Tool & { order: number })[]>();
 
-function validateChannelRoles(tool: Tool): void {
-  for (const pair of tool.visibleTo ?? []) {
-    const dot = pair.indexOf('.');
-    const channelType = pair.slice(0, dot);
-    const role = pair.slice(dot + 1);
-    const roles: readonly string[] = hierarchy.getRoles(channelType);
-    if (!roles.includes(role)) throw new Error(`Tool '${tool.id}' declares invalid channel-role pair '${pair}' (slot '${tool.slot}')`);
-  }
-}
-
 /** A tab that data adds to a channel's bar, an LTI tool's; `id` is its `$ltiTab` param and its key in the stored order. */
 export interface DataTab {
   id: string;
@@ -124,6 +114,16 @@ export function registerTools(tools: Tool[]): void {
   for (const tool of tools) {
     validateChannelRoles(tool);
     bySlot.set(tool.slot, [...(bySlot.get(tool.slot) ?? []), { ...tool, order: tool.order ?? 50 }]);
+  }
+}
+
+function validateChannelRoles(tool: Tool): void {
+  for (const pair of tool.visibleTo ?? []) {
+    const dot = pair.indexOf('.');
+    const channelType = pair.slice(0, dot);
+    const role = pair.slice(dot + 1);
+    const roles: readonly string[] = hierarchy.getRoles(channelType);
+    if (!roles.includes(role)) throw new Error(`Tool '${tool.id}' declares invalid channel-role pair '${pair}' (slot '${tool.slot}')`);
   }
 }
 
@@ -147,14 +147,6 @@ export function keepUnshownIds(stored: readonly string[], arranged: readonly str
     else result.splice(++after, 0, id);
   }
   return result;
-}
-
-// Places items listed in `order` first in that sequence, followed by remaining items sorted by `item.order`.
-function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[]): T[] {
-  const rank = new Map<string, number>();
-  for (const id of order) if (!rank.has(id)) rank.set(id, rank.size);
-  const rankOf = (item: T) => rank.get(item.id) ?? rank.size;
-  return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
 export interface PlacementListOptions {
@@ -195,6 +187,14 @@ export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[],
   const { order = [], hidden = [] } = appConfig.arrangements[slot] ?? {};
   const shown = items.filter((item) => !hidden.includes(item.id));
   return orderByIds(shown, [...(slotConfig?.order ?? []), ...order]);
+}
+
+// Places items listed in `order` first in that sequence, followed by remaining items sorted by `item.order`.
+function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[]): T[] {
+  const rank = new Map<string, number>();
+  for (const id of order) if (!rank.has(id)) rank.set(id, rank.size);
+  const rankOf = (item: T) => rank.get(item.id) ?? rank.size;
+  return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
 /** `arrangePlacements` narrowed to what a viewer sees. */

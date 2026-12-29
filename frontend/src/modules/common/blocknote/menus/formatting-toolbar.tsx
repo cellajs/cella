@@ -11,6 +11,10 @@ import {
 import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { isMediaBlockType } from '~/modules/common/blocknote/types';
 
+export function CustomFormattingToolbar() {
+  return <FormattingToolbarController formattingToolbar={FormattingToolbarContent} />;
+}
+
 /** A selected file shows no toolbar: its actions are on the file itself. */
 function FormattingToolbarContent() {
   const editor = useBlockNoteEditor(editorBlockNoteSchema);
@@ -27,8 +31,4 @@ function FormattingToolbarContent() {
       <CreateLinkButton />
     </FormattingToolbar>
   );
-}
-
-export function CustomFormattingToolbar() {
-  return <FormattingToolbarController formattingToolbar={FormattingToolbarContent} />;
 }

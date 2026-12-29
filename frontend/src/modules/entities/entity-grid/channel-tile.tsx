@@ -27,26 +27,6 @@ import { upperFirst } from '~/utils/upper-first';
 
 const ChannelTileContext = createContext<ChannelTileEntity | null>(null);
 
-function useTileEntity(): ChannelTileEntity {
-  const entity = use(ChannelTileContext);
-  if (!entity) throw new Error('ChannelTile parts render inside a ChannelTileCard');
-  return entity;
-}
-
-const descriptionPreview = (html: string) => {
-  const text = html
-    .replace(/<[^<>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&(?:#39|apos);/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text.length > 200 ? `${text.slice(0, 200).trimEnd()}…` : text;
-};
-
 interface ChannelTileCardProps {
   entity: ChannelTileEntity;
   className?: string;
@@ -70,21 +50,6 @@ export function ChannelTileCard({ entity, className, children }: ChannelTileCard
   );
 }
 
-/** The card styles itself from this link's `tile-link` class. */
-function TileLink({ className, children }: { className?: string; children: ReactNode }) {
-  const entity = useTileEntity();
-  return (
-    <Link
-      {...getChannelRoute(entity)}
-      {...pageTopHashNav}
-      draggable={false}
-      className={cn('group/tile-link tile-link focus-visible:outline-hidden', className)}
-    >
-      {children}
-    </Link>
-  );
-}
-
 export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; children?: ReactNode }) {
   const entity = useTileEntity();
   return (
@@ -105,6 +70,27 @@ export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; 
       {/* Outside the tile link: overlay parts are links and buttons of their own */}
       {overlay}
     </div>
+  );
+}
+
+function useTileEntity(): ChannelTileEntity {
+  const entity = use(ChannelTileContext);
+  if (!entity) throw new Error('ChannelTile parts render inside a ChannelTileCard');
+  return entity;
+}
+
+/** The card styles itself from this link's `tile-link` class. */
+function TileLink({ className, children }: { className?: string; children: ReactNode }) {
+  const entity = useTileEntity();
+  return (
+    <Link
+      {...getChannelRoute(entity)}
+      {...pageTopHashNav}
+      draggable={false}
+      className={cn('group/tile-link tile-link focus-visible:outline-hidden', className)}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -135,27 +121,6 @@ export function ChannelTileHeading({ leading, meta }: { leading?: ReactNode; met
   );
 }
 
-interface TileCountProps {
-  icon?: IconComponent;
-  count: number;
-  /** The counted noun, already pluralized for `count`. */
-  resource: string;
-}
-
-function TileCount({ icon: Icon, count, resource }: TileCountProps) {
-  const { t } = useTranslation();
-  const label = t('c:resource_count', { count, resource });
-  return (
-    <TooltipButton toolTipContent={label}>
-      <span className="inline-flex items-center gap-1">
-        {Icon && <Icon className="size-3.5" />}
-        <span aria-hidden="true">{formatCount(count)}</span>
-        <span className="sr-only">{label}</span>
-      </span>
-    </TooltipButton>
-  );
-}
-
 export function ChannelTileStats() {
   const { t } = useTranslation();
   const entity = useTileEntity();
@@ -180,6 +145,27 @@ export function ChannelTileStats() {
         </span>
       </TooltipButton>
     </div>
+  );
+}
+
+interface TileCountProps {
+  icon?: IconComponent;
+  count: number;
+  /** The counted noun, already pluralized for `count`. */
+  resource: string;
+}
+
+function TileCount({ icon: Icon, count, resource }: TileCountProps) {
+  const { t } = useTranslation();
+  const label = t('c:resource_count', { count, resource });
+  return (
+    <TooltipButton toolTipContent={label}>
+      <span className="inline-flex items-center gap-1">
+        {Icon && <Icon className="size-3.5" />}
+        <span aria-hidden="true">{formatCount(count)}</span>
+        <span className="sr-only">{label}</span>
+      </span>
+    </TooltipButton>
   );
 }
 
@@ -254,6 +240,20 @@ export function ChannelTileDescription() {
   const { description } = useTileEntity();
   if (description === undefined) return null;
   return <p className="text-muted-foreground w-full text-sm">{(description && descriptionPreview(description)) || t('c:no_description')}</p>;
+}
+
+function descriptionPreview(html: string) {
+  const text = html
+    .replace(/<[^<>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&(?:#39|apos);/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 200 ? `${text.slice(0, 200).trimEnd()}…` : text;
 }
 
 /** The viewer's own state; the pending-invite badge shows only once the invites list is cached. */

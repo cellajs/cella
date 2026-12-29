@@ -17,17 +17,17 @@ interface RecordedActivity extends CdcActivity {
   id: string;
 }
 
-function padLsn(lsn: string): string {
-  const [hi, lo] = lsn.split('/');
-  return `${hi.padStart(8, '0')}-${lo.padStart(8, '0')}`;
-}
-
 /**
  * Deterministic activity id for idempotent redelivery.
  * @returns Zero-padded commit LSN and index, sortable in commit order.
  */
 export function generateActivityId({ commitLsn, index }: Pick<PendingChange, 'commitLsn' | 'index'>): string {
   return `${padLsn(commitLsn)}-${String(index).padStart(8, '0')}`;
+}
+
+function padLsn(lsn: string): string {
+  const [hi, lo] = lsn.split('/');
+  return `${hi.padStart(8, '0')}-${lo.padStart(8, '0')}`;
 }
 
 /** Deterministic activity id for an act; `-m` prevents collision with row changes. */
@@ -51,6 +51,12 @@ export interface ProductRow {
   /** The row's assigned sequence number. */
   seq?: number;
   movedFrom?: PermissionRowData | null;
+}
+
+/** Sends product rows, one message per place; throws on failure (each row carries its `seq` because org-wide ordering has gaps per place). */
+export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[]): void {
+  const places = Map.groupBy(rows, (row) => JSON.stringify(ancestorIdsOf(row.rowData)));
+  for (const place of places.values()) wsClient.send(buildProductMessage(productType, place));
 }
 
 /** The channel id columns of a product row; a column its table lacks is absent. */
@@ -78,10 +84,4 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[])
       };
     }),
   };
-}
-
-/** Sends product rows, one message per place; throws on failure (each row carries its `seq` because org-wide ordering has gaps per place). */
-export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[]): void {
-  const places = Map.groupBy(rows, (row) => JSON.stringify(ancestorIdsOf(row.rowData)));
-  for (const place of places.values()) wsClient.send(buildProductMessage(productType, place));
 }

@@ -4,13 +4,13 @@ import { type ChannelEntityType, type ChannelIdColumns, type EntityRole, entityI
 import type { EntityModel } from '#/tables';
 
 /** The organization membership a first membership in the channel also gives, as a `participant`; null for the organization's own. */
-export const organizationMembershipFor = (channel: {
+export function organizationMembershipFor(channel: {
   entityType: string;
   organizationId?: unknown;
-}): { channelId: string; role: OrganizationRole } | null => {
+}): { channelId: string; role: OrganizationRole } | null {
   if (channel.entityType === 'organization' || typeof channel.organizationId !== 'string') return null;
   return { channelId: channel.organizationId, role: hierarchy.getLeastPrivilegedRole('organization') };
-};
+}
 
 /** The channel a membership is being inserted for. */
 export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown };
@@ -19,7 +19,7 @@ export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]
  * The entity's channel id columns for a membership: its own id plus its ancestors', null for an empty ancestor level.
  * @throws Error for a row below the organization without `organizationId`: every channel table requires it.
  */
-export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId: string } & Partial<ChannelIdColumns> => {
+export function channelIdColumnsOf(entity: MembershipChannel): { organizationId: string } & Partial<ChannelIdColumns> {
   const columns: Partial<ChannelIdColumns> = {};
   for (const channelType of hierarchy.channelTypes) {
     const key = entityIdColumnKey(channelType);
@@ -29,7 +29,7 @@ export const channelIdColumnsOf = (entity: MembershipChannel): { organizationId:
   const { organizationId } = columns;
   if (!organizationId) throw new Error(`channelIdColumnsOf: ${entity.entityType} ${entity.id} carries no organizationId`);
   return { ...columns, organizationId };
-};
+}
 
 /** Whether a new invitation starts as a `draft` until the channel's publish, its email unsent and its invitee kept out. */
 export const isDraftInvitation = (channelType: ChannelEntityType, channel: { publishedAt: string | null }, role: EntityRole) =>

@@ -47,27 +47,27 @@ interface FindConnectionByIdOpts {
 }
 
 /** A connection by id, also when it is pending or disabled; undefined when none matches. */
-export const findConnectionById = async (ctx: DbContext, { id, organizationId }: FindConnectionByIdOpts) => {
+export async function findConnectionById(ctx: DbContext, { id, organizationId }: FindConnectionByIdOpts) {
   const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), organizationId ? eq(connectionsTable.organizationId, organizationId) : undefined))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** Whether the connection exists and is active; a session or an OAuth grant that came through it needs both. */
-export const isActiveConnection = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> => {
+export async function isActiveConnection(ctx: DbContext, { id }: { id: string }): Promise<boolean> {
   const [row] = await ctx.var.db
     .select({ id: connectionsTable.id })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.status, 'active')))
     .limit(1);
   return !!row;
-};
+}
 
 /** A connection with its organization. */
-export const findConnectionWithOrganization = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findConnectionWithOrganization(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db
     .select({ connection: connectionsTable, organization: pick(organizationsTable, ['id', 'name', 'slug', 'thumbnailUrl']) })
     .from(connectionsTable)
@@ -75,7 +75,7 @@ export const findConnectionWithOrganization = async (ctx: DbContext, { id }: { i
     .where(eq(connectionsTable.id, id))
     .limit(1);
   return rows.at(0);
-};
+}
 
 interface FindActiveSsoConnectionByClaimOpts {
   federation: string;
@@ -84,7 +84,7 @@ interface FindActiveSsoConnectionByClaimOpts {
 }
 
 /** The active SSO connection of a serving tenant that accepts the asserted claim value. */
-export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) => {
+export async function findActiveSsoConnectionByClaim(ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) {
   const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
@@ -99,7 +99,7 @@ export const findActiveSsoConnectionByClaim = async (ctx: DbContext, { federatio
     )
     .limit(1);
   return rows.at(0);
-};
+}
 
 export interface FindConnectionsClaimingOpts {
   federation: string;
@@ -127,41 +127,41 @@ export const countLtiConnections = async (ctx: DbContext, { organizationId }: { 
   ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'lti')));
 
 /** Inserts a connection; rejected for a tenant's second SSO connection or a client's second LTI registration. */
-export const insertConnection = async (ctx: DbContext, { values }: { values: InsertConnectionModel }): Promise<ServedConnection> => {
+export async function insertConnection(ctx: DbContext, { values }: { values: InsertConnectionModel }): Promise<ServedConnection> {
   const [row] = await ctx.var.db.insert(connectionsTable).values(values).returning(connectionColumns);
   return row;
-};
+}
 
 /**
  * Locks the row until the transaction ends, one writer per connection at a time; rows that reference it stay writable.
  * @returns False when no such connection exists, also once a delete committed.
  */
-export const lockConnection = async (ctx: DbContext, { id }: { id: string }) => {
+export async function lockConnection(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db.select({ id: connectionsTable.id }).from(connectionsTable).where(eq(connectionsTable.id, id)).for('no key update');
   return rows.length > 0;
-};
+}
 
 /**
  * Blocks the connection's delete, and nothing else, until the caller's transaction ends.
  * @returns False when no such connection exists, also once a delete committed.
  */
-export const holdConnection = async (ctx: DbContext, { id }: { id: string }) => {
+export async function holdConnection(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db.select({ id: connectionsTable.id }).from(connectionsTable).where(eq(connectionsTable.id, id)).for('key share');
   return rows.length > 0;
-};
+}
 
 /**
  * Locks a tenant's connection for delete: writes that reference it finish first, and later ones find it gone.
  * @returns The connection's kind; undefined when the tenant holds no such connection.
  */
-export const lockConnectionForDelete = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
+export async function lockConnectionForDelete(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
     .select({ kind: connectionsTable.kind })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.organizationId, organizationId)))
     .for('update');
   return rows.at(0);
-};
+}
 
 interface UpdateConnectionOpts {
   id: string;
@@ -172,23 +172,23 @@ interface UpdateConnectionOpts {
 }
 
 /** Updates a tenant's connection with the stamps; returns it without its private key, or undefined when none matches. */
-export const updateConnection = async (ctx: DbContext, { id, organizationId, values, by }: UpdateConnectionOpts) => {
+export async function updateConnection(ctx: DbContext, { id, organizationId, values, by }: UpdateConnectionOpts) {
   const rows = await ctx.var.db
     .update(connectionsTable)
     .set({ ...values, ...updateStamps(by) })
     .where(and(eq(connectionsTable.id, id), eq(connectionsTable.organizationId, organizationId)))
     .returning(connectionColumns);
   return rows.at(0);
-};
+}
 
 /** The ids of the registered LTI connections across all tenants. */
-export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
+export async function findKeyedLtiConnectionIds(ctx: DbContext) {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')));
   return rows.map(({ id }) => id);
-};
+}
 
 /** Every connection that holds keys, with them as stored. */
 export const findConnectionKeys = async (ctx: DbContext) =>
@@ -198,30 +198,30 @@ export const findConnectionKeys = async (ctx: DbContext) =>
     .where(isNotNull(connectionsTable.privateJwk));
 
 /** Writes a connection's keys, already encrypted for its row by `connection-key.ts`; no person changed the row, and its stamps stay. */
-export const updateConnectionKeys = async (ctx: DbContext, { id, privateJwk }: { id: string; privateJwk: string }): Promise<void> => {
+export async function updateConnectionKeys(ctx: DbContext, { id, privateJwk }: { id: string; privateJwk: string }): Promise<void> {
   await ctx.var.db.update(connectionsTable).set({ privateJwk }).where(eq(connectionsTable.id, id));
-};
+}
 
 /** Deletes one tenant's connection; a no-op when the tenant holds no such connection. */
-export const deleteConnection = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }): Promise<void> => {
+export async function deleteConnection(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }): Promise<void> {
   await ctx.var.db.delete(connectionsTable).where(and(eq(connectionsTable.id, id), eq(connectionsTable.organizationId, organizationId)));
-};
+}
 
 /** The tenant's SSO connection in any status; undefined when none. */
-export const findSsoConnectionByTenant = async (ctx: DbContext, { organizationId }: { organizationId: string }) => {
+export async function findSsoConnectionByTenant(ctx: DbContext, { organizationId }: { organizationId: string }) {
   const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'sso')))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** The active SSO connections of serving tenants, matched by `organizationIds` or by `connectionIds`. */
-export const findInstitutionConnections = async (
+export async function findInstitutionConnections(
   ctx: DbContext,
   { organizationIds, connectionIds }: { organizationIds: string[]; connectionIds: string[] },
-) => {
+) {
   if (!organizationIds.length && !connectionIds.length) return [];
   return ctx.var.db
     .select()
@@ -234,19 +234,19 @@ export const findInstitutionConnections = async (
         or(inArray(connectionsTable.organizationId, organizationIds), inArray(connectionsTable.id, connectionIds)),
       ),
     );
-};
+}
 
 /** The federations with at least one active SSO connection of a serving tenant. */
-export const findActiveSsoFederations = async (ctx: DbContext) => {
+export async function findActiveSsoFederations(ctx: DbContext) {
   const rows = await ctx.var.db
     .selectDistinct({ federation: connectionsTable.federation })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'sso'), eq(connectionsTable.status, 'active'), servingTenantWhere(connectionsTable.organizationId)));
   return rows.map(({ federation }) => federation);
-};
+}
 
 /** The tenant's connection behind the user's SSO identity; only such users fall under the tenant's sign-in methods. */
-export const findUserSsoConnection = async (ctx: DbContext, { userId, organizationId }: { userId: string; organizationId: string }) => {
+export async function findUserSsoConnection(ctx: DbContext, { userId, organizationId }: { userId: string; organizationId: string }) {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id })
     .from(identitiesTable)
@@ -254,13 +254,13 @@ export const findUserSsoConnection = async (ctx: DbContext, { userId, organizati
     .where(and(eq(identitiesTable.userId, userId), eq(identitiesTable.kind, 'sso'), eq(connectionsTable.organizationId, organizationId)))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /**
  * The connection and tenant sign-in methods that govern an address proven through a federation.
  * @returns Undefined for an address proven another way, an inactive connection or a tenant that serves no one.
  */
-export const findAddressGovernance = async (ctx: DbContext, { email }: { email: string }) => {
+export async function findAddressGovernance(ctx: DbContext, { email }: { email: string }) {
   const rows = await ctx.var.db
     .select({ connectionId: connectionsTable.id, name: connectionsTable.name, authMethods: tenantsTable.authMethods })
     .from(emailsTable)
@@ -273,7 +273,7 @@ export const findAddressGovernance = async (ctx: DbContext, { email }: { email: 
     .where(and(eq(emailsTable.email, email), eq(connectionsTable.status, 'active'), tenantServesWhere()))
     .limit(1);
   return rows.at(0);
-};
+}
 
 interface FindActiveLtiConnectionsOpts {
   issuer: string;
@@ -282,7 +282,7 @@ interface FindActiveLtiConnectionsOpts {
 }
 
 /** The active LTI connections of a platform's issuer across serving tenants. */
-export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientIds }: FindActiveLtiConnectionsOpts) => {
+export async function findActiveLtiConnections(ctx: DbContext, { issuer, clientIds }: FindActiveLtiConnectionsOpts) {
   const rows = await ctx.var.db
     .select()
     .from(connectionsTable)
@@ -297,13 +297,13 @@ export const findActiveLtiConnections = async (ctx: DbContext, { issuer, clientI
     )
     .limit(2);
   return rows.filter(isLtiConnection);
-};
+}
 
 /** The LTI connection of a platform's issuer and client id in any tenant; undefined when none matches. */
-export const findLtiConnectionByClient = async (ctx: DbContext, { issuer, clientId }: { issuer: string; clientId: string }) => {
+export async function findLtiConnectionByClient(ctx: DbContext, { issuer, clientId }: { issuer: string; clientId: string }) {
   const rows = await ctx.var.db
     .select({ id: connectionsTable.id, organizationId: connectionsTable.organizationId })
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'lti'), eq(connectionsTable.issuer, issuer), eq(connectionsTable.clientId, clientId)));
   return rows.at(0);
-};
+}

@@ -36,59 +36,6 @@ export function AccountSessionsCard() {
   );
 }
 
-/** Removes an institution identity or an address after a step-up, with what else the removal ends. */
-function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
-  const { t } = useTranslation();
-  const { mutate, isPending } = useDeleteSignInPathMutation();
-
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="max-sm:w-full"
-        loading={isPending}
-        onClick={() => (onlineManager.isOnline() ? mutate(path) : toastOffline('c:offline.remove_sign_in'))}
-      >
-        <UnplugIcon />
-        {label}
-      </Button>
-      <p className="text-muted-foreground text-sm">{t('c:remove_signs_out.text')}</p>
-    </>
-  );
-}
-
-interface IdentityTileProps {
-  icon: ReactNode;
-  title: string;
-  identity: MeAuth['institutions'][number]['identities'][number];
-  /** The federation an institution's identity came through. */
-  via?: string;
-}
-
-/** Labels an institution identity by the email its federation asserted last. */
-function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
-  const { t } = useTranslation();
-
-  return (
-    <ExpandableTile
-      {...{ icon, title }}
-      value={identity.id}
-      meta={identity.email ?? t('c:added_on', { date: dateShort(identity.createdAt) })}
-      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:remove')} />}
-      details={
-        <>
-          <ExpandableTileDetail label={t('c:added')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
-          <ExpandableTileDetail label={t('c:last_used')}>
-            {identity.lastUsedAt ? dateShort(identity.lastUsedAt) : t('c:never_used')}
-          </ExpandableTileDetail>
-          {via && <ExpandableTileDetail label={t('c:via')}>{via}</ExpandableTileDetail>}
-        </>
-      }
-    />
-  );
-}
-
 export function AccountAuthenticationCard() {
   const { t } = useTranslation();
   const user = useCurrentUser();
@@ -206,5 +153,58 @@ export function AccountAuthenticationCard() {
         )}
       </Accordion>
     </ToolCard>
+  );
+}
+
+interface IdentityTileProps {
+  icon: ReactNode;
+  title: string;
+  identity: MeAuth['institutions'][number]['identities'][number];
+  /** The federation an institution's identity came through. */
+  via?: string;
+}
+
+/** Labels an institution identity by the email its federation asserted last. */
+function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
+  const { t } = useTranslation();
+
+  return (
+    <ExpandableTile
+      {...{ icon, title }}
+      value={identity.id}
+      meta={identity.email ?? t('c:added_on', { date: dateShort(identity.createdAt) })}
+      actions={<RemoveSignInPath path={{ identityId: identity.id }} label={t('c:remove')} />}
+      details={
+        <>
+          <ExpandableTileDetail label={t('c:added')}>{dateShort(identity.createdAt)}</ExpandableTileDetail>
+          <ExpandableTileDetail label={t('c:last_used')}>
+            {identity.lastUsedAt ? dateShort(identity.lastUsedAt) : t('c:never_used')}
+          </ExpandableTileDetail>
+          {via && <ExpandableTileDetail label={t('c:via')}>{via}</ExpandableTileDetail>}
+        </>
+      }
+    />
+  );
+}
+
+/** Removes an institution identity or an address after a step-up, with what else the removal ends. */
+function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
+  const { t } = useTranslation();
+  const { mutate, isPending } = useDeleteSignInPathMutation();
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="max-sm:w-full"
+        loading={isPending}
+        onClick={() => (onlineManager.isOnline() ? mutate(path) : toastOffline('c:offline.remove_sign_in'))}
+      >
+        <UnplugIcon />
+        {label}
+      </Button>
+      <p className="text-muted-foreground text-sm">{t('c:remove_signs_out.text')}</p>
+    </>
   );
 }

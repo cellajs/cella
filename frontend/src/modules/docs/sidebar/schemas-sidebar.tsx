@@ -11,6 +11,8 @@ import { SidebarHashItem } from '~/modules/docs/sidebar/sidebar-hash-item';
 import { usePrerenderTrigger } from '~/modules/docs/use-prerender';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
+export const SchemaItem = memo(SchemaItemBase);
+
 function SchemaItemBase({ schema, isActive }: { schema: GenComponentSchema; isActive: boolean }) {
   return (
     <SidebarHashItem link={schemaLinkOptions(schema)} isActive={isActive}>
@@ -18,8 +20,6 @@ function SchemaItemBase({ schema, isActive }: { schema: GenComponentSchema; isAc
     </SidebarHashItem>
   );
 }
-
-export const SchemaItem = memo(SchemaItemBase);
 
 const itemKey = (schema: GenComponentSchema) => schema.name;
 const renderItem = (schema: GenComponentSchema, isActive: boolean) => <SchemaItem schema={schema} isActive={isActive} />;

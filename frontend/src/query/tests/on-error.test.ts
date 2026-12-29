@@ -19,9 +19,9 @@ vi.mock('i18next', () => {
 const { ApiError } = await import('~/lib/api');
 const { onError } = await import('~/query/on-error');
 
-const noToast = () => {
+function noToast() {
   for (const type of ['error', 'warning', 'info'] as const) expect(mockToaster[type]).not.toHaveBeenCalled();
-};
+}
 
 // A 401 is a lost session only when the session guards say so; a rejected proof keeps the user signed in.
 describe('onError 401 handling', () => {

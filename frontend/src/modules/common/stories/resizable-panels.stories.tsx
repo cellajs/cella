@@ -23,10 +23,10 @@ interface BoardState {
 const specId = (spec: PanelSpec) => (typeof spec === 'string' ? spec : spec.id);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // A toggle glides (T6): widths and the collapse report are final once the group drops `data-gliding`
-const settle = async () => {
+async function settle() {
   await wait(100);
   while (document.querySelector('[data-gliding]')) await wait(50);
-};
+}
 
 class Board {
   saves: Layout[] = [];

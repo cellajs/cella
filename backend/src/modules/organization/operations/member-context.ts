@@ -22,10 +22,10 @@ export type OrganizationMemberContext = OrgContext & { var: Pick<UserContext['va
  * Reads the user's memberships through `ctx`, so the rows its transaction wrote count. No system-admin bypass, and no
  * archived channel: the archive check rejects none of its writes.
  */
-export const organizationMemberContext = async (
+export async function organizationMemberContext(
   ctx: DbContext,
   { user, tenant, organization }: MemberContextOpts,
-): Promise<OrganizationMemberContext> => {
+): Promise<OrganizationMemberContext> {
   const bindings = await findMembershipsByUserIds(ctx, { userIds: [user.id] });
   const membership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
   return {
@@ -39,4 +39,4 @@ export const organizationMemberContext = async (
       archivedChannelIds: new Set<string>(),
     },
   };
-};
+}

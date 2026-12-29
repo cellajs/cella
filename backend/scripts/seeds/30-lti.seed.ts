@@ -40,7 +40,7 @@ const inProcessPlatform: GuardedTransport = async ({ url, method, headers, body 
 };
 
 /** Connects two organizations the seed admin administers: the second registers as an LTI tool at the first. */
-export const ltiSeed = async () => {
+export async function ltiSeed() {
   const startedAt = performance.now();
   if (!appConfig.has.ltiPlatform || !isAuthMethodEnabled('lti')) return console.info('LTI is off in this mode → skip seeding an LTI connection');
 
@@ -96,6 +96,6 @@ export const ltiSeed = async () => {
   console.info(
     `${checkMark} LTI: ${pc.bold(platform.organization.name)} launches ${pc.bold(tool.organization.name)} from its tab, which imports its members${durationSuffix(startedAt)}`,
   );
-};
+}
 
 export const seedConfig: SeedScript = { name: 'lti', run: ltiSeed };

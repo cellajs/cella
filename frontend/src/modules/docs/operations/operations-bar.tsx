@@ -17,25 +17,6 @@ const carrySearch = ({ q, filter }: OperationSearch) => ({ q, filter });
 /** The path alone picks the active view: the current URL can hold search params the links do not carry. */
 const activeOptions = { exact: true, includeSearch: false };
 
-function ViewModeToggle() {
-  const { t } = useTranslation();
-
-  return (
-    <SegmentedNav aria-label={t('c:view_mode')}>
-      <TooltipButton toolTipContent={t('c:list_view')}>
-        <SegmentedNavItem render={<Link to="/docs/operations" search={carrySearch} activeOptions={activeOptions} />}>
-          <ListIcon />
-        </SegmentedNavItem>
-      </TooltipButton>
-      <TooltipButton toolTipContent={t('c:table_view')}>
-        <SegmentedNavItem render={<Link to="/docs/operations/table" search={carrySearch} activeOptions={activeOptions} />}>
-          <TableIcon />
-        </SegmentedNavItem>
-      </TooltipButton>
-    </SegmentedNav>
-  );
-}
-
 interface OperationsBarProps {
   /** Unfiltered: the filter counts come from it. */
   operations: GenOperationSummary[];
@@ -83,5 +64,24 @@ export function OperationsBar({ operations, total, search, filters, setSearch, c
       }}
       controls={<ViewModeToggle />}
     />
+  );
+}
+
+function ViewModeToggle() {
+  const { t } = useTranslation();
+
+  return (
+    <SegmentedNav aria-label={t('c:view_mode')}>
+      <TooltipButton toolTipContent={t('c:list_view')}>
+        <SegmentedNavItem render={<Link to="/docs/operations" search={carrySearch} activeOptions={activeOptions} />}>
+          <ListIcon />
+        </SegmentedNavItem>
+      </TooltipButton>
+      <TooltipButton toolTipContent={t('c:table_view')}>
+        <SegmentedNavItem render={<Link to="/docs/operations/table" search={carrySearch} activeOptions={activeOptions} />}>
+          <TableIcon />
+        </SegmentedNavItem>
+      </TooltipButton>
+    </SegmentedNav>
   );
 }

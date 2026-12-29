@@ -22,13 +22,6 @@ export function FocusTarget({ target }: { target: 'sheet' | 'sidebar' }) {
   return <div id={focusTargets[target]} tabIndex={-1} data-autofocus={target === 'sheet' || undefined} className="sr-only" />;
 }
 
-/** Portaled content and a plain `<main>` take focus only with a `tabindex`. */
-function focusElement(element: HTMLElement | null) {
-  if (!element) return;
-  if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
-  element.focus();
-}
-
 const focusById = (id: string) => focusElement(document.getElementById(id));
 
 /** Fixed on focus to keep the page still; `size-px border-0 p-0` keeps the hidden button from adding height. */
@@ -53,6 +46,13 @@ export function SkipLink() {
       {t('c:go_to_content')}
     </Button>
   );
+}
+
+/** Portaled content and a plain `<main>` take focus only with a `tabindex`. */
+function focusElement(element: HTMLElement | null) {
+  if (!element) return;
+  if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
+  element.focus();
 }
 
 /** Last Tab stop of a layout with a skip link: scrolls to the top, which focusing the skip link does not do. */

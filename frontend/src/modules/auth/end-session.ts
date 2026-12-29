@@ -49,23 +49,25 @@ const endings: Record<SessionEnd, (user: User | null, redirect?: string) => Endi
  * Deletes the database of every user this browser no longer knows: the stored user's and the last user's stay.
  * An embedded document stores no user, and none of its databases stays.
  */
-export const sweepForgottenUserDbs = async (): Promise<void> => {
+export async function sweepForgottenUserDbs(): Promise<void> {
   await sweepLocalUserDbs(() => Object.values(storedUserIds())).catch((error) =>
     console.error('[localUserDb] Deleting the databases of forgotten users failed:', error),
   );
-};
+}
+
+let running: Promise<void> | null = null;
 
 /**
- * Seen marks go first: they need the session. The browser drops its push subscription itself: the session may be gone already.
- * @throws when the request failed or got no response: the session may still work.
+ * With no stored user only a sign-out runs: the server may hold a session the store never held.
+ * @throws when a sign-out's request failed or got no response: the session may still work, and nothing was cleared.
  */
-async function endOnServer(): Promise<void> {
-  await settleOrReport('sign_out.last_requests', shortWaitMs, Promise.allSettled([seenStore.getState().flush(), dropPushSubscription()]));
-  try {
-    await signOut({ signal: AbortSignal.timeout(longWaitMs) });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-  }
+export function endSession(reason: SessionEnd, { redirect }: { redirect?: string } = {}): Promise<void> {
+  const { user } = userStore.getState();
+  if (!user && reason !== 'sign-out') return Promise.resolve();
+  running ??= end(reason, user, redirect).finally(() => {
+    running = null;
+  });
+  return running;
 }
 
 async function end(reason: SessionEnd, user: User | null, redirect?: string): Promise<void> {
@@ -95,17 +97,15 @@ async function end(reason: SessionEnd, user: User | null, redirect?: string): Pr
   else if (ending.load) window.location.assign(ending.load);
 }
 
-let running: Promise<void> | null = null;
-
 /**
- * With no stored user only a sign-out runs: the server may hold a session the store never held.
- * @throws when a sign-out's request failed or got no response: the session may still work, and nothing was cleared.
+ * Seen marks go first: they need the session. The browser drops its push subscription itself: the session may be gone already.
+ * @throws when the request failed or got no response: the session may still work.
  */
-export function endSession(reason: SessionEnd, { redirect }: { redirect?: string } = {}): Promise<void> {
-  const { user } = userStore.getState();
-  if (!user && reason !== 'sign-out') return Promise.resolve();
-  running ??= end(reason, user, redirect).finally(() => {
-    running = null;
-  });
-  return running;
+async function endOnServer(): Promise<void> {
+  await settleOrReport('sign_out.last_requests', shortWaitMs, Promise.allSettled([seenStore.getState().flush(), dropPushSubscription()]));
+  try {
+    await signOut({ signal: AbortSignal.timeout(longWaitMs) });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
 }

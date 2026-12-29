@@ -25,6 +25,97 @@ const suggestionRowClass = 'pl-[calc(var(--search-icon-start)-0.25rem)]';
 
 const selectedFirst = (options: SearchOption[]) => [...options].sort((a, b) => Number(b.isSelected) - Number(a.isSelected));
 
+interface SearchOptionsListProps {
+  pickingChip?: SearchChip;
+  pickingGroup?: SearchOptionGroup;
+  typingWord: string;
+  groups: SearchOptionGroup[];
+  recents: SearchRecent[];
+  /** Hides the latest recent search, which typing still finds. */
+  hasChips: boolean;
+  resultCount?: ResultCount;
+  /** The count is for an earlier search. */
+  isResultPending: boolean;
+  fold?: (text: string) => string;
+  headingsBeside?: boolean;
+  /** Results follow: typing suggests only filter values, and Enter opens the highlighted result. */
+  hideTextRow?: boolean;
+  /** Rows opened lately, shown at rest with the latest recent search above the filters. */
+  recentlyOpened?: ReactNode;
+}
+
+/** A pressed chip's alternatives, a typed word's suggestions, or every filter under the latest recent search and rows opened lately. */
+export function SearchOptionsList({
+  pickingChip,
+  pickingGroup,
+  typingWord,
+  groups,
+  recents,
+  hasChips,
+  resultCount,
+  isResultPending,
+  fold = foldText,
+  headingsBeside,
+  hideTextRow,
+  recentlyOpened,
+}: SearchOptionsListProps) {
+  const { t } = useTranslation();
+
+  if (pickingChip && pickingGroup) {
+    const label = t('c:change_resource_to', { resource: pickingChip.label });
+    return (
+      <SearchOptionRow group={{ ...pickingGroup, label, isUnlabeled: false, options: pickingGroup.options.filter((option) => !option.isSelected) }} />
+    );
+  }
+
+  if (typingWord) {
+    const result = resultCount && countText(t, resultCount, { found: true });
+    return <SearchSuggestions {...{ groups, recents, result, isResultPending, fold, hideTextRow }} word={typingWord} />;
+  }
+
+  const latestRecent = !hasChips ? recents.at(0) : undefined;
+
+  return (
+    <>
+      {(latestRecent || recentlyOpened) && (
+        <div className="border-b last:border-b-0">
+          {latestRecent && (
+            <ComboboxGroup aria-label={t('c:history')} className={cn('p-1', recentlyOpened && 'border-b border-dashed')}>
+              <ComboboxItem
+                value={{ type: 'recent', recent: latestRecent } satisfies SearchSelection}
+                className={cn('group/recent justify-between pr-1', suggestionRowClass)}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <SearchRowIcon>
+                    <HistoryIcon className="text-muted-foreground" />
+                  </SearchRowIcon>
+                  {latestRecent.chips.map((chip) => (
+                    <Chip key={chip.label} className="shrink-0">
+                      <span className="flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
+                        {chip.icon}
+                        {chip.label}
+                      </span>
+                    </Chip>
+                  ))}
+                  <span className="truncate">{latestRecent.text}</span>
+                </div>
+                {/* The margin puts this X under the field's */}
+                <SearchRecentRemoveButton className="mr-px" onRemove={latestRecent.onRemove} />
+              </ComboboxItem>
+            </ComboboxGroup>
+          )}
+          {recentlyOpened}
+        </div>
+      )}
+      {groups
+        .filter((group) => group.options.length > 0)
+        .map((group) => (
+          <SearchOptionRow key={group.key} group={group} isBeside={headingsBeside} />
+        ))}
+    </>
+  );
+}
+
 function SearchOptionRow({ group, isBeside = false }: { group: SearchOptionGroup; isBeside?: boolean }) {
   const beside = isBeside && !group.isUnlabeled;
   // A row with a limit freezes its order at open, selected first: a pick changes the counts the options sort by
@@ -177,96 +268,5 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
         ))}
       </MatchTerms>
     </div>
-  );
-}
-
-interface SearchOptionsListProps {
-  pickingChip?: SearchChip;
-  pickingGroup?: SearchOptionGroup;
-  typingWord: string;
-  groups: SearchOptionGroup[];
-  recents: SearchRecent[];
-  /** Hides the latest recent search, which typing still finds. */
-  hasChips: boolean;
-  resultCount?: ResultCount;
-  /** The count is for an earlier search. */
-  isResultPending: boolean;
-  fold?: (text: string) => string;
-  headingsBeside?: boolean;
-  /** Results follow: typing suggests only filter values, and Enter opens the highlighted result. */
-  hideTextRow?: boolean;
-  /** Rows opened lately, shown at rest with the latest recent search above the filters. */
-  recentlyOpened?: ReactNode;
-}
-
-/** A pressed chip's alternatives, a typed word's suggestions, or every filter under the latest recent search and rows opened lately. */
-export function SearchOptionsList({
-  pickingChip,
-  pickingGroup,
-  typingWord,
-  groups,
-  recents,
-  hasChips,
-  resultCount,
-  isResultPending,
-  fold = foldText,
-  headingsBeside,
-  hideTextRow,
-  recentlyOpened,
-}: SearchOptionsListProps) {
-  const { t } = useTranslation();
-
-  if (pickingChip && pickingGroup) {
-    const label = t('c:change_resource_to', { resource: pickingChip.label });
-    return (
-      <SearchOptionRow group={{ ...pickingGroup, label, isUnlabeled: false, options: pickingGroup.options.filter((option) => !option.isSelected) }} />
-    );
-  }
-
-  if (typingWord) {
-    const result = resultCount && countText(t, resultCount, { found: true });
-    return <SearchSuggestions {...{ groups, recents, result, isResultPending, fold, hideTextRow }} word={typingWord} />;
-  }
-
-  const latestRecent = !hasChips ? recents.at(0) : undefined;
-
-  return (
-    <>
-      {(latestRecent || recentlyOpened) && (
-        <div className="border-b last:border-b-0">
-          {latestRecent && (
-            <ComboboxGroup aria-label={t('c:history')} className={cn('p-1', recentlyOpened && 'border-b border-dashed')}>
-              <ComboboxItem
-                value={{ type: 'recent', recent: latestRecent } satisfies SearchSelection}
-                className={cn('group/recent justify-between pr-1', suggestionRowClass)}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <SearchRowIcon>
-                    <HistoryIcon className="text-muted-foreground" />
-                  </SearchRowIcon>
-                  {latestRecent.chips.map((chip) => (
-                    <Chip key={chip.label} className="shrink-0">
-                      <span className="flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
-                        {chip.icon}
-                        {chip.label}
-                      </span>
-                    </Chip>
-                  ))}
-                  <span className="truncate">{latestRecent.text}</span>
-                </div>
-                {/* The margin puts this X under the field's */}
-                <SearchRecentRemoveButton className="mr-px" onRemove={latestRecent.onRemove} />
-              </ComboboxItem>
-            </ComboboxGroup>
-          )}
-          {recentlyOpened}
-        </div>
-      )}
-      {groups
-        .filter((group) => group.options.length > 0)
-        .map((group) => (
-          <SearchOptionRow key={group.key} group={group} isBeside={headingsBeside} />
-        ))}
-    </>
   );
 }

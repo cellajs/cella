@@ -45,7 +45,23 @@ const upperBounds = new WeakMap<PMNode, number>();
 
 const childGroup = (node: PMNode) => (node.lastChild?.type.isInGroup('childContainer') ? node.lastChild : undefined);
 
-const measureBlock = (node: PMNode, doc: PMNode): DocumentMeasure => {
+/** Measures `JSON.stringify(docToBlocks(doc))`; a block shared with an earlier document keeps its measure. */
+export function measureDocument(doc: PMNode): DocumentMeasure {
+  const cached = docMeasures.get(doc);
+  if (cached) return cached;
+  const measure = { bytes: 2, brackets: 1, levels: 0 };
+  doc.firstChild?.forEach((child, _offset, index) => {
+    const inner = measureBlock(child, doc);
+    measure.bytes += inner.bytes + (index > 0 ? 1 : 0);
+    measure.brackets = Math.max(measure.brackets, 1 + inner.brackets);
+    measure.levels = Math.max(measure.levels, inner.levels);
+  });
+  docMeasures.set(doc, measure);
+  upperBounds.set(doc, measure.bytes);
+  return measure;
+}
+
+function measureBlock(node: PMNode, doc: PMNode): DocumentMeasure {
   const cached = blockMeasures.get(node);
   if (cached) return cached;
   const own = JSON.stringify({ ...nodeToBlock(node, doc), children: [] });
@@ -59,23 +75,7 @@ const measureBlock = (node: PMNode, doc: PMNode): DocumentMeasure => {
   });
   blockMeasures.set(node, measure);
   return measure;
-};
-
-/** Measures `JSON.stringify(docToBlocks(doc))`; a block shared with an earlier document keeps its measure. */
-export const measureDocument = (doc: PMNode): DocumentMeasure => {
-  const cached = docMeasures.get(doc);
-  if (cached) return cached;
-  const measure = { bytes: 2, brackets: 1, levels: 0 };
-  doc.firstChild?.forEach((child, _offset, index) => {
-    const inner = measureBlock(child, doc);
-    measure.bytes += inner.bytes + (index > 0 ? 1 : 0);
-    measure.brackets = Math.max(measure.brackets, 1 + inner.brackets);
-    measure.levels = Math.max(measure.levels, inner.levels);
-  });
-  docMeasures.set(doc, measure);
-  upperBounds.set(doc, measure.bytes);
-  return measure;
-};
+}
 
 /** The request bytes an editor's document may still grow by before the server rejects it. */
 export const documentRoom = (editor: CustomBlockNoteEditor) =>
@@ -119,7 +119,7 @@ export const applyChanges = (state: EditorState, changes: DocumentChange[]) =>
   }, state);
 
 /** The state `changes` leave, or undefined when its document exceeds the server's limits or a change throws. */
-export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[]) => {
+export function withinDocumentLimit(state: EditorState, changes: DocumentChange[]) {
   try {
     const next = applyChanges(state, changes);
     const { bytes, brackets } = measureDocument(next.doc);
@@ -127,15 +127,15 @@ export const withinDocumentLimit = (state: EditorState, changes: DocumentChange[
   } catch {
     return undefined;
   }
-};
+}
 
 /** Makes `changes`, a transaction each, if they pass `withinDocumentLimit`; false when nothing changed. */
-export const changeWithinLimit = (editor: CustomBlockNoteEditor, changes: DocumentChange[]) => {
+export function changeWithinLimit(editor: CustomBlockNoteEditor, changes: DocumentChange[]) {
   if (!withinDocumentLimit(documentState(editor.prosemirrorState), changes)) return false;
   // Measured as a whole: the guard would judge the first of them with what the later ones take out still in
   for (const change of changes) editor.transact((tr) => change(tr.setMeta(documentGuardKey, 'measured')));
   return true;
-};
+}
 
 // The guard: judges each local edit and keeps the editor's fill
 
@@ -143,49 +143,6 @@ export const changeWithinLimit = (editor: CustomBlockNoteEditor, changes: Docume
 export type DocumentFill = 'nearly-full' | 'full';
 
 type Rejection = 'size' | 'nesting';
-type Step = Transaction['steps'][number];
-
-// By shape: prosemirror-transform is no dependency of the app, and a minified build renames its classes
-const replaceOf = (step: Step) => {
-  if (!('slice' in step) || !(step.slice instanceof Slice) || !('from' in step) || !('to' in step)) return undefined;
-  if (typeof step.from !== 'number' || typeof step.to !== 'number') return undefined;
-  return { slice: step.slice, from: step.from, to: step.to, around: 'gapFrom' in step };
-};
-
-const holds = (slice: Slice, test: (node: PMNode) => boolean) => {
-  let found = false;
-  slice.content.descendants((node) => {
-    found ||= test(node);
-    return !found;
-  });
-  return found;
-};
-
-// The most an edit adds that only puts text in or takes content out; undefined for any other edit
-const textGrowth = (tr: Transaction) => {
-  let total = 0;
-  for (const [index, step] of tr.steps.entries()) {
-    const replace = replaceOf(step);
-    if (!replace || replace.around) return undefined;
-    let textOnly = true;
-    replace.slice.content.forEach((node) => {
-      if (node.isText) total += textBytes(node.text ?? '') + runBytes(node.marks);
-      else textOnly = false;
-    });
-    if (!textOnly) return undefined;
-    if (replace.slice.content.childCount > 0) total += runBytes((tr.docs[index] ?? tr.doc).resolve(replace.from).marks());
-  }
-  return total;
-};
-
-const cellAt = (doc: PMNode, pos: number) => {
-  const $pos = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
-  for (let depth = $pos.depth; depth > 0; depth--) {
-    const role = $pos.node(depth).type.spec.tableRole;
-    if (role === 'cell' || role === 'header_cell') return $pos.before(depth);
-  }
-  return undefined;
-};
 
 // prosemirror-tables fills short rows in a transaction appended to an edit that inserts table parts or spans cells
 const touchesTable = (tr: Transaction) =>
@@ -210,38 +167,6 @@ const holdsContent = (tr: Transaction) =>
     return !!replace && holds(replace.slice, (node) => node.type.isInGroup('blockContent'));
   });
 
-const blockIds = (slice: Slice) => {
-  const ids: unknown[] = [];
-  slice.content.descendants((node) => {
-    if (node.type.isInGroup('bnBlock')) ids.push(node.attrs.id);
-  });
-  return ids;
-};
-
-const removedIds = (tr: Transaction) => {
-  const removed = new Set<unknown>();
-  for (const [index, step] of tr.steps.entries()) {
-    const replace = replaceOf(step);
-    if (!replace) continue;
-    const { from, to } = replace;
-    (tr.docs[index] ?? tr.doc).nodesBetween(from, to, (node, pos) => {
-      if (node.type.isInGroup('bnBlock') && pos >= from && pos + node.nodeSize <= to) removed.add(node.attrs.id);
-    });
-  }
-  return removed;
-};
-
-// A drag within the editor or a keyboard move puts back the blocks it took out, by id.
-// A copy or a drop from another editor takes nothing out.
-const isMove = (tr: Transaction) => {
-  const inserted = tr.steps.flatMap((step) => {
-    const replace = replaceOf(step);
-    return replace ? blockIds(replace.slice) : [];
-  });
-  const removed = removedIds(tr);
-  return inserted.length > 0 && inserted.every((id) => removed.has(id));
-};
-
 // Local blocks going in with their content; a move keeps its nesting and remote steps are never rewritten
 const lifts = (tr: Transaction) => !tr.getMeta(ySyncPluginKey) && holdsContent(tr) && !isMove(tr);
 
@@ -261,53 +186,6 @@ const views = new Set<EditorView>();
 
 // The block ids of a drop another editor rejected; BlockNote takes them out of `source` after the drop.
 let rejectedDrop: { source: EditorView; ids: Set<unknown>; at: number } | undefined;
-
-const holdsBlock = (doc: PMNode, id: unknown) => {
-  let found = false;
-  doc.descendants((node) => {
-    found ||= node.type.isInGroup('bnBlock') && node.attrs.id === id;
-    return !found;
-  });
-  return found;
-};
-
-// BlockNote's drag sets every editor's `dragging` to the dragged blocks; a drop from another app sets none
-const noteRejectedDrop = (target: EditorView) => {
-  const ids = target.dragging ? blockIds(target.dragging.slice) : [];
-  const source = ids.length ? [...views].find((other) => other !== target && holdsBlock(other.state.doc, ids[0])) : undefined;
-  rejectedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
-};
-
-const takesOutRejectedDrop = (tr: Transaction, view: EditorView) => {
-  if (rejectedDrop?.source !== view || performance.now() - rejectedDrop.at >= dropDeleteMs || !takesOut(tr)) return false;
-  const removed = [...removedIds(tr)];
-  const dragged = rejectedDrop.ids;
-  return removed.length > 0 && removed.every((id) => dragged.has(id));
-};
-
-const blocksAtCap = (doc: PMNode) => {
-  const found: { node: PMNode; pos: number }[] = [];
-  const walk = (group: PMNode, start: number, level: number) =>
-    group.forEach((child, offset) => {
-      const children = childGroup(child);
-      if (!children || level + measureBlock(child, doc).levels - 1 <= maxNestingLevels) return;
-      const pos = start + offset;
-      if (level === maxNestingLevels) found.push({ node: child, pos });
-      else walk(children, pos + child.nodeSize - children.nodeSize, level + 1);
-    });
-  if (doc.firstChild) walk(doc.firstChild, 1, 1);
-  return found;
-};
-
-const flattened = (node: PMNode): PMNode[] => {
-  const children = childGroup(node);
-  if (!children) return [node];
-  const nested: PMNode[] = [];
-  children.forEach((child) => {
-    nested.push(...flattened(child));
-  });
-  return [node.copy(node.content.cut(0, node.content.size - children.nodeSize)), ...nested];
-};
 
 /** Rejects a local edit that grows the document past the server's limits or `maxNestingLevels`, and says why. */
 export const documentGuardExtension = createExtension(() => {
@@ -463,3 +341,126 @@ export const documentGuardExtension = createExtension(() => {
 
   return { key: 'documentGuard' as const, store, prosemirrorPlugins: [guard, lift] };
 });
+
+// The most an edit adds that only puts text in or takes content out; undefined for any other edit
+function textGrowth(tr: Transaction) {
+  let total = 0;
+  for (const [index, step] of tr.steps.entries()) {
+    const replace = replaceOf(step);
+    if (!replace || replace.around) return undefined;
+    let textOnly = true;
+    replace.slice.content.forEach((node) => {
+      if (node.isText) total += textBytes(node.text ?? '') + runBytes(node.marks);
+      else textOnly = false;
+    });
+    if (!textOnly) return undefined;
+    if (replace.slice.content.childCount > 0) total += runBytes((tr.docs[index] ?? tr.doc).resolve(replace.from).marks());
+  }
+  return total;
+}
+
+type Step = Transaction['steps'][number];
+
+// By shape: prosemirror-transform is no dependency of the app, and a minified build renames its classes
+function replaceOf(step: Step) {
+  if (!('slice' in step) || !(step.slice instanceof Slice) || !('from' in step) || !('to' in step)) return undefined;
+  if (typeof step.from !== 'number' || typeof step.to !== 'number') return undefined;
+  return { slice: step.slice, from: step.from, to: step.to, around: 'gapFrom' in step };
+}
+
+function holds(slice: Slice, test: (node: PMNode) => boolean) {
+  let found = false;
+  slice.content.descendants((node) => {
+    found ||= test(node);
+    return !found;
+  });
+  return found;
+}
+
+function cellAt(doc: PMNode, pos: number) {
+  const $pos = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const role = $pos.node(depth).type.spec.tableRole;
+    if (role === 'cell' || role === 'header_cell') return $pos.before(depth);
+  }
+  return undefined;
+}
+
+// A drag within the editor or a keyboard move puts back the blocks it took out, by id.
+// A copy or a drop from another editor takes nothing out.
+function isMove(tr: Transaction) {
+  const inserted = tr.steps.flatMap((step) => {
+    const replace = replaceOf(step);
+    return replace ? blockIds(replace.slice) : [];
+  });
+  const removed = removedIds(tr);
+  return inserted.length > 0 && inserted.every((id) => removed.has(id));
+}
+
+function blockIds(slice: Slice) {
+  const ids: unknown[] = [];
+  slice.content.descendants((node) => {
+    if (node.type.isInGroup('bnBlock')) ids.push(node.attrs.id);
+  });
+  return ids;
+}
+
+function removedIds(tr: Transaction) {
+  const removed = new Set<unknown>();
+  for (const [index, step] of tr.steps.entries()) {
+    const replace = replaceOf(step);
+    if (!replace) continue;
+    const { from, to } = replace;
+    (tr.docs[index] ?? tr.doc).nodesBetween(from, to, (node, pos) => {
+      if (node.type.isInGroup('bnBlock') && pos >= from && pos + node.nodeSize <= to) removed.add(node.attrs.id);
+    });
+  }
+  return removed;
+}
+
+// BlockNote's drag sets every editor's `dragging` to the dragged blocks; a drop from another app sets none
+function noteRejectedDrop(target: EditorView) {
+  const ids = target.dragging ? blockIds(target.dragging.slice) : [];
+  const source = ids.length ? [...views].find((other) => other !== target && holdsBlock(other.state.doc, ids[0])) : undefined;
+  rejectedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
+}
+
+function holdsBlock(doc: PMNode, id: unknown) {
+  let found = false;
+  doc.descendants((node) => {
+    found ||= node.type.isInGroup('bnBlock') && node.attrs.id === id;
+    return !found;
+  });
+  return found;
+}
+
+function takesOutRejectedDrop(tr: Transaction, view: EditorView) {
+  if (rejectedDrop?.source !== view || performance.now() - rejectedDrop.at >= dropDeleteMs || !takesOut(tr)) return false;
+  const removed = [...removedIds(tr)];
+  const dragged = rejectedDrop.ids;
+  return removed.length > 0 && removed.every((id) => dragged.has(id));
+}
+
+function blocksAtCap(doc: PMNode) {
+  const found: { node: PMNode; pos: number }[] = [];
+  const walk = (group: PMNode, start: number, level: number) =>
+    group.forEach((child, offset) => {
+      const children = childGroup(child);
+      if (!children || level + measureBlock(child, doc).levels - 1 <= maxNestingLevels) return;
+      const pos = start + offset;
+      if (level === maxNestingLevels) found.push({ node: child, pos });
+      else walk(children, pos + child.nodeSize - children.nodeSize, level + 1);
+    });
+  if (doc.firstChild) walk(doc.firstChild, 1, 1);
+  return found;
+}
+
+function flattened(node: PMNode): PMNode[] {
+  const children = childGroup(node);
+  if (!children) return [node];
+  const nested: PMNode[] = [];
+  children.forEach((child) => {
+    nested.push(...flattened(child));
+  });
+  return [node.copy(node.content.cut(0, node.content.size - children.nodeSize)), ...nested];
+}

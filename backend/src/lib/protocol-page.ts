@@ -31,7 +31,7 @@ interface ProtocolPageOpts {
  * HTML response page for standalone protocol steps outside the frontend.
  * Sent with `no-store` and `no-referrer` because the URL may contain hints or launch records.
  */
-export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) => {
+export function protocolPage(ctx: RequestContext, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) {
   const scriptSrc = script ? `'sha256-${createHash('sha256').update(script).digest('base64')}'` : "'none'";
   ctx.header(
     'Content-Security-Policy',
@@ -54,17 +54,17 @@ export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors
 </html>`,
     status,
   );
-};
+}
 
 /** Title, text, and HTTP status for a rejected protocol step, formatting entity types like the frontend. */
-export const rejectionOf = (ctx: RequestContext, err: unknown) => {
+export function rejectionOf(ctx: RequestContext, err: unknown) {
   const rejection = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
   const resourceTexts = resourceErrorTexts(rejection.type, rejection.entityType);
   return { title: resourceTexts?.title ?? rejection.title, text: resourceTexts?.text ?? rejection.detail, status: rejection.status };
-};
+}
 
 /** Scriptless, formless HTML page displaying a rejected protocol step's title and text. */
-export const rejectionPage = (ctx: RequestContext, err: unknown, frameAncestors: string) => {
+export function rejectionPage(ctx: RequestContext, err: unknown, frameAncestors: string) {
   const { title, text, status } = rejectionOf(ctx, err);
   return protocolPage(ctx, { body: html`<h1>${title}</h1><p>${text}</p>`, frameAncestors, status });
-};
+}

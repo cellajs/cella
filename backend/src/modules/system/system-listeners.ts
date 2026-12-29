@@ -9,8 +9,10 @@ import { log } from '#/utils/logger';
 
 const securityEmailType = { create: 'system-role-granted', update: 'system-role-changed', delete: 'system-role-revoked' } as const;
 
+activityBus.on('system_role.created', emailSystemRoleChange);
+
 /** Emails the security contact; the session listeners drop the user's cached sessions on the same event. */
-const emailSystemRoleChange = async (event: RowActivityEvent) => {
+async function emailSystemRoleChange(event: RowActivityEvent) {
   const systemRole = getEventRow(event, 'system_role');
   if (!systemRole) return;
 
@@ -26,8 +28,7 @@ const emailSystemRoleChange = async (event: RowActivityEvent) => {
   } catch (error) {
     log.error('Failed to handle a system role change', { error, activityId: event.id });
   }
-};
+}
 
-activityBus.on('system_role.created', emailSystemRoleChange);
 activityBus.on('system_role.updated', emailSystemRoleChange);
 activityBus.on('system_role.deleted', emailSystemRoleChange);

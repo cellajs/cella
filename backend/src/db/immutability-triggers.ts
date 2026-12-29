@@ -55,32 +55,6 @@ const ruleColumns = ({ fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier
   ...keepsStoredKeys,
 ];
 
-/** Raises unmapped SQLSTATE 23000; a rejected update returns 500 and logs the trigger name. */
-function columnRulesSql(name: string, rules: ColumnRules): string {
-  const { fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp } = rules;
-  const unlessReplaced = replaceStamp ? ` AND NEW.${replaceStamp} IS NOT DISTINCT FROM OLD.${replaceStamp}` : '';
-  const guard = [
-    ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
-    ...onlyCleared.map((col) => `(NEW.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
-    ...writeOnce.map((col) => `(OLD.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
-    ...onlyEarlier.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} > OLD.${col}))`),
-    ...onlyLater.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} < OLD.${col}))`),
-    ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)}${unlessReplaced})`),
-  ].join('\n       OR ');
-  const columns = ruleColumns(rules).join(', ');
-
-  return guardFunctionSql(
-    name,
-    `BEGIN
-  IF ${guard} THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', ${literal(columns)}, TG_TABLE_NAME
-      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
-  END IF;
-  RETURN NEW;
-END;`,
-  );
-}
-
 /** Rejects every update of an append-only table. */
 const appendOnly = 'append_only_immutable_row';
 
@@ -147,11 +121,6 @@ const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
 
 const storesFiles = (tableName: string) => ['bucket_name', 'keys'].every((column) => storageColumnsOf(tableName).includes(column));
 
-const productFunction = (tableName: string) => {
-  if (!storesFiles(tableName)) return 'product_entity_immutable_keys';
-  return holdsReplaceableFiles(tableName) ? 'product_replaceable_file_immutable_keys' : 'product_file_immutable_keys';
-};
-
 /**
  * Immutable columns omitted from update schemas; a rejection here indicates a server bug.
  * A column an `ON DELETE SET NULL` key clears is left out or `onlyCleared`.
@@ -200,18 +169,6 @@ const rulesByFunction: Record<string, ColumnRules> = {
 const channelTableNames = hierarchy.channelTypes.map((type) => getTableName(entityTables[type]));
 const productTableNames = hierarchy.productTypes.map((type) => getTableName(entityTables[type]));
 
-/**
- * The trigger's `WHEN` for a column rule function: Postgres calls the function only for an update that moves a column it reads.
- * @returns undefined for a guard without column rules, which runs on every update.
- */
-const movesRuleColumn = (fn: string): string | undefined => {
-  const rules = rulesByFunction[fn];
-  if (!rules) return undefined;
-  return ruleColumns(rules)
-    .map((col) => `OLD.${col} IS DISTINCT FROM NEW.${col}`)
-    .join(' OR ');
-};
-
 /** Each table's BEFORE UPDATE guard function. */
 const guardByTable: Record<string, string> = {
   ...Object.fromEntries(
@@ -223,6 +180,11 @@ const guardByTable: Record<string, string> = {
   ...Object.fromEntries(Object.keys(columnRulesByTable).map((tableName) => [tableName, columnRulesFunction(tableName)])),
   activities: appendOnly,
 };
+
+function productFunction(tableName: string) {
+  if (!storesFiles(tableName)) return 'product_entity_immutable_keys';
+  return holdsReplaceableFiles(tableName) ? 'product_replaceable_file_immutable_keys' : 'product_file_immutable_keys';
+}
 
 /** Tables only their owner writes or truncates: they decide system admins and what CDC's history holds. */
 export const adminOnlyWriteTables = ['system_roles', 'activities', 'sync_state', 'sync_incidents', 'sync_bulk_writes'];
@@ -253,4 +215,42 @@ export function immutabilitySql(tenantTables: readonly string[]): { sql: string;
   ]);
 
   return { sql: [...functions, [...updateTriggers, ...writeTriggers].join('\n')].join('\n--> statement-breakpoint\n'), tenantOnlyTables };
+}
+
+/** Raises unmapped SQLSTATE 23000; a rejected update returns 500 and logs the trigger name. */
+function columnRulesSql(name: string, rules: ColumnRules): string {
+  const { fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp } = rules;
+  const unlessReplaced = replaceStamp ? ` AND NEW.${replaceStamp} IS NOT DISTINCT FROM OLD.${replaceStamp}` : '';
+  const guard = [
+    ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
+    ...onlyCleared.map((col) => `(NEW.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
+    ...writeOnce.map((col) => `(OLD.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
+    ...onlyEarlier.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} > OLD.${col}))`),
+    ...onlyLater.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} < OLD.${col}))`),
+    ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)}${unlessReplaced})`),
+  ].join('\n       OR ');
+  const columns = ruleColumns(rules).join(', ');
+
+  return guardFunctionSql(
+    name,
+    `BEGIN
+  IF ${guard} THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', ${literal(columns)}, TG_TABLE_NAME
+      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;`,
+  );
+}
+
+/**
+ * The trigger's `WHEN` for a column rule function: Postgres calls the function only for an update that moves a column it reads.
+ * @returns undefined for a guard without column rules, which runs on every update.
+ */
+function movesRuleColumn(fn: string): string | undefined {
+  const rules = rulesByFunction[fn];
+  if (!rules) return undefined;
+  return ruleColumns(rules)
+    .map((col) => `OLD.${col} IS DISTINCT FROM NEW.${col}`)
+    .join(' OR ');
 }

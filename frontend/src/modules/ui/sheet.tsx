@@ -19,24 +19,6 @@ export function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
-}
-
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
-  return (
-    <SheetPrimitive.Backdrop
-      data-slot="sheet-overlay"
-      className={cn(
-        'bg-overlay fixed inset-0 z-113 transition-opacity transition-discrete duration-300',
-        'data-closed:opacity-0 data-ending-style:opacity-0 data-starting-style:opacity-0 starting:opacity-0',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 const sheetSideVariants = cva('fixed z-114 transition-transform transition-discrete duration-300 ease-out', {
   variants: {
     // Past the edge, where a frame in the sheet reads as out of view: at the edge itself Firefox and Safari still count it in
@@ -86,6 +68,24 @@ export function SheetContent({ className, children, side = 'right', overlay = tr
         </ScrollArea>
       </SheetPrimitive.Popup>
     </SheetPortal>
+  );
+}
+
+function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
+  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
+}
+
+function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
+  return (
+    <SheetPrimitive.Backdrop
+      data-slot="sheet-overlay"
+      className={cn(
+        'bg-overlay fixed inset-0 z-113 transition-opacity transition-discrete duration-300',
+        'data-closed:opacity-0 data-ending-style:opacity-0 data-starting-style:opacity-0 starting:opacity-0',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

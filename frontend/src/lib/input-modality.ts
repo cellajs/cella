@@ -6,7 +6,7 @@ let touch: boolean | null = null;
 export const isTouchInteraction = () => touch ?? window.matchMedia('(pointer: coarse)').matches;
 
 /** Call once at boot, before the first input. */
-export const initInputModality = () => {
+export function initInputModality() {
   const options = { capture: true, passive: true };
   window.addEventListener(
     'pointerdown',
@@ -22,4 +22,4 @@ export const initInputModality = () => {
     },
     options,
   );
-};
+}

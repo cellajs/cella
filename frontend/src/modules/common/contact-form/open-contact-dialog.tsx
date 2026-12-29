@@ -10,6 +10,15 @@ import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import { CloseButton } from '~/modules/ui/close-button';
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 
+export function openContactDialog(triggerRef: TriggerRef) {
+  dialoger.getState().create(<ContactDialog />, {
+    id: contactFormDialogId,
+    triggerRef,
+    layout: 'page',
+    className: 'sm:max-w-5xl lg:p-0',
+  });
+}
+
 /** Renders its own header: the map can reach the dialog's edges and carry the close button. */
 function ContactDialog() {
   const { t } = useTranslation();
@@ -37,13 +46,4 @@ function ContactDialog() {
       )}
     </div>
   );
-}
-
-export function openContactDialog(triggerRef: TriggerRef) {
-  dialoger.getState().create(<ContactDialog />, {
-    id: contactFormDialogId,
-    triggerRef,
-    layout: 'page',
-    className: 'sm:max-w-5xl lg:p-0',
-  });
 }

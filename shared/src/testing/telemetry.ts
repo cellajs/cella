@@ -15,11 +15,11 @@ export const collectingExporter = (spans: ReadableSpan[]): SpanExporter => ({
 });
 
 /** A logger built through `createLogger` like the services' loggers, that writes its lines to memory. */
-export const collectingLogger = (secretKeys: Iterable<string> = []) => {
+export function collectingLogger(secretKeys: Iterable<string> = []) {
   const lines: string[] = [];
   const logger = createLogger({ level: 'info', secretKeys: new Set(secretKeys), destination: { write: (line: string) => lines.push(line) } });
   return { logger, lines, parsed: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>) };
-};
+}
 
 /** The error Drizzle throws for a failed query: its message is the SQL alone, since `paramsInErrors` stays off. */
 class DrizzleQueryError extends Error {

@@ -20,12 +20,6 @@ export const channelTabActions = (
   ...(can('read', 'user', channel) ? (['people'] as const) : []),
 ];
 
-/** `channelTabActions` before a route loads; undefined where the memberships cannot be read. */
-async function loadChannelTabActions(channel: CanRow): Promise<PlacementAction[] | undefined> {
-  const access = await currentAccess();
-  return access ? channelTabActions((action, entityType, row) => canAccess(access, action, entityType, row), channel) : undefined;
-}
-
 /** A list row may come without its writer or its stored arrangement. */
 export interface TabsChannel extends EnrichedChannel, ArrangedChannel {
   createdBy?: ActorRef | null;
@@ -50,4 +44,10 @@ export async function guardChannelTabs(matches: readonly TabGuardMatch[], parent
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     allowedActions: await loadChannelTabActions(channel),
   });
+}
+
+/** `channelTabActions` before a route loads; undefined where the memberships cannot be read. */
+async function loadChannelTabActions(channel: CanRow): Promise<PlacementAction[] | undefined> {
+  const access = await currentAccess();
+  return access ? channelTabActions((action, entityType, row) => canAccess(access, action, entityType, row), channel) : undefined;
 }

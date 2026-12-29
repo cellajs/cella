@@ -19,11 +19,11 @@ export interface RequestDetails {
 }
 
 /** Details of the request this code runs in, or null outside a request. Never throws. */
-export const currentRequestDetails = async (): Promise<RequestDetails | null> => {
+export async function currentRequestDetails(): Promise<RequestDetails | null> {
   const ctx = ambientRequest();
   if (!ctx) return null;
 
   const { regionCode } = await lookupIp(getIp(ctx));
   const { browser, os } = requestDevice(ctx);
   return { requestId: ctx.var.requestId, at: getIsoDate(), regionCode, browser, os };
-};
+}

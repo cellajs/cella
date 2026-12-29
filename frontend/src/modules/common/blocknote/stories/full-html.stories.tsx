@@ -42,10 +42,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const lastLineAndBadge = (canvasElement: HTMLElement) => {
+function lastLineAndBadge(canvasElement: HTMLElement) {
   const lines = (canvasElement.querySelector('.bn-inline-content') as HTMLElement).getClientRects();
   return { lines: lines.length, lastLine: lines[lines.length - 1], badge: within(canvasElement).getByTestId('badge').getBoundingClientRect() };
-};
+}
 
 /** `inline` drops the block wrappers from the layout: the badge follows the last word of a wrapped summary. */
 export const InlineSummary: Story = {

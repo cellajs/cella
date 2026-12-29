@@ -9,17 +9,8 @@ const iconSelectors = [
   "link[rel='icon']",
 ];
 
-const appendIcon = (href: string, sizes?: string) => {
-  const link = document.createElement('link');
-  link.rel = 'icon';
-  link.type = 'image/png';
-  if (sizes) link.sizes = sizes;
-  link.href = href;
-  document.head.appendChild(link);
-};
-
 /** Overlays the mode's initial on the favicon. */
-export const initFaviconBadge = (mode: ConfigMode) => {
+export function initFaviconBadge(mode: ConfigMode) {
   if (mode === 'production') return;
 
   const sourceFavicon = iconSelectors.map((selector) => document.querySelector<HTMLLinkElement>(selector)).find(Boolean);
@@ -76,4 +67,13 @@ export const initFaviconBadge = (mode: ConfigMode) => {
       console.error('Error adding badge to favicon:', error);
     }
   };
-};
+}
+
+function appendIcon(href: string, sizes?: string) {
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/png';
+  if (sizes) link.sizes = sizes;
+  link.href = href;
+  document.head.appendChild(link);
+}

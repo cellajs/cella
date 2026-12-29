@@ -40,52 +40,90 @@ export type PasteContext = Parameters<NonNullable<EditorOptions['pasteHandler']>
 const inCode = (editor: CustomBlockNoteEditor) =>
   editor.transact((tr) => !!tr.selection.$from.parent.type.spec.code && !!tr.selection.$to.parent.type.spec.code);
 
-const addedLines = (editor: CustomBlockNoteEditor, content: InsertedContent, max: number) => {
+interface PasteOptions {
+  /** Set while pasted files become attachment rows. */
+  media: AttachmentMedia | undefined;
+  maxLines: number;
+}
+
+/**
+ * Decides an editable editor's paste, in order: files become one upload, text in code stays code, up to `maxLines` lines go in as blocks, and more go in as one file where `media` keeps attachment rows.
+ * A throw falls back to `pastePlain` only while the document is unchanged: after a change it would paste twice.
+ * These apply to every paste, whoever inserts it:
+ * - `pasteScrollExtension`'s capture listener reveals the caret and keeps the pasted content's start in view.
+ * - `pastedMediaExtension`'s `transformPasted` turns media of another site into a line and a picture into an upload.
+ * - `documentGuardExtension`'s `filterTransaction` rejects a paste past the document's limits.
+ * - `appendTransaction` plugins keep the written media lines, move headings to allowed levels and lift deep nesting.
+ */
+export function pasteByKind({ event, editor, defaultPasteHandler }: PasteContext, { media, maxLines }: PasteOptions) {
+  const before = editor.prosemirrorState.doc;
+  try {
+    const data = event.clipboardData;
+    if (!data) return defaultPasteHandler();
+    if (pasteFiles(editor, data, media)) return true;
+    if (inCode(editor)) return defaultPasteHandler();
+    const content = classifyPaste(data);
+    if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();
+
+    // Text past the room goes in as a file: the document guard rejects it inline. `insertFiles` rechecks the real file.
+    const room = documentRoom(editor);
+    const text = content.type === 'table' ? content.rows.flat().join('') : content.text;
+    const pastLimits = text.replace(/\s+/g, '').length > room || addedLines(editor, content, maxLines) > maxLines;
+    if (media && pastLimits && fileBlockRoom(new File([], 'pasted.txt', { type: 'text/plain' })) <= room) {
+      pasteAsFiles(editor, content, media);
+      return true;
+    }
+    return pasteInline(editor, content, defaultPasteHandler, event);
+  } catch (error) {
+    console.error('Paste failed:', error);
+    return editor.prosemirrorState.doc === before ? pastePlain(editor, event, media, maxLines) : true;
+  }
+}
+
+function addedLines(editor: CustomBlockNoteEditor, content: InsertedContent, max: number) {
   // Counts `listedRows`: BlockNote builds the rows a merged cell covers, and throws on some of them inline
   if (content.type === 'table') return content.listedRows;
   const { block } = editor.getTextCursorPosition();
   const blockElement = editor.domElement?.querySelector<HTMLElement>(`[data-id="${block.id}"] .bn-block-content`);
   if (content.type === 'html' && !content.text) return (content.html.match(/<(p|li|h[1-6]|tr|div|br|pre)\b/gi)?.length ?? 0) + 1;
   return countRenderedLines(content.text, blockElement, max);
-};
+}
 
-const startsOutsideHeadTable = ({ $head, anchor }: Selection) => {
-  for (let depth = $head.depth; depth > 0; depth -= 1)
-    if ($head.node(depth).type.spec.tableRole === 'table') return anchor < $head.before(depth) || anchor > $head.after(depth);
-  return false;
-};
+function pasteAsFiles(editor: CustomBlockNoteEditor, content: InsertedContent, media: AttachmentMedia) {
+  if (content.type !== 'html') {
+    const source = content.type === 'table' ? content.html : content.text;
+    return void insertFiles(editor, [pastedFile(content)], media, {
+      fallback: () => withinPutInLimits(source, () => blocksForPaste(editor, content, media)),
+    });
+  }
+  // Writes the file after reading every `blob:` picture; the file lists an unreadable picture as not copied
+  const reading = readPastedBlobs(content.html);
+  if (!reading) return pasteFormattedAsFiles(editor, content.html, media, new Map());
+  void reading.then((read) => pasteFormattedAsFiles(editor, content.html, media, read)).catch((error) => console.error('Paste failed:', error));
+}
 
-// ProseMirror's paste without HTML: its parse reshapes lists, and an export would fetch pasted media in the page
-const pasteBlocks = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks, event: PasteContext['event']) => {
-  const view = editor.prosemirrorView;
-  if (!view) return;
-  const fragment = Fragment.from(blocks.map((block) => blockToNode(block, view.state.schema)));
-  // Text joins the text around the caret; a table or a code block stays whole, like a paste of their HTML
-  const openDepth = (side: 'firstChild' | 'lastChild') => {
-    let depth = 0;
-    for (let node = fragment[side]; node && !node.isLeaf && !node.type.spec.isolating && !node.type.spec.code; node = node[side]) depth += 1;
-    return depth;
+function pasteFormattedAsFiles(editor: CustomBlockNoteEditor, html: string, media: AttachmentMedia, read: ReadonlyMap<string, Blob | undefined>) {
+  const take = pictureTaker(appConfig.uploads.maxFilesPerUpload - 1, read);
+  const pictures: File[] = [];
+  const bringIn = (block: InsertedBlock) => {
+    const picture = take(block)?.file;
+    if (picture instanceof File) pictures.push(picture);
+    return picture instanceof File ? [] : undefined;
   };
-  const oneTable = fragment.childCount === 1 && fragment.firstChild?.firstChild?.type.spec.tableRole === 'table';
-  // prosemirror-tables fills cells from the head alone; an anchor outside the head's table gets a closed slice
-  let slice =
-    oneTable && startsOutsideHeadTable(view.state.selection)
-      ? new Slice(fragment, 0, 0)
-      : new Slice(fragment, openDepth('firstChild'), openDepth('lastChild'));
-  view.someProp('transformPasted', (transform) => {
-    slice = transform(slice, view, false);
-  });
-  if (view.someProp('handlePaste', (handle) => handle(view, event, slice, false))) return;
-  // No `uiEvent` meta: it would run Tiptap's paste rules over text the Markdown parse already read
-  view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true));
-};
+  const attachmentAt = (url: string) => attachmentAtAddress(url, media.organizationId);
+  const { file, format, text } = formattedTextFile(editor, html, { organizationId: media.organizationId, bringIn, attachmentAt });
+  // A failed upload puts in the blocks the file's text reads back as; a failed picture puts in its name
+  const fallback = (made: File) =>
+    made === file ? blocksForText(editor, format, text, media) : [mediaLine({ type: 'image', props: { name: made.name } })];
+  void insertFiles(editor, [file, ...pictures], media, { fallback });
+}
 
-const pasteInline = (
+function pasteInline(
   editor: CustomBlockNoteEditor,
   content: InsertedContent,
   defaultPasteHandler: PasteContext['defaultPasteHandler'],
   event: PasteContext['event'],
-) => {
+) {
   switch (content.type) {
     case 'code':
       // Not BlockNote's `pasteHTML`: its round trip through the rendered blocks keeps no language without a grammar
@@ -112,38 +150,40 @@ const pasteInline = (
     default:
       return unhandled(content);
   }
-};
+}
 
-const pasteFormattedAsFiles = (editor: CustomBlockNoteEditor, html: string, media: AttachmentMedia, read: ReadonlyMap<string, Blob | undefined>) => {
-  const take = pictureTaker(appConfig.uploads.maxFilesPerUpload - 1, read);
-  const pictures: File[] = [];
-  const bringIn = (block: InsertedBlock) => {
-    const picture = take(block)?.file;
-    if (picture instanceof File) pictures.push(picture);
-    return picture instanceof File ? [] : undefined;
+// ProseMirror's paste without HTML: its parse reshapes lists, and an export would fetch pasted media in the page
+function pasteBlocks(editor: CustomBlockNoteEditor, blocks: InsertedBlocks, event: PasteContext['event']) {
+  const view = editor.prosemirrorView;
+  if (!view) return;
+  const fragment = Fragment.from(blocks.map((block) => blockToNode(block, view.state.schema)));
+  // Text joins the text around the caret; a table or a code block stays whole, like a paste of their HTML
+  const openDepth = (side: 'firstChild' | 'lastChild') => {
+    let depth = 0;
+    for (let node = fragment[side]; node && !node.isLeaf && !node.type.spec.isolating && !node.type.spec.code; node = node[side]) depth += 1;
+    return depth;
   };
-  const attachmentAt = (url: string) => attachmentAtAddress(url, media.organizationId);
-  const { file, format, text } = formattedTextFile(editor, html, { organizationId: media.organizationId, bringIn, attachmentAt });
-  // A failed upload puts in the blocks the file's text reads back as; a failed picture puts in its name
-  const fallback = (made: File) =>
-    made === file ? blocksForText(editor, format, text, media) : [mediaLine({ type: 'image', props: { name: made.name } })];
-  void insertFiles(editor, [file, ...pictures], media, { fallback });
-};
+  const oneTable = fragment.childCount === 1 && fragment.firstChild?.firstChild?.type.spec.tableRole === 'table';
+  // prosemirror-tables fills cells from the head alone; an anchor outside the head's table gets a closed slice
+  let slice =
+    oneTable && startsOutsideHeadTable(view.state.selection)
+      ? new Slice(fragment, 0, 0)
+      : new Slice(fragment, openDepth('firstChild'), openDepth('lastChild'));
+  view.someProp('transformPasted', (transform) => {
+    slice = transform(slice, view, false);
+  });
+  if (view.someProp('handlePaste', (handle) => handle(view, event, slice, false))) return;
+  // No `uiEvent` meta: it would run Tiptap's paste rules over text the Markdown parse already read
+  view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true));
+}
 
-const pasteAsFiles = (editor: CustomBlockNoteEditor, content: InsertedContent, media: AttachmentMedia) => {
-  if (content.type !== 'html') {
-    const source = content.type === 'table' ? content.html : content.text;
-    return void insertFiles(editor, [pastedFile(content)], media, {
-      fallback: () => withinPutInLimits(source, () => blocksForPaste(editor, content, media)),
-    });
-  }
-  // Writes the file after reading every `blob:` picture; the file lists an unreadable picture as not copied
-  const reading = readPastedBlobs(content.html);
-  if (!reading) return pasteFormattedAsFiles(editor, content.html, media, new Map());
-  void reading.then((read) => pasteFormattedAsFiles(editor, content.html, media, read)).catch((error) => console.error('Paste failed:', error));
-};
+function startsOutsideHeadTable({ $head, anchor }: Selection) {
+  for (let depth = $head.depth; depth > 0; depth -= 1)
+    if ($head.node(depth).type.spec.tableRole === 'table') return anchor < $head.before(depth) || anchor > $head.after(depth);
+  return false;
+}
 
-const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'], media: AttachmentMedia | undefined, maxLines: number) => {
+function pastePlain(editor: CustomBlockNoteEditor, event: PasteContext['event'], media: AttachmentMedia | undefined, maxLines: number) {
   try {
     const data = event.clipboardData;
     const pasted = data && classifyPaste(data);
@@ -161,44 +201,4 @@ const pastePlain = (editor: CustomBlockNoteEditor, event: PasteContext['event'],
     console.error('Plain paste failed:', error);
   }
   return true;
-};
-
-interface PasteOptions {
-  /** Set while pasted files become attachment rows. */
-  media: AttachmentMedia | undefined;
-  maxLines: number;
 }
-
-/**
- * Decides an editable editor's paste, in order: files become one upload, text in code stays code, up to `maxLines` lines go in as blocks, and more go in as one file where `media` keeps attachment rows.
- * A throw falls back to `pastePlain` only while the document is unchanged: after a change it would paste twice.
- * These apply to every paste, whoever inserts it:
- * - `pasteScrollExtension`'s capture listener reveals the caret and keeps the pasted content's start in view.
- * - `pastedMediaExtension`'s `transformPasted` turns media of another site into a line and a picture into an upload.
- * - `documentGuardExtension`'s `filterTransaction` rejects a paste past the document's limits.
- * - `appendTransaction` plugins keep the written media lines, move headings to allowed levels and lift deep nesting.
- */
-export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, { media, maxLines }: PasteOptions) => {
-  const before = editor.prosemirrorState.doc;
-  try {
-    const data = event.clipboardData;
-    if (!data) return defaultPasteHandler();
-    if (pasteFiles(editor, data, media)) return true;
-    if (inCode(editor)) return defaultPasteHandler();
-    const content = classifyPaste(data);
-    if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();
-
-    // Text past the room goes in as a file: the document guard rejects it inline. `insertFiles` rechecks the real file.
-    const room = documentRoom(editor);
-    const text = content.type === 'table' ? content.rows.flat().join('') : content.text;
-    const pastLimits = text.replace(/\s+/g, '').length > room || addedLines(editor, content, maxLines) > maxLines;
-    if (media && pastLimits && fileBlockRoom(new File([], 'pasted.txt', { type: 'text/plain' })) <= room) {
-      pasteAsFiles(editor, content, media);
-      return true;
-    }
-    return pasteInline(editor, content, defaultPasteHandler, event);
-  } catch (error) {
-    console.error('Paste failed:', error);
-    return editor.prosemirrorState.doc === before ? pastePlain(editor, event, media, maxLines) : true;
-  }
-};

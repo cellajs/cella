@@ -13,7 +13,7 @@ import { displayNameFromEmail, slugFromEmail } from '#/utils/slug';
  * Finds or creates the account a sign-up link signs in to, inside the transaction that redeems the link.
  * @throws AppError 403 `sign_up_restricted` when the address may not sign up at the click.
  */
-export const resolveMagicLinkAccount = async (tx: Tx, token: TokenModel): Promise<string> => {
+export async function resolveMagicLinkAccount(tx: Tx, token: TokenModel): Promise<string> {
   const txCtx = { var: { db: tx } };
 
   const holder = await findUserByEmail(txCtx, { email: token.email });
@@ -29,4 +29,4 @@ export const resolveMagicLinkAccount = async (tx: Tx, token: TokenModel): Promis
 
   log.info('User created via magic link sign-up', { userId: user.id });
   return user.id;
-};
+}

@@ -15,35 +15,6 @@ import { isoDateAgo } from '#/utils/iso-date';
 
 const newDeviceWindow = sessionLifetime;
 
-/** Returns the user's sessions (secret omitted), including revoked and expired rows until swept. */
-const readSessions = async (ctx: UserContext) => {
-  const userId = ctx.var.user.id;
-  const createdAfter = isoDateAgo(newDeviceWindow);
-
-  const [sessions, newDevices] = await Promise.all([findUserSessions(ctx, { userId }), findNewDevices(ctx, { userId, createdAfter })]);
-  const newDeviceHashes = new Set(newDevices.map(({ deviceIdHash }) => deviceIdHash));
-
-  return sessions.map((session) => ({
-    ...session,
-    current: session.id === ctx.var.session.id,
-    newDevice: session.deviceIdHash !== null && newDeviceHashes.has(session.deviceIdHash),
-  }));
-};
-
-/** TOTP stores the time step of its newest accepted code; the start of that step is its `lastUsedAt`. */
-const readSignInMethods = async (ctx: UserContext, userId: string) => {
-  const [passkeys, totpRow, ssoIdentities] = await Promise.all([
-    findPasskeysByUser(ctx, { userId }),
-    findTotp(ctx, { userId }),
-    findSsoIdentities(ctx, { userId }),
-  ]);
-  const stepMs = appConfig.totp.intervalInSeconds * 1000;
-  const totp = totpRow
-    ? { createdAt: totpRow.createdAt, lastUsedAt: totpRow.lastUsedStep === null ? null : new Date(totpRow.lastUsedStep * stepMs).toISOString() }
-    : null;
-  return { passkeys, totp, ssoIdentities };
-};
-
 /** The signed-in user's sign-in methods, institutions and sessions. */
 export async function getMyAuthOp(ctx: UserContext) {
   const sessions = await readSessions(ctx);
@@ -65,4 +36,33 @@ export async function getMyAuthOp(ctx: UserContext) {
   );
 
   return { ...methods, institutions, secondaryEmails, sessions };
+}
+
+/** Returns the user's sessions (secret omitted), including revoked and expired rows until swept. */
+async function readSessions(ctx: UserContext) {
+  const userId = ctx.var.user.id;
+  const createdAfter = isoDateAgo(newDeviceWindow);
+
+  const [sessions, newDevices] = await Promise.all([findUserSessions(ctx, { userId }), findNewDevices(ctx, { userId, createdAfter })]);
+  const newDeviceHashes = new Set(newDevices.map(({ deviceIdHash }) => deviceIdHash));
+
+  return sessions.map((session) => ({
+    ...session,
+    current: session.id === ctx.var.session.id,
+    newDevice: session.deviceIdHash !== null && newDeviceHashes.has(session.deviceIdHash),
+  }));
+}
+
+/** TOTP stores the time step of its newest accepted code; the start of that step is its `lastUsedAt`. */
+async function readSignInMethods(ctx: UserContext, userId: string) {
+  const [passkeys, totpRow, ssoIdentities] = await Promise.all([
+    findPasskeysByUser(ctx, { userId }),
+    findTotp(ctx, { userId }),
+    findSsoIdentities(ctx, { userId }),
+  ]);
+  const stepMs = appConfig.totp.intervalInSeconds * 1000;
+  const totp = totpRow
+    ? { createdAt: totpRow.createdAt, lastUsedAt: totpRow.lastUsedStep === null ? null : new Date(totpRow.lastUsedStep * stepMs).toISOString() }
+    : null;
+  return { passkeys, totp, ssoIdentities };
 }

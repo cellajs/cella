@@ -13,34 +13,16 @@ type MembershipRowBase = Omit<MembershipModel, 'createdAt' | 'createdBy' | 'upda
 const membershipOrderMap: Map<string, number> = new Map();
 
 /** The channel's ordinal (from 1) among the channels asked about in this process; stable across calls. */
-export const getMembershipOrderOffset = (channelId: string): number => {
+export function getMembershipOrderOffset(channelId: string): number {
   const offset = membershipOrderMap.get(channelId) ?? membershipOrderMap.size + 1;
   membershipOrderMap.set(channelId, offset);
   return offset;
-};
+}
 
 interface ChannelRef extends Partial<ChannelIdColumns> {
   id: string;
 }
 type ChannelIdOverrides = Partial<ChannelIdColumns>;
-
-/** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */
-const membershipChannelIdColumns = (
-  channelType: ChannelEntityType,
-  channelId: string,
-  ancestorId: (columnKey: keyof ChannelIdColumns) => string | null,
-  overrides: ChannelIdOverrides = {},
-): ChannelIdColumns => {
-  const columns = Object.fromEntries(hierarchy.channelTypes.map((type) => [entityIdColumnKey(type), null])) as ChannelIdColumns;
-
-  for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
-    const columnKey = entityIdColumnKey(ancestor);
-    columns[columnKey] = ancestorId(columnKey);
-  }
-  Object.assign(columns, overrides);
-  columns[entityIdColumnKey(channelType)] = channelId;
-  return columns;
-};
 
 interface MockMembershipBaseOptions {
   channelType?: ChannelEntityType;
@@ -52,22 +34,6 @@ interface MockMembershipBaseOptions {
 
 /** Skips `participant`, which a membership below gives. */
 const randomRole = (channelType: ChannelEntityType) => faker.helpers.arrayElement(hierarchy.getInviteRoles(channelType));
-
-const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipRowBase => {
-  const channelType = options.channelType ?? 'organization';
-  const channelId = options.channelId ?? mockUuid();
-  return {
-    id: mockUuid(),
-    channelType,
-    channelId,
-    userId: options.userId ?? mockUuid(),
-    ...membershipChannelIdColumns(channelType, channelId, () => mockUuid(), options.channelIds),
-    role: options.role ?? randomRole(channelType),
-    displayOrder: faker.number.int({ min: 1, max: 100 }),
-    muted: false,
-    hidden: false,
-  } as MembershipRowBase;
-};
 
 /** A membership row whose ancestor ids come from the channel row, never invented: foreign keys hold. */
 export const mockChannelMembership = (
@@ -88,12 +54,46 @@ export const mockChannelMembership = (
     createdBy: user.id,
   }) as InsertMembershipModel;
 
+/** An `ancestorId` that invents ids suits a wire mock only: in a database row those ids violate foreign keys. */
+function membershipChannelIdColumns(
+  channelType: ChannelEntityType,
+  channelId: string,
+  ancestorId: (columnKey: keyof ChannelIdColumns) => string | null,
+  overrides: ChannelIdOverrides = {},
+): ChannelIdColumns {
+  const columns = Object.fromEntries(hierarchy.channelTypes.map((type) => [entityIdColumnKey(type), null])) as ChannelIdColumns;
+
+  for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
+    const columnKey = entityIdColumnKey(ancestor);
+    columns[columnKey] = ancestorId(columnKey);
+  }
+  Object.assign(columns, overrides);
+  columns[entityIdColumnKey(channelType)] = channelId;
+  return columns;
+}
+
 /** Deterministic membership-base fragment. */
 export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipRowBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
+function generateMembershipBase(options: MockMembershipBaseOptions = {}): MembershipRowBase {
+  const channelType = options.channelType ?? 'organization';
+  const channelId = options.channelId ?? mockUuid();
+  return {
+    id: mockUuid(),
+    channelType,
+    channelId,
+    userId: options.userId ?? mockUuid(),
+    ...membershipChannelIdColumns(channelType, channelId, () => mockUuid(), options.channelIds),
+    role: options.role ?? randomRole(channelType),
+    displayOrder: faker.number.int({ min: 1, max: 100 }),
+    muted: false,
+    hidden: false,
+  } as MembershipRowBase;
+}
+
 /** The membership a channel's response mock includes: its type and ancestor ids are the mocked row's own. */
-export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase => {
+export function mockMembershipOf(key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase {
   const { entityType: channelType, id: channelId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
@@ -102,7 +102,7 @@ export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType
     if (ancestorId) channelIds[columnKey] = ancestorId;
   }
   return mockMembershipBase(key, { channelType, channelId, channelIds });
-};
+}
 
 const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseOptions = {}): InvitationModel =>
   withFakerSeed(key, () => {
@@ -129,24 +129,24 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
   });
 
 /** An invitation as its invitee lists it, with its writers as references. */
-export const mockInviteeInvitationResponse = (key = 'invitation:default', options: MockMembershipBaseOptions = {}) => {
+export function mockInviteeInvitationResponse(key = 'invitation:default', options: MockMembershipBaseOptions = {}) {
   const membership = mockInvitation(key, options);
   return { ...membership, createdBy: mockActorRef(`${key}:created-by`, membership.createdBy), updatedBy: null };
-};
-
-const mockChannelInvitationResponse = (key = 'channel-invitation:default') => {
-  const { id, email, role, status, createdAt, emailedAt, createdBy } = mockInviteeInvitationResponse(key);
-  return { id, email, role, status, createdAt, emailedAt, linkExpiresAt: createdAt, createdBy };
-};
+}
 
 export const mockChannelInvitationsPageResponse = (count = 2) => mockListPage(mockChannelInvitationResponse, count);
 
-const mockMemberResponse = (key = 'member:default') => {
-  const user = mockUserBase(`${key}:user`);
-  return { ...user, lastSeenAt: user.updatedAt, membership: mockMembershipBase(`${key}:membership`, { userId: user.id }) };
-};
+function mockChannelInvitationResponse(key = 'channel-invitation:default') {
+  const { id, email, role, status, createdAt, emailedAt, createdBy } = mockInviteeInvitationResponse(key);
+  return { id, email, role, status, createdAt, emailedAt, linkExpiresAt: createdAt, createdBy };
+}
 
 export const mockMembersPageResponse = (count = 2) => mockListPage(mockMemberResponse, count);
+
+function mockMemberResponse(key = 'member:default') {
+  const user = mockUserBase(`${key}:user`);
+  return { ...user, lastSeenAt: user.updatedAt, membership: mockMembershipBase(`${key}:membership`, { userId: user.id }) };
+}
 
 /** An address the channel invited before, which the invite emails again. */
 export const mockInviteOutcome = () => ({ email: 'p.okafor@example.net', outcome: 'resend' as const, invitedAt: '2026-10-20T09:12:00.000Z' });

@@ -52,26 +52,6 @@ const uniformNames = [
 ] as const;
 type UniformName = (typeof uniformNames)[number];
 
-function eased(from: number, to: number, x: number) {
-  const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return k * k * (3 - 2 * k);
-}
-
-/**
- * Division choreography: four splits with their own eased ramps, the last two
- * staggered a few seconds apart so the colony grows organically: 1, 2, 3, 5 -
- * odd counts, never a mirrored grid. Returns each split's progress in 0..1.
- */
-function splitProgress(t: number): [number, number, number, number] {
-  const u = (t % cycleSeconds) / cycleSeconds;
-  return [
-    eased(0.055, 0.155, u) - eased(0.88, 0.96, u), // A splits off B (1 -> 2)
-    eased(0.26, 0.355, u) - eased(0.775, 0.85, u), // B splits off C (2 -> 3)
-    eased(0.44, 0.525, u) - eased(0.665, 0.745, u), // A splits off D (3 -> 4)
-    eased(0.475, 0.565, u) - eased(0.635, 0.715, u), // C splits off E (4 -> 5, overlapping)
-  ];
-}
-
 /** Drives the morph shader on a transparent WebGL2 canvas; without WebGL2 the canvas stays empty. */
 export class MorphRenderer {
   private readonly canvas: HTMLCanvasElement;
@@ -338,4 +318,24 @@ export class MorphRenderer {
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+}
+
+/**
+ * Division choreography: four splits with their own eased ramps, the last two
+ * staggered a few seconds apart so the colony grows organically: 1, 2, 3, 5 -
+ * odd counts, never a mirrored grid. Returns each split's progress in 0..1.
+ */
+function splitProgress(t: number): [number, number, number, number] {
+  const u = (t % cycleSeconds) / cycleSeconds;
+  return [
+    eased(0.055, 0.155, u) - eased(0.88, 0.96, u), // A splits off B (1 -> 2)
+    eased(0.26, 0.355, u) - eased(0.775, 0.85, u), // B splits off C (2 -> 3)
+    eased(0.44, 0.525, u) - eased(0.665, 0.745, u), // A splits off D (3 -> 4)
+    eased(0.475, 0.565, u) - eased(0.635, 0.715, u), // C splits off E (4 -> 5, overlapping)
+  ];
+}
+
+function eased(from: number, to: number, x: number) {
+  const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return k * k * (3 - 2 * k);
 }

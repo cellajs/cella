@@ -110,48 +110,6 @@ const tokenClasses = {
   punctuation: 'text-zinc-500',
 };
 
-function CodeLine({ text }: { text: string }) {
-  const parts: ReactNode[] = [];
-  let end = 0;
-  for (const match of text.matchAll(tokenPattern)) {
-    parts.push(text.slice(end, match.index));
-    const className = Object.entries(tokenClasses).find(([kind]) => match.groups?.[kind])?.[1];
-    parts.push(
-      <span key={match.index} className={className}>
-        {match[0]}
-      </span>,
-    );
-    end = match.index + match[0].length;
-  }
-  parts.push(text.slice(end));
-  return parts;
-}
-
-function CodeScreen({ files, className }: { files: ReturnType<typeof numbered>; className?: string }) {
-  return (
-    <div className={cn('absolute inset-0 bg-zinc-900 pt-[26px] font-mono text-[10px] leading-[15px] text-zinc-200', className)}>
-      <div className="flex gap-[4px] overflow-hidden px-[14px] pb-[10px] text-[9.5px] whitespace-nowrap">
-        {files.map(({ name }, index) => (
-          <span key={name} className={cn('shrink-0 rounded-[7px] px-[9px] py-[4px]', index === 0 ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500')}>
-            {name}
-          </span>
-        ))}
-      </div>
-      {files.map(({ name, lines }, index) => (
-        <div key={name}>
-          {index > 0 && <div className="mt-[12px] border-t border-zinc-800 px-[14px] py-[8px] text-[9.5px] text-zinc-400">{name}</div>}
-          {lines.map(({ number, text }) => (
-            <div key={number} className="ps-[6px] pe-[8px] whitespace-pre">
-              <span className="me-[8px] inline-block w-[20px] text-end text-zinc-600">{number}</span>
-              <CodeLine text={text} />
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 interface HeroStackProps {
   /** True once the stack is in view: from then the menu opens by itself after a while, unless the visitor toggled it. */
   shown: boolean;
@@ -221,4 +179,46 @@ export function HeroStack({ shown, className }: HeroStackProps) {
       </div>
     </button>
   );
+}
+
+function CodeScreen({ files, className }: { files: ReturnType<typeof numbered>; className?: string }) {
+  return (
+    <div className={cn('absolute inset-0 bg-zinc-900 pt-[26px] font-mono text-[10px] leading-[15px] text-zinc-200', className)}>
+      <div className="flex gap-[4px] overflow-hidden px-[14px] pb-[10px] text-[9.5px] whitespace-nowrap">
+        {files.map(({ name }, index) => (
+          <span key={name} className={cn('shrink-0 rounded-[7px] px-[9px] py-[4px]', index === 0 ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500')}>
+            {name}
+          </span>
+        ))}
+      </div>
+      {files.map(({ name, lines }, index) => (
+        <div key={name}>
+          {index > 0 && <div className="mt-[12px] border-t border-zinc-800 px-[14px] py-[8px] text-[9.5px] text-zinc-400">{name}</div>}
+          {lines.map(({ number, text }) => (
+            <div key={number} className="ps-[6px] pe-[8px] whitespace-pre">
+              <span className="me-[8px] inline-block w-[20px] text-end text-zinc-600">{number}</span>
+              <CodeLine text={text} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CodeLine({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let end = 0;
+  for (const match of text.matchAll(tokenPattern)) {
+    parts.push(text.slice(end, match.index));
+    const className = Object.entries(tokenClasses).find(([kind]) => match.groups?.[kind])?.[1];
+    parts.push(
+      <span key={match.index} className={className}>
+        {match[0]}
+      </span>,
+    );
+    end = match.index + match[0].length;
+  }
+  parts.push(text.slice(end));
+  return parts;
 }

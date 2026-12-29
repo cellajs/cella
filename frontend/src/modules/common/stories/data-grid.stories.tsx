@@ -398,9 +398,9 @@ const growingRowColumns: Column<Person>[] = [
   },
 ];
 
-const nextFrames = async () => {
+async function nextFrames() {
   for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
-};
+}
 
 export const ShouldKeepGrownRowHeights: Story = {
   name: 'when virtualized rows outgrow their estimate, should scroll without jumps',

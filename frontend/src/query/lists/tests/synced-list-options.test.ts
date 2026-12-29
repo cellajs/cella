@@ -163,12 +163,12 @@ let tokensIssued = 0;
 const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
 
 /** Two of the server's rows after the row `pageToken` identifies, with a new token identifying the last while more follow. */
-const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
+function pageOf(server: string[], pageToken: string): ListPage<Row> {
   const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
   const results = server.slice(start, start + 2).map((id) => row(id, id));
   const more = start + 2 < server.length;
   return { results, totalSize: server.length, ...(more && { nextPageToken: `${results[results.length - 1].id}#${++tokensIssued}` }) };
-};
+}
 
 /** A paged list over `readPage`, read to its second page; `pages` lists each page as `id:name` rows and its total. */
 async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => Promise<ListPage<Row>>) {

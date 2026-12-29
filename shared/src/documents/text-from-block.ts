@@ -18,10 +18,10 @@ export const linkCardBlockType = 'linkCard';
 export const holdsAttachment = (type: string) => mediaBlockTypes.has(type) || type === linkCardBlockType;
 
 /** The `attachmentId` prop, else an id-shaped `url` from older blocks; undefined when neither is a UUID. */
-export const attachmentIdOf = (props: { attachmentId?: unknown; url?: unknown } | undefined): string | undefined => {
+export function attachmentIdOf(props: { attachmentId?: unknown; url?: unknown } | undefined): string | undefined {
   for (const ref of [props?.attachmentId, props?.url]) if (typeof ref === 'string' && isUuid(ref)) return ref;
   return undefined;
-};
+}
 
 /** One inline item: styled text, a link with its words in `content`, or a custom node such as a mention. */
 export interface DescriptionInline {
@@ -44,24 +44,8 @@ export interface DescriptionBlock {
 
 const commonHostSuffixes = new Set(['com', 'org', 'net', 'io', 'app', 'dev', 'co', 'ai', 'nl']);
 
-const parseUrl = (rawUrl: string): URL | null => {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  try {
-    return new URL(trimmed);
-  } catch {
-    if (!/^www\./i.test(trimmed)) return null;
-    try {
-      return new URL(`https://${trimmed}`);
-    } catch {
-      return null;
-    }
-  }
-};
-
 /** Search terms from a URL's host and path; the query and fragment, which may hold tokens, are never indexed. */
-export const searchableTextFromUrl = (rawUrl: string): string => {
+export function searchableTextFromUrl(rawUrl: string): string {
   const url = parseUrl(rawUrl);
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return '';
 
@@ -79,16 +63,25 @@ export const searchableTextFromUrl = (rawUrl: string): string => {
     .join(' ');
 
   return [hostname, ...hostParts, decodedPath].filter(Boolean).join(' ');
-};
+}
+
+function parseUrl(rawUrl: string): URL | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    return new URL(trimmed);
+  } catch {
+    if (!/^www\./i.test(trimmed)) return null;
+    try {
+      return new URL(`https://${trimmed}`);
+    } catch {
+      return null;
+    }
+  }
+}
 
 const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
-const inlineText = (inline: DescriptionInline): string => {
-  if (typeof inline.text === 'string') return inline.text;
-  if (inline.type === 'mention') return typeof inline.props?.name === 'string' ? `@${inline.props.name}` : '';
-  if (Array.isArray(inline.content)) return inlineContentText(inline.content);
-  return '';
-};
 
 const inlineContentText = (content: DescriptionInline[]): string => collapseWhitespace(content.map(inlineText).join(' '));
 
@@ -106,7 +99,7 @@ export const blockTableRows = (content: unknown): DescriptionBlock[][][] =>
 export const innerBlocks = (block: DescriptionBlock): DescriptionBlock[] => [...blockTableRows(block.content).flat(2), ...blocksOf(block.children)];
 
 /** Covers inline content, file-based blocks, table cells and children. */
-export const textFromBlock = (block: DescriptionBlock): string => {
+export function textFromBlock(block: DescriptionBlock): string {
   const { content } = block;
 
   // Media blocks and link cards carry no inline content; the file name or the link's title stands in.
@@ -114,7 +107,14 @@ export const textFromBlock = (block: DescriptionBlock): string => {
   const text = (Array.isArray(content) ? inlineContentText(content) : '') || (typeof name === 'string' ? name : '');
 
   return [text, ...innerBlocks(block).map(textFromBlock)].filter(Boolean).join(' ').trim();
-};
+}
+
+function inlineText(inline: DescriptionInline): string {
+  if (typeof inline.text === 'string') return inline.text;
+  if (inline.type === 'mention') return typeof inline.props?.name === 'string' ? `@${inline.props.name}` : '';
+  if (Array.isArray(inline.content)) return inlineContentText(inline.content);
+  return '';
+}
 
 const getSearchableTextFromInlineContent = (content: DescriptionInline[]): string =>
   collapseWhitespace(
@@ -127,7 +127,7 @@ const getSearchableTextFromInlineContent = (content: DescriptionInline[]): strin
   );
 
 /** `textFromBlock` plus terms from link and media URLs. */
-export const searchableTextFromBlock = (block: DescriptionBlock): string => {
+export function searchableTextFromBlock(block: DescriptionBlock): string {
   const { content, props } = block;
   const parts: string[] = [];
 
@@ -145,7 +145,7 @@ export const searchableTextFromBlock = (block: DescriptionBlock): string => {
     .filter((text) => text.trim().length > 0)
     .join(' ')
     .trim();
-};
+}
 
 /** `searchableTextFromBlock` of every block, joined by spaces. */
 export const searchableTextFromBlocks = (blocks: DescriptionBlock[]): string => blocks.map(searchableTextFromBlock).filter(Boolean).join(' ').trim();
@@ -154,11 +154,11 @@ export const searchableTextFromBlocks = (blocks: DescriptionBlock[]): string => 
  * Blocks of a stored description; null for an absent, HTML or malformed body.
  * Its entries are cast unchecked: the media check has to walk a node of any shape, and each reader tolerates one.
  */
-export const parseBlocks = (description: string | null | undefined): DescriptionBlock[] | null => {
+export function parseBlocks(description: string | null | undefined): DescriptionBlock[] | null {
   if (!description) return null;
   const parsed = parseJson(description);
   return Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : null;
-};
+}
 
 /**
  * A block table's content with each cell's blocks replaced by `map`'s; undefined for any other content.
@@ -178,7 +178,7 @@ export const mappedTableCells = (content: unknown, map: (blocks: DescriptionBloc
     : undefined;
 
 /** The block with fresh ids down its table cells and children: every document starts from the same `initialBlockId`. */
-export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: string } => {
+export function rekeyBlock(block: DescriptionBlock): DescriptionBlock & { id: string } {
   const content = mappedTableCells(block.content, (blocks) => blocks.map(rekeyBlock));
   return {
     ...block,
@@ -186,13 +186,13 @@ export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: st
     ...(content && { content }),
     ...(Array.isArray(block.children) && { children: block.children.map(rekeyBlock) }),
   };
-};
+}
 
 /** Plain text of a stored description; null when the input holds no blocks. */
-export const textFromDocument = (description: string | null | undefined): string | null => {
+export function textFromDocument(description: string | null | undefined): string | null {
   const blocks = parseBlocks(description);
   return blocks ? blocks.map(textFromBlock).filter(Boolean).join(' ') : null;
-};
+}
 
 /** A block's own inline text, children excluded; runs join without a space: a style change may fall mid-word. */
 export const inlineTextFromBlock = (block: { content?: unknown } | undefined): string =>

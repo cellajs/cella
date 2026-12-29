@@ -5,11 +5,11 @@ import { createActivity } from '../lib/create-activity';
 import { tableRegistry } from '../table-registry';
 import type { TableMeta } from '../types';
 
-const metaFor = (tableName: string): TableMeta => {
+function metaFor(tableName: string): TableMeta {
   const meta = tableRegistry.get(tableName);
   if (!meta) throw new Error(`${tableName} is not a captured table`);
   return meta;
-};
+}
 
 describe('createActivity actor', () => {
   it('attributes an api_key create to createdBy', () => {

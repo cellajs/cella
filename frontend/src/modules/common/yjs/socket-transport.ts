@@ -48,13 +48,6 @@ const renewalFrame = (token: string) =>
     encoding.writeVarString(encoder, token);
   });
 
-function syncSubtype(data: unknown): number | null {
-  if (!(data instanceof Uint8Array) || data.length < 2) return null;
-  const decoder = decoding.createDecoder(data);
-  if (decoding.readVarUint(decoder) !== yjsMessageTypes.Sync) return null;
-  return decoding.readVarUint(decoder);
-}
-
 // WebSocket subclass that resets `ledger` per connection attempt and counts sent Step2/Update frames.
 const ledgerSocket = (ledger: SocketLedger, onHandshakeSent: () => void): typeof WebSocket =>
   class LedgerSocket extends WebSocket {
@@ -231,4 +224,11 @@ export function bindSocket(port: SocketPort): SocketBinding {
       clearInterval(renewTimer);
     },
   };
+}
+
+function syncSubtype(data: unknown): number | null {
+  if (!(data instanceof Uint8Array) || data.length < 2) return null;
+  const decoder = decoding.createDecoder(data);
+  if (decoding.readVarUint(decoder) !== yjsMessageTypes.Sync) return null;
+  return decoding.readVarUint(decoder);
 }

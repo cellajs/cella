@@ -89,11 +89,11 @@ const ctx = {
   env: undefined,
 } as unknown as RequestContext & OrgContext;
 
-const named = (name: string): McpTool => {
+function named(name: string): McpTool {
   const found = tools.find((candidate) => candidate.name === name);
   if (!found) throw new Error(`${name} is not a tool`);
   return found;
-};
+}
 
 describe('buildMcpTools', () => {
   it("derives the input from params minus the route's own ids plus the query, and runs the route", async () => {

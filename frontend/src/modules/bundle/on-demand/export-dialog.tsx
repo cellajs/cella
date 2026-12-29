@@ -50,90 +50,6 @@ const exportName = (typed: string) =>
 const progressValue = (progress: ExportProgress | null) =>
   progress && (progress.phase === 'zipping' || progress.phase === 'uploading') ? (progress.done / Math.max(progress.total, 1)) * 100 : null;
 
-function rejectionText(rejection: ExportRejection, t: TFunction): string {
-  if (rejection.source === 'server') {
-    switch (rejection.reason) {
-      case 'bundle_limit_reached':
-        return t('error:bundle_limit_reached.text');
-      case 'quota':
-        return t('c:export.rejected.quota.text');
-      case 'bundle_status':
-        return t('error:bundle_status.text');
-      case 'bundle_unavailable':
-        return t('error:bundle_unavailable.text');
-      case 'packer_unavailable':
-        return t('c:export.rejected.packer_unavailable.text');
-      case 'file_unreadable':
-        return t('c:export.rejected.file_unreadable.text');
-      case 'rate_limited':
-        return t('c:export.rejected.rate_limited.text');
-      case 'too_large':
-        return t('c:export.rejected.too_large.text');
-      case 'invalid_request':
-        return t('c:export.rejected.invalid.text');
-      default:
-        return unhandled(rejection);
-    }
-  }
-  switch (rejection.reason) {
-    case 'too_many_volumes':
-    case 'text_too_large':
-      return t('c:export.rejected.too_large.text');
-    case 'too_many_text_entries':
-    case 'too_many_entries':
-      return t('c:export.rejected.too_many_documents.text');
-    case 'file_too_large':
-      return t('c:export.rejected.file_too_large.text', { path: rejection.path });
-    case 'too_large':
-      return t('c:export.rejected.browser_memory.text');
-    case 'invalid_size':
-    case 'duplicate_path':
-    case 'unsafe_path':
-    case 'file_entry':
-      return t('c:export.rejected.invalid.text');
-    default:
-      return unhandled(rejection);
-  }
-}
-
-function progressText(progress: ExportProgress | null, t: TFunction): string {
-  switch (progress?.phase) {
-    case 'reading':
-      return t('c:export.progress.reading', { resource: t(`c:${progress.entityType}_other`), count: progress.rows });
-    case 'zipping':
-      return t('c:export.progress.zipping', { done: progress.done, total: progress.total });
-    case 'uploading':
-      return t('c:export.progress.uploading', { volume: progress.volume, volumes: progress.volumes, done: progress.done, total: progress.total });
-    default:
-      return phaseText(progress, t);
-  }
-}
-
-// Without counts: a screen reader hears a phase once, not every row or upload
-function phaseText(progress: ExportProgress | null, t: TFunction): string {
-  switch (progress?.phase) {
-    case 'reading':
-      return t('c:export.phase.reading', { resource: t(`c:${progress.entityType}_other`) });
-    case 'zipping':
-      return t('c:export.phase.zipping');
-    case 'starting':
-    case 'uploading':
-      return t('c:export.phase.uploading', { volume: progress.volume, volumes: progress.volumes });
-    case 'planning':
-    case undefined:
-      return t('c:export.progress.planning');
-    default:
-      return unhandled(progress);
-  }
-}
-
-function useFilesOff(organizationId: string): TKey | null {
-  const can = useCan();
-  if (!appConfig.has.uploads || !isSwitchOn({ product: 'bundle' })) return 'c:export.files_unavailable.text';
-  if (!can('create', 'bundle', { id: organizationId, entityType: 'organization' })) return 'c:export.files_not_allowed.text';
-  return null;
-}
-
 export function ExportDialog({ definition }: { definition: ExportDefinition }) {
   const overlay = useOverlayClose();
   const filesOff = useFilesOff(definition.scope.organizationId);
@@ -209,6 +125,13 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
       {view}
     </div>
   );
+}
+
+function useFilesOff(organizationId: string): TKey | null {
+  const can = useCan();
+  if (!appConfig.has.uploads || !isSwitchOn({ product: 'bundle' })) return 'c:export.files_unavailable.text';
+  if (!can('create', 'bundle', { id: organizationId, entityType: 'organization' })) return 'c:export.files_not_allowed.text';
+  return null;
 }
 
 interface ExportFormProps {
@@ -313,6 +236,52 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
   );
 }
 
+function rejectionText(rejection: ExportRejection, t: TFunction): string {
+  if (rejection.source === 'server') {
+    switch (rejection.reason) {
+      case 'bundle_limit_reached':
+        return t('error:bundle_limit_reached.text');
+      case 'quota':
+        return t('c:export.rejected.quota.text');
+      case 'bundle_status':
+        return t('error:bundle_status.text');
+      case 'bundle_unavailable':
+        return t('error:bundle_unavailable.text');
+      case 'packer_unavailable':
+        return t('c:export.rejected.packer_unavailable.text');
+      case 'file_unreadable':
+        return t('c:export.rejected.file_unreadable.text');
+      case 'rate_limited':
+        return t('c:export.rejected.rate_limited.text');
+      case 'too_large':
+        return t('c:export.rejected.too_large.text');
+      case 'invalid_request':
+        return t('c:export.rejected.invalid.text');
+      default:
+        return unhandled(rejection);
+    }
+  }
+  switch (rejection.reason) {
+    case 'too_many_volumes':
+    case 'text_too_large':
+      return t('c:export.rejected.too_large.text');
+    case 'too_many_text_entries':
+    case 'too_many_entries':
+      return t('c:export.rejected.too_many_documents.text');
+    case 'file_too_large':
+      return t('c:export.rejected.file_too_large.text', { path: rejection.path });
+    case 'too_large':
+      return t('c:export.rejected.browser_memory.text');
+    case 'invalid_size':
+    case 'duplicate_path':
+    case 'unsafe_path':
+    case 'file_entry':
+      return t('c:export.rejected.invalid.text');
+    default:
+      return unhandled(rejection);
+  }
+}
+
 export function ExportRunning({ progress, onCancel }: { progress: ExportProgress | null; onCancel: () => void }) {
   const { t } = useTranslation();
   const phase = phaseText(progress, t);
@@ -334,6 +303,37 @@ export function ExportRunning({ progress, onCancel }: { progress: ExportProgress
   );
 }
 
+// Without counts: a screen reader hears a phase once, not every row or upload
+function phaseText(progress: ExportProgress | null, t: TFunction): string {
+  switch (progress?.phase) {
+    case 'reading':
+      return t('c:export.phase.reading', { resource: t(`c:${progress.entityType}_other`) });
+    case 'zipping':
+      return t('c:export.phase.zipping');
+    case 'starting':
+    case 'uploading':
+      return t('c:export.phase.uploading', { volume: progress.volume, volumes: progress.volumes });
+    case 'planning':
+    case undefined:
+      return t('c:export.progress.planning');
+    default:
+      return unhandled(progress);
+  }
+}
+
+function progressText(progress: ExportProgress | null, t: TFunction): string {
+  switch (progress?.phase) {
+    case 'reading':
+      return t('c:export.progress.reading', { resource: t(`c:${progress.entityType}_other`), count: progress.rows });
+    case 'zipping':
+      return t('c:export.progress.zipping', { done: progress.done, total: progress.total });
+    case 'uploading':
+      return t('c:export.progress.uploading', { volume: progress.volume, volumes: progress.volumes, done: progress.done, total: progress.total });
+    default:
+      return phaseText(progress, t);
+  }
+}
+
 export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; onContinue: () => void }) {
   const { t } = useTranslation();
   return (
@@ -349,6 +349,19 @@ export function ExportConfirmStop({ onStop, onContinue }: { onStop: () => void; 
         cancelLabel={t('c:continue')}
         allowOffline
       />
+    </div>
+  );
+}
+
+export function ExportSaved({ gaps }: { gaps: ExportGaps }) {
+  const { t } = useTranslation();
+  const overlay = useOverlayClose();
+  return (
+    <div className="flex flex-col gap-4">
+      <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} />
+      <FormActions>
+        <Button onClick={() => overlay?.close()}>{t('c:close')}</Button>
+      </FormActions>
     </div>
   );
 }
@@ -370,19 +383,6 @@ function Outcome({ icon, text, gaps, live }: OutcomeProps) {
       </p>
       {!!gaps?.filesLeftOut && <p className="text-muted-foreground pl-6">{t('c:export.files_left_out.text', { count: gaps.filesLeftOut })}</p>}
       {!!gaps?.failedRows && <p className="text-muted-foreground pl-6">{t('c:export.rows_failed.text', { count: gaps.failedRows })}</p>}
-    </div>
-  );
-}
-
-export function ExportSaved({ gaps }: { gaps: ExportGaps }) {
-  const { t } = useTranslation();
-  const overlay = useOverlayClose();
-  return (
-    <div className="flex flex-col gap-4">
-      <Outcome icon={<CircleCheckIcon className="text-success size-4 shrink-0" />} text={t('c:export.saved.text')} gaps={gaps} />
-      <FormActions>
-        <Button onClick={() => overlay?.close()}>{t('c:close')}</Button>
-      </FormActions>
     </div>
   );
 }

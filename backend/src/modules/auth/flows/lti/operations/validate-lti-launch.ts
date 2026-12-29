@@ -67,11 +67,6 @@ interface LaunchRule {
 
 const audiences = ({ aud }: JWTPayload) => (aud === undefined ? [] : Array.isArray(aud) ? aud : [aud]);
 
-const rolesOf = (claims: JWTPayload) => {
-  const roles = claims[ltiClaims.roles];
-  return Array.isArray(roles) ? roles : [];
-};
-
 /** A signed launch's rules in the order of Security Framework 1.1 (section 5.1.3) and LTI Core 1.3 (section 5.3), after `kid`. */
 const launchRules: LaunchRule[] = [
   // The certification guide rejects a header without `kid`, which jose otherwise verifies with a single-key set.
@@ -125,22 +120,17 @@ const launchRules: LaunchRule[] = [
   { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), rejection: { status: 403, type: 'lti_launch_test_user' } },
 ];
 
-/** Unverified claims for looking up the launch's connection; undefined if the header or payload fails to parse. */
-const unverifiedClaims = (token: string) => {
-  try {
-    decodeProtectedHeader(token);
-    return decodeJwt(token);
-  } catch {
-    return undefined;
-  }
-};
+function rolesOf(claims: JWTPayload) {
+  const roles = claims[ltiClaims.roles];
+  return Array.isArray(roles) ? roles : [];
+}
 
 /**
  * Finds the active LTI connection identified by an unverified launch token before signature checks.
  * @throws AppError 401 `lti_launch_invalid` for a token that does not parse, 401 `lti_platform_unknown` when no
  *   connection matches.
  */
-export const findLaunchConnection = async (token: string) => {
+export async function findLaunchConnection(token: string) {
   const claims = unverifiedClaims(token);
   if (!claims) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'parse' } });
   const { iss } = claims;
@@ -148,7 +138,17 @@ export const findLaunchConnection = async (token: string) => {
   const [connection] = typeof iss === 'string' && clientIds.length ? await findActiveLtiConnections(dbCtx, { issuer: iss, clientIds }) : [];
   if (!connection) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { issuer: iss ?? null } });
   return connection;
-};
+}
+
+/** Unverified claims for looking up the launch's connection; undefined if the header or payload fails to parse. */
+function unverifiedClaims(token: string) {
+  try {
+    decodeProtectedHeader(token);
+    return decodeJwt(token);
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Checks a launch's signature, then its signed header and claims against every rule, and spends its nonce.
@@ -157,7 +157,7 @@ export const findLaunchConnection = async (token: string) => {
  *   `lti_launch_test_user`, 401 `lti-nonce_not_found` or `lti-nonce_expired`, and what reading the platform's key set
  *   throws.
  */
-export const validateLtiLaunch = async ({ token, connection, state, storageValue }: LaunchInput) => {
+export async function validateLtiLaunch({ token, connection, state, storageValue }: LaunchInput) {
   const invalid = (rule: string) => new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule, connectionId: connection.id } });
   const signed = await verifyPlatformSignedToken(token, connection);
   if (!signed) throw invalid('signature');
@@ -169,4 +169,4 @@ export const validateLtiLaunch = async ({ token, connection, state, storageValue
   const launch = ltiLaunchSchema.safeParse(signed.claims);
   if (!launch.success) throw invalid('claims');
   return { launch: launch.data, claims: signed.claims };
-};
+}

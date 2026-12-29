@@ -24,8 +24,21 @@ const listed = (values: readonly string[]) => sql.raw(values.map(literal).join('
 export const enumListCheck = (name: string, column: SQLWrapper, values: readonly string[]) =>
   check(name, sql`${column} <@ ARRAY[${listed(values)}]::varchar[]`);
 
+/** `snakeCase.table` that adds a CHECK listing the values of each enum column or enum list; a CHECK the table writes under that name replaces it. */
+export function defineTable<TTableName extends string, TColumnsMap extends Record<string, AnyPgColumnBuilder>>(
+  name: TTableName,
+  columns: TColumnsMap,
+  extraConfig?: (self: PgBuildExtraConfigColumns<TColumnsMap>) => ExtraConfig,
+) {
+  const built = snakeCase.table(name, columns, (self): ExtraConfig => {
+    const own = extraConfig ? extraConfig(self) : [];
+    return [...enumChecks(name, built, own), ...own];
+  });
+  return built;
+}
+
 /** A CHECK per enum column, skipping a name the table's own CHECKs take; a list of enum values holds only listed values. */
-const enumChecks = (tableName: string, table: PgTable, extraConfig: ExtraConfig): CheckBuilder[] => {
+function enumChecks(tableName: string, table: PgTable, extraConfig: ExtraConfig): CheckBuilder[] {
   const ownNames = new Set(
     extraConfig
       .flat()
@@ -41,17 +54,4 @@ const enumChecks = (tableName: string, table: PgTable, extraConfig: ExtraConfig)
     if (Buffer.byteLength(name) > 63) throw new Error(`CHECK name ${name} is longer than the 63 bytes Postgres keeps`);
     return [column.dimensions === 1 ? enumListCheck(name, column, values) : check(name, sql`${column} IN (${listed(values)})`)];
   });
-};
-
-/** `snakeCase.table` that adds a CHECK listing the values of each enum column or enum list; a CHECK the table writes under that name replaces it. */
-export const defineTable = <TTableName extends string, TColumnsMap extends Record<string, AnyPgColumnBuilder>>(
-  name: TTableName,
-  columns: TColumnsMap,
-  extraConfig?: (self: PgBuildExtraConfigColumns<TColumnsMap>) => ExtraConfig,
-) => {
-  const built = snakeCase.table(name, columns, (self): ExtraConfig => {
-    const own = extraConfig ? extraConfig(self) : [];
-    return [...enumChecks(name, built, own), ...own];
-  });
-  return built;
-};
+}

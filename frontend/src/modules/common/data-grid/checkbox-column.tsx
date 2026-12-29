@@ -24,17 +24,20 @@ interface HeaderCheckbox {
 export const RowCheckboxContext = createContext<RowCheckbox | null>(null);
 export const HeaderCheckboxContext = createContext<HeaderCheckbox | null>(null);
 
-function useRowCheckbox() {
-  const checkbox = use(RowCheckboxContext);
-  if (!checkbox) throw new Error('The checkbox column renders its cells only inside a grid row');
-  return checkbox;
-}
-
-function useHeaderCheckbox() {
-  const checkbox = use(HeaderCheckboxContext);
-  if (!checkbox) throw new Error('The checkbox column renders its header only inside a grid header');
-  return checkbox;
-}
+/** Rows are selectable only while this column is visible: its breakpoint decides where selection works. */
+export const checkboxColumn = <TRow,>(): Column<TRow> => ({
+  key: checkboxColumnKey,
+  name: '',
+  width: 35,
+  minWidth: 35,
+  maxWidth: 35,
+  minBreakpoint: 'sm',
+  // The checkbox draws its own ring
+  cellClass: 'focus-ring:has-focus:outline-hidden',
+  headerCellClass: 'focus-ring:has-focus-visible:outline-hidden',
+  renderHeaderCell: ({ tabIndex }) => <HeaderCheckboxCell tabIndex={tabIndex} />,
+  renderCell: ({ tabIndex }) => <RowCheckboxCell tabIndex={tabIndex} />,
+});
 
 function HeaderCheckboxCell({ tabIndex }: { tabIndex: number }) {
   const { t } = useTranslation();
@@ -51,6 +54,12 @@ function HeaderCheckboxCell({ tabIndex }: { tabIndex: number }) {
   );
 }
 
+function useHeaderCheckbox() {
+  const checkbox = use(HeaderCheckboxContext);
+  if (!checkbox) throw new Error('The checkbox column renders its header only inside a grid header');
+  return checkbox;
+}
+
 function RowCheckboxCell({ tabIndex }: { tabIndex: number }) {
   const { t } = useTranslation();
   const { checked, disabled, onChange } = useRowCheckbox();
@@ -58,20 +67,11 @@ function RowCheckboxCell({ tabIndex }: { tabIndex: number }) {
   return <RenderCheckbox aria-label={t('c:select')} tabIndex={tabIndex} disabled={disabled} checked={checked} onChange={onChange} />;
 }
 
-/** Rows are selectable only while this column is visible: its breakpoint decides where selection works. */
-export const checkboxColumn = <TRow,>(): Column<TRow> => ({
-  key: checkboxColumnKey,
-  name: '',
-  width: 35,
-  minWidth: 35,
-  maxWidth: 35,
-  minBreakpoint: 'sm',
-  // The checkbox draws its own ring
-  cellClass: 'focus-ring:has-focus:outline-hidden',
-  headerCellClass: 'focus-ring:has-focus-visible:outline-hidden',
-  renderHeaderCell: ({ tabIndex }) => <HeaderCheckboxCell tabIndex={tabIndex} />,
-  renderCell: ({ tabIndex }) => <RowCheckboxCell tabIndex={tabIndex} />,
-});
+function useRowCheckbox() {
+  const checkbox = use(RowCheckboxContext);
+  if (!checkbox) throw new Error('The checkbox column renders its cells only inside a grid row');
+  return checkbox;
+}
 
 interface RowCheckboxesArgs<TRow> {
   rows: readonly TRow[];

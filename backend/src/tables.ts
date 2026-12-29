@@ -24,17 +24,17 @@ export interface TableWithIdAndSlug extends TableWithId {
 /** A table the entity resolvers read by id, or by slug when it has one. */
 export type ResolvableTable = TableWithId | TableWithIdAndSlug;
 
-/** Calls each lazy table getter; the cast keeps each key's exact table type. */
-function resolveTables<T extends Record<string, () => AnyPgTable>>(getters: T) {
-  return Object.fromEntries(Object.entries(getters).map(([type, get]) => [type, get()])) as { [K in keyof T]: ReturnType<T[K]> };
-}
-
 /** Entity-to-table mapping: the pinned channel and product table lists plus `user`, the one entity that is neither. */
 export const entityTables = {
   user: usersTable,
   ...resolveTables(channelTables),
   ...resolveTables(productTables),
 } as const satisfies Record<string, ResolvableTable>;
+
+/** Calls each lazy table getter; the cast keeps each key's exact table type. */
+function resolveTables<T extends Record<string, () => AnyPgTable>>(getters: T) {
+  return Object.fromEntries(Object.entries(getters).map(([type, get]) => [type, get()])) as { [K in keyof T]: ReturnType<T[K]> };
+}
 
 // Drafts on a type that declares none count as published: the engine reads `publishedAt` only where drafts are declared.
 for (const productType of hierarchy.productTypes) {

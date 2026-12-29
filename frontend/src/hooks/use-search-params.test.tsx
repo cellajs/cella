@@ -22,7 +22,7 @@ function Table() {
   return null;
 }
 
-const createTestRouter = (url: string) => {
+function createTestRouter(url: string) {
   const rootRoute = createRootRoute({ component: Outlet });
   const tableRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -34,11 +34,11 @@ const createTestRouter = (url: string) => {
     component: Table,
   });
   return createRouter({ routeTree: rootRoute.addChildren([tableRoute]), history: createMemoryHistory({ initialEntries: [url] }) });
-};
+}
 
 let root: Root | null = null;
 
-const mount = async (url: string) => {
+async function mount(url: string) {
   const router = createTestRouter(url);
   root = createRoot(document.createElement('div'));
   await act(async () => {
@@ -46,7 +46,7 @@ const mount = async (url: string) => {
     await router.load();
   });
   return router;
-};
+}
 
 type TestRouter = ReturnType<typeof createTestRouter>;
 
@@ -58,9 +58,9 @@ const resolved = (router: TestRouter) =>
     });
   });
 
-const writeSearch = async (router: TestRouter, values: Record<string, string | undefined>) => {
+async function writeSearch(router: TestRouter, values: Record<string, string | undefined>) {
   await act(() => router.navigate({ to: '.', replace: true, search: (prev: Record<string, unknown>) => ({ ...prev, ...values }) }));
-};
+}
 
 afterEach(() => {
   act(() => root?.unmount());

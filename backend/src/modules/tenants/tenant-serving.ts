@@ -11,10 +11,10 @@ import { getIsoDate } from '#/utils/iso-date';
 export type TenantStatusRejection = 'suspended' | 'deleted' | 'expired';
 
 /** Why the tenant serves no one now, or null while it serves; a tenant expires at `expiresAt` with no write. */
-export const tenantRejection = (tenant: Pick<TenantModel, 'status' | 'expiresAt'>): TenantStatusRejection | null => {
+export function tenantRejection(tenant: Pick<TenantModel, 'status' | 'expiresAt'>): TenantStatusRejection | null {
   if (tenant.status !== 'active') return tenant.status;
   return tenant.expiresAt && tenant.expiresAt <= getIsoDate() ? 'expired' : null;
-};
+}
 
 /** `tenantRejection` for a tenant read by id: a missing row serves no one. */
 export const statusRejection = (tenant: TenantModel | undefined): TenantStatusRejection | null => (tenant ? tenantRejection(tenant) : 'deleted');
@@ -28,10 +28,10 @@ export const servingTenantWhere = (organizationId: AnyPgColumn): SQL =>
   sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationId} AND ${tenantServesWhere()})`;
 
 /** A connection takes sign-ins, launches and imports while it is active and its tenant serves. */
-export const connectionServes = async (connection: { status: string; organizationId: string }): Promise<boolean> => {
+export async function connectionServes(connection: { status: string; organizationId: string }): Promise<boolean> {
   if (connection.status !== 'active') return false;
   return !statusRejection(await loadTenant(connection.organizationId));
-};
+}
 
 /** A tenant's 403 for an actor: `sso_required` when the policy requires SSO, else `forbidden` with no reason. */
 export const tenantRejectionError = ({ connectionId }: { connectionId?: string } = {}): AppError =>

@@ -22,31 +22,10 @@ import { dateStamp } from '~/utils/format-date';
 
 const isOffered = ({ tab }: LtiTabRow) => !tab.resourceLink?.enabled && !tab.blockReason;
 
-interface AddLtiTabMenuProps {
-  channel: EnrichedChannel;
-  rows: LtiTabRow[];
-  confirm: (row: LtiTabRow) => { title: ReactNode; content: ReactNode };
-}
-
-function AddLtiTabMenu({ channel, rows, confirm }: AddLtiTabMenuProps) {
-  const { t } = useTranslation();
-  return (
-    <DropdownActionGroup label={t('c:add_lti_tab.text', { resource: t(`c:${channel.entityType}`) })}>
-      {rows.map((row) => (
-        <DropdownActionItem key={row.id} icon={BlocksIcon} className="h-auto min-h-11" confirm={confirm(row)}>
-          <span className="flex min-w-0 flex-col text-left whitespace-normal">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {row.name}
-              <span className="text-muted-foreground min-w-0 truncate text-xs font-normal">
-                {launchHosts(row.tab.launchOrigins)} · {t('c:added_on', { date: dateStamp(row.tab.createdAt) })}
-              </span>
-            </span>
-            {row.tab.description && <span className="text-muted-foreground line-clamp-2 text-xs">{row.tab.description}</span>}
-          </span>
-        </DropdownActionItem>
-      ))}
-    </DropdownActionGroup>
-  );
+export function AddLtiTab({ channel }: { channel: EnrichedChannel }) {
+  const can = useCan();
+  if (!appConfig.has.ltiPlatform || !can('update', channel.entityType, channel)) return null;
+  return <AddLtiTabButton channel={channel} />;
 }
 
 function AddLtiTabButton({ channel }: { channel: EnrichedChannel }) {
@@ -87,8 +66,29 @@ function AddLtiTabButton({ channel }: { channel: EnrichedChannel }) {
   );
 }
 
-export function AddLtiTab({ channel }: { channel: EnrichedChannel }) {
-  const can = useCan();
-  if (!appConfig.has.ltiPlatform || !can('update', channel.entityType, channel)) return null;
-  return <AddLtiTabButton channel={channel} />;
+interface AddLtiTabMenuProps {
+  channel: EnrichedChannel;
+  rows: LtiTabRow[];
+  confirm: (row: LtiTabRow) => { title: ReactNode; content: ReactNode };
+}
+
+function AddLtiTabMenu({ channel, rows, confirm }: AddLtiTabMenuProps) {
+  const { t } = useTranslation();
+  return (
+    <DropdownActionGroup label={t('c:add_lti_tab.text', { resource: t(`c:${channel.entityType}`) })}>
+      {rows.map((row) => (
+        <DropdownActionItem key={row.id} icon={BlocksIcon} className="h-auto min-h-11" confirm={confirm(row)}>
+          <span className="flex min-w-0 flex-col text-left whitespace-normal">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              {row.name}
+              <span className="text-muted-foreground min-w-0 truncate text-xs font-normal">
+                {launchHosts(row.tab.launchOrigins)} · {t('c:added_on', { date: dateStamp(row.tab.createdAt) })}
+              </span>
+            </span>
+            {row.tab.description && <span className="text-muted-foreground line-clamp-2 text-xs">{row.tab.description}</span>}
+          </span>
+        </DropdownActionItem>
+      ))}
+    </DropdownActionGroup>
+  );
 }

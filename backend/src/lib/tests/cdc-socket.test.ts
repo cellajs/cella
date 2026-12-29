@@ -15,7 +15,7 @@ const { closeOrganizationStreams, findOrganizationIdsRebuiltAfter } = vi.hoisted
 vi.mock('#/modules/entities/helpers/session-streams', () => ({ closeOrganizationStreams }));
 vi.mock('#/modules/entities/entities-queries', () => ({ findOrganizationIdsRebuiltAfter }));
 
-const fakeSocket = () => {
+function fakeSocket() {
   const handlers: Record<string, (...args: unknown[]) => void> = {};
   const close = vi.fn();
   const on = (event: string, handler: (...args: unknown[]) => void) => {
@@ -28,14 +28,14 @@ const fakeSocket = () => {
     fireClose: () => handlers.close(1006, Buffer.from('')),
     fireError: () => handlers.error(new Error('socket hang up')),
   };
-};
+}
 
-const connect = () => {
+function connect() {
   const cdc = fakeSocket();
   // A test double and a private entry: `accept` needs a real HTTP upgrade to get here.
   (cdcSocket as unknown as { handleConnection: (ws: WebSocket) => void }).handleConnection(cdc.socket as unknown as WebSocket);
   return cdc;
-};
+}
 
 const healthReport = (overrides: Partial<CdcHealthReport> = {}) => ({
   _control: 'health',
@@ -66,14 +66,14 @@ const deleteMessage = (...ids: string[]) => ({
   rows: ids.map((id) => messageRow(id)),
 });
 
-const onBus = (type: Parameters<typeof activityBus.on>[0], act: () => void): ActivityEvent[] => {
+function onBus(type: Parameters<typeof activityBus.on>[0], act: () => void): ActivityEvent[] {
   const seen: ActivityEvent[] = [];
   const listener = (event: ActivityEvent) => void seen.push(event);
   activityBus.on(type, listener);
   act();
   activityBus.off(type, listener);
   return seen;
-};
+}
 
 const deletesOnBus = (act: () => void) => onBus('attachment.deleted', act);
 

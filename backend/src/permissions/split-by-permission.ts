@@ -12,25 +12,25 @@ import { isBlockedByArchiveFor } from '#/permissions/archive';
  * Splits `ids` into `allowedIds` and `rejectedIds` without distinguishing missing, out-of-scope, archived, or denied rows.
  * @throws AppError 403 when no requested entities are allowed.
  */
-export const splitByPermission = async <K extends ChannelEntityType | ProductEntityType>(
+export async function splitByPermission<K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
   entityType: K,
   ids: string[],
-) => {
+) {
   const split = await partitionByPermission(ctx, action, entityType, ids);
   if (!split.allowedIds.length) throw new AppError(403, 'forbidden', 'warn', { entityType });
   return split;
-};
+}
 
 /** Partitions `ids` by permission without throwing 403; `forUpdate` locks matched rows until the transaction ends. */
-export const partitionByPermission = async <K extends ChannelEntityType | ProductEntityType>(
+export async function partitionByPermission<K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
   entityType: K,
   ids: string[],
   { forUpdate = false }: { forUpdate?: boolean } = {},
-) => {
+) {
   const { organizationId } = ctx.var;
   const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, organizationId, forUpdate }));
   // Organization rows lack organizationId: the lookup matched them by id.
@@ -56,4 +56,4 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   }
 
   return { allowedIds, rejectedIds, allowed: entities.filter((entity) => allowed.has(entity.id)) };
-};
+}

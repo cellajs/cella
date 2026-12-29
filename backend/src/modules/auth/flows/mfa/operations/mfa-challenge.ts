@@ -14,13 +14,13 @@ import { requireUser } from '#/modules/user/operations/require-user';
 import type { UserModel } from '#/modules/user/user-db';
 
 /** Starts an MFA challenge and returns the `/auth/mfa` path, or null when MFA is off. */
-export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, connectionId: string | null = null) => {
+export async function startMfaChallenge(ctx: RequestContext, user: UserModel, authMethod: AuthMethod, connectionId: string | null = null) {
   if (!user.mfaRequired) return null;
 
   await issueCookieToken(ctx, { kind: 'mfa-challenge', userId: user.id, email: user.email, createdBy: user.id, authMethod, connectionId });
 
   return '/auth/mfa';
-};
+}
 
 /**
  * Returns this browser's MFA challenge without spending it, with its user and the method its sign-in started with.
@@ -28,7 +28,7 @@ export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, au
  * @throws AppError 400 `invalid_request` for a challenge no sign-in issued.
  * @throws AppError 404 `not_found` when the challenge's user is gone.
  */
-export const requireMfaChallenge = async (ctx: RequestContext): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> => {
+export async function requireMfaChallenge(ctx: RequestContext): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> {
   const token = await requireCookieToken(ctx, 'mfa-challenge');
 
   // `startMfaChallenge` records both: a challenge without them comes from no sign-in.
@@ -38,7 +38,7 @@ export const requireMfaChallenge = async (ctx: RequestContext): Promise<{ user: 
   const user = await requireUser({ var: { db: baseDb } }, userId);
 
   return { user, token, authMethod };
-};
+}
 
 /** A second factor offered for an MFA challenge. */
 export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; assertion: WebAuthnAssertion };
@@ -49,7 +49,7 @@ export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; a
  * @throws AppError 403 `system_access_forbidden` before the factor is checked, for a system admin outside the IP allow-list.
  * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
  */
-export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof) => {
+export async function completeMfaChallenge(ctx: RequestContext, proof: MfaProof) {
   const { user, token, authMethod } = await requireMfaChallenge(ctx);
   // This request's address may differ from the one that got the challenge.
   await requireSystemAdminAddress(ctx, user);
@@ -60,4 +60,4 @@ export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof)
   // The challenge is spent only after the factor verifies: of two concurrent completions, exactly one passes.
   if (!(await spendCookieToken(ctx, 'mfa-challenge'))) throw new AppError(401, 'mfa-challenge_not_found', 'warn');
   await setUserSession(ctx, user, authMethod, { steppedUpVia: proof.factor, connectionId: token.connectionId });
-};
+}

@@ -5,13 +5,7 @@ import { getInitials } from 'shared/utils/get-initials';
 // Every color keeps white initials at a 4.5:1 contrast or more.
 const avatarColors = ['#2d518c', '#6d28d9', '#0f766e', '#b45309', '#be185d', '#4d7c0f', '#1d4ed8', '#a21caf'];
 
-const colorFor = (name: string) => {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return avatarColors[hash % avatarColors.length];
-};
-
-export const EmailAvatar = ({ name }: { name?: string | null }) => {
+export function EmailAvatar({ name }: { name?: string | null }) {
   const initials = getInitials(name).join('') || 'U';
 
   return (
@@ -32,4 +26,10 @@ export const EmailAvatar = ({ name }: { name?: string | null }) => {
       {initials}
     </div>
   );
-};
+}
+
+function colorFor(name: string) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return avatarColors[hash % avatarColors.length];
+}

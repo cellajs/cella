@@ -7,10 +7,10 @@ const owner = 'admin_role';
  * A quoted identifier.
  * @throws For a name past 63 bytes, which Postgres cuts with only a notice.
  */
-export const ident = (name: string): string => {
+export function ident(name: string): string {
   if (Buffer.byteLength(name) > 63) throw new Error(`Name ${name} is longer than the 63 bytes Postgres keeps`);
   return `"${name.replaceAll('"', '""')}"`;
-};
+}
 
 /** A quoted name in `public`. */
 export const inPublic = (name: string): string => `public.${ident(name)}`;
@@ -37,7 +37,7 @@ interface FunctionSpec {
 }
 
 /** `CREATE OR REPLACE` in `public`, then the owner and no EXECUTE for PUBLIC, in the migration's own transaction. */
-export const functionSql = ({ name, params = '', returns, language, attributes, security = 'invoker', body }: FunctionSpec): string => {
+export function functionSql({ name, params = '', returns, language, attributes, security = 'invoker', body }: FunctionSpec): string {
   const signature = `${inPublic(name)}(${params})`;
   const standard = body.startsWith('RETURN ');
   const options = [
@@ -51,7 +51,7 @@ ${options.join(' ')}
 ${standard ? body : `AS $$\n${body}\n$$`};
 ALTER FUNCTION ${signature} OWNER TO ${owner};
 REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC;`;
-};
+}
 
 interface TriggerSpec {
   name: string;
@@ -71,7 +71,7 @@ interface TriggerSpec {
 }
 
 /** `CREATE OR REPLACE TRIGGER` on a table in `public`, running a function in `public`. */
-export const triggerSql = ({ name, table, event, forEach, function: fn, args = [], when, oldTable, deferred }: TriggerSpec): string => {
+export function triggerSql({ name, table, event, forEach, function: fn, args = [], when, oldTable, deferred }: TriggerSpec): string {
   const clauses = [
     `${event} ON ${inPublic(table)}`,
     ...(deferred ? ['DEFERRABLE INITIALLY DEFERRED'] : []),
@@ -82,7 +82,7 @@ export const triggerSql = ({ name, table, event, forEach, function: fn, args = [
   ];
   const create = deferred ? `DROP TRIGGER IF EXISTS ${ident(name)} ON ${inPublic(table)};\nCREATE CONSTRAINT TRIGGER` : 'CREATE OR REPLACE TRIGGER';
   return `${create} ${ident(name)} ${clauses.join(' ')};`;
-};
+}
 
 const quotedName = '"((?:[^"]|"")+)"';
 const functionPattern = new RegExp(`^CREATE OR REPLACE FUNCTION public\\.${quotedName}\\(`, 'gm');

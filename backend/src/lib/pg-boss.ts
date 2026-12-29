@@ -41,14 +41,6 @@ export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOption
 
 const instances = new Map<JobsRole, Promise<PgBoss>>();
 
-async function startPgBoss(role: JobsRole): Promise<PgBoss> {
-  const instance = new PgBoss(jobsOptions(role));
-  instance.on('error', (err) => baseLog.error('pg-boss error', { err }));
-  instance.on('warning', (warning) => baseLog.warn(`pg-boss warning: ${warning.message}`, { data: warning.data }));
-  await instance.start();
-  return instance;
-}
-
 /**
  * The process's pg-boss instance for a role, started on first use; a failed start is tried again at the next call.
  * A producer shares the supervisor this process runs, and never stands in for one: it runs no cron and no handler.
@@ -63,6 +55,14 @@ export function getPgBoss(role: JobsRole): Promise<PgBoss> {
   });
   instances.set(role, started);
   return started;
+}
+
+async function startPgBoss(role: JobsRole): Promise<PgBoss> {
+  const instance = new PgBoss(jobsOptions(role));
+  instance.on('error', (err) => baseLog.error('pg-boss error', { err }));
+  instance.on('warning', (warning) => baseLog.warn(`pg-boss warning: ${warning.message}`, { data: warning.data }));
+  await instance.start();
+  return instance;
 }
 
 /** Stops the process's pg-boss instances; handlers finish their current jobs first. */

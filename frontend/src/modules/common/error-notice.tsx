@@ -34,35 +34,6 @@ interface ErrorNoticeProps {
 const isChunkLoadFailure = (error: unknown): error is TypeError =>
   error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 
-function ErrorDetails({ error }: { error: ApiError }) {
-  const { t } = useTranslation();
-  const [showDetails, setShowDetails] = useState(false);
-
-  return (
-    <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
-      <Collapsible open={showDetails} onOpenChange={setShowDetails}>
-        <CollapsibleTrigger render={<Button variant="link" size="sm" className="text-destructive flex w-full whitespace-pre-wrap" />}>
-          <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
-          <ChevronDownIcon className={cn('transition-transform duration-200', showDetails && 'rotate-180')} />
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="mx-auto flex w-fit items-start gap-2 pb-4">
-            <div className="grid grid-cols-[auto_1fr] place-items-start gap-1 text-sm">
-              {errorDetailRows(error).map(([label, value]) => (
-                <Fragment key={label}>
-                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
-                  <div className="wrap-anywhere">{value || '-'}</div>
-                </Fragment>
-              ))}
-            </div>
-            <CodeCopyButton value={() => errorReportText(error)} variant="ghost" className="shrink-0" />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-    </CardContent>
-  );
-}
-
 /** `boundary` is the layout still standing around the notice; an embedded page gets no link out, which would lose its token. */
 export function ErrorNotice({ error, children, resetErrorBoundary, boundary, homePath = '/' }: ErrorNoticeProps) {
   const { t } = useTranslation();
@@ -164,6 +135,35 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
         </div>
       </div>
     </>
+  );
+}
+
+function ErrorDetails({ error }: { error: ApiError }) {
+  const { t } = useTranslation();
+  const [showDetails, setShowDetails] = useState(false);
+
+  return (
+    <CardContent className="text-destructive px-0 py-4 font-mono whitespace-pre-wrap sm:px-0">
+      <Collapsible open={showDetails} onOpenChange={setShowDetails}>
+        <CollapsibleTrigger render={<Button variant="link" size="sm" className="text-destructive flex w-full whitespace-pre-wrap" />}>
+          <span>{showDetails ? t('c:hide_details') : t('c:show_details')}</span>
+          <ChevronDownIcon className={cn('transition-transform duration-200', showDetails && 'rotate-180')} />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mx-auto flex w-fit items-start gap-2 pb-4">
+            <div className="grid grid-cols-[auto_1fr] place-items-start gap-1 text-sm">
+              {errorDetailRows(error).map(([label, value]) => (
+                <Fragment key={label}>
+                  <div className="justify-self-end pr-4 font-medium">{t(label)}</div>
+                  <div className="wrap-anywhere">{value || '-'}</div>
+                </Fragment>
+              ))}
+            </div>
+            <CodeCopyButton value={() => errorReportText(error)} variant="ghost" className="shrink-0" />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </CardContent>
   );
 }
 

@@ -41,7 +41,7 @@ const apiKeyRejected = (rejection: ApiKeyRejection) =>
  * Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1).
  * An access token that passes sets `tokenResource` to `ref`, for a later scope challenge.
  */
-export const challengeRejection = async <T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
+export async function challengeRejection<T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> {
   try {
     const checked = await check();
     if (bearerJwtFrom(ctx)) ctx.set('tokenResource', ref);
@@ -53,18 +53,18 @@ export const challengeRejection = async <T>(ctx: Context<Env>, ref: ResourceRef,
     }
     throw error;
   }
-};
+}
 
 /**
  * Sets the service account as actor, its bindings masked by the scopes of its `proof`, and never as system admin.
  * The actor holds no bindings while the account's tenant serves no one.
  */
-export const setServiceActor = async (
+export async function setServiceActor(
   ctx: Context<Env>,
   account: ServiceAccountModel,
   scopes: readonly AccessScope[],
   proof: NonNullable<Env['Variables']['proof']>,
-) => {
+) {
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
@@ -76,13 +76,13 @@ export const setServiceActor = async (
     bindings: rejected ? [] : account.bindings,
     scopes,
   });
-};
+}
 
 /**
  * Sets the token's consenting user or `client_credentials` service account as actor, never as system admin.
  * @param audience - The resource this route serves: the token must be issued for it.
  */
-export const setActorFromToken = async (ctx: Context<Env>, jwt: string, audience: ResourceRef): Promise<void> => {
+export async function setActorFromToken(ctx: Context<Env>, jwt: string, audience: ResourceRef): Promise<void> {
   const token = await verifyAccessToken(jwt, audience);
   if (token.kind === 'installation') throw unauthorized('lti_installation_token');
 
@@ -109,10 +109,10 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, audience
   } else {
     await setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
   }
-};
+}
 
 /** A revoked grant stops the token, and a membership change narrows it, at the next request in every process. */
-const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bindingsVersion: string }> => {
+async function resolveUserToken(token: UserToken): Promise<{ user: UserModel; bindingsVersion: string }> {
   const active = await findActiveGrantBindings({ var: { db: baseDb } }, { grantId: token.grantId, userId: token.actorId });
   if (!active) throw unauthorized('grant_revoked');
 
@@ -120,42 +120,29 @@ const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bi
   const entry = await loadCachedTokenGrant(token, bindingsVersion, () => readTokenGrant(token));
   if (entry.rejection !== null) throw unauthorized(entry.rejection);
   return { user: entry.user, bindingsVersion };
-};
+}
 
-const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
+async function readTokenGrant(token: UserToken): Promise<TokenGrantEntry> {
   const rejection = await usedGrantRejection(
     { userId: token.actorId, clientId: token.clientId, organizationId: token.organizationId },
     token.connectionId,
   );
   const [user] = rejection ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
   return user ? { rejection: null, user } : { rejection: rejection ?? 'unknown_user' };
-};
+}
 
 /** A revoked or expired key, a disabled account or an issuer without standing stops the token at its next request. */
-const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service_account' }>) => {
+async function resolveServiceToken(token: Extract<VerifiedAccessToken, { kind: 'service_account' }>) {
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
   const rejection = apiKeyRejection(found);
   if (rejection) throw apiKeyRejected(rejection);
   updateLastSeenAt(found.account.id);
   return found.account;
-};
+}
 
 /** Cached by hash; a revoke, roll or disable invalidates the account's cached API keys. */
 const resolveApiKey = (hash: string) => loadCachedApiKey(hash, () => findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash } }));
-
-const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void> => {
-  const parsed = parseApiKey(raw);
-  if (!parsed) throw unauthorized('invalid_api_key');
-
-  const resolved = await resolveApiKey(parsed.hash);
-  if (!resolved) throw unauthorized('invalid_api_key');
-  const rejection = apiKeyRejection(resolved);
-  if (rejection) throw apiKeyRejected(rejection);
-  const { apiKey, account } = resolved;
-  updateLastSeenAt(account.id);
-  await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
-};
 
 /** Sets the actor from a secret API key or an access token; `tenantGuard` checks the URL's organization afterwards. */
 export const machineGuard = xMiddleware(
@@ -193,3 +180,16 @@ export const machineGuard = xMiddleware(
     return machineBurstLimiter(ctx, next);
   },
 );
+
+async function setActorFromApiKey(ctx: Context<Env>, raw: string): Promise<void> {
+  const parsed = parseApiKey(raw);
+  if (!parsed) throw unauthorized('invalid_api_key');
+
+  const resolved = await resolveApiKey(parsed.hash);
+  if (!resolved) throw unauthorized('invalid_api_key');
+  const rejection = apiKeyRejection(resolved);
+  if (rejection) throw apiKeyRejected(rejection);
+  const { apiKey, account } = resolved;
+  updateLastSeenAt(account.id);
+  await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
+}

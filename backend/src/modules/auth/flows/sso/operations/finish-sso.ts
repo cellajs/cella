@@ -13,7 +13,7 @@ import type { SsoCallbackContext } from '#/modules/auth/flows/sso/sso-schema';
  * @throws AppError 400 `sso_failed` when the federation returned an error, 401 `invalid_state` without a matching
  *   state cookie, and errors thrown by the code exchange or sign-in completion.
  */
-export const finishSso = async (ctx: SsoCallbackContext) => {
+export async function finishSso(ctx: SsoCallbackContext) {
   const { code, state, iss, error } = ctx.req.valid('query');
 
   const roundTrip = readStateCookie(ctx, state);
@@ -26,4 +26,4 @@ export const finishSso = async (ctx: SsoCallbackContext) => {
   const claims = await exchangeFederationCode(federation, { code, state, iss, codeVerifier: roundTrip.codeVerifier, nonce: roundTrip.nonce });
 
   return completeSsoSignIn(ctx, { federation, claims, roundTrip });
-};
+}

@@ -21,7 +21,7 @@ const membershipCache = new TTLCache<{ version: string; memberships: GuardVariab
  * The user's memberships at the request's bindings version; a list is never cached under a version newer than itself.
  * @returns The memberships, at least as current as the version.
  */
-export const loadMemberships = async (userId: string, bindingsVersion: string): Promise<GuardVariables['memberships']> => {
+export async function loadMemberships(userId: string, bindingsVersion: string): Promise<GuardVariables['memberships']> {
   const cached = membershipCache.get(userId);
   if (cached?.version === bindingsVersion) return cached.memberships;
 
@@ -30,7 +30,7 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
     if (version !== undefined) membershipCache.set(userId, { version, memberships });
     return memberships;
   });
-};
+}
 
 /**
  * The user's memberships in undeleted tenants with the bindings version they hold at, queried in one statement.

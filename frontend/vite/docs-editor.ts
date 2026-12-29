@@ -24,10 +24,6 @@ export function resolveSlugPath(contentDir: string, slug: string): string | null
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-function isIndexFile(file: string): boolean {
-  return /(^|[\\/])index\.mdx?$/.test(file);
-}
-
 /** Merges `patch` into the source's YAML frontmatter, adding a block when missing; `undefined` values are skipped. */
 export function applyFrontmatter(source: string, patch: Record<string, unknown>): string {
   const match = frontmatterPattern.exec(source);
@@ -41,24 +37,31 @@ export function applyFrontmatter(source: string, patch: Record<string, unknown>)
   return block + source.slice(match[0].length).replace(/^\r?\n/, '\n');
 }
 
-function parentOf(slug: string): string | null {
-  const idx = slug.lastIndexOf('/');
-  return idx === -1 ? null : slug.slice(0, idx);
-}
-
 /** A relative import of an .mdx page, such as `import Content from '../../cella/docs/TESTING.md'`. */
 const relativeImportPattern = /^(import\s[^\n]*?from\s+['"])(\.[^'"]+)(['"])/gm;
 
-/** Repoints a moved .mdx page's relative imports; `relocate` maps an imported file that moved along to its new path. */
-function rebaseImports(newPath: string, oldPath: string, relocate: (target: string) => string = (target) => target) {
-  if (path.extname(newPath) !== '.mdx') return;
-  const source = readFileSync(newPath, 'utf8');
-  const rebased = source.replace(relativeImportPattern, (_match, head: string, specifier: string, tail: string) => {
-    const target = relocate(path.resolve(path.dirname(oldPath), specifier));
-    const relative = path.relative(path.dirname(newPath), target).replaceAll(path.sep, '/');
-    return `${head}${relative.startsWith('.') ? relative : `./${relative}`}${tail}`;
-  });
-  if (rebased !== source) writeFileSync(newPath, rebased, 'utf8');
+/** Moves a page when `ops` changes its parent, writes its frontmatter and `updatedAt`, and returns its file path. */
+export function editDocPage(contentDir: string, slug: string, ops: DocEditOps, now: string): string {
+  let filePath = resolveSlugPath(contentDir, slug);
+  if (!filePath) throw new Error(`Unknown page: ${slug}`);
+
+  if (ops.parentId !== undefined && ops.parentId !== parentOf(slug)) {
+    filePath = reparent(contentDir, slug, ops.parentId);
+  }
+
+  const patch: Record<string, unknown> = { updatedAt: now };
+  if (ops.title !== undefined) patch.title = ops.title;
+  if (ops.renderMode !== undefined) patch.renderMode = ops.renderMode;
+  if (ops.draft !== undefined) patch.draft = ops.draft;
+  if (ops.displayOrder !== undefined) patch.order = ops.displayOrder;
+
+  writeFileSync(filePath, applyFrontmatter(readFileSync(filePath, 'utf8'), patch), 'utf8');
+  return filePath;
+}
+
+function parentOf(slug: string): string | null {
+  const idx = slug.lastIndexOf('/');
+  return idx === -1 ? null : slug.slice(0, idx);
 }
 
 /** Moves a page under `newParentId` (the root when null) and returns its new file path. */
@@ -105,36 +108,20 @@ function reparent(contentDir: string, slug: string, newParentId: string | null):
   return destPath;
 }
 
-/** Moves a page when `ops` changes its parent, writes its frontmatter and `updatedAt`, and returns its file path. */
-export function editDocPage(contentDir: string, slug: string, ops: DocEditOps, now: string): string {
-  let filePath = resolveSlugPath(contentDir, slug);
-  if (!filePath) throw new Error(`Unknown page: ${slug}`);
-
-  if (ops.parentId !== undefined && ops.parentId !== parentOf(slug)) {
-    filePath = reparent(contentDir, slug, ops.parentId);
-  }
-
-  const patch: Record<string, unknown> = { updatedAt: now };
-  if (ops.title !== undefined) patch.title = ops.title;
-  if (ops.renderMode !== undefined) patch.renderMode = ops.renderMode;
-  if (ops.draft !== undefined) patch.draft = ops.draft;
-  if (ops.displayOrder !== undefined) patch.order = ops.displayOrder;
-
-  writeFileSync(filePath, applyFrontmatter(readFileSync(filePath, 'utf8'), patch), 'utf8');
-  return filePath;
+function isIndexFile(file: string): boolean {
+  return /(^|[\\/])index\.mdx?$/.test(file);
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let body = '';
-    // A character can span two chunks
-    req.setEncoding('utf8');
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => resolve(body));
-    req.on('error', reject);
+/** Repoints a moved .mdx page's relative imports; `relocate` maps an imported file that moved along to its new path. */
+function rebaseImports(newPath: string, oldPath: string, relocate: (target: string) => string = (target) => target) {
+  if (path.extname(newPath) !== '.mdx') return;
+  const source = readFileSync(newPath, 'utf8');
+  const rebased = source.replace(relativeImportPattern, (_match, head: string, specifier: string, tail: string) => {
+    const target = relocate(path.resolve(path.dirname(oldPath), specifier));
+    const relative = path.relative(path.dirname(newPath), target).replaceAll(path.sep, '/');
+    return `${head}${relative.startsWith('.') ? relative : `./${relative}`}${tail}`;
   });
+  if (rebased !== source) writeFileSync(newPath, rebased, 'utf8');
 }
 
 /** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
@@ -174,4 +161,17 @@ export function docsEditor(): Plugin {
       });
     },
   };
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    // A character can span two chunks
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
 }

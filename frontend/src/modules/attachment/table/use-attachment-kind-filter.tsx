@@ -9,16 +9,6 @@ import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 import { manyValuesFilter } from '~/modules/common/search/filter-group';
 import type { SearchFilters } from '~/modules/common/search/types';
 
-/** Counts the organization's rows per kind; defined outside the hook to keep `select` stable. */
-function selectKindCounts({ results }: { results: Attachment[] }) {
-  const counts: Partial<Record<AttachmentKind, number>> = {};
-  for (const { contentType, filename } of results) {
-    const kind = attachmentKindOf(contentType, filename);
-    counts[kind] = (counts[kind] ?? 0) + 1;
-  }
-  return counts;
-}
-
 interface AttachmentKindFilterOptions {
   organizationId: string;
   /** The kinds picked; none lists every kind. */
@@ -45,4 +35,14 @@ export function useAttachmentKindFilter({ organizationId, value, onChange }: Att
     onChange,
   });
   return { groups: [group], chips };
+}
+
+/** Counts the organization's rows per kind; defined outside the hook to keep `select` stable. */
+function selectKindCounts({ results }: { results: Attachment[] }) {
+  const counts: Partial<Record<AttachmentKind, number>> = {};
+  for (const { contentType, filename } of results) {
+    const kind = attachmentKindOf(contentType, filename);
+    counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  return counts;
 }

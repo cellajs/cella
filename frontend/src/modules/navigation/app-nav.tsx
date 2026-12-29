@@ -25,45 +25,8 @@ interface FloatingNavConfig {
   ownerPathname?: string;
 }
 
-/** `ownerPathname` resets the floating nav when the page changes. */
-const floatingNavConfigOf = (matches: { pathname: string; staticData: StaticDataRouteOption }[]): FloatingNavConfig => {
-  const left = new Set<NavItemId>();
-  const right = new Set<NavItemId>();
-  for (const { staticData } of matches) {
-    if (staticData.floatingNavButtons?.left) left.add(staticData.floatingNavButtons.left);
-    if (staticData.floatingNavButtons?.right) right.add(staticData.floatingNavButtons.right);
-  }
-  const ownerPathname = matches.findLast((match) => match.staticData.floatingNavButtons)?.pathname;
-  return { left: [...left], right: [...right], ownerPathname };
-};
-
 // In `barItemIds` order; the template's default leaves out home because the menu header links home
 const barNavItems = barNavItemsFor(barItemIds, true);
-
-function BottomBarNav() {
-  const hasStarted = useDelayedFlag(true, settledAfterMountMs);
-  const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
-  const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
-
-  if (floatingNavActive) return null;
-
-  return (
-    <nav
-      id="bottom-bar-nav"
-      data-toggles-sheet={navSheetId}
-      data-started={hasStarted}
-      className="chrome-hidden:translate-y-full bg-muted focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
-    >
-      <ul className="flex w-full justify-between px-2 py-1">
-        {barNavItems.map((navItem) => (
-          <li key={navItem.id}>
-            <BottomBarNavItemButton navItem={navItem} isActive={navSheetOpen === navItem.id} />
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 export function AppNav() {
   const { t } = useTranslation();
@@ -122,5 +85,42 @@ export function AppNav() {
       {/* Without a nav bar the open menu takes its place: this pushes the page aside by the menu's width */}
       {isMenuAlwaysOpen && <div data-slot="sidebar-spacer" className="focus-view:hidden w-nav-sheet shrink-0" />}
     </>
+  );
+}
+
+/** `ownerPathname` resets the floating nav when the page changes. */
+function floatingNavConfigOf(matches: { pathname: string; staticData: StaticDataRouteOption }[]): FloatingNavConfig {
+  const left = new Set<NavItemId>();
+  const right = new Set<NavItemId>();
+  for (const { staticData } of matches) {
+    if (staticData.floatingNavButtons?.left) left.add(staticData.floatingNavButtons.left);
+    if (staticData.floatingNavButtons?.right) right.add(staticData.floatingNavButtons.right);
+  }
+  const ownerPathname = matches.findLast((match) => match.staticData.floatingNavButtons)?.pathname;
+  return { left: [...left], right: [...right], ownerPathname };
+}
+
+function BottomBarNav() {
+  const hasStarted = useDelayedFlag(true, settledAfterMountMs);
+  const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
+  const floatingNavActive = useNavigationStore((state) => state.floatingNavActive);
+
+  if (floatingNavActive) return null;
+
+  return (
+    <nav
+      id="bottom-bar-nav"
+      data-toggles-sheet={navSheetId}
+      data-started={hasStarted}
+      className="chrome-hidden:translate-y-full bg-muted focus-view:hidden fixed bottom-0 z-100 w-full pb-[env(safe-area-inset-bottom,0px)] shadow-xs transition-transform ease-out select-none [-webkit-touch-callout:none] data-[started=false]:translate-y-full"
+    >
+      <ul className="flex w-full justify-between px-2 py-1">
+        {barNavItems.map((navItem) => (
+          <li key={navItem.id}>
+            <BottomBarNavItemButton navItem={navItem} isActive={navSheetOpen === navItem.id} />
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

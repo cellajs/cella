@@ -23,14 +23,6 @@ import { cn } from '~/utils/cn';
 const starts = ['own', 'organization'] as const;
 type Start = (typeof starts)[number];
 
-/** The organizations whose members the signed-in user may invite to: a system admin joins one first. */
-function useInvitableOrganizations() {
-  const user = useCurrentUser();
-  const can = useCan();
-  const { menu } = useMenu(user.id);
-  return menuOrganizations(menu).filter((organization) => can('update', 'organization', organization));
-}
-
 interface ApproveSubmissionsProps {
   submissions: Submission[];
   onApproved: () => void;
@@ -131,4 +123,12 @@ export function ApproveSubmissions({ submissions, onApproved }: ApproveSubmissio
       </FormActions>
     </div>
   );
+}
+
+/** The organizations whose members the signed-in user may invite to: a system admin joins one first. */
+function useInvitableOrganizations() {
+  const user = useCurrentUser();
+  const can = useCan();
+  const { menu } = useMenu(user.id);
+  return menuOrganizations(menu).filter((organization) => can('update', 'organization', organization));
 }

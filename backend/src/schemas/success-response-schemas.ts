@@ -30,7 +30,7 @@ export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalS
   });
 
 /** A page of a product list, whose range fetches return soft-deleted rows as tombstones (`projectTombstones`). */
-export const productListResponseSchema = <T extends z.ZodObject>(entityType: ProductEntityType, schema: T) => {
+export function productListResponseSchema<T extends z.ZodObject>(entityType: ProductEntityType, schema: T) {
   const kept = new Set(tombstoneKeys(entityType));
   const tombstone = z
     .object({ ...Object.fromEntries(Object.entries(schema.shape).filter(([key]) => kept.has(key))), deletedAt: z.string() })
@@ -42,7 +42,7 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   return page.extend({
     results: page.shape.results.describe('Rows in the current page. Range fetches also include soft-deleted rows in the tombstone shape.'),
   });
-};
+}
 
 /** The result of a batch operation that returns no rows. */
 export const batchRejectionsSchema = z

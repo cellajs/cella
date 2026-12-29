@@ -21,8 +21,8 @@ export const editorPropsExtension = createExtension(() => ({
   store: createStore<EditorPropsState>({ files: {}, editable: false, presenceLive: false }),
 }));
 
-export const editorPropsStore = (editor: AnyBlockNoteEditor) => {
+export function editorPropsStore(editor: AnyBlockNoteEditor) {
   const extension = editor.getExtension(editorPropsExtension);
   if (!extension) throw new Error('The editor has no editor props extension');
   return extension.store;
-};
+}

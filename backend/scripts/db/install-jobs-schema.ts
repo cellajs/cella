@@ -21,6 +21,66 @@ const ownerOnlyQueueColumns = ['name', 'policy', 'partition', 'table_name'];
 /** pg-boss functions the runtime calls; the scheduler runs `create_queue` at every start. */
 const runtimeJobFunctions = ['job_now', 'create_queue'];
 
+/** Installs or upgrades the job store as table owner; runtime processes run pg-boss with `migrate: false`. */
+export async function installJobsSchema(): Promise<void> {
+  if (!env.DATABASE_ADMIN_URL) throw new Error('DATABASE_ADMIN_URL is required to install the job store');
+  const startedAt = performance.now();
+  await rejectRuntimeWrittenCommands();
+
+  const boss = new PgBoss(
+    jobsOptions('producer', {
+      connectionString: env.DATABASE_ADMIN_URL,
+      application_name: `${appConfig.slug}-jobs-install`,
+      migrate: true,
+      createSchema: true,
+      useListenNotify: false,
+    }),
+  );
+  boss.on('error', (err) => console.error(`${timestamp()} [jobs] pg-boss error: ${err.message}`));
+  await boss.start();
+  try {
+    await waitForBackgroundMigrations(boss);
+    await createQueues(boss);
+    await getMaintenanceDb('job store privileges').execute(sql.raw(jobsPrivilegesSql()));
+    const queues = (await boss.getQueues()).length;
+    console.info(`${timestamp()} ${pc.green('✔')} Job store ready: schema ${jobsSchema}, ${queues} queues${durationSuffix(startedAt)}`);
+  } finally {
+    await boss.stop({ graceful: true, timeout: 5_000 });
+  }
+}
+
+/**
+ * Throws before pg-boss starts as owner over a row `runtime_role` could have written for the owner to run.
+ * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
+ * @throws Naming each command and queue.
+ */
+async function rejectRuntimeWrittenCommands(): Promise<void> {
+  const db = getMaintenanceDb('job store install');
+  const { rows: present } = await db.execute<{ installed: boolean }>(sql`SELECT to_regclass(${`${jobsSchema}.bam`}) IS NOT NULL AS installed`);
+  if (!present[0]?.installed) return;
+  const schema = sql.raw(jobsSchema);
+  const { rows } = await db.execute<{ found: string }>(sql`
+    SELECT format('bam %s %s (%s, %s)', id, name, status, table_name) AS found FROM ${schema}.bam WHERE status <> 'completed'
+    UNION ALL
+    SELECT format('queue %s (%s)', name, table_name) FROM ${schema}.queue WHERE table_name !~ '^(job_common|j[0-9a-f]{56})$'`);
+  if (!rows.length) return;
+  throw new Error(`job store: will not install over rows the owner would run: ${rows.map((row) => row.found).join('; ')}`);
+}
+
+/** Waits for pg-boss's background index builds so the owner finishes them, not `runtime_role` later. */
+async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
+  const deadline = Date.now() + backgroundMigrationWaitMs;
+  for (;;) {
+    const summary = await boss.getBamStatus();
+    const failed = summary.find((row) => row.status === 'failed');
+    if (failed) throw new Error(`pg-boss background migration failed: ${JSON.stringify(failed)}`);
+    const busy = boss.isBamWorking() || summary.some((row) => row.status === 'pending' || row.status === 'in_progress');
+    if (!busy) return;
+    if (Date.now() > deadline) throw new Error('pg-boss background migrations did not finish in time');
+    await sleep(1000);
+  }
+}
+
 /**
  * Gives `runtime_role` the privileges it needs on the job store, then checks that it holds nothing more.
  * `runtime_role` only reads `bam`, updates no column of `ownerOnlyQueueColumns` and executes only `runtimeJobFunctions`.
@@ -66,64 +126,4 @@ BEGIN
   END IF;
 END $$;
 `;
-}
-
-/** Waits for pg-boss's background index builds so the owner finishes them, not `runtime_role` later. */
-async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
-  const deadline = Date.now() + backgroundMigrationWaitMs;
-  for (;;) {
-    const summary = await boss.getBamStatus();
-    const failed = summary.find((row) => row.status === 'failed');
-    if (failed) throw new Error(`pg-boss background migration failed: ${JSON.stringify(failed)}`);
-    const busy = boss.isBamWorking() || summary.some((row) => row.status === 'pending' || row.status === 'in_progress');
-    if (!busy) return;
-    if (Date.now() > deadline) throw new Error('pg-boss background migrations did not finish in time');
-    await sleep(1000);
-  }
-}
-
-/**
- * Throws before pg-boss starts as owner over a row `runtime_role` could have written for the owner to run.
- * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
- * @throws Naming each command and queue.
- */
-async function rejectRuntimeWrittenCommands(): Promise<void> {
-  const db = getMaintenanceDb('job store install');
-  const { rows: present } = await db.execute<{ installed: boolean }>(sql`SELECT to_regclass(${`${jobsSchema}.bam`}) IS NOT NULL AS installed`);
-  if (!present[0]?.installed) return;
-  const schema = sql.raw(jobsSchema);
-  const { rows } = await db.execute<{ found: string }>(sql`
-    SELECT format('bam %s %s (%s, %s)', id, name, status, table_name) AS found FROM ${schema}.bam WHERE status <> 'completed'
-    UNION ALL
-    SELECT format('queue %s (%s)', name, table_name) FROM ${schema}.queue WHERE table_name !~ '^(job_common|j[0-9a-f]{56})$'`);
-  if (!rows.length) return;
-  throw new Error(`job store: will not install over rows the owner would run: ${rows.map((row) => row.found).join('; ')}`);
-}
-
-/** Installs or upgrades the job store as table owner; runtime processes run pg-boss with `migrate: false`. */
-export async function installJobsSchema(): Promise<void> {
-  if (!env.DATABASE_ADMIN_URL) throw new Error('DATABASE_ADMIN_URL is required to install the job store');
-  const startedAt = performance.now();
-  await rejectRuntimeWrittenCommands();
-
-  const boss = new PgBoss(
-    jobsOptions('producer', {
-      connectionString: env.DATABASE_ADMIN_URL,
-      application_name: `${appConfig.slug}-jobs-install`,
-      migrate: true,
-      createSchema: true,
-      useListenNotify: false,
-    }),
-  );
-  boss.on('error', (err) => console.error(`${timestamp()} [jobs] pg-boss error: ${err.message}`));
-  await boss.start();
-  try {
-    await waitForBackgroundMigrations(boss);
-    await createQueues(boss);
-    await getMaintenanceDb('job store privileges').execute(sql.raw(jobsPrivilegesSql()));
-    const queues = (await boss.getQueues()).length;
-    console.info(`${timestamp()} ${pc.green('✔')} Job store ready: schema ${jobsSchema}, ${queues} queues${durationSuffix(startedAt)}`);
-  } finally {
-    await boss.stop({ graceful: true, timeout: 5_000 });
-  }
 }

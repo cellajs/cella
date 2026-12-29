@@ -13,25 +13,29 @@ import { tw } from '~/utils/tw';
 
 const legalDialogId = 'legal';
 
-/** A cross-link swaps terms and privacy in place, without navigating to /legal. */
-function LegalDialog({ initialPage }: { initialPage: LegalPageId }) {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(initialPage);
-  const PageText = legalTextComponents[page];
+// Fetched while the notice is read: the dialog opens at full height with no spinner.
+const linkedTexts = [legalTextComponents.terms, legalTextComponents.privacy];
 
+const noticeKeys = {
+  continue: 'c:legal_notice_continue.text',
+  waitlist: 'c:legal_notice_waitlist.text',
+} as const;
+
+interface LegalNoticeProps {
+  mode: keyof typeof noticeKeys;
+  className?: string;
+}
+
+export function LegalNotice({ mode, className }: LegalNoticeProps) {
+  const { t } = useTranslation();
   useEffect(() => {
-    dialoger.getState().update(legalDialogId, { title: t(legalConfig[page].label) });
-    dialoger.getState().scrollToTop(legalDialogId);
-  }, [page, t]);
+    for (const text of linkedTexts) void text.preload();
+  }, []);
 
   return (
-    <LegalDialogNavContext value={setPage}>
-      <Suspense fallback={<Spinner className="my-16" />}>
-        <div className="prose max-w-none">
-          <PageText />
-        </div>
-      </Suspense>
-    </LegalDialogNavContext>
+    <p className={cn('text-center', className)}>
+      <Trans t={t} i18nKey={noticeKeys[mode]} components={{ terms: <LegalNoticeLink page="terms" />, privacy: <LegalNoticeLink page="privacy" /> }} />
+    </p>
   );
 }
 
@@ -56,28 +60,24 @@ function LegalNoticeLink({ page, children }: { page: LegalPageId; children?: Rea
   );
 }
 
-// Fetched while the notice is read, so the dialog opens at full height with no spinner.
-const linkedTexts = [legalTextComponents.terms, legalTextComponents.privacy];
-
-const noticeKeys = {
-  continue: 'c:legal_notice_continue.text',
-  waitlist: 'c:legal_notice_waitlist.text',
-} as const;
-
-interface LegalNoticeProps {
-  mode: keyof typeof noticeKeys;
-  className?: string;
-}
-
-export function LegalNotice({ mode, className }: LegalNoticeProps) {
+/** A cross-link swaps terms and privacy in place, without navigating to /legal. */
+function LegalDialog({ initialPage }: { initialPage: LegalPageId }) {
   const { t } = useTranslation();
+  const [page, setPage] = useState(initialPage);
+  const PageText = legalTextComponents[page];
+
   useEffect(() => {
-    for (const text of linkedTexts) void text.preload();
-  }, []);
+    dialoger.getState().update(legalDialogId, { title: t(legalConfig[page].label) });
+    dialoger.getState().scrollToTop(legalDialogId);
+  }, [page, t]);
 
   return (
-    <p className={cn('text-center', className)}>
-      <Trans t={t} i18nKey={noticeKeys[mode]} components={{ terms: <LegalNoticeLink page="terms" />, privacy: <LegalNoticeLink page="privacy" /> }} />
-    </p>
+    <LegalDialogNavContext value={setPage}>
+      <Suspense fallback={<Spinner className="my-16" />}>
+        <div className="prose max-w-none">
+          <PageText />
+        </div>
+      </Suspense>
+    </LegalDialogNavContext>
   );
 }

@@ -28,24 +28,6 @@ interface Tally {
   bytes: number;
 }
 
-const topFolder = (path: string) => {
-  const slash = path.indexOf('/');
-  return slash === -1 ? '' : path.slice(0, slash);
-};
-
-const tallyOf = (items: readonly Sized[], start: Tally = { files: 0, texts: 0, textBytes: 0, bytes: 0 }): Tally => {
-  const tally = { ...start };
-  for (const { entry, bytes } of items) {
-    if (isFileEntry(entry)) tally.files++;
-    else {
-      tally.texts++;
-      tally.textBytes += bytes;
-    }
-    tally.bytes += bytes;
-  }
-  return tally;
-};
-
 /** Splits entries into volumes: root text and `firstVolume` in volume 1, each top-level folder whole where it fits. */
 export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimits, firstVolume: readonly BundleTextEntry[]): VolumePlan {
   const pinned = new Set<BundleEntry>(firstVolume);
@@ -126,4 +108,22 @@ export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimit
     volume.fileEntries.sort(byPath);
   }
   return { volumes };
+}
+
+function tallyOf(items: readonly Sized[], start: Tally = { files: 0, texts: 0, textBytes: 0, bytes: 0 }): Tally {
+  const tally = { ...start };
+  for (const { entry, bytes } of items) {
+    if (isFileEntry(entry)) tally.files++;
+    else {
+      tally.texts++;
+      tally.textBytes += bytes;
+    }
+    tally.bytes += bytes;
+  }
+  return tally;
+}
+
+function topFolder(path: string) {
+  const slash = path.indexOf('/');
+  return slash === -1 ? '' : path.slice(0, slash);
 }

@@ -18,17 +18,6 @@ export function isTombstone(row: RowBase & { deletedAt?: string | null }): boole
   return !!row.deletedAt;
 }
 
-/** Compares only the channel id columns both copies carry: a partial row never reads as moved. */
-function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
-  const cachedRow = asRecord(cached);
-  const incomingRow = asRecord(incoming);
-  for (const entityType of hierarchy.channelTypes) {
-    const key = entityIdColumnKey(entityType);
-    if (typeof cachedRow[key] === 'string' && typeof incomingRow[key] === 'string' && cachedRow[key] !== incomingRow[key]) return true;
-  }
-  return false;
-}
-
 /** Splices distinct rows into the organization's lists: new rows enter their `home` list and the `all` list, moved rows leave any other list. Returns the ids of rows a list held that did not move. */
 export function spliceRowsIntoLists(
   entityType: EntityType,
@@ -65,6 +54,17 @@ export function spliceRowsIntoLists(
   }
 
   return seen;
+}
+
+/** Compares only the channel id columns both copies carry: a partial row never reads as moved. */
+function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
+  const cachedRow = asRecord(cached);
+  const incomingRow = asRecord(incoming);
+  for (const entityType of hierarchy.channelTypes) {
+    const key = entityIdColumnKey(entityType);
+    if (typeof cachedRow[key] === 'string' && typeof incomingRow[key] === 'string' && cachedRow[key] !== incomingRow[key]) return true;
+  }
+  return false;
 }
 
 /** Updates existing cached list and detail entries in place without inserting or moving rows across lists. */

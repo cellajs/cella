@@ -83,13 +83,13 @@ export const useDeleteSelfMutation = () =>
     mutationFn: () => withStepUp(() => deleteMe()),
   });
 
-export const applyUpdatedSelf = (updatedUser: User) => {
+export function applyUpdatedSelf(updatedUser: User) {
   queryClient.setQueryData(userQueryKeys.detail.byId(updatedUser.id), updatedUser);
   // The system users table opens its edit sheet from its row, and only a refetch restores the row's system role.
   cacheUpdate(userQueryKeys.list.base, [updatedUser]);
   void queryClient.invalidateQueries({ queryKey: userQueryKeys.list.base });
   userStore.getState().updateUser(updatedUser);
-};
+}
 
 /** No abort signal: catchup awaits this read. Stale only when invalidated: signals and catchup keep it current. */
 export const myMembershipsQueryOptions = () =>
@@ -99,8 +99,16 @@ export const myMembershipsQueryOptions = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
+/** Accepts or declines an invitation listed in-app, by its id. */
+export const useHandleInvitationMutation = () =>
+  useMutation<AcceptInvitationResponse, ApiError, { invitationId: string; action: 'accept' | 'decline' }>({
+    mutationKey: meKeys.handleInvitation,
+    mutationFn: ({ invitationId, action }) => (action === 'accept' ? acceptInvitation : declineInvitation)({ path: { invitationId } }),
+    onSuccess: (_organization, { invitationId, action }) => applySettledInvitation(invitationId, action),
+  });
+
 /** `invitationId` is `null` for a token accept, whose response identifies no invitation: the invitation list refetches. */
-const applySettledInvitation = async (invitationId: string | null, action: 'accept' | 'decline') => {
+async function applySettledInvitation(invitationId: string | null, action: 'accept' | 'decline') {
   // An accept can add an organization, and home's create prompt reads that list
   if (action === 'accept') void queryClient.invalidateQueries({ queryKey: getEntityQueryKeys('organization').list.base });
   await queryClient.invalidateQueries({ queryKey: meKeys.memberships });
@@ -116,15 +124,7 @@ const applySettledInvitation = async (invitationId: string | null, action: 'acce
   }
 
   toaster.success(t(action === 'accept' ? 'c:success.accept_invitation' : 'c:success.decline_invitation'));
-};
-
-/** Accepts or declines an invitation listed in-app, by its id. */
-export const useHandleInvitationMutation = () =>
-  useMutation<AcceptInvitationResponse, ApiError, { invitationId: string; action: 'accept' | 'decline' }>({
-    mutationKey: meKeys.handleInvitation,
-    mutationFn: ({ invitationId, action }) => (action === 'accept' ? acceptInvitation : declineInvitation)({ path: { invitationId } }),
-    onSuccess: (_organization, { invitationId, action }) => applySettledInvitation(invitationId, action),
-  });
+}
 
 /** A rejection for an invited address the account lacks gets no toast: the accept step offers a link. */
 export const useAcceptInvitationTokenMutation = () =>

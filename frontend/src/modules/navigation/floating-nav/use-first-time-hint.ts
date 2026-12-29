@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { uiStore } from '~/modules/common/ui-store';
 
 /** The hint stays for the whole first visit: the mount reads its seen state once, before `key` is marked seen. */
-export const useFirstTimeHint = (key: string, canShow: boolean) => {
+export function useFirstTimeHint(key: string, canShow: boolean) {
   const [isFirstTime] = useState(() => !uiStore.getState().hintsSeen.includes(key));
   const isShowing = isFirstTime && canShow;
 
@@ -13,4 +13,4 @@ export const useFirstTimeHint = (key: string, canShow: boolean) => {
   }, [isShowing, key]);
 
   return isShowing;
-};
+}

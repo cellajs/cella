@@ -12,18 +12,6 @@ import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 
-/** The newest session of each new browser but the one in use: its older sessions would repeat the badge. */
-const newDeviceSessionIds = (sessions: Session[], currentDeviceHash: string | null) => {
-  const newestByDevice = new Map<string, Session>();
-  for (const session of sessions) {
-    const { deviceIdHash } = session;
-    if (!session.newDevice || deviceIdHash === null || deviceIdHash === currentDeviceHash) continue;
-    const newest = newestByDevice.get(deviceIdHash);
-    if (!newest || session.createdAt > newest.createdAt) newestByDevice.set(deviceIdHash, session);
-  }
-  return new Set([...newestByDevice.values()].map(({ id }) => id));
-};
-
 export function SessionsList() {
   const { t } = useTranslation();
 
@@ -94,4 +82,16 @@ export function SessionsList() {
       )}
     </Accordion>
   );
+}
+
+/** The newest session of each new browser but the one in use: its older sessions would repeat the badge. */
+function newDeviceSessionIds(sessions: Session[], currentDeviceHash: string | null) {
+  const newestByDevice = new Map<string, Session>();
+  for (const session of sessions) {
+    const { deviceIdHash } = session;
+    if (!session.newDevice || deviceIdHash === null || deviceIdHash === currentDeviceHash) continue;
+    const newest = newestByDevice.get(deviceIdHash);
+    if (!newest || session.createdAt > newest.createdAt) newestByDevice.set(deviceIdHash, session);
+  }
+  return new Set([...newestByDevice.values()].map(({ id }) => id));
 }

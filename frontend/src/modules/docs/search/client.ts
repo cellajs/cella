@@ -22,19 +22,6 @@ export function getDocsSearchClient(queryClient: QueryClient): Promise<DocsSearc
   return clientPromise;
 }
 
-/** Ancestor page names, root first. */
-function pageBreadcrumbs(slug: string): string[] {
-  const crumbs: string[] = [];
-  let parentId = getDocPage(slug)?.parentId ?? null;
-  while (parentId) {
-    const parent = getDocPage(parentId);
-    if (!parent) break;
-    crumbs.unshift(parent.name);
-    parentId = parent.parentId;
-  }
-  return crumbs;
-}
-
 async function buildClient(queryClient: QueryClient): Promise<DocsSearchClient> {
   const [{ createEngine }, { docsSectionsIndex }, operations, schemas] = await Promise.all([
     import('~/modules/docs/search/engine'),
@@ -69,6 +56,19 @@ async function buildClient(queryClient: QueryClient): Promise<DocsSearchClient> 
       return engine.search(term, filters);
     },
   };
+}
+
+/** Ancestor page names, root first. */
+function pageBreadcrumbs(slug: string): string[] {
+  const crumbs: string[] = [];
+  let parentId = getDocPage(slug)?.parentId ?? null;
+  while (parentId) {
+    const parent = getDocPage(parentId);
+    if (!parent) break;
+    crumbs.unshift(parent.name);
+    parentId = parent.parentId;
+  }
+  return crumbs;
 }
 
 /** Adds a corpus that a cold offline cache lacked when the client was built; returns true once the corpus is in. */

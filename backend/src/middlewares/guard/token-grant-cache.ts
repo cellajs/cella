@@ -29,32 +29,32 @@ const keyOf = (token: UserToken, bindingsVersion: string) => `${token.actorId}:$
  * The verdict cached for the token at this bindings version, or else the verdict `read` resolves.
  * @param read - Rejections returned by `read` are cached verdicts like any other.
  */
-export const loadCachedTokenGrant = async (
+export async function loadCachedTokenGrant(
   token: UserToken,
   bindingsVersion: string,
   read: () => Promise<TokenGrantEntry>,
-): Promise<TokenGrantEntry> => {
+): Promise<TokenGrantEntry> {
   const verdict = await tokenGrantCache.load(keyOf(token, bindingsVersion), async () => ({
     entry: await read(),
     organizationId: token.organizationId,
     clientId: token.clientId,
   }));
   return verdict.entry;
-};
+}
 
 /** After a change to a user's row. */
-export const dropCachedTokenGrantsOfUser = (userId: string): void => {
+export function dropCachedTokenGrantsOfUser(userId: string): void {
   tokenGrantCache.invalidateByPrefix(`${userId}:`);
-};
+}
 
 /** Drops cached verdicts for a deleted grant across all organizations. */
-export const dropCachedTokenGrant = (userId: string, grantId: string): void => {
+export function dropCachedTokenGrant(userId: string, grantId: string): void {
   tokenGrantCache.invalidateByPrefix(`${userId}:${grantId}:`);
-};
+}
 
 /** After a change to a tenant's status or sign-in methods, or with `clientId` to one installation in the tenant. */
-export const dropCachedTokenGrantsInOrganization = (organizationId: string, clientId?: string): void => {
+export function dropCachedTokenGrantsInOrganization(organizationId: string, clientId?: string): void {
   tokenGrantCache.invalidateWhere(
     (verdict) => verdict.organizationId === organizationId && (clientId === undefined || verdict.clientId === clientId),
   );
-};
+}

@@ -4,7 +4,7 @@ import { parseOpenApiSpec } from './parse-spec.ts';
 import type { OpenApiSpec } from './types.ts';
 
 /** Maps each docs file's path under `/static/docs.gen/` to its compact JSON, derived from the spec. */
-export const buildDocsFiles = (spec: OpenApiSpec): Map<string, string> => {
+export function buildDocsFiles(spec: OpenApiSpec): Map<string, string> {
   const parsed = parseOpenApiSpec(spec);
   const files = new Map<string, string>();
   for (const [tagName, tagOperations] of parsed.tagDetails) files.set(`details.gen/${tagName}.gen.json`, JSON.stringify(tagOperations));
@@ -14,4 +14,4 @@ export const buildDocsFiles = (spec: OpenApiSpec): Map<string, string> => {
   files.set('schemas.gen.json', JSON.stringify(parsed.schemas));
   files.set('schema-tags.gen.json', JSON.stringify(parsed.schemaTags));
   return files;
-};
+}

@@ -11,23 +11,6 @@ const stackedCount = 5;
 // Holds the place of the "n more" button among the names `Intl.ListFormat` joins.
 const moreSlot = '\u0000';
 
-function MoreRecipients({ organizations }: { organizations: Tenant['organization'][] }) {
-  const { t } = useTranslation();
-
-  return (
-    <Popover>
-      <PopoverTrigger className="text-foreground link-inline focus-effect rounded-sm font-medium">
-        {t('c:counted_more', { count: organizations.length })}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex max-h-72 max-w-80 flex-col items-start gap-1.5 overflow-y-auto p-3">
-        {organizations.map((organization) => (
-          <EntityChip key={organization.id} entity={organization} />
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 /** The organizations a newsletter goes to: their avatars stacked, the first names, and the rest in a popover. */
 export function NewsletterRecipients({ organizations }: { organizations: Tenant['organization'][] }) {
   const { t, i18n } = useTranslation();
@@ -61,5 +44,22 @@ export function NewsletterRecipients({ organizations }: { organizations: Tenant[
         })}
       </p>
     </div>
+  );
+}
+
+function MoreRecipients({ organizations }: { organizations: Tenant['organization'][] }) {
+  const { t } = useTranslation();
+
+  return (
+    <Popover>
+      <PopoverTrigger className="text-foreground link-inline focus-effect rounded-sm font-medium">
+        {t('c:counted_more', { count: organizations.length })}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex max-h-72 max-w-80 flex-col items-start gap-1.5 overflow-y-auto p-3">
+        {organizations.map((organization) => (
+          <EntityChip key={organization.id} entity={organization} />
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -18,6 +18,44 @@ const toUploadInfo = (status: UploadStatus): BlobUploadInfo => ({ hasLocalBlob: 
 
 const uploadedInfo = toUploadInfo('uploaded');
 
+// One live query serves every mounted badge: rows resolve in a single render, and unchanged rows keep their snapshot.
+let infos = new Map<string, BlobUploadInfo>();
+const listeners = new Set<() => void>();
+let subscription: Subscription | null = null;
+let stopLocalUserChange: (() => void) | null = null;
+
+export const useBlobUploadStatus = (attachmentId: string | null | undefined): BlobUploadInfo =>
+  useSyncExternalStore(subscribe, () => (attachmentId && infos.get(attachmentId)) || defaultUploadInfo);
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    subscribeQuery();
+    // A rebound per-user DB starts empty and gets its own live query.
+    stopLocalUserChange = subscribeLocalUserChange(() => {
+      publish(new Map());
+      subscribeQuery();
+    });
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    subscription?.unsubscribe();
+    subscription = null;
+    stopLocalUserChange?.();
+    stopLocalUserChange = null;
+    infos = new Map();
+  };
+}
+
+function subscribeQuery() {
+  subscription?.unsubscribe();
+  subscription = liveQuery(readUploadInfos).subscribe({
+    next: publish,
+    error: (error) => console.error('[useBlobUploadStatus] Blob liveQuery error:', error),
+  });
+}
+
 /** Primary keys come from the index alone: cached downloads are never deserialized. */
 async function readUploadInfos(): Promise<Map<string, BlobUploadInfo>> {
   const infos = new Map<string, BlobUploadInfo>();
@@ -41,12 +79,6 @@ async function readUploadInfos(): Promise<Map<string, BlobUploadInfo>> {
   return infos;
 }
 
-// One live query serves every mounted badge: rows resolve in a single render, and unchanged rows keep their snapshot.
-let infos = new Map<string, BlobUploadInfo>();
-const listeners = new Set<() => void>();
-let subscription: Subscription | null = null;
-let stopLocalUserChange: (() => void) | null = null;
-
 function publish(next: Map<string, BlobUploadInfo>) {
   for (const [attachmentId, info] of next) {
     const prev = infos.get(attachmentId);
@@ -55,35 +87,3 @@ function publish(next: Map<string, BlobUploadInfo>) {
   infos = next;
   for (const listener of listeners) listener();
 }
-
-function subscribeQuery() {
-  subscription?.unsubscribe();
-  subscription = liveQuery(readUploadInfos).subscribe({
-    next: publish,
-    error: (error) => console.error('[useBlobUploadStatus] Blob liveQuery error:', error),
-  });
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    subscribeQuery();
-    // A rebound per-user DB starts empty and gets its own live query.
-    stopLocalUserChange = subscribeLocalUserChange(() => {
-      publish(new Map());
-      subscribeQuery();
-    });
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size > 0) return;
-    subscription?.unsubscribe();
-    subscription = null;
-    stopLocalUserChange?.();
-    stopLocalUserChange = null;
-    infos = new Map();
-  };
-}
-
-export const useBlobUploadStatus = (attachmentId: string | null | undefined): BlobUploadInfo =>
-  useSyncExternalStore(subscribe, () => (attachmentId && infos.get(attachmentId)) || defaultUploadInfo);

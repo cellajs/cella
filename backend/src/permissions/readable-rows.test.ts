@@ -45,7 +45,7 @@ interface ChannelRow {
 }
 
 /** Each ancestor chain of a `channelType` row in two organizations, published and draft, written by `actor` and `other`. */
-const rowsOf = (setKey: string, hierarchy: EntityHierarchy, channelType: string): ChannelRow[] => {
+function rowsOf(setKey: string, hierarchy: EntityHierarchy, channelType: string): ChannelRow[] {
   const below = hierarchy.getOrderedAncestors(channelType).filter((level) => level !== 'organization');
   const chains: Record<string, string>[] =
     channelType === 'organization'
@@ -61,7 +61,7 @@ const rowsOf = (setKey: string, hierarchy: EntityHierarchy, channelType: string)
       ['actor', 'other'].map((createdBy) => ({ id: `${setKey}:${i}.${j}.${createdBy}`, publishedAt, createdBy, chain })),
     ),
   );
-};
+}
 
 const columnsOf = (row: ChannelRow) => Object.fromEntries(Object.entries(row.chain).map(([level, id]) => [entityIdColumnKey(level), id]));
 

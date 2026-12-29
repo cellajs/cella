@@ -17,37 +17,6 @@ export interface InfoGridItem<C extends string = string, I extends string = stri
   specs?: readonly string[];
 }
 
-interface InfoTileProps {
-  id: InfoGridId;
-  layers?: readonly string[];
-  specs?: readonly string[];
-}
-
-function InfoTile({ id, layers, specs }: InfoTileProps) {
-  const { t } = useTranslation();
-  const title = `about:features.${id}` as const;
-  const text = `about:features.${id}.text` as const;
-
-  return (
-    <div className="bg-card rounded-lg p-3 sm:p-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium">{t(title)}</h3>
-        {layers?.map((layer) => (
-          <Badge key={layer} variant="brand" soft size="micro" className="border-0">
-            {layer}
-          </Badge>
-        ))}
-        {specs?.map((spec) => (
-          <Badge key={spec} variant="outline" size="micro" className="font-mono">
-            {spec}
-          </Badge>
-        ))}
-      </div>
-      <p className="text-muted-foreground mt-1 text-sm sm:mt-2">{t(text)}</p>
-    </div>
-  );
-}
-
 interface InfoGridProps<C extends FeatureCategory | SyncCategory> {
   items: readonly InfoGridItem<C, InfoGridId>[];
   /** Items group by category under a header with this icon. */
@@ -80,6 +49,37 @@ export function InfoGrid<C extends FeatureCategory | SyncCategory>({ items, cate
           </div>
         );
       })}
+    </div>
+  );
+}
+
+interface InfoTileProps {
+  id: InfoGridId;
+  layers?: readonly string[];
+  specs?: readonly string[];
+}
+
+function InfoTile({ id, layers, specs }: InfoTileProps) {
+  const { t } = useTranslation();
+  const title = `about:features.${id}` as const;
+  const text = `about:features.${id}.text` as const;
+
+  return (
+    <div className="bg-card rounded-lg p-3 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-medium">{t(title)}</h3>
+        {layers?.map((layer) => (
+          <Badge key={layer} variant="brand" soft size="micro" className="border-0">
+            {layer}
+          </Badge>
+        ))}
+        {specs?.map((spec) => (
+          <Badge key={spec} variant="outline" size="micro" className="font-mono">
+            {spec}
+          </Badge>
+        ))}
+      </div>
+      <p className="text-muted-foreground mt-1 text-sm sm:mt-2">{t(text)}</p>
     </div>
   );
 }

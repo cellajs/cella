@@ -29,7 +29,7 @@ const defaultOptions = {
  * Each mode counts an attempt before the handler runs: a parallel burst reaches the handler at most `points` times.
  * @param key - Rate-limit namespace.
  */
-export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs): RateLimiterHandler => {
+export function rateLimiter(...[mode, key, identifiers, opts]: RateLimiterArgs): RateLimiterHandler {
   const { limits, functionName, name, description, rejectionType, exempt } = opts ?? {};
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
@@ -148,4 +148,4 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
   );
 
   return Object.assign(handler, { keyPrefix, buckets: mode === 'limit' ? [{ store, limits: config }] : tiers });
-};
+}

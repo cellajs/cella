@@ -6,13 +6,13 @@ import type { CustomBlockMediaTypes } from '~/modules/common/blocknote/types';
 import type { FileBlockProps } from '~/modules/common/blocknote/uploads/file-blocks';
 
 /** A text format's name makes a `file` block even when the content type says otherwise (`.ts` reads as MPEG video). */
-export const mediaTypeOf = (name: string | undefined, mimeType: string | undefined): CustomBlockMediaTypes => {
+export function mediaTypeOf(name: string | undefined, mimeType: string | undefined): CustomBlockMediaTypes {
   if (textFileTypeOf(name)) return 'file';
   if (mimeType?.startsWith('image/')) return 'image';
   if (mimeType?.startsWith('video/')) return 'video';
   if (mimeType?.startsWith('audio/')) return 'audio';
   return 'file';
-};
+}
 
 const measureImageBlobSize = (blob: Blob): Promise<{ width: number; height: number } | null> =>
   new Promise((resolve) => {
@@ -56,7 +56,7 @@ const measureVideoBlobSize = (blob: Blob): Promise<{ width: number; height: numb
   });
 
 /** Reads a media file's pixel size or a text file's first lines; a binary file under a text name gets no excerpt. */
-export const readFileFacts = async (blob: Blob, mimeType: string | undefined, name?: string): Promise<Partial<FileBlockProps>> => {
+export async function readFileFacts(blob: Blob, mimeType: string | undefined, name?: string): Promise<Partial<FileBlockProps>> {
   const type = mediaTypeOf(name, mimeType);
   if (type === 'image') return (await measureImageBlobSize(blob)) ?? {};
   if (type === 'video') return (await measureVideoBlobSize(blob)) ?? {};
@@ -65,4 +65,4 @@ export const readFileFacts = async (blob: Blob, mimeType: string | undefined, na
   // A character takes at most four bytes in UTF-8
   const excerpt = excerptOf(await blob.slice(0, excerptLength * 4).text(), format);
   return excerpt.includes('\u0000') || excerpt.includes('\uFFFD') ? {} : { excerpt };
-};
+}

@@ -141,59 +141,6 @@ interface EdgeTiming {
 // A line no mode times draws from the start, over the fade time.
 const fallbackTiming: EdgeTiming = { delay: 0, duration: animTimeline.fade };
 
-// `lead` is the pause before the mode-specific node appears: the full hold on first reveal, 0 on a toggle.
-// `foldAt` is when the last worker line has pulled back in Part 4, which runs on its own clock from the switch.
-const buildTimeline = (lead: number, foldAt = 0) => {
-  const cdcAt = animTimeline.fade + lead;
-  const replicationAt = cdcAt + animTimeline.cdcIn + animTimeline.gap;
-  const cdcSqlAt = replicationAt + animTimeline.draw + animTimeline.gap;
-  const websocketAt = cdcSqlAt + animTimeline.sqlDraw + animTimeline.gap;
-  const sseAt = websocketAt + animTimeline.draw + animTimeline.gap;
-
-  // The Yjs timeline adds the collaboration path to the full CDC flow.
-  const yjsAt = sseAt + animTimeline.draw + animTimeline.gap;
-  const yjsWebsocketAt = yjsAt + animTimeline.cdcIn + animTimeline.gap;
-  const yjsPersistAt = yjsWebsocketAt + animTimeline.draw + animTimeline.gap;
-  const yjsSaveAt = yjsPersistAt + animTimeline.sqlDraw + animTimeline.gap;
-
-  // The VM timeline: fold, widen, then draw the two connections to the VM.
-  const vmDrawAt = foldAt + foldTimeline.morph + animTimeline.gap;
-  const vmAt = { fold: foldAt, workers: foldAt + foldTimeline.swap };
-
-  // A node no mode delays shows from the start.
-  const nodeDelay: Record<SyncMode, Partial<Record<NodeKey, number>>> = {
-    rest: {},
-    cdc: { cdc: cdcAt },
-    yjs: { cdc: cdcAt, yjs: yjsAt },
-    vm: {},
-  };
-
-  const cdcEdgeTiming = {
-    'cdc-database': { delay: cdcSqlAt, duration: animTimeline.sqlDraw },
-    'database-cdc': { delay: replicationAt, duration: animTimeline.draw },
-    'cdc-api': { delay: websocketAt, duration: animTimeline.draw },
-    'api-client': { delay: sseAt, duration: animTimeline.draw },
-  };
-
-  const edgeTiming: Record<SyncMode, Partial<Record<string, EdgeTiming>>> = {
-    rest: {},
-    cdc: cdcEdgeTiming,
-    yjs: {
-      ...cdcEdgeTiming,
-      'client-yjs': { delay: yjsWebsocketAt, duration: animTimeline.draw },
-      'yjs-database': { delay: yjsPersistAt, duration: animTimeline.sqlDraw },
-      'yjs-api': { delay: yjsSaveAt, duration: animTimeline.draw },
-    },
-    vm: {
-      'api-client': { delay: vmDrawAt, duration: animTimeline.draw },
-      'vm-wal': { delay: vmDrawAt, duration: animTimeline.draw },
-      'vm-socket': { delay: vmDrawAt + animTimeline.gap, duration: animTimeline.draw },
-    },
-  };
-
-  return { nodeDelay, edgeTiming, vmAt };
-};
-
 // Runs of the 0.6 s dash cycle per start: 4.8 s, under the five seconds after which moving content needs a pause control.
 const dashRuns = 8;
 
@@ -218,86 +165,6 @@ interface Geometry {
   height: number;
   centers: Record<string, Point>;
   halves: Record<string, { w: number; h: number }>;
-}
-
-/** The unit vector along `(dx, dy)`; `(0, 0)` for a zero-length one. */
-const unitVector = (dx: number, dy: number) => {
-  const len = Math.hypot(dx, dy) || 1;
-  return { ux: dx / len, uy: dy / len };
-};
-
-// A bidirectional stream splits into two collinear halves with a center gap, so its dashes flow outward.
-const splitDirections = (line: Line) => {
-  const { ux, uy } = unitVector(line.x2 - line.x1, line.y2 - line.y1);
-  const gap = 3;
-  const mx = (line.x1 + line.x2) / 2;
-  const my = (line.y1 + line.y2) / 2;
-  return [
-    { direction: 'fwd', seg: { x1: mx + ux * gap, y1: my + uy * gap, x2: line.x2, y2: line.y2 } },
-    { direction: 'rev', seg: { x1: mx - ux * gap, y1: my - uy * gap, x2: line.x1, y2: line.y1 } },
-  ];
-};
-
-// How far a line ends from a node's center: where it leaves the box, plus the padding.
-const trimOf = (geometry: Geometry, key: NodeKey, ux: number, uy: number) => {
-  const { w, h } = geometry.halves[key];
-  return Math.min(w / Math.abs(ux), h / Math.abs(uy)) + edgePadding;
-};
-
-interface ArrowMarkerProps {
-  id: string;
-  fill: string;
-}
-
-function ArrowMarker({ id, fill }: ArrowMarkerProps) {
-  return (
-    <marker id={id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill={fill} />
-    </marker>
-  );
-}
-
-interface EdgeGroupProps {
-  id: string;
-  line: Line;
-  onHover: (id: string | null) => void;
-  children: ReactNode;
-}
-
-/** An edge's lines and label, over a wide transparent line that makes the thin one easy to hover. */
-function EdgeGroup({ id, line, onHover, children }: EdgeGroupProps) {
-  return (
-    <g onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)}>
-      <line {...line} stroke="transparent" strokeWidth={20} />
-      {children}
-    </g>
-  );
-}
-
-interface EdgeLabelProps {
-  position: Point;
-  fill: string;
-  show: boolean;
-  delay: number;
-  children: string;
-}
-
-function EdgeLabel({ position, fill, show, delay, children }: EdgeLabelProps) {
-  return (
-    <motion.text
-      x={position.x}
-      y={position.y}
-      fill={fill}
-      fontSize={11}
-      textAnchor="middle"
-      dominantBaseline="middle"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: show ? 1 : 0 }}
-      transition={{ ...fadeMotion.transition, delay }}
-    >
-      {children}
-    </motion.text>
-  );
 }
 
 export function SyncDiagram() {
@@ -648,5 +515,138 @@ export function SyncDiagram() {
         })}
       </div>
     </div>
+  );
+}
+
+// `lead` is the pause before the mode-specific node appears: the full hold on first reveal, 0 on a toggle.
+// `foldAt` is when the last worker line has pulled back in Part 4, which runs on its own clock from the switch.
+function buildTimeline(lead: number, foldAt = 0) {
+  const cdcAt = animTimeline.fade + lead;
+  const replicationAt = cdcAt + animTimeline.cdcIn + animTimeline.gap;
+  const cdcSqlAt = replicationAt + animTimeline.draw + animTimeline.gap;
+  const websocketAt = cdcSqlAt + animTimeline.sqlDraw + animTimeline.gap;
+  const sseAt = websocketAt + animTimeline.draw + animTimeline.gap;
+
+  // The Yjs timeline adds the collaboration path to the full CDC flow.
+  const yjsAt = sseAt + animTimeline.draw + animTimeline.gap;
+  const yjsWebsocketAt = yjsAt + animTimeline.cdcIn + animTimeline.gap;
+  const yjsPersistAt = yjsWebsocketAt + animTimeline.draw + animTimeline.gap;
+  const yjsSaveAt = yjsPersistAt + animTimeline.sqlDraw + animTimeline.gap;
+
+  // The VM timeline: fold, widen, then draw the two connections to the VM.
+  const vmDrawAt = foldAt + foldTimeline.morph + animTimeline.gap;
+  const vmAt = { fold: foldAt, workers: foldAt + foldTimeline.swap };
+
+  // A node no mode delays shows from the start.
+  const nodeDelay: Record<SyncMode, Partial<Record<NodeKey, number>>> = {
+    rest: {},
+    cdc: { cdc: cdcAt },
+    yjs: { cdc: cdcAt, yjs: yjsAt },
+    vm: {},
+  };
+
+  const cdcEdgeTiming = {
+    'cdc-database': { delay: cdcSqlAt, duration: animTimeline.sqlDraw },
+    'database-cdc': { delay: replicationAt, duration: animTimeline.draw },
+    'cdc-api': { delay: websocketAt, duration: animTimeline.draw },
+    'api-client': { delay: sseAt, duration: animTimeline.draw },
+  };
+
+  const edgeTiming: Record<SyncMode, Partial<Record<string, EdgeTiming>>> = {
+    rest: {},
+    cdc: cdcEdgeTiming,
+    yjs: {
+      ...cdcEdgeTiming,
+      'client-yjs': { delay: yjsWebsocketAt, duration: animTimeline.draw },
+      'yjs-database': { delay: yjsPersistAt, duration: animTimeline.sqlDraw },
+      'yjs-api': { delay: yjsSaveAt, duration: animTimeline.draw },
+    },
+    vm: {
+      'api-client': { delay: vmDrawAt, duration: animTimeline.draw },
+      'vm-wal': { delay: vmDrawAt, duration: animTimeline.draw },
+      'vm-socket': { delay: vmDrawAt + animTimeline.gap, duration: animTimeline.draw },
+    },
+  };
+
+  return { nodeDelay, edgeTiming, vmAt };
+}
+
+/** The unit vector along `(dx, dy)`; `(0, 0)` for a zero-length one. */
+function unitVector(dx: number, dy: number) {
+  const len = Math.hypot(dx, dy) || 1;
+  return { ux: dx / len, uy: dy / len };
+}
+
+// How far a line ends from a node's center: where it leaves the box, plus the padding.
+function trimOf(geometry: Geometry, key: NodeKey, ux: number, uy: number) {
+  const { w, h } = geometry.halves[key];
+  return Math.min(w / Math.abs(ux), h / Math.abs(uy)) + edgePadding;
+}
+
+interface ArrowMarkerProps {
+  id: string;
+  fill: string;
+}
+
+function ArrowMarker({ id, fill }: ArrowMarkerProps) {
+  return (
+    <marker id={id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill={fill} />
+    </marker>
+  );
+}
+
+// The dashes of a bidirectional stream flow outward: it splits into two collinear halves with a center gap.
+function splitDirections(line: Line) {
+  const { ux, uy } = unitVector(line.x2 - line.x1, line.y2 - line.y1);
+  const gap = 3;
+  const mx = (line.x1 + line.x2) / 2;
+  const my = (line.y1 + line.y2) / 2;
+  return [
+    { direction: 'fwd', seg: { x1: mx + ux * gap, y1: my + uy * gap, x2: line.x2, y2: line.y2 } },
+    { direction: 'rev', seg: { x1: mx - ux * gap, y1: my - uy * gap, x2: line.x1, y2: line.y1 } },
+  ];
+}
+
+interface EdgeGroupProps {
+  id: string;
+  line: Line;
+  onHover: (id: string | null) => void;
+  children: ReactNode;
+}
+
+/** An edge's lines and label, over a wide transparent line that makes the thin one easy to hover. */
+function EdgeGroup({ id, line, onHover, children }: EdgeGroupProps) {
+  return (
+    <g onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)}>
+      <line {...line} stroke="transparent" strokeWidth={20} />
+      {children}
+    </g>
+  );
+}
+
+interface EdgeLabelProps {
+  position: Point;
+  fill: string;
+  show: boolean;
+  delay: number;
+  children: string;
+}
+
+function EdgeLabel({ position, fill, show, delay, children }: EdgeLabelProps) {
+  return (
+    <motion.text
+      x={position.x}
+      y={position.y}
+      fill={fill}
+      fontSize={11}
+      textAnchor="middle"
+      dominantBaseline="middle"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: show ? 1 : 0 }}
+      transition={{ ...fadeMotion.transition, delay }}
+    >
+      {children}
+    </motion.text>
   );
 }

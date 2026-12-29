@@ -26,12 +26,6 @@ export interface EmailFrame {
   supportText: string;
 }
 
-const postalAddress = (lng: string) => {
-  const { address } = appConfig.company;
-  if (!address) return undefined;
-  return `${address.streetAddress}・${address.city}・${regionName(address.regionCode, lng)}, ${address.postalCode}`;
-};
-
 const emailTimeFormat = (lng: string) =>
   new Intl.DateTimeFormat(lng, {
     day: 'numeric',
@@ -45,13 +39,20 @@ const emailTimeFormat = (lng: string) =>
   });
 
 /** Formats `iso` for `lng` in UTC, since no user row stores a timezone; returns a non-date `iso` unchanged. */
-export const formatEmailTime = (iso: string, lng: string) => {
+export function formatEmailTime(iso: string, lng: string) {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : emailTimeFormat(lng).format(date);
-};
+}
+
+/** A request's source details on one line, without the time a room stamps; undefined outside a request or when unknown. */
+export function sourceDetailsLine(lng: string, details: RequestDetails | null) {
+  if (!details) return undefined;
+  const rows = requestDetailRows(lng, details).slice(0, -1);
+  return rows.map((row) => row.value).join(', ') || undefined;
+}
 
 /** Rows in `lng`, a row with an unknown value left out; the time row is always there and comes last. */
-const requestDetailRows = (lng: string, { at, regionCode, browser, os }: RequestDetails): RequestDetailRow[] => {
+function requestDetailRows(lng: string, { at, regionCode, browser, os }: RequestDetails): RequestDetailRow[] {
   const t = (key: 'browser' | 'browser_value' | 'country' | 'country_value' | 'time', values: Record<string, string> = {}) =>
     emailI18n.t(`backend:email.request_details.${key}`, { lng, ...values, ...plainText });
 
@@ -61,14 +62,7 @@ const requestDetailRows = (lng: string, { at, regionCode, browser, os }: Request
   if (device) rows.push({ label: t('browser'), value: device });
   rows.push({ label: t('time'), value: formatEmailTime(at, lng) });
   return rows;
-};
-
-/** A request's source details on one line, without the time a room stamps; undefined outside a request or when unknown. */
-export const sourceDetailsLine = (lng: string, details: RequestDetails | null) => {
-  if (!details) return undefined;
-  const rows = requestDetailRows(lng, details).slice(0, -1);
-  return rows.map((row) => row.value).join(', ') || undefined;
-};
+}
 
 /**
  * The frame of one send in `lng`; request details need the template's declaration and a request.
@@ -89,4 +83,10 @@ export function emailFrame<TStatic>(
     postalAddress: postalAddress(lng),
     supportText: emailI18n.t('backend:email.support_email', { lng }),
   };
+}
+
+function postalAddress(lng: string) {
+  const { address } = appConfig.company;
+  if (!address) return undefined;
+  return `${address.streetAddress}・${address.city}・${regionName(address.regionCode, lng)}, ${address.postalCode}`;
 }

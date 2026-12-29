@@ -76,13 +76,6 @@ export async function findSubjectRows(source: NotificationSource, tx: DbOrTx, id
   return rows as NotificationSubjectRow[];
 }
 
-async function loadThreadNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
-  if (source.declaration.loadThreadNames) return source.declaration.loadThreadNames(tx, ids);
-  const table: SubjectTable = getEntityTable(source.entityType);
-  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(existingRowsWhere(table, ids));
-  return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
-}
-
 // Product rows are read in a tenant transaction: on a bare connection the fail-closed RLS policy returns nothing.
 
 interface SubjectRef {
@@ -102,6 +95,13 @@ export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, s
     for (const [id, name] of found) names.set(id, name);
   }
   return names;
+}
+
+async function loadThreadNames(source: NotificationSource, tx: DbOrTx, ids: string[]) {
+  if (source.declaration.loadThreadNames) return source.declaration.loadThreadNames(tx, ids);
+  const table: SubjectTable = getEntityTable(source.entityType);
+  const rows = await tx.select({ id: table.id, name: table.name }).from(table).where(existingRowsWhere(table, ids));
+  return new Map(rows.map((row) => [String(row.id), String(row.name ?? '')]));
 }
 
 /** Groups the refs' ids per organization and entity type, for one tenant transaction and source read per group. */

@@ -22,10 +22,10 @@ export const isLinkAttachment = (attachment: Attachment): attachment is LinkAtta
  * Its `name` is the page's title, empty when the page gave none worth showing: the Link tab then asks for one.
  * @returns null when the address is no page the API fetches: a file, a page that fails, or anything but https. Offline too: the fetch would wait for the connection.
  */
-export const fetchLinkAttachment = async (
+export async function fetchLinkAttachment(
   url: string,
   { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
-): Promise<LinkAttachment | null> => {
+): Promise<LinkAttachment | null> {
   if (!onlineManager.isOnline() || !isLinkCardUrl(url) || new URL(url).protocol !== 'https:') return null;
   const resolve = queryClient.getMutationCache().build(queryClient, resolveLinkCardOptions);
   const response = await resolve.execute({ path: { organizationId }, body: { url } }).catch(() => null);
@@ -42,4 +42,4 @@ export const fetchLinkAttachment = async (
     ...homeIds,
   });
   return { ...row, linkCard: response.card };
-};
+}

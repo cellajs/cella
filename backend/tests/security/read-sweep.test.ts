@@ -29,10 +29,10 @@ interface Parameter {
 }
 
 /** The documented example of a parameter its fallback value fails: one with a pattern, or a query one with a minimum length. */
-const exampleOf = ({ in: location, example, schema }: Parameter): unknown => {
+function exampleOf({ in: location, example, schema }: Parameter): unknown {
   const fallbackFails = schema?.pattern !== undefined || (location === 'query' && (schema?.minLength ?? 0) > 0);
   return fallbackFails ? (example ?? schema?.example) : undefined;
-};
+}
 interface BodySchema {
   properties?: { ops?: { properties?: Record<string, { type?: string | string[]; enum?: unknown[] }> } };
 }

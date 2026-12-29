@@ -61,13 +61,13 @@ export const mediaUploadsExtension = createExtension(() => ({
 }));
 
 /** Every editor of the custom schema has this store: its media blocks register the extension. */
-export const uploadsStore = (editor: AnyBlockNoteEditor) => {
+export function uploadsStore(editor: AnyBlockNoteEditor) {
   const extension = editor.getExtension(mediaUploadsExtension);
   if (!extension) throw new Error('The editor has no media uploads extension');
   return extension.store;
-};
+}
 
-export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on: boolean) => {
+export function flagUploading(editor: AnyBlockNoteEditor, blockIds: string[], on: boolean) {
   uploadsStore(editor).setState((state) => {
     const uploading = new Set(state.uploading);
     for (const id of blockIds) {
@@ -76,18 +76,18 @@ export const flagUploading = (editor: AnyBlockNoteEditor, blockIds: string[], on
     }
     return { ...state, uploading };
   });
-};
+}
 
 /** Opens the upload dialog for files added at `addAt`; null closes the dialog. */
-export const setAddAt = (editor: AnyBlockNoteEditor, addAt: AddTarget | null) => {
+export function setAddAt(editor: AnyBlockNoteEditor, addAt: AddTarget | null) {
   uploadsStore(editor).setState((state) => {
     const same = state.addAt?.blockId === addAt?.blockId && state.addAt?.look === addAt?.look;
     return same ? state : { ...state, addAt };
   });
-};
+}
 
 /** Sets the fallback blocks of uploading blocks, by their index in `blockIds`; without `fallbackOf` drops them. */
-export const setUploadFallbacks = (editor: AnyBlockNoteEditor, blockIds: string[], fallbackOf?: (index: number) => Fallback) => {
+export function setUploadFallbacks(editor: AnyBlockNoteEditor, blockIds: string[], fallbackOf?: (index: number) => Fallback) {
   uploadsStore(editor).setState((state) => {
     const next = new Map(state.fallbacks);
     for (const [index, id] of blockIds.entries()) {
@@ -96,12 +96,12 @@ export const setUploadFallbacks = (editor: AnyBlockNoteEditor, blockIds: string[
     }
     return { ...state, fallbacks: next };
   });
-};
+}
 
 /** Uploads end in the editor while it is mounted and through `holdDocument` after it unmounts. */
-export const setUploadsDocument = (editor: AnyBlockNoteEditor, document: Pick<MediaUploadsState, 'unmounted' | 'holdDocument'>) => {
+export function setUploadsDocument(editor: AnyBlockNoteEditor, document: Pick<MediaUploadsState, 'unmounted' | 'holdDocument'>) {
   uploadsStore(editor).setState((state) => ({ ...state, ...document }));
-};
+}
 
 const sameEntries = (a: ReadonlyMap<string, Uploader>, b: ReadonlyMap<string, Uploader>) =>
   a.size === b.size && [...a].every(([id, { by, name }]) => b.get(id)?.by === by && b.get(id)?.name === name);
@@ -110,7 +110,7 @@ const sameEntries = (a: ReadonlyMap<string, Uploader>, b: ReadonlyMap<string, Up
 const isClaim = (value: unknown): value is Record<string, unknown> & { blocks: unknown[] } => isRecord(value) && Array.isArray(value.blocks);
 
 /** Keeps `elsewhere` in step with the presence claims until the returned function runs. */
-export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awareness) => {
+export function watchUploadsElsewhere(editor: AnyBlockNoteEditor, awareness: Awareness) {
   const read = () => {
     const elsewhere = new Map<string, Uploader>();
     let claimsComplete = true;
@@ -135,7 +135,7 @@ export const watchUploadsElsewhere = (editor: AnyBlockNoteEditor, awareness: Awa
   read();
   awareness.on('change', read);
   return () => awareness.off('change', read);
-};
+}
 
 /** Upload start in ms, from the placeholder's UUID v7 id (first 48 bits); null for any other id. */
 export const uploadStartOf = (blockId: string) =>

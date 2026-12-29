@@ -13,6 +13,29 @@ for (const id of seenStore.getState().flushedIds) markedIds.add(id);
 let sharedObserver: IntersectionObserver | null = null;
 let observerRefCount = 0;
 
+interface SeenObserverProps {
+  /** A product row with its ancestor id columns, which pick the channel its view counts under. */
+  row: Record<string, unknown> & { id: string; entityType: ProductEntityType; organizationId: string };
+}
+
+/** Draws nothing: it marks the row seen once its place enters the viewport. */
+export function SeenObserver({ row }: SeenObserverProps) {
+  const { id: productId, entityType: productType, organizationId } = row;
+  if (markedIds.has(productId)) return null;
+
+  const observe = (node: HTMLSpanElement) => {
+    elementMeta.set(node, { organizationId, channelId: getSeenChannelId(productType, row), productType, productId });
+    retainObserver().observe(node);
+    return () => {
+      elementMeta.delete(node);
+      sharedObserver?.unobserve(node);
+      releaseObserver();
+    };
+  };
+
+  return <span ref={observe} data-entity-id={productId} aria-hidden className="pointer-events-none absolute inset-0" />;
+}
+
 function retainObserver() {
   observerRefCount++;
   sharedObserver ??= new IntersectionObserver(
@@ -52,27 +75,4 @@ function releaseObserver() {
   sharedObserver.disconnect();
   sharedObserver = null;
   observerRefCount = 0;
-}
-
-interface SeenObserverProps {
-  /** A product row with its ancestor id columns, which pick the channel its view counts under. */
-  row: Record<string, unknown> & { id: string; entityType: ProductEntityType; organizationId: string };
-}
-
-/** Draws nothing: it marks the row seen once its place enters the viewport. */
-export function SeenObserver({ row }: SeenObserverProps) {
-  const { id: productId, entityType: productType, organizationId } = row;
-  if (markedIds.has(productId)) return null;
-
-  const observe = (node: HTMLSpanElement) => {
-    elementMeta.set(node, { organizationId, channelId: getSeenChannelId(productType, row), productType, productId });
-    retainObserver().observe(node);
-    return () => {
-      elementMeta.delete(node);
-      sharedObserver?.unobserve(node);
-      releaseObserver();
-    };
-  };
-
-  return <span ref={observe} data-entity-id={productId} aria-hidden className="pointer-events-none absolute inset-0" />;
 }

@@ -101,13 +101,13 @@ export const deepRow = (input: {
 }): RowToCheck => ({ ...input }) as RowToCheck;
 
 /** Rules with one read cell of `entityType` per channel level and role, written as data: `readValue` decides each cell. */
-export const deepReadRules = (
+export function deepReadRules(
   readValue: (channelType: DeepChannelType, role: string) => PolicyCellInput,
   hierarchy: EntityHierarchy = deepHierarchy,
   entityType: 'item' | 'user' = 'item',
-): PermissionRules => {
+): PermissionRules {
   const entries = objectEntries(deepChannelRoles).flatMap(([channelType, roles]) =>
     roles.map((role) => policyEntry(channelType, role, { read: readValue(channelType, role) })),
   );
   return rulesOf(hierarchy, { [entityType]: entries } as PolicyMatrix);
-};
+}

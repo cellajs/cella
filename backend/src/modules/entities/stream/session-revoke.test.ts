@@ -8,7 +8,7 @@ import { streamSubscriberManager } from './subscriber-manager';
 
 const user = 'user-revoke';
 
-const register = (sessionId: string) => {
+function register(sessionId: string) {
   const stream = { aborted: false, written: [] as unknown[] };
   Object.assign(stream, {
     writeSSE: async (message: unknown) => void stream.written.push(message),
@@ -17,7 +17,7 @@ const register = (sessionId: string) => {
   const subscriber = { id: sessionId, stream, userId: user, sessionId, memberships: [] } as unknown as StreamSubscriber;
   streamSubscriberManager.register(subscriber, [`user:${user}`]);
   return stream;
-};
+}
 
 const errorEvent = (code: string, message: string) => ({ event: 'error', data: JSON.stringify({ code, message }) });
 const registeredIds = () => streamSubscriberManager.getByTopic(`user:${user}`).map((s) => s.id);

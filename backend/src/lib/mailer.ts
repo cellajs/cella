@@ -49,94 +49,7 @@ export function neutralizeBrevoTags(content: string, { params, htmlParams = [] }
   });
 }
 
-/** Brevo prints an HTML param raw: its value is sanitized by its `SafeHtml` policy and its tag openers are broken. */
-function withSafeHtmlParams(params: Record<string, unknown>, htmlParams: Partial<Record<string, SafeHtmlPolicy>>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(params).map(([key, value]) => {
-      const policy = htmlParams[key];
-      if (!policy) return [key, value];
-      return [key, neutralizeBrevoTags(sanitizeEmailHtml(String(value ?? ''), policy), { params: [] }, 'html')];
-    }),
-  );
-}
-
-/** Posts to Brevo's transactional endpoint, retrying 408, 429 and 5xx with backoff (Retry-After wins). */
-async function postToBrevo(apiKey: string, body: unknown): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(brevoSendUrl, {
-      method: 'POST',
-      headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(brevoTimeoutMs),
-    });
-    if (res.ok) return;
-
-    const retryable = res.status === 408 || res.status === 429 || res.status >= 500;
-    if (!retryable || attempt >= brevoMaxRetries) {
-      throw new Error(`Brevo responded ${res.status}: ${await res.text().catch(() => '')}`);
-    }
-    const retryAfterSeconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10);
-    const delayMs = retryAfterSeconds > 0 ? Math.min(retryAfterSeconds * 1000, 60_000) : 1000 * 2 ** attempt;
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-  }
-}
-
-/** A recipient's plain-text part, filled the way Brevo fills the HTML, with no placeholder or tag opener left. */
-const plainTextPart = (htmlContent: string, params: Record<string, unknown>) => {
-  const filled = htmlContent.replace(/\{\{params\.([A-Za-z0-9_]+)(\|safe)?\}\}/g, (_, key: string, safe?: string) => {
-    const value = String(params[key] ?? '');
-    return safe ? value : escapeString(value);
-  });
-  return neutralizeBrevoTags(htmlToText(filled), { params: [] }, 'text');
-};
-
 const subjectMaxChars = 150;
-
-/** A one-line subject of at most `subjectMaxChars` characters, ending in `…` when cut. */
-function sanitizeEmailSubject(value: string): string {
-  const subject = value
-    .normalize('NFC')
-    .replace(/[\r\n]+/g, ' ') // no newlines in headers
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: explicit control-char strip is the purpose of this sanitizer.
-    .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  return subject.length > subjectMaxChars ? `${subject.slice(0, subjectMaxChars - 1)}…` : subject;
-}
-
-interface Batch {
-  /** The template's name, which a monitor counts each mail of the batch under. */
-  name: string;
-  subject: string;
-  html: string;
-  versions: { to: { email: string }[]; params: Record<string, unknown> }[];
-  replyTo: string | undefined;
-  /** The template's declared HTML params, keyed like the versions' params. */
-  htmlParams: Partial<Record<string, SafeHtmlPolicy>>;
-  /** Headers of each message; `X-Request-Id` leads support from "show original" to the request's log lines. */
-  headers: Record<string, string>;
-}
-
-async function sendBatch({ name, subject, html, versions, replyTo, htmlParams, headers }: Batch): Promise<void> {
-  if (!env.BREVO_API_KEY) return;
-
-  const params = Object.keys(versions[0]?.params ?? {});
-  const placeholders = { params, htmlParams: Object.keys(htmlParams).filter((key) => htmlParams[key]) };
-  const htmlContent = neutralizeBrevoTags(html, placeholders, 'html');
-  await postToBrevo(env.BREVO_API_KEY, {
-    subject: neutralizeBrevoTags(sanitizeEmailSubject(subject || `${appConfig.name} message`), { params }, 'text'),
-    htmlContent,
-    sender: { name: appConfig.name, email: appConfig.senderEmail },
-    replyTo: { email: replyTo || appConfig.supportEmail },
-    ...(Object.keys(headers).length ? { headers } : {}),
-    messageVersions: versions.map((version) => {
-      const versionParams = withSafeHtmlParams(version.params, htmlParams);
-      return { ...version, params: versionParams, textContent: plainTextPart(htmlContent, versionParams) };
-    }),
-  });
-  // One named event per mail Brevo accepted.
-  for (const _version of versions) sendNamedEvent('email.sent', { key: 'template', value: name });
-}
 
 /** An anonymous account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
 const isUndeliverable = (email: string) => email.toLowerCase().endsWith('.invalid');
@@ -211,3 +124,90 @@ export const mailer = {
     if (failures.length) throw new AggregateError(failures, `${failures.length} email batch(es) failed`);
   },
 };
+
+interface Batch {
+  /** The template's name, which a monitor counts each mail of the batch under. */
+  name: string;
+  subject: string;
+  html: string;
+  versions: { to: { email: string }[]; params: Record<string, unknown> }[];
+  replyTo: string | undefined;
+  /** The template's declared HTML params, keyed like the versions' params. */
+  htmlParams: Partial<Record<string, SafeHtmlPolicy>>;
+  /** Headers of each message; `X-Request-Id` leads support from "show original" to the request's log lines. */
+  headers: Record<string, string>;
+}
+
+async function sendBatch({ name, subject, html, versions, replyTo, htmlParams, headers }: Batch): Promise<void> {
+  if (!env.BREVO_API_KEY) return;
+
+  const params = Object.keys(versions[0]?.params ?? {});
+  const placeholders = { params, htmlParams: Object.keys(htmlParams).filter((key) => htmlParams[key]) };
+  const htmlContent = neutralizeBrevoTags(html, placeholders, 'html');
+  await postToBrevo(env.BREVO_API_KEY, {
+    subject: neutralizeBrevoTags(sanitizeEmailSubject(subject || `${appConfig.name} message`), { params }, 'text'),
+    htmlContent,
+    sender: { name: appConfig.name, email: appConfig.senderEmail },
+    replyTo: { email: replyTo || appConfig.supportEmail },
+    ...(Object.keys(headers).length ? { headers } : {}),
+    messageVersions: versions.map((version) => {
+      const versionParams = withSafeHtmlParams(version.params, htmlParams);
+      return { ...version, params: versionParams, textContent: plainTextPart(htmlContent, versionParams) };
+    }),
+  });
+  // One named event per mail Brevo accepted.
+  for (const _version of versions) sendNamedEvent('email.sent', { key: 'template', value: name });
+}
+
+/** Posts to Brevo's transactional endpoint, retrying 408, 429 and 5xx with backoff (Retry-After wins). */
+async function postToBrevo(apiKey: string, body: unknown): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(brevoSendUrl, {
+      method: 'POST',
+      headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(brevoTimeoutMs),
+    });
+    if (res.ok) return;
+
+    const retryable = res.status === 408 || res.status === 429 || res.status >= 500;
+    if (!retryable || attempt >= brevoMaxRetries) {
+      throw new Error(`Brevo responded ${res.status}: ${await res.text().catch(() => '')}`);
+    }
+    const retryAfterSeconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10);
+    const delayMs = retryAfterSeconds > 0 ? Math.min(retryAfterSeconds * 1000, 60_000) : 1000 * 2 ** attempt;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
+/** A one-line subject of at most `subjectMaxChars` characters, ending in `…` when cut. */
+function sanitizeEmailSubject(value: string): string {
+  const subject = value
+    .normalize('NFC')
+    .replace(/[\r\n]+/g, ' ') // no newlines in headers
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: explicit control-char strip is the purpose of this sanitizer.
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return subject.length > subjectMaxChars ? `${subject.slice(0, subjectMaxChars - 1)}…` : subject;
+}
+
+/** Brevo prints an HTML param raw: its value is sanitized by its `SafeHtml` policy and its tag openers are broken. */
+function withSafeHtmlParams(params: Record<string, unknown>, htmlParams: Partial<Record<string, SafeHtmlPolicy>>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => {
+      const policy = htmlParams[key];
+      if (!policy) return [key, value];
+      return [key, neutralizeBrevoTags(sanitizeEmailHtml(String(value ?? ''), policy), { params: [] }, 'html')];
+    }),
+  );
+}
+
+/** A recipient's plain-text part, filled the way Brevo fills the HTML, with no placeholder or tag opener left. */
+function plainTextPart(htmlContent: string, params: Record<string, unknown>) {
+  const filled = htmlContent.replace(/\{\{params\.([A-Za-z0-9_]+)(\|safe)?\}\}/g, (_, key: string, safe?: string) => {
+    const value = String(params[key] ?? '');
+    return safe ? value : escapeString(value);
+  });
+  return neutralizeBrevoTags(htmlToText(filled), { params: [] }, 'text');
+}

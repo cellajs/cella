@@ -40,7 +40,7 @@ export const memberQueryKeys = keys;
 const inviteBatches = (emails: string[]) => chunks(emails, inviteBatchMax);
 
 /** A failing first batch throws; a later failure returns the sent results and every address left as `unsent`. */
-export const sendInBatches = async <T>(emails: string[], send: (batch: string[]) => Promise<T>) => {
+export async function sendInBatches<T>(emails: string[], send: (batch: string[]) => Promise<T>) {
   const batches = inviteBatches(emails);
   const results: T[] = [];
   for (const [index, batch] of batches.entries()) {
@@ -52,7 +52,7 @@ export const sendInBatches = async <T>(emails: string[], send: (batch: string[])
     }
   }
   return { results, unsent: [] as string[] };
-};
+}
 
 export const inviteCheckQueryOptions = (channel: OrgChannel, emails: string[]) =>
   queryOptions({
@@ -67,7 +67,7 @@ export const inviteCheckQueryOptions = (channel: OrgChannel, emails: string[]) =
     staleTime: 30_000,
   });
 
-export const membersListQueryOptions = (params: MembersListParams) => {
+export function membersListQueryOptions(params: MembersListParams) {
   const {
     channelId,
     organizationId,
@@ -89,9 +89,9 @@ export const membersListQueryOptions = (params: MembersListParams) => {
     ...tokenPaging(limit, (page, signal) => fetchMembersPage(query, { organizationId }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
-};
+}
 
-export const channelInvitationsQueryOptions = (params: ChannelInvitationsListParams) => {
+export function channelInvitationsQueryOptions(params: ChannelInvitationsListParams) {
   const { channelId, organizationId, channelType, limit = appConfig.pageSizes.invitations } = params;
   const query = { channelId, channelType };
 
@@ -99,13 +99,13 @@ export const channelInvitationsQueryOptions = (params: ChannelInvitationsListPar
     queryKey: keys.list.pending({ channelId, channelType, organizationId }),
     ...tokenPaging(limit, (page, signal) => listInvitations({ query: { ...query, ...page }, path: { organizationId }, signal })),
   });
-};
+}
 
 const fetchMembersPage = (query: MemberFilters, path: ListMembersData['path'], page: PageRequest, signal?: AbortSignal) =>
   listMembers({ query: { ...query, ...page }, path, signal });
 
 /** Reads past the cache; rows carry the counts and MFA setting the members table shows. */
-export const fetchMembersForExport = (params: MembersParams, page: PageRequest) => {
+export function fetchMembersForExport(params: MembersParams, page: PageRequest) {
   const { organizationId, q, orderBy, role, channelId, channelType } = params;
   return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: ['counts', 'mfa'] }, { organizationId }, page);
-};
+}

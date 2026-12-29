@@ -111,6 +111,21 @@ interface HierarchyStart<TRegistryRole extends string> {
   ) => HierarchyBuilder<TRegistryRole, { name: 'organization'; parent: null; role: TRole }, never>;
 }
 
+/** Starts an app's hierarchy declaration over its role registry. `user` takes no declaration: every hierarchy holds it. */
+export function createEntityHierarchy<TRegistryRole extends string>(roles: { all: readonly TRegistryRole[] }): HierarchyStart<TRegistryRole> {
+  return {
+    organization: (options) => {
+      const organization: ChannelEntry = { kind: 'channel', parent: null, ...options };
+      validateChannelRoles('organization', organization, roles.all);
+      const entities: [string, EntityEntry][] = [
+        ['user', { kind: 'user' }],
+        ['organization', organization],
+      ];
+      return hierarchyBuilder(roles.all, new Map(entities));
+    },
+  };
+}
+
 /** A builder over the entities declared so far; each declaration returns a new builder. */
 function hierarchyBuilder<TRegistryRole extends string, TChannel extends DeclaredChannel, TProduct extends DeclaredProduct>(
   registryRoles: readonly TRegistryRole[],
@@ -130,19 +145,75 @@ function hierarchyBuilder<TRegistryRole extends string, TChannel extends Declare
   };
 }
 
-/** Starts an app's hierarchy declaration over its role registry. `user` takes no declaration: every hierarchy holds it. */
-export function createEntityHierarchy<TRegistryRole extends string>(roles: { all: readonly TRegistryRole[] }): HierarchyStart<TRegistryRole> {
-  return {
-    organization: (options) => {
-      const organization: ChannelEntry = { kind: 'channel', parent: null, ...options };
-      validateChannelRoles('organization', organization, roles.all);
-      const entities: [string, EntityEntry][] = [
-        ['user', { kind: 'user' }],
-        ['organization', organization],
-      ];
-      return hierarchyBuilder(roles.all, new Map(entities));
-    },
-  };
+/** Checks one declaration against the entities declared before it. */
+function validateEntity(name: string, entry: ChannelEntry | ProductEntry, entities: Entities, registryRoles: readonly string[]): void {
+  if (entities.has(name)) throw new Error(`EntityHierarchy: entity "${name}" already defined`);
+  validateParent(name, entry, entities);
+  if (entry.kind === 'channel') validateChannelRoles(name, entry, registryRoles);
+  else validateNullableAncestors(name, entry, entities);
+}
+
+function validateParent(name: string, { kind, parent }: ChannelEntry | ProductEntry, entities: Entities): void {
+  const parentKind = parent === null ? undefined : entities.get(parent)?.kind;
+  if (!parentKind) {
+    throw new Error(`EntityHierarchy: ${kind} "${name}" references unknown parent "${parent}". Parents must be defined before children.`);
+  }
+  if (parentKind !== 'channel') {
+    throw new Error(`EntityHierarchy: ${kind} "${name}" parent "${parent}" must be a channel entity, but it is a ${parentKind} entity.`);
+  }
+}
+
+/** The organization id stays non-null: counters, seq scoping and permissions need it. */
+function validateNullableAncestors(name: string, { parent, nullableAncestors = [] }: ProductEntry, entities: Entities): void {
+  const chain = [parent, ...ancestorsOf(parent, entities)];
+  for (const [i, ancestor] of nullableAncestors.entries()) {
+    const invalid = (problem: string) => new Error(`EntityHierarchy: product "${name}" ${problem}`);
+    if (nullableAncestors.indexOf(ancestor) !== i) throw invalid(`has duplicate nullableAncestor "${ancestor}"`);
+    if (!chain.includes(ancestor)) throw invalid(`nullableAncestor "${ancestor}" is not an ancestor. Ancestor chain: ${chain.join(' > ')}.`);
+    if (ancestor === 'organization') throw invalid(`nullableAncestor "${ancestor}" is the organization and must stay non-null.`);
+  }
+}
+
+/** The strict ancestor chain of `entityType`, most-specific first, the organization last. */
+function ancestorsOf(entityType: string, entities: Entities): string[] {
+  const entry = entities.get(entityType);
+  if (!entry || entry.kind === 'user' || entry.parent === null) return [];
+  return [entry.parent, ...ancestorsOf(entry.parent, entities)];
+}
+
+/** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
+function validateParticipant(entities: Entities): void {
+  const channels = [...entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
+  const channelBelow = channels.some(({ parent }) => parent !== null);
+  for (const { name, parent, roles, elevated, drafts } of channels) {
+    const position = roles.indexOf(participantRole);
+    if (parent !== null) {
+      if (position < 0) continue;
+      throw new Error(
+        `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
+      );
+    }
+    if (!channelBelow && position >= 0) {
+      throw new Error(
+        `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
+          'Remove the role, or declare a channel below the organization.',
+      );
+    }
+    if (channelBelow && position !== roles.length - 1) {
+      throw new Error(
+        `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
+          `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
+      );
+    }
+    if (channelBelow && roles.length < 2) {
+      throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
+    }
+    if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
+      throw new Error(
+        `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
+      );
+    }
+  }
 }
 
 /**
@@ -293,25 +364,6 @@ export class EntityHierarchy<TChannel extends DeclaredChannel = DeclaredChannel,
   };
 }
 
-/** The strict ancestor chain of `entityType`, most-specific first, the organization last. */
-function ancestorsOf(entityType: string, entities: Entities): string[] {
-  const entry = entities.get(entityType);
-  if (!entry || entry.kind === 'user' || entry.parent === null) return [];
-  return [entry.parent, ...ancestorsOf(entry.parent, entities)];
-}
-
-function childrenOf(entityType: string, entities: Entities): string[] {
-  return [...entities].flatMap(([name, entry]) => (entry.kind !== 'user' && entry.parent === entityType ? [name] : []));
-}
-
-/** Every type below `entityType`, breadth-first. */
-function descendantsOf(entityType: string, entities: Entities): string[] {
-  const descendants = childrenOf(entityType, entities);
-  // The array iterator also visits the children pushed while it runs.
-  for (const descendant of descendants) descendants.push(...childrenOf(descendant, entities));
-  return descendants;
-}
-
 /** Everything the hierarchy knows about one entity type; a list that does not apply to its kind is empty. */
 interface EntityFacts<TChannelName extends string = string, TProductName extends string = string, TRole extends string = string> {
   kind: EntityEntry['kind'] | undefined;
@@ -349,30 +401,24 @@ function resolveFacts(entityType: string, entities: Entities): EntityFacts {
   };
 }
 
+/** Every type below `entityType`, breadth-first. */
+function descendantsOf(entityType: string, entities: Entities): string[] {
+  const descendants = childrenOf(entityType, entities);
+  // The array iterator also visits the children pushed while it runs.
+  for (const descendant of descendants) descendants.push(...childrenOf(descendant, entities));
+  return descendants;
+}
+
+function childrenOf(entityType: string, entities: Entities): string[] {
+  return [...entities].flatMap(([name, entry]) => (entry.kind !== 'user' && entry.parent === entityType ? [name] : []));
+}
+
 /** The facts of a type the hierarchy does not declare. */
 const undeclared = resolveFacts('', new Map());
 
 function requireRole<TRole extends string>(role: TRole | undefined, channelType: string): TRole {
   if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
   return role;
-}
-
-/** Checks one declaration against the entities declared before it. */
-function validateEntity(name: string, entry: ChannelEntry | ProductEntry, entities: Entities, registryRoles: readonly string[]): void {
-  if (entities.has(name)) throw new Error(`EntityHierarchy: entity "${name}" already defined`);
-  validateParent(name, entry, entities);
-  if (entry.kind === 'channel') validateChannelRoles(name, entry, registryRoles);
-  else validateNullableAncestors(name, entry, entities);
-}
-
-function validateParent(name: string, { kind, parent }: ChannelEntry | ProductEntry, entities: Entities): void {
-  const parentKind = parent === null ? undefined : entities.get(parent)?.kind;
-  if (!parentKind) {
-    throw new Error(`EntityHierarchy: ${kind} "${name}" references unknown parent "${parent}". Parents must be defined before children.`);
-  }
-  if (parentKind !== 'channel') {
-    throw new Error(`EntityHierarchy: ${kind} "${name}" parent "${parent}" must be a channel entity, but it is a ${parentKind} entity.`);
-  }
 }
 
 function validateChannelRoles(name: string, { roles, elevated = [], drafts }: ChannelEntry, registryRoles: readonly string[]): void {
@@ -387,50 +433,4 @@ function validateChannelRoles(name: string, { roles, elevated = [], drafts }: Ch
   // A draft nobody can be invited to prepare stays empty.
   if (drafts.prepareRoles.length === 0) throw new Error(`EntityHierarchy: channel "${name}" declares drafts without prepareRoles`);
   requireKnown(drafts.prepareRoles, roles, 'lists unknown prepare role', 'Own roles');
-}
-
-/** The organization id stays non-null: counters, seq scoping and permissions need it. */
-function validateNullableAncestors(name: string, { parent, nullableAncestors = [] }: ProductEntry, entities: Entities): void {
-  const chain = [parent, ...ancestorsOf(parent, entities)];
-  for (const [i, ancestor] of nullableAncestors.entries()) {
-    const invalid = (problem: string) => new Error(`EntityHierarchy: product "${name}" ${problem}`);
-    if (nullableAncestors.indexOf(ancestor) !== i) throw invalid(`has duplicate nullableAncestor "${ancestor}"`);
-    if (!chain.includes(ancestor)) throw invalid(`nullableAncestor "${ancestor}" is not an ancestor. Ancestor chain: ${chain.join(' > ')}.`);
-    if (ancestor === 'organization') throw invalid(`nullableAncestor "${ancestor}" is the organization and must stay non-null.`);
-  }
-}
-
-/** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
-function validateParticipant(entities: Entities): void {
-  const channels = [...entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
-  const channelBelow = channels.some(({ parent }) => parent !== null);
-  for (const { name, parent, roles, elevated, drafts } of channels) {
-    const position = roles.indexOf(participantRole);
-    if (parent !== null) {
-      if (position < 0) continue;
-      throw new Error(
-        `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
-      );
-    }
-    if (!channelBelow && position >= 0) {
-      throw new Error(
-        `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
-          'Remove the role, or declare a channel below the organization.',
-      );
-    }
-    if (channelBelow && position !== roles.length - 1) {
-      throw new Error(
-        `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
-          `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
-      );
-    }
-    if (channelBelow && roles.length < 2) {
-      throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
-    }
-    if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
-      throw new Error(
-        `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
-      );
-    }
-  }
 }

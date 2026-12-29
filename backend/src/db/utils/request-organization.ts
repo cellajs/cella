@@ -10,13 +10,13 @@ import type { OrganizationIdContext } from '#/core/context';
  * The organization id `tenantGuard` and `orgGuard` set for this request.
  * @throws AppError 500 `server_error` when it is missing: the route was defined without those guards.
  */
-export const requestOrganizationId = (ctx: OrganizationIdContext, entityType?: EntityType): string => {
+export function requestOrganizationId(ctx: OrganizationIdContext, entityType?: EntityType): string {
   const { organizationId } = ctx.var;
   if (!organizationId) {
     throw new AppError(500, 'server_error', 'error', { entityType, meta: { reason: 'Organization query without tenant and organization guards' } });
   }
   return organizationId;
-};
+}
 
 /**
  * Limits a write or a lookup by id to the request's organization; it holds no read grant.

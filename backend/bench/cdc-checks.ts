@@ -22,28 +22,6 @@ const cdcEnabled = appConfig.services.cdc.enabled !== false;
 /** Consecutive readings without replication lag, 100 ms apart, before CDC counts as caught up. */
 const caughtUpReadings = 3;
 
-async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
-  const activities = await pool.query<{ total: number }>(
-    'SELECT count(*)::int AS total FROM activities WHERE organization_id = $1 AND entity_type = ANY($2)',
-    [benchOrgId, hierarchy.productTypes],
-  );
-  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_id = $1', [benchOrgId]);
-  const totals = await pool.query<{ transactions: number; walBytes: number }>(
-    `SELECT xact_commit::float8 AS transactions, pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')::float8 AS "walBytes"
-     FROM pg_stat_database WHERE datname = current_database()`,
-  );
-  return { activities: activities.rows[0].total, counts: counters.rows.at(0)?.counts ?? {}, ...totals.rows[0] };
-}
-
-/** WAL bytes CDC has not confirmed; a confirmed position means CDC processed everything up to it. */
-async function readReplicationLag(pool: pg.Pool): Promise<number> {
-  const { rows } = await pool.query<{ lag: string }>(
-    `SELECT coalesce(max(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)), 0)::bigint AS lag
-     FROM pg_replication_slots WHERE slot_type = 'logical' AND database = current_database()`,
-  );
-  return Number(rows[0].lag);
-}
-
 /**
  * Waits until CDC has no replication lag and, when `expectedActivities` is given, has recorded that many activities.
  * @returns `caughtUpMs`: how long CDC still needed, null when it did not catch up within `timeoutMs`, 0 without CDC.
@@ -77,6 +55,28 @@ export async function settlePipeline(
   } finally {
     await pool.end();
   }
+}
+
+/** WAL bytes CDC has not confirmed; a confirmed position means CDC processed everything up to it. */
+async function readReplicationLag(pool: pg.Pool): Promise<number> {
+  const { rows } = await pool.query<{ lag: string }>(
+    `SELECT coalesce(max(pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)), 0)::bigint AS lag
+     FROM pg_replication_slots WHERE slot_type = 'logical' AND database = current_database()`,
+  );
+  return Number(rows[0].lag);
+}
+
+async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
+  const activities = await pool.query<{ total: number }>(
+    'SELECT count(*)::int AS total FROM activities WHERE organization_id = $1 AND entity_type = ANY($2)',
+    [benchOrgId, hierarchy.productTypes],
+  );
+  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_id = $1', [benchOrgId]);
+  const totals = await pool.query<{ transactions: number; walBytes: number }>(
+    `SELECT xact_commit::float8 AS transactions, pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')::float8 AS "walBytes"
+     FROM pg_stat_database WHERE datname = current_database()`,
+  );
+  return { activities: activities.rows[0].total, counts: counters.rows.at(0)?.counts ?? {}, ...totals.rows[0] };
 }
 
 /** Lists how CDC's record of a run differs from the scenario's `bench.rows_*` counters; unset counters are skipped. */

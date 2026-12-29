@@ -30,11 +30,11 @@ interface ChannelListInput {
  * @throws AppError 403 when `role`/`excludeHidden` filters another user's list, or when `memberUserId` is unseen/missing
  * to a caller who does not see every account.
  */
-export const resolveChannelListFilters = async (
+export async function resolveChannelListFilters(
   ctx: UserContext,
   channelType: ChannelEntityType,
   { memberUserId, role, excludeHidden, scope, organizationId }: ChannelListInput,
-): Promise<ChannelListNarrowing> => {
+): Promise<ChannelListNarrowing> {
   if (scope === 'organization') {
     // Reject incompatible membership filters under organization scope.
     if (!organizationId || memberUserId || role) {
@@ -57,7 +57,7 @@ export const resolveChannelListFilters = async (
   }
 
   return { readsAs: 'own', channelIds: ownChannelIds(ctx, channelType, { role, excludeHidden }) };
-};
+}
 
 interface ListedIncluded {
   membership?: MembershipBase;

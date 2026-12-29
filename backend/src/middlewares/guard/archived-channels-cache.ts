@@ -14,7 +14,7 @@ const noArchivedChannels: ReadonlySet<string> = new Set();
 const tablesBelowOrganization = () => hierarchy.channelTypesBelowOrganization.map((channelType: ChannelEntityType) => channelTables[channelType]());
 
 /** The organization's archived channel ids, cached for 10 seconds. */
-export const loadArchivedChannelIds = (ctx: DbContext, organizationId: string): Promise<ReadonlySet<string>> => {
+export function loadArchivedChannelIds(ctx: DbContext, organizationId: string): Promise<ReadonlySet<string>> {
   const tables = tablesBelowOrganization();
   if (!tables.length) return Promise.resolve(noArchivedChannels);
 
@@ -24,9 +24,9 @@ export const loadArchivedChannelIds = (ctx: DbContext, organizationId: string): 
     const { rows } = await ctx.var.db.execute<{ id: string }>(sql.join(selects, sql` UNION ALL `));
     return new Set(rows.map(({ id }) => id));
   });
-};
+}
 
 /** After a channel of the organization is archived or unarchived. */
-export const dropArchivedChannelIds = (organizationId: string): void => {
+export function dropArchivedChannelIds(organizationId: string): void {
   archivedChannelCache.delete(organizationId);
-};
+}

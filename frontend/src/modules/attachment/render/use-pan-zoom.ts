@@ -40,31 +40,6 @@ const fit: View = { zoom: 1, offset: centred };
 /** The viewport carries the view as custom properties, so a gesture moves the layer without a render. */
 const layerStyle = { transform: 'matrix(var(--zoom),0,0,var(--zoom),var(--pan-x),var(--pan-y))' };
 
-/** The view at a new zoom that holds `anchor` (pixels from the viewport centre) in place on screen. */
-function zoomAt({ zoom, offset }: View, nextZoom: number, anchor: Offset = centred): View {
-  const next = Math.min(maxZoom, Math.max(minZoom, nextZoom));
-  if (next <= 1) return { zoom: next, offset: centred };
-  const scale = next / zoom;
-  return { zoom: next, offset: { x: anchor.x + (offset.x - anchor.x) * scale, y: anchor.y + (offset.y - anchor.y) * scale } };
-}
-
-function fromCentre(viewport: Element, { x, y }: Offset): Offset {
-  const rect = viewport.getBoundingClientRect();
-  return { x: x - (rect.left + rect.width / 2), y: y - (rect.top + rect.height / 2) };
-}
-
-/** Midpoint and spread of the pressed pointers: a single pointer is its own midpoint, with no spread. */
-function measure(pointers: Map<number, Offset>) {
-  const [a = centred, b = a] = pointers.values();
-  return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, spread: Math.hypot(b.x - a.x, b.y - a.y) };
-}
-
-function writeView(viewport: HTMLElement, { zoom, offset }: View) {
-  viewport.style.setProperty('--zoom', `${zoom}`);
-  viewport.style.setProperty('--pan-x', `${offset.x}`);
-  viewport.style.setProperty('--pan-y', `${offset.y}`);
-}
-
 const blockPageWheel = (event: Event) => event.preventDefault();
 
 /** Spread `panProps` on the viewport and put `layerStyle` on the layer inside it that holds the image. */
@@ -227,4 +202,29 @@ export function usePanZoom(onBackdropClick?: () => void) {
       setRotation(0);
     },
   };
+}
+
+/** Midpoint and spread of the pressed pointers: a single pointer is its own midpoint, with no spread. */
+function measure(pointers: Map<number, Offset>) {
+  const [a = centred, b = a] = pointers.values();
+  return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, spread: Math.hypot(b.x - a.x, b.y - a.y) };
+}
+
+/** The view at a new zoom that holds `anchor` (pixels from the viewport centre) in place on screen. */
+function zoomAt({ zoom, offset }: View, nextZoom: number, anchor: Offset = centred): View {
+  const next = Math.min(maxZoom, Math.max(minZoom, nextZoom));
+  if (next <= 1) return { zoom: next, offset: centred };
+  const scale = next / zoom;
+  return { zoom: next, offset: { x: anchor.x + (offset.x - anchor.x) * scale, y: anchor.y + (offset.y - anchor.y) * scale } };
+}
+
+function fromCentre(viewport: Element, { x, y }: Offset): Offset {
+  const rect = viewport.getBoundingClientRect();
+  return { x: x - (rect.left + rect.width / 2), y: y - (rect.top + rect.height / 2) };
+}
+
+function writeView(viewport: HTMLElement, { zoom, offset }: View) {
+  viewport.style.setProperty('--zoom', `${zoom}`);
+  viewport.style.setProperty('--pan-x', `${offset.x}`);
+  viewport.style.setProperty('--pan-y', `${offset.y}`);
 }

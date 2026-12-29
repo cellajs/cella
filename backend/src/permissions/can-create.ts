@@ -7,15 +7,6 @@ import { accessFrom } from '#/permissions/access';
 import { requireUnarchived } from '#/permissions/archive';
 import { getIsoDate } from '#/utils/iso-date';
 
-/** The row as the insert writes it, omitted fields filled in and the caller as writer; a row without `fields` omits them all. */
-const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck => {
-  const { entityType, fields = {} } = row;
-  const defaults: Record<string, unknown> = {};
-  if (hierarchy.canDraft(entityType) && fields.publishedAt === undefined)
-    defaults.publishedAt = hierarchy.isProduct(entityType) ? null : getIsoDate();
-  return { ...row, createdBy: row.createdBy ?? actorId, fields: { ...fields, ...defaults } };
-};
-
 /**
  * Create check with no fallback to a channel above: `rowToCheck` and `rowToCheckFrom` reject an omitted ancestor id.
  * `resolveRowHome` calls it after returning 404 to a caller who cannot read the home channel.
@@ -24,7 +15,7 @@ const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck =>
  * @throws AppError 409 when the row identifies another organization than the request.
  * @throws AppError 500 for a row below the organization on a context without `orgGuard`.
  */
-export const requireCanCreate = (ctx: ActorContext, row: RowToCheck) => {
+export function requireCanCreate(ctx: ActorContext, row: RowToCheck) {
   const { entityType } = row;
   const access = accessFrom(ctx);
   const inserted = asInserted(row, 'visitor' in access ? undefined : access.actorId);
@@ -44,4 +35,13 @@ export const requireCanCreate = (ctx: ActorContext, row: RowToCheck) => {
   }
   const organizationId = row.channelIds.organization;
   if (organizationId && organizationId !== organization.id) throw new AppError(409, 'organization_mismatch', 'error', { entityType });
-};
+}
+
+/** The row as the insert writes it, omitted fields filled in and the caller as writer; a row without `fields` omits them all. */
+function asInserted(row: RowToCheck, actorId: string | undefined): RowToCheck {
+  const { entityType, fields = {} } = row;
+  const defaults: Record<string, unknown> = {};
+  if (hierarchy.canDraft(entityType) && fields.publishedAt === undefined)
+    defaults.publishedAt = hierarchy.isProduct(entityType) ? null : getIsoDate();
+  return { ...row, createdBy: row.createdBy ?? actorId, fields: { ...fields, ...defaults } };
+}

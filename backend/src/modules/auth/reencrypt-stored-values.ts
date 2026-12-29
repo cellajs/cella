@@ -19,16 +19,6 @@ interface Tally {
   failed: number;
 }
 
-/** Runs one rewrite and counts its result; a failure is logged and the run goes on. */
-const count = async (tally: Tally, stored: { table: string; id?: string }, rewrite: () => Promise<number>) => {
-  try {
-    tally.rewritten += await rewrite();
-  } catch (err) {
-    tally.failed++;
-    log.error('Data keys: a stored value was not rewritten', { ...stored, err });
-  }
-};
-
 const rewriteTotp = (id: string) => baseDb.transaction(async (tx) => Number(await replaceTotpUnderFirstKey({ var: { db: tx } }, { id })));
 
 /** Rewrites one connection's keys with the row locked from read to write, as a key rotation holds it. */
@@ -72,4 +62,14 @@ export async function reencryptStoredValues(): Promise<void> {
   if (tally.failed > 0) throw new Error(`Data keys: ${tally.failed} stored values were not rewritten under the first key`);
   if (tally.rewritten > 0) log.info('Data keys: rewrote stored values', { count: tally.rewritten });
   else log.info('Data keys: every stored value is under the first key');
+}
+
+/** Runs one rewrite and counts its result; a failure is logged and the run goes on. */
+async function count(tally: Tally, stored: { table: string; id?: string }, rewrite: () => Promise<number>) {
+  try {
+    tally.rewritten += await rewrite();
+  } catch (err) {
+    tally.failed++;
+    log.error('Data keys: a stored value was not rewritten', { ...stored, err });
+  }
 }

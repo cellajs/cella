@@ -38,12 +38,6 @@ export interface NavTabOptions extends PlacementListOptions {
 // Cast: generated FileRoutesById is a closed interface without index signature
 const getRoutesById = () => getRouter().routesById as unknown as Record<string, AnyRoute>;
 
-/** The layout's child routes: its tabs, and the `$ltiTab` route that opens data tabs. */
-function getChildRoutes(parentRouteId: string): AnyRoute[] {
-  const children: unknown = getRoutesById()[parentRouteId]?.children;
-  return Array.isArray(children) ? children : [];
-}
-
 const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options?.staticData?.tabsSlot;
 
 export function getTabsRouteId(slot: Slot): string | undefined {
@@ -73,6 +67,12 @@ const dataTabParam = (params: unknown) => (isRecord(params) && typeof params.lti
 const findDataTabRoute = (parentRouteId: string) => getChildRoutes(parentRouteId).find((route) => route.path === '$ltiTab');
 
 export const hostsDataTabs = (parentRouteId: string): boolean => !!findDataTabRoute(parentRouteId);
+
+/** The layout's child routes: its tabs, and the `$ltiTab` route that opens data tabs. */
+function getChildRoutes(parentRouteId: string): AnyRoute[] {
+  const children: unknown = getRoutesById()[parentRouteId]?.children;
+  return Array.isArray(children) ? children : [];
+}
 
 /** The child route whose `navTab` declares `tabId`; a data tab has none. */
 const findTabRoute = (parentRouteId: string, tabId: string) =>
@@ -134,6 +134,17 @@ export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
 
 const findRouteTab = (parentRouteId: string, leafPath: string | undefined) => getNavTabCandidates(parentRouteId).find((tab) => tab.path === leafPath);
 
+/** Gates the tabs on `allowedActions` and `pairs` and sorts them on `order`, the channel's stored order first. */
+export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: NavTabOptions = {}): PageTab[] {
+  const slot = getTabsSlot(parentRouteId);
+  if (!slot) return [];
+
+  const candidates = [...getNavTabCandidates(parentRouteId), ...getDataTabCandidates(parentRouteId, dataTabs)];
+  return resolvePlacementList(slot, candidates, options).map(({ id, path, params, ...tab }) =>
+    'text' in tab ? { id, text: tab.text, path, params } : { id, label: tab.label, resource: tab.resource, path, params },
+  );
+}
+
 function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[]) {
   const dataTabRoute = findDataTabRoute(parentRouteId);
   if (!dataTabRoute) return [];
@@ -145,17 +156,6 @@ function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[
     path: tabPath(dataTabRoute),
     params: dataTabParams(id),
   }));
-}
-
-/** Gates the tabs on `allowedActions` and `pairs` and sorts them on `order`, the channel's stored order first. */
-export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: NavTabOptions = {}): PageTab[] {
-  const slot = getTabsSlot(parentRouteId);
-  if (!slot) return [];
-
-  const candidates = [...getNavTabCandidates(parentRouteId), ...getDataTabCandidates(parentRouteId, dataTabs)];
-  return resolvePlacementList(slot, candidates, options).map(({ id, path, params, ...tab }) =>
-    'text' in tab ? { id, text: tab.text, path, params } : { id, label: tab.label, resource: tab.resource, path, params },
-  );
 }
 
 /** Skips More menu tabs, which have no page, and data tabs, which no redirect may choose: an LTI tool's tab sends the person's identity on launch. */
@@ -186,34 +186,6 @@ export interface TabGuardMatch {
 
 const tabIdAt = (parentRouteId: string, leaf: TabGuardMatch): string | undefined =>
   dataTabParam(leaf.params) ?? findRouteTab(parentRouteId, leaf.fullPath)?.id;
-
-/** The location on screen when its tab belongs to the same channel and is no More menu tab: the sheet opens over it. */
-function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: string, slotConfig?: SlotToolsConfig) {
-  const { matches: shown, resolvedLocation } = getRouter().state;
-  const shownLeaf = shown.at(-1);
-  const pathname = matches.find((match) => match.routeId === parentRouteId)?.pathname;
-  if (!resolvedLocation || !shownLeaf || shownLeaf.routeId === parentRouteId) return undefined;
-  if (!shown.some((match) => match.routeId === parentRouteId && match.pathname === pathname)) return undefined;
-  const shownTabId = tabIdAt(parentRouteId, shownLeaf);
-  return shownTabId && !showsInMoreMenu(parentRouteId, shownTabId, slotConfig) ? resolvedLocation : undefined;
-}
-
-/**
- * Opens a More menu tab's own URL as the tab on screen, or else the landing tab, with the sheet over it and the URL masked as the tab's.
- * @returns Undefined without a page tab to open it over: the tab's route then shows as a page.
- */
-function tabSheetRedirect(matches: readonly TabGuardMatch[], parentRouteId: string, tabId: string, options: Pick<NavTabOptions, 'slotConfig'>) {
-  const sheetRoute: AnyRoute = getRoutesById()[matches[matches.length - 1].routeId];
-  // The mask keeps the hash, which a settings link gives for the section the sheet scrolls to
-  const mask = { to: tabPath(sheetRoute), params: true, search: {}, hash: true } as const;
-  const background = shownTabLocation(matches, parentRouteId, options.slotConfig);
-  const state = { tabSheet: { id: tabId, backgroundBelow: !!background } };
-
-  if (background) return redirect({ href: background.publicHref, state, mask, replace: true, resetScroll: false });
-
-  const landing = resolveLandingTab(parentRouteId, options);
-  return landing && redirect({ to: landing.path, params: landing.params, search: {}, state, mask, replace: true });
-}
 
 /** `beforeLoad` guard: sends the bare parent and a hidden or rejected tab to the landing tab and opens a More menu tab over a page tab; reads no role pairs. */
 export function guardNavTabs(
@@ -250,6 +222,34 @@ export function guardNavTabs(
   const layoutRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
   const layoutPath = layoutRoute && tabPath(layoutRoute);
   if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, replace: true, hash: true });
+}
+
+/**
+ * Opens a More menu tab's own URL as the tab on screen, or else the landing tab, with the sheet over it and the URL masked as the tab's.
+ * @returns Undefined without a page tab to open it over: the tab's route then shows as a page.
+ */
+function tabSheetRedirect(matches: readonly TabGuardMatch[], parentRouteId: string, tabId: string, options: Pick<NavTabOptions, 'slotConfig'>) {
+  const sheetRoute: AnyRoute = getRoutesById()[matches[matches.length - 1].routeId];
+  // The mask keeps the hash, which a settings link gives for the section the sheet scrolls to
+  const mask = { to: tabPath(sheetRoute), params: true, search: {}, hash: true } as const;
+  const background = shownTabLocation(matches, parentRouteId, options.slotConfig);
+  const state = { tabSheet: { id: tabId, backgroundBelow: !!background } };
+
+  if (background) return redirect({ href: background.publicHref, state, mask, replace: true, resetScroll: false });
+
+  const landing = resolveLandingTab(parentRouteId, options);
+  return landing && redirect({ to: landing.path, params: landing.params, search: {}, state, mask, replace: true });
+}
+
+/** The location on screen when its tab belongs to the same channel and is no More menu tab: the sheet opens over it. */
+function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: string, slotConfig?: SlotToolsConfig) {
+  const { matches: shown, resolvedLocation } = getRouter().state;
+  const shownLeaf = shown.at(-1);
+  const pathname = matches.find((match) => match.routeId === parentRouteId)?.pathname;
+  if (!resolvedLocation || !shownLeaf || shownLeaf.routeId === parentRouteId) return undefined;
+  if (!shown.some((match) => match.routeId === parentRouteId && match.pathname === pathname)) return undefined;
+  const shownTabId = tabIdAt(parentRouteId, shownLeaf);
+  return shownTabId && !showsInMoreMenu(parentRouteId, shownTabId, slotConfig) ? resolvedLocation : undefined;
 }
 
 /** The landing tab while an arrangement hides the current one; allowed actions read empty while memberships load and never count. */

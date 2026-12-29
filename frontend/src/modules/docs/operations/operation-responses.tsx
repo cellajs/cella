@@ -19,7 +19,87 @@ const triggerClass = tw(
   'focus-inset text-foreground-soft hover:text-foreground group-data-open/accordion-header:text-foreground py-2 font-normal hover:no-underline [&>svg]:size-4 [&>svg]:translate-y-1',
 );
 
-const getStatusColor = (status: number): string => {
+/** True for a reference to a shared error component, which the backend documents once per status. */
+const isSharedError = (response: GenResponseSummary) => response.ref?.startsWith('#/components/responses/') ?? false;
+
+const isError = (response: GenResponseSummary) => response.status >= 400;
+
+const chipClass = tw('bg-muted text-foreground rounded px-1.5 py-0.5 font-mono text-xs');
+
+interface ResponsesAccordionProps {
+  responses: GenResponseSummary[];
+  operationId: string;
+  /** 'example' opens the first row, in example view. */
+  view: 'schema' | 'example';
+}
+
+export function ResponsesAccordion({ responses, operationId, view }: ResponsesAccordionProps) {
+  const { t } = useTranslation();
+  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
+  const { zodIndex, typesIndex } = useDefinitionIndexes();
+
+  const rows = responses.filter((response) => !isError(response));
+  const errors = responses.filter(isError);
+
+  if (responses.length === 0) return <div className="text-muted-foreground py-2 text-sm">{t('c:docs.no_responses_defined')}</div>;
+
+  return (
+    <Accordion defaultValue={view === 'example' && rows.length ? [String(rows[0].status)] : undefined}>
+      {rows.map((response) => {
+        const namedBody = response.name ? schemas.find((entry) => entry.name === response.name) : undefined;
+        // A response without an embedded schema takes its named body's schema from schemas.gen.json
+        const schema = response.schema ?? namedBody?.schema;
+        return (
+          <AccordionItem key={response.status} value={String(response.status)}>
+            <AccordionTrigger className={triggerClass}>
+              <div className="flex w-full items-center justify-between gap-3 pr-2">
+                <div className={cn(statusBadgeClass, getStatusColor(response.status))}>{response.status}</div>
+                <div
+                  className={cn(
+                    'link-decoration grow group-hover/accordion-header:underline group-active/accordion-header:decoration-current',
+                    view === 'example'
+                      ? 'text-muted-foreground group-data-open/accordion-header:text-foreground'
+                      : 'text-foreground group-data-open/accordion-header:text-primary',
+                  )}
+                >
+                  {response.description}
+                </div>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent>
+              {response.detail && (
+                <p className="max-w-measure text-foreground-soft px-3 pt-1 pb-3">
+                  <SpecText text={response.detail} />
+                </p>
+              )}
+              {(namedBody || response.headers) && (
+                <div className="max-w-measure flex flex-col gap-1.5 px-3 pt-1 pb-3">
+                  {/* A link cannot sit inside the trigger button: the body's schema link goes in the panel */}
+                  {namedBody && <ResponseLine label={t('c:docs.body')} chip={<SchemaLink schema={namedBody} className={chipClass} />} />}
+                  {response.headers && <ResponseHeaders headers={response.headers} />}
+                </div>
+              )}
+              {schema ? (
+                <ViewerGroup
+                  schema={schema}
+                  zodCode={getZodCodeForResponse(zodIndex, operationId, response.status, response.name)}
+                  typeCode={getTypeCodeForResponse(typesIndex, operationId, response.status)}
+                  example={response.example}
+                  defaultViewMode={view === 'example' ? 'example' : undefined}
+                />
+              ) : (
+                <div className="text-muted-foreground p-3">{t('c:docs.no_response_body')}</div>
+              )}
+            </AccordionContent>
+          </AccordionItem>
+        );
+      })}
+      {errors.length > 0 && <ErrorsItem responses={errors} operationId={operationId} />}
+    </Accordion>
+  );
+}
+
+function getStatusColor(status: number): string {
   if (status >= 200 && status < 300) {
     return 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950/50 group-hover/accordion-header:text-emerald-800 group-hover/accordion-header:bg-emerald-100 dark:group-hover/accordion-header:text-emerald-200 dark:group-hover/accordion-header:bg-emerald-900/60';
   }
@@ -33,14 +113,7 @@ const getStatusColor = (status: number): string => {
     return 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950/50 group-hover/accordion-header:text-red-800 group-hover/accordion-header:bg-red-100 dark:group-hover/accordion-header:text-red-200 dark:group-hover/accordion-header:bg-red-900/60';
   }
   return 'text-gray-700 bg-gray-50 dark:text-gray-300 dark:bg-gray-950/50 group-hover/accordion-header:text-gray-800 group-hover/accordion-header:bg-gray-100 dark:group-hover/accordion-header:text-gray-200 dark:group-hover/accordion-header:bg-gray-900/60';
-};
-
-/** True for a reference to a shared error component, which the backend documents once per status. */
-const isSharedError = (response: GenResponseSummary) => response.ref?.startsWith('#/components/responses/') ?? false;
-
-const isError = (response: GenResponseSummary) => response.status >= 400;
-
-const chipClass = tw('bg-muted text-foreground rounded px-1.5 py-0.5 font-mono text-xs');
+}
 
 interface ResponseLineProps {
   label: string;
@@ -140,79 +213,6 @@ function ErrorsItem({ responses, operationId }: { responses: GenResponseSummary[
         </dl>
       </AccordionContent>
     </AccordionItem>
-  );
-}
-
-interface ResponsesAccordionProps {
-  responses: GenResponseSummary[];
-  operationId: string;
-  /** 'example' opens the first row, in example view. */
-  view: 'schema' | 'example';
-}
-
-export function ResponsesAccordion({ responses, operationId, view }: ResponsesAccordionProps) {
-  const { t } = useTranslation();
-  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
-  const { zodIndex, typesIndex } = useDefinitionIndexes();
-
-  const rows = responses.filter((response) => !isError(response));
-  const errors = responses.filter(isError);
-
-  if (responses.length === 0) return <div className="text-muted-foreground py-2 text-sm">{t('c:docs.no_responses_defined')}</div>;
-
-  return (
-    <Accordion defaultValue={view === 'example' && rows.length ? [String(rows[0].status)] : undefined}>
-      {rows.map((response) => {
-        const namedBody = response.name ? schemas.find((entry) => entry.name === response.name) : undefined;
-        // A response without an embedded schema takes its named body's schema from schemas.gen.json
-        const schema = response.schema ?? namedBody?.schema;
-        return (
-          <AccordionItem key={response.status} value={String(response.status)}>
-            <AccordionTrigger className={triggerClass}>
-              <div className="flex w-full items-center justify-between gap-3 pr-2">
-                <div className={cn(statusBadgeClass, getStatusColor(response.status))}>{response.status}</div>
-                <div
-                  className={cn(
-                    'link-decoration grow group-hover/accordion-header:underline group-active/accordion-header:decoration-current',
-                    view === 'example'
-                      ? 'text-muted-foreground group-data-open/accordion-header:text-foreground'
-                      : 'text-foreground group-data-open/accordion-header:text-primary',
-                  )}
-                >
-                  {response.description}
-                </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent>
-              {response.detail && (
-                <p className="max-w-measure text-foreground-soft px-3 pt-1 pb-3">
-                  <SpecText text={response.detail} />
-                </p>
-              )}
-              {(namedBody || response.headers) && (
-                <div className="max-w-measure flex flex-col gap-1.5 px-3 pt-1 pb-3">
-                  {/* A link cannot sit inside the trigger button: the body's schema link goes in the panel */}
-                  {namedBody && <ResponseLine label={t('c:docs.body')} chip={<SchemaLink schema={namedBody} className={chipClass} />} />}
-                  {response.headers && <ResponseHeaders headers={response.headers} />}
-                </div>
-              )}
-              {schema ? (
-                <ViewerGroup
-                  schema={schema}
-                  zodCode={getZodCodeForResponse(zodIndex, operationId, response.status, response.name)}
-                  typeCode={getTypeCodeForResponse(typesIndex, operationId, response.status)}
-                  example={response.example}
-                  defaultViewMode={view === 'example' ? 'example' : undefined}
-                />
-              ) : (
-                <div className="text-muted-foreground p-3">{t('c:docs.no_response_body')}</div>
-              )}
-            </AccordionContent>
-          </AccordionItem>
-        );
-      })}
-      {errors.length > 0 && <ErrorsItem responses={errors} operationId={operationId} />}
-    </Accordion>
   );
 }
 

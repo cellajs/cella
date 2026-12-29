@@ -11,43 +11,6 @@ import { getScrollParent } from '~/utils/scroll-parent';
 /** Space kept between the typed line and the sheet. */
 const caretGapPx = 12;
 
-/** Scrolls the typed line above `sheetTop`: the sheet opens over the line the browser keeps above the keyboard. */
-function revealTypedLine(sheetTop: number) {
-  const selection = window.getSelection();
-  if (!selection?.rangeCount) return;
-  const range = selection.getRangeAt(0);
-  const overlap = range.getBoundingClientRect().bottom + caretGapPx - sheetTop;
-  if (overlap <= 0 || !range.startContainer.parentElement) return;
-  // BlockNote's container sets `overflow: auto` with nothing to scroll: the walk goes on to one that has.
-  let scroller = getScrollParent(range.startContainer.parentElement);
-  while (scroller instanceof HTMLElement && scroller.scrollHeight <= scroller.clientHeight) scroller = getScrollParent(scroller);
-  scroller.scrollBy({ top: overlap });
-}
-
-/** Seats the sheet on the on-screen keyboard (Base UI's keyboard provider does so only for a field inside the sheet), then reveals the typed line. */
-function seatSheet(sheet: HTMLDivElement) {
-  const viewport = window.visualViewport;
-  if (!viewport) return;
-
-  const keyboardInset = () => Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height);
-  const update = () => {
-    sheet.style.setProperty('--keyboard-inset', `${keyboardInset()}px`);
-    sheet.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
-  };
-  // The sheet grows once BlockNote has loaded the items; `offsetHeight` ignores the transform it slides in with.
-  const reveal = new ResizeObserver(() => revealTypedLine(window.innerHeight - keyboardInset() - sheet.offsetHeight));
-
-  update();
-  reveal.observe(sheet);
-  viewport.addEventListener('resize', update);
-  viewport.addEventListener('scroll', update);
-  return () => {
-    reveal.disconnect();
-    viewport.removeEventListener('resize', update);
-    viewport.removeEventListener('scroll', update);
-  };
-}
-
 /** The box of a suggestion menu, in the dropdown menu's look and below `sm` in a bottom sheet; the editor's `aria-controls` holds its id. */
 export function SuggestionList({ children }: { children: ReactNode }) {
   const isMobile = useBreakpointBelow('sm');
@@ -85,6 +48,43 @@ export function SuggestionList({ children }: { children: ReactNode }) {
       </DrawerContent>
     </Drawer>
   );
+}
+
+/** Seats the sheet on the on-screen keyboard (Base UI's keyboard provider does so only for a field inside the sheet), then reveals the typed line. */
+function seatSheet(sheet: HTMLDivElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+
+  const keyboardInset = () => Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height);
+  const update = () => {
+    sheet.style.setProperty('--keyboard-inset', `${keyboardInset()}px`);
+    sheet.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
+  };
+  // The sheet grows once BlockNote has loaded the items; `offsetHeight` ignores the transform it slides in with.
+  const reveal = new ResizeObserver(() => revealTypedLine(window.innerHeight - keyboardInset() - sheet.offsetHeight));
+
+  update();
+  reveal.observe(sheet);
+  viewport.addEventListener('resize', update);
+  viewport.addEventListener('scroll', update);
+  return () => {
+    reveal.disconnect();
+    viewport.removeEventListener('resize', update);
+    viewport.removeEventListener('scroll', update);
+  };
+}
+
+/** Scrolls the typed line above `sheetTop`: the sheet opens over the line the browser keeps above the keyboard. */
+function revealTypedLine(sheetTop: number) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  const overlap = range.getBoundingClientRect().bottom + caretGapPx - sheetTop;
+  if (overlap <= 0 || !range.startContainer.parentElement) return;
+  // BlockNote's container sets `overflow: auto` with nothing to scroll: the walk goes on to one that has.
+  let scroller = getScrollParent(range.startContainer.parentElement);
+  while (scroller instanceof HTMLElement && scroller.scrollHeight <= scroller.clientHeight) scroller = getScrollParent(scroller);
+  scroller.scrollBy({ top: overlap });
 }
 
 interface SuggestionRowProps {

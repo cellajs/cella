@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { getSection, registerSections, subscribeSection, unregisterSections } from '~/hooks/scroll-spy';
 
 /** The store writes the current section's id to the URL hash. */
-export const useScrollSpy = (sectionIds?: readonly string[]) => {
+export function useScrollSpy(sectionIds?: readonly string[]) {
   // Keyed on the ids: callers pass a fresh array each render. Section ids hold no whitespace, so the join round-trips.
   const idsKey = sectionIds?.join('\n') ?? '';
 
@@ -14,7 +14,7 @@ export const useScrollSpy = (sectionIds?: readonly string[]) => {
     registerSections(ids);
     return () => unregisterSections(ids);
   }, [idsKey]);
-};
+}
 
 /** Updates once scrolling settles, and at once on `scrollToSectionById`. */
 export const useCurrentSection = () => useSyncExternalStore(subscribeSection, getSection);

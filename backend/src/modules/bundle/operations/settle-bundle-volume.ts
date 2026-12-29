@@ -25,27 +25,6 @@ const dayMs = 24 * 60 * 60 * 1000;
 const sumOf = (volumes: BundleVolumeState[], field: 'fileCount' | 'filesMissing' | 'bytes') =>
   volumes.reduce((sum, volume) => sum + volume[field], 0);
 
-/** Failed once any volume failed; ready at `at` once every volume is stored. */
-const bundleStatusOf = (volumes: BundleVolumeState[], at: string) => {
-  if (volumes.some(({ status }) => status === 'failed')) return { status: 'failed' as const };
-  if (!volumes.every(({ status }) => status === 'stored')) return {};
-  return {
-    status: 'ready' as const,
-    expiresAt: new Date(Date.parse(at) + appConfig.retention.bundleDaysAfterReady * dayMs).toISOString(),
-    fileCount: sumOf(volumes, 'fileCount'),
-    filesMissing: sumOf(volumes, 'filesMissing'),
-    totalBytes: sumOf(volumes, 'bytes'),
-  };
-};
-
-/** Writes as the server and dispatches `bundle.updated`; undefined for a bundle that is gone. */
-const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) => {
-  const at = getIsoDate();
-  const updated = await updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(volumes, at), ...updateStamps(null, at) } });
-  if (updated) await dispatchMutation(ctx, 'bundle.updated', { before: [bundle], after: [updated] });
-  return updated;
-};
-
 const waiting = ({ status }: BundleVolumeState) => status === 'pending' || status === 'starting';
 
 /** Whether a building bundle unchanged for over `idleMs` holds volumes without an Assembly. */
@@ -87,6 +66,27 @@ export async function settleBundleVolume(
     log.info('Bundle volume settled', { bundleId, volume, status: settled.status, failure: settled.failure });
     return updated && servedRow(bundlesTable, updated);
   });
+}
+
+/** Writes as the server and dispatches `bundle.updated`; undefined for a bundle that is gone. */
+async function writeVolumes(ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) {
+  const at = getIsoDate();
+  const updated = await updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(volumes, at), ...updateStamps(null, at) } });
+  if (updated) await dispatchMutation(ctx, 'bundle.updated', { before: [bundle], after: [updated] });
+  return updated;
+}
+
+/** Failed once any volume failed; ready at `at` once every volume is stored. */
+function bundleStatusOf(volumes: BundleVolumeState[], at: string) {
+  if (volumes.some(({ status }) => status === 'failed')) return { status: 'failed' as const };
+  if (!volumes.every(({ status }) => status === 'stored')) return {};
+  return {
+    status: 'ready' as const,
+    expiresAt: new Date(Date.parse(at) + appConfig.retention.bundleDaysAfterReady * dayMs).toISOString(),
+    fileCount: sumOf(volumes, 'fileCount'),
+    filesMissing: sumOf(volumes, 'filesMissing'),
+    totalBytes: sumOf(volumes, 'bytes'),
+  };
 }
 
 /**

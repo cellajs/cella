@@ -27,7 +27,7 @@ const keepsRebuildRequest = sql`${syncStateTable.requested} IS DISTINCT FROM 're
  * A verify never replaces a pending rebuild: that request may be a lost slot's, whose rebuild did not commit yet.
  * @returns Database timestamp before the write; a later `responded_at` marks completion.
  */
-export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterRequest, { unlessRequested = false } = {}): Promise<string> => {
+export async function requestSyncCounters(db: DbOrTx, request: SyncCounterRequest, { unlessRequested = false } = {}): Promise<string> {
   const [{ since }] = (await db.execute<{ since: string }>(sql`SELECT clock_timestamp()::timestamp::text AS since`)).rows;
   await db
     .insert(syncStateTable)
@@ -38,43 +38,43 @@ export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterReques
       setWhere: unlessRequested ? isNull(syncStateTable.requested) : request === 'verify' ? keepsRebuildRequest : undefined,
     });
   return since;
-};
+}
 
 /** Returns the pending CDC sync counter request, or null if none is queued. */
-export const findSyncCounterRequest = async (db: DbOrTx): Promise<SyncCounterRequest | null> => {
+export async function findSyncCounterRequest(db: DbOrTx): Promise<SyncCounterRequest | null> {
   const [state] = await db.select({ requested: syncStateTable.requested }).from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   return state?.requested ?? null;
-};
+}
 
 /** Clears an abandoned request from `sync_state` without overwriting a newer request of the other kind. */
-export const clearSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
+export async function clearSyncCounterRequest(db: DbOrTx, request: SyncCounterRequest): Promise<void> {
   await db
     .update(syncStateTable)
     .set({ requested: null })
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
-};
+}
 
 /**
  * Marks a CDC request complete by clearing `requested` and stamping `responded_at`.
  * The stamp is the wall clock, as `since` is: the transaction's start can lie before a request made during it.
  */
-export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
+export async function completeSyncCounterRequest(db: DbOrTx, request: SyncCounterRequest): Promise<void> {
   await db
     .update(syncStateTable)
     .set({ requested: null, respondedAt: sql`clock_timestamp()` })
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
-};
+}
 
 /**
  * Polls `sync_state` until CDC responds after `since` or `waitSeconds` elapses.
  * A verify without a response is cleared; a rebuild request stays until CDC runs it, as a lost slot's does.
  */
-export const awaitSyncCounterResult = async (
+export async function awaitSyncCounterResult(
   db: DbOrTx,
   request: SyncCounterRequest,
   since: string,
   waitSeconds: number,
-): Promise<SyncCounterResult> => {
+): Promise<SyncCounterResult> {
   const deadline = Date.now() + waitSeconds * 1000;
   let generation = 1;
 
@@ -101,4 +101,4 @@ export const awaitSyncCounterResult = async (
 
   if (request === 'verify') await clearSyncCounterRequest(db, request);
   return { responded: false, differences: [], generation };
-};
+}

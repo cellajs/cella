@@ -111,8 +111,15 @@ export const attachmentBodies = productBodies('attachment', {
   blockFields: ['description'],
 });
 
+export const attachmentCreateManyBodySchema = attachmentCreateBodySchema
+  .array()
+  .min(1)
+  .max(50)
+  .superRefine(refineHomeIds('attachment'))
+  .superRefine(refineLinkItems);
+
 /** A link item specifies the link content type and no storage; a file item specifies its original. */
-const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) => {
+function refineLinkItems(items: { linkCard?: LinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) {
   for (const [index, { linkCard, contentType, keys }] of items.entries()) {
     const linkShaped = contentType === linkContentType && Object.values(keys).every((key) => key === undefined);
     const valid = linkCard ? linkShaped : contentType !== linkContentType && keys.original !== undefined;
@@ -120,14 +127,7 @@ const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys
       ctx.addIssue({ code: 'custom', path: [index, linkCard ? 'linkCard' : 'keys'], message: 'A link holds no file, and a file holds its original' });
     }
   }
-};
-
-export const attachmentCreateManyBodySchema = attachmentCreateBodySchema
-  .array()
-  .min(1)
-  .max(50)
-  .superRefine(refineHomeIds('attachment'))
-  .superRefine(refineLinkItems);
+}
 
 export const attachmentUpdateBodySchema = attachmentBodies.updateBodySchema;
 

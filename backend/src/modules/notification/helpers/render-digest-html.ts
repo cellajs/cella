@@ -15,14 +15,6 @@ export interface DigestSection {
 const tag = /<[^<>]*>/g;
 const namedEntities: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 
-function htmlToPlainText(html: string): string {
-  return html
-    .replace(tag, ' ')
-    .replace(/&[a-z#0-9]+;/gi, (entity) => namedEntities[entity.toLowerCase()] ?? ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** Plain text truncated on a word boundary, unescaped: Brevo escapes the param it fills. */
 export function htmlToExcerpt(html: string, maxLength: number): string {
   const text = htmlToPlainText(html);
@@ -31,6 +23,14 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
   const cut = text.slice(0, maxLength);
   const lastSpace = cut.lastIndexOf(' ');
   return `${cut.slice(0, lastSpace > maxLength * 0.6 ? lastSpace : maxLength)}…`;
+}
+
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(tag, ' ')
+    .replace(/&[a-z#0-9]+;/gi, (entity) => namedEntities[entity.toLowerCase()] ?? ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**

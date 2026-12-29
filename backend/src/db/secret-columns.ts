@@ -66,7 +66,7 @@ export type SecretColumnTable = keyof typeof secretColumnsByTable;
 export type SecretColumnsOf<TName extends string> = TName extends SecretColumnTable ? (typeof secretColumnsByTable)[TName][number] : never;
 
 /** The runtime twin of `SecretColumnsOf`: empty for a table without secret columns. */
-export const secretColumnsOf = (tableName: string): readonly string[] => {
+export function secretColumnsOf(tableName: string): readonly string[] {
   const columnsByAnyTable: Partial<Record<string, readonly string[]>> = secretColumnsByTable;
   return columnsByAnyTable[tableName] ?? [];
-};
+}

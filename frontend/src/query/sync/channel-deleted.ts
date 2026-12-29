@@ -16,21 +16,23 @@ import { emitRowsMissed, emitRowsRemoved } from '~/query/sync/sync-events';
 const productTypesBelowChannels = () =>
   getRegisteredProductEntityTypes().filter((type) => hierarchy.getOrderedAncestors(type).some((ancestor) => ancestor !== 'organization'));
 
-function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] {
-  const keys = getEntityQueryKeys(entityType);
-  const found = new Map<string, RowBase>();
-  const collect = (row: RowBase) => {
-    if (hierarchy.isAtOrInside(entityType, row, channelId)) found.set(row.id, row);
-  };
-  forEachListQuery(keys.list.base, (_, data) => {
-    for (const row of listRows(data)) collect(row);
-  });
-  for (const [, detail] of queryClient.getQueriesData({ queryKey: keys.detail.base })) if (isRow(detail)) collect(detail);
-  if (found.size === 0) return [];
+/** Removes cached entries at or below a deleted channel and invalidates org lists. */
+export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
+  if (!organizationId) return;
+  const droppedIds = subjectId ? dropChannel(organizationId, subjectId) : new Set<string>();
 
-  cacheRemove(keys.list.base, [...found.values()]);
-  removeDetailQueriesOnceUnobserved(keys.detail.base, found.keys());
-  return [...found.values()];
+  // Cascade-deleted memberships and invitations require invalidation.
+  invalidateMemberQueries(organizationId);
+
+  const productTypes = productTypesBelowChannels();
+  const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
+  for (const productType of productTypes) invalidateUndelivered(productType, organizationId, path, false);
+
+  // Catchup handles recounts and membership refreshes for signals missed while disconnected.
+  if (droppedIds.size === 0) return;
+  emitRowsMissed({ productTypes });
+  const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results ?? [];
+  if (memberships.some(({ channelId }) => droppedIds.has(channelId))) invalidateMemberships();
 }
 
 // Drops the entire cached subtree in one pass because a cascade emits one signal for its root.
@@ -50,21 +52,19 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   return droppedIds;
 }
 
-/** Removes cached entries at or below a deleted channel and invalidates org lists. */
-export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
-  if (!organizationId) return;
-  const droppedIds = subjectId ? dropChannel(organizationId, subjectId) : new Set<string>();
+function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] {
+  const keys = getEntityQueryKeys(entityType);
+  const found = new Map<string, RowBase>();
+  const collect = (row: RowBase) => {
+    if (hierarchy.isAtOrInside(entityType, row, channelId)) found.set(row.id, row);
+  };
+  forEachListQuery(keys.list.base, (_, data) => {
+    for (const row of listRows(data)) collect(row);
+  });
+  for (const [, detail] of queryClient.getQueriesData({ queryKey: keys.detail.base })) if (isRow(detail)) collect(detail);
+  if (found.size === 0) return [];
 
-  // Cascade-deleted memberships and invitations require invalidation.
-  invalidateMemberQueries(organizationId);
-
-  const productTypes = productTypesBelowChannels();
-  const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
-  for (const productType of productTypes) invalidateUndelivered(productType, organizationId, path, false);
-
-  // Catchup handles recounts and membership refreshes for signals missed while disconnected.
-  if (droppedIds.size === 0) return;
-  emitRowsMissed({ productTypes });
-  const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results ?? [];
-  if (memberships.some(({ channelId }) => droppedIds.has(channelId))) invalidateMemberships();
+  cacheRemove(keys.list.base, [...found.values()]);
+  removeDetailQueriesOnceUnobserved(keys.detail.base, found.keys());
+  return [...found.values()];
 }

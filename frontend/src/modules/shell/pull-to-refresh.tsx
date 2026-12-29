@@ -29,27 +29,6 @@ const spinMs = 3000;
 
 type Phase = 'idle' | 'refreshing' | 'exiting';
 
-/** Whether the target or any box around it, the page included, is scrolled down: the touch then scrolls that box. */
-function isScrolledDown(target: EventTarget | null) {
-  for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
-    if (element.scrollTop > 0) return true;
-  }
-  return false;
-}
-
-/** Resolves true when a query fetched while `onRefresh` ran. */
-async function refreshQueries(queryClient: QueryClient, onRefresh: () => Promise<void>) {
-  let sawFetch = false;
-  const check = () => {
-    sawFetch ||= queryClient.isFetching() > 0;
-  };
-  const unsubscribe = queryClient.getQueryCache().subscribe(check);
-  check();
-  await onRefresh().catch((error) => console.error('[PullToRefresh] Refresh failed:', error));
-  unsubscribe();
-  return sawFetch;
-}
-
 interface PullToRefreshProps {
   onRefresh: () => Promise<void>;
 }
@@ -205,4 +184,25 @@ export function PullToRefresh({ onRefresh }: PullToRefreshProps) {
       </svg>
     </div>
   );
+}
+
+/** Resolves true when a query fetched while `onRefresh` ran. */
+async function refreshQueries(queryClient: QueryClient, onRefresh: () => Promise<void>) {
+  let sawFetch = false;
+  const check = () => {
+    sawFetch ||= queryClient.isFetching() > 0;
+  };
+  const unsubscribe = queryClient.getQueryCache().subscribe(check);
+  check();
+  await onRefresh().catch((error) => console.error('[PullToRefresh] Refresh failed:', error));
+  unsubscribe();
+  return sawFetch;
+}
+
+/** Whether the target or any box around it, the page included, is scrolled down: the touch then scrolls that box. */
+function isScrolledDown(target: EventTarget | null) {
+  for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
+    if (element.scrollTop > 0) return true;
+  }
+  return false;
 }

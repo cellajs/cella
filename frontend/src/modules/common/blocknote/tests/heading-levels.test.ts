@@ -9,7 +9,7 @@ import '~/modules/common/blocknote/tests/editor-harness';
 
 const mounted: { unmount: () => void }[] = [];
 
-const mount = () => {
+function mount() {
   const editor = BlockNoteEditor.create({
     schema: editorBlockNoteSchema,
     initialContent: [
@@ -24,7 +24,7 @@ const mount = () => {
   editor.mount(element);
   mounted.push(editor);
   return editor;
-};
+}
 
 const text = (block: { content?: unknown }) => (Array.isArray(block.content) ? block.content.map((part) => part.text).join('') : '');
 

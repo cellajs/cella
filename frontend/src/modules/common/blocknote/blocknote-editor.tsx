@@ -105,38 +105,6 @@ interface BlockNoteProps extends EditorProps {
 
 const blockTypes = objectKeys(editorBlockNoteSchema.blockSpecs);
 
-const userDictionary = (): Dictionary => {
-  const user = userStore.getState().user;
-  if (!user) return { ...blocknoteLocales.en };
-
-  // Not `in`: with one app language it narrows the fallback branch to never
-  const locale = Object.hasOwn(blocknoteLocales, user.languageCode) ? blocknoteLocales[user.languageCode] : blocknoteLocales.en;
-
-  return { ...locale };
-};
-
-/** BlockNote's texts; with `manyFiles` the media slash items and an empty block's button read in the plural. */
-const getDictionary = (manyFiles: boolean): Dictionary => {
-  const dictionary = userDictionary();
-  if (!manyFiles) return dictionary;
-  const { slash_menu, file_blocks } = dictionary;
-  const plural = (type: 'file' | 'image' | 'video') => i18n.t(`c:${type}`, { count: appConfig.uploads.maxFilesPerUpload });
-  const add = (type: 'file' | 'image' | 'video') => i18n.t('c:add_resource', { resource: plural(type) });
-  return {
-    ...dictionary,
-    slash_menu: {
-      ...slash_menu,
-      file: { ...slash_menu.file, title: plural('file') },
-      image: { ...slash_menu.image, title: plural('image') },
-      video: { ...slash_menu.video, title: plural('video') },
-    },
-    file_blocks: {
-      ...file_blocks,
-      add_button_text: { ...file_blocks.add_button_text, file: add('file'), image: add('image'), video: add('video') },
-    },
-  };
-};
-
 export function BlockNote({
   id,
   className,
@@ -363,6 +331,38 @@ export function BlockNote({
   );
 }
 
+/** BlockNote's texts; with `manyFiles` the media slash items and an empty block's button read in the plural. */
+function getDictionary(manyFiles: boolean): Dictionary {
+  const dictionary = userDictionary();
+  if (!manyFiles) return dictionary;
+  const { slash_menu, file_blocks } = dictionary;
+  const plural = (type: 'file' | 'image' | 'video') => i18n.t(`c:${type}`, { count: appConfig.uploads.maxFilesPerUpload });
+  const add = (type: 'file' | 'image' | 'video') => i18n.t('c:add_resource', { resource: plural(type) });
+  return {
+    ...dictionary,
+    slash_menu: {
+      ...slash_menu,
+      file: { ...slash_menu.file, title: plural('file') },
+      image: { ...slash_menu.image, title: plural('image') },
+      video: { ...slash_menu.video, title: plural('video') },
+    },
+    file_blocks: {
+      ...file_blocks,
+      add_button_text: { ...file_blocks.add_button_text, file: add('file'), image: add('image'), video: add('video') },
+    },
+  };
+}
+
+function userDictionary(): Dictionary {
+  const user = userStore.getState().user;
+  if (!user) return { ...blocknoteLocales.en };
+
+  // Not `in`: with one app language it narrows the fallback branch to never
+  const locale = Object.hasOwn(blocknoteLocales, user.languageCode) ? blocknoteLocales[user.languageCode] : blocknoteLocales.en;
+
+  return { ...locale };
+}
+
 interface EditorOptionsInput
   extends Required<Pick<BlockNoteProps, 'defaultValue' | 'autoFocus' | 'trailingBlock' | 'headingLevels'>>,
     Pick<BlockNoteProps, 'collaboration' | 'extensions' | 'ariaLabel'> {
@@ -377,7 +377,7 @@ interface EditorOptionsInput
  * an extension's own, or `uploadsStore(editor)` for upload state that outlives this editor. A function value that changes
  * per render, as an upload's `persist` does, stays a getter.
  */
-const editorOptions = ({
+function editorOptions({
   defaultValue,
   collaboration,
   autoFocus,
@@ -388,7 +388,7 @@ const editorOptions = ({
   dictionary,
   getFiles,
   getMedia,
-}: EditorOptionsInput) => {
+}: EditorOptionsInput) {
   const options = {
     schema: editorBlockNoteSchema,
     // Parsed at creation: the undo history starts clean
@@ -421,7 +421,7 @@ const editorOptions = ({
     ...(ariaLabel && { domAttributes: { editor: { 'aria-label': ariaLabel } } }),
   };
   return collaboration ? withCollaboration({ ...options, collaboration }) : options;
-};
+}
 
 const fillTexts: Record<DocumentFill, TKey> = {
   'nearly-full': 'c:description_nearly_full.text',

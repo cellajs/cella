@@ -97,11 +97,11 @@ const fromBase64url = (value: string) => new Uint8Array(Buffer.from(value, 'base
 
 const emptyVector = Y.encodeStateVector(new Y.Doc());
 
-const docOf = (...updates: Uint8Array[]) => {
+function docOf(...updates: Uint8Array[]) {
   const doc = new Y.Doc();
   for (const update of updates) Y.applyUpdate(doc, update);
   return doc;
-};
+}
 
 const textsOf = (state: Uint8Array) => parseBlocks(stateToBlocksJson(state))?.map(inlineTextFromBlock);
 

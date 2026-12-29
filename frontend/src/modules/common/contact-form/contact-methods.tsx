@@ -35,9 +35,19 @@ if (phone) contactMethods.push({ icon: PhoneCallIcon, title: 'c:call', link: `te
 export const isWebPage = (link: string) => link.startsWith('http');
 
 /** Pair with `draggable={false}` and `select-text`: without the class, Chromium selects from a link to the page end. */
-export const cancelSelectingClick = (event: MouseEvent) => {
+export function cancelSelectingClick(event: MouseEvent) {
   if (window.getSelection()?.isCollapsed === false) event.preventDefault();
-};
+}
+
+export function ContactMethodRows({ className }: { className?: string }) {
+  return (
+    <ul className={cn('rounded-lg border', className)}>
+      {contactMethods.map((method) => (
+        <ContactMethodRow key={method.title} method={method} />
+      ))}
+    </ul>
+  );
+}
 
 function ContactMethodRow({ method }: { method: ContactMethod }) {
   const { t, i18n } = useTranslation();
@@ -81,15 +91,5 @@ function ContactMethodRow({ method }: { method: ContactMethod }) {
       </div>
       {copyValue && <CodeCopyButton value={copyValue} variant="ghost" size="icon" className="relative shrink-0" aria-describedby={titleId} />}
     </li>
-  );
-}
-
-export function ContactMethodRows({ className }: { className?: string }) {
-  return (
-    <ul className={cn('rounded-lg border', className)}>
-      {contactMethods.map((method) => (
-        <ContactMethodRow key={method.title} method={method} />
-      ))}
-    </ul>
   );
 }

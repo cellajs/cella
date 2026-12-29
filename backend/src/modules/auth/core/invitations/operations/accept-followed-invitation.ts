@@ -20,11 +20,11 @@ export interface FollowedInvitation {
  * The membership invitation whose link this browser opened; null when no link was opened.
  * Read it before the sign-in proves the inbox: that proof's claim deletes the links of the invitations it claims.
  */
-export const findFollowedInvitation = async (ctx: RequestContext): Promise<FollowedInvitation | null> => {
+export async function findFollowedInvitation(ctx: RequestContext): Promise<FollowedInvitation | null> {
   const token = await findActiveCookieToken(ctx, 'invitation');
   if (!token?.invitationId) return null;
   return { invitationId: token.invitationId, email: token.email };
-};
+}
 
 /** The channel an accepted invitation joined, located by the notification link's fields. */
 export type JoinedChannel = Pick<NotificationLinkSearch, 'organizationId' | 'channelId' | 'channelType'>;
@@ -39,10 +39,10 @@ interface AcceptFollowedInvitationOpts {
  * A rejection or a failure never fails the sign-in.
  * @returns The channel joined, where the sign-in then lands; null when nothing was accepted.
  */
-export const acceptFollowedInvitation = async (
+export async function acceptFollowedInvitation(
   user: UserModel,
   { provenEmail, followed }: AcceptFollowedInvitationOpts,
-): Promise<JoinedChannel | null> => {
+): Promise<JoinedChannel | null> {
   if (!followed || user.mfaRequired || followed.email.toLowerCase() !== provenEmail.toLowerCase()) return null;
 
   const { invitationId } = followed;
@@ -57,4 +57,4 @@ export const acceptFollowedInvitation = async (
     log.warn('Followed invitation not accepted at sign-in', { err, userId: user.id, invitationId });
     return null;
   }
-};
+}

@@ -82,13 +82,13 @@ async function burst(route: ReturnType<typeof guardedRoute>, ip: string, size: n
 }
 
 /** The bucket's row for `ip`, read past RLS. */
-const bucketOf = async (limiter: { keyPrefix: string }, ip: string) => {
+async function bucketOf(limiter: { keyPrefix: string }, ip: string) {
   const [row] = await getMaintenanceDb('rate limit test')
     .select()
     .from(rateLimitsTable)
     .where(eq(rateLimitsTable.key, `${limiter.keyPrefix}:${keyPartOf('ip', ip)}`));
   return row;
-};
+}
 
 /** A burst's requests all pass checks run before any failure is recorded: a fail-mode budget must still hold. */
 describe('fail-mode budgets under a parallel burst', () => {

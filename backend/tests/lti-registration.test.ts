@@ -54,7 +54,7 @@ const platformConfiguration = (overrides: Record<string, unknown> = {}) => ({
 });
 
 /** A platform that reads the registration's key set before it responds, as Brightspace does. */
-const fakePlatform = (configuration = platformConfiguration(), { clientId = `client-${nanoid(8)}`, onConfiguration = async () => {} } = {}) => {
+function fakePlatform(configuration = platformConfiguration(), { clientId = `client-${nanoid(8)}`, onConfiguration = async () => {} } = {}) {
   const registrations: { authorization: string | undefined; body: Record<string, unknown>; keySetStatus: number }[] = [];
   const requests: string[] = [];
   const transport: GuardedTransport = async ({ url, method, headers, body }) => {
@@ -73,7 +73,7 @@ const fakePlatform = (configuration = platformConfiguration(), { clientId = `cli
     return new Response(null, { status: 404 });
   };
   return { options: { transport, resolve: async () => [{ address: '1.1.1.1', family: 4 }] }, registrations, requests, clientId };
-};
+}
 
 const heldConnection = (organizationId: string, issuerOf: string, clientId: string) => ({
   organizationId,
@@ -93,7 +93,7 @@ const heldConnection = (organizationId: string, issuerOf: string, clientId: stri
 });
 
 /** Runs a rejection page's one script against a frame's parent, and clicks its button when `click` is set. */
-const runPageScript = (page: string, { click = false } = {}) => {
+function runPageScript(page: string, { click = false } = {}) {
   const [open, close] = ['<script>', '</script>'];
   const start = page.indexOf(open);
   const script = start < 0 ? '' : page.slice(start + open.length, page.indexOf(close, start));
@@ -104,7 +104,7 @@ const runPageScript = (page: string, { click = false } = {}) => {
   new Function('window', 'document', script)(window, document);
   if (click) listeners.click?.();
   return posted;
-};
+}
 
 describe('LTI registration', async () => {
   const call = await createAppClient();

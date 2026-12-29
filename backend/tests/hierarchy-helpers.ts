@@ -65,11 +65,11 @@ export async function seedAttachmentHome(org: { id: string }, createdBy: string)
   return plan;
 }
 
-const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType) => {
+function joinRole(plan: TestEntityHierarchyPlan, channelType: ChannelEntityType) {
   const role = memberRoleIn(channelType, plan.entityType);
   if (!role) throw new Error(`joinAttachmentHome: no ${channelType} role reads the channel and creates ${plan.entityType} where it may home`);
   return role;
-};
+}
 
 /**
  * Joins `userId` to each seeded channel: a non-elevated organization role reaches no row below the organization.

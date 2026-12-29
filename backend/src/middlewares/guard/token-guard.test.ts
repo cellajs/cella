@@ -41,7 +41,7 @@ interface Forgery {
 }
 
 /** A token signed under the server's `kid`, well-formed for this route unless a forgery says otherwise. */
-const signed = async ({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audience = resource, expiresAt = '1h', typ = 'at+jwt' }: Forgery = {}) => {
+async function signed({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audience = resource, expiresAt = '1h', typ = 'at+jwt' }: Forgery = {}) {
   const [signingJwk] = (await findSigningJwks()).keys;
   return new SignJWT(claims)
     .setProtectedHeader({ alg, kid: signingJwk.kid, typ })
@@ -51,22 +51,22 @@ const signed = async ({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audienc
     .setIssuedAt()
     .setExpirationTime(expiresAt)
     .sign(key ?? (await importJWK(signingJwk, 'RS256')));
-};
+}
 
 /** The same claims under the server's `kid` with `alg: none` and no signature, built by hand: `SignJWT` rejects to. */
-const unsigned = async () => {
+async function unsigned() {
   const [signingJwk] = (await findSigningJwks()).keys;
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   const payload = { ...claims, sub: 'user1', iss: appConfig.oauthUrl, aud: resource, iat: now, exp: now + 3600 };
   return `${part({ alg: 'none', kid: signingJwk.kid, typ: 'at+jwt' })}.${part(payload)}.`;
-};
+}
 
 /** The server's published JWKS key as bytes: an HMAC secret anyone can read. */
-const publicKeyBytes = async () => {
+async function publicKeyBytes() {
   const [{ kty, n, e, kid }] = (await findSigningJwks()).keys;
   return new TextEncoder().encode(JSON.stringify({ kty, n, e, alg: 'RS256', use: 'sig', kid }));
-};
+}
 
 describe('tokenGuard', () => {
   // A fresh test database holds no signing key until the authorization server boots or `issueMissingSigningKeys` issues one.

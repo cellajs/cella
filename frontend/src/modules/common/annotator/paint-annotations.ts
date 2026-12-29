@@ -43,38 +43,16 @@ const fontSizeOf = ({ unit, size }: LabelStyle) => Math.max(8, Math.round(unit *
 const strokeOf = ({ unit, size }: LabelStyle) => Math.max(minStrokes[size], unit * strokeShares[size]);
 
 /** A label's font and box: the height is 1.6 times the font, the padding 0.6 times. */
-export const labelMetrics = (style: LabelStyle, fontFamily: string) => {
+export function labelMetrics(style: LabelStyle, fontFamily: string) {
   const fontSize = fontSizeOf(style);
   return { fontSize, font: `600 ${fontSize}px ${fontFamily}`, height: Math.round(fontSize * 1.6), padding: Math.round(fontSize * 0.6) };
-};
-
-const createSurface = (width: number, height: number) => {
-  const surface = document.createElement('canvas');
-  surface.width = width;
-  surface.height = height;
-  const context = surface.getContext('2d');
-  if (!context) throw new Error('Canvas 2D is unavailable');
-  return { surface, context };
-};
+}
 
 /** A phone's Safari draws nothing on a canvas above this area, and throws no error for it. */
 const safeCanvasArea = 16_777_216;
 
-/** Whether a canvas of this size takes a drawing: a pixel drawn in its far corner reads back. */
-const holdsDrawing = (width: number, height: number) => {
-  try {
-    const { surface, context } = createSurface(width, height);
-    context.fillRect(width - 1, height - 1, 1, 1);
-    const probe = createSurface(1, 1).context;
-    probe.drawImage(surface, width - 1, height - 1, 1, 1, 0, 0, 1, 1);
-    return probe.getImageData(0, 0, 1, 1).data[3] > 0;
-  } catch {
-    return false;
-  }
-};
-
 /** Decodes a picture, scaled down to the largest area this browser's canvas draws where one of its own size stays empty. */
-export const decodePicture = async (image: Blob) => {
+export async function decodePicture(image: Blob) {
   const bitmap = await createImageBitmap(image);
   const area = bitmap.width * bitmap.height;
   if (area <= safeCanvasArea || holdsDrawing(bitmap.width, bitmap.height)) return bitmap;
@@ -84,21 +62,43 @@ export const decodePicture = async (image: Blob) => {
   context.drawImage(bitmap, 0, 0, surface.width, surface.height);
   bitmap.close();
   return createImageBitmap(surface);
-};
+}
+
+/** Whether a canvas of this size takes a drawing: a pixel drawn in its far corner reads back. */
+function holdsDrawing(width: number, height: number) {
+  try {
+    const { surface, context } = createSurface(width, height);
+    context.fillRect(width - 1, height - 1, 1, 1);
+    const probe = createSurface(1, 1).context;
+    probe.drawImage(surface, width - 1, height - 1, 1, 1, 0, 0, 1, 1);
+    return probe.getImageData(0, 0, 1, 1).data[3] > 0;
+  } catch {
+    return false;
+  }
+}
+
+function createSurface(width: number, height: number) {
+  const surface = document.createElement('canvas');
+  surface.width = width;
+  surface.height = height;
+  const context = surface.getContext('2d');
+  if (!context) throw new Error('Canvas 2D is unavailable');
+  return { surface, context };
+}
 
 const measuring = () => createSurface(1, 1).context;
 let measureContext: CanvasRenderingContext2D | null = null;
 
 /** The size of a label that holds `text`, in picture pixels. */
-export const labelSize = (text: string, style: LabelStyle, fontFamily: string) => {
+export function labelSize(text: string, style: LabelStyle, fontFamily: string) {
   measureContext ??= measuring();
   const { font, height, padding } = labelMetrics(style, fontFamily);
   measureContext.font = font;
   return { width: Math.round(measureContext.measureText(text).width + padding * 2), height };
-};
+}
 
 /** The picture after `turns` quarter turns clockwise: the bitmap itself when it stays upright. */
-export const turnPicture = (bitmap: ImageBitmap, turns: Turns): TurnedPicture => {
+export function turnPicture(bitmap: ImageBitmap, turns: Turns): TurnedPicture {
   const sideways = turns % 2 === 1;
   const width = sideways ? bitmap.height : bitmap.width;
   const height = sideways ? bitmap.width : bitmap.height;
@@ -108,11 +108,29 @@ export const turnPicture = (bitmap: ImageBitmap, turns: Turns): TurnedPicture =>
   turned.context.rotate((turns * Math.PI) / 2);
   turned.context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
   return { image: turned.surface, width, height, turns };
-};
+}
 
 const haloWidth = (stroke: number) => Math.max(1.5, stroke * 0.6);
 
-const stroked = (context: CanvasRenderingContext2D, color: AnnotationColor, width: number, path: () => void) => {
+/** Paints the shapes over the picture a context already holds. */
+export function paintShapes(context: CanvasRenderingContext2D, shapes: AnnotationShape[], fontFamily: string) {
+  context.save();
+  for (const shape of shapes) {
+    if (shape.type === 'box') {
+      const area = normalize(shape);
+      const stroke = strokeOf(shape);
+      stroked(context, shape.color, stroke, () => {
+        context.beginPath();
+        context.roundRect(area.x, area.y, area.width, area.height, Math.min(stroke * 1.5, area.width / 2, area.height / 2));
+      });
+    } else if (shape.type === 'arrow') paintArrow(context, shape);
+    else if (shape.type === 'pen') paintPen(context, shape);
+    else if (shape.type === 'text') paintLabel(context, shape, fontFamily);
+  }
+  context.restore();
+}
+
+function stroked(context: CanvasRenderingContext2D, color: AnnotationColor, width: number, path: () => void) {
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.strokeStyle = halo;
@@ -123,9 +141,9 @@ const stroked = (context: CanvasRenderingContext2D, color: AnnotationColor, widt
   context.lineWidth = width;
   path();
   context.stroke();
-};
+}
 
-const paintArrow = (context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'arrow' }>) => {
+function paintArrow(context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'arrow' }>) {
   const stroke = strokeOf(shape);
   const end = { x: shape.x + shape.width, y: shape.y + shape.height };
   const angle = Math.atan2(shape.height, shape.width);
@@ -151,9 +169,9 @@ const paintArrow = (context: CanvasRenderingContext2D, shape: Extract<Annotation
   context.fillStyle = annotationColors[shape.color];
   tip();
   context.fill();
-};
+}
 
-const paintPen = (context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'pen' }>) => {
+function paintPen(context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'pen' }>) {
   const at = ({ x, y }: Point): [number, number] => [shape.x + x, shape.y + y];
   const [first, ...rest] = shape.points;
   if (!first) return;
@@ -168,9 +186,9 @@ const paintPen = (context: CanvasRenderingContext2D, shape: Extract<AnnotationSh
     }
     context.lineTo(...at(rest.at(-1) ?? first));
   });
-};
+}
 
-const paintLabel = (context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'text' }>, fontFamily: string) => {
+function paintLabel(context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'text' }>, fontFamily: string) {
   const { fontSize, font, padding } = labelMetrics(shape, fontFamily);
   const colors = labelColorsOf(shape.inverted);
   context.save();
@@ -186,31 +204,7 @@ const paintLabel = (context: CanvasRenderingContext2D, shape: Extract<Annotation
   context.font = font;
   context.textBaseline = 'middle';
   context.fillText(shape.text, shape.x + padding, shape.y + shape.height / 2 + fontSize * 0.04);
-};
-
-/** Paints the shapes over the picture a context already holds. */
-export const paintShapes = (context: CanvasRenderingContext2D, shapes: AnnotationShape[], fontFamily: string) => {
-  context.save();
-  for (const shape of shapes) {
-    if (shape.type === 'box') {
-      const area = normalize(shape);
-      const stroke = strokeOf(shape);
-      stroked(context, shape.color, stroke, () => {
-        context.beginPath();
-        context.roundRect(area.x, area.y, area.width, area.height, Math.min(stroke * 1.5, area.width / 2, area.height / 2));
-      });
-    } else if (shape.type === 'arrow') paintArrow(context, shape);
-    else if (shape.type === 'pen') paintPen(context, shape);
-    else if (shape.type === 'text') paintLabel(context, shape, fontFamily);
-  }
-  context.restore();
-};
-
-/** The type a flattened picture is written as: a picture that can be see-through keeps that, a photo stays a JPEG. */
-const exportTypeOf = (sourceType: string) => {
-  if (sourceType === 'image/jpeg' || sourceType === 'image/bmp') return 'image/jpeg';
-  return sourceType === 'image/webp' ? 'image/webp' : 'image/png';
-};
+}
 
 const toBlob = (surface: HTMLCanvasElement, type: string) =>
   new Promise<Blob>((resolve, reject) =>
@@ -218,7 +212,7 @@ const toBlob = (surface: HTMLCanvasElement, type: string) =>
   );
 
 /** The picture, its turns, shapes and crop as one file at the picture's own pixel size: a PNG where the browser cannot write the type asked for. */
-export const flattenLayer = async (bitmap: ImageBitmap, layer: AnnotationLayer, fontFamily: string, sourceType: string): Promise<Blob> => {
+export async function flattenLayer(bitmap: ImageBitmap, layer: AnnotationLayer, fontFamily: string, sourceType: string): Promise<Blob> {
   const picture = turnPicture(bitmap, layer.turns);
   const full = createSurface(picture.width, picture.height);
   full.context.drawImage(picture.image, 0, 0);
@@ -229,4 +223,10 @@ export const flattenLayer = async (bitmap: ImageBitmap, layer: AnnotationLayer, 
   const cropped = createSurface(crop.width, crop.height);
   cropped.context.drawImage(full.surface, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
   return toBlob(cropped.surface, type);
-};
+}
+
+/** The type a flattened picture is written as: a picture that can be see-through keeps that, a photo stays a JPEG. */
+function exportTypeOf(sourceType: string) {
+  if (sourceType === 'image/jpeg' || sourceType === 'image/bmp') return 'image/jpeg';
+  return sourceType === 'image/webp' ? 'image/webp' : 'image/png';
+}

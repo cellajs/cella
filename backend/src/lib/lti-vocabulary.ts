@@ -114,12 +114,12 @@ const lisMembership = 'http://purl.imsglobal.org/vocab/lis/v2/membership';
 const lisContextRoleNames: readonly string[] = Object.values(lisContextRoles).map((uri) => uri.slice(lisMembership.length + 1));
 
 /** Returns whether a full URI is an appendix A.2.3 context role or sub-role (A.2.3.1). */
-export const isLisContextRole = (role: string) => {
+export function isLisContextRole(role: string) {
   const [path, name, ...rest] = role.split('#');
   if (rest.length || !name) return false;
   if (path === lisMembership) return lisContextRoleNames.includes(name);
   return path.startsWith(`${lisMembership}/`) && lisContextRoleNames.includes(path.slice(lisMembership.length + 1));
-};
+}
 
 const lisPersonRoles: readonly string[] = [...Object.values(lisInstitutionRoles), ...Object.values(lisSystemRoles)];
 
@@ -127,11 +127,11 @@ const lisPersonRoles: readonly string[] = [...Object.values(lisInstitutionRoles)
 export const isLisRole = (role: string) => isLisContextRole(role) || lisPersonRoles.includes(role);
 
 /** Expands a short LIS context role or sub-role name to its full URI; returns other values unchanged. */
-export const lisRoleUri = (role: string) => {
+export function lisRoleUri(role: string) {
   const [base, subRole, ...rest] = role.split('#');
   if (rest.length || subRole === '' || !lisContextRoleNames.includes(base)) return role;
   return subRole === undefined ? `${lisMembership}#${base}` : `${lisMembership}/${base}#${subRole}`;
-};
+}
 
 /** LTI system role URI for platform test users such as student view (LTI Core 1.3, A.2.4). */
 export const ltiTestUserRole = 'http://purl.imsglobal.org/vocab/lti/system/person#TestUser';

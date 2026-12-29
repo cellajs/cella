@@ -16,27 +16,8 @@ interface LocalesPluginOptions {
 const typesLanguage = 'en';
 const typesFile = 'resources.gen.d.ts';
 
-type Resources = Record<string, string>;
-
-const readLanguage = async (srcDir: string, language: string): Promise<Record<string, Resources>> => {
-  const entries = await fsp.readdir(path.join(srcDir, language), { withFileTypes: true }).catch(() => []);
-  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name);
-  const files = await Promise.all(
-    names.map(
-      async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8')) as Resources] as const,
-    ),
-  );
-  return Object.fromEntries(files);
-};
-
-/** Keeps watchers and incremental typechecks idle when the content is unchanged. */
-const writeIfChanged = async (file: string, content: string) => {
-  if ((await fsp.readFile(file, 'utf8').catch(() => undefined)) === content) return;
-  await fsp.writeFile(file, content, 'utf8');
-};
-
 /** Writes `resources.gen.d.ts`, which types each runtime namespace as its English texts. */
-export const writeLocaleTypes = async (srcDir: string) => {
+export async function writeLocaleTypes(srcDir: string) {
   const files = await readLanguage(srcDir, typesLanguage);
   const identifier = (file: string) =>
     typesLanguage +
@@ -68,7 +49,26 @@ export const writeLocaleTypes = async (srcDir: string) => {
     '',
   ].join('\n');
   await writeIfChanged(path.join(srcDir, typesFile), content);
-};
+}
+
+type Resources = Record<string, string>;
+
+async function readLanguage(srcDir: string, language: string): Promise<Record<string, Resources>> {
+  const entries = await fsp.readdir(path.join(srcDir, language), { withFileTypes: true }).catch(() => []);
+  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name);
+  const files = await Promise.all(
+    names.map(
+      async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8')) as Resources] as const,
+    ),
+  );
+  return Object.fromEntries(files);
+}
+
+/** Keeps watchers and incremental typechecks idle when the content is unchanged. */
+async function writeIfChanged(file: string, content: string) {
+  if ((await fsp.readFile(file, 'utf8').catch(() => undefined)) === content) return;
+  await fsp.writeFile(file, content, 'utf8');
+}
 
 /** Writes the locale types on each start and build, and in dev the i18n Ally cache of merged runtime namespaces. */
 export function localesPlugin({ srcDir, cacheDir }: LocalesPluginOptions): Plugin {

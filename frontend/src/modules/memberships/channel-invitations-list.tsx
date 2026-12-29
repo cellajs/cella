@@ -23,21 +23,35 @@ import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 import { queryClient } from '~/query/query-client';
 import { dateRelative, dateShort } from '~/utils/format-date';
 
-/** Inviting the same address again undoes a withdrawal. */
-function WithdrawInvitationButton({ channel, invitationId }: { channel: EnrichedChannel; invitationId: string }) {
+/** A channel's pending invitations, newest first. */
+export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }) {
   const { t } = useTranslation();
-  const { mutate, isPending } = useWithdrawInvitationMutation();
 
-  const withdraw = () => {
-    if (!onlineManager.isOnline()) return toastOffline('c:offline.withdraw_invitation');
-    mutate({ channel, id: invitationId }, { onSuccess: () => toaster.success(t('c:success.withdraw_invitation')) });
-  };
+  const queryOptions = channelInvitationsQueryOptions({
+    channelId: channel.id,
+    channelType: channel.entityType,
+    organizationId: channelOrganizationId(channel),
+  });
+  const { rows, paging } = useInfiniteRows(queryOptions);
+  const { isLoading, error, hasNextPage, fetchMore, isFetching } = paging;
+  const total = useListQueryTotal(queryOptions.queryKey) ?? rows?.length ?? 0;
+
+  if (!rows && error) return <ErrorPlaceholder error={error} />;
+  if (!isLoading && !rows?.length)
+    return <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:invites') }} />;
 
   return (
-    <Button variant="ghost" size="sm" onClick={withdraw} loading={isPending}>
-      <XIcon />
-      {t('c:withdraw')}
-    </Button>
+    <Accordion className="flex flex-col gap-2">
+      <TileListHeading title={t('c:pending_waiting')} />
+      {rows?.map((row) => (
+        <PendingTile key={row.id} row={row} channel={channel} onResent={() => queryClient.invalidateQueries({ queryKey: queryOptions.queryKey })} />
+      ))}
+      {hasNextPage && (
+        <Button variant="ghost" className="w-full" loading={isFetching} onClick={() => fetchMore()}>
+          {t('c:show_more', { count: total - (rows?.length ?? 0) })}
+        </Button>
+      )}
+    </Accordion>
   );
 }
 
@@ -93,34 +107,20 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
   );
 }
 
-/** A channel's pending invitations, newest first. */
-export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }) {
+/** Inviting the same address again undoes a withdrawal. */
+function WithdrawInvitationButton({ channel, invitationId }: { channel: EnrichedChannel; invitationId: string }) {
   const { t } = useTranslation();
+  const { mutate, isPending } = useWithdrawInvitationMutation();
 
-  const queryOptions = channelInvitationsQueryOptions({
-    channelId: channel.id,
-    channelType: channel.entityType,
-    organizationId: channelOrganizationId(channel),
-  });
-  const { rows, paging } = useInfiniteRows(queryOptions);
-  const { isLoading, error, hasNextPage, fetchMore, isFetching } = paging;
-  const total = useListQueryTotal(queryOptions.queryKey) ?? rows?.length ?? 0;
-
-  if (!rows && error) return <ErrorPlaceholder error={error} />;
-  if (!isLoading && !rows?.length)
-    return <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:invites') }} />;
+  const withdraw = () => {
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.withdraw_invitation');
+    mutate({ channel, id: invitationId }, { onSuccess: () => toaster.success(t('c:success.withdraw_invitation')) });
+  };
 
   return (
-    <Accordion className="flex flex-col gap-2">
-      <TileListHeading title={t('c:pending_waiting')} />
-      {rows?.map((row) => (
-        <PendingTile key={row.id} row={row} channel={channel} onResent={() => queryClient.invalidateQueries({ queryKey: queryOptions.queryKey })} />
-      ))}
-      {hasNextPage && (
-        <Button variant="ghost" className="w-full" loading={isFetching} onClick={() => fetchMore()}>
-          {t('c:show_more', { count: total - (rows?.length ?? 0) })}
-        </Button>
-      )}
-    </Accordion>
+    <Button variant="ghost" size="sm" onClick={withdraw} loading={isPending}>
+      <XIcon />
+      {t('c:withdraw')}
+    </Button>
   );
 }

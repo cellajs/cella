@@ -50,14 +50,6 @@ let outsiderStreams = 0;
 // Open member streams per organization id (counted once per distinct membership organization).
 const streamsByOrganization = new Map<string, number>();
 
-function releaseOrganizationStreams(organizationIds: string[]): void {
-  for (const organizationId of organizationIds) {
-    const left = (streamsByOrganization.get(organizationId) ?? 1) - 1;
-    if (left > 0) streamsByOrganization.set(organizationId, left);
-    else streamsByOrganization.delete(organizationId);
-  }
-}
-
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const { user, memberships, session } = ctx.var;
   const isOutsider = session.authMethod === 'anonymous' || memberships.length === 0;
@@ -116,6 +108,14 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
     await keepAlive(stream, () => JSON.stringify(ping()));
   });
 });
+
+function releaseOrganizationStreams(organizationIds: string[]): void {
+  for (const organizationId of organizationIds) {
+    const left = (streamsByOrganization.get(organizationId) ?? 1) - 1;
+    if (left > 0) streamsByOrganization.set(organizationId, left);
+    else streamsByOrganization.delete(organizationId);
+  }
+}
 
 app.openapi(entityRoutes.catchUpMyStream, async (ctx) => ctx.json(await catchUpMyStreamOp(ctx, ctx.req.valid('json')), 200));
 

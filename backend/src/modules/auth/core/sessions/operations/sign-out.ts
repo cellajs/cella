@@ -27,19 +27,12 @@ const signedOutCookies: CookieName[] = [
   ...linkTokenKinds.map((kind) => `${kind}-held` as const),
 ];
 
-// Keep the embedded browser key cookie shared by sibling iframes.
-const deleteSignedOutCookies = (ctx: RequestContext, embedded: boolean) => {
-  if (embedded) return;
-  deleteAuthCookie(ctx, 'session');
-  for (const name of signedOutCookies) if (getAuthCookie(ctx, name)) deleteAuthCookie(ctx, name);
-};
-
 /**
  * Signs out the active session (or cancels a pending MFA challenge), ending demo tenants and deleting anonymous accounts.
  * All database writes run before deleting cookies to keep retries safe.
  * @throws AppError 401 (no session or MFA challenge) or 409 `last_admin`.
  */
-export const signOutOp = async (ctx: RequestContext) => {
+export async function signOutOp(ctx: RequestContext) {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
     // Drop any held magic link; session-scoped add-identity tokens expire with the session.
@@ -75,4 +68,11 @@ export const signOutOp = async (ctx: RequestContext) => {
     throw err;
   }
   deleteSignedOutCookies(ctx, embedded);
-};
+}
+
+// Keep the embedded browser key cookie shared by sibling iframes.
+function deleteSignedOutCookies(ctx: RequestContext, embedded: boolean) {
+  if (embedded) return;
+  deleteAuthCookie(ctx, 'session');
+  for (const name of signedOutCookies) if (getAuthCookie(ctx, name)) deleteAuthCookie(ctx, name);
+}

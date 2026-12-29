@@ -76,6 +76,14 @@ export function applyRange(range: LaneRange, rows: RowBase[] | null, refetch: 'a
   return applied;
 }
 
+/** Invalidates all cached queries for `lane` and for the hosts that embed its rows, and optionally advances its cursor. */
+export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
+  if (cursor !== undefined) setCursor(lane, cursor);
+  invalidateQueriesOf(lane, refetch);
+  // A host can be on screen while the lane of the rows it embeds is not.
+  invalidateEmbeddingHosts(lane.productType, lane.organizationId);
+}
+
 /** Invalidates the cached queries of the lane's own rows, those being read included. */
 function invalidateQueriesOf(lane: Lane, refetch: 'active' | 'none'): void {
   for (const read of [...readsOf(lane), ...rangesUnderWayOf(lane)]) read.missed = true;
@@ -87,14 +95,6 @@ function invalidateQueriesOf(lane: Lane, refetch: 'active' | 'none'): void {
     refetchType: refetch,
     predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === lane.organizationId,
   });
-}
-
-/** Invalidates all cached queries for `lane` and for the hosts that embed its rows, and optionally advances its cursor. */
-export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
-  if (cursor !== undefined) setCursor(lane, cursor);
-  invalidateQueriesOf(lane, refetch);
-  // A host can be on screen while the lane of the rows it embeds is not.
-  invalidateEmbeddingHosts(lane.productType, lane.organizationId);
 }
 
 /** Records current membership roles and invalidates org lanes when roles change (range fetches cannot reflect permission shifts). */
@@ -159,24 +159,6 @@ async function refetchOnScreen(): Promise<void> {
 const readsOf = ({ organizationId, productType }: Lane): ReadUnderWay[] =>
   [...readsUnderWay.values()].filter(({ queryKey: [type, kind, id] }) => type === productType && (kind !== 'list' || id === organizationId));
 
-// Reapplies sync updates or invalidations that occurred while a query fetch was in flight.
-function repeatOnceRead(query: Query, productType: ProductEntityType, { rows, missed, startedAt, organizationId }: ReadUnderWay): void {
-  if (rows.size && !missed) {
-    // Skip rows updated by a local mutation that succeeded during the fetch.
-    const own = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
-    writeServerRows(
-      productType,
-      [...rows.values()].filter(({ id }) => !own.has(id)),
-      organizationId,
-    );
-  }
-  if (missed) query.invalidate();
-  // Defer refetch to a microtask so TanStack Query finishes settling the current success action.
-  if (query.state.isInvalidated) {
-    queueMicrotask(() => void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true, type: 'active' }));
-  }
-}
-
 // Runs synchronously on query cache updates before observers read stale fetch responses.
 queryClient.getQueryCache().subscribe((event) => {
   const { query } = event;
@@ -195,5 +177,23 @@ queryClient.getQueryCache().subscribe((event) => {
     else if (query.state.data !== undefined) query.invalidate();
   }
 });
+
+// Reapplies sync updates or invalidations that occurred while a query fetch was in flight.
+function repeatOnceRead(query: Query, productType: ProductEntityType, { rows, missed, startedAt, organizationId }: ReadUnderWay): void {
+  if (rows.size && !missed) {
+    // Skip rows updated by a local mutation that succeeded during the fetch.
+    const own = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
+    writeServerRows(
+      productType,
+      [...rows.values()].filter(({ id }) => !own.has(id)),
+      organizationId,
+    );
+  }
+  if (missed) query.invalidate();
+  // Defer refetch to a microtask so TanStack Query finishes settling the current success action.
+  if (query.state.isInvalidated) {
+    queueMicrotask(() => void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true, type: 'active' }));
+  }
+}
 
 // #endregion

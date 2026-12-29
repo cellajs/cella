@@ -63,23 +63,6 @@ interface ContextSetup {
 /** The context's existing channel, or the setup of the channel this launch creates. */
 type ContextPlan = { channel: MembershipChannel } | ContextSetup;
 
-/**
- * The creator a context's channel records: the connection's service account, never the person of the launch.
- * Any role sets a context up, and a creator holds what `'own'` grants on the channel.
- * @throws AppError 401 `lti_platform_unknown` once the connection is gone.
- */
-const contextChannelCreator = async (connection: LtiConnection) => {
-  const serviceAccountId = await connectionServiceAccountId(dbCtx, connection);
-  if (!serviceAccountId) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { connectionId: connection.id } });
-  return serviceAccountId;
-};
-
-/** Resolves the channel linked to a context row, even when another registration of the platform launched it first. */
-const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
-  const row = await findLtiContext(ctx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId: context.id });
-  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, organizationId: connection.organizationId }));
-};
-
 /** The frontend resolves `/embed` before a channel's link path to the channel's embedded page. */
 const embeddedPageUrl = (channel: MembershipChannel) =>
   `${appConfig.frontendUrl}/embed${buildNotificationPath({
@@ -88,127 +71,11 @@ const embeddedPageUrl = (channel: MembershipChannel) =>
     channelType: channel.entityType,
   })}`;
 
-interface LaunchFacts {
-  connection: LtiConnection;
-  organization: OrganizationModel;
-  person: LtiPerson;
-  signedInAt: string;
-}
-
 interface ContextEntry {
   context: LtiContext;
   plan: ContextPlan;
   role: MembershipModel['role'];
 }
-
-interface EnterLtiContextOpts extends LaunchFacts {
-  /** The connection's tenant: its user quota bounds new members, and a created channel counts against its quotas. */
-  tenant: TenantModel;
-  /** The trusted NRPS membership URL from the launch (`launchMembershipsUrl`). */
-  membershipsUrl: string | undefined;
-  entry: ContextEntry;
-}
-
-interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'connection' | 'organization' | 'tenant'> {
-  /** The launch's person, whose account this transaction may have created. */
-  userId: string;
-  setup: ContextSetup;
-}
-
-/**
- * Creates a context's channel inside the organization, or takes the one another first launch of the context created
- * meanwhile: first launches of one context, such as a class opening it at once, take turns.
- * @returns The channel, and whether this launch created it.
- * @throws AppError 403 `restrict_by_app` when the tenant holds as many channels of the type as its quota allows, 409
- *   `write_conflict` when that other launch gave the context a channel of another type.
- */
-const createContextChannel = async (txCtx: DbContext, { connection, organization, tenant, userId, setup }: CreateContextChannelOpts) => {
-  const { create: context, channelType, createdBy } = setup;
-  await takeAdvisoryLock(txCtx, ['lti-context', connection.organizationId, connection.issuer, context.id].join(':'));
-  const stored = await storedLtiContextChannel(txCtx, { connection, context });
-  if (stored?.entityType === channelType) return { channel: stored, created: false };
-  if (stored) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId: context.id } });
-
-  const user = await findUserById(txCtx, { id: userId });
-  if (!user) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_person_not_found', userId } });
-  const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
-  return { channel: await createLtiContextChannel(memberCtx, { organization, context, channelType, createdBy }), created: true };
-};
-
-/**
- * Provisions the launch's person into the context's channel, created now where the plan says so, and applies their role.
- * @throws AppError 403 `lti_member_limit_reached`, 403 `restrict_by_app`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
- */
-const enterLtiContext = async (
-  txCtx: DbContext,
-  { connection, organization, tenant, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
-) => {
-  const { context, plan, role } = entry;
-  const provisioning = { via: 'launch', signedInAt } as const;
-  const memberQuota = tenant.restrictions.quotas.user;
-  const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
-  if (!provisioned) throw new AppError(403, 'lti_member_limit_reached', 'warn', { meta: { connectionId: connection.id } });
-  const { userId, seat } = provisioned;
-  const { channel, created } =
-    'channel' in plan
-      ? { channel: plan.channel, created: false }
-      : await createContextChannel(txCtx, { connection, organization, tenant, userId, setup: plan });
-
-  const { id: contextId, label, title } = context;
-  const contextRow = await upsertLtiContext(txCtx, {
-    values: {
-      ...channelIdColumnsOf(channel),
-      organizationId: connection.organizationId,
-      issuer: connection.issuer,
-      connectionId: connection.id,
-      contextId,
-      label,
-      title,
-      channelType: channel.entityType,
-      channelId: channel.id,
-      membershipsUrl,
-    },
-    by: userId,
-  });
-  // The context's row keeps another channel or belongs to another connection: the created channel would be orphaned.
-  if (created && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
-
-  // A member of an archived channel, or of one below it, keeps the role they hold.
-  if (await isChannelOrAncestorArchived(txCtx, channel)) {
-    const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
-    if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
-  } else {
-    // A context row another registration of the platform holds still records the memberships this launch gives.
-    const heldRow = contextRow ?? (await findLtiContext(txCtx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId }));
-    if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
-    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, provisioning });
-  }
-  return { userId, channel, contextRow };
-};
-
-/**
- * Signs in the person of a launch without a context when the tenant knows them as a member.
- * @throws AppError 403 `lti_launch_no_context` for anyone else, with nothing written.
- */
-const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
-  const userId = await signInKnownLtiMember(txCtx, facts);
-  if (!userId) throw new AppError(403, 'lti_launch_no_context', 'info', { meta: { connectionId: facts.connection.id } });
-  return { userId, channel: facts.organization, contextRow: undefined };
-};
-
-/**
- * Signs in the person of a launch that comes before they open the tab, in a read-only transaction: it sets nothing up.
- * @param channel - The context's channel, or the organization for a launch without a context; undefined before a first launch.
- * @throws AppError 403 `lti_launch_not_set_up` where opening the tab would create or change something.
- */
-const enterAhead = async (
-  txCtx: DbContext,
-  { channel, role, ...facts }: Omit<LaunchFacts, 'signedInAt'> & { channel: MembershipChannel | undefined; role: ContextEntry['role'] | undefined },
-) => {
-  const userId = channel && (await findSetUpLtiMember(txCtx, { ...facts, channel, role }));
-  if (!userId) throw new AppError(403, 'lti_launch_not_set_up', 'info', { meta: { connectionId: facts.connection.id } });
-  return { userId, channel, contextRow: undefined };
-};
 
 /**
  * Finishes an LTI launch and hands the frame a one-use code for its embedded session.
@@ -285,6 +152,139 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   log.info('LTI launch', { connectionId: connection.id, channelType: channel.entityType, channelId: channel.id, context: !!entry, preload });
   // The fragment reaches no server and no Referer, and the page takes it out of its URL at once.
   return `${embeddedPageUrl(channel)}#${new URLSearchParams({ [embeddedHandoffKey]: handoff.rawToken })}`;
+}
+
+/** Resolves the channel linked to a context row, even when another registration of the platform launched it first. */
+async function storedLtiContextChannel(ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) {
+  const row = await findLtiContext(ctx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId: context.id });
+  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, organizationId: connection.organizationId }));
+}
+
+/**
+ * The creator a context's channel records: the connection's service account, never the person of the launch.
+ * Any role sets a context up, and a creator holds what `'own'` grants on the channel.
+ * @throws AppError 401 `lti_platform_unknown` once the connection is gone.
+ */
+async function contextChannelCreator(connection: LtiConnection) {
+  const serviceAccountId = await connectionServiceAccountId(dbCtx, connection);
+  if (!serviceAccountId) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { connectionId: connection.id } });
+  return serviceAccountId;
+}
+
+interface LaunchFacts {
+  connection: LtiConnection;
+  organization: OrganizationModel;
+  person: LtiPerson;
+  signedInAt: string;
+}
+
+/**
+ * Signs in the person of a launch that comes before they open the tab, in a read-only transaction: it sets nothing up.
+ * @param channel - The context's channel, or the organization for a launch without a context; undefined before a first launch.
+ * @throws AppError 403 `lti_launch_not_set_up` where opening the tab would create or change something.
+ */
+async function enterAhead(
+  txCtx: DbContext,
+  { channel, role, ...facts }: Omit<LaunchFacts, 'signedInAt'> & { channel: MembershipChannel | undefined; role: ContextEntry['role'] | undefined },
+) {
+  const userId = channel && (await findSetUpLtiMember(txCtx, { ...facts, channel, role }));
+  if (!userId) throw new AppError(403, 'lti_launch_not_set_up', 'info', { meta: { connectionId: facts.connection.id } });
+  return { userId, channel, contextRow: undefined };
+}
+
+interface EnterLtiContextOpts extends LaunchFacts {
+  /** The connection's tenant: its user quota bounds new members, and a created channel counts against its quotas. */
+  tenant: TenantModel;
+  /** The trusted NRPS membership URL from the launch (`launchMembershipsUrl`). */
+  membershipsUrl: string | undefined;
+  entry: ContextEntry;
+}
+
+/**
+ * Provisions the launch's person into the context's channel, created now where the plan says so, and applies their role.
+ * @throws AppError 403 `lti_member_limit_reached`, 403 `restrict_by_app`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
+ */
+async function enterLtiContext(
+  txCtx: DbContext,
+  { connection, organization, tenant, person, signedInAt, membershipsUrl, entry }: EnterLtiContextOpts,
+) {
+  const { context, plan, role } = entry;
+  const provisioning = { via: 'launch', signedInAt } as const;
+  const memberQuota = tenant.restrictions.quotas.user;
+  const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
+  if (!provisioned) throw new AppError(403, 'lti_member_limit_reached', 'warn', { meta: { connectionId: connection.id } });
+  const { userId, seat } = provisioned;
+  const { channel, created } =
+    'channel' in plan
+      ? { channel: plan.channel, created: false }
+      : await createContextChannel(txCtx, { connection, organization, tenant, userId, setup: plan });
+
+  const { id: contextId, label, title } = context;
+  const contextRow = await upsertLtiContext(txCtx, {
+    values: {
+      ...channelIdColumnsOf(channel),
+      organizationId: connection.organizationId,
+      issuer: connection.issuer,
+      connectionId: connection.id,
+      contextId,
+      label,
+      title,
+      channelType: channel.entityType,
+      channelId: channel.id,
+      membershipsUrl,
+    },
+    by: userId,
+  });
+  // The context's row keeps another channel or belongs to another connection: the created channel would be orphaned.
+  if (created && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
+
+  // A member of an archived channel, or of one below it, keeps the role they hold.
+  if (await isChannelOrAncestorArchived(txCtx, channel)) {
+    const [membership] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [userId], channelId: channel.id });
+    if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
+  } else {
+    // A context row another registration of the platform holds still records the memberships this launch gives.
+    const heldRow = contextRow ?? (await findLtiContext(txCtx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId }));
+    if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
+    await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, provisioning });
+  }
+  return { userId, channel, contextRow };
+}
+
+interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'connection' | 'organization' | 'tenant'> {
+  /** The launch's person, whose account this transaction may have created. */
+  userId: string;
+  setup: ContextSetup;
+}
+
+/**
+ * Creates a context's channel inside the organization, or takes the one another first launch of the context created
+ * meanwhile: first launches of one context, such as a class opening it at once, take turns.
+ * @returns The channel, and whether this launch created it.
+ * @throws AppError 403 `restrict_by_app` when the tenant holds as many channels of the type as its quota allows, 409
+ *   `write_conflict` when that other launch gave the context a channel of another type.
+ */
+async function createContextChannel(txCtx: DbContext, { connection, organization, tenant, userId, setup }: CreateContextChannelOpts) {
+  const { create: context, channelType, createdBy } = setup;
+  await takeAdvisoryLock(txCtx, ['lti-context', connection.organizationId, connection.issuer, context.id].join(':'));
+  const stored = await storedLtiContextChannel(txCtx, { connection, context });
+  if (stored?.entityType === channelType) return { channel: stored, created: false };
+  if (stored) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId: context.id } });
+
+  const user = await findUserById(txCtx, { id: userId });
+  if (!user) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_person_not_found', userId } });
+  const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
+  return { channel: await createLtiContextChannel(memberCtx, { organization, context, channelType, createdBy }), created: true };
+}
+
+/**
+ * Signs in the person of a launch without a context when the tenant knows them as a member.
+ * @throws AppError 403 `lti_launch_no_context` for anyone else, with nothing written.
+ */
+async function enterWithoutContext(txCtx: DbContext, facts: LaunchFacts) {
+  const userId = await signInKnownLtiMember(txCtx, facts);
+  if (!userId) throw new AppError(403, 'lti_launch_no_context', 'info', { meta: { connectionId: facts.connection.id } });
+  return { userId, channel: facts.organization, contextRow: undefined };
 }
 
 /**

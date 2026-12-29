@@ -14,7 +14,7 @@ interface TabOpener {
  * Whether a tab opens for a person; for `members`, no power from elsewhere replaces a membership in the channel.
  * An audience the code does not know opens for nobody.
  */
-export const opensFor = (audience: LtiAudience, { personId, memberships }: TabOpener, channelType: ChannelEntityType, channel: CheckableRow) => {
+export function opensFor(audience: LtiAudience, { personId, memberships }: TabOpener, channelType: ChannelEntityType, channel: CheckableRow) {
   switch (audience) {
     case 'members':
       return memberships.some((membership) => membership.channelId === channel.id);
@@ -27,4 +27,4 @@ export const opensFor = (audience: LtiAudience, { personId, memberships }: TabOp
       audience satisfies never;
       return false;
   }
-};
+}

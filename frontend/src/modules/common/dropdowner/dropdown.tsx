@@ -16,53 +16,6 @@ import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 // Ms the scroll stays pinned: longer than positioning and the popup's enter.
 const pinReleaseMs = 400;
 
-/** Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0). */
-function usePinScroll() {
-  useLayoutEffect(() => {
-    const scroller = document.scrollingElement ?? document.documentElement;
-    const pinned = { top: scroller.scrollTop, left: scroller.scrollLeft };
-    let released = false;
-
-    const release = () => {
-      if (released) return;
-      released = true;
-      window.removeEventListener('scroll', onScroll, true);
-      for (const type of userScrollEvents) window.removeEventListener(type, release, true);
-    };
-
-    const onScroll = () => {
-      if (released) return;
-      if (scroller.scrollTop !== pinned.top || scroller.scrollLeft !== pinned.left) {
-        scroller.scrollTo({ top: pinned.top, left: pinned.left, behavior: 'instant' });
-      }
-    };
-
-    const userScrollEvents = ['wheel', 'touchmove', 'keydown'] as const;
-    window.addEventListener('scroll', onScroll, true);
-    for (const type of userScrollEvents) window.addEventListener(type, release, true);
-    const timer = setTimeout(release, pinReleaseMs);
-
-    return () => {
-      clearTimeout(timer);
-      release();
-    };
-  }, []);
-}
-
-/** Skips the exit: without its trigger the popup has no place to fade out at. */
-function useCloseOnTriggerRemoval(id: string, trigger: HTMLElement) {
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      if (document.body.contains(trigger)) return;
-      dropdowner.getState().remove(id);
-      dropdowner.getState().drop(id);
-    });
-
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [id, trigger]);
-}
-
 export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown }) {
   const { key, id, open, kind, align, popupClassName, content, history, trigger, triggerRef, triggerLabel } = dropdown;
 
@@ -132,4 +85,51 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
       </PopoverContent>
     </Popover>
   );
+}
+
+/** Portaled content can jump the document scroll to the top across async frames while the popup sits at (0,0). */
+function usePinScroll() {
+  useLayoutEffect(() => {
+    const scroller = document.scrollingElement ?? document.documentElement;
+    const pinned = { top: scroller.scrollTop, left: scroller.scrollLeft };
+    let released = false;
+
+    const release = () => {
+      if (released) return;
+      released = true;
+      window.removeEventListener('scroll', onScroll, true);
+      for (const type of userScrollEvents) window.removeEventListener(type, release, true);
+    };
+
+    const onScroll = () => {
+      if (released) return;
+      if (scroller.scrollTop !== pinned.top || scroller.scrollLeft !== pinned.left) {
+        scroller.scrollTo({ top: pinned.top, left: pinned.left, behavior: 'instant' });
+      }
+    };
+
+    const userScrollEvents = ['wheel', 'touchmove', 'keydown'] as const;
+    window.addEventListener('scroll', onScroll, true);
+    for (const type of userScrollEvents) window.addEventListener(type, release, true);
+    const timer = setTimeout(release, pinReleaseMs);
+
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, []);
+}
+
+/** Skips the exit: without its trigger the popup has no place to fade out at. */
+function useCloseOnTriggerRemoval(id: string, trigger: HTMLElement) {
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      if (document.body.contains(trigger)) return;
+      dropdowner.getState().remove(id);
+      dropdowner.getState().drop(id);
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [id, trigger]);
 }

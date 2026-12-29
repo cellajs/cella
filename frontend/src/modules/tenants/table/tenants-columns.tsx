@@ -37,7 +37,7 @@ export const useEditingTenantId = () =>
     return sheet ? sheet.id.slice(sheetIdPrefix.length) : null;
   });
 
-export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) => {
+export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
   const hasConnections = isAuthMethodEnabled('sso');
 
   sheeter.getState().create(
@@ -56,9 +56,9 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
       description: <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />,
     },
   );
-};
+}
 
-export const useTenantsColumns = () => {
+export function useTenantsColumns() {
   const { t } = useTranslation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const join = useJoinOrganizationMutation();
@@ -169,4 +169,4 @@ export const useTenantsColumns = () => {
   ];
 
   return useColumnVisibility(columns);
-};
+}

@@ -42,12 +42,12 @@ const personProofs = new Set<ProofType>(['session', 'access_token']);
  * Applies `day` to the stored pair; a stamp relies on the written pair yielding the same `previousDay`.
  * @returns `previousDay`: a day, `noDayBefore` or absent when unknown; `write`: the pair to store, absent if unchanged.
  */
-export const nextActiveDays = (stored: ActiveDays | undefined, day: string): { previousDay?: string; write?: ActiveDays } => {
+export function nextActiveDays(stored: ActiveDays | undefined, day: string): { previousDay?: string; write?: ActiveDays } {
   if (!stored) return { previousDay: noDayBefore, write: { last: day, previous: null } };
   if (stored.last < day) return { previousDay: stored.last, write: { last: day, previous: stored.last } };
   if (stored.last === day) return { previousDay: stored.previous ?? noDayBefore };
   return {};
-};
+}
 
 /** One formatter per zone: building one costs far more than formatting with it. */
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
@@ -62,14 +62,14 @@ const dayFormat = (timeZone: string): Intl.DateTimeFormat =>
   });
 
 /** The calendar day `at` falls on in `timeZone`, `YYYY-MM-DD`; UTC for a missing or unknown zone. */
-export const calendarDay = (at: Date, timeZone?: string | null): string => {
+export function calendarDay(at: Date, timeZone?: string | null): string {
   const parts = Object.fromEntries(
     dayFormat(timeZone || 'UTC')
       .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
   return `${parts.year}-${parts.month}-${parts.day}`;
-};
+}
 
 interface StampOpts {
   userId: string;
@@ -82,7 +82,7 @@ interface StampOpts {
  * Stamps `day` on both user pairs and returns prior active days from the locked rows.
  * @returns Prior active days, each absent when unknown.
  */
-export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore> => {
+export async function stampActiveDays(ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore> {
   const { rows } = await ctx.var.db.execute<{
     last: string;
     previous: string | null;
@@ -112,7 +112,7 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
     previousDay: nextActiveDays({ last: left.last, previous: left.previous }, day).previousDay,
     previousProjectDay: nextActiveDays({ last: left.userLast, previous: left.userPrevious }, day).previousDay,
   };
-};
+}
 
 /** Caches null after a failed stamp: a database fault adds no statement per request. */
 const stampCache = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
@@ -132,7 +132,7 @@ interface UsageRequest {
  * Returns active days for a request at `at`. The first request of a day starts stamping asynchronously and returns only `day`.
  * Requests of a status >= 400 and background reads do not stamp.
  */
-export const usageDays = ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays => {
+export function usageDays({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays {
   const day = calendarDay(at, organization.timeZone);
   if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
     return { day };
@@ -151,4 +151,4 @@ export const usageDays = ({ tenant, organization, user, proof, status, backgroun
     }),
   );
   return { day };
-};
+}

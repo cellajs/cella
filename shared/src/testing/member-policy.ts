@@ -11,14 +11,14 @@ import type { EntityActionPermissions } from '../permissions/types.ts';
  * The least privileged role that reads the channel and, where `entityType` may home, creates it there.
  * @returns undefined when no role of the channel type does both.
  */
-export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityType = 'attachment') => {
+export function memberRoleIn(channelType: ChannelEntityType, entityType: EntityType = 'attachment') {
   const isHome = hierarchy.getPossibleHomeChannels(entityType).includes(channelType);
   const grants = (type: EntityType, action: 'read' | 'create', role: string) =>
     buildPolicyIndex(policyMatrix, type).get(`${channelType}:${role}`)?.[action] === 1;
   return [...hierarchy.getRoles(channelType)]
     .reverse()
     .find((role) => grants(channelType, 'read', role) && (!isHome || grants(entityType, 'create', role)));
-};
+}
 
 /** Call at a suite's top: each test runs with `permissions` merged into a plain member's attachment policies. */
 export function assumeMemberAttachmentPolicy(permissions: Partial<EntityActionPermissions>) {

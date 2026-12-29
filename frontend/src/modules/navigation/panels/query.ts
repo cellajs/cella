@@ -8,6 +8,16 @@ const healthUrl = `${appConfig.apiUrl}/health?depth=full`;
 const healthPollMs = 30_000;
 const healthTimeoutMs = 8000;
 
+export const healthQueryOptions = () =>
+  queryOptions({
+    queryKey: ['health'],
+    queryFn: fetchHealth,
+    refetchInterval: healthPollMs,
+    staleTime: healthPollMs,
+    // Transient health data: not persisted to IDB.
+    meta: { persist: false },
+  });
+
 /** Reads no query signal: opening the panel unmounts the indicator, and query-core would then abort the fetch. */
 async function fetchHealth(): Promise<HealthResponse | null> {
   try {
@@ -20,13 +30,3 @@ async function fetchHealth(): Promise<HealthResponse | null> {
     return null;
   }
 }
-
-export const healthQueryOptions = () =>
-  queryOptions({
-    queryKey: ['health'],
-    queryFn: fetchHealth,
-    refetchInterval: healthPollMs,
-    staleTime: healthPollMs,
-    // Transient health data: not persisted to IDB.
-    meta: { persist: false },
-  });

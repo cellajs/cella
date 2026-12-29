@@ -23,15 +23,6 @@ interface UploadFileRowsProps {
   onOpen: (file: CustomUppyFile) => void;
 }
 
-/** A file's size, kind and, for a recording or a clip, its length. */
-const useFileSummary = (file: CustomUppyFile, facts: MediaFacts | null) => {
-  const { t } = useTranslation();
-  const { label } = getFileKind(file.type, file.name);
-  const parts = [formatBytes(file.size ?? 0), t(label)];
-  if (facts?.durationSeconds != null) parts.push(formatDuration(facts.durationSeconds));
-  return parts.join(' · ');
-};
-
 /** A new batch lands on top: each row opens its slot this long after the one above it. */
 const landingStaggerSeconds = 0.05;
 
@@ -169,4 +160,13 @@ function FileRow({ uppy, file, isUploading, onOpen, landingDelaySeconds }: FileR
       )}
     </div>
   );
+}
+
+/** A file's size, kind and, for a recording or a clip, its length. */
+function useFileSummary(file: CustomUppyFile, facts: MediaFacts | null) {
+  const { t } = useTranslation();
+  const { label } = getFileKind(file.type, file.name);
+  const parts = [formatBytes(file.size ?? 0), t(label)];
+  if (facts?.durationSeconds != null) parts.push(formatDuration(facts.durationSeconds));
+  return parts.join(' · ');
 }

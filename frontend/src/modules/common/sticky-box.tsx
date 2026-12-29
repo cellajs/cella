@@ -38,14 +38,6 @@ export function scrollToPinLine(node: HTMLElement) {
   if (distance > 0) scrollParent.scrollBy({ top: distance });
 }
 
-function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
-  const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
-  publish();
-  const observer = new ResizeObserver(publish);
-  observer.observe(bar);
-  return () => observer.disconnect();
-}
-
 /** Pins the element in `ref` below the sticky stack; its parent keeps a viewport of height, or a narrowing list would pull it down. */
 export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boolean): CSSProperties | undefined {
   useEffect(() => {
@@ -73,6 +65,14 @@ export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boole
   }, [ref, enabled]);
 
   return enabled ? { position: 'sticky', top: stackOffsetCss(stackPinVar) } : undefined;
+}
+
+function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
+  const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
+  publish();
+  const observer = new ResizeObserver(publish);
+  observer.observe(bar);
+  return () => observer.disconnect();
 }
 
 /** `parked` hides the bar just above the pin line without a slide: the slide in starts there. */

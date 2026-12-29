@@ -78,12 +78,12 @@ export const decodeHtml = (value: string) =>
   value.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 /** The hidden fields and the address of an auto-posting page. */
-export const parseForm = (page: string) => {
+export function parseForm(page: string) {
   const fields = Object.fromEntries(
     [...page.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(([, name, value]) => [name, decodeHtml(value)]),
   );
   return { action: decodeHtml(/<form method="post" action="([^"]*)"/.exec(page)?.[1] ?? ''), fields };
-};
+}
 
 /**
  * Sends a launch's authentication request like a browser: a navigation without cookies, then the page's post.
@@ -112,10 +112,10 @@ export const handoffCodeOf = (response: Response) =>
 export const embeddedHeaders = ({ token, cookie }: { token: string; cookie: string }) => ({ Cookie: cookie, [embeddedSessionHeader]: token });
 
 /** The browser key cookie a response set, as its Set-Cookie line and the `Cookie` pair; undefined for none. */
-export const browserKeyCookieOf = (response: Response) => {
+export function browserKeyCookieOf(response: Response) {
   const line = response.headers.getSetCookie().find((set) => set.startsWith(`${authCookieName('embedded-browser-key')}=`));
   return line ? { line, pair: line.split(';')[0] } : undefined;
-};
+}
 
 /** Redeems a handoff code beside a browser key cookie, like the embedded page on its first load. */
 export const redeemHandoff = (fetchApp: AppFetch, code: string, cookie: string) =>
@@ -168,10 +168,10 @@ export function serveClientMetadataDocuments(documents: Record<string, Record<st
 }
 
 /** A guarded fetch response with a JSON body. */
-export const jsonResponse = (url: string, status: number, document: unknown): GuardedResponse => {
+export function jsonResponse(url: string, status: number, document: unknown): GuardedResponse {
   const body = Buffer.from(JSON.stringify(document));
   return { url, status, headers: new Headers({ 'content-type': 'application/json' }), body, text: body.toString() };
-};
+}
 
 export async function clientCredentialsToken(
   issuer: string,

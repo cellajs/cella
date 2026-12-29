@@ -7,7 +7,7 @@ import { secretLogKeys } from '#/lib/redact-keys';
 const censor = '[REDACTED]';
 
 /** The app's loggers stay silent under test: this one is built the same way and writes to memory. */
-const collectLog = (obj: object): Record<string, unknown> => {
+function collectLog(obj: object): Record<string, unknown> {
   const lines: string[] = [];
   const logger = createLogger({
     level: 'info',
@@ -16,7 +16,7 @@ const collectLog = (obj: object): Record<string, unknown> => {
   });
   logger.info(obj);
   return JSON.parse(lines[0]!) as Record<string, unknown>;
-};
+}
 
 describe('backend secret log keys', () => {
   it('censors secret columns and transport keys at any depth, and nothing else', () => {

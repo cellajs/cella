@@ -67,18 +67,14 @@ afterEach(async () => {
   container.remove();
 });
 
-const renderEditor = async (props: {
-  defaultValue?: string;
-  collaboration?: Parameters<typeof BlockNote>[0]['collaboration'];
-  withMedia?: boolean;
-}) => {
+async function renderEditor(props: { defaultValue?: string; collaboration?: Parameters<typeof BlockNote>[0]['collaboration']; withMedia?: boolean }) {
   await act(async () =>
     root.render(
       createElement(BlockNote, { id: 'doc', onCommit: () => {}, ...(props.withMedia && { files: media, upload: media.upload }), ...props }),
     ),
   );
   return editorIn(container);
-};
+}
 
 const bytesOf = (editor: Editor) => documentRequestBytes(JSON.stringify(docToBlocks(editor.prosemirrorState.doc)));
 const levelsOf = (blocks: { children: unknown[] }[]): number =>
@@ -90,22 +86,22 @@ const textsOf = (blocks: { content?: unknown; children: unknown[] }[]): string[]
   ]);
 
 /** The end of the text of the top-level block at `index`. */
-const endOfBlock = (doc: PMNode, index: number) => {
+function endOfBlock(doc: PMNode, index: number) {
   let pos = -1;
   doc.firstChild?.forEach((child, offset, at) => {
     if (at === index) pos = 1 + offset + 1 + (child.firstChild?.nodeSize ?? 2) - 1;
   });
   return pos;
-};
+}
 const lastBlock = (doc: PMNode) => (doc.firstChild?.childCount ?? 1) - 1;
 
-const fillTo = async (editor: Editor, target: number) => {
+async function fillTo(editor: Editor, target: number) {
   const view = editor.prosemirrorView!;
   const missing = target - bytesOf(editor);
   if (missing > 0)
     await act(async () => view.dispatch(view.state.tr.insertText('x'.repeat(missing), endOfBlock(view.state.doc, lastBlock(view.state.doc)))));
   expect(bytesOf(editor)).toBe(target);
-};
+}
 
 const type = (editor: Editor, text: string, at = 3) =>
   act(async () => {
@@ -126,14 +122,14 @@ const key = (editor: Editor, name: string, modifiers: Record<string, boolean> = 
       void editor.prosemirrorView?.dom.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...modifiers })),
   );
 
-const idOf = (editor: Editor, text: string) => {
+function idOf(editor: Editor, text: string) {
   let found = '';
   editor.forEachBlock((block) => {
     if (textsOf([block as never])[0] === text) found = block.id;
     return !found;
   });
   return found;
-};
+}
 
 const fileBlocks = <T extends { type: string }>(blocks: T[]) => blocks.filter((block) => block.type === 'file');
 const lines = Array.from({ length: 50 }, (_, i) => `line ${i} ${prose(6, i)}`).join('\n');

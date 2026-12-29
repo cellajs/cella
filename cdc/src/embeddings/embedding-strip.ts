@@ -8,6 +8,10 @@ import { cdcDb } from '../lib/db';
 import type { PendingChange } from '../types';
 import { organizationOf } from '../utils/plan-flush-deltas';
 
+type StripExecutor = Pick<typeof cdcDb, 'transaction'>;
+
+const embeddingsByProduct = resolveEmbeddings();
+
 interface ResolvedEmbedding {
   embeddedProductType: ProductEntityType;
   hostTable: AnyPgTable;
@@ -16,8 +20,6 @@ interface ResolvedEmbedding {
   organizationIdColumn: AnyPgColumn;
   hostIdColumn: AnyPgColumn;
 }
-
-type StripExecutor = Pick<typeof cdcDb, 'transaction'>;
 
 /** Resolves configured product embeddings; throws at module load on missing host columns. */
 function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]> {
@@ -44,8 +46,6 @@ function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]
 
   return Map.groupBy(resolved, (embedding) => embedding.embeddedProductType);
 }
-
-const embeddingsByProduct = resolveEmbeddings();
 
 /** Removes deleted embedded row ids from host arrays outside the request path. */
 export async function stripEmbeddingReferences(

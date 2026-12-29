@@ -67,7 +67,7 @@ interface FindSessionBySecretOpts {
 }
 
 /** The session a token's hash identifies, also when revoked or expired, with its user; undefined for an unknown hash. */
-export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
+export async function findSessionBySecret(ctx: DbContext, { secretHash }: FindSessionBySecretOpts) {
   const query = ctx.var.db
     .select({
       session: sessionFactColumns,
@@ -88,7 +88,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
     .limit(1);
   const rows = await executeNamed(query);
   return rows.at(0);
-};
+}
 
 /** What decides whether these sessions still back a stream and which memberships they admit. */
 export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
@@ -106,19 +106,19 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
 export type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
 
 /** The session while it is active; undefined otherwise. */
-export const findActiveSession = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findActiveSession(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db
     .select({ id: sessionsTable.id })
     .from(sessionsTable)
     .where(and(eq(sessionsTable.id, id), activeSessionWhere(getIsoDate())))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** Stores a session; its `secretHash` is the hash of the session token, never the token. */
-export const insertSession = async (ctx: DbContext, { values }: { values: InsertSessionModel }) => {
+export async function insertSession(ctx: DbContext, { values }: { values: InsertSessionModel }) {
   await ctx.var.db.insert(sessionsTable).values(values);
-};
+}
 
 interface UpdateSessionsRevokedOpts {
   match: { userId: string; ids?: string[]; kind?: SessionKind; except?: string } | { connectionId: string };
@@ -130,7 +130,7 @@ interface UpdateSessionsRevokedOpts {
  * Stamps the matched active sessions as revoked now; a session already revoked or expired keeps its state.
  * @returns The stamped sessions, secret stripped.
  */
-export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, revocationReason }: UpdateSessionsRevokedOpts) => {
+export async function updateSessionsRevoked(ctx: DbContext, { match, revokedBy, revocationReason }: UpdateSessionsRevokedOpts) {
   const matched =
     'connectionId' in match
       ? eq(sessionsTable.connectionId, match.connectionId)
@@ -147,7 +147,7 @@ export const updateSessionsRevoked = async (ctx: DbContext, { match, revokedBy, 
     .set({ revokedAt: now, revokedBy, revocationReason })
     .where(and(activeSessionWhere(now), matched))
     .returning(servedSessionColumns);
-};
+}
 
 interface GetStepUpFactsOpts {
   sessionId: string;
@@ -162,7 +162,7 @@ interface GetStepUpFactsOpts {
  * What a session's step-up state is decided from; undefined when the session row is gone.
  * A stamp counts only with its step-up cookie: a session cookie copied before the proof stays unproven.
  */
-export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) => {
+export async function findStepUpFacts(ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) {
   // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
   const held = heldFactorsSql(userId);
   const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
@@ -182,7 +182,7 @@ export const findStepUpFacts = async (ctx: DbContext, { sessionId, userId, since
     .from(sessionsTable)
     .where(eq(sessionsTable.id, sessionId));
   return rows.at(0);
-};
+}
 
 interface UpdateSessionSteppedUpOpts {
   id: string;
@@ -193,7 +193,7 @@ interface UpdateSessionSteppedUpOpts {
 }
 
 /** Stamps the user's active session as stepped up now; undefined when the session ended or belongs to another user. */
-export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, secretHash }: UpdateSessionSteppedUpOpts) => {
+export async function updateSessionSteppedUp(ctx: DbContext, { id, userId, via, secretHash }: UpdateSessionSteppedUpOpts) {
   const now = getIsoDate();
   const rows = await ctx.var.db
     .update(sessionsTable)
@@ -201,4 +201,4 @@ export const updateSessionSteppedUp = async (ctx: DbContext, { id, userId, via, 
     .where(and(eq(sessionsTable.id, id), eq(sessionsTable.userId, userId), activeSessionWhere(now)))
     .returning({ id: sessionsTable.id });
   return rows.at(0);
-};
+}

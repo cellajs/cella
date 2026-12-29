@@ -17,17 +17,17 @@ import { clearSecurityTestData, passkeyChallenge } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic'] });
 
-const setSelfRegistration = (open: boolean) => {
+function setSelfRegistration(open: boolean) {
   setTestConfig({ selfRegistration: open });
   onTestFinished(() => setTestConfig({ selfRegistration: false }));
-};
+}
 
-const waitingWrites = async (table: string) => {
+async function waitingWrites(table: string) {
   const { rows } = await maintenanceDb.execute<{ waiting: number }>(
     sql`select count(*)::int as waiting from pg_locks join pg_stat_activity using (pid) where not granted and datname = current_database() and relation = to_regclass(${table})`,
   );
   return rows[0].waiting;
-};
+}
 
 /**
  * Sends `request` while every write to `table` waits on a lock this test holds; reads go on.

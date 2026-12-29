@@ -17,6 +17,23 @@ const readChunkSize = 5000;
 // From CDC's own SDK: the global provider belongs to the API when its process hosts CDC.
 const monitor = otel.loggerProvider.getLogger('named-events');
 
+/**
+ * Sends a monitor one record per change and act on the list (`exportedChanges`), after the transaction that
+ * recorded them committed. Never throws: records it cannot send are dropped with a warning.
+ * @param changes - The changes the flush recorded for the first time; a redelivered change is sent no second time.
+ * @param acts - The acts the flush recorded for the first time, alike.
+ */
+export async function sendNamedEvents(changes: PendingChange[], acts: Act[]): Promise<void> {
+  try {
+    const events = [...changeEventsOf(changes.map(({ result }) => result)), ...actEventsOf(acts)];
+    if (events.length === 0) return;
+    const facts = await readFacts(events);
+    for (const event of events) monitor.emit(eventRecordOf(event, facts));
+  } catch (err) {
+    log.warn('Named events not sent', { changeCount: changes.length, actCount: acts.length, err });
+  }
+}
+
 /** The kinds of the events' tenants, and which of their ids belong to a user, not a service account. */
 async function readFacts(events: ListedEvent[]): Promise<ExportFacts> {
   const organizationIds = [...new Set(events.flatMap(({ activity }) => activity.organizationId ?? []))];
@@ -35,23 +52,6 @@ async function readFacts(events: ListedEvent[]): Promise<ExportFacts> {
     for (const { id } of rows) userIds.add(id);
   }
   return { tenantKinds, userIds };
-}
-
-/**
- * Sends a monitor one record per change and act on the list (`exportedChanges`), after the transaction that
- * recorded them committed. Never throws: records it cannot send are dropped with a warning.
- * @param changes - The changes the flush recorded for the first time; a redelivered change is sent no second time.
- * @param acts - The acts the flush recorded for the first time, alike.
- */
-export async function sendNamedEvents(changes: PendingChange[], acts: Act[]): Promise<void> {
-  try {
-    const events = [...changeEventsOf(changes.map(({ result }) => result)), ...actEventsOf(acts)];
-    if (events.length === 0) return;
-    const facts = await readFacts(events);
-    for (const event of events) monitor.emit(eventRecordOf(event, facts));
-  } catch (err) {
-    log.warn('Named events not sent', { changeCount: changes.length, actCount: acts.length, err });
-  }
 }
 
 /**

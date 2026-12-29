@@ -63,22 +63,6 @@ export interface UploadingMedia extends EditorMedia {
 /** `blockId` is the media block to fill, or with `adds` the block the files go in at, a picture or a video among them with `look`. */
 export type UploadTarget = { blockId: string; adds: false } | { blockId: string; adds: true; look: MediaLook };
 
-/** For a template without attachment rows: each block takes the stored key of the exported image. */
-const storedFileBlockProps = (results: UploadResults<UploadTemplateId>, templateId: UploadTemplateId) => {
-  const [exported] = uploadTemplates[templateId].use;
-  return (results[exported] ?? []).map((file) => ({
-    props: { name: file.original_name ?? file.name ?? '', url: file.url ?? '', mimeType: file.mime ?? undefined },
-    factsId: file.user_meta.attachmentId,
-  }));
-};
-
-/** Decides the dialog's restrictions: the look of what it adds, the type of the block it fills, or `file` for a block that is gone. */
-const uploadKindOf = (editor: CustomBlockNoteEditor, target: UploadTarget): UploadKind => {
-  if (target.adds) return uploadKinds[target.look];
-  const block = editor.getBlock(target.blockId);
-  return uploadKinds[block && isMediaBlock(block) ? block.type : 'file'];
-};
-
 interface EditorUploadDialogProps {
   media: UploadingMedia;
   target: UploadTarget;
@@ -169,4 +153,20 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Decides the dialog's restrictions: the look of what it adds, the type of the block it fills, or `file` for a block that is gone. */
+function uploadKindOf(editor: CustomBlockNoteEditor, target: UploadTarget): UploadKind {
+  if (target.adds) return uploadKinds[target.look];
+  const block = editor.getBlock(target.blockId);
+  return uploadKinds[block && isMediaBlock(block) ? block.type : 'file'];
+}
+
+/** For a template without attachment rows: each block takes the stored key of the exported image. */
+function storedFileBlockProps(results: UploadResults<UploadTemplateId>, templateId: UploadTemplateId) {
+  const [exported] = uploadTemplates[templateId].use;
+  return (results[exported] ?? []).map((file) => ({
+    props: { name: file.original_name ?? file.name ?? '', url: file.url ?? '', mimeType: file.mime ?? undefined },
+    factsId: file.user_meta.attachmentId,
+  }));
 }

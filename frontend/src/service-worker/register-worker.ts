@@ -8,10 +8,6 @@ import { waitingUpdateStore } from '~/service-worker/waiting-update-store';
 
 const updateIntervalMs = 15 * 60 * 1000;
 
-const checkWhileVisible = () => {
-  if (document.visibilityState === 'visible') void checkForUpdate();
-};
-
 /** Registers the service worker, polls for updates, and stores any waiting release. */
 export async function registerWorker() {
   if (!registersWorker()) return;
@@ -31,4 +27,8 @@ export async function registerWorker() {
   onlineManager.subscribe((online) => {
     if (online) checkWhileVisible();
   });
+}
+
+function checkWhileVisible() {
+  if (document.visibilityState === 'visible') void checkForUpdate();
 }

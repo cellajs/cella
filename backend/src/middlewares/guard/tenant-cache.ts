@@ -16,9 +16,9 @@ export const loadCachedTenant = (organizationId: string, read: () => Promise<Ten
 export const setTenantCache = (organizationId: string, tenant: TenantModel): void => tenantCache.set(organizationId, tenant);
 
 /** After a write to the tenant's row. */
-export const dropCachedTenant = (organizationId: string): void => {
+export function dropCachedTenant(organizationId: string): void {
   tenantCache.delete(organizationId);
-};
+}
 
 /** Drops every entry, standing in for the TTL passing in a test. */
 export const clearTenantCache = (): void => tenantCache.clear();

@@ -16,12 +16,18 @@ const decodePercents = (value: string) => value.replace(/%([0-9a-f]{2})/gi, (_ma
 // Lowercase, as the decoded path it is compared with.
 const backendPath = servicePaths.backend.toLowerCase();
 
-const isBackendRoute = (pathname: string) => {
-  const path = decodePercents(pathname).toLowerCase();
-  return path === backendPath || path.startsWith(`${backendPath}/`);
-};
+/**
+ * The same-origin path a redirect may go to; a returned path validates to itself when checked again.
+ * @param maxLength - Longest accepted input and result, in characters: the backend passes the path column's length.
+ * @returns Undefined for any absolute or scheme-relative URL (the same origin's too), the API's path, control characters,
+ *   `ambiguousSeparators` and bad percent-encoding.
+ */
+export function safeRedirectPath(input: unknown, maxLength = 2048): string | undefined {
+  const path = normalizeRedirectPath(input, maxLength);
+  return path !== undefined && normalizeRedirectPath(path, maxLength) === path ? path : undefined;
+}
 
-const normalizeRedirectPath = (input: unknown, maxLength: number): string | undefined => {
+function normalizeRedirectPath(input: unknown, maxLength: number): string | undefined {
   if (typeof input !== 'string' || input.length === 0 || input.length > maxLength) return;
   if (!input.startsWith('/')) return;
   if (controlCharacters.test(input) || ambiguousSeparators.test(input) || malformedPercent.test(input)) return;
@@ -38,15 +44,9 @@ const normalizeRedirectPath = (input: unknown, maxLength: number): string | unde
   const path = `${resolved.pathname}${resolved.search}${resolved.hash}`;
   if (path.startsWith('//') || isBackendRoute(resolved.pathname)) return;
   return path.length > maxLength ? undefined : path;
-};
+}
 
-/**
- * The same-origin path a redirect may go to; a returned path validates to itself when checked again.
- * @param maxLength - Longest accepted input and result, in characters: the backend passes the path column's length.
- * @returns Undefined for any absolute or scheme-relative URL (the same origin's too), the API's path, control characters,
- *   `ambiguousSeparators` and bad percent-encoding.
- */
-export const safeRedirectPath = (input: unknown, maxLength = 2048): string | undefined => {
-  const path = normalizeRedirectPath(input, maxLength);
-  return path !== undefined && normalizeRedirectPath(path, maxLength) === path ? path : undefined;
-};
+function isBackendRoute(pathname: string) {
+  const path = decodePercents(pathname).toLowerCase();
+  return path === backendPath || path.startsWith(`${backendPath}/`);
+}

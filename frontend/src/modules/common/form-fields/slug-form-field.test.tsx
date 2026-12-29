@@ -27,13 +27,13 @@ function SlugForm() {
 }
 
 /** Types as a browser does: the element takes the value, then the input event fires. */
-const type = async (input: HTMLInputElement, value: string) => {
+async function type(input: HTMLInputElement, value: string) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
   await act(async () => {
     setValue?.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-};
+}
 
 describe('SlugFormField', () => {
   const container = document.createElement('div');

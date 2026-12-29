@@ -45,19 +45,11 @@ const keySets = new Map<string, KeySetState>();
 const keySetUnavailable = (reason: string, signer: LtiSigner) =>
   new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason, ...signer.meta } });
 
-const fetchKeySet = async (signer: LtiSigner): Promise<JSONWebKeySet> => {
-  const response = await guardedFetch(signer.jwksUri, { headers: { Accept: 'application/json' } });
-  if (response.status !== 200) throw keySetUnavailable('key_set_status', signer);
-  const parsed = keySetSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw keySetUnavailable('key_set_members', signer);
-  return { keys: parsed.data.keys.flatMap((key) => rsaSigningKeySchema.safeParse(key).data ?? []) };
-};
-
 /**
  * Loads the RS256 keys an LTI connection's other side publishes; a fetch in flight or failed never replaces a good set.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be fetched, and what `guardedFetch` throws.
  */
-export const loadLtiKeySet = async (signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
+export async function loadLtiKeySet(signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> {
   const cacheKey = `${signer.id} ${signer.jwksUri}`;
   const state = keySets.getOrInsertComputed(cacheKey, () => ({}));
   const { good, read } = state;
@@ -71,4 +63,12 @@ export const loadLtiKeySet = async (signer: LtiSigner, kid: string | undefined):
   });
   state.read = { promise, startedAt: now };
   return promise;
-};
+}
+
+async function fetchKeySet(signer: LtiSigner): Promise<JSONWebKeySet> {
+  const response = await guardedFetch(signer.jwksUri, { headers: { Accept: 'application/json' } });
+  if (response.status !== 200) throw keySetUnavailable('key_set_status', signer);
+  const parsed = keySetSchema.safeParse(parseJson(response.text));
+  if (!parsed.success) throw keySetUnavailable('key_set_members', signer);
+  return { keys: parsed.data.keys.flatMap((key) => rsaSigningKeySchema.safeParse(key).data ?? []) };
+}

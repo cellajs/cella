@@ -26,7 +26,7 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
 beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], defaultNS: 'c' }));
 
-const createPastingEditor = (maxLines: number) => {
+function createPastingEditor(maxLines: number) {
   const editor = BlockNoteEditor.create({
     schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
@@ -34,7 +34,7 @@ const createPastingEditor = (maxLines: number) => {
   editor.mount(document.body.appendChild(document.createElement('div')));
   onTestFinished(() => editor.unmount());
   return editor;
-};
+}
 type Editor = ReturnType<typeof createPastingEditor>;
 
 const paste = (editor: Editor, text: string, html?: string) =>

@@ -38,40 +38,6 @@ export function dangerToolBase(channelType: ChannelEntityType, resource: TKey): 
   return { id: `delete-${channelType}`, label: 'c:delete_resource', resource, order: 90, locked: true, destructive: true, requires: 'delete' };
 }
 
-interface ArchiveChannelFormProps {
-  channel: EnrichedChannel;
-  /** Label of a switch, on at the start, to include the channels inside; absent, they keep their state. */
-  descendantsLabel?: string;
-}
-
-function ArchiveChannelForm({ channel, descendantsLabel }: ArchiveChannelFormProps) {
-  const { t } = useTranslation();
-  const overlay = useOverlayClose();
-  const switchId = useId();
-  const [includeDescendants, setIncludeDescendants] = useState(descendantsLabel !== undefined);
-  const { mutate, isPending } = useArchiveChannelMutation();
-
-  const willArchive = !channel.archived;
-  const confirm = () => mutate({ channel, archived: willArchive, includeDescendants }, { onSuccess: () => overlay?.close() });
-
-  return (
-    <div className="flex flex-col gap-6">
-      {descendantsLabel && (
-        <div className="flex items-center gap-4">
-          <Switch id={switchId} checked={includeDescendants} onCheckedChange={(checked) => setIncludeDescendants(checked)} />
-          <Label htmlFor={switchId}>{descendantsLabel}</Label>
-        </div>
-      )}
-      <ConfirmForm
-        icon={willArchive ? ArchiveIcon : ArchiveRestoreIcon}
-        label={t(willArchive ? 'c:archive' : 'c:unarchive')}
-        loading={isPending}
-        onConfirm={confirm}
-      />
-    </div>
-  );
-}
-
 /** @public Archives or unarchives a channel below the organization; an archived channel takes no writes. */
 export function ArchiveToolCard({ channel }: { channel: EnrichedChannel & { included?: ChannelIncluded } }) {
   const { t } = useTranslation();
@@ -122,6 +88,40 @@ export function ArchiveToolCard({ channel }: { channel: EnrichedChannel & { incl
         <span>{t(archived ? 'c:unarchive' : 'c:archive')}</span>
       </Button>
     </ToolCard>
+  );
+}
+
+interface ArchiveChannelFormProps {
+  channel: EnrichedChannel;
+  /** Label of a switch, on at the start, to include the channels inside; absent, they keep their state. */
+  descendantsLabel?: string;
+}
+
+function ArchiveChannelForm({ channel, descendantsLabel }: ArchiveChannelFormProps) {
+  const { t } = useTranslation();
+  const overlay = useOverlayClose();
+  const switchId = useId();
+  const [includeDescendants, setIncludeDescendants] = useState(descendantsLabel !== undefined);
+  const { mutate, isPending } = useArchiveChannelMutation();
+
+  const willArchive = !channel.archived;
+  const confirm = () => mutate({ channel, archived: willArchive, includeDescendants }, { onSuccess: () => overlay?.close() });
+
+  return (
+    <div className="flex flex-col gap-6">
+      {descendantsLabel && (
+        <div className="flex items-center gap-4">
+          <Switch id={switchId} checked={includeDescendants} onCheckedChange={(checked) => setIncludeDescendants(checked)} />
+          <Label htmlFor={switchId}>{descendantsLabel}</Label>
+        </div>
+      )}
+      <ConfirmForm
+        icon={willArchive ? ArchiveIcon : ArchiveRestoreIcon}
+        label={t(willArchive ? 'c:archive' : 'c:unarchive')}
+        loading={isPending}
+        onConfirm={confirm}
+      />
+    </div>
   );
 }
 

@@ -9,10 +9,6 @@ import { baseLog } from '#/lib/pino';
 import { sendNamedEvent } from '#/lib/send-named-event';
 import { runAsJob } from '#/lib/write-provenance';
 
-function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
-  return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
-}
-
 interface JobDeclarations {
   jobs?: readonly BackendJob[];
   queues?: readonly BackendQueue[];
@@ -26,6 +22,10 @@ export function declaredQueues({
   const plain = queues.map(({ name, handler: _handler, work: _work, ...options }) => ({ name, options }));
   const cron = jobs.map((job) => ({ name: job.name, options: cronQueueOptions(job) }));
   return [...plain, ...cron];
+}
+
+function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
+  return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
 }
 
 /**

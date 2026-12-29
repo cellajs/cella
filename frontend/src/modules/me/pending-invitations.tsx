@@ -17,6 +17,40 @@ const summaryFrom = 4;
 
 const rowClass = tw('bg-card text-card-foreground flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm');
 
+export function PendingInvitations() {
+  const { t } = useTranslation();
+  const { data } = useQuery(meInvitationsQueryOptions());
+  const [isOpen, setIsOpen] = useState(false);
+
+  const invitations = data?.results ?? [];
+  if (!invitations.length) return null;
+  const isSummarized = invitations.length >= summaryFrom;
+
+  return (
+    <section aria-label={t('c:pending_invitations')}>
+      {isSummarized && (
+        <div className={rowClass}>
+          <MailIcon className="size-4 shrink-0 translate-y-0.5 self-start" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{t('c:pending_invitations_count', { count: invitations.length })}</p>
+            <p className="text-muted-foreground">{t('c:pending_invitations_count.text')}</p>
+          </div>
+          <Button size="sm" variant="secondary" aria-expanded={isOpen} className="max-sm:w-full" onClick={() => setIsOpen(!isOpen)}>
+            {t(isOpen ? 'c:show_less' : 'c:show_all')}
+          </Button>
+        </div>
+      )}
+      {(!isSummarized || isOpen) && (
+        <ul className="flex flex-col gap-3 not-first:mt-3">
+          {invitations.map((item) => (
+            <InvitationRow key={item.invitation.id} item={item} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function InvitationRow({ item: { entity, invitation, organizationName } }: { item: Invitation }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -56,39 +90,5 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
         ))}
       </div>
     </li>
-  );
-}
-
-export function PendingInvitations() {
-  const { t } = useTranslation();
-  const { data } = useQuery(meInvitationsQueryOptions());
-  const [isOpen, setIsOpen] = useState(false);
-
-  const invitations = data?.results ?? [];
-  if (!invitations.length) return null;
-  const isSummarized = invitations.length >= summaryFrom;
-
-  return (
-    <section aria-label={t('c:pending_invitations')}>
-      {isSummarized && (
-        <div className={rowClass}>
-          <MailIcon className="size-4 shrink-0 translate-y-0.5 self-start" />
-          <div className="min-w-0 flex-1">
-            <p className="font-medium">{t('c:pending_invitations_count', { count: invitations.length })}</p>
-            <p className="text-muted-foreground">{t('c:pending_invitations_count.text')}</p>
-          </div>
-          <Button size="sm" variant="secondary" aria-expanded={isOpen} className="max-sm:w-full" onClick={() => setIsOpen(!isOpen)}>
-            {t(isOpen ? 'c:show_less' : 'c:show_all')}
-          </Button>
-        </div>
-      )}
-      {(!isSummarized || isOpen) && (
-        <ul className="flex flex-col gap-3 not-first:mt-3">
-          {invitations.map((item) => (
-            <InvitationRow key={item.invitation.id} item={item} />
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

@@ -17,16 +17,6 @@ export const shareUrlLifetimeSeconds = 15 * 60;
 /** Types a browser shows without running a page; no `+xml` subtype (SVG included): those render as documents. */
 const inlineTypePattern = /^(?:image\/(?:png|jpeg|gif|webp|avif)|(?:audio|video)\/[a-z0-9][a-z0-9.-]*|application\/pdf)$/;
 
-/** `Content-Disposition` with the filename (RFC 6266), plus `filename*` (RFC 8187) when ASCII cannot hold the name. */
-function dispositionOf(type: 'inline' | 'attachment', filename: string | null): string {
-  if (!filename) return type;
-  const ascii = filename.replace(/[^\x20-\x7e]|["\\%]/g, '_');
-  if (ascii === filename) return `${type}; filename="${ascii}"`;
-  // `'`, `(`, `)` and `*` are no attr-char (RFC 8187), and encodeURIComponent leaves them as they are.
-  const encoded = encodeURIComponent(filename.toWellFormed()).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
-}
-
 /**
  * Presigns a download URL with the response type and the filename pinned in the signature.
  * A page the client declared as an image opens as a broken image, never as a page on the bucket's host.
@@ -53,6 +43,16 @@ export async function getSignedUrlFromKey(
     : { ResponseContentDisposition: dispositionOf('attachment', filename), ResponseContentType: 'application/octet-stream' };
 
   return s3SignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucketName, Key, ...response }), { expiresIn, signingDate });
+}
+
+/** `Content-Disposition` with the filename (RFC 6266), plus `filename*` (RFC 8187) when ASCII cannot hold the name. */
+function dispositionOf(type: 'inline' | 'attachment', filename: string | null): string {
+  if (!filename) return type;
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\%]/g, '_');
+  if (ascii === filename) return `${type}; filename="${ascii}"`;
+  // `'`, `(`, `)` and `*` are no attr-char (RFC 8187), and encodeURIComponent leaves them as they are.
+  const encoded = encodeURIComponent(filename.toWellFormed()).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 /**

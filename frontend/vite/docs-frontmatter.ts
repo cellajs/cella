@@ -61,12 +61,6 @@ export interface DocSize {
   words: number;
 }
 
-/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
-function docPageRoute(contentDir: string, file: string): string {
-  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
-  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
-}
-
 /** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
 export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
   const routes: Record<string, string> = {};
@@ -77,6 +71,12 @@ export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<st
     }
   }
   return routes;
+}
+
+/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
+function docPageRoute(contentDir: string, file: string): string {
+  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
+  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
 }
 
 /** The docs route that shows a file, identified by its path from the repository: a page's own, or that of the page that imports it. */
@@ -92,35 +92,6 @@ function collectPages(dir: string): string[] {
     if (entry.isDirectory()) return collectPages(full);
     return /\.(md|mdx)$/.test(entry.name) ? [full] : [];
   });
-}
-
-/** Heading markdown to the text content rehype-slug sees once the markdown compiles. */
-function toTextContent(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
-    .replace(/`([^`]*)`/g, '$1') // inline code -> content
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
-    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
-    .trim();
-}
-
-/** Body markdown to the plain text a reader sees. */
-function toPlainText(markdown: string): string {
-  return markdown
-    .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ') // mdx comments
-    .replace(/^(import|export)\s.+$/gm, '') // mdx module lines
-    .replace(/<\/?[A-Za-z][^>\n]*>/g, ' ') // jsx/html tags
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
-    .replace(/`([^`]*)`/g, '$1') // inline code -> content
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
-    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
-    .replace(/^[ \t]*([-*+]|\d+\.)[ \t]+/gm, '') // list markers
-    .replace(/^[ \t]*>[ \t]?/gm, '') // blockquote markers
-    .replace(/^[ \t]*[-:|\s]+$/gm, '') // table separator rows
-    .replace(/\|/g, ' ') // table cell pipes
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 const headingLinePattern = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
@@ -173,54 +144,42 @@ export function extractStructure(source: string, { stripLeadingH1 = false } = {}
   return { headings, sections };
 }
 
-/** Throws on frontmatter that `schema` rejects: a malformed page fails the build. */
-function parseFrontmatter<T>(schema: z.ZodType<T>, file: string, source: string): T {
-  const match = frontmatterPattern.exec(source);
-  const result = schema.safeParse(match ? parse(match[1]) : {});
-  if (!result.success) throw new Error(`Docs content: invalid frontmatter in ${file}: ${result.error.message}`);
-  return result.data;
+/** Body markdown to the plain text a reader sees. */
+function toPlainText(markdown: string): string {
+  return markdown
+    .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ') // mdx comments
+    .replace(/^(import|export)\s.+$/gm, '') // mdx module lines
+    .replace(/<\/?[A-Za-z][^>\n]*>/g, ' ') // jsx/html tags
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
+    .replace(/`([^`]*)`/g, '$1') // inline code -> content
+    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
+    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
+    .replace(/^[ \t]*([-*+]|\d+\.)[ \t]+/gm, '') // list markers
+    .replace(/^[ \t]*>[ \t]?/gm, '') // blockquote markers
+    .replace(/^[ \t]*[-:|\s]+$/gm, '') // table separator rows
+    .replace(/\|/g, ' ') // table cell pipes
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Heading markdown to the text content rehype-slug sees once the markdown compiles. */
+function toTextContent(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
+    .replace(/`([^`]*)`/g, '$1') // inline code -> content
+    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
+    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
+    .trim();
 }
 
 /** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
 const stampedReviewLinePattern =
   /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
 
-/** The stamped review of one file, whose review marker is its first line or the line under its front matter. */
-function stampedReview(source: string) {
-  const lines = source.split('\n');
-  const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
-  const groups = stampedReviewLinePattern.exec(lines[index] ?? '')?.groups;
-  return groups && { status: groups.status, reviewers: groups.reviewers.split(','), date: groups.date };
-}
-
-/** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
-function pageReview(bodies: string[]): DocReview {
-  const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
-  if (!stamped.length) return { status: 'unreviewed' };
-  const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
-  const reviewers = [...new Set(stamped.flatMap((review) => review.reviewers))];
-  const [date] = stamped
-    .map((review) => review.date)
-    .sort()
-    .reverse();
-  return { status: whole ? 'reviewed' : 'partly', reviewers, date };
-}
-
 function importTargets(file: string, source: string): string[] {
   if (!file.endsWith('.mdx')) return [];
   return [...source.matchAll(relativeMarkdownImportPattern)].map((m) => path.resolve(path.dirname(file), m[1]));
-}
-
-function pageBody(source: string): string {
-  return source
-    .replace(frontmatterPattern, '')
-    .replace(/^(import|export)\s.+$/gm, '')
-    .replace(/^<[A-Z]\w*\s*\/>$/gm, '');
-}
-
-function pageSize(sources: string[]): DocSize {
-  const text = sources.map(pageBody).join('\n').trim();
-  return { chars: text.length, words: text ? text.split(/\s+/).length : 0 };
 }
 
 /** Collects page and imported-document structure with a slugger per module, matching rehype-slug. */
@@ -394,4 +353,45 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
       for (const [fileName, source] of llmsFiles(indexed().pages, llms)) this.emitFile({ type: 'asset', fileName, source });
     },
   };
+}
+
+function pageSize(sources: string[]): DocSize {
+  const text = sources.map(pageBody).join('\n').trim();
+  return { chars: text.length, words: text ? text.split(/\s+/).length : 0 };
+}
+
+function pageBody(source: string): string {
+  return source
+    .replace(frontmatterPattern, '')
+    .replace(/^(import|export)\s.+$/gm, '')
+    .replace(/^<[A-Z]\w*\s*\/>$/gm, '');
+}
+
+/** Throws on frontmatter that `schema` rejects: a malformed page fails the build. */
+function parseFrontmatter<T>(schema: z.ZodType<T>, file: string, source: string): T {
+  const match = frontmatterPattern.exec(source);
+  const result = schema.safeParse(match ? parse(match[1]) : {});
+  if (!result.success) throw new Error(`Docs content: invalid frontmatter in ${file}: ${result.error.message}`);
+  return result.data;
+}
+
+/** Page `review`: reviewed when every file of its body is, partly when some are, by everyone who reviewed one. */
+function pageReview(bodies: string[]): DocReview {
+  const stamped = bodies.map(stampedReview).filter((review) => review !== undefined);
+  if (!stamped.length) return { status: 'unreviewed' };
+  const whole = stamped.length === bodies.length && stamped.every((review) => review.status === 'reviewed');
+  const reviewers = [...new Set(stamped.flatMap((review) => review.reviewers))];
+  const [date] = stamped
+    .map((review) => review.date)
+    .sort()
+    .reverse();
+  return { status: whole ? 'reviewed' : 'partly', reviewers, date };
+}
+
+/** The stamped review of one file, whose review marker is its first line or the line under its front matter. */
+function stampedReview(source: string) {
+  const lines = source.split('\n');
+  const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
+  const groups = stampedReviewLinePattern.exec(lines[index] ?? '')?.groups;
+  return groups && { status: groups.status, reviewers: groups.reviewers.split(','), date: groups.date };
 }

@@ -11,12 +11,19 @@ import { linkCodePage, sharedRowPage } from '#/modules/short-links/short-link-pa
 import { findSharedRows } from '#/modules/short-links/short-links-queries';
 import { shortLinkRoutes } from '#/modules/short-links/short-links-routes';
 
+const app = new OpenAPIHono<Env>();
+
+// Ahead of the labeled link, whose path takes any second segment.
+app.openapi(shortLinkRoutes.locateLink, async (ctx) => ctx.json(await locateLinkOp(ctx, ctx.req.valid('param').code), 200));
+
+app.openapi(shortLinkRoutes.openShortLink, (ctx) => linkPage(ctx, ctx.req.valid('param').code));
+
 /**
  * A shared row returns the unfurl of its visitor view, and its page sends a browser to the share's app page.
  * Every other code gets one page built from the code alone: no row, a row that is not shared, an unmounted visitor view
  * and a tenant with no visitor read. The app page it opens decides for a signed-in reader.
  */
-const linkPage = async (ctx: RequestContext, code: string) => {
+async function linkPage(ctx: RequestContext, code: string) {
   const access = presentLinkCode(ctx, code);
   for (const shared of await findSharedRows(ctx, code)) {
     const view = mountedVisitorViews.get(shared.entityType);
@@ -32,14 +39,7 @@ const linkPage = async (ctx: RequestContext, code: string) => {
     if (page) return ctx.html(page, 200);
   }
   return ctx.html(linkCodePage(code), 200);
-};
-
-const app = new OpenAPIHono<Env>();
-
-// Ahead of the labeled link, whose path takes any second segment.
-app.openapi(shortLinkRoutes.locateLink, async (ctx) => ctx.json(await locateLinkOp(ctx, ctx.req.valid('param').code), 200));
-
-app.openapi(shortLinkRoutes.openShortLink, (ctx) => linkPage(ctx, ctx.req.valid('param').code));
+}
 
 app.openapi(shortLinkRoutes.openLabeledShortLink, (ctx) => linkPage(ctx, ctx.req.valid('param').code));
 

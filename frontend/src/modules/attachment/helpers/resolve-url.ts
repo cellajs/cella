@@ -70,10 +70,10 @@ const signingOrganizationId = (cached: AttachmentMeta | undefined, ctx: RefConte
   cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
 
 /** The type a signed URL pins for its file; null for a URL without one, and for a type the server signs as a download only. */
-export const signedTypeOf = (url: string): string | null => {
+export function signedTypeOf(url: string): string | null {
   const type = URL.canParse(url) && new URL(url).searchParams.get('response-content-type');
   return type && type !== 'application/octet-stream' ? type : null;
-};
+}
 
 /** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
 export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext): Promise<string | null> {

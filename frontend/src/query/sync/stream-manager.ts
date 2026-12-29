@@ -44,25 +44,6 @@ interface StreamStoreState {
   setStatus: (status: StreamStatus) => void;
 }
 
-async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
-  await declareLanesFromMemberships();
-  signal.throwIfAborted();
-  const lanes = catchupLanes(getRegisteredProductEntityTypes());
-  const response = await catchUpMyStream({ body: { lanes: lanes.length > 0 ? lanes : undefined }, signal });
-  signal.throwIfAborted();
-  // Broadcast before local processing so followers fetch gaps in parallel.
-  if (isLeader()) postToFollowers({ type: 'catchup', response });
-  await handleStreamCatchup(response, signal);
-}
-
-// Drops frames this release cannot parse (e.g., unknown product types from a newer server).
-function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'ping'): T | null {
-  const result = schema.safeParse(value);
-  if (result.success) return result.data;
-  console.debug(`[${streamName}] Failed to parse ${kind}:`, result.error);
-  return null;
-}
-
 /** Manages the leader tab's SSE stream, catchup lifecycle, and reconnect backoff. */
 class StreamManager {
   private eventSource: EventSource | null = null;
@@ -329,6 +310,25 @@ class StreamManager {
     setSyncHealth(health);
     postToFollowers({ type: 'sync-health', health });
   }
+}
+
+async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
+  await declareLanesFromMemberships();
+  signal.throwIfAborted();
+  const lanes = catchupLanes(getRegisteredProductEntityTypes());
+  const response = await catchUpMyStream({ body: { lanes: lanes.length > 0 ? lanes : undefined }, signal });
+  signal.throwIfAborted();
+  // Broadcast before local processing so followers fetch gaps in parallel.
+  if (isLeader()) postToFollowers({ type: 'catchup', response });
+  await handleStreamCatchup(response, signal);
+}
+
+// Drops frames this release cannot parse (e.g., unknown product types from a newer server).
+function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'ping'): T | null {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  console.debug(`[${streamName}] Failed to parse ${kind}:`, result.error);
+  return null;
 }
 
 export const streamManager = new StreamManager();

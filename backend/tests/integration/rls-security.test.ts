@@ -59,7 +59,7 @@ interface RlsProductFixture {
 // Attachment keeps a fixed id so the attachment-specific blocks can target it directly.
 const rlsProductRowIds: Partial<Record<ProductEntityType, string>> = { attachment: attachmentAId };
 
-const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture => {
+function makeRlsProductFixture(entityType: ProductEntityType): RlsProductFixture {
   const table = getEntityTable(entityType);
   const rowId = rlsProductRowIds[entityType] ?? randomUUID();
   const rowName = `RLS ${entityType}`;
@@ -104,7 +104,7 @@ const makeRlsProductFixture = (entityType: ProductEntityType): RlsProductFixture
       await maintenanceDb.delete(table).where(eq(table.id, rowId));
     },
   };
-};
+}
 
 const iterableRlsProducts = rlsProductTypes.map((t) => [t, makeRlsProductFixture(t)] as const);
 

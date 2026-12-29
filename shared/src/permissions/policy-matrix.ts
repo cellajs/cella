@@ -19,41 +19,6 @@ import type {
   VisitorViews,
 } from './types.ts';
 
-const createChannelPolicyBuilder = (entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) => {
-  const builder: Record<string, PolicySetter> = {};
-
-  for (const role of roles) {
-    builder[role] = (permissions) => {
-      if (entries.some((entry) => entry.channelType === channelType && entry.role === role)) {
-        throw new Error(
-          `[Permission] "${channelType}.${role}" is set twice on '${entityType}'. Set each channel role once, with all its actions in one call.`,
-        );
-      }
-      // The engine reads an explicit value for every action: an omitted action becomes 0 (denied).
-      const fullPermissions = recordFromKeys(appConfig.entityActions, (action) => {
-        const value = permissions[action] ?? 0;
-        if (action === 'create' && isRowCondition(value)) {
-          throw new Error(
-            `[Permission] "${channelType}.${role}" uses a row condition ('${value}') on 'create', ` +
-              'which can never match: the row does not exist yet. Use 1 or 0 for create.',
-          );
-        }
-        // People are only seen or not: the channel's cells and `mayAssignRole` decide who changes a person's role.
-        if (entityType === 'user' && value !== 0 && (action !== 'read' || value !== 1)) {
-          throw new Error(
-            `[Permission] "${channelType}.${role}" sets ${action}: ${JSON.stringify(value)} on 'user', which takes only read: 1. ` +
-              'A role either reads the people of its channel or it does not.',
-          );
-        }
-        return value;
-      });
-      entries.push({ channelType, role, permissions: fullPermissions });
-    };
-  }
-
-  return builder;
-};
-
 /** The organization's `participant` setter: the template sets the role's one cell. */
 const rejectParticipantRow =
   (entityType: EntityType): PolicySetter =>
@@ -65,69 +30,6 @@ const rejectParticipantRow =
 
 /** A cell's reach for the rank checks: a row condition opens more than 0 and less than 1. */
 const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
-
-/**
- * Rejects role rankings contradicted by policy cells: elevated roles come first, earlier roles hold at least
- * every channel/`user` cell of later roles, and the least-privileged role holds no cell another role lacks.
- */
-const validateRoleRank = (entityTypes: readonly EntityType[], policies: PolicyMatrix, hierarchy: AppHierarchy) => {
-  for (const channelType of hierarchy.channelTypes) {
-    const roles: readonly string[] = hierarchy.getRoles(channelType);
-    const isElevated = (role: string) => hierarchy.isElevated(channelType, role);
-    const firstPlain = roles.findIndex((role) => !isElevated(role));
-    const lateElevated = firstPlain < 0 ? undefined : roles.slice(firstPlain).find(isElevated);
-    if (lateElevated) {
-      throw new Error(
-        `[Permission] "${channelType}.${lateElevated}" is elevated but declared after "${channelType}.${roles[firstPlain]}", which is not. ` +
-          "Declare a channel's roles most to least privileged, the elevated ones first.",
-      );
-    }
-
-    for (const entityType of entityTypes) {
-      const index = buildPolicyIndex(policies, entityType);
-      const ordered = entityType === 'user' || hierarchy.isChannel(entityType);
-      roles.forEach((later, position) => {
-        const isLast = position === roles.length - 1;
-        // A membership below gives `participant` its one cell, read on the organization, whatever the roles above it hold.
-        if (later === participantRole || (!ordered && !isLast)) return;
-        for (const earlier of roles.slice(0, position)) {
-          for (const action of appConfig.entityActions) {
-            const held = index.get(`${channelType}:${later}`)?.[action] ?? 0;
-            if (cellReach(held) <= cellReach(index.get(`${channelType}:${earlier}`)?.[action] ?? 0)) continue;
-            const cell = `${action}: ${JSON.stringify(held)} on '${entityType}'`;
-            throw new Error(
-              ordered
-                ? `[Permission] "${channelType}.${later}" holds ${cell}, which "${channelType}.${earlier}", declared before it, lacks. ` +
-                    'Roles are declared most to least privileged: reorder them, or give the earlier role the cell.'
-                : `[Permission] "${channelType}.${later}" is the channel's least role, which every inviter may hand out, and holds ${cell}, ` +
-                    `which "${channelType}.${earlier}" lacks. Give the cell to every role of the channel, or take it from the least one.`,
-            );
-          }
-        }
-      });
-    }
-  }
-};
-
-/** Only elevated roles hold `update` or `delete` on a channel below their own: managing a channel assigns its roles. */
-const validateParentManagers = (entityTypes: readonly EntityType[], policies: PolicyMatrix, hierarchy: AppHierarchy) => {
-  for (const entityType of entityTypes) {
-    if (!hierarchy.isChannel(entityType)) continue;
-    const index = buildPolicyIndex(policies, entityType);
-    for (const channelType of hierarchy.getOrderedAncestors(entityType)) {
-      for (const role of hierarchy.getRoles(channelType)) {
-        if (hierarchy.isElevated(channelType, role)) continue;
-        const cells = index.get(`${channelType}:${role}`);
-        const action = cells && (['update', 'delete'] as const).find((managing) => cells[managing] !== 0);
-        if (!cells || !action) continue;
-        throw new Error(
-          `[Permission] "${channelType}.${role}" holds ${action}: ${JSON.stringify(cells[action])} on '${entityType}', a channel below its own, ` +
-            `and is not elevated. Managing a channel from above hands out every role of it: elevate the role, or give the cell to a role of '${entityType}'.`,
-        );
-      }
-    }
-  }
-};
 
 export interface PermissionsConfigResult {
   policyMatrix: PolicyMatrix;
@@ -141,11 +43,11 @@ export interface PermissionsConfigResult {
  * @param hierarchy - Defaults to the app hierarchy when omitted.
  * @throws Error on duplicate/invalid cells, invalid `visitorView()` calls, `participant` overrides, or role rank/elevation violations.
  */
-export const configurePermissions = (
+export function configurePermissions(
   entityTypes: readonly EntityType[],
   callback: PolicyCallback,
   hierarchy?: EntityHierarchy,
-): PermissionsConfigResult => {
+): PermissionsConfigResult {
   const policies: PolicyMatrix = {};
   const visitorViews: VisitorViews = {};
 
@@ -197,4 +99,102 @@ export const configurePermissions = (
   validateParentManagers(entityTypes, policies, resolved);
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
-};
+}
+
+function createChannelPolicyBuilder(entityType: EntityType, channelType: ChannelEntityType, roles: readonly EntityRole[], entries: PolicyEntry[]) {
+  const builder: Record<string, PolicySetter> = {};
+
+  for (const role of roles) {
+    builder[role] = (permissions) => {
+      if (entries.some((entry) => entry.channelType === channelType && entry.role === role)) {
+        throw new Error(
+          `[Permission] "${channelType}.${role}" is set twice on '${entityType}'. Set each channel role once, with all its actions in one call.`,
+        );
+      }
+      // The engine reads an explicit value for every action: an omitted action becomes 0 (denied).
+      const fullPermissions = recordFromKeys(appConfig.entityActions, (action) => {
+        const value = permissions[action] ?? 0;
+        if (action === 'create' && isRowCondition(value)) {
+          throw new Error(
+            `[Permission] "${channelType}.${role}" uses a row condition ('${value}') on 'create', ` +
+              'which can never match: the row does not exist yet. Use 1 or 0 for create.',
+          );
+        }
+        // People are only seen or not: the channel's cells and `mayAssignRole` decide who changes a person's role.
+        if (entityType === 'user' && value !== 0 && (action !== 'read' || value !== 1)) {
+          throw new Error(
+            `[Permission] "${channelType}.${role}" sets ${action}: ${JSON.stringify(value)} on 'user', which takes only read: 1. ` +
+              'A role either reads the people of its channel or it does not.',
+          );
+        }
+        return value;
+      });
+      entries.push({ channelType, role, permissions: fullPermissions });
+    };
+  }
+
+  return builder;
+}
+
+/**
+ * Rejects role rankings contradicted by policy cells: elevated roles come first, earlier roles hold at least
+ * every channel/`user` cell of later roles, and the least-privileged role holds no cell another role lacks.
+ */
+function validateRoleRank(entityTypes: readonly EntityType[], policies: PolicyMatrix, hierarchy: AppHierarchy) {
+  for (const channelType of hierarchy.channelTypes) {
+    const roles: readonly string[] = hierarchy.getRoles(channelType);
+    const isElevated = (role: string) => hierarchy.isElevated(channelType, role);
+    const firstPlain = roles.findIndex((role) => !isElevated(role));
+    const lateElevated = firstPlain < 0 ? undefined : roles.slice(firstPlain).find(isElevated);
+    if (lateElevated) {
+      throw new Error(
+        `[Permission] "${channelType}.${lateElevated}" is elevated but declared after "${channelType}.${roles[firstPlain]}", which is not. ` +
+          "Declare a channel's roles most to least privileged, the elevated ones first.",
+      );
+    }
+
+    for (const entityType of entityTypes) {
+      const index = buildPolicyIndex(policies, entityType);
+      const ordered = entityType === 'user' || hierarchy.isChannel(entityType);
+      roles.forEach((later, position) => {
+        const isLast = position === roles.length - 1;
+        // A membership below gives `participant` its one cell, read on the organization, whatever the roles above it hold.
+        if (later === participantRole || (!ordered && !isLast)) return;
+        for (const earlier of roles.slice(0, position)) {
+          for (const action of appConfig.entityActions) {
+            const held = index.get(`${channelType}:${later}`)?.[action] ?? 0;
+            if (cellReach(held) <= cellReach(index.get(`${channelType}:${earlier}`)?.[action] ?? 0)) continue;
+            const cell = `${action}: ${JSON.stringify(held)} on '${entityType}'`;
+            throw new Error(
+              ordered
+                ? `[Permission] "${channelType}.${later}" holds ${cell}, which "${channelType}.${earlier}", declared before it, lacks. ` +
+                    'Roles are declared most to least privileged: reorder them, or give the earlier role the cell.'
+                : `[Permission] "${channelType}.${later}" is the channel's least role, which every inviter may hand out, and holds ${cell}, ` +
+                    `which "${channelType}.${earlier}" lacks. Give the cell to every role of the channel, or take it from the least one.`,
+            );
+          }
+        }
+      });
+    }
+  }
+}
+
+/** Only elevated roles hold `update` or `delete` on a channel below their own: managing a channel assigns its roles. */
+function validateParentManagers(entityTypes: readonly EntityType[], policies: PolicyMatrix, hierarchy: AppHierarchy) {
+  for (const entityType of entityTypes) {
+    if (!hierarchy.isChannel(entityType)) continue;
+    const index = buildPolicyIndex(policies, entityType);
+    for (const channelType of hierarchy.getOrderedAncestors(entityType)) {
+      for (const role of hierarchy.getRoles(channelType)) {
+        if (hierarchy.isElevated(channelType, role)) continue;
+        const cells = index.get(`${channelType}:${role}`);
+        const action = cells && (['update', 'delete'] as const).find((managing) => cells[managing] !== 0);
+        if (!cells || !action) continue;
+        throw new Error(
+          `[Permission] "${channelType}.${role}" holds ${action}: ${JSON.stringify(cells[action])} on '${entityType}', a channel below its own, ` +
+            `and is not elevated. Managing a channel from above hands out every role of it: elevate the role, or give the cell to a role of '${entityType}'.`,
+        );
+      }
+    }
+  }
+}

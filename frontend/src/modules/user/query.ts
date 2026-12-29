@@ -47,7 +47,7 @@ export const userQueryOptions = (id: string) =>
     meta: inPlaceErrorMeta(),
   });
 
-export const usersListQueryOptions = (params: UsersListParams) => {
+export function usersListQueryOptions(params: UsersListParams) {
   const defaults = usersSearchDefaults;
   const { q = defaults.q, orderBy = defaults.orderBy, role, sharedFirst, includeAnonymous, limit = appConfig.pageSizes.users } = params;
   const filters = { q, orderBy, role, sharedFirst, includeAnonymous };
@@ -56,27 +56,10 @@ export const usersListQueryOptions = (params: UsersListParams) => {
     queryKey: keys.list.filtered(filters),
     ...tokenPaging(limit, (page, signal) => listUsers({ query: { ...filters, ...page }, signal })),
   });
-};
-
-const useUserUpdateMutation = () => {
-  const queryClient = useQueryClient();
-  const listKey = keys.list.base;
-
-  return useMutation<User, ApiError, MutationData<UpdateUserData> & { toastMessage: string }>({
-    mutationKey: keys.update,
-    mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
-    onSuccess: (updatedUser, { toastMessage }) => {
-      cacheUpdate(listKey, [updatedUser]);
-      void queryClient.invalidateQueries({ queryKey: keys.detail.base });
-      toaster.success(toastMessage);
-    },
-    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
-    gcTime: 1000 * 10,
-  });
-};
+}
 
 /** Saves the signed-in user's profile through `/me`, and anyone else's as an admin. */
-export const useUpdateUser = (userId: string) => {
+export function useUpdateUser(userId: string) {
   const isSelf = useUserStore((state) => state.user?.id === userId);
   const selfMutation = useUpdateSelfMutation();
   const adminMutation = useUserUpdateMutation();
@@ -102,9 +85,26 @@ export const useUpdateUser = (userId: string) => {
   };
 
   return { mutate, isPending: selfMutation.isPending || adminMutation.isPending };
-};
+}
 
-export const useUserDeleteMutation = () => {
+function useUserUpdateMutation() {
+  const queryClient = useQueryClient();
+  const listKey = keys.list.base;
+
+  return useMutation<User, ApiError, MutationData<UpdateUserData> & { toastMessage: string }>({
+    mutationKey: keys.update,
+    mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
+    onSuccess: (updatedUser, { toastMessage }) => {
+      cacheUpdate(listKey, [updatedUser]);
+      void queryClient.invalidateQueries({ queryKey: keys.detail.base });
+      toaster.success(toastMessage);
+    },
+    onSettled: () => invalidateIfLastMutation(keys.all, listKey),
+    gcTime: 1000 * 10,
+  });
+}
+
+export function useUserDeleteMutation() {
   const listKey = keys.list.base;
 
   return useMutation<BatchRejections, ApiError, BaseUser[]>({
@@ -119,4 +119,4 @@ export const useUserDeleteMutation = () => {
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
-};
+}

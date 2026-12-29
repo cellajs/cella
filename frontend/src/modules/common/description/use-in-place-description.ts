@@ -19,37 +19,8 @@ interface Point {
   y: number;
 }
 
-/** Where the cursor goes once the editor is live: a click point, or the end of the summary. */
-type Cursor = Point | 'end';
-
-/** The editor's content at a hand-off or toggle, with the description it replaced. */
-interface Handoff {
-  content: string;
-  base: string | null;
-}
-
 /** Descriptions warm outside editing in this tab, least recently warmed first; each value cools its description. */
 const warmDescriptions = new Map<object, () => void>();
-
-function registerWarm(key: object, cool: () => void) {
-  warmDescriptions.delete(key);
-  warmDescriptions.set(key, cool);
-  for (const [other, coolOther] of warmDescriptions) {
-    if (warmDescriptions.size <= maxWarmEditors) break;
-    warmDescriptions.delete(other);
-    coolOther();
-  }
-  return () => {
-    warmDescriptions.delete(key);
-  };
-}
-
-function touchWarm(key: object) {
-  const cool = warmDescriptions.get(key);
-  if (!cool) return;
-  warmDescriptions.delete(key);
-  warmDescriptions.set(key, cool);
-}
 
 interface UseInPlaceDescriptionOptions {
   editing: boolean;
@@ -88,43 +59,6 @@ export interface InPlaceDescription {
   staticMounted: boolean;
   /** Whether the static renders invisibly under the held editor. */
   holding: boolean;
-}
-
-type EditingTransitionOptions = Required<Omit<UseInPlaceDescriptionOptions, 'cursorAtPoint'>>;
-
-/** Reads the outgoing editor while `editing` flips, in that render: the editor never unmounts for a frame between the two views. */
-function useEditingTransition({ editing, canEdit, description, holdOnExit, cursorOnMount }: EditingTransitionOptions) {
-  'use no memo';
-  const apiRef = useRef<BlockNoteContentApi | null>(null);
-  const pendingCursorRef = useRef<Cursor | null>(editing && cursorOnMount ? 'end' : null);
-  // A text click's point, kept for an editing start in the same task.
-  const clickPointRef = useRef<Point | null>(null);
-  const [wasEditing, setWasEditing] = useState(editing);
-  const [holding, setHolding] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [handoff, setHandoff] = useState<Handoff | null>(null);
-
-  if (wasEditing !== editing) {
-    setWasEditing(editing);
-    if (editing) {
-      pendingCursorRef.current = clickPointRef.current ?? 'end';
-      setHandoff(null);
-      setHolding(false);
-    } else {
-      pendingCursorRef.current = null;
-      // The static shows the editor's content until the cache has it; a transition without a hold shows the cache.
-      const content = holdOnExit ? apiRef.current?.getContent() : undefined;
-      setHandoff(content !== undefined && content !== description ? { content, base: description } : null);
-      setHolding(holdOnExit);
-      // The editor writes a file's reference only while it is mounted.
-      if (canEdit && apiRef.current?.hasUploads()) setUploading(true);
-    }
-  } else if (handoff && (description === handoff.content || description !== handoff.base)) {
-    // The cache has the content, or moved past the value it replaced: a newer write, a rollback.
-    setHandoff(null);
-  }
-
-  return { apiRef, pendingCursorRef, clickPointRef, holding, setHolding, uploading, setUploading, handoff, setHandoff };
 }
 
 /** Places the cursor itself: an editor `autoFocus` would run later and move the cursor to the start. */
@@ -312,5 +246,71 @@ export function useInPlaceDescription({
     editorInFlow: editing || holding,
     staticMounted: !editing,
     holding,
+  };
+}
+
+type EditingTransitionOptions = Required<Omit<UseInPlaceDescriptionOptions, 'cursorAtPoint'>>;
+
+/** Where the cursor goes once the editor is live: a click point, or the end of the summary. */
+type Cursor = Point | 'end';
+
+/** The editor's content at a hand-off or toggle, with the description it replaced. */
+interface Handoff {
+  content: string;
+  base: string | null;
+}
+
+/** Reads the outgoing editor while `editing` flips, in that render: the editor never unmounts for a frame between the two views. */
+function useEditingTransition({ editing, canEdit, description, holdOnExit, cursorOnMount }: EditingTransitionOptions) {
+  'use no memo';
+  const apiRef = useRef<BlockNoteContentApi | null>(null);
+  const pendingCursorRef = useRef<Cursor | null>(editing && cursorOnMount ? 'end' : null);
+  // A text click's point, kept for an editing start in the same task.
+  const clickPointRef = useRef<Point | null>(null);
+  const [wasEditing, setWasEditing] = useState(editing);
+  const [holding, setHolding] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+
+  if (wasEditing !== editing) {
+    setWasEditing(editing);
+    if (editing) {
+      pendingCursorRef.current = clickPointRef.current ?? 'end';
+      setHandoff(null);
+      setHolding(false);
+    } else {
+      pendingCursorRef.current = null;
+      // The static shows the editor's content until the cache has it; a transition without a hold shows the cache.
+      const content = holdOnExit ? apiRef.current?.getContent() : undefined;
+      setHandoff(content !== undefined && content !== description ? { content, base: description } : null);
+      setHolding(holdOnExit);
+      // The editor writes a file's reference only while it is mounted.
+      if (canEdit && apiRef.current?.hasUploads()) setUploading(true);
+    }
+  } else if (handoff && (description === handoff.content || description !== handoff.base)) {
+    // The cache has the content, or moved past the value it replaced: a newer write, a rollback.
+    setHandoff(null);
+  }
+
+  return { apiRef, pendingCursorRef, clickPointRef, holding, setHolding, uploading, setUploading, handoff, setHandoff };
+}
+
+function touchWarm(key: object) {
+  const cool = warmDescriptions.get(key);
+  if (!cool) return;
+  warmDescriptions.delete(key);
+  warmDescriptions.set(key, cool);
+}
+
+function registerWarm(key: object, cool: () => void) {
+  warmDescriptions.delete(key);
+  warmDescriptions.set(key, cool);
+  for (const [other, coolOther] of warmDescriptions) {
+    if (warmDescriptions.size <= maxWarmEditors) break;
+    warmDescriptions.delete(other);
+    coolOther();
+  }
+  return () => {
+    warmDescriptions.delete(key);
   };
 }

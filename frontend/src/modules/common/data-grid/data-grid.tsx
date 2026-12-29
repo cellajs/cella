@@ -37,12 +37,6 @@ import { getNextPosition, isCtrlKeyHeldDown, isDefaultCellInput } from '~/module
 import { canExitGrid, getNextSelectedCellPosition, isSamePosition } from '~/modules/common/data-grid/utils/selected-cell-utils';
 import { cn } from '~/utils/cn';
 
-function cellValueToText(value: unknown): string {
-  if (value == null) return '';
-  if (typeof value === 'object') return 'name' in value && value.name != null ? String(value.name) : '';
-  return String(value);
-}
-
 export interface DataGridProps<TRow> extends Pick<ComponentProps<'div'>, 'aria-label' | 'className'> {
   columns: readonly Column<TRow>[];
   rows: readonly TRow[];
@@ -346,4 +340,10 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
       {renderMeasuringCells(columns)}
     </div>
   );
+}
+
+function cellValueToText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'object') return 'name' in value && value.name != null ? String(value.name) : '';
+  return String(value);
 }

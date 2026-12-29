@@ -21,26 +21,50 @@ interface RowPosition {
 
 const emptyRowPosition: RowPosition = { top: 0, height: 0, estimate: 0 };
 
-/** Run-length encodes the track list: rows of equal height share one `repeat()`. */
-function buildTemplate(tracks: Iterable<string>) {
-  let template = '';
-  let run: string | null = null;
-  let count = 0;
-  const flush = () => {
-    if (run === null) return;
-    template += count > 1 ? `repeat(${count},${run}) ` : `${run} `;
-  };
-  for (const track of tracks) {
-    if (track === run) {
-      count++;
-      continue;
+export function useViewportRows<TRow>({
+  rows,
+  rowHeight,
+  clientHeight,
+  scrollTop,
+  enableVirtualization,
+  measured,
+  getMeasuredHeight,
+}: ViewportRowsArgs<TRow>) {
+  const layout = getRowLayout(rows, rowHeight, getMeasuredHeight);
+
+  const { positions, fixedTemplate, findRowIdx } = layout;
+
+  let rowOverscanStartIdx = 0;
+  let rowOverscanEndIdx = rows.length - 1;
+
+  if (enableVirtualization) {
+    if (measured && clientHeight > 0) {
+      const overscanThreshold = 4;
+      const rowVisibleStartIdx = findRowIdx(scrollTop);
+      const rowVisibleEndIdx = findRowIdx(scrollTop + clientHeight);
+      rowOverscanStartIdx = Math.max(0, rowVisibleStartIdx - overscanThreshold);
+      rowOverscanEndIdx = Math.min(rows.length - 1, rowVisibleEndIdx + overscanThreshold);
+    } else {
+      // Layout not measured yet: render a bounded slice, not every row.
+      rowOverscanEndIdx = Math.min(rows.length - 1, unmeasuredRowCount - 1);
     }
-    flush();
-    run = track;
-    count = 1;
   }
-  flush();
-  return template;
+
+  // When measuring, rows outside the render window keep their measured height: leaving the window moves nothing.
+  const isMeasuring = getMeasuredHeight !== undefined;
+  const windowStart = isMeasuring ? rowOverscanStartIdx : 0;
+  const windowEnd = isMeasuring ? rowOverscanEndIdx : rows.length - 1;
+  const gridTemplateRows =
+    positions === null
+      ? (fixedTemplate ?? '')
+      : buildTemplate(
+          positions.map(({ height, estimate }, rowIdx) =>
+            rowIdx >= windowStart && rowIdx <= windowEnd ? `minmax(${estimate}px,max-content)` : `${height}px`,
+          ),
+        );
+
+  const { totalRowHeight, getRowTop, getRowHeight, getRowEstimate } = layout;
+  return { rowOverscanStartIdx, rowOverscanEndIdx, totalRowHeight, gridTemplateRows, getRowTop, getRowHeight, getRowEstimate, findRowIdx };
 }
 
 /** Row tops and heights: a fixed height computes them, an estimate per row stores them. */
@@ -103,48 +127,24 @@ function getRowLayout<TRow>(
   };
 }
 
-export function useViewportRows<TRow>({
-  rows,
-  rowHeight,
-  clientHeight,
-  scrollTop,
-  enableVirtualization,
-  measured,
-  getMeasuredHeight,
-}: ViewportRowsArgs<TRow>) {
-  const layout = getRowLayout(rows, rowHeight, getMeasuredHeight);
-
-  const { positions, fixedTemplate, findRowIdx } = layout;
-
-  let rowOverscanStartIdx = 0;
-  let rowOverscanEndIdx = rows.length - 1;
-
-  if (enableVirtualization) {
-    if (measured && clientHeight > 0) {
-      const overscanThreshold = 4;
-      const rowVisibleStartIdx = findRowIdx(scrollTop);
-      const rowVisibleEndIdx = findRowIdx(scrollTop + clientHeight);
-      rowOverscanStartIdx = Math.max(0, rowVisibleStartIdx - overscanThreshold);
-      rowOverscanEndIdx = Math.min(rows.length - 1, rowVisibleEndIdx + overscanThreshold);
-    } else {
-      // Layout not measured yet: render a bounded slice, not every row.
-      rowOverscanEndIdx = Math.min(rows.length - 1, unmeasuredRowCount - 1);
+/** Run-length encodes the track list: rows of equal height share one `repeat()`. */
+function buildTemplate(tracks: Iterable<string>) {
+  let template = '';
+  let run: string | null = null;
+  let count = 0;
+  const flush = () => {
+    if (run === null) return;
+    template += count > 1 ? `repeat(${count},${run}) ` : `${run} `;
+  };
+  for (const track of tracks) {
+    if (track === run) {
+      count++;
+      continue;
     }
+    flush();
+    run = track;
+    count = 1;
   }
-
-  // When measuring, rows outside the render window keep their measured height: leaving the window moves nothing.
-  const isMeasuring = getMeasuredHeight !== undefined;
-  const windowStart = isMeasuring ? rowOverscanStartIdx : 0;
-  const windowEnd = isMeasuring ? rowOverscanEndIdx : rows.length - 1;
-  const gridTemplateRows =
-    positions === null
-      ? (fixedTemplate ?? '')
-      : buildTemplate(
-          positions.map(({ height, estimate }, rowIdx) =>
-            rowIdx >= windowStart && rowIdx <= windowEnd ? `minmax(${estimate}px,max-content)` : `${height}px`,
-          ),
-        );
-
-  const { totalRowHeight, getRowTop, getRowHeight, getRowEstimate } = layout;
-  return { rowOverscanStartIdx, rowOverscanEndIdx, totalRowHeight, gridTemplateRows, getRowTop, getRowHeight, getRowEstimate, findRowIdx };
+  flush();
+  return template;
 }

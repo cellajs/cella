@@ -150,10 +150,10 @@ export const expiryRules: ExpiryRule[] = [
 export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(productTables[entityType]());
 
 /** The SQL condition under which a rule takes a row. */
-export const agedSql = ({ since, period, where }: AgedRows): string => {
+export function agedSql({ since, period, where }: AgedRows): string {
   const age = since && `${since} < ${period ? `now() - ${intervalOf(period)}` : 'now()'}`;
   return [where && `(${where})`, age].filter(Boolean).join(' AND ');
-};
+}
 
 /** A host id array column through which an existing host row keeps an embedded row. */
 export interface HostReference {
@@ -168,6 +168,8 @@ export interface UnreferencedRule {
   hosts: HostReference[];
   keptHomes: readonly string[];
 }
+
+export const unreferencedRules = resolveUnreferencedRules();
 
 /** One rule per product type embedded with lifecycle `owned`; throws on a host column its host table lacks. */
 function resolveUnreferencedRules(): UnreferencedRule[] {
@@ -191,5 +193,3 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
       }),
   }));
 }
-
-export const unreferencedRules = resolveUnreferencedRules();

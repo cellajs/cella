@@ -10,12 +10,6 @@ import { mentionInlineContent } from '~/modules/common/blocknote/custom-elements
 import { notifyBlock } from '~/modules/common/blocknote/custom-elements/notify/notify-block';
 import { supportedLanguage } from '~/modules/common/blocknote/helpers/code-language';
 
-/** A parsed fence stores the language as written (`ts`, `JS`): highlighting asks for the `supportedLanguages` key. */
-const withKeyHighlight = (spec: ReturnType<typeof createCodeBlockSpec>) => {
-  const highlight: NonNullable<typeof spec.implementation.meta>['highlight'] = (block) => supportedLanguage(block.props.language);
-  return { ...spec, implementation: { ...spec.implementation, meta: { ...spec.implementation.meta, highlight } } };
-};
-
 /** Built from the shared configs the Yjs relay's schema uses, for Y.Doc round-tripping. */
 export const editorBlockNoteSchema = BlockNoteSchema.create()
   // A table cell holds blocks; pasted colors could render invisible against the app theme
@@ -34,3 +28,9 @@ export const editorBlockNoteSchema = BlockNoteSchema.create()
     } satisfies Record<CustomBlockType, unknown>,
     inlineContentSpecs: { mention: mentionInlineContent },
   });
+
+/** A parsed fence stores the language as written (`ts`, `JS`): highlighting asks for the `supportedLanguages` key. */
+function withKeyHighlight(spec: ReturnType<typeof createCodeBlockSpec>) {
+  const highlight: NonNullable<typeof spec.implementation.meta>['highlight'] = (block) => supportedLanguage(block.props.language);
+  return { ...spec, implementation: { ...spec.implementation, meta: { ...spec.implementation.meta, highlight } } };
+}

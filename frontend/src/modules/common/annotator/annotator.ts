@@ -171,88 +171,13 @@ const remembered: { tool: DrawTool; label: LabelStyle; drawings: Record<DrawingT
 
 export const lastDrawTool = () => remembered.tool;
 
-const distanceToSegment = (point: Point, from: Point, to: Point) => {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const lengthSquared = dx ** 2 + dy ** 2;
-  const along = lengthSquared ? ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared : 0;
-  const share = Math.max(0, Math.min(1, along));
-  return Math.hypot(point.x - (from.x + share * dx), point.y - (from.y + share * dy));
-};
-
 const isInside = (point: Point, rect: Rect, slop = 0) =>
   point.x >= rect.x - slop && point.x <= rect.x + rect.width + slop && point.y >= rect.y - slop && point.y <= rect.y + rect.height + slop;
-
-const hitShape = (shapes: AnnotationShape[], point: Point, slop: number) => {
-  for (let index = shapes.length - 1; index >= 0; index--) {
-    const shape = shapes[index];
-    if (shape.type === 'arrow') {
-      if (distanceToSegment(point, shape, { x: shape.x + shape.width, y: shape.y + shape.height }) <= slop) return index;
-      continue;
-    }
-    const area = normalize(shape);
-    if (!isInside(point, area, slop)) continue;
-    if (shape.type === 'pen') {
-      const local = { x: point.x - shape.x, y: point.y - shape.y };
-      const near = shape.points.some((from, at) => distanceToSegment(local, from, shape.points[at + 1] ?? from) <= slop);
-      if (near) return index;
-      continue;
-    }
-    // A box is an outline: its inside stays free for the shapes it frames
-    const nearEdge =
-      Math.abs(point.x - area.x) <= slop ||
-      Math.abs(point.x - area.x - area.width) <= slop ||
-      Math.abs(point.y - area.y) <= slop ||
-      Math.abs(point.y - area.y - area.height) <= slop;
-    if (shape.type !== 'box' || nearEdge) return index;
-  }
-  return null;
-};
-
-/** The largest rectangle of an aspect ratio in the middle of `bounds`. */
-const fitAspect = (bounds: Rect, aspect: number): Rect => {
-  const width = Math.min(bounds.width, bounds.height * aspect);
-  const height = width / aspect;
-  return { x: bounds.x + (bounds.width - width) / 2, y: bounds.y + (bounds.height - height) / 2, width, height };
-};
-
-/** `rect` with the side or corner of `handle` dragged to `to`: it never flips, and with `aspect` it keeps that ratio inside `bounds`. */
-const resizeRect = (rect: Rect, handle: SideHandle, to: Point, bounds: Rect, minSize: number, aspect?: number): Rect => {
-  if (aspect === undefined) {
-    let [left, top, right, bottom] = [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height];
-    if (handle.x < 0) left = Math.min(to.x, right - minSize);
-    if (handle.x > 0) right = Math.max(to.x, left + minSize);
-    if (handle.y < 0) top = Math.min(to.y, bottom - minSize);
-    if (handle.y > 0) bottom = Math.max(to.y, top + minSize);
-    return { x: left, y: top, width: right - left, height: bottom - top };
-  }
-  const anchor = { x: handle.x < 0 ? rect.x + rect.width : rect.x, y: handle.y < 0 ? rect.y + rect.height : rect.y };
-  const reachX = Math.max(minSize, (to.x - anchor.x) * handle.x);
-  const reachY = Math.max(minSize / aspect, (to.y - anchor.y) * handle.y);
-  const roomX = handle.x < 0 ? anchor.x - bounds.x : bounds.x + bounds.width - anchor.x;
-  const roomY = handle.y < 0 ? anchor.y - bounds.y : bounds.y + bounds.height - anchor.y;
-  const width = Math.min(Math.max(reachX, reachY * aspect), roomX, roomY * aspect);
-  const height = width / aspect;
-  return { x: handle.x < 0 ? anchor.x - width : anchor.x, y: handle.y < 0 ? anchor.y - height : anchor.y, width, height };
-};
 
 const handlePoint = (rect: Rect, handle: SideHandle): Point => ({
   x: rect.x + (rect.width * (handle.x + 1)) / 2,
   y: rect.y + (rect.height * (handle.y + 1)) / 2,
 });
-
-/** Where a selected shape is gripped to change its size: a box by its corners, an arrow by its ends. */
-const shapeHandles = (shape: AnnotationShape): { handle: Handle; at: Point }[] => {
-  if (shape.type === 'arrow') {
-    return [
-      { handle: 'start', at: shape },
-      { handle: 'end', at: { x: shape.x + shape.width, y: shape.y + shape.height } },
-    ];
-  }
-  if (shape.type !== 'box') return [];
-  const area = normalize(shape);
-  return corners.map((handle) => ({ handle, at: handlePoint(area, handle) }));
-};
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -261,7 +186,7 @@ const isEditable = (target: EventTarget | null) =>
 const shapeName = (shape: AnnotationShape) => i18n.t(shapeNouns[shape.type]);
 
 /** Mounts a canvas that fills `container`, for a crop, turns, labels, pen strokes, arrows and boxes over `image`. */
-export const createAnnotator = (container: HTMLElement, image: Blob, options: AnnotatorOptions): Annotator => {
+export function createAnnotator(container: HTMLElement, image: Blob, options: AnnotatorOptions): Annotator {
   const fontFamily = getComputedStyle(container).fontFamily || 'sans-serif';
   const aspect = options.cropAspectRatio;
   const cropHandles = aspect === undefined ? [...corners, ...sides] : corners;
@@ -1218,4 +1143,79 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     removeSelection: settled(() => void removeSelection()),
     selectionSlot,
   };
-};
+}
+
+/** `rect` with the side or corner of `handle` dragged to `to`: it never flips, and with `aspect` it keeps that ratio inside `bounds`. */
+function resizeRect(rect: Rect, handle: SideHandle, to: Point, bounds: Rect, minSize: number, aspect?: number): Rect {
+  if (aspect === undefined) {
+    let [left, top, right, bottom] = [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height];
+    if (handle.x < 0) left = Math.min(to.x, right - minSize);
+    if (handle.x > 0) right = Math.max(to.x, left + minSize);
+    if (handle.y < 0) top = Math.min(to.y, bottom - minSize);
+    if (handle.y > 0) bottom = Math.max(to.y, top + minSize);
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+  const anchor = { x: handle.x < 0 ? rect.x + rect.width : rect.x, y: handle.y < 0 ? rect.y + rect.height : rect.y };
+  const reachX = Math.max(minSize, (to.x - anchor.x) * handle.x);
+  const reachY = Math.max(minSize / aspect, (to.y - anchor.y) * handle.y);
+  const roomX = handle.x < 0 ? anchor.x - bounds.x : bounds.x + bounds.width - anchor.x;
+  const roomY = handle.y < 0 ? anchor.y - bounds.y : bounds.y + bounds.height - anchor.y;
+  const width = Math.min(Math.max(reachX, reachY * aspect), roomX, roomY * aspect);
+  const height = width / aspect;
+  return { x: handle.x < 0 ? anchor.x - width : anchor.x, y: handle.y < 0 ? anchor.y - height : anchor.y, width, height };
+}
+
+/** Where a selected shape is gripped to change its size: a box by its corners, an arrow by its ends. */
+function shapeHandles(shape: AnnotationShape): { handle: Handle; at: Point }[] {
+  if (shape.type === 'arrow') {
+    return [
+      { handle: 'start', at: shape },
+      { handle: 'end', at: { x: shape.x + shape.width, y: shape.y + shape.height } },
+    ];
+  }
+  if (shape.type !== 'box') return [];
+  const area = normalize(shape);
+  return corners.map((handle) => ({ handle, at: handlePoint(area, handle) }));
+}
+
+function hitShape(shapes: AnnotationShape[], point: Point, slop: number) {
+  for (let index = shapes.length - 1; index >= 0; index--) {
+    const shape = shapes[index];
+    if (shape.type === 'arrow') {
+      if (distanceToSegment(point, shape, { x: shape.x + shape.width, y: shape.y + shape.height }) <= slop) return index;
+      continue;
+    }
+    const area = normalize(shape);
+    if (!isInside(point, area, slop)) continue;
+    if (shape.type === 'pen') {
+      const local = { x: point.x - shape.x, y: point.y - shape.y };
+      const near = shape.points.some((from, at) => distanceToSegment(local, from, shape.points[at + 1] ?? from) <= slop);
+      if (near) return index;
+      continue;
+    }
+    // A box is an outline: its inside stays free for the shapes it frames
+    const nearEdge =
+      Math.abs(point.x - area.x) <= slop ||
+      Math.abs(point.x - area.x - area.width) <= slop ||
+      Math.abs(point.y - area.y) <= slop ||
+      Math.abs(point.y - area.y - area.height) <= slop;
+    if (shape.type !== 'box' || nearEdge) return index;
+  }
+  return null;
+}
+
+function distanceToSegment(point: Point, from: Point, to: Point) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx ** 2 + dy ** 2;
+  const along = lengthSquared ? ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared : 0;
+  const share = Math.max(0, Math.min(1, along));
+  return Math.hypot(point.x - (from.x + share * dx), point.y - (from.y + share * dy));
+}
+
+/** The largest rectangle of an aspect ratio in the middle of `bounds`. */
+function fitAspect(bounds: Rect, aspect: number): Rect {
+  const width = Math.min(bounds.width, bounds.height * aspect);
+  const height = width / aspect;
+  return { x: bounds.x + (bounds.width - width) / 2, y: bounds.y + (bounds.height - height) / 2, width, height };
+}

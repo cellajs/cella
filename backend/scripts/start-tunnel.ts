@@ -12,7 +12,7 @@ const startTimeoutMs = 20_000;
  * Exposes the Vite dev server through ngrok: the stack shares one public origin and its cookies stay first-party.
  * @returns The public URL, or `null` when the tunnel is unconfigured, the CLI is missing or ngrok fails to connect.
  */
-const startTunnel = async (): Promise<string | null> => {
+async function startTunnel(): Promise<string | null> {
   if (!env.TUNNEL_AUTH_TOKEN) return null;
   if (spawnSync('ngrok', ['version'], { stdio: 'ignore' }).error) {
     console.warn(pc.yellow('Tunnel skipped: the ngrok CLI is not installed (brew install ngrok, or https://ngrok.com/download)'));
@@ -57,6 +57,6 @@ const startTunnel = async (): Promise<string | null> => {
       }
     });
   });
-};
+}
 
 export { startTunnel };

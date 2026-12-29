@@ -30,145 +30,6 @@ interface ParsedOpenApiSpec {
   tagDetails: Map<string, GenOperationDetail[]>;
 }
 
-function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string, OpenApiTagKind>): GenTagsByKind {
-  const byKind: GenTagsByKind = {};
-  for (const tag of tags) {
-    const kind = tagKindMap.get(tag) ?? 'other';
-    byKind[kind] ??= [];
-    byKind[kind].push(tag);
-  }
-  return byKind;
-}
-
-/** Prefers a JSON media type, `application/problem+json` included, falling back to the first declared one. */
-function pickContentType(content: Record<string, unknown>): string | undefined {
-  const types = Object.keys(content);
-  return types.find((ct) => ct.includes('json')) ?? types[0];
-}
-
-function documentedHeaders(headers: OpenApiResponseObject['headers'], sharedHeaders: Set<string>): GenResponseSummary['headers'] {
-  return Object.entries(headers ?? {}).flatMap(([name, header]) => {
-    const description = 'description' in header ? header.description : undefined;
-    return description && !sharedHeaders.has(name) ? [{ name, description }] : [];
-  });
-}
-
-function splitDescription(description: string): [label: string, detail?: string] {
-  const blankLine = /\n[ \t]*\n/.exec(description);
-  if (!blankLine) return [description.trim()];
-  return [description.slice(0, blankLine.index).trim(), description.slice(blankLine.index + blankLine[0].length).trim()];
-}
-
-/** Resolves one response entry: a `$ref` to a component response, or an inline response. */
-function summarizeResponse(
-  statusCode: string,
-  response: OpenApiResponseObject | OpenApiReferenceObject,
-  spec: OpenApiSpec,
-  componentResponses: Record<string, OpenApiResponseObject>,
-  sharedHeaders: Set<string>,
-): GenResponseSummary {
-  let description = '';
-  let name: string | undefined;
-  let ref: string | undefined;
-  let contentType: string | undefined;
-  let schema: GenSchema | undefined;
-  let example: unknown;
-  let headers: GenResponseSummary['headers'];
-
-  if ('$ref' in response) {
-    ref = response.$ref;
-    name = ref.split('/').pop();
-    const component = name ? componentResponses[name] : undefined;
-    if (component) {
-      description = component.description ?? '';
-      contentType = component.content ? pickContentType(component.content) : undefined;
-      const componentSchema = contentType ? component.content?.[contentType]?.schema : undefined;
-      if (componentSchema) schema = resolveSchema(componentSchema, spec);
-      headers = documentedHeaders(component.headers, sharedHeaders);
-    }
-  } else {
-    description = response.description ?? '';
-    headers = documentedHeaders(response.headers, sharedHeaders);
-    const selected = response.content ? pickContentType(response.content) : undefined;
-    const mediaType = selected ? response.content?.[selected] : undefined;
-    // The route's own example comes first: a route sets an example only where its response differs from the schema's.
-    example = mediaType?.example;
-    if (selected && mediaType?.schema) {
-      contentType = selected;
-      schema = resolveSchema(mediaType.schema, spec);
-
-      if (mediaType.schema.$ref) {
-        ref = mediaType.schema.$ref;
-        name = ref.split('/').pop();
-        const componentExample = name ? spec.components?.schemas?.[name]?.example : undefined;
-        if (example === undefined && componentExample !== undefined) example = componentExample;
-      }
-      if (example === undefined && mediaType.schema.example !== undefined) example = mediaType.schema.example;
-    }
-  }
-
-  const [label, detail] = splitDescription(description);
-  const summary: GenResponseSummary = { status: Number.parseInt(statusCode, 10), description: label };
-  if (detail) summary.detail = detail;
-  if (name) summary.name = name;
-  if (ref) summary.ref = ref;
-  if (contentType) summary.contentType = contentType;
-  if (headers?.length) summary.headers = headers;
-
-  // Error schemas are not embedded: the viewer resolves them from schemas.gen.json by response.name.
-  const isErrorSchema = schema?.ref?.endsWith('Error') && schema.ref.includes('/schemas/');
-  if (schema && !isErrorSchema) {
-    if (contentType) schema.contentType = contentType;
-    summary.schema = schema;
-  }
-  if (example !== undefined) summary.example = example;
-
-  return summary;
-}
-
-/** Path, query and header parameters plus the request body, or undefined when the operation takes none. */
-function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | undefined {
-  const request: GenRequest = {};
-
-  if (op.parameters) {
-    const pathParams: Record<string, GenSchema> = {};
-    const queryParams: Record<string, GenSchema> = {};
-    const headerParams: Record<string, GenSchema> = {};
-    const byLocation: Record<string, Record<string, GenSchema>> = { path: pathParams, query: queryParams, header: headerParams };
-
-    for (const param of op.parameters) {
-      if ('$ref' in param) continue;
-      const target = byLocation[param.in];
-      if (!target) continue;
-
-      const paramSchema = resolveSchemaProperty(param.schema ?? { type: 'string' }, param.required ?? false, spec);
-
-      if (param.description && !paramSchema.description) {
-        paramSchema.description = param.description;
-      }
-
-      target[param.name] = paramSchema;
-    }
-
-    if (Object.keys(pathParams).length > 0) request.path = { properties: pathParams };
-    if (Object.keys(queryParams).length > 0) request.query = { properties: queryParams };
-    if (Object.keys(headerParams).length > 0) request.headers = { properties: headerParams };
-  }
-
-  if (op.requestBody && !('$ref' in op.requestBody)) {
-    const content = op.requestBody.content;
-    const contentType = content ? pickContentType(content) : undefined;
-    const media = contentType ? content?.[contentType] : undefined;
-    if (contentType && media?.schema) {
-      request.body = { ...resolveSchema(media.schema, spec), contentType };
-      if (op.requestBody.required) request.body.required = true;
-    }
-    if (media?.example !== undefined) request.example = media.example;
-  }
-
-  return Object.keys(request).length > 0 ? request : undefined;
-}
-
 /** Derives the docs data from the spec; a pure function, testable without the Vite plugin. */
 export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
   const operations: GenOperationSummary[] = [];
@@ -351,4 +212,143 @@ export function parseOpenApiSpec(spec: OpenApiSpec): ParsedOpenApiSpec {
   }));
 
   return { operations, tags, info, schemas: componentSchemas, schemaTags, tagDetails: tagDetailsMap };
+}
+
+/** Resolves one response entry: a `$ref` to a component response, or an inline response. */
+function summarizeResponse(
+  statusCode: string,
+  response: OpenApiResponseObject | OpenApiReferenceObject,
+  spec: OpenApiSpec,
+  componentResponses: Record<string, OpenApiResponseObject>,
+  sharedHeaders: Set<string>,
+): GenResponseSummary {
+  let description = '';
+  let name: string | undefined;
+  let ref: string | undefined;
+  let contentType: string | undefined;
+  let schema: GenSchema | undefined;
+  let example: unknown;
+  let headers: GenResponseSummary['headers'];
+
+  if ('$ref' in response) {
+    ref = response.$ref;
+    name = ref.split('/').pop();
+    const component = name ? componentResponses[name] : undefined;
+    if (component) {
+      description = component.description ?? '';
+      contentType = component.content ? pickContentType(component.content) : undefined;
+      const componentSchema = contentType ? component.content?.[contentType]?.schema : undefined;
+      if (componentSchema) schema = resolveSchema(componentSchema, spec);
+      headers = documentedHeaders(component.headers, sharedHeaders);
+    }
+  } else {
+    description = response.description ?? '';
+    headers = documentedHeaders(response.headers, sharedHeaders);
+    const selected = response.content ? pickContentType(response.content) : undefined;
+    const mediaType = selected ? response.content?.[selected] : undefined;
+    // The route's own example comes first: a route sets an example only where its response differs from the schema's.
+    example = mediaType?.example;
+    if (selected && mediaType?.schema) {
+      contentType = selected;
+      schema = resolveSchema(mediaType.schema, spec);
+
+      if (mediaType.schema.$ref) {
+        ref = mediaType.schema.$ref;
+        name = ref.split('/').pop();
+        const componentExample = name ? spec.components?.schemas?.[name]?.example : undefined;
+        if (example === undefined && componentExample !== undefined) example = componentExample;
+      }
+      if (example === undefined && mediaType.schema.example !== undefined) example = mediaType.schema.example;
+    }
+  }
+
+  const [label, detail] = splitDescription(description);
+  const summary: GenResponseSummary = { status: Number.parseInt(statusCode, 10), description: label };
+  if (detail) summary.detail = detail;
+  if (name) summary.name = name;
+  if (ref) summary.ref = ref;
+  if (contentType) summary.contentType = contentType;
+  if (headers?.length) summary.headers = headers;
+
+  // Error schemas are not embedded: the viewer resolves them from schemas.gen.json by response.name.
+  const isErrorSchema = schema?.ref?.endsWith('Error') && schema.ref.includes('/schemas/');
+  if (schema && !isErrorSchema) {
+    if (contentType) schema.contentType = contentType;
+    summary.schema = schema;
+  }
+  if (example !== undefined) summary.example = example;
+
+  return summary;
+}
+
+/** Prefers a JSON media type, `application/problem+json` included, falling back to the first declared one. */
+function pickContentType(content: Record<string, unknown>): string | undefined {
+  const types = Object.keys(content);
+  return types.find((ct) => ct.includes('json')) ?? types[0];
+}
+
+function documentedHeaders(headers: OpenApiResponseObject['headers'], sharedHeaders: Set<string>): GenResponseSummary['headers'] {
+  return Object.entries(headers ?? {}).flatMap(([name, header]) => {
+    const description = 'description' in header ? header.description : undefined;
+    return description && !sharedHeaders.has(name) ? [{ name, description }] : [];
+  });
+}
+
+function splitDescription(description: string): [label: string, detail?: string] {
+  const blankLine = /\n[ \t]*\n/.exec(description);
+  if (!blankLine) return [description.trim()];
+  return [description.slice(0, blankLine.index).trim(), description.slice(blankLine.index + blankLine[0].length).trim()];
+}
+
+function groupTagsByKind(tags: readonly string[], tagKindMap: ReadonlyMap<string, OpenApiTagKind>): GenTagsByKind {
+  const byKind: GenTagsByKind = {};
+  for (const tag of tags) {
+    const kind = tagKindMap.get(tag) ?? 'other';
+    byKind[kind] ??= [];
+    byKind[kind].push(tag);
+  }
+  return byKind;
+}
+
+/** Path, query and header parameters plus the request body, or undefined when the operation takes none. */
+function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | undefined {
+  const request: GenRequest = {};
+
+  if (op.parameters) {
+    const pathParams: Record<string, GenSchema> = {};
+    const queryParams: Record<string, GenSchema> = {};
+    const headerParams: Record<string, GenSchema> = {};
+    const byLocation: Record<string, Record<string, GenSchema>> = { path: pathParams, query: queryParams, header: headerParams };
+
+    for (const param of op.parameters) {
+      if ('$ref' in param) continue;
+      const target = byLocation[param.in];
+      if (!target) continue;
+
+      const paramSchema = resolveSchemaProperty(param.schema ?? { type: 'string' }, param.required ?? false, spec);
+
+      if (param.description && !paramSchema.description) {
+        paramSchema.description = param.description;
+      }
+
+      target[param.name] = paramSchema;
+    }
+
+    if (Object.keys(pathParams).length > 0) request.path = { properties: pathParams };
+    if (Object.keys(queryParams).length > 0) request.query = { properties: queryParams };
+    if (Object.keys(headerParams).length > 0) request.headers = { properties: headerParams };
+  }
+
+  if (op.requestBody && !('$ref' in op.requestBody)) {
+    const content = op.requestBody.content;
+    const contentType = content ? pickContentType(content) : undefined;
+    const media = contentType ? content?.[contentType] : undefined;
+    if (contentType && media?.schema) {
+      request.body = { ...resolveSchema(media.schema, spec), contentType };
+      if (op.requestBody.required) request.body.required = true;
+    }
+    if (media?.example !== undefined) request.example = media.example;
+  }
+
+  return Object.keys(request).length > 0 ? request : undefined;
 }

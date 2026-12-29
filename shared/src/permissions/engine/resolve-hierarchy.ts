@@ -17,9 +17,9 @@ export const resolveHierarchy = (hierarchy: EntityHierarchy = appHierarchy): App
  * The channels whose bindings decide on an entity type, most specific first; the first is the primary channel.
  * `user` takes every channel: a membership row lies in any of them.
  */
-export const decidingChannels = (hierarchy: AppHierarchy, entityType: string): ChannelEntityType[] => {
+export function decidingChannels(hierarchy: AppHierarchy, entityType: string): ChannelEntityType[] {
   // Parents are declared before their children: reversed, every channel comes before its ancestors.
   if (entityType === 'user') return hierarchy.channelTypes.toReversed();
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   return hierarchy.isChannel(entityType) ? [entityType, ...ancestors] : [...ancestors];
-};
+}

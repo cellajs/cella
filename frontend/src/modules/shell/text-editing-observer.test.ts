@@ -5,27 +5,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
 
 let frames: FrameRequestCallback[] = [];
-const flushFrames = () => {
+function flushFrames() {
   const pending = frames;
   frames = [];
   for (const frame of pending) frame(0);
-};
+}
 
 const isTextEditing = () => document.body.classList.contains('text-editing');
 
-const start = (coarse: boolean) => {
+function start(coarse: boolean) {
   vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
   vi.stubGlobal('matchMedia', () => ({ matches: coarse }));
   initTextEditingObserver();
-};
+}
 
-const addElement = (html: string) => {
+function addElement(html: string) {
   const holder = document.createElement('div');
   holder.innerHTML = html;
   const element = holder.firstElementChild as HTMLElement;
   document.body.append(element);
   return element;
-};
+}
 
 // jsdom does not implement isContentEditable
 Object.defineProperty(HTMLElement.prototype, 'isContentEditable', {

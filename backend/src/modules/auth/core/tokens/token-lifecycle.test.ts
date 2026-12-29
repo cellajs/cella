@@ -70,10 +70,10 @@ const expire = (id: string) =>
 const address = () => `${nanoid(8)}@token-lifecycle.test`.toLowerCase();
 
 /** A fresh link to a new membership invitation: every invitation link belongs to one. */
-const invitationLink = async () => {
+async function invitationLink() {
   const { invitation } = await createInvitation({ organization: await createTestOrganization(), email: address() });
   return issueToken(ctx, { kind: 'invitation', email: invitation.email, invitationId: invitation.id });
-};
+}
 
 afterEach(async () => await clearDatabase());
 
@@ -131,7 +131,7 @@ describe('issueToken', () => {
 });
 
 /** Keeps the token's row locked while `redeem` runs, until two updates wait: both have read the row unredeemed. */
-const racingOnRow = async <T>(tokenId: string, redeem: () => Promise<T>): Promise<T> => {
+async function racingOnRow<T>(tokenId: string, redeem: () => Promise<T>): Promise<T> {
   let release = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -157,7 +157,7 @@ const racingOnRow = async <T>(tokenId: string, redeem: () => Promise<T>): Promis
   release();
   await holder;
   return redeeming;
-};
+}
 
 describe('redeemToken', () => {
   it('ties a link to the one browser that redeems it first', async () => {

@@ -34,29 +34,6 @@ export function estimateWrappedLines(textLength: number, width: number): number 
   return Math.max(1, Math.ceil(textLength / charsPerLine));
 }
 
-function estimateTextLines(value: unknown): number {
-  if (value == null) return 1;
-  const str = String(value);
-  if (str.length === 0) return 1;
-  let count = 1;
-  for (let i = 0; i < str.length; i++) {
-    if (str[i] === '\n') count++;
-  }
-  return count;
-}
-
-function snapToTier(lines: number): number {
-  for (const tier of heightTiers) {
-    if (lines <= tier) return tier;
-  }
-  return heightTiers[heightTiers.length - 1];
-}
-
-function tierToHeight(tier: number, baseHeight: number): number {
-  if (tier <= 1) return baseHeight;
-  return Math.max(baseHeight, tier * wrapTextLineHeight + wrapTextPadding);
-}
-
 export function computeWrapTextRowHeight<TRow>(
   baseHeight: number,
   columns: readonly CalculatedColumn<TRow>[],
@@ -78,6 +55,29 @@ export function computeWrapTextRowHeight<TRow>(
   }
 
   return tierToHeight(snapToTier(maxLines), baseHeight);
+}
+
+function estimateTextLines(value: unknown): number {
+  if (value == null) return 1;
+  const str = String(value);
+  if (str.length === 0) return 1;
+  let count = 1;
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === '\n') count++;
+  }
+  return count;
+}
+
+function tierToHeight(tier: number, baseHeight: number): number {
+  if (tier <= 1) return baseHeight;
+  return Math.max(baseHeight, tier * wrapTextLineHeight + wrapTextPadding);
+}
+
+function snapToTier(lines: number): number {
+  for (const tier of heightTiers) {
+    if (lines <= tier) return tier;
+  }
+  return heightTiers[heightTiers.length - 1];
 }
 
 export const hasWrapTextColumns = <TRow>(columns: readonly Column<TRow>[]): boolean => columns.some((col) => resolveWrapTextLines(col.wrapText) > 0);

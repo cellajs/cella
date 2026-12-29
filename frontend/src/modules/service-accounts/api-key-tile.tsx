@@ -29,13 +29,6 @@ const statusVariants = { new: 'success', active: 'info', disabled: 'muted', expi
   StatusDotVariant
 >;
 
-const keyStatus = (apiKey: ApiKey, account: ServiceAccount, isNew: boolean): keyof typeof statusVariants => {
-  if (apiKey.revokedAt) return 'revoked';
-  if (isEndedKey(apiKey)) return 'expired';
-  if (isNew) return 'new';
-  return account.status === 'active' ? 'active' : 'disabled';
-};
-
 interface ApiKeyTileProps {
   apiKey: ApiKey;
   account: ServiceAccount;
@@ -124,6 +117,13 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
       }
     />
   );
+}
+
+function keyStatus(apiKey: ApiKey, account: ServiceAccount, isNew: boolean): keyof typeof statusVariants {
+  if (apiKey.revokedAt) return 'revoked';
+  if (isEndedKey(apiKey)) return 'expired';
+  if (isNew) return 'new';
+  return account.status === 'active' ? 'active' : 'disabled';
 }
 
 /** A service account without an active key, listed to keep an unused account in view. */

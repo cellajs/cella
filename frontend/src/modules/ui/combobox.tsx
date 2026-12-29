@@ -11,23 +11,6 @@ export function Combobox<Value, Multiple extends boolean | undefined = false>(pr
   return <ComboboxPrimitive.Root autoHighlight {...props} />;
 }
 
-function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
-  return (
-    <ComboboxPrimitive.Trigger data-slot="combobox-trigger" className={cn("[&_svg:not([class*='size-'])]:size-4", className)} {...props}>
-      {children}
-      <ChevronDownIcon data-slot="combobox-trigger-icon" className="text-muted-foreground pointer-events-none size-4" />
-    </ComboboxPrimitive.Trigger>
-  );
-}
-
-function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
-  return (
-    <ComboboxPrimitive.Clear data-slot="combobox-clear" render={<InputGroupButton size="icon-xs" />} className={className} {...props}>
-      <XIcon className="pointer-events-none size-4" />
-    </ComboboxPrimitive.Clear>
-  );
-}
-
 interface ComboboxInputProps extends ComboboxPrimitive.Input.Props {
   showTrigger?: boolean;
   showClear?: boolean;
@@ -61,6 +44,23 @@ export function ComboboxInput({
       </InputGroupAddon>
       {children}
     </ComboboxPrimitive.InputGroup>
+  );
+}
+
+function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
+  return (
+    <ComboboxPrimitive.Trigger data-slot="combobox-trigger" className={cn("[&_svg:not([class*='size-'])]:size-4", className)} {...props}>
+      {children}
+      <ChevronDownIcon data-slot="combobox-trigger-icon" className="text-muted-foreground pointer-events-none size-4" />
+    </ComboboxPrimitive.Trigger>
+  );
+}
+
+function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+  return (
+    <ComboboxPrimitive.Clear data-slot="combobox-clear" render={<InputGroupButton size="icon-xs" />} className={className} {...props}>
+      <XIcon className="pointer-events-none size-4" />
+    </ComboboxPrimitive.Clear>
   );
 }
 

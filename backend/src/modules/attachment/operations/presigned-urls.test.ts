@@ -36,9 +36,9 @@ const attachmentB = {
   keys: { original: 'org-1/user-2/b.doc', converted: 'org-1/user-2/b.pdf' },
 };
 
-const allow = (rows: { id: string }[]) => {
+function allow(rows: { id: string }[]) {
   partitionByPermission.mockResolvedValue({ allowed: rows });
-};
+}
 
 beforeEach(() => {
   vi.clearAllMocks();

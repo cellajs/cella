@@ -12,16 +12,6 @@ const maxHeaderRowHeight = 52;
 
 const emptyColumnWidths: ReadonlyMap<string, number> = new Map();
 
-/** Ignores sub-pixel jitter to skip redundant state updates. */
-function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
-  if (a.size !== b.size) return false;
-  for (const [key, width] of a) {
-    const other = b.get(key);
-    if (other === undefined || Math.abs(other - width) > 0.5) return false;
-  }
-  return true;
-}
-
 interface RowLayoutArgs<TRow> {
   gridRef: RefObject<HTMLDivElement | null>;
   rows: readonly TRow[];
@@ -111,4 +101,14 @@ export function useRowLayout<TRow>({
         : `${headerRowHeight}px`;
 
   return { ...viewportRows, headerRowHeight, clientHeight, templateRows };
+}
+
+/** Ignores sub-pixel jitter to skip redundant state updates. */
+function sameColumnWidths(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, width] of a) {
+    const other = b.get(key);
+    if (other === undefined || Math.abs(other - width) > 0.5) return false;
+  }
+  return true;
 }

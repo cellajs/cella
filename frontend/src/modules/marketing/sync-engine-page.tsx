@@ -12,16 +12,6 @@ import { InfoGrid } from '~/modules/marketing/info-grid';
 import { MarketingLayout } from '~/modules/marketing/layout';
 import { syncCategoryIcons, syncPageItems } from '~/modules/marketing/marketing-config';
 
-function PointRow({ lead, children }: { lead: ReactNode; children: ReactNode }) {
-  return (
-    <li className="flex gap-5 border-t py-4">
-      {/* "Or" and the icon center on the first line of a wrapped row: the box is one text line tall */}
-      <span className="text-muted-foreground flex h-6 w-5 shrink-0 items-center font-mono text-sm lowercase sm:h-7">{lead}</span>
-      <span className="font-medium sm:text-lg">{children}</span>
-    </li>
-  );
-}
-
 export function SyncEnginePage() {
   const { t } = useTranslation();
   const isDesktop = useBreakpointAbove('lg');
@@ -78,5 +68,15 @@ export function SyncEnginePage() {
         </div>
       </AboutSection>
     </MarketingLayout>
+  );
+}
+
+function PointRow({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex gap-5 border-t py-4">
+      {/* "Or" and the icon center on the first line of a wrapped row: the box is one text line tall */}
+      <span className="text-muted-foreground flex h-6 w-5 shrink-0 items-center font-mono text-sm lowercase sm:h-7">{lead}</span>
+      <span className="font-medium sm:text-lg">{children}</span>
+    </li>
   );
 }

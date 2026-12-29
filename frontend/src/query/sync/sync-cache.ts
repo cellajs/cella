@@ -40,23 +40,6 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
       return isScalar(rowValue) && String(rowValue) !== String(value);
     });
 
-// True when a filtered list's server filters could match at least one row in `newRows`.
-function mayTake(entityType: ProductEntityType, queryKey: QueryKey, newRows: RowBase[]): boolean {
-  const filters = queryKey.slice(2).filter(isFilterSegment);
-  if (!filters.length || !newRows.length) return false;
-  const equalityKeys = getEqualityFilterKeys(entityType);
-  return !equalityKeys || !newRows.every((row) => filtersExcludeRow(filters, asRecord(row), equalityKeys));
-}
-
-function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityType, rows: RowBase[]): boolean {
-  const held = new Set(listRows<RowBase>(state.data).map(({ id }) => id));
-  return mayTake(
-    entityType,
-    queryKey,
-    rows.filter((row) => !isTombstone(row) && !held.has(row.id)),
-  );
-}
-
 /** Applies server-returned rows across cached detail and list queries, preserving Yjs-owned fields and pending mutations. */
 export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): void {
   const keys = getEntityQueryKeys(entityType);
@@ -92,6 +75,23 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
     queryKey: keys.list.org(organizationId),
     predicate: ({ queryKey }) => mayTake(entityType, queryKey, newRows),
   });
+}
+
+function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityType, rows: RowBase[]): boolean {
+  const held = new Set(listRows<RowBase>(state.data).map(({ id }) => id));
+  return mayTake(
+    entityType,
+    queryKey,
+    rows.filter((row) => !isTombstone(row) && !held.has(row.id)),
+  );
+}
+
+// True when a filtered list's server filters could match at least one row in `newRows`.
+function mayTake(entityType: ProductEntityType, queryKey: QueryKey, newRows: RowBase[]): boolean {
+  const filters = queryKey.slice(2).filter(isFilterSegment);
+  if (!filters.length || !newRows.length) return false;
+  const equalityKeys = getEqualityFilterKeys(entityType);
+  return !equalityKeys || !newRows.every((row) => filtersExcludeRow(filters, asRecord(row), equalityKeys));
 }
 
 interface RangeUnderWay extends Lane {

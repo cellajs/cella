@@ -8,6 +8,19 @@ import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
 import { deleteProductsOp } from '#/modules/entities/operations/delete-products';
 import { log } from '#/utils/logger';
 
+/** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
+export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[]) {
+  const { rejectedIds, onDeleteResult: removed = [] } = await deleteProductsOp(ctx, {
+    entityType: 'bundle',
+    table: bundlesTable,
+    ids,
+    onDelete: async (_txCtx, deleted) => deleted,
+  });
+
+  await clearBundleStorage(removed);
+  return { rejectedIds };
+}
+
 /** Cancels a deleted bundle's uploading volumes and removes its zips, best effort: the delete has committed. */
 async function clearBundleStorage(removed: BundleModel[]) {
   for (const bundle of removed) {
@@ -25,17 +38,4 @@ async function clearBundleStorage(removed: BundleModel[]) {
       log.warn('Bundle zips not deleted; the stored-file cleanup takes them when the tombstone goes', { bundleId: bundle.id, error });
     }
   }
-}
-
-/** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
-export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[]) {
-  const { rejectedIds, onDeleteResult: removed = [] } = await deleteProductsOp(ctx, {
-    entityType: 'bundle',
-    table: bundlesTable,
-    ids,
-    onDelete: async (_txCtx, deleted) => deleted,
-  });
-
-  await clearBundleStorage(removed);
-  return { rejectedIds };
 }

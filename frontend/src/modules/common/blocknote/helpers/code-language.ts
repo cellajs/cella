@@ -14,23 +14,23 @@ const findLanguage = (id: string) => languages.find((key) => key === id || codeB
 export const supportedLanguage = (language: string): CodeLanguage => findLanguage(language.trim().toLowerCase()) ?? codeBlockConfig.defaultLanguage;
 
 /** The supported key an id matches, else the id cleaned: shown as plain text, it is kept for a later grammar. */
-export const codeBlockLanguage = (language: string) => {
+export function codeBlockLanguage(language: string) {
   const id = language
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_+#.-]/g, '')
     .slice(0, 32);
   return findLanguage(id) ?? (id || codeBlockConfig.defaultLanguage);
-};
+}
 
 const extensionSafe = (id: string) => id.replace(/[^a-z0-9]/g, '').slice(0, 16);
 
-export const languageExtension = (language: string) => {
+export function languageExtension(language: string) {
   const id = codeBlockLanguage(language);
   return Object.hasOwn(codeLanguages, id) ? codeLanguages[id].extensions[0] : extensionSafe(id) || 'txt';
-};
+}
 
-export const extensionLanguage = (extension: string) => {
+export function extensionLanguage(extension: string) {
   const ext = extension.toLowerCase();
   return findLanguage(ext) ?? Object.entries(codeLanguages).find(([, { extensions }]) => extensions.includes(ext))?.[0] ?? ext;
-};
+}

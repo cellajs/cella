@@ -13,11 +13,11 @@ const otherTask = { ...task, entityId: '01a1d1af-fc16-7b55-a2ea-9ce5ed130842' };
 const paragraph = (id: string, text: string) => ({ id, type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] });
 const description = (...texts: string[]) => JSON.stringify(texts.map((text, i) => paragraph(`b${i}`, text)));
 
-const docOf = (...updates: Uint8Array[]) => {
+function docOf(...updates: Uint8Array[]) {
   const doc = new Y.Doc();
   for (const update of updates) Y.applyUpdate(doc, update);
   return doc;
-};
+}
 const clientsOf = (state: Uint8Array) => [...Y.decodeStateVector(Y.encodeStateVectorFromUpdate(state)).keys()];
 
 describe('buildYjsSeed', () => {

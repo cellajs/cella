@@ -12,6 +12,17 @@ import { pictureFileName } from '~/modules/common/annotator/picture-file';
 
 export type StoredItem = CarouselItemData & { original: NonNullable<CarouselItemData['original']> };
 
+/** The edit of a stored picture: the edited picture takes the file's place for everyone, and the viewer's item shows it at once. */
+export const storedPictureEdit = (attachment: Attachment, item: StoredItem): PictureEdit => ({
+  load: async () => ({ picture: await loadPicture(attachment, item) }),
+  keep: async ({ blob }) => {
+    const type = blob.type || attachment.contentType;
+    await replaceAttachmentFile(attachment, new File([blob], pictureFileName(attachment.filename, type), { type }));
+    const url = await attachmentStorage.getSharedBlobUrl(attachment.id, 'raw', false);
+    if (url) replaceAttachmentDialogFile(item.id, { url, isLocal: true, convertedContentType: null });
+  },
+});
+
 /**
  * The picture to edit: the file as uploaded, or offline the converted copy this device keeps, which is smaller.
  * @throws When neither loads.
@@ -26,14 +37,3 @@ async function loadPicture(attachment: Attachment, { original }: StoredItem): Pr
   if (!kept) throw new Error(`The file of attachment ${attachment.id} did not load`);
   return new Blob([kept.blob], { type: kept.contentType });
 }
-
-/** The edit of a stored picture: the edited picture takes the file's place for everyone, and the viewer's item shows it at once. */
-export const storedPictureEdit = (attachment: Attachment, item: StoredItem): PictureEdit => ({
-  load: async () => ({ picture: await loadPicture(attachment, item) }),
-  keep: async ({ blob }) => {
-    const type = blob.type || attachment.contentType;
-    await replaceAttachmentFile(attachment, new File([blob], pictureFileName(attachment.filename, type), { type }));
-    const url = await attachmentStorage.getSharedBlobUrl(attachment.id, 'raw', false);
-    if (url) replaceAttachmentDialogFile(item.id, { url, isLocal: true, convertedContentType: null });
-  },
-});

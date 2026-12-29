@@ -96,11 +96,11 @@ export async function seedMembership(
 }
 
 /** A role of the channel's own type: the least organization role need not be one. */
-const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType) => {
+function joinRole(plan: TestEntityHierarchyPlan, channelType: ChannelEntityType) {
   const role = memberRoleIn(channelType, plan.entityType);
   if (!role) throw new Error(`No ${channelType} role reads the channel and creates ${plan.entityType} where it may home`);
   return role;
-};
+}
 
 /** Makes `userId` a member of each seeded channel, a plain member's only path to rows below the organization. */
 export async function joinAttachmentHome(client: pg.Client, orgId: string, plan: TestEntityHierarchyPlan, userId: string) {

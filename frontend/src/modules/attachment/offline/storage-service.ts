@@ -21,13 +21,6 @@ import { getLocalUserDb, type LocalUserDatabase } from '~/query/local-user-db';
 /** The replace stamp of the attachment's row in this browser tab's cache; undefined for a row it does not hold. */
 const cachedFileStamp = (attachmentId: string) => findInCache<Attachment>('attachment', attachmentId)?.fileReplacedAt;
 
-/** Whether a blob holds the file its attachment's row identifies: a replace moves the row's stamp, and a file that waits to replace it is the newest. */
-const holdsNamedFile = (blob: AttachmentBlob): boolean => {
-  if (blob.replacesKey !== undefined) return true;
-  const stamp = cachedFileStamp(blob.attachmentId);
-  return stamp === undefined || (blob.fileReplacedAt ?? null) === stamp;
-};
-
 /** A download, or an upload whose file and keys already reached the cloud. */
 const isEvictable = (blob: AttachmentBlob) =>
   blob.source === 'download' || (blob.uploadStatus === 'uploaded' && (!blob.cloudKeys || !!blob.keysLinkedAt));
@@ -44,24 +37,6 @@ const fileVariants = new Set<BlobVariant>(['raw', 'original', 'converted']);
 const rankOf = (blob: AttachmentBlob) => blob.attachmentCreatedAt ?? blob.storedAt.getTime();
 
 const sumBytes = (blobs: AttachmentBlob[]) => blobs.reduce((total, blob) => total + blob.size, 0);
-
-/** Returns the blobs of variants the tier drops, then the oldest attachments' blobs until the rest fits the budget. */
-function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budgetBytes }: OfflineFilesRules): AttachmentBlob[] {
-  const keepsVariant = (blob: AttachmentBlob) => (fileVariants.has(blob.variant) ? files : previews);
-  const dropped = blobs.filter((blob) => !keepsVariant(blob));
-
-  const newestFirst = [...groupBy(blobs.filter(keepsVariant), (blob) => blob.attachmentId).values()].sort((a, b) => rankOf(b[0]) - rankOf(a[0]));
-  let keptBytes = 0;
-  let full = false;
-  for (const attachmentBlobs of newestFirst) {
-    const bytes = sumBytes(attachmentBlobs);
-    // Past the first attachment that does not fit, every older one goes too: the budget keeps the newest.
-    full ||= keptBytes + bytes > budgetBytes;
-    if (full) dropped.push(...attachmentBlobs);
-    else keptBytes += bytes;
-  }
-  return dropped;
-}
 
 // `original` never falls back to a display variant: a download or "Put in" would hand out other bytes under its name.
 const fallbackChains: Record<BlobVariant, readonly BlobVariant[]> = {
@@ -458,6 +433,31 @@ class AttachmentStorageService {
     for (const attachmentId of new Set(dropped.map((blob) => blob.attachmentId))) this.invalidateSharedBlobUrls(attachmentId);
     console.debug(`[AttachmentStorage] Trimmed ${dropped.length} blobs to the offline tier`);
   }
+}
+
+/** Whether a blob holds the file its attachment's row identifies: a replace moves the row's stamp, and a file that waits to replace it is the newest. */
+function holdsNamedFile(blob: AttachmentBlob): boolean {
+  if (blob.replacesKey !== undefined) return true;
+  const stamp = cachedFileStamp(blob.attachmentId);
+  return stamp === undefined || (blob.fileReplacedAt ?? null) === stamp;
+}
+
+/** Returns the blobs of variants the tier drops, then the oldest attachments' blobs until the rest fits the budget. */
+function blobsOverTier(blobs: AttachmentBlob[], { previews, files, budgetBytes }: OfflineFilesRules): AttachmentBlob[] {
+  const keepsVariant = (blob: AttachmentBlob) => (fileVariants.has(blob.variant) ? files : previews);
+  const dropped = blobs.filter((blob) => !keepsVariant(blob));
+
+  const newestFirst = [...groupBy(blobs.filter(keepsVariant), (blob) => blob.attachmentId).values()].sort((a, b) => rankOf(b[0]) - rankOf(a[0]));
+  let keptBytes = 0;
+  let full = false;
+  for (const attachmentBlobs of newestFirst) {
+    const bytes = sumBytes(attachmentBlobs);
+    // Past the first attachment that does not fit, every older one goes too: the budget keeps the newest.
+    full ||= keptBytes + bytes > budgetBytes;
+    if (full) dropped.push(...attachmentBlobs);
+    else keptBytes += bytes;
+  }
+  return dropped;
 }
 
 export const attachmentStorage = new AttachmentStorageService();

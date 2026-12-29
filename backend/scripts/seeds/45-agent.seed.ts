@@ -21,7 +21,7 @@ const db = getSeedDb();
  * Seeds the system admin agents sign in as, holding copies of the default admin's memberships.
  * Runs after the seeds that give the admin memberships and before the counters.
  */
-export const agentSeed = async () => {
+export async function agentSeed() {
   const startedAt = performance.now();
 
   const [admin] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, defaultAdminUser.id));
@@ -46,6 +46,6 @@ export const agentSeed = async () => {
   }
 
   console.info(`${checkMark} Agent user ${pc.bold(defaultAgentUser.email)} holds ${added} new memberships of the admin${durationSuffix(startedAt)}`);
-};
+}
 
 export const seedConfig: SeedScript = { name: 'agent', run: agentSeed };

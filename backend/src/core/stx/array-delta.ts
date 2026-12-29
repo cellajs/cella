@@ -6,7 +6,7 @@ import { arrayDeltaMaxItems } from 'shared/sync/fold-updates';
 export { type ArrayDelta, applyArrayDelta, isArrayDelta } from 'shared/sync/array-delta';
 
 /** Bounded AWSet delta schema for set-type field operations. */
-export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, maxItems = arrayDeltaMaxItems) => {
+export function arrayDeltaSchema<T extends z.ZodType<string>>(itemSchema: T, maxItems = arrayDeltaMaxItems) {
   const itemsSchema = z
     .array(itemSchema)
     .max(maxItems)
@@ -18,4 +18,4 @@ export const arrayDeltaSchema = <T extends z.ZodType<string>>(itemSchema: T, max
       ctx.addIssue({ code: 'custom', message: 'The same item cannot be added and removed' });
     }
   });
-};
+}

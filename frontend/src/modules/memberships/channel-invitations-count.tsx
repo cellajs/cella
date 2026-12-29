@@ -21,6 +21,33 @@ const ChannelInvitationsList = lazyNamed(() => import('~/modules/memberships/cha
 const hasIncluded = (channel: unknown): channel is Pick<Organization, 'included'> => isRecord(channel) && isRecord(channel.included);
 const countsOf = (channel: unknown) => (hasIncluded(channel) ? channel.included.counts : undefined);
 
+export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel }) {
+  const { t } = useTranslation();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // `channel` is the row the bar opened with: an open sheet reads its current count from the cached detail
+  const counts = countsOf(useCachedDetail(channel)) ?? countsOf(channel);
+
+  const pending = counts?.membership?.pending;
+  if (!pending) return null;
+
+  return (
+    <>
+      <span aria-hidden className="text-muted-foreground">
+        ·
+      </span>
+      <Button
+        ref={buttonRef}
+        variant="link"
+        size="auto"
+        className="shrink-0"
+        onClick={() => (onlineManager.isOnline() ? openChannelInvitationsSheet(channel, buttonRef) : toastOffline('c:offline.open_invitations'))}
+      >
+        {t('c:resource_count', { count: pending, resource: t('c:pending') })}
+      </Button>
+    </>
+  );
+}
+
 /** Starts no fetch: the detail refetch after a membership change updates this value. */
 function useCachedDetail({ entityType, id }: EnrichedChannel) {
   const queryKey = getEntityQueryKeys(entityType).detail.byId(id);
@@ -49,32 +76,5 @@ function openChannelInvitationsSheet(channel: EnrichedChannel, triggerRef: Trigg
       title: i18n.t('c:pending_invitations'),
       description: <NamedText i18nKey="c:pending_invitations.text" name={channel.name} />,
     },
-  );
-}
-
-export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel }) {
-  const { t } = useTranslation();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  // `channel` is the row the bar opened with: an open sheet reads its current count from the cached detail
-  const counts = countsOf(useCachedDetail(channel)) ?? countsOf(channel);
-
-  const pending = counts?.membership?.pending;
-  if (!pending) return null;
-
-  return (
-    <>
-      <span aria-hidden className="text-muted-foreground">
-        ·
-      </span>
-      <Button
-        ref={buttonRef}
-        variant="link"
-        size="auto"
-        className="shrink-0"
-        onClick={() => (onlineManager.isOnline() ? openChannelInvitationsSheet(channel, buttonRef) : toastOffline('c:offline.open_invitations'))}
-      >
-        {t('c:resource_count', { count: pending, resource: t('c:pending') })}
-      </Button>
-    </>
   );
 }

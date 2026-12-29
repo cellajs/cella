@@ -72,25 +72,6 @@ const stripFade = tw('opacity-50 transition-opacity group-hover/strip:opacity-10
 // The expanded preview sits where the collapsed count does: w-11 is a collapsed panel inside its border
 const collapsedCountClass = tw('text-muted-foreground absolute top-[calc(50%-0.625rem)] left-0 w-11 text-center text-sm font-medium');
 
-interface CollapsedSectionsProps {
-  sections: CollapsedSection[];
-  position: CollapsedSection['position'];
-}
-
-function CollapsedSections({ sections, position }: CollapsedSectionsProps) {
-  return sections
-    .filter((section) => section.position === position)
-    .map((section, i) => (
-      <div
-        // biome-ignore lint/suspicious/noArrayIndexKey: static sections
-        key={i}
-        className={cn(stripFade, 'flex h-9 items-center justify-center p-2 text-sm font-medium', section.colorClass, section.borderClass)}
-      >
-        {formatCount(section.count)}
-      </div>
-    ));
-}
-
 export function CollapsedPanelView({ mainCount, sections = emptySections, expand, className }: CollapsedPanelViewProps) {
   const stripClass = cn(
     'group/strip group-data-[highlighted=true]/paneldrop:border-primary relative flex flex-1 snap-center flex-col sm:border',
@@ -125,4 +106,23 @@ export function CollapsedPanelView({ mainCount, sections = emptySections, expand
       {content}
     </button>
   );
+}
+
+interface CollapsedSectionsProps {
+  sections: CollapsedSection[];
+  position: CollapsedSection['position'];
+}
+
+function CollapsedSections({ sections, position }: CollapsedSectionsProps) {
+  return sections
+    .filter((section) => section.position === position)
+    .map((section, i) => (
+      <div
+        // biome-ignore lint/suspicious/noArrayIndexKey: static sections
+        key={i}
+        className={cn(stripFade, 'flex h-9 items-center justify-center p-2 text-sm font-medium', section.colorClass, section.borderClass)}
+      >
+        {formatCount(section.count)}
+      </div>
+    ));
 }

@@ -16,9 +16,9 @@ const mockSubmission = (key = 'submission:default'): SubmissionModel =>
     approvedBy: null,
   }));
 
-export const mockSubmissionResponse = (key = 'submission:default') => {
+export function mockSubmissionResponse(key = 'submission:default') {
   const { emailedAt: _, approvedAt: _approvedAt, approvedBy: _approvedBy, ...submission } = mockSubmission(key);
   return { ...submission, invited: false };
-};
+}
 
 export const mockSubmissionsPageResponse = (count = 2) => mockListPage(mockSubmissionResponse, count);

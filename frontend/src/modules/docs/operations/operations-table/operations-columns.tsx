@@ -28,7 +28,7 @@ const hiddenTagKinds = new Set<keyof GenTagsByKind>(['maintainer', 'entity']);
 /** Extensions that decide whether a request gets through: their cells take the content color, the others stay muted. */
 const prominentExtensions = new Set(['x-guard', 'x-rate-limiter']);
 
-export const useOperationsColumns = (extensions: GenExtensionDefinition[] = [], tagKinds: (keyof GenTagsByKind)[] = []) => {
+export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], tagKinds: (keyof GenTagsByKind)[] = []) {
   const { t, i18n } = useTranslation();
 
   const extensionColumns: TableColumn<GenOperationSummary>[] = extensions.map((ext) => ({
@@ -203,4 +203,4 @@ export const useOperationsColumns = (extensions: GenExtensionDefinition[] = [], 
   ];
 
   return useColumnVisibility(columns);
-};
+}

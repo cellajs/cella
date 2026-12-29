@@ -38,7 +38,7 @@ const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor'
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 
 /** An editor that turns pastes past `maxLines` into files and other sites' pictures into lines, like the app's. */
-const createPastingEditor = (maxLines: number) => {
+function createPastingEditor(maxLines: number) {
   const editor = BlockNoteEditor.create({
     schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
@@ -47,16 +47,16 @@ const createPastingEditor = (maxLines: number) => {
   editor.mount(document.body.appendChild(document.createElement('div')));
   onTestFinished(() => editor.unmount());
   return editor;
-};
+}
 type Editor = ReturnType<typeof createPastingEditor>;
 
 const paste = (editor: Editor, text: string, html?: string, more: Record<string, string> = {}) =>
   uncaughtIn(() => pasteEvent(editor, { 'text/plain': text, ...(html && { 'text/html': html }), ...more }));
 
-const cellLabel = (cell: TableCellShape) => {
+function cellLabel(cell: TableCellShape) {
   const { colspan = 1, rowspan = 1 } = cell.props ?? {};
   return [cellText(cell).trim(), colspan > 1 || rowspan > 1 ? `${colspan}x${rowspan}` : ''].filter(Boolean).join(' ');
-};
+}
 
 /** A document as a person reads it, a merged cell labelled with its columns by rows. */
 const shown = (blocks: { type: string; content?: unknown }[]) =>

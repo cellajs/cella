@@ -18,24 +18,6 @@ import { tenantRemovedEmail } from '../../../../emails';
 
 const dbCtx = { var: { db: baseDb } };
 
-/** Counts of the tenant's members and existing rows per product type, one line each. */
-async function countTenantRows(organizationId: string): Promise<string[]> {
-  const [members] = await baseDb.select({ total: count() }).from(membershipsTable).where(eq(membershipsTable.organizationId, organizationId));
-  const products = await tenantReadById(organizationId, async (db) => {
-    const lines: string[] = [];
-    for (const [entityType, getTable] of Object.entries(productTables)) {
-      const table = getTable();
-      const [{ total }] = await db
-        .select({ total: count() })
-        .from(table)
-        .where(and(eq(table.organizationId, organizationId), isNull(table.deletedAt)));
-      lines.push(`${entityType}: ${total}`);
-    }
-    return lines;
-  });
-  return [`members: ${members.total}`, ...products];
-}
-
 /**
  * Hard-deletes tenants past `deletedDays` or `expiresAt`, along with orphaned unproven accounts.
  * @returns Count of deleted tenants; throws after all tenants are processed if any failed.
@@ -73,4 +55,22 @@ export async function deleteDueTenants(): Promise<number> {
 
   if (failed.length > 0) throw new Error(`Deleting due tenants failed for ${failed.length} tenant(s)`);
   return deletedCount;
+}
+
+/** Counts of the tenant's members and existing rows per product type, one line each. */
+async function countTenantRows(organizationId: string): Promise<string[]> {
+  const [members] = await baseDb.select({ total: count() }).from(membershipsTable).where(eq(membershipsTable.organizationId, organizationId));
+  const products = await tenantReadById(organizationId, async (db) => {
+    const lines: string[] = [];
+    for (const [entityType, getTable] of Object.entries(productTables)) {
+      const table = getTable();
+      const [{ total }] = await db
+        .select({ total: count() })
+        .from(table)
+        .where(and(eq(table.organizationId, organizationId), isNull(table.deletedAt)));
+      lines.push(`${entityType}: ${total}`);
+    }
+    return lines;
+  });
+  return [`members: ${members.total}`, ...products];
 }

@@ -29,6 +29,8 @@ interface ProcessRow {
 
 const processRows = new Map<number, ProcessRow | undefined>();
 
+const ownGroup = processRow(process.pid)?.pgid;
+
 /**
  * One process of this machine, read once. The script reads this process, each listener and the processes above it up to its pnpm.
  * @returns Undefined for a process that has ended, and on Windows, where each listener ends alone.
@@ -43,19 +45,9 @@ function processRow(pid: number): ProcessRow | undefined {
   }
   return processRows.get(pid);
 }
-const ownGroup = processRow(process.pid)?.pgid;
 
 /** True for pnpm's binary or its script run by node or a shell; a path into `node_modules/.pnpm` is no match. */
 const runsPnpm = (args: string) => /^(\S+\s+)?(\S*\/)?pnpm(\.[cm]?js)?(\s|$)/.test(args);
-
-/** The nearest pnpm above `listener`, else the negative id of its process group, which holds the rest of its run. */
-function stackOf(listener: number): number {
-  for (let pid = processRow(listener)?.ppid; pid && pid > 1; pid = processRow(pid)?.ppid) {
-    if (runsPnpm(processRow(pid)?.args ?? '')) return pid;
-  }
-  const group = processRow(listener)?.pgid;
-  return group && group !== ownGroup ? -group : listener;
-}
 
 const held = () => ports.filter((port) => portListeners(port).length > 0);
 
@@ -66,6 +58,16 @@ for (const port of ports) {
     targets.set(target, [...new Set([...(targets.get(target) ?? []), port])]);
   }
 }
+
+/** The nearest pnpm above `listener`, else the negative id of its process group, which holds the rest of its run. */
+function stackOf(listener: number): number {
+  for (let pid = processRow(listener)?.ppid; pid && pid > 1; pid = processRow(pid)?.ppid) {
+    if (runsPnpm(processRow(pid)?.args ?? '')) return pid;
+  }
+  const group = processRow(listener)?.pgid;
+  return group && group !== ownGroup ? -group : listener;
+}
+
 if (targets.size === 0) {
   console.info(`${checkMark} Nothing listens on this checkout's dev ports`);
   process.exit(0);

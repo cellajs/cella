@@ -17,10 +17,10 @@ import type { PageSlice } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 
 /** An organization by id, for a caller outside the guards; undefined when none has that id. */
-export const findOrganizationById = async (ctx: DbContext, { id }: { id: string }) => {
+export async function findOrganizationById(ctx: DbContext, { id }: { id: string }) {
   const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
   return rows.at(0);
-};
+}
 
 /**
  * The organization by id, from the guard's cache or the database; undefined when none has that id.
@@ -37,7 +37,7 @@ export const loadOrganization = (ctx: DbContext, { organizationId }: { organizat
  * The organizations whose every admin is among `userIds`, one row per such admin: deleting those users would leave
  * each without an admin. A deleted tenant's organization is left out: the last-admin constraint exempts it too.
  */
-export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
+export async function findOrganizationsLeftWithoutAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {
   if (userIds.length === 0) return [];
   const adminRole = hierarchy.getMostPrivilegedRole('organization');
   const others = alias(membershipsTable, 'others');
@@ -73,18 +73,18 @@ export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userId
         ),
       ),
     );
-};
+}
 
 /** Inserts the tenant's organization, under the tenant's id, and returns it as stored. */
-export const insertOrganization = async (ctx: DbContext, organization: InsertOrganizationModel) => {
+export async function insertOrganization(ctx: DbContext, organization: InsertOrganizationModel) {
   const [inserted] = await ctx.var.db.insert(organizationsTable).values(organization).returning();
   return inserted;
-};
+}
 
 type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema> & { slug?: string };
 
 /** A page of the existing organizations the caller reads among `filters` and an exact `slug`, in the list's order, and their total. */
-export const findListedOrganizations = async (ctx: UserContext, { field, direction, slug, ...filters }: ListedOrganizationsOpts, page: PageSlice) => {
+export async function findListedOrganizations(ctx: UserContext, { field, direction, slug, ...filters }: ListedOrganizationsOpts, page: PageSlice) {
   const narrowedBy = [slug ? eq(organizationsTable.slug, slug) : undefined];
   const { where, sortColumns, total } = channelListQuery(ctx, 'organization', { ...filters, narrowedBy });
   const itemsQuery = ctx.var.db
@@ -95,4 +95,4 @@ export const findListedOrganizations = async (ctx: UserContext, { field, directi
     .limit(page.limit)
     .offset(page.offset);
   return resolveListTotal(itemsQuery, total, page);
-};
+}

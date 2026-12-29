@@ -2,7 +2,7 @@
 
 import { sleep } from 'shared/utils/sleep';
 
-export const abortable = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
+export function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(signal.reason);
@@ -10,7 +10,7 @@ export const abortable = <T>(promise: Promise<T>, signal?: AbortSignal): Promise
     else signal.addEventListener('abort', onAbort, { once: true });
     promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
-};
+}
 
 export const pause = (ms: number, signal?: AbortSignal) => abortable(ms > 0 ? sleep(ms) : Promise.resolve(), signal);
 

@@ -42,11 +42,11 @@ const invitationTokensOf = (email: string) =>
     .from(tokensTable)
     .where(and(eq(tokensTable.kind, 'invitation'), eq(tokensTable.email, email)));
 
-const emailedRawToken = () => {
+function emailedRawToken() {
   const { url, token } = emailedLink('inviteLink');
   expect(url.startsWith(`${appConfig.apiAuthUrl}/invoke-token/invitation/`)).toBe(true);
   return token;
-};
+}
 
 describe('Resend an invitation', async () => {
   const call = await createAppClient();

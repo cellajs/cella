@@ -5,12 +5,6 @@ import { statSync } from 'node:fs';
 
 const toIso = (ms: number) => new Date(ms).toISOString();
 
-function laterIso(a: string | undefined, b: string | undefined): string | undefined {
-  if (!a) return b;
-  if (!b) return a;
-  return Date.parse(a) >= Date.parse(b) ? a : b;
-}
-
 export interface UpdatedAtResolver {
   /** Newest of `stamped` and the files' commit dates (else mtimes); undefined with no stamp and no existing file. */
   resolve: (files: string[], stamped?: string) => string | undefined;
@@ -62,6 +56,12 @@ export function createUpdatedAtResolver(fromDir: string): UpdatedAtResolver {
       return newest;
     },
   };
+}
+
+function laterIso(a: string | undefined, b: string | undefined): string | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
 }
 
 function detectRepoRoot(fromDir: string): string | null {
