@@ -33,8 +33,8 @@ for step 5 (null once the upgrade has merged).
 
 ## 2. For each open alignment, oldest first
 
-Read the full README first (the list shows only its summary). Before the upgrade has merged, `align show`
-reads the id from the fetched upstream:
+Read the full README first (the list shows only its summary). It is not in the app's tree: `align show`
+prints it, and before the upgrade has merged it reads the id from the fetched upstream:
 
 ```sh
 pnpm cella align show <id>
@@ -71,7 +71,9 @@ changes.
 
 ## 3. Validate
 
-Once the steps of the batch are worked:
+While you work, `pnpm ts` lists the type errors of every package in one run. Right after the merge it
+also writes the generated module lists and the route tree, which the typecheck reads. Once the steps of the
+batch are worked:
 
 ```sh
 pnpm check

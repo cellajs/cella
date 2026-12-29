@@ -7,10 +7,9 @@ import { accessFrom } from '#/permissions/access';
 import { requireUnarchived } from '#/permissions/archive';
 import { getIsoDate } from '#/utils/iso-date';
 
-/** The row as the insert writes it, omitted fields filled in and the caller as writer. */
+/** The row as the insert writes it, omitted fields filled in and the caller as writer; a row without `fields` omits them all. */
 const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck => {
-  const { entityType, fields } = row;
-  if (!fields) return row;
+  const { entityType, fields = {} } = row;
   const defaults: Record<string, unknown> = {};
   if (hierarchy.canDraft(entityType) && fields.publishedAt === undefined)
     defaults.publishedAt = hierarchy.isProduct(entityType) ? null : getIsoDate();

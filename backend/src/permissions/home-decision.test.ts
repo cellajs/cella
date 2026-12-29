@@ -1,19 +1,22 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
-import { wideBinding, wideHierarchy } from 'shared/testing/wide-fixture';
+import { wideBinding, wideDraftHierarchy, wideRow } from 'shared/testing/wide-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgContext } from '#/core/context';
 import { resolveEntity } from '#/modules/entities/entities-queries';
+import { requireCanCreate } from '#/permissions/can-create';
 import { resolveRowHome } from '#/permissions/product-home';
 
-// Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
+// Tasks live in projects, which the template's hierarchy lacks and which can be drafts: the engine decides on the wide fixture's grants.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
   const { getDecision } = await import('shared/permissions/engine/check');
-  const { configureWidePermissions, wideHierarchy, wideRow } = await import('shared/testing/wide-fixture');
+  const { configureWidePermissions, wideDraftHierarchy, wideRow } = await import('shared/testing/wide-fixture');
   const rules = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'project') {
+      channels.organization.admin({ create: 1, read: 1 });
+      channels.organization.member({ create: 1, read: 1 });
       channels.project.admin({ read: 1, update: 1 });
       channels.project.member({ read: 1 });
       channels.project.guest({ read: 1 });
@@ -23,9 +26,9 @@ vi.mock('shared', async (importOriginal) => {
       channels.project.member({ create: 1, read: 1, update: 1 });
       channels.project.guest({ read: 1 });
     }
-  });
+  }, wideDraftHierarchy);
   const rowToCheck = (entityType: 'project' | 'task', row: Record<string, unknown> & { id: string }) => {
-    const ancestors = wideHierarchy.getOrderedAncestors(entityType);
+    const ancestors = wideDraftHierarchy.getOrderedAncestors(entityType);
     const channelIds = Object.fromEntries(ancestors.map((type) => [type, row[shared.entityIdColumnKey(type)] ?? null]));
     return wideRow({ entityType, id: row.id, fields: row, channelIds });
   };
@@ -33,17 +36,18 @@ vi.mock('shared', async (importOriginal) => {
     allowed: getDecision(rules, access, row).can[action],
     membership: null,
   });
-  return { ...shared, rowToCheck, checkAccess };
+  const canDraft = (type: string) => wideDraftHierarchy.canDraft(type) || shared.hierarchy.canDraft(type);
+  return { ...shared, hierarchy: { ...shared.hierarchy, canDraft }, rowToCheck, checkAccess };
 });
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
 
 // The wide fixture's types are typed apart from the app's config.
 const task = 'task' as unknown as ProductEntityType;
-const hierarchy = wideHierarchy;
+const hierarchy = wideDraftHierarchy;
 
 const org = 'org-1';
 const [p1, p2, p3] = ['project-1', 'project-2', 'project-3'];
-const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', organizationId: org }]));
+const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', organizationId: org, publishedAt: '2026-01-01T00:00:00.000Z' }]));
 // The wide fixture's `project` is no entity type of this app: no model of its tables fits the row.
 vi.mocked(resolveEntity).mockImplementation(async (_ctx, { identifier }) => projects.get(identifier) as never);
 
@@ -83,5 +87,17 @@ describe('the home a create and a move take', () => {
     expect(columns).toEqual({ projectId: p1 });
     await expect(resolveRowHome(cleoKey(['task:write']), task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404 });
     await expect(resolveRowHome(cleoKey(['project:read']), task, { projectId: p1 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('the create of a channel whose type declares drafts', () => {
+  // The placement is all a channel create knows: `rowToCheckFrom(type, { organizationId })` gives a row without `fields`.
+  const project = wideRow({ entityType: 'project', id: 'project-4', channelIds: { organization: org } });
+  const bindings = [wideBinding('organization', org, 'member')];
+  const member = { ...cleo, var: { ...cleo.var, actor: { ...cleo.var.actor, bindings } } } as OrgContext;
+
+  it('decides on the grants for a row without fields', () => {
+    expect(() => requireCanCreate(member, project)).not.toThrow();
+    expect(() => requireCanCreate(cleo, project)).toThrow(expect.objectContaining({ status: 403, type: 'forbidden' }));
   });
 });

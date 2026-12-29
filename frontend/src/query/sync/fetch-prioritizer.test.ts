@@ -2,6 +2,7 @@
 
 import '~/query/tests/query-client-env';
 import { QueryObserver } from '@tanstack/react-query';
+import { hierarchy } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -31,6 +32,7 @@ const background = { min: 2_000, max: 30_000 };
 const onScreen = { min: 0, max: 0 };
 
 const base = { productType: 'attachment' as const, organizationId: 'org-1', path: 'org-1', hasCreates: false };
+const orgHome = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: 'org-1' });
 const cursor = () => cursorOf({ organizationId: 'org-1', productType: 'attachment' });
 const listKey = ['attachment', 'list', 'org-1'];
 /** Caches a list fetched just now, which is fresh. */
@@ -61,7 +63,7 @@ describe('fetch-prioritizer', () => {
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 3);
 
     // Seqs 4 and 5 were never announced, and the row at 7 is not this user's to read.
-    const rows = [{ id: 'a5', organizationId: 'org-1' }];
+    const rows = [{ ...orgHome, id: 'a5', organizationId: 'org-1' }];
     fetchRange.mockResolvedValue(rows);
     cacheList();
     enqueueRange({ ...base, afterSeq: 5, untilSeq: 7 });
@@ -170,8 +172,8 @@ describe('fetch-prioritizer', () => {
     const offSynced = onSyncedRows(syncedRows);
     const offUndelivered = onRowsMissed(undelivered);
     const rows = [
-      { id: 'a1', organizationId: 'org-1' },
-      { id: 'a2', organizationId: 'org-1' },
+      { ...orgHome, id: 'a1', organizationId: 'org-1' },
+      { ...orgHome, id: 'a2', organizationId: 'org-1' },
     ];
     fetchRange.mockResolvedValue(rows);
     enqueueRange({ ...base, afterSeq: 4, untilSeq: 6, hasCreates: true });

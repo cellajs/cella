@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
@@ -7,12 +8,13 @@ import { buildMoveOut, buildStreamChange } from './build-change';
 import { maxStreamChangeRows } from './frames';
 
 const org = 'org-build-change';
+const orgHome = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: org });
 
 const row = (id: string, seq?: number): ActivityRow => ({
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
-  rowData: { id, organizationId: org },
+  rowData: { ...orgHome, id, organizationId: org },
   seq,
 });
 
@@ -55,7 +57,7 @@ describe('buildStreamChange: the rows and the range of a frame', () => {
 
 describe('buildMoveOut', () => {
   it('gives no seq and no range, although the moved rows have a seq: the subscriber may read none of them', () => {
-    const moved = { ...row('a1', 7), movedFrom: { id: 'a1', organizationId: org } };
+    const moved = { ...row('a1', 7), movedFrom: { ...orgHome, id: 'a1', organizationId: org } };
 
     expect(buildMoveOut(eventOf('update', [moved]), [moved], 1)).toMatchObject({
       action: 'moveOut',

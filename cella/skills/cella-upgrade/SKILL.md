@@ -102,9 +102,9 @@ file.
    drizzle's rename prompt. Without a terminal it rejects a rename prompt left without input and
    reports it: that input goes into `--hints`, as the [align skill](../align/SKILL.md) describes. `pnpm generate -- --explain`
    prints each planned statement first.
-2. `pnpm sdk`, then `pnpm --filter frontend build`. The build imports the SDK, and it writes the
-   app-owned `routeTree.gen.ts`, which the typecheck reads. Vite writes that tree before it bundles:
-   a build that fails on app code has still brought it up to date.
+2. `pnpm sdk`, then `pnpm ts`, which works right after the merge: it writes the generated module lists
+   and the app-owned `routeTree.gen.ts` first, and lists the errors of every package in one run.
+   `pnpm --filter frontend routes` writes that tree alone. Then `pnpm --filter frontend build`.
 3. Before trusting typecheck, delete stale caches: `find . -name "*.tsbuildinfo" -not -path "*/node_modules/*" -delete`.
 4. `pnpm check` until clean, then the root `pnpm test` (full mode, what CI runs: a package's own
    `pnpm test` runs core mode and skips integration suites such as yjs), `pnpm test:storybook` and
@@ -112,7 +112,8 @@ file.
 
 ## 5. Alignment bookkeeping
 
-Run the [align skill](../align/SKILL.md). An alignment whose change originated in this app or arrived
+Run the [align skill](../align/SKILL.md). The alignment READMEs are not in the app's tree: read one
+with `pnpm cella align show <id>`. An alignment whose change originated in this app or arrived
 by an earlier upgrade is verified and marked, not re-applied. Its step 5 reads what the upgrade
 changed in the reference modules, which no alignment reports when the change is an addition. The
 marks feed `pnpm -s cella align report`, the outcome table of the PR description.

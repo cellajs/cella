@@ -7,6 +7,9 @@ import type { CdcActivity, DmlMessage, ParseMessageResult } from '../pipeline/pa
 import type { PendingChange, TableMeta } from '../types';
 import { channelIdColumnKeys } from '../utils/channel-columns';
 
+/** Every channel id column as null: a captured row carries each one its table has. */
+export const noChannelIds = () => recordFromKeys(channelIdColumnKeys, () => null);
+
 /** A DML message as pgoutput delivers it; the cast stands in for relation metadata that nothing under test reads. */
 export function dmlMessage(
   tag: 'insert' | 'update' | 'delete',
@@ -31,7 +34,7 @@ let cdcActivityDefaults: CdcActivity | undefined;
 /** A CDC activity with test defaults from the backend `mockActivity`, with a key for every channel id column. */
 export function mockCdcActivity(overrides: Partial<CdcActivity> = {}): CdcActivity {
   cdcActivityDefaults ??= {
-    ...recordFromKeys(channelIdColumnKeys, () => null),
+    ...noChannelIds(),
     ...mockActivity('cdc:default', {
       entityType: defaultEntity,
       resourceType: null,
@@ -71,7 +74,7 @@ export function mockParseResult(
   });
 
   const rowData = {
-    ...recordFromKeys(channelIdColumnKeys, () => null),
+    ...noChannelIds(),
     organizationId: activity.organizationId,
     id: activity.subjectId ?? 'unknown',
   };
@@ -114,8 +117,8 @@ export function tableChange({
       entityType: entity ? (tableMeta.type as CdcActivity['entityType']) : null,
       resourceType: entity ? null : (tableMeta.type as CdcActivity['resourceType']),
     }),
-    rowData: rowData as ParseMessageResult['rowData'],
-    oldRowData: oldRowData as ParseMessageResult['oldRowData'],
+    rowData: { ...noChannelIds(), ...rowData } as ParseMessageResult['rowData'],
+    oldRowData: oldRowData && ({ ...noChannelIds(), ...oldRowData } as ParseMessageResult['oldRowData']),
     tableMeta,
   });
 }
