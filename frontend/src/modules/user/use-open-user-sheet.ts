@@ -4,7 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { appConfig } from 'shared';
 import { isEmbedded } from '~/lib/embedded-context';
-import { keepTabSheet } from '~/modules/common/page/tab-routes';
+import { keepTabSheet } from '~/modules/common/page/tab-sheet-state';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 
 /** Whether a person's name, avatar or mention leads to their profile sheet. */

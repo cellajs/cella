@@ -3,7 +3,7 @@
 import { ExternalLinkIcon, LockIcon, PlayIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { linkHostname } from 'shared/documents/validate-block-media-urls';
+import { linkHostname } from 'shared/documents/link-card';
 import type { LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { LinkPlayer } from '~/modules/common/link-player';
 import { Button } from '~/modules/ui/button';

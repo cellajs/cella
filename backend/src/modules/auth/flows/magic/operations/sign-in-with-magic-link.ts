@@ -5,7 +5,7 @@ import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { acceptFollowedInvitation, type FollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
-import { spendRedeemedLink } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendRedeemedLink } from '#/modules/auth/core/tokens/link-tokens';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { finishSignIn } from '#/modules/auth/flows/finish-sign-in';
 import { recordEmailProof } from '#/modules/user/operations/email-proof';

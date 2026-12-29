@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { RequestContext, UserContext } from '#/core/context';
-import { issueCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 
 /**
  * Binds this browser's next identity add to the signed-in user. The federation callback is a cross-site navigation:

@@ -6,18 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { settledAfterMountMs, useDelayedFlag } from '~/hooks/use-delayed-flag';
 import type { PageHeaderContent } from '~/modules/common/page/header';
+import { useNavTabRedirect, useTabLocation } from '~/modules/common/page/tab-guard';
 import { useTabIndicator } from '~/modules/common/page/tab-indicator';
 import { TabNavItem, TabNavShell } from '~/modules/common/page/tab-nav-shell';
-import {
-  hostsDataTabs,
-  type NavTabOptions,
-  type PageTab,
-  resolveNavTabs,
-  showsTabsInMenu,
-  splitMoreTabs,
-  useNavTabRedirect,
-  useTabLocation,
-} from '~/modules/common/page/tab-routes';
+import { hostsDataTabs, type NavTabOptions, type PageTab, resolveNavTabs, showsTabsInMenu, splitMoreTabs } from '~/modules/common/page/tab-routes';
 import { useScrollResetOnNavigate } from '~/modules/common/scroll-reset';
 import { getHasNavigated } from '~/routes/-nav-transition';
 

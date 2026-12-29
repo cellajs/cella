@@ -9,10 +9,10 @@ import { acceptInvitationTokenOp } from '#/modules/auth/core/invitations/operati
 import { confirmInvitationAddressOp } from '#/modules/auth/core/invitations/operations/confirm-invitation-address';
 import { resendInvitationWithTokenOp } from '#/modules/auth/core/invitations/operations/resend-invitation-with-token';
 import { signOutOp } from '#/modules/auth/core/sessions/operations/sign-out';
+import { requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import { getMfaChallengeOp } from '#/modules/auth/core/tokens/operations/get-mfa-challenge';
 import { getRedeemedLinkOp } from '#/modules/auth/core/tokens/operations/get-redeemed-link';
 import { openLinkTokenOp, redeemLinkTokenOp } from '#/modules/auth/core/tokens/operations/open-link-token';
-import { requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 
 const app = new OpenAPIHono<Env>();
 

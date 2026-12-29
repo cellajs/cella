@@ -33,7 +33,7 @@ vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFil
 const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
-const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
+const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/helpers/document-limit');
 
 interface Block {
   id?: string;

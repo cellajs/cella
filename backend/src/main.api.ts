@@ -5,7 +5,7 @@ import pc from 'picocolors';
 import { type AppServiceConfig, appConfig, isAuthMethodEnabled } from 'shared';
 import { closeServer, setupGracefulShutdown } from 'shared/service/service-lifecycle';
 import { registerOpenApiDocs, writeOpenApiCache } from '#/core/openapi-registration';
-import { checksAuthoringRules } from '#/core/openapi-validation';
+import { checksAuthoringRules } from '#/core/response-checks';
 import { validateRuntimeLogin } from '#/db/db';
 import '#/lib/i18n';
 import process from 'node:process';

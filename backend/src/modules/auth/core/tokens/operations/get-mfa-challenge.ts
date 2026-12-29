@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { RequestContext } from '#/core/context';
-import { requireCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 
 /**
  * The address of the account whose MFA challenge this browser holds.

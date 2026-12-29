@@ -8,7 +8,7 @@ import { appConfig } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
 import type { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
-import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
+import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/helpers/document-limit';
 import { mediaLine, pictureTaker, readPastedBlobs } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyPaste, countRenderedLines, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';

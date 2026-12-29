@@ -3,7 +3,7 @@
 import { hierarchy } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { extractPgError } from '#/lib/error-handler';
+import { extractPgError } from '#/lib/pg-errors';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { lockMembershipsOfUsers, updateMembershipRole } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';

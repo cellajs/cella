@@ -3,9 +3,10 @@
 import type { z } from '@hono/zod-openapi';
 import { AppError } from '#/core/app-error';
 import { tenantReadById } from '#/db/tenant-transaction';
-import { assemblyOutcome, parseAssemblyStatus, verifyCallbackSignature } from '#/lib/transloadit';
+import { parseAssemblyStatus, verifyCallbackSignature } from '#/lib/transloadit';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
 import type { bundleNotifyFormSchema, bundleNotifyQuerySchema } from '#/modules/bundle/bundle-schema';
+import { assemblyOutcome } from '#/modules/bundle/helpers/bundle-assembly';
 import { settleBundleVolume } from '#/modules/bundle/operations/settle-bundle-volume';
 import type { organizationParamSchema } from '#/schemas';
 import { hashToken } from '#/utils/hash-token';

@@ -5,7 +5,7 @@ import { AppError } from '#/core/app-error';
 import type { RequestContext, UserContext } from '#/core/context';
 import { findStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
-import { spendCodeToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendCodeToken } from '#/modules/auth/core/tokens/code-tokens';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import type { stepUpBodySchema } from '#/modules/auth/flows/step-up/step-up-schema';
 import { verifyTotp } from '#/modules/auth/flows/totps/operations/verify-totp';

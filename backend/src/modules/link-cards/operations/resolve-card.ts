@@ -3,9 +3,10 @@
 import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import { guardedFetch } from '#/lib/guarded-fetch';
-import { copyLinkImages, type LinkImageKind, TransloaditError } from '#/lib/transloadit';
+import { TransloaditError } from '#/lib/transloadit';
 import { TTLCache } from '#/lib/ttl-cache';
 import { cardFromResponse } from '#/modules/link-cards/helpers/card-from-response';
+import { copyLinkImages, type LinkImageKind } from '#/modules/link-cards/helpers/copy-link-images';
 import type { LinkCardResponse } from '#/modules/link-cards/link-cards-schema';
 import { log } from '#/utils/logger';
 

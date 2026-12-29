@@ -7,8 +7,8 @@ import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { CreatedAssembly } from '#/lib/transloadit';
 import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-schema';
+import type { CreatedAssembly } from '#/modules/bundle/helpers/bundle-assembly';
 
 const bundleStatuses = ['building', 'ready', 'failed'] as const;
 

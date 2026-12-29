@@ -6,7 +6,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/app-error';
 import { requireReadableRows } from '#/core/list-read-check';
-import { checksAuthoringRules } from '#/core/openapi-validation';
+import { checksAuthoringRules } from '#/core/response-checks';
 import type { ListTotal, SliceRows } from '#/db/utils/list-total';
 import type { pageQuerySchema } from '#/schemas/common-schemas';
 import { decryptData, encryptData } from '#/utils/data-encryption';

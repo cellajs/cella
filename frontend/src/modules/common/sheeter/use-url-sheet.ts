@@ -3,7 +3,7 @@
 import { useMatch, useNavigate, useSearch } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
-import { keepTabSheet } from '~/modules/common/page/tab-routes';
+import { keepTabSheet } from '~/modules/common/page/tab-sheet-state';
 import { type SheetData, sheeter } from '~/modules/common/sheeter/sheeter-store';
 
 type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;

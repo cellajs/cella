@@ -3,7 +3,7 @@
 import { hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { AppError } from '#/core/app-error';
-import { checksAuthoringRules } from '#/core/openapi-validation';
+import { checksAuthoringRules } from '#/core/response-checks';
 import { ambientRequest } from '#/utils/logger';
 
 /** The product and channel types each request read through a readable-rows filter, kept where routes are written and tested. */

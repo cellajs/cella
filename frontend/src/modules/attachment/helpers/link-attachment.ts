@@ -3,7 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { Attachment, LinkCard } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
-import { isLinkCardUrl, linkHostname } from 'shared/documents/validate-block-media-urls';
+import { isLinkCardUrl, linkHostname } from 'shared/documents/link-card';
 import { linkContentType } from 'shared/file-kind';
 import { uploadStorage } from 'shared/upload-visibility';
 import { resolveLinkCardOptions } from '~/modules/attachment/query';

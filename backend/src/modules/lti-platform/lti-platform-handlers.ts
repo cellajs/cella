@@ -4,22 +4,20 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { ltiMemberRoutes, ltiPlatformRoutes, ltiResourceLinkRoutes, ltiTabRoutes } from '#/modules/lti-platform/lti-platform-routes';
-import {
-  approveLtiInstallationOp,
-  deleteLtiInstallationOp,
-  updateLtiInstallationOp,
-} from '#/modules/lti-platform/operations/decide-lti-installation';
+import { approveLtiInstallationOp } from '#/modules/lti-platform/operations/approve-lti-installation';
+import { deleteLtiInstallationOp } from '#/modules/lti-platform/operations/delete-lti-installation';
 import { listLtiInstallationsOp } from '#/modules/lti-platform/operations/list-lti-installations';
 import { listLtiMembersOp } from '#/modules/lti-platform/operations/list-lti-members';
+import { listLtiTabsOp } from '#/modules/lti-platform/operations/list-lti-tabs';
 import {
   createLtiResourceLinkOp,
   deleteLtiResourceLinkOp,
   listLtiResourceLinksOp,
-  listLtiTabsOp,
   updateLtiResourceLinkOp,
 } from '#/modules/lti-platform/operations/lti-resource-links';
 import { startLtiLaunchOp } from '#/modules/lti-platform/operations/start-lti-launch';
 import { startLtiToolRegistrationOp } from '#/modules/lti-platform/operations/start-lti-tool-registration';
+import { updateLtiInstallationOp } from '#/modules/lti-platform/operations/update-lti-installation';
 import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();

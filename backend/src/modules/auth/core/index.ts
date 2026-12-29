@@ -29,6 +29,7 @@ export { findSessionStates, type SessionState } from '#/modules/auth/core/sessio
 export { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 export { type StepUpKind, type StepUpMethod, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 export { findStepUp, requireStepUp, stepUpRequiredError } from '#/modules/auth/core/step-up/operations/find-step-up';
-export { issueHandoffToken, issueTokens, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+export { issueHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
+export { issueTokens } from '#/modules/auth/core/tokens/issue-tokens';
 export { type LinkTokenKind, tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 export { deleteInvitationTokens } from '#/modules/auth/core/tokens/tokens-queries';

@@ -7,10 +7,10 @@ import { parseJson } from 'shared/utils/parse-json';
 import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
-import { constraintErrorType } from '#/lib/error-handler';
 import { type GuardedFetchOverrides, guardedFetch, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { requireHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { constraintErrorType } from '#/lib/pg-errors';
+import { requireHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/handoff-tokens';
 import { generateConnectionKey } from '#/modules/auth/flows/lti/connections/helpers/connection-key';
 import {
   type LtiPlatformConfiguration,

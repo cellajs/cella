@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { RequestContext } from '#/core/context';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { spendCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import { completeMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import type { signInWithPasskeyBodySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';

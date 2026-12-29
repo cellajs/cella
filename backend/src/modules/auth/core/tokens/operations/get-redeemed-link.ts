@@ -6,7 +6,7 @@ import { AppError } from '#/core/app-error';
 import type { DbContext, RequestContext } from '#/core/context';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import type { redeemedLinkSchema } from '#/modules/auth/core/general/general-schema';
-import { requireCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
 import type { LinkTokenKind } from '#/modules/auth/core/tokens/token-policies';
 import { findSsoConnectionByTenant } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
