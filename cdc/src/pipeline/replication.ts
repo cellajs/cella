@@ -16,7 +16,7 @@ import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { acknowledgeStatus, collectMessage, flushHasFailed, resetBuffers } from './collect-message';
-import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './sync-counters';
+import { findResetState, loadSyncState, rebuildSyncCounters } from './sync-counters';
 
 /** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
 function replicationConnection() {
@@ -119,20 +119,19 @@ interface SubscriptionSteps {
 
 /** Rebuilds sync counters between subscriptions for unrecoverable states the WAL cannot repair. */
 export async function runFullResets(slotCreated: boolean): Promise<void> {
-  await loadSyncStateIfMissing();
+  const interrupted = await loadSyncState();
   const { lastActivityAt, countersAreLost } = await findResetState();
   if (slotCreated) {
     const { failure } = replicationState;
-    return rebuildSyncCounters('lost_slot', {
+    return rebuildSyncCounters('lost_slot', null, {
       ...(failure && { positionFrom: failure.position, error: failure.error }),
       ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
     });
   }
-  if (countersAreLost) return rebuildSyncCounters('lost_counters');
-  if (rebuildWasInterrupted()) return rebuildSyncCounters('interrupted');
-
-  // Checked last: earlier rebuilds satisfy pending requests, and an uncommitted slot rebuild has a pending request.
-  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested');
+  if (countersAreLost) return rebuildSyncCounters('lost_counters', null);
+  // Ahead of an interrupted rebuild, which may cover a list: the request of a lost slot whose rebuild did not commit asks for all.
+  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested', null);
+  if (interrupted) return rebuildSyncCounters('interrupted', interrupted.organizationIds);
 }
 
 /**
@@ -144,6 +143,9 @@ export async function subscribeWithReconnect(
   { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = runFullResets }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
   wsClient.onAway = () => void replicationState.client?.stop();
+  let waitsForSlot = false;
+  // Stays set while the rebuild of a new slot fails: its next attempt keeps the reason `lost_slot`.
+  let slotCreated = false;
 
   while (!replicationState.stopping) {
     let client: LogicalReplicationService | null = null;
@@ -159,11 +161,24 @@ export async function subscribeWithReconnect(
       if (replicationState.setupProblems.length)
         throw new Error(`Replication setup does not match CDC: ${replicationState.setupProblems.join('; ')}`);
 
-      if (slot === 'missing') await createReplicationSlot();
+      // No subscribe ahead of `settle`: the process that holds the slot may end inside the fence of a rebuild.
+      if (slot === 'held') {
+        if (!waitsForSlot) log.info(`Another process reads replication slot '${env.CDC_SLOT_NAME}': waiting until it lets go`);
+        waitsForSlot = true;
+        await new Promise((resolve) => setTimeout(resolve, replicationState.readAgainDelayMs));
+        continue;
+      }
+      waitsForSlot = false;
 
-      // Reset buffers before full resets; skip resets while another process holds the slot.
+      if (slot === 'missing') {
+        await createReplicationSlot();
+        slotCreated = true;
+      }
+
+      // Reset buffers before full resets.
       await resetBuffers();
-      if (slot !== 'held') await settle(slot === 'missing');
+      await settle(slotCreated);
+      slotCreated = false;
 
       // Stop before creating a new client if shutdown began during setup.
       if (replicationState.stopping) break;

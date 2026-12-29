@@ -108,6 +108,8 @@ Set `replacementStrategy` per service in [description.yml](../infra/description.
 | **stop-first** | `cdc` (single slot) | Drains and deletes old before booting new; CDC resumes without data loss. | Brief gap |
 | **singleVM** | Backend running CDC in-process | Uses `start-first`; new CDC waits for drain. | None for HTTP; ≤1 min CDC pause |
 
+A stopping service accepts no new requests and gives open responses up to 4 seconds to finish. The API first ends its event streams, and each client reconnects and catches up.
+
 For breaking migrations (dropping or renaming tables/columns), switch `backend` to `stop-first` in `description.app.yml` during a planned stop, then restore `start-first`.
 
 ## Runtime secret delivery

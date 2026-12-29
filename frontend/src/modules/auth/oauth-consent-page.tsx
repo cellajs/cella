@@ -40,7 +40,7 @@ export function OAuthConsentPage() {
   if (error && !unauthenticated) return <ErrorNotice error={error} boundary="auth" />;
   if (isPending || !data) return <Spinner size="lg" />;
 
-  const { client, redirectHost, scopes, rejection, organization } = data;
+  const { client, redirectHost, loopback, scopes, rejection, organization } = data;
 
   return (
     <>
@@ -52,6 +52,7 @@ export function OAuthConsentPage() {
         <p className="text-sm">
           <NamedText i18nKey="c:oauth_consent_redirect.text" values={{ host: redirectHost }} />
         </p>
+        {loopback && <p className="text-warning text-sm">{t('c:oauth_consent_loopback.text', { name: client.name })}</p>}
         {organization && <p className="text-sm">{t('c:oauth_consent_target.organization', { organization })}</p>}
       </AuthHeader>
 

@@ -33,6 +33,8 @@ export function jobsOptions(role: JobsRole, overrides: Partial<ConstructorOption
     schedule: supervisor,
     useListenNotify: supervisor,
     reindex: false,
+    // `inJobSpan` already opens each job's span: a second one would count a failed job twice.
+    openTelemetry: { enabled: false },
     ...overrides,
   };
 }

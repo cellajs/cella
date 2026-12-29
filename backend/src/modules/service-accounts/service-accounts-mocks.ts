@@ -37,7 +37,7 @@ const exampleBody = `${appConfig.slug}_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz012345`
 const exampleSecret = `${exampleBody}${checksumOf(exampleBody)}`;
 
 export const mockApiKeyResponse = (key = 'apiKey:default'): WithActorRefs<ApiKeyModel> => {
-  const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy'>>(key, () => ({
+  const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy' | 'revokedBy'>>(key, () => ({
     id: mockUuid(),
     actorId: mockUuid(),
     organizationId: mockUuid(),
@@ -49,7 +49,7 @@ export const mockApiKeyResponse = (key = 'apiKey:default'): WithActorRefs<ApiKey
     revokedAt: null,
     createdAt: mockPastIsoDate(),
   }));
-  return { ...apiKey, createdBy: mockActorRef(`${key}:created-by`) };
+  return { ...apiKey, createdBy: mockActorRef(`${key}:created-by`), revokedBy: null };
 };
 
 export const mockCreatedApiKeyResponse = (key = 'createdApiKey:default') => ({ ...mockApiKeyResponse(key), secret: exampleSecret });

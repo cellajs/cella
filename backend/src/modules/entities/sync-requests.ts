@@ -20,8 +20,11 @@ export interface SyncCounterResult {
 
 const responsePollMs = 500;
 
+const keepsRebuildRequest = sql`${syncStateTable.requested} IS DISTINCT FROM 'rebuild'`;
+
 /**
  * Requests CDC to verify or rebuild sync counters (`unlessRequested` preserves any pending request).
+ * A verify never replaces a pending rebuild: that request may be a lost slot's, whose rebuild did not commit yet.
  * @returns Database timestamp before the write; a later `responded_at` marks completion.
  */
 export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterRequest, { unlessRequested = false } = {}): Promise<string> => {
@@ -32,7 +35,7 @@ export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterReques
     .onConflictDoUpdate({
       target: syncStateTable.id,
       set: { requested: request },
-      setWhere: unlessRequested ? isNull(syncStateTable.requested) : undefined,
+      setWhere: unlessRequested ? isNull(syncStateTable.requested) : request === 'verify' ? keepsRebuildRequest : undefined,
     });
   return since;
 };
@@ -62,7 +65,10 @@ export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounte
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/** Polls `sync_state` until CDC responds after `since` or `waitSeconds` elapses, clearing timed-out requests. */
+/**
+ * Polls `sync_state` until CDC responds after `since` or `waitSeconds` elapses.
+ * A verify without a response is cleared; a rebuild request stays until CDC runs it, as a lost slot's does.
+ */
 export const awaitSyncCounterResult = async (
   db: DbOrTx,
   request: SyncCounterRequest,
@@ -93,6 +99,6 @@ export const awaitSyncCounterResult = async (
     await sleep(responsePollMs);
   }
 
-  await clearSyncCounterRequest(db, request);
+  if (request === 'verify') await clearSyncCounterRequest(db, request);
   return { responded: false, differences: [], generation };
 };

@@ -2,11 +2,13 @@
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { connect } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { type ProcessService, processServices } from '../../backend/src/env-service-secrets.ts';
 import { localDatabasePort, localDatabaseUrl } from '../src/local-database.ts';
 
@@ -40,6 +42,33 @@ const ports = {
   ...Object.fromEntries(backendServices.map((name) => [name, appConfig.services[name].port])),
 };
 
+/** The parts read of an OTLP traces export. */
+interface TracesExport {
+  resourceSpans: {
+    resource: { attributes: { key: string; value: { stringValue?: string } }[] };
+    scopeSpans: { scope: { name: string } }[];
+  }[];
+}
+
+/** `<service.name> <instrumentation scope>` of every span the services exported. */
+const exportedScopes = new Set<string>();
+
+/** Stands in for a monitor: it accepts every OTLP export and reads the traces alone. */
+const receiver = createServer((request, response) => {
+  const chunks: Buffer[] = [];
+  request.on('data', (chunk: Buffer) => chunks.push(chunk));
+  request.on('end', () => {
+    response.setHeader('Content-Type', 'application/json').end('{}');
+    if (request.url !== '/v1/traces') return;
+    const { resourceSpans } = JSON.parse(gunzipSync(Buffer.concat(chunks)).toString()) as TracesExport;
+    for (const { resource, scopeSpans } of resourceSpans) {
+      const service = resource.attributes.find(({ key }) => key === 'service.name')?.value.stringValue;
+      for (const { scope } of scopeSpans) exportedScopes.add(`${service} ${scope.name}`);
+    }
+  });
+});
+await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+
 const serviceEnv: NodeJS.ProcessEnv = {
   ...process.env,
   ...exampleEnv,
@@ -52,6 +81,7 @@ const serviceEnv: NodeJS.ProcessEnv = {
   DATABASE_YJS_URL: localDatabaseUrl('test', 'yjs_role', database),
   GEOIP_SOURCE_URL: 'off',
   BACKEND_INTERNAL_URL: `http://localhost:${ports.internal}`,
+  OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${(receiver.address() as AddressInfo).port}`,
 };
 
 /** What each production image holds: the Dockerfile's `backend`, `cdc` and `yjs` stages. */
@@ -143,6 +173,30 @@ const healthy = async (child: ChildProcess, name: string, port: number, timeoutM
   throw new Error(`${name} /health on port ${port} did not return 204 within ${timeoutMs / 1000} s (${last})`);
 };
 
+/** Waits for a query span of the service: none arrives when its bundle runs a `pg` that tracing never patched. */
+const tracesQueries = async (name: string, timeoutMs = 15_000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (exportedScopes.has(`${appConfig.slug}-${name} @opentelemetry/instrumentation-pg`)) {
+      console.info(`✓ ${name} exports its query spans`);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`${name} exported no query span within ${timeoutMs / 1000} s: check that backend/src/lib/tracing.ts patches its \`pg\``);
+};
+
+/** Adds a job to the scratch database's job store, where the running jobs service picks it up. */
+const enqueueJob = async (name: string) => {
+  const client = new Client({ connectionString: localDatabaseUrl('test', 'postgres', database) });
+  await client.connect();
+  try {
+    await client.query(`INSERT INTO pgboss.job (name) VALUES ('${name}')`);
+  } finally {
+    await client.end();
+  }
+};
+
 const stop = async (child: ChildProcess, name: string) => {
   child.kill('SIGTERM');
   const code = await exited(child, name, 20_000);
@@ -222,6 +276,14 @@ try {
     backendServiceProcesses.push([child, name]);
   }
 
+  // A query makes a span only inside another: the API's health check runs one in its request's, a job in its own.
+  await fetch(`http://127.0.0.1:${ports.api}/health?depth=full`, { signal: AbortSignal.timeout(10_000) });
+  await tracesQueries('api');
+  if (appConfig.services.jobs.enabled) {
+    await enqueueJob('tenants-removal');
+    await tracesQueries('jobs');
+  }
+
   // Catches a service that serves /health and then crashes, e.g. on a missing module it loads late.
   await new Promise((resolve) => setTimeout(resolve, 3000));
   for (const [child, name] of [[apiProcess, 'api'], [cdcProcess, 'cdc'], [yjsProcess, 'yjs'], ...backendServiceProcesses] as const)
@@ -236,6 +298,8 @@ try {
   failure = error;
 } finally {
   for (const child of running) child.kill('SIGKILL');
+  receiver.close();
+  receiver.closeAllConnections();
   for (const root of stagingRoots) rmSync(root, { recursive: true, force: true });
   await resetDatabase(false).catch((error) => console.error(`Could not drop the scratch database ${database}:`, error));
 }
@@ -248,4 +312,4 @@ if (failure) {
   console.error(`\n✗ ${failure instanceof Error ? failure.message : String(failure)}`);
   process.exit(1);
 }
-console.info('\nThe built services boot, serve /health and stop cleanly.');
+console.info('\nThe built services boot, serve /health, export their query spans and stop cleanly.');

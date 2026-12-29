@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../lib/db', () => ({ cdcDb: {} }));
+vi.mock('../lib/db', () => ({ cdcDb: {}, recountDb: {} }));
 vi.mock('../pipeline/collect-message', () => ({ runBetweenFlushes: vi.fn() }));
 
 import { addCounts, fence, isVisibleIn, parseSnapshot, plainCounts } from '../lib/fence';
@@ -56,19 +56,37 @@ describe('isVisibleIn: did a count from the tables already see a transaction', (
 describe('fence', () => {
   it('knows no transaction while no count is open', () => {
     fence.close();
-    expect(fence.sawTransaction(1)).toBe(false);
+    expect(fence.sawChange(1, 'org-a')).toBe(false);
     expect(fence.mode).toBeNull();
   });
 
+  // A change the recount saw and the fence does not claim counts twice; one the recount did not see and the fence claims counts never.
+  it.each([
+    { covers: 'one organization', organizationIds: ['org-a'], of: 'org-a', xid: 101, saw: true },
+    { covers: 'one organization', organizationIds: ['org-a'], of: 'org-a', xid: 110, saw: false },
+    { covers: 'one organization', organizationIds: ['org-a'], of: 'org-b', xid: 101, saw: false },
+    { covers: 'one organization', organizationIds: ['org-a'], of: null, xid: 101, saw: false },
+    { covers: 'two organizations', organizationIds: ['org-a', 'org-b'], of: 'org-b', xid: 101, saw: true },
+    { covers: 'two organizations', organizationIds: ['org-a', 'org-b'], of: 'org-b', xid: 103, saw: false },
+    { covers: 'every organization', organizationIds: null, of: 'org-b', xid: 101, saw: true },
+    { covers: 'every organization', organizationIds: null, of: 'org-b', xid: 110, saw: false },
+    { covers: 'every organization', organizationIds: null, of: null, xid: 101, saw: true },
+  ])('of a recount of $covers saw a change of $of in transaction $xid: $saw', ({ organizationIds, of, xid, saw }) => {
+    fence.open('rebuild', '100:110:103', 'fence-1', organizationIds);
+
+    expect(fence.sawChange(xid, of)).toBe(saw);
+    fence.close();
+  });
+
   it('adds up what the count already saw, and is passed when its own message arrives', async () => {
-    fence.open('verify', '100:110:', 'fence-1');
+    fence.open('verify', '100:110:', 'fence-1', null);
     let passed = false;
     void fence.whenPassed().then((streamPassed) => {
       passed = streamPassed;
     });
 
-    expect(fence.sawTransaction(101)).toBe(true);
-    expect(fence.sawTransaction(110)).toBe(false);
+    expect(fence.sawChange(101, 'org')).toBe(true);
+    expect(fence.sawChange(110, 'org')).toBe(false);
     fence.addCounted(counters({ org: { 'e:c:attachment': 2 } }));
     fence.addCounted(counters({ org: { 'e:c:attachment': -1, 'm:c:total': 1 } }));
 
@@ -83,10 +101,10 @@ describe('fence', () => {
   });
 
   it('must not keep a verify waiting whose fence a rebuild took over: it learns that the stream did not pass it', async () => {
-    fence.open('verify', '100:110:', 'id-of-the-verify');
+    fence.open('verify', '100:110:', 'id-of-the-verify', null);
     const verifyPassed = fence.whenPassed();
 
-    fence.open('rebuild', '120:130:', 'id-of-the-rebuild');
+    fence.open('rebuild', '120:130:', 'id-of-the-rebuild', null);
 
     expect(await verifyPassed).toBe(false);
     expect(fence.id).toBe('id-of-the-rebuild');
@@ -99,7 +117,7 @@ describe('fence', () => {
   });
 
   it('tells whoever waits that a fence was closed before the stream passed it', async () => {
-    fence.open('verify', '100:110:', 'fence-1');
+    fence.open('verify', '100:110:', 'fence-1', null);
     const passed = fence.whenPassed();
 
     fence.close();

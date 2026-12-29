@@ -12,7 +12,6 @@ import {
   createSpecificationExtensions,
   type ExtensionPropId,
   type SecurityRequirement,
-  toolAction,
   type XMcpTool,
   type XMiddlewareHandler,
   type XRouteProps,
@@ -245,7 +244,9 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   // Security follows the first guard: it authenticates or admits anyone.
   const guardSecurity = authGuard.__security;
   if (!guardSecurity) throw new Error(`[routes] ${route}: ${authGuard.name} declares no schemes it accepts. Give its xMiddleware a security.`);
-  const declared = config.xScope ?? (config.xMcpTool && accessScopes.required(config.xMcpTool.entity, toolAction(config.method)));
+  // An MCP tool without `xScope` takes its entity's read scope on a `get` and its write scope on any other method.
+  const toolAction = config.method === 'get' ? 'read' : 'update';
+  const declared = config.xScope ?? (config.xMcpTool && accessScopes.required(config.xMcpTool.entity, toolAction));
   const scopes = declared ? [declared].flat() : [];
   // The first guard's security decides who reaches the route; the route's own `security` does not.
   const keyReachable = guardSecurity.some(takesKeyOrToken);

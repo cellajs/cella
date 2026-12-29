@@ -13,11 +13,9 @@ import {
   createLtiResourceLinkBodySchema,
   listLtiChannelTabsQuerySchema,
   listLtiInstallationsQuerySchema,
-  listLtiInstallationTabsQuerySchema,
   listLtiMembersQuerySchema,
   ltiInstallationParamSchema,
   ltiInstallationSchema,
-  ltiInstallationTabSchema,
   ltiMembershipContainerSchema,
   ltiMembershipsParamSchema,
   ltiResourceLinkParamSchema,
@@ -58,37 +56,10 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI installations',
     description:
-      'Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.',
+      'Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details and how many tabs each has. Requires permission to update the organization.',
     request: { params: organizationParamSchema, query: listLtiInstallationsQuerySchema },
     responses: {
       200: json('LTI installations', listPageSchema(ltiInstallationSchema), { results: [mockLtiInstallationResponse()], totalSize: 1 }),
-    },
-  }),
-  listLtiInstallationTabs: xRoute({
-    method: 'get',
-    path: '/{ltiInstallationId}/tabs',
-    xEnabledBy: { feature: 'ltiPlatform' },
-    xGuard: [userGuard, tenantGuard, orgGuard],
-    summary: 'Get LTI installation tabs',
-    description:
-      'Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.',
-    request: { params: ltiInstallationParamSchema, query: listLtiInstallationTabsQuerySchema },
-    responses: {
-      200: json('LTI installation tabs', listPageSchema(ltiInstallationTabSchema), {
-        results: [
-          {
-            id: mockLtiResourceLinkResponse().id,
-            channelType: 'organization',
-            channelId: mockLtiResourceLinkResponse().channelId,
-            channelName: 'Biology department',
-            enabled: true,
-            audience: 'members',
-            blockReason: null,
-            deletable: true,
-          },
-        ],
-        totalSize: 1,
-      }),
     },
   }),
   approveLtiInstallation: xRoute({
@@ -107,6 +78,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
         releasedFields: [],
         grantedScopes: [],
         channelTypes: [],
+        tabCounts: [],
       }),
       ...errors(409),
     },

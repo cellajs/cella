@@ -6,7 +6,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig, MissingAncestorError, type Severity } from 'shared';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
 import { redactText } from 'shared/telemetry/redact';
-import { activeSpanIsSampled } from 'shared/telemetry/tracing';
+import { activeSpanRecords } from 'shared/telemetry/tracing';
 import { AppError, type AppErrorStatus, type ErrorKey, errorTitle } from '#/core/app-error';
 import type { Env } from '#/core/context';
 import { checksAuthoringRules, clientPath, undocumentedErrorStatus } from '#/core/openapi-validation';
@@ -117,7 +117,7 @@ type ErrorLogFields = Record<string, string | undefined>;
 interface ToClientErrorOpts {
   /** Keep a 5xx error's own message as its detail; defaults to true in development and test only. */
   exposeServerMessage?: boolean;
-  /** Whether the caller's sampled span records the exception of a crash (`isCrash`); defaults to false. */
+  /** Whether the caller's span records the exception of a crash (`isCrash`); defaults to false. */
   spanRecordsCrash?: boolean;
 }
 
@@ -181,7 +181,7 @@ export function toClientError(
   const meta = isAppError ? err.meta : undefined;
   const message = pgMappedError?.message ?? (err instanceof Error ? err.message : String(err));
 
-  // The type joins the message to let log deduplication tell `AppError` types apart.
+  // A monitor groups log lines by message: the type in it tells `AppError` types apart.
   log[severity](
     `${name}: ${type}`,
     severitiesRequiringDetails.has(severity)
@@ -233,7 +233,7 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   const mapped = toClientError(
     err,
     { path: safePath, method: ctx.req.method, userId: ctx.get('user')?.id, organizationId: ctx.get('organization')?.id },
-    { spanRecordsCrash: activeSpanIsSampled() },
+    { spanRecordsCrash: activeSpanRecords() },
   );
 
   // Undocumented error statuses fail in tests (500 with fix hint) and warn in development.

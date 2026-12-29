@@ -4,12 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { PaperclipIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
-import { zAttachment } from 'sdk/zod.gen';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { attachmentsCanonicalOptions, attachmentsListQueryOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
+import { attachmentsCanonicalOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { attachmentsSearchDefaults, attachmentsSearchSchema } from '~/modules/attachment/search-params-schemas';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
 import { useAttachmentsColumns } from '~/modules/attachment/table/attachments-columns';
+import { filterAttachments, sortAttachments } from '~/modules/attachment/table/table-rows';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
@@ -20,17 +20,6 @@ import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useSharingRowId } from '~/modules/share/share-dialog';
-import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
-
-const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
-const defaultSortKey = zAttachment.keyof().parse(defaultField);
-
-/** Sorts canonical rows in the server's default order; defined outside the component to keep `select` stable. */
-function selectUnfilteredRows({ results }: { results: Attachment[] }) {
-  const direction = defaultOrder === 'asc' ? 1 : -1;
-  const value = (row: Attachment) => String(row[defaultSortKey]);
-  return [...results].sort((a, b) => (value(a) < value(b) ? -direction : value(a) > value(b) ? direction : 0));
-}
 
 export interface AttachmentsTableProps {
   channel: EnrichedChannel;
@@ -48,20 +37,12 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const columnState = useAttachmentsColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
-  // The unfiltered list uses the canonical query, which the background fill prefetches.
-  const unfiltered = !q && kinds.length === 0 && !shared && orderBy === attachmentsSearchDefaults.orderBy;
-
-  const canonicalOptions = attachmentsCanonicalOptions({ organizationId });
-  const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
-
-  const queryOptions = attachmentsListQueryOptions({ organizationId, q, orderBy, kinds, shared });
-  // No placeholder: after the unfiltered list it would be an earlier search's response. The table keeps the rows it showed.
-  const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
-
-  // The canonical query holds every row: its paging has no next page.
-  const { isLoading, isFetching, error } = canonical;
-  const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
-  const rows = unfiltered ? canonical.data : filtered.rows;
+  // The canonical query holds every row, and the background fill prefetches it: search, filters and sort run on this device, offline too.
+  const { data, isLoading, isFetching, error } = useQuery(attachmentsCanonicalOptions({ organizationId }));
+  const sorted = data && sortAttachments(data.results, orderBy);
+  const rows = sorted && filterAttachments(sorted, { q, kinds, shared });
+  // A failed refresh keeps the held list in place: an empty search result is no error.
+  const paging = { isLoading, isFetching, error: data ? null : error, hasNextPage: false };
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kinds: [], shared: undefined } });
   const selection = useRowSelection(rows);
   const sharingId = useSharingRowId('attachment');
@@ -76,7 +57,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
     <>
       <AttachmentsTableBar
         searchVars={{ q, orderBy, kinds, shared }}
-        queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
+        total={rows ? rows.length : null}
         {...{ channel, selection, filters, setSearch, columnState }}
       />
       <SearchScope q={q}>
@@ -89,6 +70,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             paging,
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
+            offlineNoResultsText: 'c:offline.searched_device.text',
             selection,
             currentRowKey: sharingId,
             sortColumns,

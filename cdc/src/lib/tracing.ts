@@ -1,11 +1,10 @@
 // review:unreviewed
 
-import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { type SpanOptions, SpanStatusCode, trace } from '@opentelemetry/api';
 import { hrTimeToMilliseconds } from '@opentelemetry/core';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import { activeSpanIsSampled, type CleanSpanAttributes } from 'shared/telemetry/tracing';
-import type { TraceContext } from '#/lib/activity-bus';
+import { activeSpanRecords } from 'shared/telemetry/tracing';
 import { log, serviceTelemetry } from './pino';
 
 /** Logs ended spans at trace level and ensures `createOtelSDK` creates a tracer provider without an exporter. */
@@ -60,29 +59,24 @@ meter.createObservableGauge('cdc.replication.status', { description: 'Whether CD
   result.observe(replicationState.subscribed ? 1 : 0);
 });
 
-const tracer = trace.getTracer(serviceTelemetry.name);
+// The global provider belongs to the API when its process hosts CDC.
+const tracer = (otel.tracerProvider ?? trace).getTracer(serviceTelemetry.name);
 
-/** The errors a sampled span of `withSpan` recorded: their log lines carry `spanHoldsException`. */
+/** The errors a span of `withSpan` recorded: their log lines carry `spanHoldsException`. */
 const recordedOnSpans = new WeakSet<object>();
 
-/** Whether a sampled span of `withSpan` recorded `error`; never for a thrown value that is no object. */
+/** Whether a span of `withSpan` recorded `error`; never for a thrown value that is no object. */
 export const recordedOnSpan = (error: unknown) => typeof error === 'object' && error !== null && recordedOnSpans.has(error);
 
-/** Runs `fn` inside a CDC span and passes its W3C `TraceContext` for cross-service propagation. */
-export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: (traceContext: TraceContext) => Promise<T>): Promise<T> {
-  return tracer.startActiveSpan(name, async (span) => {
-    for (const [key, value] of Object.entries(attrs)) {
-      if (value !== null) span.setAttribute(key, value);
-    }
+/** Runs `fn` inside a span under CDC's own service name, and records its failure on the span. */
+export async function withSpan<T>(name: string, options: SpanOptions, fn: () => Promise<T>): Promise<T> {
+  return tracer.startActiveSpan(name, options, async (span) => {
     try {
-      const { traceId, spanId, traceFlags } = span.spanContext();
-      const result = await fn({ traceId, spanId, traceFlags });
-      span.setStatus({ code: SpanStatusCode.OK });
-      return result;
+      return await fn();
     } catch (error) {
       span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
       span.recordException(error instanceof Error ? error : new Error(String(error)));
-      if (typeof error === 'object' && error !== null && activeSpanIsSampled()) recordedOnSpans.add(error);
+      if (typeof error === 'object' && error !== null && activeSpanRecords()) recordedOnSpans.add(error);
       throw error;
     } finally {
       span.end();

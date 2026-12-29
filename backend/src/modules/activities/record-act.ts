@@ -18,13 +18,14 @@ import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 /** Declared act types, filled through `onBackendModuleRegister`, which replays earlier modules. */
-const declared = new Map<string, ActDeclaration>();
+const declared = new Map<string, ActDeclaration & { module: string }>();
 
 onBackendModuleRegister((module) => {
   for (const declaration of module.acts ?? []) {
-    if (declared.has(declaration.type))
-      log.error('Act type declared twice; the later declaration wins', { type: declaration.type, module: module.name });
-    declared.set(declaration.type, declaration);
+    const { type } = declaration;
+    const earlier = declared.get(type);
+    if (earlier) throw new Error(`Module '${module.name}' declares act '${type}', which module '${earlier.module}' declares`);
+    declared.set(type, { ...declaration, module: module.name });
   }
 });
 

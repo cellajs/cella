@@ -15,7 +15,7 @@ A **service account** lets software act inside one tenant with role bindings lik
 
 ## Authorization
 
-Machine-accessible routes accept an **API key** or an **access token**, evaluated against the actor's role bindings, narrowed by scopes, and capped by tenant quotas. Account-security routes never accept machine credentials and require a recent interactive session. Missing or invalid credentials return `401` with a `WWW-Authenticate` challenge pointing to the tenant's metadata.
+Machine-accessible routes accept an **API key** or an **access token**, evaluated against the actor's role bindings, narrowed by scopes, and capped by tenant quotas. Account-security routes never accept machine credentials and require a recent interactive session. Missing or invalid credentials return `401` with a `WWW-Authenticate` challenge pointing to the tenant's metadata. While the signing keys cannot be read, an access token gets `503` with `Retry-After`, never `invalid_token`.
 
 ### API keys
 
@@ -23,7 +23,7 @@ API keys authenticate service accounts and are shown once at creation (only the 
 
 ### Access tokens
 
-The built-in [OAuth service](./OAUTH.md) (`/oauth`) issues single-tenant RS256 JWT access tokens for consented users, service accounts (`client_credentials`), and installed LTI tools (signed assertions). Tokens never cross tenants: an organization's API token also works on MCP, an organization's MCP token works on that organization's REST routes (since MCP tools execute them in-process), and an LTI tool token works only on LTI tool routes. Revocations and membership changes take effect on the next request.
+The built-in [OAuth service](./OAUTH.md) (`/oauth`) issues single-tenant RS256 JWT access tokens for consented users, service accounts (`client_credentials`), and installed LTI tools (signed assertions). Tokens never cross tenants or endpoints: an API token works on the organization's REST routes, an MCP token on its MCP endpoint, whose tools run REST routes in process, and an LTI tool token on LTI tool routes. Revocations and membership changes take effect on the next request.
 
 ### Access scopes
 
@@ -31,7 +31,7 @@ Every policy-controlled entity type has `<type>:read` and `<type>:write` (`write
 
 - **Narrowing only & fail-closed:** Scopes only restrict existing role grants; unknown scopes fail closed. `member:read` is available only to installed LTI tools (keys/tokens without it cannot read users or member counts).
 - **`scopes: 'all'` snapshot:** Only interactive sessions are unmasked. Issuing a key with `scopes: 'all'` snapshots all scopes existing at issue time (entity types added later require a new key). Rolled keys inherit their predecessor's scopes and expiry.
-- **Insufficient scope errors:** REST returns `403 forbidden` with `reason: 'insufficient_scope'` and the required `scope`; MCP returns a step-up `WWW-Authenticate` challenge.
+- **Insufficient scope errors:** REST and MCP return `403` with the required `scope`; an access token also gets a step-up `WWW-Authenticate` challenge.
 
 Tenant quotas cap active service accounts and API keys. Machine calls pass per-actor burst limits and optional hourly points budgets (apps acting on a user's consent spend that user's budget; see [Rate limits](./AUTHENTICATION.md#rate-limits)).
 

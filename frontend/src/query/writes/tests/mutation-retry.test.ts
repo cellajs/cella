@@ -2,16 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '~/lib/api';
-import { mutationRetry, retryDelayMs, syncWriteRetry } from '~/query/writes/mutation-retry';
-
-describe('mutationRetry', () => {
-  it('retries a network failure a bounded number of times, and a server error never', () => {
-    const netErr = new NetworkError('Failed to fetch');
-    expect([0, 1, 2, 3, 10].map((failureCount) => mutationRetry(failureCount, netErr))).toEqual([true, true, true, false, false]);
-    expect(mutationRetry(0, new ApiError({ status: 409 }))).toBe(false);
-    expect(mutationRetry(0, new ApiError({ status: 500 }))).toBe(false);
-  });
-});
+import { retryDelayMs, syncWriteRetry } from '~/query/writes/mutation-retry';
 
 describe('syncWriteRetry', () => {
   const undecided = [

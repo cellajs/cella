@@ -208,9 +208,11 @@ export function createSyncClient(options: SyncClientOptions) {
       // The response leaves out a lane the caller holds no read grant on.
       if (!lane) return { status: 'denied', frontier: null, ms };
       if (lane.frontier === undefined) return { status: 'ok', frontier: null, ms };
-      jitterWindow = body.organizations[organizationId]?.jitterWindow ?? null;
-      const changedGeneration = generation !== null && body.generation !== generation;
-      generation = body.generation;
+      const organization = body.organizations[organizationId];
+      jitterWindow = organization?.jitterWindow ?? null;
+      const known = generation;
+      generation = organization?.generation ?? known;
+      const changedGeneration = known !== null && generation !== known;
       // A range lists no row that moved out of reach: an unseen last move rereads the list.
       const moved = lane.lastMoveSeq !== undefined && lane.lastMoveSeq !== lastMove && cursor !== null;
       lastMove = lane.lastMoveSeq ?? lastMove;

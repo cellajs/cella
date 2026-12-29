@@ -1,20 +1,21 @@
 // review:unreviewed
 
-import { logs } from '@opentelemetry/api';
 import { and, eq, inArray } from 'drizzle-orm';
+import { namedEventRecord } from 'shared/telemetry/named-event-record';
 import { chunks } from 'shared/utils/chunks';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
+import { otel } from '../lib/tracing';
 import type { Act, PendingChange } from '../types';
 import { actEventsOf, changeEventsOf, type ExportFacts, eventRecordOf, type ListedEvent } from './export-changes';
 
 /** Ids per read: one parameter each. */
 const readChunkSize = 5000;
 
-// Bound at import to the provider `otel.start()` sets later.
-const monitor = logs.getLogger('named-events');
+// From CDC's own SDK: the global provider belongs to the API when its process hosts CDC.
+const monitor = otel.loggerProvider.getLogger('named-events');
 
 /** The kinds of the events' tenants, and which of their ids belong to a user, not a service account. */
 async function readFacts(events: ListedEvent[]): Promise<ExportFacts> {
@@ -50,5 +51,16 @@ export async function sendNamedEvents(changes: PendingChange[], acts: Act[]): Pr
     for (const event of events) monitor.emit(eventRecordOf(event, facts));
   } catch (err) {
     log.warn('Named events not sent', { changeCount: changes.length, actCount: acts.length, err });
+  }
+}
+
+/**
+ * Sends a monitor a `sync.rebuilt` event for each rebuilt organization, or one without an organization when every one
+ * was, split by the rebuild's reason. No tenant kind is read: a monitor counts the rebuild of any tenant.
+ */
+export function sendRebuiltEvents(reason: string, organizationIds: string[] | null): void {
+  for (const organizationId of organizationIds ?? [null]) {
+    const ids = { tenantKind: null, organizationId, userId: null, requestId: null };
+    monitor.emit(namedEventRecord({ type: 'sync.rebuilt', split: { key: 'reason', value: reason }, ids }));
   }
 }

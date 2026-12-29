@@ -7,7 +7,7 @@ import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { defineTable, enumListCheck } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
-import { servedColumns, type UnservedColumnsOf } from '#/db/utils/served-columns';
+import { type SecretColumnsIn, servedColumns } from '#/db/utils/served-columns';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -49,9 +49,9 @@ export const apiKeysTable = defineTable(
   ],
 );
 
-/** What any response may carry of an API key. */
-export const servedApiKeyColumns = servedColumns(apiKeysTable);
+/** What any response may carry of an API key; `revokedBy` reaches one only as an actor reference (`withActorRefs`). */
+export const servedApiKeyColumns = { ...servedColumns(apiKeysTable), revokedBy: apiKeysTable.revokedBy };
 
 export type InsertApiKeyModel = typeof apiKeysTable.$inferInsert;
 /** An API key as {@link servedApiKeyColumns} reads it. */
-export type ApiKeyModel = Omit<typeof apiKeysTable.$inferSelect, UnservedColumnsOf<typeof apiKeysTable>>;
+export type ApiKeyModel = Omit<typeof apiKeysTable.$inferSelect, SecretColumnsIn<typeof apiKeysTable>>;

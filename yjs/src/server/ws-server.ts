@@ -3,6 +3,7 @@
 import { type ServerType, serve } from '@hono/node-server';
 import { appConfig } from 'shared';
 import { listenHost } from 'shared/service/listen-host';
+import { closeServer } from 'shared/service/service-lifecycle';
 import { type ServerOptions, WebSocketServer } from 'ws';
 import { yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
 import { resourceLimits } from '../constants';
@@ -51,10 +52,9 @@ export async function closeWsServer(): Promise<void> {
     wss = null;
   }
 
-  if (httpServer) {
-    httpServer.close();
-    httpServer = null;
-  }
+  // Waits, bounded, for the open sockets to finish closing.
+  await closeServer(httpServer ?? undefined);
+  httpServer = null;
 
   await stopLogListener();
   // Flush notices for updates appended just before shutdown.

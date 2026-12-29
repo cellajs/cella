@@ -82,7 +82,7 @@ describe('channel.updated', () => {
     const organizations = await observeList(organizationList);
     setSignalCounter('org-1', 'channel.updated', 3);
 
-    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 }, jitterWindow: 0 } }, lanes: [], generation: 1 });
+    await handleStreamCatchup({ organizations: { 'org-1': { signals: { 'channel.updated': 4 }, generation: 1, jitterWindow: 0 } }, lanes: [] });
 
     // The counter tells that something in the organization changed, not what: the organization lists refetch too.
     await vi.waitFor(() => {

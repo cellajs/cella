@@ -5,15 +5,19 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env, RequestContext } from '#/core/context';
 import { launchStepRejectionPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';
 import { registeredPage, registrationRejectionPage } from '#/modules/auth/flows/lti/helpers/registration-page';
-import { authLtiRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
+import { authLtiRoutes, ltiConnectionRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
 import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
+import { createLtiRegistrationLinkOp } from '#/modules/auth/flows/lti/operations/create-lti-registration-link';
+import { deleteLtiConnectionOp } from '#/modules/auth/flows/lti/operations/delete-lti-connection';
 import { finishLtiLaunchOp, redeemLtiHandoffOp } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { getLtiKeySetOp } from '#/modules/auth/flows/lti/operations/get-lti-key-set';
 import { initiateLtiLoginOp } from '#/modules/auth/flows/lti/operations/initiate-lti-login';
+import { listLtiConnectionsOp } from '#/modules/auth/flows/lti/operations/list-lti-connections';
 import { listLtiContextsOp } from '#/modules/auth/flows/lti/operations/list-lti-contexts';
 import { receiveLtiLaunchOp } from '#/modules/auth/flows/lti/operations/receive-lti-launch';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
-import { readListPage } from '#/utils/list-page';
+import { updateLtiConnectionOp } from '#/modules/auth/flows/lti/operations/update-lti-connection';
+import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
@@ -73,3 +77,23 @@ contextApp.openapi(ltiContextRoutes.listLtiContexts, async (ctx) => {
 });
 
 export const ltiContextHandlers = contextApp;
+
+const connectionApp = new OpenAPIHono<Env>();
+
+connectionApp.openapi(ltiConnectionRoutes.listLtiConnections, async (ctx) => {
+  const connections = await listLtiConnectionsOp(ctx);
+  return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
+});
+
+connectionApp.openapi(ltiConnectionRoutes.createLtiRegistrationLink, async (ctx) => ctx.json(await createLtiRegistrationLinkOp(ctx), 200));
+
+connectionApp.openapi(ltiConnectionRoutes.updateLtiConnection, async (ctx) =>
+  ctx.json(await updateLtiConnectionOp(ctx, ctx.req.valid('param').ltiConnectionId, ctx.req.valid('json')), 200),
+);
+
+connectionApp.openapi(ltiConnectionRoutes.deleteLtiConnection, async (ctx) => {
+  await deleteLtiConnectionOp(ctx, ctx.req.valid('param').ltiConnectionId);
+  return ctx.body(null, 204);
+});
+
+export const ltiConnectionHandlers = connectionApp;

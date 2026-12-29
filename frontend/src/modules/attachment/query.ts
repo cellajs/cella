@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
-import { infiniteQueryOptions, mutationOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
+import { mutationOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   type Attachment,
@@ -16,8 +16,6 @@ import {
   resolveLinkCard,
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
-import { appConfig } from 'shared';
-import type { AttachmentKind } from 'shared/file-kind';
 import { isRecord } from 'shared/utils/as-record';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
@@ -41,7 +39,6 @@ import {
   unshareAttachmentMutationFn,
   updateAttachmentMutationFn,
 } from '~/modules/attachment/query-mutations';
-import { attachmentsSearchDefaults } from '~/modules/attachment/search-params-schemas';
 import { levelOfDecibels, poolLevels } from '~/modules/common/waveform';
 import { shareMutationOptions } from '~/modules/share/share-status';
 import { useVisitorQueryOptions } from '~/modules/share/visitor-reads';
@@ -49,7 +46,7 @@ import { createProductKeys } from '~/query/lists/create-query-keys';
 import { setDetailQueryDefaults } from '~/query/lists/detail-query-defaults';
 import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache, primedDetail } from '~/query/lists/find-in-list-cache';
-import { existingRows, tokenPaging } from '~/query/lists/infinite-query-options';
+import { existingRows } from '~/query/lists/infinite-query-options';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
@@ -78,40 +75,6 @@ const handleError = createEntityError('attachment');
 
 /** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
-
-interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds' | 'shared'> {
-  organizationId: string;
-  limit?: number;
-  /** None lists every kind. */
-  kinds: AttachmentKind[];
-  /** True lists the rows whose link opens to anyone now; the table offers no `false`. */
-  shared: boolean | undefined;
-}
-
-export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
-  const {
-    organizationId,
-    q = attachmentsSearchDefaults.q,
-    orderBy = attachmentsSearchDefaults.orderBy,
-    limit = appConfig.pageSizes.attachments,
-    kinds,
-    shared,
-  } = params;
-
-  const filters = { q, orderBy, kinds, shared: shared ? ('true' as const) : undefined };
-
-  const paging = tokenPaging(limit, (page, signal) =>
-    listAttachments({ path: { organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
-  );
-  return syncedListOptions(
-    infiniteQueryOptions({
-      queryKey: keys.list.filtered(organizationId, filters),
-      ...paging,
-      meta: { ...paging.meta, persist: false },
-    }),
-    { staleTime: syncStaleTime },
-  );
-};
 
 export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(

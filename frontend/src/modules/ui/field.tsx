@@ -54,7 +54,7 @@ export function FieldLabel({
         card && [
           'border-input hover:border-input-hover w-full cursor-pointer flex-col rounded-md border *:data-[slot=field]:p-4',
           '[&:not(:has([data-slot=field-description]))>[data-slot=field]]:py-2',
-          'has-data-checked:border-primary has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10',
+          'has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10',
           'has-data-disabled:hover:border-input has-data-disabled:cursor-not-allowed',
         ],
         className,

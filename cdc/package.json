@@ -34,8 +34,7 @@
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "pg": "^8.23.1",
     "pg-logical-replication": "^2.7.0",
-    "pino": "^10.4.0",
-    "pino-abstract-transport": "^3.0.0"
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@hono/node-server": "^2.2.0",

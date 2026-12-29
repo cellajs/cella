@@ -9,7 +9,7 @@ Every failure between a Postgres commit and a client cache is handled at one of 
 
 ## Failure matrix
 
-**Recovery** is a client catchup or a CDC replay, and **Full reset** is a one-time client refetch or a CDC counter rebuild. Client behavior depends on what became uncertain: uncertain writes retry until accepted or 4xx-rejected, and uncertain rows and lists refetch. An access change resets one org, a counter rebuild resets all caches, and the browser tab reloads only on a version mismatch (never for data alone).
+**Recovery** is a client catchup or a CDC replay, and **Full reset** is a one-time client refetch or a CDC counter rebuild. Client behavior depends on what became uncertain: uncertain writes retry until accepted or 4xx-rejected, and uncertain rows and lists refetch. An access change resets one org, a counter rebuild resets the orgs it covers (all after a lost slot), and the browser tab reloads only on a version mismatch (never for data alone).
 
 A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**. Update this matrix, [CDC failure and recovery](../../../cdc/README.md#failure-and-recovery), or [Notification failure modes](../../../backend/src/modules/notification/README.md#failure-modes) whenever failure handling changes.
 
@@ -58,7 +58,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Sync counters rebuilt | | | API closes streams with `reconnect`; each client waits a random moment of the jitter window (`handleStreamCatchup`), then resets state, refetches what is on screen (`startOver`) and runs durable signals once |
+| Sync counters rebuilt | | | API closes the streams of the rebuilt orgs with `reconnect` (`noteGeneration`); each client waits a random moment of the jitter window (`handleStreamCatchup`), then resets those orgs, refetches what is on screen (`startOver`) and runs their durable signals once |
 | Device offline past tombstone retention | | | Resets and refetches immediately (`startOver`) |
 | Create/update arrives after row deleted | Frame has no `seq`; client fetches nothing (`handleProductChange`) | | |
 | Unknown change or signal type from newer release | Skipped safely (`readFrame`, `handleStreamSignal`) | | |

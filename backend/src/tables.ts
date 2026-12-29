@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
-import { type appConfig, hierarchy, type ProductEntityType, type ResourceType } from 'shared';
-import type { RetentionAnchor, RetentionKey } from 'shared/retention-schedule';
+import { hierarchy, type ProductEntityType, type ResourceType } from 'shared';
+import type { RetentionKey } from 'shared/retention-schedule';
 import { channelTables } from '#/db/channel-tables.gen';
 import { productTables } from '#/db/product-tables.gen';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -79,34 +79,19 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
 /** A table privilege the privilege map of `runtime_role` (`classifyRlsTables` in `scripts/db/runtime-privileges.ts`) gives. */
 export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
-/** A per-user cap of `appConfig`. */
-export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`>;
+/** The rows a retention rule takes: those that match `where`, once `period` has passed after `since`. Both are SQL on the rule's table. */
+export type AgedRows =
+  | {
+      /** The moment the period counts from, which the retention schedule shows as written here. */
+      since: string;
+      /** Absent when the rows go at `since` itself. */
+      period?: RetentionKey;
+      where?: string;
+    }
+  | { since?: undefined; period?: undefined; where: string };
 
-/** Rows of one table the nightly retention run deletes; `after` in `aged` is an interval literal. */
-export interface SweepRule {
-  table: string;
-  /** What the rows are, as the retention schedule lists them. */
-  what: string;
-  /** The `appConfig.retention` key; null for a rule bound to its anchor alone, whose `after` is 0 days. */
-  period: RetentionKey | null;
-  anchor: RetentionAnchor;
-  /** For anchor `cap`: the least recent rows beyond the cap go. */
-  cap?: RetentionCap;
-  aged: (limits: { after: string; cap: number }) => string;
-}
+/** Rows of one table the nightly retention run deletes; `what` they are, as the retention schedule lists them. */
+export type SweepRule = { table: string; what: string } & AgedRows;
 
 /** Product rows that age out: the nightly retention run soft-deletes them and queues their stored files for cleanup. */
-export interface ExpiryRule {
-  entityType: ProductEntityType;
-  what: string;
-  period: RetentionKey;
-  anchor: RetentionAnchor;
-  aged: (limits: { after: string }) => string;
-}
-
-/** SQL the nightly retention run executes before anything ages out; `what` describes the work in the retention schedule. */
-export interface RetentionStep {
-  what: string;
-  /** Runs in its own transaction as a write of the job: a statement that rejects a transaction block does not fit here. */
-  sql: string;
-}
+export type ExpiryRule = { entityType: ProductEntityType; what: string } & AgedRows;

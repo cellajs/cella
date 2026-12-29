@@ -1,9 +1,11 @@
 // review:unreviewed
 
+import { cdcSocket } from '#/lib/cdc-socket';
 import type { SessionRevocationReason } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
-import { writeError } from '#/modules/entities/stream/frames';
-import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import { writeError, writePing } from '#/modules/entities/stream/frames';
+import { reconnectSpreadMs, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
+import type { StreamPing } from '#/schemas';
 import { log } from '#/utils/logger';
 import { withinTimeout } from '#/utils/within-timeout';
 
@@ -32,45 +34,46 @@ const reconnectReasons = new Set<EndingReason>([
   'resync',
 ]);
 
-const errorWriteTimeoutMs = 1000;
+const lastWritesTimeoutMs = 1000;
 
-// Times out the error write before aborting so stalled clients cannot block cleanup.
+// Times out the last writes before aborting so stalled clients cannot block cleanup.
 // Streams keep HTTP 200; EventSource stops on the 401 from its next reconnect.
-async function closeStream(subscriber: StreamSubscriber, reason: EndingReason): Promise<void> {
-  streamSubscriberManager.unregister(subscriber.id);
+async function closeStream({ id, stream }: StreamSubscriber, reason: EndingReason, ping: string): Promise<void> {
+  streamSubscriberManager.unregister(id);
   const code = reconnectReasons.has(reason) ? 'reconnect' : 'unauthorized';
-  await withinTimeout(writeError(subscriber.stream, { code, message: reason }), errorWriteTimeoutMs);
-  subscriber.stream.abort();
+  await withinTimeout(
+    writePing(stream, ping).then(() => writeError(stream, { code, message: reason })),
+    lastWritesTimeoutMs,
+  );
+  stream.abort();
 }
 
-/** Closes streams in parallel so stalled clients do not block others. */
+/**
+ * Closes streams in parallel so stalled clients do not block others.
+ * Each gets one more ping, for its client to spread the reconnect over the streams closed here and not over all open ones.
+ */
 export async function closeStreams(closings: { subscriber: StreamSubscriber; reason: EndingReason }[]): Promise<void> {
+  const ping = JSON.stringify({ cdcAway: cdcSocket.isCdcAway(), reconnectSpreadMs: reconnectSpreadMs(closings.length) } satisfies StreamPing);
   await Promise.allSettled(
     closings.map(({ subscriber, reason }) =>
-      closeStream(subscriber, reason).catch((error) => log.error('Failed to close a stream', { error, reason, subscriberId: subscriber.id })),
+      closeStream(subscriber, reason, ping).catch((error) => log.error('Failed to close a stream', { error, reason, subscriberId: subscriber.id })),
     ),
   );
-}
-
-async function closeStreamsWhere(filter: (subscriber: StreamSubscriber) => boolean, reason: EndingReason): Promise<number> {
-  const closings = streamSubscriberManager
-    .all()
-    .filter(filter)
-    .map((subscriber) => ({ subscriber, reason }));
-  await closeStreams(closings);
-  return closings.length;
 }
 
 /** Closes all streams subscribed to any of `organizationIds` so clients reconnect and catch up. */
 export async function closeOrganizationStreams(
   organizationIds: string[],
-  reason: 'tenant_status_changed' | 'admission_changed' | 'send_failed' = 'tenant_status_changed',
+  reason: 'tenant_status_changed' | 'admission_changed' | 'send_failed' | 'resync' = 'tenant_status_changed',
 ): Promise<void> {
-  await closeStreamsWhere((subscriber) => organizationIds.some((id) => subscriber.organizationIds.has(id)), reason);
+  const ending = new Set(organizationIds);
+  const subscribers = streamSubscriberManager.all().filter((subscriber) => !ending.isDisjointFrom(subscriber.organizationIds));
+  await closeStreams(subscribers.map((subscriber) => ({ subscriber, reason })));
 }
 
-/** Closes all open streams: each client reconnects, and its catchup returns the new generation of the sync counters. */
+/** Closes all open streams, as the API does before it stops: each client reconnects and catches up. */
 export async function resyncStreams(): Promise<void> {
-  const closed = await closeStreamsWhere(() => true, 'resync');
-  if (closed > 0) log.info('Closed every stream for a resync', { closed });
+  const subscribers = streamSubscriberManager.all();
+  await closeStreams(subscribers.map((subscriber) => ({ subscriber, reason: 'resync' })));
+  if (subscribers.length > 0) log.info('Closed every stream for a resync', { closed: subscribers.length });
 }

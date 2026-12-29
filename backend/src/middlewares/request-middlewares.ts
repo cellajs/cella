@@ -3,7 +3,7 @@
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { context, type Context as OtelContext, type Span, SpanKind, type SpanOptions, SpanStatusCode, trace } from '@opentelemetry/api';
-import { unsuppressTracing } from '@opentelemetry/core';
+import { suppressTracing } from '@opentelemetry/core';
 import type { Context, MiddlewareHandler, Next } from 'hono';
 import { csrf } from 'hono/csrf';
 import { routePath } from 'hono/route';
@@ -14,7 +14,7 @@ import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
-import { setRequestSpanAttributes } from '#/lib/request-span';
+import { rejectionSpanAttributes, setRequestSpanAttributes } from '#/lib/request-span';
 import { TracedRequest, tracedRequestKey } from '#/lib/traced-request';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { compressResponse } from '#/middlewares/compress';
@@ -27,7 +27,10 @@ import { runWithLogContext } from '#/utils/logger';
 
 export const requestMiddlewares = new OpenAPIHono<Env>();
 
-// First in the chain: every downstream log carries the request ids.
+// Mounted before the log context, which replaces the request a dispatch in process takes its id from.
+requestMiddlewares.use('*', setRequestId);
+
+// Every downstream log carries the request ids.
 requestMiddlewares.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 
 // Omit X-Frame-Options when CSP `frame-ancestors` is set (browsers reading only X-Frame-Options would reject the frame).
@@ -90,10 +93,14 @@ const nextRecordingCrash = async (ctx: Context<Env>, next: Next) => {
 
 /** Opens a request's server span, or an internal span for a request dispatched in process inside another. */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
-  if (context.active().getValue(tracedRequestKey)) return openDispatchSpan(ctx, () => nextRecordingCrash(ctx, next));
+  if (context.active().getValue(tracedRequestKey))
+    return openDispatchSpan(ctx, async () => {
+      await nextRecordingCrash(ctx, next);
+      // The outer request's span records its own response alone: a rejected tool call shows on this one.
+      trace.getActiveSpan()?.setAttributes(rejectionSpanAttributes(ctx.var.rejection));
+    });
   const request = new TracedRequest(handlerRoute(ctx), ctx.req.method);
-  const lifted = unsuppressTracing(context.active()).setValue(tracedRequestKey, request);
-  return context.with(lifted, () =>
+  return context.with(context.active().setValue(tracedRequestKey, request), () =>
     openRequestSpan(ctx, async () => {
       // Records who the guards say the request acts as before the span ends; the request's start time picks its day.
       const startedAt = new Date();
@@ -109,9 +116,8 @@ export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
 
 const isUntraced = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
 
-requestMiddlewares.use('*', (ctx, next) => (isUntraced(ctx) ? next() : instrumentRequest(ctx, next)));
-
-requestMiddlewares.use('*', setRequestId);
+// An untraced request's queries and outbound calls make no spans either.
+requestMiddlewares.use('*', (ctx, next) => (isUntraced(ctx) ? context.with(suppressTracing(context.active()), next) : instrumentRequest(ctx, next)));
 
 requestMiddlewares.use('*', (ctx, next) => (isUntraced(ctx) ? next() : requestLoggerMiddleware(ctx, next)));
 

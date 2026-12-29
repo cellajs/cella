@@ -28,6 +28,9 @@ const ltiImportIssues = [
 ] as const;
 export type LtiImportIssue = (typeof ltiImportIssues)[number];
 
+/** The import issues that stop every context of a connection, not only the one whose import met it. */
+export const ltiConnectionIssues = ['register_again', 'scope_not_granted', 'token_rejected'] as const satisfies readonly LtiImportIssue[];
+
 /** An LTI context of a platform and the channel it maps to; a tenant table outside RLS, like memberships. */
 export const ltiContextsTable = defineTable(
   'lti_contexts',

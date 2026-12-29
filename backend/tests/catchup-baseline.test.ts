@@ -30,6 +30,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
 
     const counts = {
       sequence: 50,
+      generation: 7,
       's:membership.changed': 3,
       's:channel.deleted': 2,
       'e:f:attachment': 42,
@@ -59,6 +60,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
     expect(summary).toBeDefined();
     // By signal type, so the client's catchup and an app's handler read the same entry.
     expect(summary.signals).toEqual({ 'membership.changed': 3, 'channel.deleted': 2 });
+    expect(summary.generation).toBe(7);
     // The sequence value itself is not exposed on the wire (clients never read it).
     expect(summary).not.toHaveProperty('entitySeqs');
   });

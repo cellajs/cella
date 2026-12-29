@@ -38,7 +38,7 @@ async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorR
   return executeNamed(query);
 }
 
-const actorKeys = ['createdBy', 'updatedBy', 'deletedBy', 'fileReplacedBy'] as const;
+const actorKeys = ['createdBy', 'updatedBy', 'deletedBy', 'fileReplacedBy', 'approvedBy', 'disabledBy', 'revokedBy'] as const;
 type ActorKey = (typeof actorKeys)[number];
 
 /** A row whose actor id columns became references: the keys it has, and only those, are replaced. */

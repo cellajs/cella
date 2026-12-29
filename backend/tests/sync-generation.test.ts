@@ -1,31 +1,49 @@
 // review:unreviewed
 
-import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { inArray } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserContext } from '#/core/context';
 import { baseDb, getSeedDb } from '#/db/db';
+import { channelCountersTable } from '#/modules/entities/channel-counters-db';
+import { findOrganizationIdsRebuiltAfter } from '#/modules/entities/entities-queries';
 import { catchUpMyStreamOp } from '#/modules/entities/operations/catch-up-my-stream';
 
 const seedDb = getSeedDb();
-// A stand-in for the guards' context: a user in no organization, on the API's connection.
-const ctx = { var: { db: baseDb, memberships: [], actor: { kind: 'user', bindings: [] } } } as unknown as UserContext;
+// Counter rows have no foreign key: no organization needs to exist.
+const [rebuilt, rebuiltBefore, neverRebuilt, withoutRow] = [1, 2, 3, 4].map((n) => `01990000-0000-7000-8000-00000000000${n}`);
+const bindings = [rebuilt, rebuiltBefore, neverRebuilt, withoutRow].map((organizationId) => ({ organizationId }));
+// A stand-in for the guards' context: a user in each organization, on the API's connection.
+const ctx = { var: { db: baseDb, memberships: [], actor: { kind: 'user', bindings } } } as unknown as UserContext;
 
-/** Every catchup response carries the generation of the sync counters: a client that holds another generation refetches. */
-describe('catchup: the generation of the sync counters', () => {
+/** CDC writes the number of a rebuild on the counter row of each organization it covered; the API reads it with its own role. */
+describe('the generation of an organization', () => {
+  beforeAll(async () => {
+    await seedDb.insert(channelCountersTable).values([
+      { channelId: rebuilt, counts: { sequence: 3, generation: 2_000_000_007 } },
+      { channelId: rebuiltBefore, counts: { sequence: 3, generation: 2_000_000_004 } },
+      { channelId: neverRebuilt, counts: { sequence: 3 } },
+    ]);
+  });
+
   afterAll(async () => {
-    await seedDb.execute(sql`DELETE FROM sync_state`);
+    await seedDb.delete(channelCountersTable).where(inArray(channelCountersTable.channelId, [rebuilt, rebuiltBefore, neverRebuilt]));
   });
 
-  it('returns 1 on a database whose sync counters CDC never had to rebuild', async () => {
-    await seedDb.execute(sql`DELETE FROM sync_state`);
+  it('is in its entry of a catchup, by which the client starts that organization over; 0 for one CDC never rebuilt', async () => {
+    const { organizations } = await catchUpMyStreamOp(ctx, {});
 
-    expect(await catchUpMyStreamOp(ctx, {})).toMatchObject({ organizations: {}, generation: 1 });
+    expect(Object.entries(organizations).map(([id, { generation }]) => [id, generation])).toEqual([
+      [rebuilt, 2_000_000_007],
+      [rebuiltBefore, 2_000_000_004],
+      [neverRebuilt, 0],
+      [withoutRow, 0],
+    ]);
   });
 
-  it('returns the generation CDC wrote, read with the API role', async () => {
-    // CDC writes the row; the API role only reads it.
-    await seedDb.execute(sql`INSERT INTO sync_state (id, generation) VALUES ('sync', 7) ON CONFLICT (id) DO UPDATE SET generation = 7`);
+  it('decides whose streams end when CDC reports a higher number: the organizations above the held one', async () => {
+    const above = (generation: number) => findOrganizationIdsRebuiltAfter({ var: { db: baseDb } }, generation);
 
-    expect((await catchUpMyStreamOp(ctx, {})).generation).toBe(7);
+    expect(await above(2_000_000_004)).toEqual([rebuilt]);
+    expect(await above(2_000_000_007)).toEqual([]);
   });
 });

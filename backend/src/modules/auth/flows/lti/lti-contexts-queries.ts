@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { and, eq, exists, getColumns, inArray, ne, sql } from 'drizzle-orm';
+import { and, count, eq, exists, getColumns, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { hierarchy } from 'shared';
 import type { DbContext, OrganizationIdContext } from '#/core/context';
@@ -197,12 +197,27 @@ export const recordLtiImport = async (ctx: DbContext, { id, foundCount, issue, b
     .where(eq(ltiContextsTable.id, id));
 };
 
+/** Per connection of the organization that launched one: its contexts, those with an import issue, and the issue of its last import. */
+export const countLtiContexts = async (ctx: DbContext, { organizationId }: { organizationId: string }) =>
+  ctx.var.db
+    .select({
+      connectionId: ltiContextsTable.connectionId,
+      count: count(),
+      issueCount: count(ltiContextsTable.importIssue),
+      lastIssue: sql<LtiImportIssue | null>`(array_agg(${ltiContextsTable.importIssue} ORDER BY ${ltiContextsTable.importRanAt} DESC NULLS LAST))[1]`,
+    })
+    .from(ltiContextsTable)
+    .where(and(eq(ltiContextsTable.organizationId, organizationId), isNotNull(ltiContextsTable.connectionId)))
+    .groupBy(ltiContextsTable.connectionId);
+
 interface FindOrganizationLtiContextsOpts {
   organizationId: string;
   /** One connection's contexts; every connection's when omitted. */
   connectionId?: string;
   /** The contexts mapped to one channel; every channel's when omitted. */
   channelId?: string;
+  /** Only contexts whose last member import has an `importIssue`. */
+  hasImportIssue: boolean;
   /** Order by when a launch first recorded the context. */
   direction: OrderDirection;
   offset: number;
@@ -212,12 +227,13 @@ interface FindOrganizationLtiContextsOpts {
 /** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
   ctx: DbContext & OrganizationIdContext & AccessContext,
-  { organizationId, connectionId, channelId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
+  { organizationId, connectionId, channelId, hasImportIssue, direction, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(
     eq(ltiContextsTable.organizationId, organizationId),
     connectionId ? eq(ltiContextsTable.connectionId, connectionId) : undefined,
     channelId ? eq(ltiContextsTable.channelId, channelId) : undefined,
+    hasImportIssue ? isNotNull(ltiContextsTable.importIssue) : undefined,
   );
   const mapped = await ctx.var.db
     .selectDistinct({ channelType: ltiContextsTable.channelType, channelId: ltiContextsTable.channelId })

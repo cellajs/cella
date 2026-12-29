@@ -59,6 +59,8 @@ interface OpenFence {
   snapshot: Snapshot;
   /** Payload of the logical message written right after the snapshot. */
   id: string;
+  /** The organizations the recount covers; null covers every organization. */
+  organizationIds: string[] | null;
   /** Plain counts of already-counted transactions committed since the snapshot. */
   counted: CounterDeltas;
   /** Resolves true once the stream passes the snapshot, or false if closed early. */
@@ -70,14 +72,17 @@ let current: OpenFence | null = null;
 
 /** Tracks an in-flight table recount to prevent double-counting transactions already seen by its snapshot. */
 export const fence = {
-  /** Opens a fence at `snapshotText`; settles any active fence as false. */
-  open(mode: OpenFence['mode'], snapshotText: string, id: string): void {
+  /**
+   * Opens a fence at `snapshotText`; settles any active fence as false.
+   * @param organizationIds - The organizations the recount covers; null covers every organization.
+   */
+  open(mode: OpenFence['mode'], snapshotText: string, id: string, organizationIds: string[] | null): void {
     current?.settle(false);
     let settle: OpenFence['settle'] = () => {};
     const passed = new Promise<boolean>((resolve) => {
       settle = resolve;
     });
-    current = { mode, snapshot: parseSnapshot(snapshotText), id, counted: new Map(), passed, settle };
+    current = { mode, snapshot: parseSnapshot(snapshotText), id, organizationIds, counted: new Map(), passed, settle };
   },
 
   get mode(): OpenFence['mode'] | null {
@@ -89,9 +94,19 @@ export const fence = {
     return current?.id ?? null;
   },
 
-  /** Returns true if the active fence's snapshot already saw `xid`. */
-  sawTransaction(xid: number): boolean {
-    return current !== null && isVisibleIn(xid, current.snapshot);
+  /** The organizations of an open rebuild, whose recount the stream has not passed: none without one, null for every organization. */
+  get rebuiltOrganizationIds(): string[] | null {
+    return current?.mode === 'rebuild' ? current.organizationIds : [];
+  },
+
+  /**
+   * Returns true if the active fence's recount already counted a change of transaction `xid`.
+   * @param organizationId - The change's organization: a recount of listed organizations saw no other one's changes.
+   */
+  sawChange(xid: number, organizationId: string | null): boolean {
+    if (!current) return false;
+    const covered = current.organizationIds === null || (organizationId !== null && current.organizationIds.includes(organizationId));
+    return covered && isVisibleIn(xid, current.snapshot);
   },
 
   /** Accumulates plain counts for already-counted transactions just committed by a flush. */

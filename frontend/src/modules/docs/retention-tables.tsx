@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RetentionEntity } from 'shared/retention-schedule';
-import { hoursUntilRemoved, lastCopyHours, retentionAnchorLabels, retentionDataKinds, retentionSchedule } from '~/modules/docs/retention-schedule';
+import { hoursUntilRemoved, lastCopyHours, retentionDataKinds, retentionSchedule } from '~/modules/docs/retention-schedule';
 
 function ScheduleTable({ head, children }: { head: string[]; children: ReactNode }) {
   return (
@@ -116,14 +116,8 @@ export function RetentionDataKinds() {
               <code>{dataKind.table}</code>
             </td>
             <td>{dataKind.what}</td>
-            <td>
-              {dataKind.cap ? (
-                <code>{`${dataKind.cap.key}: ${dataKind.cap.count}`}</code>
-              ) : (
-                dataKind.period && <code>{`${dataKind.period}: ${dataKind.days}`}</code>
-              )}
-            </td>
-            <td>{t(retentionAnchorLabels[dataKind.anchor])}</td>
+            <td>{dataKind.period && <code>{`${dataKind.period}: ${dataKind.days}`}</code>}</td>
+            <td>{dataKind.since && <code>{dataKind.since}</code>}</td>
             <td>{duration(removedHours)}</td>
             <td>{duration(lastCopyHours(removedHours))}</td>
           </tr>
@@ -139,12 +133,13 @@ export function RetentionCopies() {
   const duration = useDuration();
 
   return (
-    <ScheduleTable head={[t('c:docs.retention_what'), t('c:docs.retention_period'), t('c:docs.retention_counted_from'), t('c:docs.retention_kept')]}>
+    <ScheduleTable head={[t('c:docs.retention_what'), t('c:docs.retention_period'), t('c:docs.retention_kept')]}>
       {retentionSchedule.copies.map((copy) => (
         <tr key={copy.what}>
           <td>{copy.what}</td>
-          <td>{copy.period && <code>{`${copy.period}: ${copy.days}`}</code>}</td>
-          <td>{t(retentionAnchorLabels[copy.anchor])}</td>
+          <td>
+            <code>{`${copy.period}: ${copy.days}`}</code>
+          </td>
           <td>{duration(copy.days * 24)}</td>
         </tr>
       ))}

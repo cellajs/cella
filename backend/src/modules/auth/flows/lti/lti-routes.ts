@@ -1,11 +1,14 @@
 // review:unreviewed
 
+import { appConfig } from 'shared';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { orgGuard, publicGuard, tenantGuard, userGuard } from '#/middlewares/guard';
-import { ltiKeySetLimiter, ltiLaunchLimiter, ltiLoginLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockLtiContextResponse } from '#/modules/auth/auth-mocks';
+import { orgGuard, publicGuard, stepUpFactorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
+import { ltiKeySetLimiter, ltiLaunchLimiter, ltiLoginLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
+import { mockLtiConnectionResponse, mockLtiContextResponse } from '#/modules/auth/auth-mocks';
 import {
   listLtiContextsQuerySchema,
+  ltiConnectionParamSchema,
+  ltiConnectionSchema,
   ltiContextSchema,
   ltiFinishFormSchema,
   ltiHandoffBodySchema,
@@ -15,8 +18,10 @@ import {
   ltiLaunchFormSchema,
   ltiLoginParamsSchema,
   ltiRegisterQuerySchema,
+  updateLtiConnectionBodySchema,
 } from '#/modules/auth/flows/lti/lti-schema';
-import { listPageSchema, locationSchema, organizationParamSchema } from '#/schemas';
+import { listPageSchema, locationSchema, organizationParamSchema, pageQuerySchema } from '#/schemas';
+import { issuedUrlSchema } from '#/schemas/common-schemas';
 
 /** A form post's body, required: an optional body skips validation on a request without a Content-Type. */
 const formBody = <T>(schema: T) => ({ content: { 'application/x-www-form-urlencoded': { schema } }, required: true });
@@ -179,5 +184,61 @@ export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
       "Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
     request: { params: organizationParamSchema, query: listLtiContextsQuerySchema },
     responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
+  }),
+});
+
+/** An organization's LTI connections, for a user who may update the organization. */
+export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
+  listLtiConnections: xRoute({
+    method: 'get',
+    path: '/',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard],
+    summary: 'Get LTI connections',
+    description:
+      "Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.",
+    request: { params: organizationParamSchema, query: pageQuerySchema },
+    responses: { 200: json('LTI connections', listPageSchema(ltiConnectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
+  }),
+  createLtiRegistrationLink: xRoute({
+    method: 'post',
+    path: '/~create-registration-link',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Create LTI registration link',
+    description:
+      "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+    request: { params: organizationParamSchema },
+    responses: {
+      200: json('Registration link', issuedUrlSchema, {
+        url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
+        expiresAt: '2026-11-18T13:00:00.000Z',
+      }),
+    },
+  }),
+  updateLtiConnection: xRoute({
+    method: 'patch',
+    path: '/{ltiConnectionId}',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Update LTI connection',
+    description:
+      'Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.',
+    request: { params: ltiConnectionParamSchema, body: jsonBody(updateLtiConnectionBodySchema) },
+    responses: { 200: json('LTI connection updated', ltiConnectionSchema) },
+  }),
+  deleteLtiConnection: xRoute({
+    method: 'delete',
+    path: '/{ltiConnectionId}',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard],
+    xRateLimiter: [singlePointsLimiter],
+    summary: 'Delete LTI connection',
+    description:
+      'Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.',
+    request: { params: ltiConnectionParamSchema },
+    responses: { 204: { description: 'Connection deleted' } },
   }),
 });

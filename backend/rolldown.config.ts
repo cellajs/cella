@@ -13,7 +13,6 @@ const moduleEntries = Object.fromEntries(
 
 const entries = {
   main: 'src/main.ts',
-  'otel-log-transport': '../shared/src/telemetry/otel-log-transport.ts',
   ...moduleEntries,
 };
 

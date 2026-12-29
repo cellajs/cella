@@ -14,8 +14,9 @@ import { baseDb } from '#/db/db';
 import { appErrorHandler } from '#/lib/error-handler';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { setRequestId } from '#/middlewares/request-id';
+import { instrumentRequest } from '#/middlewares/request-middlewares';
 import { findSession, getAuthCookie, requireStepUp } from '#/modules/auth/core';
-import { clientKindOf } from '#/modules/oauth-server/adapter';
+import { clientKindOf, redirectsToLoopback } from '#/modules/oauth-server/adapter';
 import { grantRejection } from '#/modules/oauth-server/grant-policy';
 import { deleteProviderSession, findConsentOrganizationName, stampGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource } from '#/modules/oauth-server/resources';
@@ -41,6 +42,7 @@ export function createInteractionRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
   // Map expired or missing provider interactions to a 400 client error.
   app.onError((err, c) => appErrorHandler(err instanceof errors.SessionNotFound ? new AppError(400, 'oauth_consent_expired', 'info') : err, c));
+  app.use(instrumentRequest);
   app.use(setRequestId);
   // Bind log context for per-IP client metadata fetch rate limiting.
   app.use((ctx, next) => runWithLogContext(ctx, next));
@@ -125,13 +127,15 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
   const organization =
     rejection === 'not_a_member' ? null : await findConsentOrganizationName({ var: { db: baseDb } }, { organizationId: resource.organizationId });
 
+  const redirectUri = String(interaction.params.redirect_uri);
   const details: ConsentDetails = {
     // For CIMD clients, show only the URL host and omit logos to prevent spoofing and viewer IP leaks.
     client:
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }
         : { id: clientId, name: client.clientName ?? clientId, logoUri: shownLogo(client.logoUri), kind: 'registered' },
-    redirectHost: redirectTarget(String(interaction.params.redirect_uri)),
+    redirectHost: redirectTarget(redirectUri),
+    loopback: redirectsToLoopback([redirectUri]),
     scopes: requested,
     organization,
     user: { name: user.name },

@@ -6,39 +6,18 @@ import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
-import type { JsonRpcResponse } from '#/modules/mcp/mcp-schema';
-import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, protocolVersions } from '#/modules/mcp/mcp-server';
+import { handleMcpMessage } from '#/modules/mcp/mcp-server';
 import { getMcpTools } from '#/modules/mcp/mcp-tools';
 import { bearerChallenge, protectedResourceMetadata } from '#/modules/oauth-server/resources';
 
 const app = new OpenAPIHono<Env>();
 
-/** Outside the range JSON-RPC reserves (-32768 to -32000), where MCP defines its own codes. */
-const insufficientScopeCode = -31403;
-
-const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
-  ({
-    jsonrpc: '2.0',
-    id,
-    error: { code: insufficientScopeCode, message: 'insufficient_scope', data: { scope } },
-  }) satisfies JsonRpcResponse;
-
-/** Scope step-up challenge (RFC 6750 3.1) listing missing scopes for client re-authorization. */
-const scopeChallenge = (organizationId: string, scopes: string[]) =>
-  bearerChallenge({ type: 'mcp', organizationId }, { error: 'insufficient_scope', scope: [...new Set(scopes)].join(' ') });
-
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
-/** Rejects cross-origin requests (403, DNS rebinding protection) and unsupported protocol revisions (400). */
-const requireAllowedTransport = (ctx: RequestContext) => {
+/** Rejects a request from another origin with 403: a page that rebinds DNS to this host reaches no tool. */
+const requireAllowedOrigin = (ctx: RequestContext) => {
   const origin = ctx.req.header('origin');
   if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
-
-  const version = ctx.req.header('mcp-protocol-version');
-  // Problem body lets stateless-revision clients detect an older server and send `initialize`.
-  if (version !== undefined && !isProtocolVersion(version)) {
-    throw new AppError(400, 'invalid_request', 'info', { meta: { reason: 'unsupported_protocol_version', supported: [...protocolVersions] } });
-  }
 };
 
 app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
@@ -53,34 +32,16 @@ app.on(['GET', 'DELETE'], '/', (ctx) => {
 });
 
 app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
-  requireAllowedTransport(ctx);
-  const body: unknown = ctx.req.valid('json');
-  const tools = await getMcpTools();
-
-  // Keep scope errors per call in batches to prevent duplicate retries; the 200 header still carries the challenge.
-  if (Array.isArray(body) && body.length > 0) {
-    const responses: JsonRpcResponse[] = [];
-    const missingScopes: string[] = [];
-    for (const message of body) {
-      const response = await handleMcpMessage(ctx, message, tools).catch((error) => {
-        if (!(error instanceof InsufficientScopeError)) throw error;
-        missingScopes.push(error.scope);
-        return insufficientScope(error);
-      });
-      if (response) responses.push(response);
-    }
-    if (missingScopes.length) ctx.header('WWW-Authenticate', scopeChallenge(ctx.var.organizationId, missingScopes));
-    return responses.length ? ctx.json(responses, 200) : ctx.body(null, 202);
+  requireAllowedOrigin(ctx);
+  const reply = await handleMcpMessage(ctx, ctx.req.valid('json'), await getMcpTools());
+  if (!reply) return ctx.body(null, 202);
+  if (reply.status === 200) return ctx.json(reply.body, 200);
+  if (reply.status === 403) {
+    // The client re-authorizes for this scope (RFC 6750 3.1).
+    const { organizationId } = ctx.var;
+    ctx.header('WWW-Authenticate', bearerChallenge({ type: 'mcp', organizationId }, { error: 'insufficient_scope', scope: reply.scope }));
   }
-
-  try {
-    const response = await handleMcpMessage(ctx, body, tools);
-    return response ? ctx.json(response, 200) : ctx.body(null, 202);
-  } catch (error) {
-    if (!(error instanceof InsufficientScopeError)) throw error;
-    ctx.header('WWW-Authenticate', scopeChallenge(ctx.var.organizationId, [error.scope]));
-    return ctx.json(insufficientScope(error), 403);
-  }
+  return ctx.json(reply.body, reply.status);
 });
 
 export const mcpHandlers = app;

@@ -14,7 +14,6 @@ import { listLtiMembersOp } from '#/modules/lti-platform/operations/list-lti-mem
 import {
   createLtiResourceLinkOp,
   deleteLtiResourceLinkOp,
-  listLtiInstallationTabsOp,
   listLtiResourceLinksOp,
   listLtiTabsOp,
   updateLtiResourceLinkOp,
@@ -31,12 +30,6 @@ app.openapi(ltiPlatformRoutes.listLtiInstallations, async (ctx) => {
   const query = ctx.req.valid('query');
   const installations = await listLtiInstallationsOp(ctx, query);
   return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(installations, page)), 200);
-});
-
-app.openapi(ltiPlatformRoutes.listLtiInstallationTabs, async (ctx) => {
-  const query = ctx.req.valid('query');
-  const tabs = await listLtiInstallationTabsOp(ctx, ctx.req.valid('param').ltiInstallationId, query);
-  return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(tabs, page)), 200);
 });
 
 app.openapi(ltiPlatformRoutes.approveLtiInstallation, async (ctx) => {

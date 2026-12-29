@@ -35,8 +35,7 @@ vi.mock('#/modules/entities/sync-requests', () => ({ requestSyncCounters: vi.fn(
 vi.mock('../pipeline/sync-counters', () => ({
   findResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildSyncCounters: vi.fn(),
-  rebuildWasInterrupted: vi.fn(),
-  loadSyncStateIfMissing: vi.fn(),
+  loadSyncState: vi.fn(async () => null),
 }));
 
 import { resourceLimits } from '../constants';
@@ -196,22 +195,25 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
 });
 
 describe('subscribeWithReconnect: between two subscriptions', () => {
-  it('must not run a full reset while another CDC process still reads the slot: its flushes go on beside a rebuild', async () => {
-    // A deploy: the outgoing CDC process holds the slot. The subscribe is rejected until it lets go.
-    const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
-    const client = makeClient(2, held);
-    const settle = vi.fn(async () => {});
+  // Subscribed ahead of the full resets, a process counted the changes of an interrupted rebuild of the one before it twice.
+  it('must not subscribe nor run a full reset while another CDC process reads the slot, and then settles first; waiting is no failure', async () => {
+    const order: string[] = [];
+    const client = makeClient(0);
+    vi.mocked(client.subscribe).mockImplementation(() => {
+      order.push('subscribe');
+      return new Promise<never>(() => {});
+    });
     postgres.heldByAnother = true;
 
-    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle });
-    await vi.advanceTimersByTimeAsync(delaysMs[0] + 10);
-    expect(client.subscribe).toHaveBeenCalledTimes(2);
-    expect(settle).not.toHaveBeenCalled();
+    void subscribeWithReconnect(plugin, { createClient: () => client, checkSetup: async () => [], settle: async () => void order.push('settle') });
+    // A deploy holds the slot for seconds.
+    await vi.advanceTimersByTimeAsync(20 * delaysMs[0]);
+    expect(order).toEqual([]);
+    expect(replicationState.failure).toBeNull();
 
     postgres.heldByAnother = false;
-    await vi.advanceTimersByTimeAsync(delaysMs[1]);
-    expect(settle).toHaveBeenCalledTimes(1);
-    expect(client.subscribe).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(delaysMs[0]);
+    expect(order).toEqual(['settle', 'subscribe']);
   });
 
   it('must not run a full reset while a flush of the subscription that ended is in flight', async () => {

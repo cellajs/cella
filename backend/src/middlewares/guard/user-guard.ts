@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { pageHiddenHeader } from 'shared/embedded-session';
+import { pageHiddenHeader } from 'shared/api-constants';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';

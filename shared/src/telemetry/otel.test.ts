@@ -257,7 +257,7 @@ describe('createOtelSDK', () => {
     await otel.shutdown();
   });
 
-  it('must not export a token via an instrumented outbound request', async () => {
+  it('must not export more than the origin of an instrumented outbound request', async () => {
     const server = createServer((_req, res) => res.end('{}'));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
@@ -270,23 +270,17 @@ describe('createOtelSDK', () => {
     otel.start();
 
     try {
-      await fetch(`http://127.0.0.1:${port}/_matrix/client/v3/rooms/r/send/m.room.message/1?access_token=fetch_secret`);
-      await fetch(`http://127.0.0.1:${port}/auth/invoke-token/magic/fetch_path_secret`);
+      // Another host's address: no rule for this app's own routes and query keys knows its secrets.
+      await fetch(`http://127.0.0.1:${port}/assemblies/fetch_path_secret?key=fetch_query_secret`);
       await otel.shutdown();
     } finally {
       server.close();
     }
 
-    // Positive control: the fetch instrumentation recorded both requests with their full URL.
-    const clientUrls = exported.map((span) => span.attributes['url.full']).filter(Boolean);
-    expect(clientUrls).toEqual(
-      expect.arrayContaining([
-        `http://127.0.0.1:${port}/_matrix/client/v3/rooms/r/send/m.room.message/1?access_token=[REDACTED]`,
-        `http://127.0.0.1:${port}/auth/invoke-token/magic/[REDACTED]`,
-      ]),
-    );
+    // Positive control: the fetch instrumentation recorded the request.
+    expect(exported.map((span) => span.attributes['url.full']).filter(Boolean)).toEqual([`http://127.0.0.1:${port}`]);
     const text = exportedText(exported);
-    expect(text).not.toContain('fetch_secret');
     expect(text).not.toContain('fetch_path_secret');
+    expect(text).not.toContain('fetch_query_secret');
   });
 });

@@ -5,6 +5,7 @@ import { entityHandlers } from '#/modules/entities/entities-handlers';
 import { deleteQueuedStorage } from '#/modules/entities/operations/delete-queued-storage';
 import { unusedUploadsQueue } from '#/modules/entities/operations/delete-unused-uploads';
 import { runRetention } from '#/modules/entities/operations/run-retention';
+import { startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 
 defineBackendModule({
   name: 'entities',
@@ -20,6 +21,7 @@ defineBackendModule({
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],
   queues: [unusedUploadsQueue],
+  daemons: [{ service: 'api', start: startStreamSessionRecheck }],
   routes: [{ path: '/', app: entityHandlers }],
   // Sent to channel readers on update (including archive) or non-organization channel delete.
   signals: [

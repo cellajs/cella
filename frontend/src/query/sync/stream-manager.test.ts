@@ -110,7 +110,7 @@ vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.f
 /** Flush pending microtasks so awaited catchup continuations run. */
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 3 };
+const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [] };
 const catchupAtOnce = () => Promise.resolve(catchupResponse);
 
 const changeFrame = (organizationId: string): StreamChange => ({
@@ -462,7 +462,11 @@ describe('a follower whose cursor passed a move it never heard of', () => {
       refetchMemberships: () => Promise.resolve(memberships),
     }));
     vi.doMock('~/routes/-router-instance', () => ({ getRouter: () => ({ subscribe: vi.fn(), state: { matches: [] } }) }));
-    vi.doMock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
+    vi.doMock('~/query/sync/on-screen', () => ({
+      backgroundTierMs: { min: 2_000, max: 30_000 },
+      getSyncTier: () => ({ min: 0, max: 0 }),
+      isPathOnScreen: () => true,
+    }));
     tabs.setLeader(false);
     let respond = (_response: CatchUpMyStreamResponse) => {};
     const h = await createHarness(() => new Promise((resolve) => (respond = resolve)));
@@ -478,7 +482,7 @@ describe('a follower whose cursor passed a move it never heard of', () => {
     const orgHome = hierarchy.resolveAncestorIdsAt('attachment', 'organization', { id: 'org-1' });
     const edited = { ...orgHome, id: 'edited', organizationId: 'org-1', seq: 9 };
     registerEntityQueryKeys(keys, async () => ({ results: [edited], totalSize: 1 }));
-    syncStore.setState({ generation: 1, caughtUpAt: Date.now() });
+    syncStore.setState({ caughtUpAt: Date.now() });
     setCursor(lane, 7);
     const queryKey = keys.list.org('org-1');
     // `moved` left at seq 8, while a public page kept this browser tab from the frames.
@@ -501,7 +505,7 @@ describe('a follower whose cursor passed a move it never heard of', () => {
     await vi.waitFor(() => expect(cursorOf(lane)).toBe(9));
     expect(listFetch).not.toHaveBeenCalled();
 
-    respond({ organizations: {}, lanes: [{ ...lane, frontier: 9, lastMoveSeq: 8 }], generation: 1 });
+    respond({ organizations: {}, lanes: [{ ...lane, frontier: 9, lastMoveSeq: 8 }] });
 
     await vi.waitFor(() => expect(queryClient.getQueryData(queryKey)).toEqual({ results: [edited], totalSize: 1 }));
     expect(listFetch).toHaveBeenCalledOnce();

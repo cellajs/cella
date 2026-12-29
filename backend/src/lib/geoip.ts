@@ -25,6 +25,9 @@ interface GeoipDatabase<T extends MmdbResponse> {
 
 const refreshIntervalMs = 24 * 60 * 60 * 1000;
 
+/** Covers the whole download, body included. */
+const downloadTimeoutMs = 60_000;
+
 const country: GeoipDatabase<CountryResponse> = {
   kind: 'country',
   path: env.GEOIP_COUNTRY_DB_PATH,
@@ -123,7 +126,7 @@ const refreshDatabase = async <T extends MmdbResponse>(db: GeoipDatabase<T>, sou
   const etag = existsSync(db.path) ? await readEtag(db.path) : null;
   const tmp = `${db.path}.tmp`;
   try {
-    const res = await fetch(url, { headers: etag ? { 'if-none-match': etag } : {} });
+    const res = await fetch(url, { headers: etag ? { 'if-none-match': etag } : {}, signal: AbortSignal.timeout(downloadTimeoutMs) });
     if (res.status === 304) return 'unchanged';
     if (!res.ok) {
       baseLog.warn(`GeoIP ${db.kind} database fetch failed`, { url, status: res.status });

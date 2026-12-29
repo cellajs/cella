@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { and, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import { encryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
+import { encryptTotpSecret, reencryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 
 /** The account's authenticator app, with its secret still encrypted; undefined when the account has none. */
@@ -52,4 +52,29 @@ export const updateTotpLastUsedStep = async (ctx: DbContext, { userId, step }: {
 export const deleteTotp = async (ctx: DbContext, { userId }: { userId: string }) => {
   const rows = await ctx.var.db.delete(totpsTable).where(eq(totpsTable.userId, userId)).returning({ id: totpsTable.id });
   return rows.at(0);
+};
+
+/** One page of stored secrets in id order, after `afterId`. */
+export const findTotpSecrets = async (ctx: DbContext, { afterId, limit }: { afterId?: string; limit: number }) =>
+  ctx.var.db
+    .select({ id: totpsTable.id, secret: totpsTable.secret })
+    .from(totpsTable)
+    .where(afterId ? gt(totpsTable.id, afterId) : undefined)
+    .orderBy(totpsTable.id)
+    .limit(limit);
+
+/**
+ * Replaces an authenticator app's row by a copy whose secret the first data key encrypts: `secret` is immutable.
+ * The caller's transaction holds the row from its read to the copy's insert.
+ * @returns Whether it replaced the row: false when the row is gone or the first key already decrypts it.
+ * @throws When no listed data key decrypts the secret.
+ */
+export const replaceTotpUnderFirstKey = async (txCtx: DbContext, { id }: { id: string }): Promise<boolean> => {
+  const rows = await txCtx.var.db.select().from(totpsTable).where(eq(totpsTable.id, id)).for('update');
+  const row = rows.at(0);
+  const secret = row && reencryptTotpSecret(row.secret);
+  if (!secret) return false;
+  await txCtx.var.db.delete(totpsTable).where(eq(totpsTable.id, id));
+  await txCtx.var.db.insert(totpsTable).values({ ...row, secret });
+  return true;
 };

@@ -7,7 +7,7 @@ import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';
 import { connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
 import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
-import { organizationParamSchema, tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
+import { tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 
 const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
@@ -61,9 +61,6 @@ export const connectionSchema = z
 
 /** The path of one connection of a tenant. */
 export const connectionParamSchema = tenantParamSchema.extend({ connectionId: validIdSchema });
-
-/** The path of one LTI connection of an organization. */
-export const ltiConnectionParamSchema = organizationParamSchema.extend({ ltiConnectionId: validIdSchema });
 
 export const createConnectionBodySchema = z.object({
   federation: federationKeySchema,

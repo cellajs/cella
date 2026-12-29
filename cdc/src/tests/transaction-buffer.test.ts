@@ -61,15 +61,17 @@ describe('TransactionBuffer', () => {
     const small = new TransactionBuffer(onKeptChanges, { maxChanges: 3 });
     small.onBegin({ tag: 'begin', xid: 9, commitLsn: '0/90', commitTime: BigInt(0) });
     for (let index = 0; index < 4; index++)
-      await small.onChange(`0/${index}`, mockParseResult({ action: 'create', entityType: 'attachment' }), index);
+      await small.onChange(`0/${index}`, mockParseResult({ action: 'create', entityType: 'attachment', organizationId: 'org-1' }), index);
 
     // Later changes are only counted: a migration of any size passes through the buffer.
     expect(small.isDiscarding).toBe(true);
     expect(small.isBuffering).toBe(true);
-    for (let index = 4; index < 10; index++) small.onDiscardedChange('attachments');
+    for (let index = 4; index < 10; index++) small.onDiscardedChange('attachments', 'insert', 'org-2');
 
     expect(await small.onCommit('0/98')).toEqual({
       label: 'oversized',
+      contentKept: false,
+      organizationIds: ['org-1', 'org-2'],
       xid: 9,
       changes: { attachments: 10 },
       committedAt: new Date(0).toISOString(),
@@ -80,13 +82,15 @@ describe('TransactionBuffer', () => {
 
   it('discards a transaction declared a bulk write, counting what it held and what follows per table', async () => {
     buffer.onBegin({ tag: 'begin', xid: 10, commitLsn: '0/90', commitTime: BigInt(0) });
-    await buffer.onChange('0/1', mockParseResult({ action: 'create', entityType: 'attachment' }), 0);
+    await buffer.onChange('0/1', mockParseResult({ action: 'create', entityType: 'attachment', organizationId: 'org-1' }), 0);
     buffer.discard('migrate:20261109_backfill');
-    buffer.onDiscardedChange('tenants');
-    buffer.onDiscardedChange('tenants');
+    buffer.onDiscardedChange('tenants', 'update', 'org-2');
+    buffer.onDiscardedChange('tenants', 'update', 'org-2');
 
     expect(await buffer.onCommit('0/98')).toEqual({
       label: 'migrate:20261109_backfill',
+      contentKept: false,
+      organizationIds: ['org-1', 'org-2'],
       xid: 10,
       changes: { attachments: 1, tenants: 2 },
       committedAt: new Date(0).toISOString(),

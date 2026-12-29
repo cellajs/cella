@@ -22,10 +22,9 @@ import { hasDeletedAt } from '#/db/utils/audit-columns';
 import { cappedTotal, type ListTotalSource, type RowsQuery } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { entityCountPrefix } from '#/modules/entities/counter-keys';
+import { entityCountPrefix, generationKey } from '#/modules/entities/counter-keys';
 import { countsReadableBy, toChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
-import { syncStateTable } from '#/modules/entities/sync-state-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
@@ -122,10 +121,13 @@ export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: {
   return hierarchy.isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
 };
 
-/** Returns the current sync counter generation, incremented on each CDC rebuild (defaults to 1). */
-export const findSyncGeneration = async (ctx: DbContext): Promise<number> => {
-  const [state] = await ctx.var.db.select({ generation: syncStateTable.generation }).from(syncStateTable).limit(1);
-  return state?.generation ?? 1;
+/** Finds the organizations whose last sync counter rebuild has a number above `generation`. */
+export const findOrganizationIdsRebuiltAfter = async (ctx: DbContext, generation: number): Promise<string[]> => {
+  const rows = await ctx.var.db
+    .select({ organizationId: channelCountersTable.channelId })
+    .from(channelCountersTable)
+    .where(sql`(${channelCountersTable.counts} ->> ${generationKey})::bigint > ${generation}`);
+  return rows.map((row) => row.organizationId);
 };
 
 interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {

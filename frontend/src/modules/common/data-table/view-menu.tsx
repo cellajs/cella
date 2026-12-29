@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { CloudOffIcon, DownloadIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { CloudOffIcon, PackageIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isBreakpointWithin, useBreakpointBelow, useCurrentBreakpoint } from '~/hooks/use-breakpoints';
@@ -132,7 +132,7 @@ export function ViewMenu<TRow extends object>({
         {exporter.entries.map(({ note, rows, disabled, waits }) => (
           <DropdownActionItem
             key={rows ? 'selected' : 'all'}
-            icon={DownloadIcon}
+            icon={PackageIcon}
             onSelect={() => exporter.run(rows)}
             loading={exporter.isExporting}
             disabled={disabled}

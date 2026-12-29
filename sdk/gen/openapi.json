@@ -625,13 +625,11 @@
         "hold": {
           "period": "deletedDays",
           "days": 120,
-          "anchor": "delete",
           "job": "tenants-removal"
         },
         "quiet": {
           "period": "quietOrganizationDays",
           "days": 730,
-          "anchor": "lastActivity",
           "job": "retention"
         },
         "storage": {
@@ -646,7 +644,6 @@
         "hold": {
           "period": "deletedDays",
           "days": 120,
-          "anchor": "delete",
           "job": "retention"
         },
         "storage": {
@@ -661,7 +658,6 @@
         "hold": {
           "period": "deletedDays",
           "days": 120,
-          "anchor": "delete",
           "job": "retention"
         },
         "storage": {
@@ -674,228 +670,209 @@
     "dataKinds": [
       {
         "table": "bundles",
-        "what": "Exports and their zips",
-        "period": "bundleDaysAfterReady",
-        "days": 7,
-        "anchor": "completion",
+        "what": "Exports and their zips, which expire 7 days after they are ready",
+        "since": "expires_at",
+        "days": 0,
         "job": "retention"
       },
       {
         "table": "bundles",
         "what": "Exports that never became ready",
+        "since": "coalesce(updated_at, created_at)",
         "period": "unfinishedDays",
         "days": 1,
-        "anchor": "lastChange",
         "job": "retention"
       },
       {
         "table": "activities",
         "what": "Activity history",
+        "since": "created_at",
         "period": "activityDays",
         "days": 90,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "seen_by",
         "what": "Seen marks",
+        "since": "created_at",
         "period": "activityDays",
         "days": 90,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "notifications",
         "what": "Notifications",
+        "since": "created_at",
         "period": "activityDays",
         "days": 90,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "sessions",
         "what": "Sessions",
+        "since": "coalesce(revoked_at, expires_at)",
         "period": "signInRecordDays",
         "days": 30,
-        "anchor": "end",
         "job": "retention"
       },
       {
         "table": "tokens",
         "what": "Single-use tokens, such as sign-in links and codes",
+        "since": "expires_at",
         "period": "signInRecordDays",
         "days": 30,
-        "anchor": "expiry",
         "job": "retention"
       },
       {
         "table": "tokens",
         "what": "Hand-over records for another system, such as an LTI launch",
-        "period": null,
+        "since": "expires_at",
         "days": 0,
-        "anchor": "expiry",
         "job": "retention"
       },
       {
         "table": "devices",
         "what": "Known devices, with their push subscription",
+        "since": "last_sign_in_at",
         "period": "deviceDays",
         "days": 400,
-        "anchor": "lastSignIn",
         "job": "retention"
       },
       {
         "table": "devices",
-        "what": "Known devices beyond the cap per user",
-        "period": null,
+        "what": "Known devices of a user beyond the 50 last signed in from",
         "days": 0,
-        "anchor": "cap",
-        "job": "retention",
-        "cap": {
-          "key": "maxDevicesPerUser",
-          "count": 50
-        }
+        "job": "retention"
       },
       {
         "table": "api_keys",
         "what": "API keys",
+        "since": "coalesce(revoked_at, expires_at)",
         "period": "signInRecordDays",
         "days": 30,
-        "anchor": "end",
         "job": "retention"
       },
       {
         "table": "passkey_challenges",
         "what": "Passkey challenges",
-        "period": null,
+        "since": "expires_at",
         "days": 0,
-        "anchor": "expiry",
         "job": "retention"
       },
       {
         "table": "oidc_payloads",
         "what": "OAuth server records, such as grants and codes",
-        "period": null,
+        "since": "expires_at",
         "days": 0,
-        "anchor": "expiry",
         "job": "retention"
       },
       {
         "table": "oidc_payloads",
         "what": "OAuth server records once used",
+        "since": "consumed_at",
         "period": "signInRecordDays",
         "days": 30,
-        "anchor": "use",
         "job": "retention"
       },
       {
         "table": "submissions",
         "what": "Contact messages, waitlist entries and info requests",
+        "since": "coalesce(approved_at, created_at)",
         "period": "submissionDays",
         "days": 90,
-        "anchor": "lastChange",
         "job": "retention"
       },
       {
         "table": "invitations",
         "what": "Pending invitations",
+        "since": "greatest(status_changed_at, updated_at)",
         "period": "invitationDays",
         "days": 120,
-        "anchor": "lastChange",
         "job": "retention"
       },
       {
         "table": "invitations",
         "what": "Declined invitations",
+        "since": "status_changed_at",
         "period": "declinedInvitationHoldDays",
         "days": 30,
-        "anchor": "decline",
         "job": "retention"
       },
       {
         "table": "rate_limits",
         "what": "Rate limit counters",
-        "period": null,
+        "since": "expire",
         "days": 0,
-        "anchor": "windowEnd",
         "job": "retention"
       },
       {
         "table": "connections",
         "what": "LTI connections a registration left pending",
+        "since": "created_at",
         "period": "unfinishedDays",
         "days": 1,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "actors",
         "what": "Accounts an LTI member import made for someone who never launched",
+        "since": "created_at",
         "period": "unusedDays",
         "days": 30,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "sync_bulk_writes",
         "what": "Bulk writes the activity history leaves out, such as a migration",
+        "since": "created_at",
         "period": "activityDays",
         "days": 90,
-        "anchor": "creation",
         "job": "retention"
       },
       {
         "table": "channel_counters",
         "what": "Counters of a removed channel",
-        "period": null,
         "days": 0,
-        "anchor": "removal",
         "job": "retention"
       },
       {
         "table": "product_counters",
         "what": "Counters of a removed product",
-        "period": null,
         "days": 0,
-        "anchor": "removal",
         "job": "retention"
       },
       {
         "table": "tenants",
         "what": "Demo tenants, with everything in them",
+        "since": "created_at",
         "period": "demoTenantDays",
         "days": 2,
-        "anchor": "creation",
         "job": "tenants-removal"
       },
       {
         "table": "users",
         "what": "Accounts with no membership, no invitation and no system role",
+        "since": "greatest(last_seen_at, last_sign_in_at, created_at)",
         "period": "inactiveAccountDays",
         "days": 730,
-        "anchor": "lastSeen",
         "job": "retention"
       }
     ],
-    "steps": [],
     "copies": [
       {
         "what": "Database backups",
         "period": "backupDays",
-        "days": 7,
-        "anchor": "creation"
+        "days": 7
       },
       {
         "what": "The backup and dump taken before a database reset or a teardown",
         "period": "backupDays",
-        "days": 7,
-        "anchor": "creation"
+        "days": 7
       },
       {
-        "what": "Earlier versions of uploaded files",
+        "what": "Earlier versions of uploaded files, from their replacement",
         "period": "backupDays",
-        "days": 7,
-        "anchor": "replacement"
+        "days": 7
       }
     ]
   },
@@ -992,6 +969,12 @@
         "headers": {
           "X-Request-Id": {
             "description": "Request ID matching the `instance` field in the error body. Include this value when reporting an error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "WWW-Authenticate": {
+            "description": "Sent when an access token lacks a scope the operation requires. Contains a `Bearer` challenge with `error=\"insufficient_scope\"` and the required `scope` (RFC 6750), which a client uses to request a token with more scopes.",
             "schema": {
               "type": "string"
             }
@@ -2638,6 +2621,242 @@
         },
         "x-tags": ["data", "users", "cella"]
       },
+      "LtiConnection": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Connection"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contextCount": {
+                "type": "integer",
+                "description": "Number of LTI contexts last launched through this connection."
+              },
+              "issueCount": {
+                "type": "integer",
+                "description": "Number of those contexts whose last member import did not complete."
+              },
+              "importIssue": {
+                "type": ["string", "null"],
+                "enum": ["register_again", "scope_not_granted", "token_rejected", null],
+                "description": "Reason the latest member import failed when it applies to every context of the connection, otherwise null."
+              }
+            },
+            "required": ["contextCount", "issueCount", "importIssue"]
+          }
+        ],
+        "description": "Registered LTI platform with the number of contexts it launched.",
+        "example": {
+          "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
+          "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
+          "kind": "lti",
+          "federation": null,
+          "issuer": "https://lms.example.com",
+          "clientId": "10000000000123",
+          "claimValues": [],
+          "name": "lms.example.com",
+          "status": "active",
+          "jitProvisioning": false,
+          "config": {
+            "authorizationEndpoint": "https://lms.example.com/lti/authorize",
+            "tokenEndpoint": "https://lms.example.com/oauth/token",
+            "authorizationServer": "https://lms.example.com",
+            "jwksUri": "https://lms.example.com/oauth/jwks",
+            "productFamilyCode": "moodle",
+            "version": "4.5"
+          },
+          "contextCount": 12,
+          "issueCount": 1,
+          "importIssue": null,
+          "createdBy": {
+            "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
+            "kind": "user",
+            "name": "Emiliano Herman",
+            "slug": "emiliano.herman20",
+            "thumbnailUrl": null
+          },
+          "updatedBy": null,
+          "createdAt": "2024-11-15T00:10:41.629Z",
+          "updatedAt": "2024-11-25T17:43:39.303Z"
+        },
+        "x-tags": ["data", "connections", "cella"]
+      },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["sso", "lti"]
+          },
+          "federation": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "issuer": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "clientId": {
+            "type": ["string", "null"],
+            "maxLength": 255
+          },
+          "claimValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "active", "disabled"]
+          },
+          "jitProvisioning": {
+            "type": "boolean"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "authorizationEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform OIDC authorization endpoint used for LTI login."
+                  },
+                  "tokenEndpoint": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform token endpoint used for LTI Advantage services."
+                  },
+                  "authorizationServer": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
+                  },
+                  "jwksUri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform JWKS URL used to verify signed launches."
+                  },
+                  "pageOrigin": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
+                  },
+                  "productFamilyCode": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform product identifier, such as `canvas` or `moodle`."
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Platform version string."
+                  }
+                },
+                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "idpEntityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "description": "Institution IdP entity IDs passed as `login_hint`."
+                  }
+                }
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "kind",
+          "federation",
+          "issuer",
+          "clientId",
+          "claimValues",
+          "name",
+          "status",
+          "jitProvisioning",
+          "config",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
+        "example": {
+          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
+          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
+          "kind": "sso",
+          "federation": "surfconext",
+          "issuer": null,
+          "clientId": null,
+          "claimValues": ["uu.nl"],
+          "name": "Utrecht University",
+          "status": "active",
+          "jitProvisioning": true,
+          "config": {
+            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
+          },
+          "createdBy": {
+            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
+            "kind": "user",
+            "name": "Celestino Cummings",
+            "slug": "celestino.cummings",
+            "thumbnailUrl": null
+          },
+          "updatedBy": null,
+          "createdAt": "2024-07-21T08:06:37.235Z",
+          "updatedAt": "2024-07-22T16:57:00.257Z"
+        },
+        "x-tags": ["data", "connections", "cella"]
+      },
       "Bundle": {
         "type": "object",
         "properties": {
@@ -2884,181 +3103,6 @@
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
-      },
-      "Connection": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "organizationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["sso", "lti"]
-          },
-          "federation": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "issuer": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "clientId": {
-            "type": ["string", "null"],
-            "maxLength": 255
-          },
-          "claimValues": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 255
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "active", "disabled"]
-          },
-          "jitProvisioning": {
-            "type": "boolean"
-          },
-          "config": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "authorizationEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform OIDC authorization endpoint used for LTI login."
-                  },
-                  "tokenEndpoint": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform token endpoint used for LTI Advantage services."
-                  },
-                  "authorizationServer": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Expected token audience when the platform specifies one distinct from `tokenEndpoint`."
-                  },
-                  "jwksUri": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform JWKS URL used to verify signed launches."
-                  },
-                  "pageOrigin": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none."
-                  },
-                  "productFamilyCode": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform product identifier, such as `canvas` or `moodle`."
-                  },
-                  "version": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "description": "Platform version string."
-                  }
-                },
-                "required": ["authorizationEndpoint", "tokenEndpoint", "jwksUri", "productFamilyCode", "version"]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "idpEntityIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255
-                    },
-                    "description": "Institution IdP entity IDs passed as `login_hint`."
-                  }
-                }
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updatedAt": {
-            "type": ["string", "null"]
-          },
-          "updatedBy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActorRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "kind",
-          "federation",
-          "issuer",
-          "clientId",
-          "claimValues",
-          "name",
-          "status",
-          "jitProvisioning",
-          "config",
-          "createdAt",
-          "createdBy",
-          "updatedAt",
-          "updatedBy"
-        ],
-        "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
-        "example": {
-          "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
-          "kind": "sso",
-          "federation": "surfconext",
-          "issuer": null,
-          "clientId": null,
-          "claimValues": ["uu.nl"],
-          "name": "Utrecht University",
-          "status": "active",
-          "jitProvisioning": true,
-          "config": {
-            "idpEntityIds": ["https://login.uu.nl/nidp/saml2/metadata"]
-          },
-          "createdBy": {
-            "id": "67b5bbbb-1dbd-49a5-af29-8ff28c16ce92",
-            "kind": "user",
-            "name": "Celestino Cummings",
-            "slug": "celestino.cummings",
-            "thumbnailUrl": null
-          },
-          "updatedBy": null,
-          "createdAt": "2024-07-21T08:06:37.235Z",
-          "updatedAt": "2024-07-22T16:57:00.257Z"
-        },
-        "x-tags": ["data", "connections", "cella"]
       },
       "StreamChange": {
         "type": "object",
@@ -3309,8 +3353,49 @@
             "enum": ["pending", "active", "disabled"],
             "description": "`pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`."
           },
+          "tabCounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "channelType": {
+                  "type": "string",
+                  "enum": ["organization"]
+                },
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": ["channelType", "count"]
+            },
+            "description": "Number of channels where the tool has a tab, enabled or disabled, per channel type; types without a tab are left out."
+          },
           "approvedAt": {
             "type": ["string", "null"]
+          },
+          "approvedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disabledAt": {
+            "type": ["string", "null"],
+            "description": "Timestamp when the tool was disabled, or null while it is not."
+          },
+          "disabledBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -3358,7 +3443,11 @@
           "grantedScopes",
           "channelTypes",
           "status",
+          "tabCounts",
           "approvedAt",
+          "approvedBy",
+          "disabledAt",
+          "disabledBy",
           "createdAt",
           "updatedAt",
           "createdBy",
@@ -3383,8 +3472,15 @@
           "requestedScopes": ["member:read"],
           "grantedScopes": ["member:read"],
           "channelTypes": ["organization"],
+          "tabCounts": [
+            {
+              "channelType": "organization",
+              "count": 1
+            }
+          ],
           "status": "active",
           "approvedAt": "2024-09-19T11:48:50.276Z",
+          "disabledAt": null,
           "createdAt": "2024-09-19T11:48:50.276Z",
           "updatedAt": "2024-09-19T11:48:50.276Z",
           "createdBy": {
@@ -3400,7 +3496,15 @@
             "name": "Suzanne Murray",
             "slug": "suzanne_murray20",
             "thumbnailUrl": null
-          }
+          },
+          "approvedBy": {
+            "id": "ec5cb98c-22e1-44c7-9638-5ec84248af71",
+            "kind": "user",
+            "name": "Gerald Roob-Streich",
+            "slug": "gerald_roob-streich76",
+            "thumbnailUrl": null
+          },
+          "disabledBy": null
         },
         "x-tags": ["data", "lti-platform", "cella"]
       },
@@ -4452,9 +4556,32 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "revokedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": ["id", "actorId", "organizationId", "name", "prefix", "last4", "scopes", "expiresAt", "revokedAt", "createdBy", "createdAt"],
+        "required": [
+          "id",
+          "actorId",
+          "organizationId",
+          "name",
+          "prefix",
+          "last4",
+          "scopes",
+          "expiresAt",
+          "revokedAt",
+          "createdBy",
+          "createdAt",
+          "revokedBy"
+        ],
         "description": "Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.",
         "example": {
           "id": "f3c10bf5-c7cd-4d71-886d-aaaf26240582",
@@ -4473,7 +4600,8 @@
             "name": "Ford Thompson",
             "slug": "ford_thompson68",
             "thumbnailUrl": null
-          }
+          },
+          "revokedBy": null
         },
         "x-tags": ["data", "service-accounts", "cella"]
       },
@@ -4799,7 +4927,7 @@
         "operationId": "listAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "List attachments",
-        "description": "Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.",
+        "description": "Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns results and nextPageToken for pagination.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -10221,6 +10349,391 @@
         }
       }
     },
+    "/organizations/{organizationId}/lti-connections": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listLtiConnections",
+        "tags": ["connections", "cella"],
+        "summary": "Get LTI connections",
+        "description": "Lists LTI platforms registered for the organization's tenant, each with its number of LTI contexts and any issue that stops it from listing members. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
+            },
+            "required": false,
+            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
+            },
+            "required": false,
+            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
+            },
+            "required": false,
+            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
+            "name": "skip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "LTI connections",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
+                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
+                      "kind": "lti",
+                      "federation": null,
+                      "issuer": "https://lms.example.com",
+                      "clientId": "10000000000123",
+                      "claimValues": [],
+                      "name": "lms.example.com",
+                      "status": "active",
+                      "jitProvisioning": false,
+                      "config": {
+                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
+                        "tokenEndpoint": "https://lms.example.com/oauth/token",
+                        "authorizationServer": "https://lms.example.com",
+                        "jwksUri": "https://lms.example.com/oauth/jwks",
+                        "productFamilyCode": "moodle",
+                        "version": "4.5"
+                      },
+                      "contextCount": 12,
+                      "issueCount": 1,
+                      "importIssue": null,
+                      "createdBy": {
+                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
+                        "kind": "user",
+                        "name": "Emiliano Herman",
+                        "slug": "emiliano.herman20",
+                        "thumbnailUrl": null
+                      },
+                      "updatedBy": null,
+                      "createdAt": "2024-11-15T00:10:41.629Z",
+                      "updatedAt": "2024-11-25T17:43:39.303Z"
+                    }
+                  ],
+                  "totalSize": 1
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LtiConnection"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
+                    },
+                    "totalCapped": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/lti-connections:create-registration-link": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "createLtiRegistrationLink",
+        "tags": ["connections", "cella"],
+        "summary": "Create LTI registration link",
+        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registration link",
+            "content": {
+              "application/json": {
+                "example": {
+                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
+                  "expiresAt": "2026-11-18T13:00:00.000Z"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "URL to open or hand over, carrying a one-use token."
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "description": "Timestamp when the URL expires if unused."
+                    }
+                  },
+                  "required": ["url", "expiresAt"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/lti-connections/{ltiConnectionId}": {
+      "patch": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "updateLtiConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Update LTI connection",
+        "description": "Disables or re-enables an LTI connection. While it is disabled, launches from that platform and the sessions they started are rejected, and no members are imported; its contexts, user identities, and memberships are preserved. Re-enabling requires a recent second factor. Requires permission to update the organization.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "ltiConnectionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "disabled"],
+                    "description": "A disabled connection rejects launches and the sessions they started."
+                  }
+                },
+                "required": ["status"]
+              }
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "disabled"],
+                    "description": "A disabled connection rejects launches and the sessions they started."
+                  }
+                },
+                "required": ["status"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "LTI connection updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LtiConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteLtiConnection",
+        "tags": ["connections", "cella"],
+        "summary": "Delete LTI connection",
+        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
+        "x-enabled-by": {
+          "authMethod": "lti"
+        },
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "ltiConnectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Connection deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}/lti-contexts": {
       "get": {
         "security": [
@@ -10301,6 +10814,25 @@
             "required": false,
             "description": "Filter contexts to the ones mapped to a single channel.",
             "name": "channelId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "default": "false",
+              "description": "Return only contexts whose last member import did not complete."
+            },
+            "required": false,
+            "description": "Return only contexts whose last member import did not complete.",
+            "name": "hasImportIssue",
             "in": "query"
           },
           {
@@ -12099,288 +12631,6 @@
         }
       }
     },
-    "/organizations/{organizationId}/lti-connections": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listLtiConnections",
-        "tags": ["connections", "cella"],
-        "summary": "Get LTI connections",
-        "description": "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "LTI connections",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
-                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
-                      "kind": "lti",
-                      "federation": null,
-                      "issuer": "https://lms.example.com",
-                      "clientId": "10000000000123",
-                      "claimValues": [],
-                      "name": "lms.example.com",
-                      "status": "active",
-                      "jitProvisioning": false,
-                      "config": {
-                        "authorizationEndpoint": "https://lms.example.com/lti/authorize",
-                        "tokenEndpoint": "https://lms.example.com/oauth/token",
-                        "authorizationServer": "https://lms.example.com",
-                        "jwksUri": "https://lms.example.com/oauth/jwks",
-                        "productFamilyCode": "moodle",
-                        "version": "4.5"
-                      },
-                      "createdBy": {
-                        "id": "9b32477d-37c7-49ca-930b-f7513e85223b",
-                        "kind": "user",
-                        "name": "Emiliano Herman",
-                        "slug": "emiliano.herman20",
-                        "thumbnailUrl": null
-                      },
-                      "updatedBy": null,
-                      "createdAt": "2024-11-15T00:10:41.629Z",
-                      "updatedAt": "2024-11-25T17:43:39.303Z"
-                    }
-                  ],
-                  "totalSize": 1
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Connection"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
-                    },
-                    "totalCapped": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-connections:create-registration-link": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createLtiRegistrationLink",
-        "tags": ["connections", "cella"],
-        "summary": "Create LTI registration link",
-        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Registration link",
-            "content": {
-              "application/json": {
-                "example": {
-                  "url": "http://localhost:3000/api/auth/lti/register?link=example-registration-link",
-                  "expiresAt": "2026-11-18T13:00:00.000Z"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string",
-                      "description": "URL to open or hand over, carrying a one-use token."
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "description": "Timestamp when the URL expires if unused."
-                    }
-                  },
-                  "required": ["url", "expiresAt"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-connections/{ltiConnectionId}": {
-      "delete": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "deleteLtiConnection",
-        "tags": ["connections", "cella"],
-        "summary": "Delete LTI connection",
-        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
-        "x-enabled-by": {
-          "authMethod": "lti"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "ltiConnectionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Connection deleted"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/organizations/{organizationId}/channels:check-slug": {
       "post": {
         "security": [
@@ -12706,7 +12956,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per-organization signal counters.",
+        "description": "Returns changes missed since the client's last sync: for each declared lane (organization, product type, and cursor) the caller can read, its frontier and the last move of a row to another channel, and per organization its signal counters and sync counter generation.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -12757,11 +13007,11 @@
                       "signals": {
                         "membership.changed": 1
                       },
+                      "generation": 1,
                       "jitterWindow": 4000
                     }
                   },
-                  "lanes": [],
-                  "generation": 1
+                  "lanes": []
                 },
                 "schema": {
                   "type": "object",
@@ -12778,14 +13028,18 @@
                             },
                             "description": "Monotonic counters keyed by signal type for comparison against locally stored values."
                           },
+                          "generation": {
+                            "type": "integer",
+                            "description": "Number of the last rebuild of the organization's sync counters, `0` without one. Clients holding a different number must refetch the organization's synced data and reset its lane cursors to the returned frontiers."
+                          },
                           "jitterWindow": {
                             "type": "integer",
                             "description": "Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately."
                           }
                         },
-                        "required": ["signals", "jitterWindow"]
+                        "required": ["signals", "generation", "jitterWindow"]
                       },
-                      "description": "Per-organization catchup state containing signal counters and optional jitter window."
+                      "description": "Per-organization catchup state containing signal counters, the sync counter generation and the jitter window."
                     },
                     "lanes": {
                       "type": "array",
@@ -12811,13 +13065,9 @@
                         "required": ["organizationId", "productType"]
                       },
                       "description": "Frontier and last move of each declared lane the caller holds a read grant on. A declared lane without one is left out."
-                    },
-                    "generation": {
-                      "type": "integer",
-                      "description": "Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers."
                     }
                   },
-                  "required": ["organizations", "lanes", "generation"]
+                  "required": ["organizations", "lanes"]
                 }
               }
             }
@@ -13055,7 +13305,7 @@
         "operationId": "listLtiInstallations",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI installations",
-        "description": "Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
+        "description": "Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details and how many tabs each has. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13144,8 +13394,15 @@
                       "requestedScopes": ["member:read"],
                       "grantedScopes": ["member:read"],
                       "channelTypes": ["organization"],
+                      "tabCounts": [
+                        {
+                          "channelType": "organization",
+                          "count": 1
+                        }
+                      ],
                       "status": "active",
                       "approvedAt": "2024-09-19T11:48:50.276Z",
+                      "disabledAt": null,
                       "createdAt": "2024-09-19T11:48:50.276Z",
                       "updatedAt": "2024-09-19T11:48:50.276Z",
                       "createdBy": {
@@ -13161,7 +13418,15 @@
                         "name": "Suzanne Murray",
                         "slug": "suzanne_murray20",
                         "thumbnailUrl": null
-                      }
+                      },
+                      "approvedBy": {
+                        "id": "ec5cb98c-22e1-44c7-9638-5ec84248af71",
+                        "kind": "user",
+                        "name": "Gerald Roob-Streich",
+                        "slug": "gerald_roob-streich76",
+                        "thumbnailUrl": null
+                      },
+                      "disabledBy": null
                     }
                   ],
                   "totalSize": 1
@@ -13173,203 +13438,6 @@
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/LtiInstallation"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more."
-                    },
-                    "totalCapped": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listLtiInstallationTabs",
-        "tags": ["lti-platform", "cella"],
-        "summary": "Get LTI installation tabs",
-        "description": "Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.",
-        "x-enabled-by": {
-          "feature": "ltiPlatform"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "ltiInstallationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
-              "default": "createdAt asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "createdAt asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "LTI installation tabs",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "id": "3e3a0b8f-0277-4a58-b194-e7f5a5dc9874",
-                      "channelType": "organization",
-                      "channelId": "de11c6a6-5299-4c67-86a1-882e603e60d3",
-                      "channelName": "Biology department",
-                      "enabled": true,
-                      "audience": "members",
-                      "blockReason": null,
-                      "deletable": true
-                    }
-                  ],
-                  "totalSize": 1
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "Resource link ID, sent as `resource_link.id` in launches."
-                          },
-                          "channelType": {
-                            "type": "string",
-                            "enum": ["organization"]
-                          },
-                          "channelId": {
-                            "type": "string"
-                          },
-                          "enabled": {
-                            "type": "boolean",
-                            "description": "Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID."
-                          },
-                          "audience": {
-                            "type": "string",
-                            "enum": ["members", "editors"],
-                            "description": "Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read."
-                          },
-                          "channelName": {
-                            "type": "string"
-                          },
-                          "blockReason": {
-                            "type": ["string", "null"],
-                            "enum": [
-                              "lti_tab_switched_off",
-                              "lti_installation_not_active",
-                              "lti_tab_type_holds_no_tabs",
-                              "lti_tab_type_not_allowed",
-                              "lti_tab_channel_archived",
-                              null
-                            ],
-                            "description": "Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed."
-                          },
-                          "deletable": {
-                            "type": "boolean",
-                            "description": "Whether the caller has permission to update the channel and remove this tab."
-                          }
-                        },
-                        "required": ["id", "channelType", "channelId", "enabled", "audience", "channelName", "blockReason", "deletable"]
                       }
                     },
                     "nextPageToken": {
@@ -13474,8 +13542,10 @@
                   "requestedScopes": ["member:read"],
                   "grantedScopes": [],
                   "channelTypes": [],
+                  "tabCounts": [],
                   "status": "active",
                   "approvedAt": "2024-09-19T11:48:50.276Z",
+                  "disabledAt": null,
                   "createdAt": "2024-09-19T11:48:50.276Z",
                   "updatedAt": "2024-09-19T11:48:50.276Z",
                   "createdBy": {
@@ -13491,7 +13561,15 @@
                     "name": "Suzanne Murray",
                     "slug": "suzanne_murray20",
                     "thumbnailUrl": null
-                  }
+                  },
+                  "approvedBy": {
+                    "id": "ec5cb98c-22e1-44c7-9638-5ec84248af71",
+                    "kind": "user",
+                    "name": "Gerald Roob-Streich",
+                    "slug": "gerald_roob-streich76",
+                    "thumbnailUrl": null
+                  },
+                  "disabledBy": null
                 },
                 "schema": {
                   "$ref": "#/components/schemas/LtiInstallation"
@@ -13802,19 +13880,6 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
-              "default": "createdAt asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "createdAt asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -13828,6 +13893,19 @@
             },
             "required": true,
             "name": "channelType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
+              "default": "createdAt asc",
+              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+              "example": "createdAt asc"
+            },
+            "required": false,
+            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+            "name": "orderBy",
             "in": "query"
           }
         ],
@@ -14045,19 +14123,6 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
-              "default": "createdAt asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "createdAt asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -14071,6 +14136,19 @@
             },
             "required": true,
             "name": "channelType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["createdAt", "createdAt asc", "createdAt desc"],
+              "default": "createdAt asc",
+              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+              "example": "createdAt asc"
+            },
+            "required": false,
+            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+            "name": "orderBy",
             "in": "query"
           }
         ],
@@ -14795,28 +14873,16 @@
             "oauth2": ["organization:read"]
           },
           {
-            "oauth2": ["organization:write"]
-          },
-          {
             "oauth2": ["attachment:read"]
           },
           {
-            "oauth2": ["attachment:write"]
-          },
-          {
             "oauth2": ["bundle:read"]
-          },
-          {
-            "oauth2": ["bundle:write"]
-          },
-          {
-            "oauth2": ["member:read"]
           }
         ],
         "operationId": "receiveMcpMessage",
         "tags": ["mcp", "cella"],
         "summary": "MCP endpoint",
-        "description": "Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.",
+        "description": "Handles one Model Context Protocol message (JSON-RPC 2.0 over Streamable HTTP) authenticated with an authorization server access token. The `MCP-Protocol-Version` header selects the revision: `2026-07-28` (`server/discover`, `tools/list`, `tools/call`, with the protocol version and client capabilities in the `_meta` of each request), or, with an older supported revision or no header, the revisions that open with `initialize`. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge. Disallowed browser `Origin` headers return 403, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.",
         "x-enabled-by": {
           "service": "mcp"
         },
@@ -14837,116 +14903,106 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "type": "array",
-                    "items": {},
-                    "maxItems": 20
-                  },
-                  {},
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
+              "schema": {}
             }
           }
         },
         "responses": {
           "200": {
-            "description": "JSON-RPC response\n\nA batch gets an array of them.",
+            "description": "JSON-RPC response",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
+                  "type": "object",
+                  "properties": {
+                    "jsonrpc": {
+                      "type": "string",
+                      "enum": ["2.0"]
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "result": {},
+                    "error": {
                       "type": "object",
                       "properties": {
-                        "jsonrpc": {
-                          "type": "string",
-                          "enum": ["2.0"]
+                        "code": {
+                          "type": "integer"
                         },
-                        "id": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
+                        "message": {
+                          "type": "string"
                         },
-                        "result": {},
-                        "error": {
-                          "type": "object",
-                          "properties": {
-                            "code": {
-                              "type": "integer"
-                            },
-                            "message": {
-                              "type": "string"
-                            },
-                            "data": {}
-                          },
-                          "required": ["code", "message"]
-                        }
+                        "data": {}
                       },
-                      "required": ["jsonrpc", "id"]
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "jsonrpc": {
-                            "type": "string",
-                            "enum": ["2.0"]
-                          },
-                          "id": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "result": {},
-                          "error": {
-                            "type": "object",
-                            "properties": {
-                              "code": {
-                                "type": "integer"
-                              },
-                              "message": {
-                                "type": "string"
-                              },
-                              "data": {}
-                            },
-                            "required": ["code", "message"]
-                          }
-                        },
-                        "required": ["jsonrpc", "id"]
-                      }
+                      "required": ["code", "message"]
                     }
-                  ]
+                  },
+                  "required": ["jsonrpc", "id"]
                 }
               }
             }
           },
           "202": {
-            "description": "Notification accepted\n\nAll messages were notifications or responses requiring no reply."
+            "description": "Message accepted\n\nThe message was a notification or a response, which gets no reply."
           },
           "400": {
-            "$ref": "#/components/responses/BadRequestError"
+            "description": "Bad request\n\nReturns a JSON-RPC error for an unsupported `MCP-Protocol-Version` (`-32022`, with the `supported` revisions). Under `2026-07-28` it also reports an invalid message (`-32600`), a `_meta` without the required fields (`-32602`) and headers that differ from the body (`-32020`). A request that fails validation gets a problem response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jsonrpc": {
+                      "type": "string",
+                      "enum": ["2.0"]
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "result": {},
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": ["code", "message"]
+                    }
+                  },
+                  "required": ["jsonrpc", "id", "error"]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestError"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -15011,7 +15067,53 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/NotFoundError"
+            "description": "Not found\n\nReturns a JSON-RPC error (`-32601`) for a method that `2026-07-28` does not define, or a problem response for an unknown organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jsonrpc": {
+                      "type": "string",
+                      "enum": ["2.0"]
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "result": {},
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": ["code", "message"]
+                    }
+                  },
+                  "required": ["jsonrpc", "id", "error"]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -19793,6 +19895,7 @@
                       "slug": "sebastian_treutel",
                       "thumbnailUrl": null
                     },
+                    "revokedBy": null,
                     "secret": "cella-development_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz0123452H6a53"
                   }
                 },
@@ -19837,6 +19940,7 @@
                           "slug": "sebastian_treutel",
                           "thumbnailUrl": null
                         },
+                        "revokedBy": null,
                         "secret": "cella-development_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz0123452H6a53"
                       },
                       "x-tags": ["data", "service-accounts", "cella"]
@@ -20257,7 +20361,8 @@
                         "name": "Ford Thompson",
                         "slug": "ford_thompson68",
                         "thumbnailUrl": null
-                      }
+                      },
+                      "revokedBy": null
                     }
                   ],
                   "totalSize": 1
@@ -20442,6 +20547,7 @@
                     "slug": "sebastian_treutel",
                     "thumbnailUrl": null
                   },
+                  "revokedBy": null,
                   "secret": "cella-development_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz0123452H6a53"
                 },
                 "schema": {
@@ -20479,6 +20585,7 @@
                       "slug": "sebastian_treutel",
                       "thumbnailUrl": null
                     },
+                    "revokedBy": null,
                     "secret": "cella-development_sk_test_Ab3dEfGhIjKlMnOpQrStUvWxYz0123452H6a53"
                   },
                   "x-tags": ["data", "service-accounts", "cella"]

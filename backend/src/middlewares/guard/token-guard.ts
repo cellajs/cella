@@ -11,7 +11,7 @@ const presentsProof = (ctx: RequestContext) =>
   !!ctx.req.header('authorization')?.toLowerCase().startsWith('bearer ') || !!ctx.req.header('x-api-key');
 
 /**
- * Admits only the app's own access tokens; a request without a proof gets the RFC 9728 challenge.
+ * Admits only an access token issued for this organization's MCP endpoint; a request without a proof gets the RFC 9728 challenge.
  * No burst budget here: a tool call counts at the route it runs, and the endpoint's requests at `mcpRequestLimiter`.
  */
 export const tokenGuard = xMiddleware(
@@ -35,7 +35,7 @@ export const tokenGuard = xMiddleware(
     }
     await challengeRejection(ctx, ref, async () => {
       if (!jwt) throw unauthorized('access_token_required');
-      await setActorFromToken(ctx, jwt, [{ type: 'api', organizationId }, ref]);
+      await setActorFromToken(ctx, jwt, ref);
     });
     await next();
   },

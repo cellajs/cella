@@ -26,6 +26,8 @@ export const consentDetailsSchema = z.object({
   }),
   /** The redirect URI's host, or the URI for an app's own scheme, shown because a client's name proves nothing. */
   redirectHost: z.string(),
+  /** Whether the redirect URI is an `http` loopback address, which any program on the user's computer can listen on. */
+  loopback: z.boolean(),
   scopes: z.array(z.string()),
   /** Name of the organization the grant reaches; null when the user is not a member or the resource specifies none. */
   organization: z.string().nullable(),

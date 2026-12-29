@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockCdcActivity, mockProductRow } from './factories';
 
 vi.mock('../network/websocket-client', () => ({ wsClient: { send: vi.fn() } }));
-vi.mock('shared/utils/nanoid', () => ({ nanoid: () => 'mock-token' }));
 
 import { generateActivityId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
 import { wsClient } from '../network/websocket-client';
@@ -57,7 +56,6 @@ describe('sendProductMessagesToApi', () => {
     rows: SentRow[];
   }
 
-  const trace = { traceId: 'test', spanId: 'test' } as never;
   const sent = () => vi.mocked(wsClient.send).mock.calls.map((call) => call[0] as Sent);
   const inOrg = (organizationId: string, seq: number, extra: Record<string, unknown> = {}) => mockProductRow(seq, { organizationId, ...extra });
 
@@ -67,14 +65,14 @@ describe('sendProductMessagesToApi', () => {
 
   it('sends the rows of one place as one message, each row with its own seq', () => {
     // Sequence values of one place need not be contiguous: another place may hold 11.
-    sendProductMessagesToApi('attachment', [inOrg('org-a', 10), inOrg('org-a', 12), inOrg('org-a', 13)], trace);
+    sendProductMessagesToApi('attachment', [inOrg('org-a', 10), inOrg('org-a', 12), inOrg('org-a', 13)]);
 
     expect(wsClient.send).toHaveBeenCalledOnce();
     expect(sent()[0].rows.map((row) => row.seq)).toEqual([10, 12, 13]);
   });
 
   it('must not carry a range or a count: the API derives them from the rows', () => {
-    sendProductMessagesToApi('attachment', [inOrg('org-a', 10), inOrg('org-a', 12)], trace);
+    sendProductMessagesToApi('attachment', [inOrg('org-a', 10), inOrg('org-a', 12)]);
 
     const [message] = sent();
     expect(message.activity).not.toHaveProperty('seq');
@@ -88,7 +86,7 @@ describe('sendProductMessagesToApi', () => {
   it('splits the rows of two places into one message each, whatever their order', () => {
     // Interleaved on purpose: grouping must not depend on input order.
     const rows = [inOrg('org-a', 10), inOrg('org-b', 5), inOrg('org-a', 11), inOrg('org-b', 6), inOrg('org-b', 7)];
-    sendProductMessagesToApi('attachment', rows, trace);
+    sendProductMessagesToApi('attachment', rows);
 
     expect(wsClient.send).toHaveBeenCalledTimes(2);
     const orgA = sent().find((message) => message.ancestorIds.organizationId === 'org-a');
@@ -103,7 +101,7 @@ describe('sendProductMessagesToApi', () => {
     first.activity = { ...first.activity, actorId: 'writer-1', changedFields: ['name'] };
     const second = inOrg('org-a', 11);
     second.activity = { ...second.activity, actorId: 'writer-2', changedFields: ['description'] };
-    sendProductMessagesToApi('attachment', [first, second], trace);
+    sendProductMessagesToApi('attachment', [first, second]);
 
     const [message] = sent();
     expect(message.rows).toEqual([
@@ -116,7 +114,7 @@ describe('sendProductMessagesToApi', () => {
 
   it('must not send the content of a row, of one row or of several', () => {
     const content = { createdBy: 'u1', name: 'secret', description: 'body', filename: 'secret.png' };
-    sendProductMessagesToApi('attachment', [inOrg('org-a', 10, content), inOrg('org-b', 11, content), inOrg('org-b', 12)], trace);
+    sendProductMessagesToApi('attachment', [inOrg('org-a', 10, content), inOrg('org-b', 11, content), inOrg('org-b', 12)]);
 
     // Ids, the author and the columns a permission reads stay; names and bodies never reach the wire.
     expect(sent().map(({ ancestorIds, rows }) => [ancestorIds, rows[0].rowData])).toEqual([
@@ -128,7 +126,7 @@ describe('sendProductMessagesToApi', () => {
 
   it('carries where a moved row was on that row alone', () => {
     const moved = { ...inOrg('org-b', 11), movedFrom: { id: 'entity-11', organizationId: 'org-a' } };
-    sendProductMessagesToApi('attachment', [inOrg('org-b', 10), moved], trace);
+    sendProductMessagesToApi('attachment', [inOrg('org-b', 10), moved]);
 
     const [unmoved, movedRow] = sent()[0].rows;
     expect(unmoved).not.toHaveProperty('movedFrom');
@@ -142,7 +140,7 @@ describe('sendProductMessagesToApi', () => {
       activity: { ...row.activity, action: 'delete' as const },
     }));
 
-    sendProductMessagesToApi('attachment', rows, trace);
+    sendProductMessagesToApi('attachment', rows);
 
     expect(wsClient.send).toHaveBeenCalledOnce();
     const [message] = sent();
@@ -161,7 +159,7 @@ describe('sendMessageToApi', () => {
     const membership = { id: 'mem-1', userId: 'user-9', organizationId: 'org-a', role: 'member', channelType: 'organization' };
     const activity = { ...mockCdcActivity({ entityType: null, resourceType: 'membership', subjectId: 'mem-1' }), id: 'act-mem-1' };
 
-    sendMessageToApi(activity, membership, { traceId: 'test', spanId: 'test' } as never);
+    sendMessageToApi(activity, membership);
 
     const [message] = vi.mocked(wsClient.send).mock.calls[0] as [Record<string, unknown>];
     expect(message.rowData).toEqual(membership);

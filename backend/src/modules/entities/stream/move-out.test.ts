@@ -52,7 +52,6 @@ const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[])
       changedFields: null,
       ...row,
     })),
-    trace: null,
   });
 
 afterEach(() => {

@@ -5,7 +5,6 @@ import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
-import { resolveEntities } from '#/modules/entities/entities-queries';
 import { holdsLtiTabs, linkContext, ltiTabBlockReason, requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
@@ -22,13 +21,11 @@ import {
 import type {
   createLtiResourceLinkBodySchema,
   listLtiChannelTabsQuerySchema,
-  listLtiInstallationTabsQuerySchema,
   updateLtiResourceLinkBodySchema,
 } from '#/modules/lti-platform/lti-platform-schema';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { partitionByPermission } from '#/permissions/split-by-permission';
 import { log } from '#/utils/logger';
 
 /** Projects a resource link row for API responses before actor-ref hydration. */
@@ -102,37 +99,6 @@ export async function listLtiTabsOp(
         resourceLink: link ? { id: link.id, enabled: link.enabled, audience: link.audience } : null,
       },
     ];
-  });
-}
-
-/** Lists all tabs for an LTI installation across the organization; requires organization `update` permission. */
-export async function listLtiInstallationTabsOp(
-  ctx: UserContext & OrgContext,
-  installationId: string,
-  { orderBy }: z.infer<typeof listLtiInstallationTabsQuerySchema>,
-) {
-  const { organizationId } = ctx.var;
-  await getValidChannel(ctx, organizationId, 'organization', 'update');
-  const found = await findLtiInstallation(ctx, { id: installationId, organizationId });
-  if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-  const { archivedChannelIds } = ctx.var;
-
-  const links = await findLtiResourceLinks(ctx, { organizationId, installationId, direction: orderBy.direction });
-  const names = new Map<string, string>();
-  const deletable = new Set<string>();
-  for (const channelType of new Set(links.map((link) => link.channelType))) {
-    const ids = links.filter((link) => link.channelType === channelType).map((link) => link.channelId);
-    // Resolved without channel read checks: organization editors can audit all channels exposing members to an LTI tool.
-    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, organizationId })) names.set(channel.id, channel.name);
-    for (const id of (await partitionByPermission(ctx, 'update', channelType, ids)).allowedIds) deletable.add(id);
-  }
-  // Skip links whose channel was deleted between reads.
-  return links.flatMap((link) => {
-    const { id, channelType, channelId, enabled, audience } = link;
-    const channelName = names.get(channelId);
-    if (channelName === undefined) return [];
-    const blockReason = ltiTabBlockReason({ link, account: found.account, installation: found.installation, archivedChannelIds });
-    return [{ id, channelType, channelId, channelName, enabled, audience, blockReason, deletable: deletable.has(channelId) }];
   });
 }
 

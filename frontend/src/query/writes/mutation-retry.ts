@@ -1,14 +1,8 @@
 // review:unreviewed
 
 import type { Mutation, QueryClient } from '@tanstack/react-query';
-import { ApiError, isGatewayError, isNetworkError, isTransient, isUpdateRequired } from '~/lib/api';
+import { ApiError, isGatewayError, isTransient, isUpdateRequired } from '~/lib/api';
 import { reportNetworkFailure } from '~/lib/connectivity';
-
-/** Outlasts the connectivity probe: the mutation pauses offline and is persisted before the retries run out. */
-const maxNetworkRetries = 3;
-
-/** Retries only network failures, for offline-first mutations to enter the persisted queue. */
-export const mutationRetry = (failureCount: number, error: unknown): boolean => isNetworkError(error) && failureCount < maxNetworkRetries;
 
 /** True when the write outcome is undecided (transient failure, release mismatch, or DB write conflict). */
 export const isUndecided = (error: unknown): boolean =>

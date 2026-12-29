@@ -5,7 +5,7 @@ This page explains how services export [OpenTelemetry](https://opentelemetry.io/
 
 ### TL;DR
 
-Every Node service shares one OpenTelemetry setup (`shared/src/telemetry/otel.ts`) exporting traces, metrics, and logs to any OTLP endpoint. The browser reports errors, sessions, and page views separately to a Sentry DSN. One trace follows an HTTP request (from the browser when a DSN is configured); a second follows each database change from CDC back into the API.
+Every Node service shares one OpenTelemetry setup (`shared/src/telemetry/otel.ts`) exporting traces, metrics, and logs to any OTLP endpoint. The browser reports errors, sessions, and page views separately to a Sentry DSN. One trace follows an HTTP request (from the browser when a DSN is configured); a second follows each CDC flush, linked to the requests that wrote its changes.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ Every Node service shares one OpenTelemetry setup (`shared/src/telemetry/otel.ts
           ┌──────────────────────┼──────────────────────┐
           ▼                      ▼                      ▼
     backend image               cdc                    yjs
-    HTTP + DB spans,            per-change traces,     connection gauges
+    HTTP + DB spans,            per-flush traces,      connection gauges
     sync & schema metrics       replication gauges
           │                      │                      │
           └──────────────────────┼──────────────────────┘
@@ -25,7 +25,7 @@ Every Node service shares one OpenTelemetry setup (`shared/src/telemetry/otel.ts
           └── with DSN: traceparent + session.id on API calls ──▶ backend
 ```
 
-Every signal identifies its origin with `service.name` (`{slug}-<name>`, using `SERVICE` for backend-image processes), release (`RELEASE_SHA` or commit SHA, shared with the browser), environment (mode), and `service.instance.id` (per process on spans, metrics and the records of named events).
+Every signal identifies its origin with `service.name` (`{slug}-<name>`, using `SERVICE` for backend-image processes), release (`RELEASE_SHA` or commit SHA, shared with the browser), environment (mode), and `service.instance.id` (per process on spans, metrics and log records). Under `singleVM`, a CDC or Yjs relay inside the API process keeps its own `service.name`.
 
 ## Destination
 
@@ -41,11 +41,11 @@ monitoring: { otlpEndpoint: 'https://<monitor>/otlp' },
 OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer <key>
 ```
 
-`OTEL_EXPORTER_OTLP_ENDPOINT` overrides config with or without headers (useful for a local Collector). Standard `OTEL_*` variables apply; without `OTEL_TRACES_SAMPLER`, services sample every served request even if a caller marked its trace unsampled. Set headers as a runtime secret and other `OTEL_*` overrides under `env` in [description.yml](../infra/description.yml).
+`OTEL_EXPORTER_OTLP_ENDPOINT` overrides config with or without headers (useful for a local Collector). Services record every span, whatever a caller's `traceparent` flag says: no sampler variable is read. Set headers as a runtime secret and other `OTEL_*` overrides under `env` in [description.yml](../infra/description.yml).
 
 ### Browser reports
 
-The browser uses Sentry's SDK ([monitoring.ts](../../frontend/src/lib/monitoring.ts)) to send handled/unhandled errors, visible session duration, and route-template page views (`page.viewed`) to `monitoring.dsn` (allowed in CSP; requires `VITE_MONITORING=true` in dev and tunnel). It never exports OTLP, and **never** sends spans, web vitals, replays, cookies, full URLs, or free-text referrers/UTMs.
+The browser uses Sentry's SDK ([monitoring.ts](../../frontend/src/lib/monitoring.ts)) to send handled/unhandled errors, visible session duration, and route-template page views (`page.viewed`) to `monitoring.dsn` (allowed in CSP; requires `VITE_MONITORING=true` in dev and tunnel). It never exports OTLP, and **never** sends spans, web vitals, replays, cookies, page addresses (a report carries the route pattern), or free-text referrers/UTMs.
 
 ## App counts
 
@@ -55,7 +55,7 @@ Monitors can trigger an on-demand count export with `POST /public/metrics:send-c
 
 A named event is an act a monitor counts, such as `membership.created` or `auth.sign_in`. Its type is an object and a verb in the past tense, lowercase with a dot between.
 
-Most named events come from CDC. Once a flush commits, CDC sends one record for each activity on its export list. An activity delivered again sends nothing. A process stop right after the commit, or a burst above the log queue, loses records. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
+Most named events come from CDC. Once a flush commits, CDC sends one record for each activity on its export list. An activity delivered again sends nothing. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts). CDC also sends `sync.rebuilt` after a rebuild of sync counters, split by reason: one per rebuilt organization, or one without an organization when all were rebuilt.
 
 The list counts:
 
@@ -74,12 +74,20 @@ The record leaves through the OpenTelemetry Logs API to the same destination as 
 - the detail a count splits by, under its own key, and `event.split_by`, which holds its key
 - the place's ids, under the names a log record gives them: `tenant.kind`, `organization.id`, `user.id` and `request.id`
 
-A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. The record of an auth activity, such as a sign-in, holds neither its subject nor its other details: the activity keeps them. A record CDC sends carries the moment of its change and links to the span its write ran in.
+A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. The record of an auth activity, such as a sign-in, holds neither its subject nor its other details: the activity keeps them. The record of an activity carries the moment of its change and links to the span its write ran in.
+
+A record can be lost, and nothing sends it again. The stored activities keep the facts and `app.counts` corrects the totals. A day's count of an act, such as sign-ups, stays short. A record is lost when:
+
+- the process stops right after the commit
+- a burst holds more records than the log queue takes
+- the destination stays away longer than an export waits, about 10 seconds
+- the read of the tenants' kinds fails after the commit
+- the commit succeeds and its confirmation is lost: the replay finds the activities recorded and sends nothing
 
 ## Instrumenting a service
 
 - **Standalone process** (use CDC as reference): configure [pino.ts](../../cdc/src/lib/pino.ts) and [tracing.ts](../../cdc/src/lib/tracing.ts), start telemetry first in [main.ts](../../cdc/src/main.ts) with graceful shutdown flush, and mount [health-endpoint.ts](../../shared/src/service/health-endpoint.ts) if serving HTTP.
-- **Backend-image `SERVICE`:** Bare-import [backend/src/lib/tracing.ts](../../backend/src/lib/tracing.ts) on the entry file's first line before `pg` loads (otherwise DB queries produce no spans). Services on `createBaseApp` declare `traceRequests` in config; standalone CDC and Yjs run without HTTP instrumentation.
+- **Backend-image `SERVICE`:** Import [backend/src/lib/tracing.ts](../../backend/src/lib/tracing.ts) in the entry file: it patches `pg` and `http` whatever loaded them first. `instrumentRequest` opens every server span. `createBaseApp` mounts it, and a listener built without `createBaseApp` mounts it first. Standalone CDC and Yjs run without HTTP instrumentation.
 - **Metrics:** Use observable gauges for runtime state (callbacks must finish within `otel.callbackTimeoutMs`) and counters/histograms for request work. Pass units separately via `unit` (e.g. `process.memory.usage` with `unit: 'By'`). Pass the main DB pool as `pool` to `createOtelSDK` (exports every minute, override via `OTEL_METRIC_EXPORT_INTERVAL`).
 - **Manual spans:** Use `@opentelemetry/api` directly (or CDC's `withSpan()`). Write the span name as a prefixed literal where the span starts and add its row to [What is emitted](#what-is-emitted), share attribute builders where reused, and use dotted `lower_snake_case` attribute keys.
 
@@ -87,36 +95,33 @@ A record holds no email address, name, IP address or sign-in session. Its `user.
 
 | Family | Emitted by | What it shows |
 | --- | --- | --- |
-| HTTP, outbound fetch, Postgres query | Backend | Server spans (excluding untraced routes and favicon) and child SQL spans (parameterized text only) |
+| HTTP, outbound fetch, Postgres query | Backend | Server spans (excluding untraced routes and favicon), client spans with the origin of the address alone, and child SQL spans (parameterized text only) |
 | `db.transaction` | Backend | Transaction spans with connection wait, open, and commit/rollback timings as attributes |
 | `db.tenant_wait` | Backend | Wait time when a tenant hits its per-tenant DB pool cap |
 | `request.route`, `request.method` | Backend | Propagated onto child query/transaction spans (outer route for internal dispatches; omitted on jobs/OAuth/async work) |
 | `job <name>` | Jobs service | Root span per cron run or queue batch, recording exceptions with `ERROR` status on failure |
-| `cdc.activity.create` | CDC | One span per flush that records its activities |
-| `cdc.message.send` | CDC | One span per message handed to the API, with `cdc.lsn`, `cdc.tag` and `cdc.table` |
-| `sync.activitybus.receive` | Backend | The API receiving a CDC message, as a child of the `cdc.message.send` span |
+| `cdc.flush` | CDC | One span per flush that records its activities and hands them to the API, with `cdc.lsn`, `cdc.changes`, `cdc.acts` and a link to each request trace that wrote |
 | `nodejs.eventloop.*`, `v8js.*`, `process.*` | Every service | Event loop lag/utilization, heap/GC, RSS memory vs limit, CPU, uptime |
 | `db.client.connection.*` | Every service | Main pool active/idle connections, max size, waiting requests |
 | `postgresql.*` | Jobs service | Server session counts vs limit, lock waits, replication slot WAL lag |
-| `user.count`, `organization.count` | Jobs service | Verified accounts and organizations (excluding test tenants), counted every 15 minutes |
 | `sync.*` | Backend | CDC change ingestion and SSE fan-out |
 | `cdc.*` | CDC | WAL messages, recorded activities, replication status, API socket health |
 | `yjs.*` | Yjs | Open connections, documents, and active clients |
 
-**Logs:** Log records attach their active trace/span IDs, map logged errors to `exception.*`, and keep request log bodies free of raw paths (path/query go into redacted attributes). CamelCase IDs (`tenantKind`, `organizationId`, `userId`, `requestId`) map automatically to dotted OTel keys (`tenant.kind`, `organization.id`, `user.id`, `request.id`), **except `sessionId`**, which is never mapped to `session.id` because `session.id` identifies the browser page load.
+**Logs:** A service's SDK exports its log lines in process. A record takes the trace and span of the moment it is logged, and maps a logged error to `exception.*`. The request line stays on the console: a monitor reads a request from its server span. CamelCase IDs (`tenantKind`, `organizationId`, `userId`, `requestId`) map automatically to dotted OTel keys (`tenant.kind`, `organization.id`, `user.id`, `request.id`), **except `sessionId`**, which is never mapped to `session.id` because `session.id` identifies the browser page load.
 
-A log line whose sampled span records its exception carries `spanHoldsException`, and repeats of it are counted apart from other lines: a monitor counts that exception from the span alone.
+A log line whose span records its exception carries `spanHoldsException`: a monitor counts that exception from the span alone.
 
 ## Redaction
 
-`redactText` ([redact.ts](../../shared/src/telemetry/redact.ts)) strips secrets from URLs (magic links, OAuth callbacks) in any text, and `redactValues` applies it to every string of a span, a log line, a log record, and a browser report. [redacting-processors.ts](../../shared/src/telemetry/redacting-processors.ts) runs before export and also drops caller IP addresses. A test fails on a route parameter whose name ends like a secret until `secretPathTemplates` or `sensitiveQueryKeys` covers it.
+`redactText` ([redact.ts](../../shared/src/telemetry/redact.ts)) strips secrets from URLs (magic links, OAuth callbacks) in any text, and `redactValues` applies it to every string of a span, a log line, a log record, and a browser report. [redacting-processors.ts](../../shared/src/telemetry/redacting-processors.ts) runs before export and also drops caller IP addresses. A client span keeps only the origin of `url.full`. A test fails on a route parameter whose name ends like a secret until `secretPathTemplates` or `sensitiveQueryKeys` covers it.
 
 ## Trace correlation
 
-An edit produces two traces joined by its activity row:
+An edit produces two traces joined by its activity row and a span link:
 
 - **Request trace:** Started by the API server span (or continued from the browser's `traceparent` when a DSN is configured).
-- **Change trace:** Started by CDC per change and continued via `_trace` in `sync.activitybus.receive`; the activity row records the originating request's trace ID. SSE frames carry no trace context.
+- **Change trace:** Started by CDC per flush. Its `cdc.flush` span links to the request traces that wrote, and the activity row records the originating request's trace ID. SSE frames carry no trace context.
 
 Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.kind`, `organization.id`/`name`/`timezone`, and `request.background`.
 
@@ -134,7 +139,7 @@ A request the error handler responds to with an error below 500 is a rejection, 
 - `rejection.status`: the error's own status, also when the response to a rejected navigation is a redirect
 - `rejection.reason`: why, where one type has several causes, as a lower snake case word such as `csrf` or a limiter's key
 
-A monitor counts a rejection by its `rejection.type`, whatever the span's status. A reason can be finer than the response: the span tells a revoked API key from an expired one, and the client reads `invalid_api_key` for both, as for an unknown key.
+A rejected MCP tool call records them on the internal span of the route it runs, which shares the outer request's id. A monitor counts a rejection by its `rejection.type`, whatever the span's status. A reason can be finer than the response: the span tells a revoked API key from an expired one, and the client reads `invalid_api_key` for both, as for an unknown key.
 
 A request span records an exception only for a crash.
 

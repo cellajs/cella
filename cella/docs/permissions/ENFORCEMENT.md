@@ -59,7 +59,7 @@ Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is r
 | Organization in the URL is missing, not bound to the actor, or not the API key's organization, or its tenant is inactive | `403` `forbidden`, `resource: 'tenant'` | One uniform response states "not yours" and confirms no ID |
 | Unreadable or missing resource inside an organization (channel, product, home channel in list/create, invitation), or the organization itself for a bound actor who cannot read it | `404` `not_found`, `entityType` | Returning 403 would confirm the ID exists (tokens missing a secondary entity scope also get 404, except on create's home channel) |
 | Denied action on a readable row, denied create in a readable home, or bulk call where nothing is allowed | `403` `forbidden`, `entityType` | Caller can already read the target |
-| API key or access token lacks all scopes declared by the route | `403` `forbidden`, `reason: 'insufficient_scope'`, `scope` | Runs before loading any row; confirms no ID |
+| API key or access token lacks all scopes declared by the route | `403` `forbidden`, `reason: 'insufficient_scope'`, `scope` | Runs before loading any row; confirms no ID; an access token also gets a step-up challenge |
 | Channel members, invitation list, or invite request without `user` read at that channel | `403` `forbidden`, `entityType: 'user'` | Caller can read the channel; identifies the unreadable entity type |
 | Write inside or targeting an archived channel | `403` `channel_archived`, `entityType` | Identifies the blocking archive state |
 | Assigning a higher role, or acting on a higher-ranked member or service account | `403` `forbidden`, `reason: 'role_exceeds_actor'`, `role` | Identifies the disallowed role |

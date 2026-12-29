@@ -17,7 +17,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Radio options as tiles: the selected tile takes `border-primary` from `has-data-checked`. */
+/** Radio options as tiles: the selected tile takes a tint from `has-data-checked`, and its radio a `border-primary` ring. */
 export const RadioCards: Story = {
   render: () => (
     <RadioGroup defaultValue="daily" className="lg:grid-cols-3" aria-label="Email digest">

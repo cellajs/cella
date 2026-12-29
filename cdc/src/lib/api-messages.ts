@@ -3,7 +3,6 @@
 import type { ProductEntityType } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import { objectKeys } from 'shared/utils/object-keys';
-import type { TraceContext } from '#/lib/activity-bus';
 import type { CdcMessageInput } from '#/lib/cdc-socket';
 import { activitySchema } from '#/modules/activities/activities-schema';
 import { pick } from '#/utils/pick';
@@ -37,12 +36,11 @@ export function actId(messageLsn: string): string {
 }
 
 /** Sends a non-product row message; throws on failure to abort the flush and retry. */
-export function sendMessageToApi(activity: RecordedActivity, rowData: CdcRowData, traceContext: TraceContext): void {
+export function sendMessageToApi(activity: RecordedActivity, rowData: CdcRowData): void {
   wsClient.send({
     activity: pick(activity, objectKeys(activitySchema.shape)),
     rowData,
     requestId: activity.requestId ?? undefined,
-    _trace: traceContext,
   });
 }
 
@@ -61,7 +59,7 @@ function ancestorIdsOf(rowData: CdcRowData): Record<string, string | null> {
 }
 
 /** Builds one message from rows with equal `ancestorIdsOf`. */
-function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcMessageInput {
+function buildProductMessage(productType: ProductEntityType, rows: ProductRow[]): CdcMessageInput {
   const { type, action, organizationId } = rows[0].activity;
   // Product tables enforce NOT NULL on `organization_id`; a missing organizationId already fails delta planning.
   if (!organizationId) throw new Error(`A ${productType} activity without its organization`);
@@ -79,12 +77,11 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[],
         ...(movedFrom ? { movedFrom } : {}),
       };
     }),
-    _trace: traceContext,
   };
 }
 
 /** Sends product rows, one message per place; throws on failure (each row carries its `seq` because org-wide ordering has gaps per place). */
-export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): void {
+export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[]): void {
   const places = Map.groupBy(rows, (row) => JSON.stringify(ancestorIdsOf(row.rowData)));
-  for (const place of places.values()) wsClient.send(buildProductMessage(productType, place, traceContext));
+  for (const place of places.values()) wsClient.send(buildProductMessage(productType, place));
 }

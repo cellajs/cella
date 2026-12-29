@@ -111,7 +111,7 @@ describe('share page', () => {
     await vi.waitFor(() => expect(sentItems().some(([{ type }]) => type === 'event')).toBe(true));
 
     const [, event] = sentItems().find(([{ type }]) => type === 'event') ?? [];
-    expect(event?.exception?.values[0].stacktrace?.frames[0].filename).toBe(`${window.location.origin}${pagePath}#code=[REDACTED]`);
+    expect(event?.exception?.values[0].stacktrace?.frames[0].filename).toBe(`${window.location.origin}/share/$entityType`);
     expect(reads.logged).toContainEqual(['page.viewed', expect.objectContaining({ 'url.template': '/share/$entityType' })]);
     expect(JSON.stringify([sentry.sent, reads.logged])).not.toContain(code);
   });

@@ -20,28 +20,3 @@ export const mockConnectionResponse = (key = 'connection:default') =>
     updatedBy: null,
     ...mockTimestamps(),
   }));
-
-export const mockLtiConnectionResponse = (key = 'connection:lti') =>
-  withFakerSeed(key, () => ({
-    id: mockUuid(),
-    organizationId: mockUuid(),
-    kind: 'lti' as const,
-    federation: null,
-    issuer: 'https://lms.example.com',
-    clientId: '10000000000123',
-    claimValues: [],
-    name: 'lms.example.com',
-    status: 'active' as const,
-    jitProvisioning: false,
-    config: {
-      authorizationEndpoint: 'https://lms.example.com/lti/authorize',
-      tokenEndpoint: 'https://lms.example.com/oauth/token',
-      authorizationServer: 'https://lms.example.com',
-      jwksUri: 'https://lms.example.com/oauth/jwks',
-      productFamilyCode: 'moodle',
-      version: '4.5',
-    },
-    createdBy: mockActorRef(`${key}:created-by`),
-    updatedBy: null,
-    ...mockTimestamps(),
-  }));

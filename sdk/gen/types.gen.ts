@@ -406,6 +406,81 @@ export type User = {
 };
 
 /**
+ * Registered LTI platform with the number of contexts it launched.
+ */
+export type LtiConnection = Connection & {
+  /**
+   * Number of LTI contexts last launched through this connection.
+   */
+  contextCount: number;
+  /**
+   * Number of those contexts whose last member import did not complete.
+   */
+  issueCount: number;
+  /**
+   * Reason the latest member import failed when it applies to every context of the connection, otherwise null.
+   */
+  importIssue: 'register_again' | 'scope_not_granted' | 'token_rejected' | null;
+};
+
+/**
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
+ */
+export type Connection = {
+  id: string;
+  organizationId: string;
+  kind: 'sso' | 'lti';
+  federation: string | null;
+  issuer: string | null;
+  clientId: string | null;
+  claimValues: Array<string>;
+  name: string;
+  status: 'pending' | 'active' | 'disabled';
+  jitProvisioning: boolean;
+  config:
+    | {
+        /**
+         * Platform OIDC authorization endpoint used for LTI login.
+         */
+        authorizationEndpoint: string;
+        /**
+         * Platform token endpoint used for LTI Advantage services.
+         */
+        tokenEndpoint: string;
+        /**
+         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
+         */
+        authorizationServer?: string;
+        /**
+         * Platform JWKS URL used to verify signed launches.
+         */
+        jwksUri: string;
+        /**
+         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
+         */
+        pageOrigin?: string;
+        /**
+         * Platform product identifier, such as `canvas` or `moodle`.
+         */
+        productFamilyCode: string;
+        /**
+         * Platform version string.
+         */
+        version: string;
+      }
+    | {
+        /**
+         * Institution IdP entity IDs passed as `login_hint`.
+         */
+        idpEntityIds?: Array<string>;
+      };
+  createdAt: string;
+  createdBy: ActorRef | null;
+  updatedAt: string | null;
+  updatedBy: ActorRef | null;
+};
+
+/**
  * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
  */
 export type Bundle = {
@@ -467,63 +542,6 @@ export type Bundle = {
    */
   expiresAt: string | null;
   organizationId: string;
-};
-
-/**
- * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
- */
-export type Connection = {
-  id: string;
-  organizationId: string;
-  kind: 'sso' | 'lti';
-  federation: string | null;
-  issuer: string | null;
-  clientId: string | null;
-  claimValues: Array<string>;
-  name: string;
-  status: 'pending' | 'active' | 'disabled';
-  jitProvisioning: boolean;
-  config:
-    | {
-        /**
-         * Platform OIDC authorization endpoint used for LTI login.
-         */
-        authorizationEndpoint: string;
-        /**
-         * Platform token endpoint used for LTI Advantage services.
-         */
-        tokenEndpoint: string;
-        /**
-         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
-         */
-        authorizationServer?: string;
-        /**
-         * Platform JWKS URL used to verify signed launches.
-         */
-        jwksUri: string;
-        /**
-         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
-         */
-        pageOrigin?: string;
-        /**
-         * Platform product identifier, such as `canvas` or `moodle`.
-         */
-        productFamilyCode: string;
-        /**
-         * Platform version string.
-         */
-        version: string;
-      }
-    | {
-        /**
-         * Institution IdP entity IDs passed as `login_hint`.
-         */
-        idpEntityIds?: Array<string>;
-      };
-  createdAt: string;
-  createdBy: ActorRef | null;
-  updatedAt: string | null;
-  updatedBy: ActorRef | null;
 };
 
 /**
@@ -691,7 +709,20 @@ export type LtiInstallation = {
    * `pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`.
    */
   status: 'pending' | 'active' | 'disabled';
+  /**
+   * Number of channels where the tool has a tab, enabled or disabled, per channel type; types without a tab are left out.
+   */
+  tabCounts: Array<{
+    channelType: 'organization';
+    count: number;
+  }>;
   approvedAt: string | null;
+  approvedBy: ActorRef | null;
+  /**
+   * Timestamp when the tool was disabled, or null while it is not.
+   */
+  disabledAt: string | null;
+  disabledBy: ActorRef | null;
   createdAt: string;
   updatedAt: string | null;
   createdBy: ActorRef | null;
@@ -991,6 +1022,7 @@ export type ApiKey = {
   revokedAt: string | null;
   createdBy: ActorRef | null;
   createdAt: string;
+  revokedBy: ActorRef | null;
 };
 
 /**
@@ -4246,6 +4278,233 @@ export type SendStepUpCodeResponses = {
 
 export type SendStepUpCodeResponse = SendStepUpCodeResponses[keyof SendStepUpCodeResponses];
 
+export type ListLtiConnectionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
+     */
+    pageToken?: string;
+    /**
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
+     */
+    maxPageSize?: number;
+    /**
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
+     */
+    skip?: number;
+  };
+  url: '/organizations/{organizationId}/lti-connections';
+};
+
+export type ListLtiConnectionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
+
+export type ListLtiConnectionsResponses = {
+  /**
+   * LTI connections
+   */
+  200: {
+    results: Array<LtiConnection>;
+    /**
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
+     */
+    totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
+    /**
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
+
+export type CreateLtiRegistrationLinkData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections:create-registration-link';
+};
+
+export type CreateLtiRegistrationLinkErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
+
+export type CreateLtiRegistrationLinkResponses = {
+  /**
+   * Registration link
+   */
+  200: {
+    /**
+     * URL to open or hand over, carrying a one-use token.
+     */
+    url: string;
+    /**
+     * Timestamp when the URL expires if unused.
+     */
+    expiresAt: string;
+  };
+};
+
+export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
+
+export type DeleteLtiConnectionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    ltiConnectionId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
+};
+
+export type DeleteLtiConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
+
+export type DeleteLtiConnectionResponses = {
+  /**
+   * Connection deleted
+   */
+  204: void;
+};
+
+export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
+
+export type UpdateLtiConnectionData = {
+  body: {
+    /**
+     * A disabled connection rejects launches and the sessions they started.
+     */
+    status: 'active' | 'disabled';
+  };
+  path: {
+    organizationId: string;
+    ltiConnectionId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
+};
+
+export type UpdateLtiConnectionErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type UpdateLtiConnectionError = UpdateLtiConnectionErrors[keyof UpdateLtiConnectionErrors];
+
+export type UpdateLtiConnectionResponses = {
+  /**
+   * LTI connection updated
+   */
+  200: LtiConnection;
+};
+
+export type UpdateLtiConnectionResponse = UpdateLtiConnectionResponses[keyof UpdateLtiConnectionResponses];
+
 export type ListLtiContextsData = {
   body?: never;
   path: {
@@ -4272,6 +4531,10 @@ export type ListLtiContextsData = {
      * Filter contexts to the ones mapped to a single channel.
      */
     channelId?: string;
+    /**
+     * Return only contexts whose last member import did not complete.
+     */
+    hasImportIssue?: 'true' | 'false' | boolean;
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
@@ -5202,176 +5465,6 @@ export type UpdateConnectionResponses = {
 
 export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
 
-export type ListLtiConnectionsData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-  };
-  url: '/organizations/{organizationId}/lti-connections';
-};
-
-export type ListLtiConnectionsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListLtiConnectionsError = ListLtiConnectionsErrors[keyof ListLtiConnectionsErrors];
-
-export type ListLtiConnectionsResponses = {
-  /**
-   * LTI connections
-   */
-  200: {
-    results: Array<Connection>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
-     */
-    totalCapped?: true;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListLtiConnectionsResponses];
-
-export type CreateLtiRegistrationLinkData = {
-  body?: never;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/lti-connections:create-registration-link';
-};
-
-export type CreateLtiRegistrationLinkErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CreateLtiRegistrationLinkError = CreateLtiRegistrationLinkErrors[keyof CreateLtiRegistrationLinkErrors];
-
-export type CreateLtiRegistrationLinkResponses = {
-  /**
-   * Registration link
-   */
-  200: {
-    /**
-     * URL to open or hand over, carrying a one-use token.
-     */
-    url: string;
-    /**
-     * Timestamp when the URL expires if unused.
-     */
-    expiresAt: string;
-  };
-};
-
-export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkResponses[keyof CreateLtiRegistrationLinkResponses];
-
-export type DeleteLtiConnectionData = {
-  body?: never;
-  path: {
-    organizationId: string;
-    ltiConnectionId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/lti-connections/{ltiConnectionId}';
-};
-
-export type DeleteLtiConnectionErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLtiConnectionErrors];
-
-export type DeleteLtiConnectionResponses = {
-  /**
-   * Connection deleted
-   */
-  204: void;
-};
-
-export type DeleteLtiConnectionResponse = DeleteLtiConnectionResponses[keyof DeleteLtiConnectionResponses];
-
 export type CheckSlugData = {
   body: {
     slug: string;
@@ -5629,7 +5722,7 @@ export type CatchUpMyStreamResponses = {
    */
   200: {
     /**
-     * Per-organization catchup state containing signal counters and optional jitter window.
+     * Per-organization catchup state containing signal counters, the sync counter generation and the jitter window.
      */
     organizations: {
       [key: string]: {
@@ -5639,6 +5732,10 @@ export type CatchUpMyStreamResponses = {
         signals: {
           [key: string]: number;
         };
+        /**
+         * Number of the last rebuild of the organization's sync counters, `0` without one. Clients holding a different number must refetch the organization's synced data and reset its lane cursors to the returned frontiers.
+         */
+        generation: number;
         /**
          * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately.
          */
@@ -5660,10 +5757,6 @@ export type CatchUpMyStreamResponses = {
        */
       lastMoveSeq?: number;
     }>;
-    /**
-     * Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers.
-     */
-    generation: number;
   };
 };
 
@@ -5878,115 +5971,6 @@ export type ListLtiInstallationsResponses = {
 
 export type ListLtiInstallationsResponse = ListLtiInstallationsResponses[keyof ListLtiInstallationsResponses];
 
-export type ListLtiInstallationTabsData = {
-  body?: never;
-  path: {
-    organizationId: string;
-    ltiInstallationId: string;
-  };
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-    /**
-     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
-     */
-    orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
-  };
-  url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs';
-};
-
-export type ListLtiInstallationTabsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListLtiInstallationTabsError = ListLtiInstallationTabsErrors[keyof ListLtiInstallationTabsErrors];
-
-export type ListLtiInstallationTabsResponses = {
-  /**
-   * LTI installation tabs
-   */
-  200: {
-    results: Array<{
-      /**
-       * Resource link ID, sent as `resource_link.id` in launches.
-       */
-      id: string;
-      channelType: 'organization';
-      channelId: string;
-      /**
-       * Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID.
-       */
-      enabled: boolean;
-      /**
-       * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
-       */
-      audience: 'members' | 'editors';
-      channelName: string;
-      /**
-       * Error code explaining why the tab cannot be placed, enabled or opened, or null when allowed.
-       */
-      blockReason:
-        | 'lti_tab_switched_off'
-        | 'lti_installation_not_active'
-        | 'lti_tab_type_holds_no_tabs'
-        | 'lti_tab_type_not_allowed'
-        | 'lti_tab_channel_archived'
-        | null;
-      /**
-       * Whether the caller has permission to update the channel and remove this tab.
-       */
-      deletable: boolean;
-    }>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
-     */
-    totalCapped?: true;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListLtiInstallationTabsResponse = ListLtiInstallationTabsResponses[keyof ListLtiInstallationTabsResponses];
-
 export type ApproveLtiInstallationData = {
   body?: never;
   path: {
@@ -6168,12 +6152,12 @@ export type ListLtiTabsData = {
      * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
+    channelId: string;
+    channelType: 'organization';
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
-    channelId: string;
-    channelType: 'organization';
   };
   url: '/organizations/{organizationId}/lti-tabs';
 };
@@ -6295,12 +6279,12 @@ export type ListLtiResourceLinksData = {
      * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
+    channelId: string;
+    channelType: 'organization';
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
-    channelId: string;
-    channelType: 'organization';
   };
   url: '/organizations/{organizationId}/lti-resource-links';
 };
@@ -6739,7 +6723,7 @@ export type GetMcpProtectedResourceMetadataResponses = {
 export type GetMcpProtectedResourceMetadataResponse = GetMcpProtectedResourceMetadataResponses[keyof GetMcpProtectedResourceMetadataResponses];
 
 export type ReceiveMcpMessageData = {
-  body: Array<unknown> | unknown | null;
+  body: unknown;
   path: {
     organizationId: string;
   };
@@ -6750,8 +6734,19 @@ export type ReceiveMcpMessageData = {
 export type ReceiveMcpMessageErrors = {
   /**
    * Bad request
+   *
+   * Returns a JSON-RPC error for an unsupported `MCP-Protocol-Version` (`-32022`, with the `supported` revisions). Under `2026-07-28` it also reports an invalid message (`-32600`), a `_meta` without the required fields (`-32602`) and headers that differ from the body (`-32020`). A request that fails validation gets a problem response.
    */
-  400: BadRequestError;
+  400: {
+    jsonrpc: '2.0';
+    id: string | number | null;
+    result?: unknown;
+    error: {
+      code: number;
+      message: string;
+      data?: unknown;
+    };
+  };
   /**
    * Unauthorized
    */
@@ -6773,8 +6768,19 @@ export type ReceiveMcpMessageErrors = {
   };
   /**
    * Not found
+   *
+   * Returns a JSON-RPC error (`-32601`) for a method that `2026-07-28` does not define, or a problem response for an unknown organization.
    */
-  404: NotFoundError;
+  404: {
+    jsonrpc: '2.0';
+    id: string | number | null;
+    result?: unknown;
+    error: {
+      code: number;
+      message: string;
+      data?: unknown;
+    };
+  };
   /**
    * Payload too large
    */
@@ -6794,34 +6800,21 @@ export type ReceiveMcpMessageError = ReceiveMcpMessageErrors[keyof ReceiveMcpMes
 export type ReceiveMcpMessageResponses = {
   /**
    * JSON-RPC response
-   *
-   * A batch gets an array of them.
    */
-  200:
-    | {
-        jsonrpc: '2.0';
-        id: string | number | null;
-        result?: unknown;
-        error?: {
-          code: number;
-          message: string;
-          data?: unknown;
-        };
-      }
-    | Array<{
-        jsonrpc: '2.0';
-        id: string | number | null;
-        result?: unknown;
-        error?: {
-          code: number;
-          message: string;
-          data?: unknown;
-        };
-      }>;
+  200: {
+    jsonrpc: '2.0';
+    id: string | number | null;
+    result?: unknown;
+    error?: {
+      code: number;
+      message: string;
+      data?: unknown;
+    };
+  };
   /**
-   * Notification accepted
+   * Message accepted
    *
-   * All messages were notifications or responses requiring no reply.
+   * The message was a notification or a response, which gets no reply.
    */
   202: unknown;
 };

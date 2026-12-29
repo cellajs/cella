@@ -20,11 +20,13 @@ import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { useCan } from '~/modules/entities/use-can';
 import { countOpenShares, useShareFilter } from '~/modules/share/use-share-filter';
-import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsSearch>;
+interface AttachmentsTableBarProps extends AttachmentsTableProps, Omit<BaseTableBarProps<Attachment, AttachmentsSearch>, 'queryKey'> {
+  /** The rows the table shows after its search and filters; null while the list loads. */
+  total: number | null;
+}
 
-export function AttachmentsTableBar({ channel, selection, searchVars, filters, setSearch, columnState, queryKey }: AttachmentsTableBarProps) {
+export function AttachmentsTableBar({ channel, selection, searchVars, filters, setSearch, columnState, total }: AttachmentsTableBarProps) {
   const { t } = useTranslation();
   const canUpload = useCanUploadAttachments(channel);
   const { open, keptCount } = useAttachmentsUploadDialog(channel);
@@ -37,8 +39,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
-  const total = useListQueryTotal(queryKey);
-  // The edit hint shows from the first response with rows: a search or sort that waits for its response never hides it.
+  // The edit hint shows once the table held rows: a search that finds none keeps it.
   const [hasRows, setHasRows] = useState(false);
   if (!hasRows && total) setHasRows(true);
 
@@ -55,7 +56,8 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey }}
+      {...{ filters, searchVars, total }}
+      allowOfflineSearch
       viewMenu={columnState}
       resource="c:attachment"
       searchName="attachmentSearch"

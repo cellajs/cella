@@ -3,10 +3,11 @@
 import { getOpenApiMetadata } from '@asteasolutions/zod-to-openapi';
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import type { GenOperationExtensions } from 'sdk/docs-types';
-import { accessScopes, type ConfigSwitch } from 'shared';
+import type { ConfigSwitch } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
-import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
+import type { XMcpTool } from '#/core/openapi-extensions';
+import { apiErrorSchema } from '#/schemas/api-error-schemas';
 
 /** A tool as `tools/list` returns it. */
 export interface McpToolDescriptor {
@@ -16,7 +17,7 @@ export interface McpToolDescriptor {
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
-  /** Extension field specifying the required token scope for upfront client authorization. */
+  /** Extension field listing the token scopes the route accepts, any one of them, for upfront client authorization; empty on a public route. */
   _meta: { scope: string };
 }
 
@@ -64,7 +65,7 @@ function withoutStx(schema: z.ZodType): z.ZodType {
   return schema;
 }
 
-/** JSON Schema for `tools/list`, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
+/** JSON Schema for `tools/list`, open to new members in an output, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
 function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
   const json = z.toJSONSchema(schema, {
     io,
@@ -73,6 +74,8 @@ function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string,
       const meta = zodSchema instanceof z.ZodType ? getOpenApiMetadata(zodSchema) : undefined;
       if (meta?.description && !jsonSchema.description) jsonSchema.description = meta.description;
       if (meta?.example !== undefined && jsonSchema.examples === undefined) jsonSchema.examples = [meta.example];
+      // A client validates results against the tool list it cached: a closed object would reject a member added since.
+      if (io === 'output' && jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
     },
   });
   if (io === 'input' && json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
@@ -89,7 +92,13 @@ function extractOutputSchema(route: RouteConfig): Record<string, unknown> | unde
   return json.type === 'object' ? json : undefined;
 }
 
-/** Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals. */
+/** Problem members left out of an outcome's detail: every fixed one but `entityType`, and `field`, which leads the text. */
+const omittedMembers = new Set([...Object.keys(apiErrorSchema.omit({ entityType: true }).shape), 'field']);
+
+/**
+ * Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals.
+ * The detail ends with the problem's other members as JSON, such as `retryAfter` or `reason`; a 5xx adds `retryAfter` alone.
+ */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
@@ -97,8 +106,11 @@ async function toOutcome(response: Response): Promise<McpToolOutcome> {
   if (response.status === 403 && problem.reason === 'insufficient_scope' && typeof problem.scope === 'string')
     return { ok: false, missingScope: problem.scope };
   const type = typeof problem.type === 'string' ? problem.type : undefined;
-  if (response.status >= 500) return { ok: false, type: type ?? 'server_error', detail: 'Internal server error' };
-  const detail = typeof problem.detail === 'string' ? problem.detail : response.statusText;
+  const failed = response.status >= 500;
+  const members = Object.entries(problem).filter(([key]) => (failed ? key === 'retryAfter' : !omittedMembers.has(key)));
+  const suffix = members.length ? ` ${JSON.stringify(Object.fromEntries(members))}` : '';
+  if (failed) return { ok: false, type: type ?? 'server_error', detail: `Internal server error${suffix}` };
+  const detail = `${typeof problem.detail === 'string' ? problem.detail : response.statusText}${suffix}`;
   return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
 }
 
@@ -131,9 +143,10 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExten
   const paramKeys = Object.keys(params.shape);
   const queryKeys = Object.keys(query.shape);
   const method = route.method.toUpperCase();
-  const action = toolAction(method);
-  const isRead = action === 'read';
-  const scope = accessScopes.required(spec.entity, action);
+  // `createXRoute` writes the scopes the route's guard checks into its `security`, one alternative each.
+  const scopes = (route.security ?? []).flatMap(({ oauth2 = [] }) => oauth2);
+  // A public route declares no scope: its method tells a read from a write.
+  const isRead = scopes.length ? scopes.every((scope) => scope.endsWith(':read')) : method === 'GET';
 
   const outputSchema = extractOutputSchema(route);
 
@@ -150,13 +163,17 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExten
       annotations: {
         readOnlyHint: isRead,
         destructiveHint: isRead ? false : (spec.destructive ?? true),
-        idempotentHint: method !== 'POST',
+        idempotentHint: isRead || method !== 'POST',
         openWorldHint: false,
       },
-      _meta: { scope },
+      _meta: { scope: scopes.join(' ') },
     },
     call: async (ctx, args) => {
       const record: Record<string, unknown> = isRecord(args) ? args : {};
+      // The route never sees a key the tool lacks: a dropped filter would return the unfiltered list as a success.
+      const unknownKey = Object.keys(record).find((key) => !Object.hasOwn(inputSchema.shape, key));
+      if (unknownKey !== undefined) return { ok: false, type: 'invalid_request', detail: `${unknownKey}: unknown argument` };
+
       const pick = (keys: string[]) => Object.fromEntries(keys.filter((key) => key in record).map((key) => [key, record[key]]));
       const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !paramKeys.includes(key) && !queryKeys.includes(key)));
       const rawParams = pick(paramKeys);
@@ -182,7 +199,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & GenOperationExten
       }
 
       const request = new Request(url, { method, headers, body: rawBody === undefined ? undefined : JSON.stringify(rawBody) });
-      return toOutcome(await app.fetch(request, ctx.env));
+      return toOutcome(await app.fetch(request, { ...ctx.env, mcpToolCall: true }));
     },
   };
 }

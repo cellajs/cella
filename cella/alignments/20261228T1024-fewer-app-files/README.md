@@ -46,7 +46,7 @@ No script: manual.
 pnpm check
 pnpm test:registry
 git ls-files | grep -E "(modules|channel-tables|product-tables|product-mocks|retention-steps|bundle-config|attachment-seed-homes|notification-seed-subjects|lti-context-channel|lti-link-label|launch-context|background-fill|routes-config|alerts|gradients|text-blocks)\.app\.|transloadit-config|seeds/(organization|notifications|showcase)\.app\.ts"   # prints nothing
-pnpm build   # backend/dist holds main.js, otel-log-transport.js and one file per *.entry.ts
+pnpm build   # backend/dist holds main.js and one file per *.entry.ts
 ```
 
 Read by hand: open the organization page and a page of each other channel type, go offline, and reload: the lists of every product with a `backgroundFill` show their rows. The app's own alerts show on a signed-in page, and the sign-in page has the app's gradient in both themes.

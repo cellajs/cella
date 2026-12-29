@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { SSEStreamingApi } from 'hono/streaming';
-import { streamPingMs } from 'shared/sync/sync-pace';
+import { streamPingMs } from 'shared/api-constants';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamChange, StreamErrorPayload, StreamSignal } from '#/schemas';
@@ -56,7 +56,7 @@ export async function writeError(stream: SSEStreamingApi, payload: StreamErrorPa
 }
 
 /** Sends a named `ping` event (EventSource hides comment lines) for client liveness detection. */
-async function writePing(stream: SSEStreamingApi, data: string): Promise<void> {
+export async function writePing(stream: SSEStreamingApi, data: string): Promise<void> {
   await stream.writeSSE({ event: 'ping', data });
 }
 

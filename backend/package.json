@@ -50,8 +50,7 @@
     "@opentelemetry/sdk-trace": "^3.2.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "pg": "^8.23.1",
-    "pino": "^10.4.0",
-    "pino-abstract-transport": "^3.0.0"
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@asteasolutions/zod-to-openapi": "^9.3.0",
@@ -62,6 +61,7 @@
     "@hono/otel": "^1.4.1",
     "@hono/zod-openapi": "^1.7.0",
     "@isaacs/ttlcache": "^3.0.2",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@simplewebauthn/server": "^14.2.1",
     "@types/node": "^26.6.12",
     "@types/oidc-provider": "^9.16.1",

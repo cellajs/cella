@@ -172,7 +172,7 @@
   "lti_platform_already_connected": "Platform already connected",
   "lti_platform_already_connected.text": "This organization already connects this platform to {{appName}} with the same client ID. Delete that connection under Integrations, then register again with a new registration link.",
   "lti_platform_unknown": "Platform not connected",
-  "lti_platform_unknown.text": "This platform is not connected to {{appName}}, or its connection was turned off. Ask an organization admin to register it.",
+  "lti_platform_unknown.text": "This platform is not connected to {{appName}}, or its connection is disabled. Ask an organization admin to connect or enable it under Integrations.",
   "lti_platform_unreachable": "Platform not reachable",
   "lti_platform_unreachable.text": "The platform did not respond to {{appName}} in time, redirected the request, or returned a response that was too large. This registration link has been used. Register again with a new link once the platform responds.",
   "lti_platform_unsupported": "Platform not supported",
@@ -275,7 +275,6 @@
   "precondition_failed": "Changed since it was loaded",
   "precondition_failed.text": "Someone saved a change since this was loaded. Load it again, then retry.",
   "reorder_resource": "{{resource}} reorder failed.",
-  "reported_try_later": "The error has been reported. Try again later.",
   "resource_already_exists": "Resource already exists",
   "resource_already_exists.text": "This resource already exists. Remove the existing one first.",
   "resource_channel_archived": "{{resource}} archived",
@@ -366,5 +365,7 @@
   "user_mismatch": "Signed in as someone else",
   "user_mismatch.text": "This link is for another account. Sign out, then open it again.",
   "write_conflict": "Change not saved",
-  "write_conflict.text": "Another change was being saved at the same moment. Try again."
+  "write_conflict.text": "Another change was being saved at the same moment. Try again.",
+  "write_unconfirmed": "No response from the server",
+  "write_unconfirmed.text": "Your action may still have gone through. Check before you try again."
 }

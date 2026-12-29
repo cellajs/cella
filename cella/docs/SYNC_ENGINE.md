@@ -66,7 +66,7 @@ When a channel is deleted, its nested channels and products cascade-delete witho
 
 ### Catchup and applying events
 
-On every stream connect, catchup refetches the user's memberships, posts one lane per organization and product type, and receives the frontier of each lane the user can read, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, and drop `moveOut` rows.
+On every stream connect, catchup refetches the user's memberships, posts one lane per organization and product type, and receives the frontier of each lane the user can read, and the signal counters and sync generation of each organization (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, and drop `moveOut` rows.
 
 A lane has no cursor on a device's first connect, after a full reset, or when the user has just joined its organization. Catchup then sets the cursor to the frontier and invalidates the lane's cached queries, as they may have been fetched before that frontier.
 
@@ -80,7 +80,7 @@ Invalidated lists remain readable offline and refetch when opened (or on reconne
 - Every query in a lane after a failed or oversized range response
 - Every query in a lane when one of its rows moved to another channel while the client was away
 - Every query in an organization when the user's roles change
-- Every synced query after CDC rebuilds its sequence counters
+- Every query in an organization after CDC rebuilds its sync counters
 
 ## Embeddings
 
@@ -101,7 +101,7 @@ Synced tables store in `stx` when each scalar field was last edited, in millisec
 
 ## Resilience and multi-tab
 
-Reads and writes never wait on CDC or SSE. If the stream disconnects or CDC stops, the API serves REST normally, synced queries fall back to stale-time refetches, and clients reconnect with backoff and catch up automatically. Only counter rebuilds, lost replication slots, or devices offline past tombstone retention force a one-time full refetch. See [Failure modes](./sync-engine/FAILURE_MODES.md) and [CDC recovery](../../cdc/README.md#failure-and-recovery).
+Reads and writes never wait on CDC or SSE. If the stream disconnects or CDC stops, the API serves REST normally, synced queries fall back to stale-time refetches, and clients reconnect with backoff and catch up automatically. A rebuild of an organization's sync counters forces a one-time refetch of that organization. Only lost replication slots or devices offline past tombstone retention force a one-time full refetch. See [Failure modes](./sync-engine/FAILURE_MODES.md) and [CDC recovery](../../cdc/README.md#failure-and-recovery).
 
 ### Multiple browser tabs
 

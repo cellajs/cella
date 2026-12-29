@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { getMcpProtectedResourceMetadata, receiveMcpMessage } from 'sdk';
+import { getMcpProtectedResourceMetadata, listAttachments, receiveMcpMessage } from 'sdk';
 import { appConfig } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
@@ -108,7 +108,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const { response, data, error } = await call(receiveMcpMessage, {
       path: { organizationId: ctx.org.id },
       body: { jsonrpc: '2.0', id, method, params },
-      headers: ctx.jwt ? bearerHeaders(ctx.jwt) : { 'Content-Type': 'application/json' },
+      headers: { ...(ctx.jwt ? bearerHeaders(ctx.jwt) : { 'Content-Type': 'application/json' }), 'MCP-Protocol-Version': '2025-11-25' },
     });
     // Non-2xx bodies land in `error`; a 403 still carries a JSON-RPC body.
     return { response, rpc: (data ?? error) as Rpc };
@@ -162,51 +162,95 @@ describe('MCP on the substrate (Phase E)', async () => {
     expect(write.rpc.error).toMatchObject({ code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } });
   });
 
-  it('responds to each call of a batch, one outside the token scopes with its own error', async () => {
+  it('serves revision 2026-07-28 to a request whose headers and body agree, and rejects others with the code an MCP client acts on', async () => {
     const ctx = await serviceToken('attachment:read');
-    const write = { name: 'updateAttachment', arguments: { attachmentId: '00000000-0000-4000-8000-000000000000', ops: { name: 'x' } } };
-    const { response, data } = await call(receiveMcpMessage, {
+    const send = async (headers: Record<string, string>, body: unknown) => {
+      const sent = await call(receiveMcpMessage, {
+        path: { organizationId: ctx.org.id },
+        body,
+        headers: { ...bearerHeaders(ctx.jwt), 'MCP-Protocol-Version': '2026-07-28', ...headers },
+      });
+      return { status: sent.response.status, rpc: (sent.data ?? sent.error) as Rpc };
+    };
+    const _meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} };
+    const request = (method: string, params = {}) => ({ jsonrpc: '2.0', id: 1, method, params: { _meta, ...params } });
+    const read = request('tools/call', { name: 'listAttachments' });
+    const base64 = (name: string) => `=?base64?${Buffer.from(name).toString('base64')}?=`;
+
+    for (const name of ['listAttachments', base64('listAttachments')]) {
+      const served = await send({ 'Mcp-Method': 'tools/call', 'Mcp-Name': name }, read);
+      expect(served).toMatchObject({ status: 200, rpc: { result: { resultType: 'complete', structuredContent: { totalSize: 0 } } } });
+    }
+
+    const list = { 'Mcp-Method': 'tools/list' };
+    const rejections: [headers: Record<string, string>, body: unknown, status: number, code: number][] = [
+      [{ ...list, 'MCP-Protocol-Version': '2099-01-01' }, request('tools/list'), 400, -32022],
+      [list, request('tools/list', { _meta: undefined }), 400, -32602],
+      [list, request('tools/list', { _meta: { ..._meta, 'io.modelcontextprotocol/clientCapabilities': undefined } }), 400, -32602],
+      [list, request('tools/list', { _meta: { ..._meta, 'io.modelcontextprotocol/protocolVersion': '2025-11-25' } }), 400, -32020],
+      // A gateway routes on the headers: on a mismatch it would let through another method or tool than the one that runs.
+      [{}, request('tools/list'), 400, -32020],
+      [{ ...list, 'MCP-Protocol-Version': '2025-11-25' }, request('tools/list'), 400, -32020],
+      [list, read, 400, -32020],
+      [{ 'Mcp-Method': 'tools/call' }, read, 400, -32020],
+      [{ 'Mcp-Method': 'tools/call', 'Mcp-Name': base64('getAttachment') }, read, 400, -32020],
+      [{ 'Mcp-Method': 'initialize' }, request('initialize'), 404, -32601],
+      // One message for each POST: no revision this server implements has batches.
+      [list, [request('tools/list')], 400, -32600],
+    ];
+    for (const [headers, body, status, code] of rejections) {
+      expect(await send(headers, body), JSON.stringify([headers, body])).toMatchObject({ status, rpc: { error: { code } } });
+    }
+    // Only `initialize` may omit the version header: no revision served here has a client that sends none after it.
+    const unversioned = await call(receiveMcpMessage, {
       path: { organizationId: ctx.org.id },
-      body: [
-        { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'listAttachments', arguments: {} } },
-        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: write },
-        { jsonrpc: '2.0', id: 3 },
-        { jsonrpc: '2.0', id: 4, result: {} },
-      ],
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
       headers: bearerHeaders(ctx.jwt),
     });
-
-    // One 403 for the batch would lose the read's result, and a client retrying the batch would run the read again.
-    expect(response.status).toBe(200);
-    expect(response.headers.get('www-authenticate')).toMatch(/^Bearer error="insufficient_scope", .*scope="attachment:write"/);
-    const [read, rejected, invalid, ...rest] = data as Rpc[];
-    expect(read).toMatchObject({ id: 1, result: { structuredContent: { results: [], totalSize: 0 } } });
-    expect(rejected).toMatchObject({ id: 2, error: { code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } } });
-    // A message without a method keeps its id; a response the client posts back gets nothing in return.
-    expect(invalid).toMatchObject({ id: 3, error: { code: -32600 } });
-    expect(rest).toEqual([]);
+    expect(unversioned.response.status).toBe(400);
+    expect(unversioned.error).toMatchObject({ error: { code: -32020 } });
+    const unknown = await send({ 'MCP-Protocol-Version': '2025-03-26' }, request('tools/list'));
+    expect(unknown.rpc.error?.data).toEqual({ supported: ['2026-07-28', '2025-11-25', '2025-06-18'], requested: '2025-03-26' });
   });
 
-  it('rejects a revision it does not implement with a 400 an MCP client falls back on, and a page on another origin', async () => {
+  // Attack: a token issued for one endpoint is presented at the other, also with a header named like the in-process mark.
+  it('must not take an MCP token on a REST route, nor an API token on the MCP endpoint', async () => {
+    const ctx = await orgWithAdmin();
+    const client = await serviceAccountWithKey(ctx.org, ctx.user.sessionCookie);
+    const tokenFor = async (type: 'api' | 'mcp') => {
+      const resource = resourceUri({ type, organizationId: ctx.org.id });
+      const { body } = await clientCredentialsToken(as.issuer, client, { scope: 'attachment:read', resource });
+      return String(body.access_token);
+    };
+    const api = await tokenFor('api');
+    const mcp = await tokenFor('mcp');
+    const readOverRest = (headers: Record<string, string>) => call(listAttachments, { path: { organizationId: ctx.org.id }, headers });
+
+    // Positive controls: the API token on the route, and the MCP token on the tool that runs the same route in process.
+    expect((await readOverRest(bearerHeaders(api))).response.status).toBe(200);
+    const viaTool = await toolCall({ org: ctx.org, jwt: mcp }, 'listAttachments', {});
+    expect(toolResult(viaTool).structuredContent).toMatchObject({ results: [] });
+
+    for (const headers of [bearerHeaders(mcp), { ...bearerHeaders(mcp), mcpToolCall: 'true' }]) {
+      const read = await readOverRest(headers);
+      expect(read.response.status).toBe(401);
+      expect(read.error?.reason).toBe('invalid_token');
+    }
+    expect((await rpc({ org: ctx.org, jwt: api }, 'tools/list')).response.status).toBe(401);
+  });
+
+  it('rejects a page on another origin', async () => {
     const ctx = await serviceToken('attachment:read');
-    const send = (headers: Record<string, string>) =>
+    const send = (origin: string) =>
       call(receiveMcpMessage, {
         path: { organizationId: ctx.org.id },
         body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
-        headers: { ...bearerHeaders(ctx.jwt), ...headers },
+        headers: { ...bearerHeaders(ctx.jwt), 'MCP-Protocol-Version': '2025-06-18', Origin: origin },
       });
 
-    // A 400 without a JSON-RPC error makes a client of the stateless revision fall back to `initialize`.
-    const stateless = await send({ 'MCP-Protocol-Version': '2026-07-28' });
-    expect(stateless.response.status).toBe(400);
-    expect(stateless.error).toMatchObject({ reason: 'unsupported_protocol_version' });
-    expect(stateless.error).not.toHaveProperty('jsonrpc');
-
     // DNS rebinding: a page on another origin that reached the endpoint with a token still gets nothing.
-    const foreign = await send({ Origin: 'https://evil.example' });
-    expect(foreign.response.status).toBe(403);
-
-    expect((await send({ 'MCP-Protocol-Version': '2025-06-18', Origin: new URL(appConfig.frontendUrl).origin })).response.status).toBe(200);
+    expect((await send('https://evil.example')).response.status).toBe(403);
+    expect((await send(new URL(appConfig.frontendUrl).origin)).response.status).toBe(200);
   });
 
   it('counts a tool call once against the burst limit, at the route it runs', async () => {
@@ -216,7 +260,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     expect((await rpc(ctx, 'tools/list')).response.status).toBe(200);
     expect(Object.fromEntries(charged)).toEqual({ mcpRequest: 1 });
 
-    // The route charges what a REST request with the same token is charged: the burst once, plus its own limiters.
+    // The route charges what a REST request is charged: the burst once, plus its own limiters.
     expect((await toolCall(ctx, 'listAttachments', {})).response.status).toBe(200);
     expect(Object.fromEntries(charged)).toEqual({ mcpRequest: 2, machineBurst: 1, read: 1 });
   });

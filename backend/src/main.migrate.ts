@@ -1,16 +1,16 @@
 // review:unreviewed
 
 import process from 'node:process';
-import { sleep } from 'shared/utils/sleep';
 import { migrateWithReport } from '../scripts/db/migrate-with-report';
 
 try {
   await migrateWithReport();
   process.exit(0);
 } catch (error) {
-  // Log to OTel because one-shot container output is not collected, then wait through the batch interval.
+  // Exported because one-shot container output is not collected: the SDK is built before the line is logged.
+  const { otel } = await import('#/lib/tracing');
   const { baseLog } = await import('#/lib/pino');
   baseLog.fatal('Migrate companion failed', { err: error });
-  await sleep(6000);
+  await otel.forceFlush();
   process.exit(1);
 }

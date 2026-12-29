@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import { readGrants, readsWholeChannel } from 'shared';
 import type { UserContext } from '#/core/context';
-import { findChannelCounters, findSyncGeneration } from '#/modules/entities/entities-queries';
+import { findChannelCounters } from '#/modules/entities/entities-queries';
 import { parseCounterCounts } from '#/modules/entities/helpers/parse-counter-counts';
 import { jitterWindowFor, organizationTopic, streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { accessFrom } from '#/permissions/access';
@@ -30,16 +30,16 @@ export async function catchUpMyStreamOp(ctx: UserContext, { lanes = [] }: z.infe
     return [{ organizationId, productType, frontier: counts?.frontiers[productType], lastMoveSeq }];
   });
 
-  const generation = await findSyncGeneration(ctx);
-
   const organizations: StreamCatchupResponse['organizations'] = {};
   for (const organizationId of organizationIds) {
+    const counts = counters.get(organizationId);
     organizations[organizationId] = {
-      signals: counters.get(organizationId)?.signals ?? {},
+      signals: counts?.signals ?? {},
+      generation: counts?.generation ?? 0,
       // A reader back online refetches with the organization's other open streams.
       jitterWindow: jitterWindowFor(streamSubscriberManager.topicSize(organizationTopic(organizationId))),
     };
   }
 
-  return { organizations, lanes: laneResults, generation };
+  return { organizations, lanes: laneResults };
 }

@@ -17,7 +17,7 @@ LTI lets a **platform** open an **LTI tool** inside an iframe, signed in as the 
 | Services needed | [OAuth service](./OAUTH.md) (signs launches, serves platform endpoints) | API + [jobs service](./JOBS.md) |
 | Outbound fetches | Tool JWKS only (stores tool URLs on registration) | Platform setup, JWKS and NRPS |
 
-Outside development, both roles require public HTTPS URLs. Managing connections or installations requires `update` on the organization and, except to delete, recent MFA.
+Outside development, both roles require public HTTPS URLs. Managing connections or installations requires `update` on the organization and, except to disable or delete, recent MFA.
 
 ## Registration and approval
 
@@ -34,7 +34,7 @@ Organization admins generate a short-lived, single-use registration link for the
 
 ### As a platform
 
-An admin pastes the external tool's Dynamic Registration URL, completes its flow, and approves the installation (requiring MFA to approve, enable, reject, or delete). An installed LTI tool is a tenant-scoped service account without API keys. Approval grants nothing until scopes are explicitly enabled:
+An admin pastes the external tool's Dynamic Registration URL, completes its flow, and approves the installation (requiring MFA to register, approve, change, or enable, but not to disable, reject, or delete). An installed LTI tool is a tenant-scoped service account without API keys. Approval grants nothing until scopes are explicitly enabled:
 
 - **Shared personal data:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and organization ID are always sent.
 - **Permissions:** Currently NRPS (`member:read` scope) to list context members.

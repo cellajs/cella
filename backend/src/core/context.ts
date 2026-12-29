@@ -11,6 +11,7 @@ import type { ProofType } from '#/modules/activities/activities-db';
 import type { AuthMethod, SessionFacts, StepUpMethod } from '#/modules/auth/core';
 import type { LtiInstallationRecord } from '#/modules/lti-platform/lti-platform-queries';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
+import type { ResourceRef } from '#/modules/oauth-server/resources';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { RoleBinding } from '#/modules/service-accounts/service-accounts-schema';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
@@ -117,6 +118,8 @@ export interface Env {
     systemRoleStepUpMethods?: StepUpMethod[];
     /** Actor proof; an access token's `id` identifies its OAuth grant, API key, or LTI registration. */
     proof?: { type: ProofType; id: string };
+    /** The resource whose guard accepted the request's access token (`challengeRejection`); a session or an API key sets none. */
+    tokenResource?: ResourceRef;
     /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
     /** The link code a visitor presents; the permission engine reads it only for a request without an actor. */
@@ -137,5 +140,8 @@ export interface Env {
     preconditions?: WritePreconditions;
   };
   /** @link https://hono.dev/docs/getting-started/nodejs#access-the-raw-node-js-apis */
-  Bindings: HttpBindings;
+  Bindings: HttpBindings & {
+    /** Set by the MCP endpoint on the route request it runs in process; a request from outside cannot set it. */
+    mcpToolCall?: true;
+  };
 }

@@ -142,7 +142,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId})`);
     await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), slug: `bp-${organizationId}` });
     home = await seedAttachmentHome(organizationId);
-    await recountChannelCounters({ var: { db: cdcDb } });
+    await recountChannelCounters({ var: { db: cdcDb } }, null);
 
     harness = await startCdcPipeline();
   }, 30_000);
@@ -214,11 +214,41 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await waitFor(() => slotReached(target), 15_000, 'the slot moved past the bulk transaction');
     expect(await recordedOf(rows.map((row) => row.id))).toBe(0);
     const incidents = await cdcDb
-      .select({ reason: syncIncidentsTable.reason, error: syncIncidentsTable.error, discardedChanges: syncIncidentsTable.discardedChanges })
+      .select({
+        reason: syncIncidentsTable.reason,
+        error: syncIncidentsTable.error,
+        discardedChanges: syncIncidentsTable.discardedChanges,
+        organizationIds: syncIncidentsTable.organizationIds,
+      })
       .from(syncIncidentsTable)
       .where(gt(syncIncidentsTable.createdAt, startedAt));
-    expect(incidents).toEqual([{ reason: 'bulk_write', error: 'migrate:backpressure-test', discardedChanges: { attachments: 3 } }]);
+    expect(incidents).toEqual([
+      { reason: 'bulk_write', error: 'migrate:backpressure-test', discardedChanges: { attachments: 3 }, organizationIds: [organizationId] },
+    ]);
     expect(replicationState.generation).toBeGreaterThan(generation);
+    expect((await counts()).generation).toBe(replicationState.generation);
+    expect(replicationState.failure).toBeNull();
+  }, 30_000);
+
+  it('rebuilds nothing for a backfill batch: no update is recorded, no incident, the same generation, and the slot past its commit', async () => {
+    const rows = [attachmentRow(), attachmentRow()];
+    const ids = rows.map((row) => row.id);
+    await cdcDb.insert(attachmentsTable).values(rows);
+    await waitFor(async () => (await recordedOf(ids)) === rows.length, 15_000, 'the new rows were recorded');
+    const { generation } = replicationState;
+    const incidents = await cdcDb.$count(syncIncidentsTable);
+
+    // As `runBackfill` writes a batch, as the tables' owner: the bulk write row with the batch's last id, then only updates.
+    const { target } = await cdcDb.transaction(async (tx) => {
+      await tx.insert(syncBulkWritesTable).values({ label: 'backpressure-backfill', lastId: ids[1] });
+      await tx.update(attachmentsTable).set({ filename: 'stored-another-way.png' }).where(inArray(attachmentsTable.id, ids));
+      return (await tx.execute<{ target: string }>(sql`SELECT pg_current_wal_insert_lsn()::text AS target`)).rows[0];
+    });
+
+    await waitFor(() => slotReached(target), 15_000, 'the slot moved past the backfill batch');
+    expect(await recordedOf(ids)).toBe(rows.length);
+    expect(await cdcDb.$count(syncIncidentsTable)).toBe(incidents);
+    expect(replicationState.generation).toBe(generation);
     expect(replicationState.failure).toBeNull();
   }, 30_000);
 

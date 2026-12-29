@@ -3,7 +3,7 @@
 import { escapeRegExp } from '../utils/escape-regexp.ts';
 
 /** Stands in for every value redaction takes out. */
-const redacted = '[REDACTED]';
+export const redacted = '[REDACTED]';
 
 /** Query keys with a secret or private value: app tokens, push endpoints, OAuth, OIDC and LTI parameters, signed storage URLs, a list's search words. */
 const sensitiveQueryKeys = [
@@ -53,8 +53,11 @@ export const plainParams: readonly string[] = [
   'pageToken',
 ];
 
+/** One character of a path segment. Every value pattern here stops at a quote and a backslash: redacted JSON text stays JSON. */
+const segmentCharacter = '[^/?#\\s"\\\\]';
+
 /** A segment that reads as a source position, such as `links-handlers.ts:42`: a stack frame's file in a folder a route shares its name with. */
-const sourcePosition = '[^/?#\\s]*\\.\\w+:\\d';
+const sourcePosition = `${segmentCharacter}*\\.\\w+:\\d`;
 
 /** Group 1 keeps the route up to the secret segment; any other `{param}` matches one segment, empty included. */
 const toSecretPathPattern = (template: string): RegExp => {
@@ -62,41 +65,41 @@ const toSecretPathPattern = (template: string): RegExp => {
   const prefix = head
     .split(/\{[^}]+\}/)
     .map(escapeRegExp)
-    .join('[^/?#\\s]*');
-  return new RegExp(`(${prefix})(?!${sourcePosition})[^/?#\\s]+`, 'gi');
+    .join(`${segmentCharacter}*`);
+  return new RegExp(`(${prefix})(?!${sourcePosition})${segmentCharacter}+`, 'gi');
 };
 
 const secretPathPatterns = secretPathTemplates.map(toSecretPathPattern);
 
-const sensitiveQueryPattern = new RegExp(`(^|[?&#])(${sensitiveQueryKeys.map(escapeRegExp).join('|')})=[^&#\\s]*`, 'gi');
+const sensitiveQueryPattern = new RegExp(`(^|[?&#])(${sensitiveQueryKeys.map(escapeRegExp).join('|')})=[^&#\\s"\\\\]*`, 'gi');
 
-const userinfoPattern = /(:\/\/)[^/?#@\s]+@/g;
+/** A password may hold a quote: escaped it is part of the value, bare it ends the value only where JSON ends a string. */
+const userinfoPattern = /(:\/\/)(?:[^/?#@\s"\\]|\\.|"(?![,:\]}]))+@/g;
 
 /** Text between whitespace, quotes and URL delimiters: a URL inside a query value is percent-encoded into one such stretch. */
-const stretchPattern = /[^\s"&=#?/]+/g;
+const stretchPattern = /[^\s"\\&=#?/]+/g;
 
 /** How many URLs deep a percent-encoded URL is read; a stretch encoded deeper is redacted whole. */
 const maxUrlDepth = 3;
 
 /** Redacts inside a percent-encoded stretch and encodes the result again; a stretch without a secret stays byte for byte. */
 const redactEncoded = (stretch: string, depth: number): string => {
-  if (!stretch.includes('%')) return stretch;
+  // ASCII escapes alone: they hold every URL delimiter, and a cut escape beside them stays as it is.
+  const decoded = stretch.replace(/%[2-7][0-9a-f]/gi, (encoded) => String.fromCharCode(Number.parseInt(encoded.slice(1), 16)));
+  if (decoded === stretch) return stretch;
   if (depth === maxUrlDepth) return redacted;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(stretch);
-  } catch {
-    // A percent sign of ordinary text, such as a SQL pattern: nothing is encoded here.
-    return stretch;
-  }
   const safe = redactAtDepth(decoded, depth + 1);
   return safe === decoded ? stretch : encodeURIComponent(safe);
 };
 
 const redactAtDepth = (text: string, depth: number): string => {
-  let output = text.replace(userinfoPattern, `$1${redacted}@`);
-  for (const pattern of secretPathPatterns) output = output.replace(pattern, `$1${redacted}`);
-  output = output.replace(sensitiveQueryPattern, `$1$2=${redacted}`);
+  let output = text;
+  // No pattern matches without its delimiter, and most strings of a span hold none.
+  if (output.includes('/')) {
+    output = output.replace(userinfoPattern, `$1${redacted}@`);
+    for (const pattern of secretPathPatterns) output = output.replace(pattern, `$1${redacted}`);
+  }
+  if (output.includes('=')) output = output.replace(sensitiveQueryPattern, `$1$2=${redacted}`);
   return output.includes('%') ? output.replace(stretchPattern, (stretch) => redactEncoded(stretch, depth)) : output;
 };
 

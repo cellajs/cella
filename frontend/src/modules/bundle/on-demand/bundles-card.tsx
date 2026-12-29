@@ -53,20 +53,20 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
       <div className="flex flex-col gap-4">
         <div>
           <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openDialog}>
-            <DownloadIcon />
+            <PackageIcon />
             {t('c:export_data', { resource: t('c:organization') })}
           </Button>
         </div>
         {isPending ? (
           <Spinner size="sm" />
-        ) : bundles.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:bundle_other') })}</p>
         ) : (
-          <Accordion className="flex flex-col gap-2">
-            {bundles.map((bundle) => (
-              <BundleTile key={bundle.id} bundle={bundle} context={context} />
-            ))}
-          </Accordion>
+          bundles.length > 0 && (
+            <Accordion className="flex flex-col gap-2">
+              {bundles.map((bundle) => (
+                <BundleTile key={bundle.id} bundle={bundle} context={context} />
+              ))}
+            </Accordion>
+          )
         )}
       </div>
     </ToolCard>

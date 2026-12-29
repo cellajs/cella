@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import type { AccessScope } from 'shared';
 import { AppError } from '#/core/app-error';
-import type { Env, RequestContext } from '#/core/context';
+import type { Env } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { admissionRejection, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
@@ -37,10 +37,15 @@ const apiKeyRejected = (rejection: ApiKeyRejection) =>
     rejectionReason: rejection,
   });
 
-/** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
-export const challengeRejection = async <T>(ctx: RequestContext, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
+/**
+ * Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1).
+ * An access token that passes sets `tokenResource` to `ref`, for a later scope challenge.
+ */
+export const challengeRejection = async <T>(ctx: Context<Env>, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
   try {
-    return await check();
+    const checked = await check();
+    if (bearerJwtFrom(ctx)) ctx.set('tokenResource', ref);
+    return checked;
   } catch (error) {
     if (error instanceof AppError && error.status === 401) {
       const description = String(error.meta?.reason ?? 'invalid_token');
@@ -75,10 +80,10 @@ export const setServiceActor = async (
 
 /**
  * Sets the token's consenting user or `client_credentials` service account as actor, never as system admin.
- * @param audiences - The resources this route serves: the token's audience must be one of them.
+ * @param audience - The resource this route serves: the token must be issued for it.
  */
-export const setActorFromToken = async (ctx: Context<Env>, jwt: string, audiences: ResourceRef[]): Promise<void> => {
-  const token = await verifyAccessToken(jwt, audiences);
+export const setActorFromToken = async (ctx: Context<Env>, jwt: string, audience: ResourceRef): Promise<void> => {
+  const token = await verifyAccessToken(jwt, audience);
   if (token.kind === 'installation') throw unauthorized('lti_installation_token');
 
   if (token.kind === 'user') {
@@ -167,11 +172,11 @@ export const machineGuard = xMiddleware(
   },
   async (ctx, next) => {
     const organizationId = routeOrganizationId(ctx);
-    const ref: ResourceRef = { type: 'api', organizationId };
+    // A tool call runs its route with the MCP token its endpoint took; any other request needs a token issued for the API.
+    const ref: ResourceRef = { type: ctx.env?.mcpToolCall ? 'mcp' : 'api', organizationId };
     const jwt = bearerJwtFrom(ctx);
     if (jwt) {
-      // An MCP tool call runs its REST route with the token the MCP endpoint took.
-      await challengeRejection(ctx, ref, () => setActorFromToken(ctx, jwt, [ref, { type: 'mcp', organizationId }]));
+      await challengeRejection(ctx, ref, () => setActorFromToken(ctx, jwt, ref));
       return machineBurstLimiter(ctx, next);
     }
 

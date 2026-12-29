@@ -14,7 +14,7 @@ import {
   type Submission,
 } from 'sdk';
 import { appConfig } from 'shared';
-import { ApiError } from '~/lib/api';
+import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
 import { toastDeleteResult, toaster } from '~/modules/common/toaster/toaster';
 import { submissionsSearchDefaults } from '~/modules/submissions/search-params-schemas';
@@ -60,11 +60,6 @@ export const useCreateSubmissionMutation = () =>
     mutationKey: submissionsKeys.create,
     mutationFn: (body) => createSubmission({ body }),
     networkMode: 'always',
-    retry: false,
-    // The global handler toasts only an `ApiError`; this toasts any other failure.
-    onError: (error) => {
-      if (!(error instanceof ApiError)) toaster.error(t('c:server_unreachable.text'));
-    },
   });
 
 export const invalidateSubmissions = () => queryClient.invalidateQueries({ queryKey: submissionsKeys.table.base });

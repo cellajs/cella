@@ -1,7 +1,6 @@
 // review:unreviewed
 
-import { context, SpanKind, trace } from '@opentelemetry/api';
-import { suppressTracing } from '@opentelemetry/core';
+import { SpanKind, trace } from '@opentelemetry/api';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { createOtelSDK } from 'shared/telemetry/otel';
@@ -71,11 +70,9 @@ describe('query span route', () => {
       return ctx.body(null, 204);
     });
 
-    // The HTTP instrumentation suppresses tracing on a port of `tracedPorts`; the middleware lifts the suppression.
-    const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
-    await asTracedPort(() => items.request('/items/i1'));
-    await asTracedPort(() => items.request('/items/i1', { headers: { 'x-reject': 'yes' } }));
-    await asTracedPort(() => tools.request('/tools/t1', { method: 'POST' }));
+    await items.request('/items/i1');
+    await items.request('/items/i1', { headers: { 'x-reject': 'yes' } });
+    await tools.request('/tools/t1', { method: 'POST' });
     requestEnded.resolve();
     await lateQuery;
     postgresSpan('query in job');

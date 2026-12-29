@@ -15,7 +15,7 @@ vi.mock('@hono/node-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@hono/node-server')>()),
   serve: vi.fn(({ fetch }: { fetch: Fetch }) => {
     service.fetch = fetch;
-    return { close: () => {} };
+    return { close: (closed: () => void) => closed() };
   }),
 }));
 

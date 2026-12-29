@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 5c16eb48)
 
 import { appConfig } from 'shared';
-import { embeddedHandoffKey } from 'shared/embedded-session';
+import { embeddedHandoffKey } from 'shared/api-constants';
 
 /** Whether an LTI platform shows this document in its iframe. Fixed at load, before any store or database opens. */
 export const isEmbedded = typeof location !== 'undefined' && location.pathname.startsWith('/embed/');

@@ -5,6 +5,7 @@ import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { isNetworkError } from '~/lib/api';
+import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
@@ -53,6 +54,8 @@ interface DataTableProps<TData> extends ForwardedGridProps<TData> {
   paging?: ListPaging;
   isFiltered?: boolean;
   onResetFilters?: () => void;
+  /** For a list that filters on this device: under the no-results title while the app shows it is offline. */
+  offlineNoResultsText?: TKey;
   /** Empty state while nothing is filtered. */
   emptyContent?: ReactNode;
   /** A column resize applies only while this key has the value it had at the resize. */
@@ -83,6 +86,7 @@ export function DataTable<TData>({
   paging,
   isFiltered,
   onResetFilters,
+  offlineNoResultsText,
   emptyContent,
   resetWidthsKey,
   className,
@@ -147,7 +151,7 @@ export function DataTable<TData>({
         ) : error ? (
           <ErrorPlaceholder error={error} />
         ) : (
-          <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={emptyContent} />
+          <NoRows {...{ isFiltered, onResetFilters, isFetching, offlineNoResultsText, emptyContent }} />
         )}
       </div>
     );

@@ -1,5 +1,7 @@
 // review:unreviewed
 
+import { appConfig } from 'shared';
+
 /** Publication CDC reads, created over captured tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';
 
@@ -24,15 +26,15 @@ export const resourceLimits = {
     /** Statement timeout for a rebuild recount across all counted tables. */
     countTimeoutMs: 10 * 60e3,
     /** Timeout for a verify recount and its wait for the stream to pass the snapshot. */
-    verifyTimeoutMs: 5 * 60e3,
-    /** Delay before retrying an unsuccessful verify. */
-    verifyRetryMs: 10 * 60e3,
+    verifyTimeoutMs: 30 * 60e3,
+    /** Longest list of organizations a rebuild counts by id: past it every organization is rebuilt. */
+    maxListedOrganizations: 100,
     verifyHourUtc: 3,
     /** Poll interval for requested verify or rebuild operations. */
     requestPollMs: 5000,
   },
 
-  /** Session timeouts applied to every CDC pool database connection. */
+  /** Session timeouts of CDC's database connections; a recount has a statement timeout of its own (`syncCounters`). */
   database: { lockMs: 10_000, statementMs: 60_000, idleInTransactionMs: 30_000 },
 
   buffers: {
@@ -52,6 +54,6 @@ export const resourceLimits = {
     /** Replication slot lag threshold for degraded health. */
     walLagDegradedBytes: 50 * 1024 * 1024,
     /** Replication slot lag threshold for unhealthy status and dropping the slot on next subscribe. */
-    walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,
+    walLagUnhealthyBytes: appConfig.maxReplicationLagBytes,
   },
 } as const;

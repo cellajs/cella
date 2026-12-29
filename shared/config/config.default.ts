@@ -182,7 +182,7 @@ export const config = {
 
   apiVersion: 'v1',
   cookieVersion: 'v3',
-  clientCacheVersion: 97,
+  clientCacheVersion: 99,
 
   // Authentication
 
@@ -215,6 +215,8 @@ export const config = {
   maxDevicesPerUser: 50,
   /** Max open streams in one API process; one tenant holds at most three quarters of them, anonymous and memberless users a tenth. */
   maxStreamsPerProcess: 5000,
+  /** WAL the replication slot may hold unread, at most a fifth of the database volume: the slot keeps it on disk. Past it CDC drops the slot at its next start and does a full reset. */
+  maxReplicationLagBytes: 2 * 1024 ** 3,
 
   // RFC 6238 §5.2: +/-1 step tolerance; keep 30s and 6 digits for Google Authenticator compatibility.
   totp: { intervalInSeconds: 30, gracePeriodInSeconds: 30, digits: 6 },

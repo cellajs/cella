@@ -2,7 +2,6 @@
 
 import { baseDb } from '#/db/db';
 import { rotatedConnectionKeys } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
 import { isLtiConnection } from '#/modules/connections/connections-db';
 import { findConnectionById, findKeyedLtiConnectionIds, lockConnection, updateConnectionKeys } from '#/modules/connections/connections-queries';
 import { log } from '#/utils/logger';
@@ -19,9 +18,7 @@ const rotateConnectionKeys = (id: string) =>
     if (!connection || !isLtiConnection(connection)) return;
     const privateJwk = await rotatedConnectionKeys(connection);
     if (!privateJwk) return;
-    const by = await connectionServiceAccountId(ctx, connection);
-    if (!by) return;
-    await updateConnectionKeys(ctx, { id, privateJwk, by });
+    await updateConnectionKeys(ctx, { id, privateJwk });
     log.info('LTI connection keys rotated', { connectionId: id });
   });
 

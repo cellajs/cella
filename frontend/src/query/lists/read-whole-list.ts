@@ -1,7 +1,6 @@
 // review:unreviewed
 
-import { pageSizeCap } from 'shared/api-constants';
-import { userReadFraction } from 'shared/sync/sync-pace';
+import { pageSizeCap, userReadFraction } from 'shared/api-constants';
 import { ApiError, isTransient } from '~/lib/api';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import type { ListPage } from '~/query/types';

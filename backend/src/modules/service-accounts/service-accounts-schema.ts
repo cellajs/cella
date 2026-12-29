@@ -47,7 +47,7 @@ export const serviceAccountSchema = z
   });
 
 export const apiKeySchema = createSelectSchema(apiKeysTable)
-  .extend({ scopes: z.array(z.enum(accessScopes.all)), createdBy: nullableActorRefSchema })
+  .extend({ scopes: z.array(z.enum(accessScopes.all)), createdBy: nullableActorRefSchema, revokedBy: nullableActorRefSchema })
   .openapi('ApiKey', {
     description:
       'Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.',

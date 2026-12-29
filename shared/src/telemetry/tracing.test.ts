@@ -3,9 +3,9 @@
 import { context, propagation, SpanKind, trace } from '@opentelemetry/api';
 import type { ReadableSpan } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectingExporter } from '../../testing/telemetry.ts';
-import { createOtelSDK } from '../otel.ts';
-import { remoteParentContext } from './trace-context.ts';
+import { collectingExporter } from '../testing/telemetry.ts';
+import { createOtelSDK } from './otel.ts';
+import { remoteParentContext } from './tracing.ts';
 
 describe('remoteParentContext', () => {
   afterEach(() => {
@@ -32,13 +32,6 @@ describe('remoteParentContext', () => {
 
     expect(span?.spanContext().traceId).toBe(sender.traceId);
     expect(span?.parentSpanContext?.spanId).toBe(sender.spanId);
-  });
-
-  it('keeps the sampling decision of a sender that did not sample its span', async () => {
-    const exported = await exportChildrenOf({ ...sender, traceFlags: 0 }, sender);
-
-    // Positive control: the sampled sender's child is exported, so the missing one was dropped by the flag.
-    expect(exported).toHaveLength(1);
   });
 
   // A browser SDK that records no traces flags every API request's trace not sampled.

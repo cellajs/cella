@@ -1,10 +1,12 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 8cb571b7)
 
+import { Server as HttpServer } from 'node:http';
+import type { Server } from 'node:net';
 import process from 'node:process';
 import { logs } from '@opentelemetry/api';
 import { withoutFailedQuery } from '../telemetry/failed-query.ts';
+import { exceptionAttributes } from '../telemetry/log-record.ts';
 import type { OtelSDK } from '../telemetry/otel.ts';
-import { exceptionAttributes } from '../telemetry/otel-log-transport.ts';
 import { redactText } from '../telemetry/redact.ts';
 
 export interface GracefulShutdownOptions {
@@ -19,6 +21,9 @@ export interface GracefulShutdownOptions {
 
 /** How long cleanup and the telemetry shutdown may run before the process force-exits. */
 const shutdownTimeoutMs = 10_000;
+
+/** How long a closing listener waits for open responses. Two in turn and the telemetry shutdown fit in `shutdownTimeoutMs`. */
+const closeWaitMs = 4000;
 
 const crashFlushMs = 2000;
 
@@ -89,6 +94,28 @@ export function setupGracefulShutdown({ name, log: logFn, otel, cleanup }: Grace
     if (crashing) process.exit(1);
     crashing = true;
     void reportCrash(name, 'uncaughtException', err, otel.forceFlush).finally(() => process.exit(1));
+  });
+}
+
+/**
+ * Stops accepting and resolves once the open responses have ended; after `closeWaitMs` it closes what is still open.
+ * @param server - Undefined when the service stops before its listener started.
+ */
+export async function closeServer(server: Server | undefined): Promise<void> {
+  if (!server) return;
+  const isHttp = server instanceof HttpServer;
+  // Node keeps the socket of a response that ends after `close` for the whole keep-alive timeout.
+  if (isHttp) Object.assign(server, { keepAliveTimeout: 1, keepAliveTimeoutBuffer: 0 });
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      if (isHttp) server.closeAllConnections();
+      resolve();
+    }, closeWaitMs);
+    // Node closes idle connections here. It counts a response as idle while a slow reader takes its last bytes, and cuts it.
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 }
 

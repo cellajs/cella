@@ -9,8 +9,8 @@ import { findDueDigestRecipients, settleDigestWindow } from '#/modules/notificat
 import { buildDigestForUser } from '#/modules/notification/operations/build-digest';
 import { log } from '#/utils/logger';
 
-/** Recipients one run takes; a backlog simply continues on the next hourly run. */
-const maxRecipientsPerRun = 500;
+/** Recipients one query takes: a run reads batch after batch until nobody is due or its budget ends. */
+const recipientsPerBatch = 500;
 
 /** No recipient starts past the budget: one recipient's Brevo retries can take 5 min, and the job expires at 15. */
 const runBudgetMs = 8 * 60 * 1000;
@@ -26,6 +26,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * One hourly digest run; a missed hour or a failed send is picked up by the next run.
+ * A weekly recipient no run of the weekly day reaches waits a week, and that digest window reaches 8 days back.
  * Only a crash between a send and its `lastDigestAt` stamp emails one digest window twice.
  */
 export async function runDigest(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
@@ -37,50 +38,62 @@ export async function runDigest(now: Date = new Date()): Promise<{ sent: number;
   const dayStart = new Date(now);
   dayStart.setUTCHours(0, 0, 0, 0);
 
-  const due = await findDueDigestRecipients(dbCtx, {
-    runAt,
-    dayStart: dayStart.toISOString(),
-    includeWeekly: isoWeekday(now) === weeklyIsoWeekday,
-    limit: maxRecipientsPerRun,
-  });
-  if (due.length === 0) return { sent: 0, skipped: 0 };
+  const includeWeekly = isoWeekday(now) === weeklyIsoWeekday;
 
   let sent = 0;
   let skipped = 0;
+  let considered = 0;
+  let outOfTime = false;
+  // A failed recipient stays due: the next batch starts after the last user id, and the next run tries it again.
+  let afterUserId: string | undefined;
 
-  for (const [index, recipient] of due.entries()) {
-    if (Date.now() > deadline) {
-      log.warn('Digest run out of time, the rest wait for the next run', { left: due.length - index });
-      break;
-    }
-    try {
-      const { userId, languageCode } = recipient;
-      const sections = await buildDigestForUser(dbCtx, { userId, since: recipient.windowStart, before: runAt, lng: languageCode });
+  do {
+    const due = await findDueDigestRecipients(dbCtx, {
+      runAt,
+      dayStart: dayStart.toISOString(),
+      includeWeekly,
+      limit: recipientsPerBatch,
+      afterUserId,
+    });
+    considered += due.length;
 
-      // An empty digest window is settled too: the recipient is not re-evaluated all day.
-      if (sections.length === 0) {
-        skipped++;
-      } else {
-        await mailer.sendEmails(digestEmail, { daily: recipient.digest === 'daily' }, [
-          {
-            email: recipient.email,
-            lng: languageCode,
-            name: recipient.name,
-            sectionsHtml: renderSectionsHtml(sections, languageCode),
-            unsubscribeLink: buildUnsubscribeLink(userId, 'digest'),
-          },
-        ]);
-        sent++;
+    for (const recipient of due) {
+      if (Date.now() > deadline) {
+        outOfTime = true;
+        break;
       }
+      try {
+        const { userId, languageCode } = recipient;
+        const sections = await buildDigestForUser(dbCtx, { userId, since: recipient.windowStart, before: runAt, lng: languageCode });
 
-      await settleDigestWindow(dbCtx, { userId, ranAt: runAt });
-    } catch (error) {
-      // One bad recipient must not stop the run; the digest window stays open and retries next run.
-      log.error('Digest failed for recipient', { error, userId: recipient.userId });
+        // An empty digest window is settled too: the recipient is not re-evaluated all day.
+        if (sections.length === 0) {
+          skipped++;
+        } else {
+          await mailer.sendEmails(digestEmail, { daily: recipient.digest === 'daily' }, [
+            {
+              email: recipient.email,
+              lng: languageCode,
+              name: recipient.name,
+              sectionsHtml: renderSectionsHtml(sections, languageCode),
+              unsubscribeLink: buildUnsubscribeLink(userId, 'digest'),
+            },
+          ]);
+          sent++;
+        }
+
+        await settleDigestWindow(dbCtx, { userId, ranAt: runAt });
+      } catch (error) {
+        // One bad recipient must not stop the run; the digest window stays open and retries next run.
+        log.error('Digest failed for recipient', { error, userId: recipient.userId });
+      }
     }
-  }
 
-  log.info('Digest run complete', { sent, skipped, considered: due.length });
+    afterUserId = due.length === recipientsPerBatch ? due[due.length - 1].userId : undefined;
+  } while (afterUserId && !outOfTime);
+
+  if (outOfTime) log.warn('Digest run out of time, the rest wait for the next run', { sent, skipped });
+  log.info('Digest run complete', { sent, skipped, considered });
   return { sent, skipped };
 }
 

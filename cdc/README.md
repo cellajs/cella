@@ -29,7 +29,7 @@ forward batched messages to API → acknowledge last transaction's LSN
 
 Once a flush commits, CDC sends a monitor a named event for each newly recorded activity on its export list ([Named events](../cella/docs/OTEL.md#named-events)).
 
-Oversized transactions are discarded without recording, logged in `sync_incidents`, and followed by a counter rebuild. When forwarding deletes of embedded products, CDC also strips their IDs from host rows.
+Oversized transactions are discarded without recording, logged in `sync_incidents`, and followed by a counter rebuild of the organizations they changed. When forwarding deletes of embedded products, CDC also strips their IDs from host rows.
 
 Code layout: `cdc/src/` (service), `cdc/src/pipeline/` (stages), `cdc/src/constants.ts` (limits), `backend/src/lib/cdc-socket.ts` (API receiver). See [Sync engine](../cella/docs/SYNC_ENGINE.md) for SSE fan-out.
 
@@ -51,7 +51,8 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Subscription fails (slot held during deploy, connection refused, or manual slot predating publication) | | Log error and retry with backoff (`recordFailure`) | Manual slot: drop at WAL lag limit |
+| Slot held by another CDC process (e.g. during deploy) | Wait until it lets go, without a failure (`subscribeWithReconnect`) | | |
+| Subscription fails (connection refused, or manual slot predating publication) | | Log error and retry with backoff (`recordFailure`) | Manual slot: drop at WAL lag limit |
 | Replication setup mismatch (publication, row filters, replica identity, `wal_level`, or role) | Pre-subscription check blocks startup (`checkReplicationSetup`) | Retry until fixed | Drop slot at WAL lag limit |
 | Slot missing or invalidated by Postgres | | | Create new slot (`createReplicationSlot`) and rebuild counters (`runFullResets`) |
 | CDC stops reading for a minute | | API pings flag `cdcAway` so clients fall back to stale-time refetches (`isCdcAway`) | |
@@ -62,7 +63,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | --- | --- | --- | --- |
 | Flush fails (connection drop, lock/statement timeout, constraint error, lost API send) | | Stop client (`onFailed`) and replay from last ack after backoff (`subscribeWithReconnect`) | Still failing at WAL lag limit: drop slot (`findReplicationSlot`) and rebuild counters |
 | Change cannot be processed (rejected or unparseable) | | Replay from last ack, stall, report `unhealthy` (`stuck`) | Drop slot at WAL lag limit |
-| Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildSyncCounters`) |
+| Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild the counters of the organizations it changed at commit and log incident (`TransactionBuffer`, `rebuildSyncCounters`) |
 | API socket unreachable | Stop the subscription (`onAway`), wait for the socket (`whenConnected`) and read again from the last acknowledged LSN | In-flight send failure aborts flush and replays | |
 | Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
 | Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
@@ -72,13 +73,13 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Sync counters drift (e.g. after `TRUNCATE` on a captured table) | | | Daily verify detects drift (`verifySyncCounters`) and rebuilds (`rebuildSyncCounters`) |
-| Clients hold cursors from before a rebuild | | | Incremented **sync generation** closes streams and triggers one-time client refetch (`noteGeneration`) |
+| Sync counters drift (e.g. after `TRUNCATE` on a captured table) | | | Daily verify detects drift (`verifySyncCounters`) and rebuilds the organizations that differ (`rebuildSyncCounters`) |
+| Clients hold cursors from before a rebuild | | | A higher **sync generation** of an organization closes its streams and triggers one-time client refetch (`noteGeneration`) |
 
 ## Verify and rebuild
 
-- **Verify (`pnpm sync verify`):** Runs daily against live tables and triggers a rebuild on mismatch.
-- **Rebuild (`pnpm sync rebuild`):** Replaces counters between flushes and increments the sync generation so all clients refetch once (even after a backup restore).
+- **Verify (`pnpm sync verify`):** Runs daily against live tables and rebuilds the organizations with a mismatch. One that does not finish is not repeated before the next night.
+- **Rebuild (`pnpm sync rebuild`):** Replaces the counters of every organization between flushes and raises their sync generation. All clients then refetch once (even after a backup restore).
 
 After a lost or dropped slot, gap changes get no activity rows or live events, but counts, sequence numbers, and client caches converge cleanly after the rebuild refetch.
 

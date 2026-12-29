@@ -1,8 +1,7 @@
 // review:unreviewed
 
-import { context, trace } from '@opentelemetry/api';
+import { context } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import { TracerProvider } from '@opentelemetry/sdk-trace';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlushBuffer } from '../lib/flush-buffer';
 import { log } from '../lib/pino';
@@ -299,8 +298,7 @@ describe('FlushBuffer', () => {
     });
 
     it('marks the line of a failure its span recorded, which a monitor counts from the span alone', async () => {
-      // A sampled span, as the started SDK makes one
-      trace.setGlobalTracerProvider(new TracerProvider());
+      // The context manager makes a span active, as in a process whose SDK started.
       context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
       vi.mocked(log.error).mockClear();
       try {
@@ -316,7 +314,6 @@ describe('FlushBuffer', () => {
           { err: unread, changeCount: 0, position: '0/7' },
         ]);
       } finally {
-        trace.disable();
         context.disable();
       }
     });

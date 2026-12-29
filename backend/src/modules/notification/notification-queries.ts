@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, asc, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, getColumns, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { type Access, hierarchy, sessionAccess } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -263,6 +263,8 @@ interface FindDueDigestRecipientsOpts {
   dayStart: string;
   includeWeekly: boolean;
   limit: number;
+  /** The last user id of the batch before: this batch starts after it. */
+  afterUserId?: string;
 }
 
 /**
@@ -270,7 +272,7 @@ interface FindDueDigestRecipientsOpts {
  * The limit keeps a first digest, and the first after the digest was off, to recent rows.
  * @returns `windowStart` as driver text for `findUndigestedNotifications`, never parsed into a JavaScript `Date`.
  */
-export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart, includeWeekly, limit }: FindDueDigestRecipientsOpts) {
+export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart, includeWeekly, limit, afterUserId }: FindDueDigestRecipientsOpts) {
   const digest = sql<DigestFrequency>`coalesce(${notificationPreferencesTable.digest}, ${defaultPreferences.digest})`;
   const cadences: DigestFrequency[] = includeWeekly ? ['daily', 'weekly'] : ['daily'];
   const reach = sql`case when ${digest} = 'weekly' then interval '8 days' else interval '2 days' end`;
@@ -300,6 +302,7 @@ export async function findDueDigestRecipients(ctx: DbContext, { runAt, dayStart,
           inArray(digest, cadences),
           or(isNull(notificationPreferencesTable.lastDigestAt), lt(notificationPreferencesTable.lastDigestAt, dayStart)),
           hasUndigested,
+          afterUserId ? gt(usersTable.id, afterUserId) : undefined,
         ),
       )
       .orderBy(usersTable.id)

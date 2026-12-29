@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import type Provider from 'oidc-provider';
 import { type CreateServiceAccountData, createServiceAccount } from 'sdk';
 import { zRedeemLtiHandoffResponse } from 'sdk/zod.gen';
-import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/embedded-session';
+import { embeddedHandoffKey, embeddedSessionHeader } from 'shared/api-constants';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type GuardedResponse, guardedFetch } from '#/lib/guarded-fetch';

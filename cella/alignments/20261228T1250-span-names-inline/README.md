@@ -25,7 +25,7 @@ No script: manual.
 
 1. `dbSpanNames.transaction` is `'db.transaction'`; `dbSpanNames.tenantWait` is `'db.tenant_wait'`.
 2. `transactionAttributes.connectMs`, `.beginMs`, `.commitMs` and `.rollbackMs` are `'transaction.connect_ms'`, `'transaction.begin_ms'`, `'transaction.commit_ms'` and `'transaction.rollback_ms'`.
-3. `cdcSpanNames.sendMessage` is `'cdc.message.send'`; `cdcSpanNames.createActivity` is `'cdc.activity.create'`; `apiSpanNames.activityBusReceive` is `'sync.activitybus.receive'`.
+3. `cdcSpanNames.sendMessage` is `'cdc.message.send'`; `cdcSpanNames.createActivity` is `'cdc.activity.create'`; `apiSpanNames.activityBusReceive` is `'sync.activitybus.receive'`. All three spans are gone since [every-span-recorded-and-one-flush-span](../20261229T1135-every-span-recorded-and-one-flush-span/README.md): CDC opens `cdc.flush`.
 4. tracy: apply steps 1 and 2 in both files of the blast radius and drop their import from `shared/telemetry/tracing`.
 
 ## Verify

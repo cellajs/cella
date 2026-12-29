@@ -8,17 +8,22 @@ import { menuEntityTypes, menuItemsFromList, menuListParams } from '~/modules/na
 import type { UserMenuItem } from '~/modules/navigation/types';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
 
-/** Built from the query results: the React Compiler drops update times that sit only in a dependency array. */
+/**
+ * Built from the query results: the React Compiler drops update times that sit only in a dependency array.
+ * `error` is set only while the menu lists nothing: rows from the lists that did load stay in use.
+ */
 export function useMenu(userId: string | undefined) {
   const lists = useChannelListQueries(menuEntityTypes, menuListParams(userId ?? ''), !!userId);
-  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+  const membershipsQuery = useQuery(myMembershipsQueryOptions());
+  const queries = [membershipsQuery, ...lists.map(({ query }) => query)];
 
   const itemsByType = new Map<ChannelEntityType, UserMenuItem[]>(menuEntityTypes.map((entityType) => [entityType, []]));
-  for (const list of lists) itemsByType.set(list.entityType, menuItemsFromList(list.query.data, myMemberships?.results ?? []));
+  for (const list of lists) itemsByType.set(list.entityType, menuItemsFromList(list.query.data, membershipsQuery.data?.results ?? []));
   const menu = buildMenu(itemsByType, appConfig.menuStructure);
 
-  const isLoading = lists.some(({ query }) => query.isLoading);
-  const error = lists.find(({ query }) => query.error)?.query.error;
+  const isLoading = queries.some((query) => query.isLoading);
+  const isEmpty = [...itemsByType.values()].every((items) => !items.length);
+  const error = isEmpty ? queries.find((query) => !query.data && query.error)?.error : undefined;
 
   return { menu, isLoading, error };
 }

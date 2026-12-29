@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { Context } from 'hono';
-import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
+import { embeddedSessionHeader, embeddedSessionParam } from 'shared/api-constants';
 import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { loadCachedSession } from '#/middlewares/guard/session-cache';

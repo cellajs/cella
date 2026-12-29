@@ -1,19 +1,16 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
-import { orgGuard, stepUpFactorGuard, sysAdminGuard, tenantGuard, userGuard } from '#/middlewares/guard';
+import { sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
-import { mockConnectionResponse, mockLtiConnectionResponse } from '#/modules/connections/connections-mocks';
+import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
 import {
   connectionParamSchema,
   connectionSchema,
   createConnectionBodySchema,
-  ltiConnectionParamSchema,
   updateConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
-import { listPageSchema, organizationParamSchema, pageQuerySchema, tenantParamSchema } from '#/schemas';
-import { issuedUrlSchema } from '#/schemas/common-schemas';
+import { listPageSchema, pageQuerySchema, tenantParamSchema } from '#/schemas';
 
 export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
@@ -64,48 +61,5 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
       'Deletes an SSO federation connection with the institution identities that came through it, and revokes all active sessions it started. Memberships are preserved.',
     request: { params: connectionParamSchema },
     responses: { 204: { description: 'Connection deleted' }, ...errors(404) },
-  }),
-});
-
-/** An organization's LTI connections, for a user who may update the organization. */
-export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
-  listLtiConnections: xRoute({
-    method: 'get',
-    path: '/',
-    xEnabledBy: { authMethod: 'lti' },
-    xGuard: [userGuard, tenantGuard, orgGuard],
-    summary: 'Get LTI connections',
-    description: "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
-    request: { params: organizationParamSchema, query: pageQuerySchema },
-    responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
-  }),
-  createLtiRegistrationLink: xRoute({
-    method: 'post',
-    path: '/~create-registration-link',
-    xEnabledBy: { authMethod: 'lti' },
-    xGuard: [userGuard, tenantGuard, orgGuard, stepUpFactorGuard],
-    xRateLimiter: [singlePointsLimiter],
-    summary: 'Create LTI registration link',
-    description:
-      "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant, to paste into the platform's registration form. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
-    request: { params: organizationParamSchema },
-    responses: {
-      200: json('Registration link', issuedUrlSchema, {
-        url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
-        expiresAt: '2026-11-18T13:00:00.000Z',
-      }),
-    },
-  }),
-  deleteLtiConnection: xRoute({
-    method: 'delete',
-    path: '/{ltiConnectionId}',
-    xEnabledBy: { authMethod: 'lti' },
-    xGuard: [userGuard, tenantGuard, orgGuard],
-    xRateLimiter: [singlePointsLimiter],
-    summary: 'Delete LTI connection',
-    description:
-      'Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.',
-    request: { params: ltiConnectionParamSchema },
-    responses: { 204: { description: 'Connection deleted' } },
   }),
 });

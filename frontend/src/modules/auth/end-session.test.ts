@@ -21,6 +21,7 @@ const leave = { origin: 'https://app.example', reload: vi.fn(), assign: vi.fn() 
 Object.assign(window, { location: leave });
 
 const { queryClient } = await import('~/query/query-client');
+const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb } = await import('~/query/local-user-db');
 const { storedUserIds, userStorageKey, userStore } = await import('~/modules/user/user-store');
 (await import('~/query/local-user-storage')).initLocalUserStorage();
@@ -36,6 +37,7 @@ const other = { id: 'user-b', email: 'b@example.test', isAnonymous: false };
 async function pauseMutation(): Promise<void> {
   onlineManager.setOnline(false);
   const observer = new MutationObserver(queryClient, {
+    ...syncWriteOptions,
     mutationKey: ['thing', 'update'],
     retryDelay: 0,
     mutationFn: async () => {

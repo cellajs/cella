@@ -12,7 +12,6 @@ import {
   deleteLtiResourceLink,
   getOrganization,
   listLtiInstallations,
-  listLtiInstallationTabs,
   listLtiMembers,
   listLtiResourceLinks,
   listLtiTabs,
@@ -575,20 +574,6 @@ describe('LTI installation API access', async () => {
       const body = { ...channel, installationId: unplaced.installationId };
       await expectRejection(await call(createLtiResourceLink, { path: org.path, body, headers: org.headers }), 409, 'lti_installation_not_active');
 
-      const path = { ...org.path, ltiInstallationId: reader.installationId };
-      const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
-      expect(dataOf(installationTabs).results).toEqual([
-        {
-          id: reader.resourceLinkId,
-          ...channel,
-          channelName: org.org.name,
-          enabled: true,
-          audience: 'members',
-          blockReason: null,
-          deletable: true,
-        },
-      ]);
-
       const again = { ...channel, installationId: reader.installationId };
       await expectRejection(await call(createLtiResourceLink, { path: org.path, body: again, headers: org.headers }), 409, 'resource_already_exists');
     });
@@ -620,8 +605,6 @@ describe('LTI installation API access', async () => {
       await expectRejection(await readMembers(org, token), 403, 'forbidden');
       expect(await bar()).toEqual([]);
       await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
-      const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
-      expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ blockReason: 'lti_tab_type_not_allowed' })]);
       expect(await authorizeLaunch(dataOf(started).url, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
       expect(await tabs()).toEqual([
         expect.objectContaining({
@@ -707,8 +690,6 @@ describe('LTI installation API access', async () => {
       const linkPath = { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId };
       await expectRejection(await call(updateLtiResourceLink, { path: linkPath, body: { enabled: false }, headers }), 403, 'forbidden');
       await expectRejection(await call(deleteLtiResourceLink, { path: linkPath, headers }), 403, 'forbidden');
-      const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
-      await expectRejection(await call(listLtiInstallationTabs, { path, headers }), 403, 'forbidden');
     });
   });
 });

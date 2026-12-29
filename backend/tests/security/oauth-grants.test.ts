@@ -67,18 +67,14 @@ import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 import { insertStaleSession, stampSteppedUp } from './session-helpers';
 
-const redirectUri = 'http://localhost:9999/callback';
+const redirectUri = 'https://portfolio.example/callback';
 const appId = 'grant-policy-portfolio';
 const appLogoUrl = `${appConfig.s3.publicCDNUrl}/system/portfolio.png`;
 const outsideLogoAppId = 'grant-policy-outside-logo';
 const cimdId = 'https://mcp-client.example/oauth/client.json';
 /** The same client's metadata document, claiming the service account kind. */
 const serviceClaimId = 'https://mcp-client.example/oauth/service.json';
-/** The API and MCP resources of an organization: an organization route accepts a token for either. */
-const audiencesOf = (organizationId: string): ResourceRef[] => [
-  { type: 'api', organizationId },
-  { type: 'mcp', organizationId },
-];
+const audienceOf = (organizationId: string): ResourceRef => ({ type: 'api', organizationId });
 
 /** An unregistered client's own description: every property in it is the client author's choice. */
 const cimdDocument = {
@@ -122,7 +118,7 @@ describe('OAuth grants', async () => {
     const adminHeaders = { ...defaultHeaders, Cookie: admin.sessionCookie };
     await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri], logoUri: appLogoUrl });
     const installationId = installed ? await installApp(org, admin.sessionCookie, appId) : '';
-    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
+    const resource = resourceUri(audienceOf(org.id));
     return { org, admin, member, adminHeaders, installationId, resource };
   }
   type Tenant = Awaited<ReturnType<typeof tenantWithApp>>;
@@ -146,7 +142,7 @@ describe('OAuth grants', async () => {
   const readAttachments = (ctx: Tenant, jwt: string) => call(listAttachments, { path: { organizationId: ctx.org.id }, headers: bearerHeaders(jwt) });
 
   async function grantIdOf(ctx: Tenant, jwt: string) {
-    const token = await verifyAccessToken(jwt, audiencesOf(ctx.org.id));
+    const token = await verifyAccessToken(jwt, audienceOf(ctx.org.id));
     if (token.kind !== 'user') throw new Error("Expected a person's token");
     return token.grantId;
   }
@@ -630,7 +626,7 @@ describe('OAuth grants', async () => {
       // The other person's consent gets them a grant and a token of their own.
       const granted = await authorizationCodeToken(oauth.issuer, { ...authorization(ctx, appId, other), browser });
       expect(granted.status).toBe(200);
-      const token = await verifyAccessToken(String(granted.body.access_token), audiencesOf(ctx.org.id));
+      const token = await verifyAccessToken(String(granted.body.access_token), audienceOf(ctx.org.id));
       expect(token.actorId).toBe(other.id);
       expect(await grantRowsOf(other.id)).toContainEqual({ type: 'Grant' });
       // The member's grant stays untouched.

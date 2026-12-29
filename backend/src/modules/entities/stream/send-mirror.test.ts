@@ -57,7 +57,6 @@ const attachmentEvent = (
     organizationId,
     rowData: null,
     rows: rows.map((row) => ({ activityId: `act-${row.rowData.id}`, actorId: null, changedFields: null, ...row })),
-    trace: null,
     ...overrides,
   });
 

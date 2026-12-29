@@ -32,6 +32,7 @@ export function Spinner({ size = 'md', className, noDelay = false }: SpinnerProp
   );
 }
 
+/** For a page or sheet that shows nothing else yet; text that loads under a heading takes a `Spinner` with `my-16`. */
 export function PageSpinner() {
   return <Spinner size="lg" className="mt-[45vh]" />;
 }

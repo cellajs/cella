@@ -158,6 +158,10 @@ const catchupOrganizationSchema = z.object({
   signals: z
     .record(z.string(), z.number().int())
     .openapi({ description: 'Monotonic counters keyed by signal type for comparison against locally stored values.' }),
+  generation: z.number().int().openapi({
+    description:
+      "Number of the last rebuild of the organization's sync counters, `0` without one. Clients holding a different number must refetch the organization's synced data and reset its lane cursors to the returned frontiers.",
+  }),
   jitterWindow: z.number().int().openapi({
     description:
       'Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When `0`, fetch immediately.',
@@ -175,17 +179,13 @@ const catchupLaneResponseSchema = z.object({
   }),
 });
 
-/** Responds to client-declared lanes with each organization's signal counters. */
+/** Responds to client-declared lanes with each organization's signal counters and sync counter generation. */
 export const streamCatchupResponseSchema = z.object({
   organizations: z.record(z.string(), catchupOrganizationSchema).openapi({
-    description: 'Per-organization catchup state containing signal counters and optional jitter window.',
+    description: 'Per-organization catchup state containing signal counters, the sync counter generation and the jitter window.',
   }),
   lanes: z.array(catchupLaneResponseSchema).openapi({
     description: 'Frontier and last move of each declared lane the caller holds a read grant on. A declared lane without one is left out.',
-  }),
-  generation: z.number().int().openapi({
-    description:
-      'Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers.',
   }),
 });
 

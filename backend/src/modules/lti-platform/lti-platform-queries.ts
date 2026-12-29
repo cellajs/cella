@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, asc, eq, getColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Access, hierarchy } from 'shared';
 import type { ActorBinding, DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
@@ -152,16 +152,28 @@ export async function deleteOrganizationLtiRegistration(ctx: DbContext, { id, or
   );
 }
 
-type FindLtiResourceLinksOpts = { organizationId: string; direction: OrderDirection } & ({ channelId: string } | { installationId: string });
+/** How many tabs each installation has per channel type, on or off; a type without a tab has no row. */
+export async function countLtiTabs(ctx: DbContext, { installationIds }: { installationIds: string[] }) {
+  const { installationId, channelType } = ltiResourceLinksTable;
+  return ctx.var.db
+    .select({ installationId, channelType, count: count() })
+    .from(ltiResourceLinksTable)
+    .where(inArray(installationId, installationIds))
+    .groupBy(installationId, channelType);
+}
 
-/** The resource links in one channel, or those of one installation in an organization, by creation in `direction`. */
-export async function findLtiResourceLinks(ctx: DbContext, { organizationId, direction, ...where }: FindLtiResourceLinksOpts) {
-  const placedBy =
-    'channelId' in where ? eq(ltiResourceLinksTable.channelId, where.channelId) : eq(ltiResourceLinksTable.installationId, where.installationId);
+interface FindLtiResourceLinksOpts {
+  organizationId: string;
+  channelId: string;
+  direction: OrderDirection;
+}
+
+/** The resource links in one channel, by creation in `direction`. */
+export async function findLtiResourceLinks(ctx: DbContext, { organizationId, channelId, direction }: FindLtiResourceLinksOpts) {
   return ctx.var.db
     .select()
     .from(ltiResourceLinksTable)
-    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), placedBy))
+    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), eq(ltiResourceLinksTable.channelId, channelId)))
     .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 

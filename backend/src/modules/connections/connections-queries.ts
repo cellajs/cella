@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { and, arrayOverlaps, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, arrayOverlaps, eq, inArray, isNotNull, ne, or } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import type { ActorId, ServiceAccountId } from '#/db/utils/ids';
+import type { ActorId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import {
@@ -190,15 +190,16 @@ export const findKeyedLtiConnectionIds = async (ctx: DbContext) => {
   return rows.map(({ id }) => id);
 };
 
-/** Writes an LTI connection's keys, already encrypted for its row by `connection-key.ts`. */
-export const updateConnectionKeys = async (
-  ctx: DbContext,
-  { id, privateJwk, by }: { id: string; privateJwk: string; by: ServiceAccountId },
-): Promise<void> => {
-  await ctx.var.db
-    .update(connectionsTable)
-    .set({ privateJwk, ...updateStamps(by) })
-    .where(eq(connectionsTable.id, id));
+/** Every connection that holds keys, with them as stored. */
+export const findConnectionKeys = async (ctx: DbContext) =>
+  ctx.var.db
+    .select({ id: connectionsTable.id, privateJwk: connectionsTable.privateJwk })
+    .from(connectionsTable)
+    .where(isNotNull(connectionsTable.privateJwk));
+
+/** Writes a connection's keys, already encrypted for its row by `connection-key.ts`; no person changed the row, and its stamps stay. */
+export const updateConnectionKeys = async (ctx: DbContext, { id, privateJwk }: { id: string; privateJwk: string }): Promise<void> => {
+  await ctx.var.db.update(connectionsTable).set({ privateJwk }).where(eq(connectionsTable.id, id));
 };
 
 /** Deletes one tenant's connection; a no-op when the tenant holds no such connection. */

@@ -2,7 +2,7 @@
 
 import type { MiddlewareHandler } from 'hono';
 import type { GenExtensionDefinition, GenExtensionValueMetadata, GenOperationExtensions, GenOperationTool } from 'sdk/docs-types';
-import type { AccessScope, ConfigSwitch, EntityActionType } from 'shared';
+import type { AccessScope, ConfigSwitch } from 'shared';
 import { objectEntries, objectKeys } from 'shared/utils/object-keys';
 import type { Env, GuardContext } from '#/core/context';
 import type { ErrorCode } from '#/schemas/error-response-schemas';
@@ -65,9 +65,6 @@ type MiddlewareExtensionType = { [K in ExtensionType]: (typeof extensionMap)[K][
 
 /** A route opts in as an MCP tool by carrying this; the rest of the tool derives from the route. */
 export type XMcpTool = GenOperationTool;
-
-/** MCP tool action, combined with the tool's entity to form the required access scope. */
-export const toolAction = (method: string): EntityActionType => (method.toUpperCase() === 'GET' ? 'read' : 'update');
 
 /** Route props, one per `extensionMap` entry plus `xScope`; `createXRoute` takes each out of the route config. */
 export interface XRouteProps {

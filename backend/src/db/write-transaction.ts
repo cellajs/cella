@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
+import { provenancePrefix } from 'shared/sync/replication-constants';
 import type { DbContext } from '#/core/context';
 import { type DbOrTx, transactionOpenedWith } from '#/db/create-pg-connection';
 import { writeProvenanceEmit } from '#/db/tenant-transaction-opening';
@@ -26,7 +27,8 @@ export const writeTransaction = async <V extends DbContext['var'], T>(ctx: { var
     });
   }
   if (message) {
-    await db.execute(sql.raw(`SELECT ${writeProvenanceEmit(message)}`));
+    // Bound, not in the text: a query span exports the text.
+    await db.execute(sql`SELECT pg_logical_emit_message(true, ${provenancePrefix}, ${message})`);
     provenanceOpened.add(db);
   }
   return fn(ctx);

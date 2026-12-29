@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { z } from '@hono/zod-openapi';
+import { type OpenAPIHono, z } from '@hono/zod-openapi';
 import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { ErrorKey } from '#/core/app-error';
@@ -218,6 +218,24 @@ export const validateOpenApiDocument = (doc: OpenApiDocument) => {
       }
     }
   }
+};
+
+/**
+ * Boot check of every registered route. For a repeated method and path, the router runs the first and the document describes the last.
+ * @throws Error listing each repeated `operationId`, and each repeated method and path that differ at most in param names.
+ */
+export const validateRoutes = (definitions: OpenAPIHono['openAPIRegistry']['definitions']) => {
+  const routesByClaim = new Map<string, string[]>();
+  for (const definition of definitions) {
+    if (definition.type !== 'route') continue;
+    const { method, path, operationId } = definition.route;
+    const verb = method.toUpperCase();
+    for (const claim of [`operationId ${operationId}`, `${verb} ${path.replace(/\{[^}]+\}/g, '{}')}`]) {
+      routesByClaim.set(claim, [...(routesByClaim.get(claim) ?? []), `${operationId} (${verb} ${path})`]);
+    }
+  }
+  const repeated = [...routesByClaim].filter(([, routes]) => routes.length > 1).map(([claim, routes]) => `${claim}: ${routes.join(', ')}`);
+  if (repeated.length) throw new Error(`[routes] Declared more than once:\n${repeated.join('\n')}`);
 };
 
 interface ResponseNode {

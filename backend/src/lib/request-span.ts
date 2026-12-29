@@ -70,6 +70,12 @@ const presentedProof = (ctx: RequestContext): ProofType | undefined => {
   return undefined;
 };
 
+/** Span attributes of a request's rejection: a monitor counts it by its type, whatever the span's status. */
+export const rejectionSpanAttributes = (rejection: Env['Variables']['rejection']): Attributes => ({
+  ...(rejection && { 'rejection.type': rejection.type, 'rejection.status': rejection.status }),
+  ...(rejection?.reason && { 'rejection.reason': rejection.reason }),
+});
+
 /**
  * Span attributes of a request's id, who it acts as and where, and its rejection, for a monitor's counts; a user appears
  * by opaque id, with the role they hold in the organization.
@@ -115,9 +121,7 @@ export const requestSpanAttributes = ({
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
   ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
   ...(usage?.previousProjectDay && { 'usage.previous_project_day': usage.previousProjectDay }),
-  // A monitor counts a rejection by its type, whatever the span's status.
-  ...(rejection && { 'rejection.type': rejection.type, 'rejection.status': rejection.status }),
-  ...(rejection?.reason && { 'rejection.reason': rejection.reason }),
+  ...rejectionSpanAttributes(rejection),
 });
 
 /**

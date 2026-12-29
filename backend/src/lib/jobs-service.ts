@@ -3,7 +3,6 @@
 import '#/lib/tracing';
 import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
-import { registerAppCountMetrics } from '#/lib/app-count-metrics';
 import { scheduleJobs, validateJobDeclarations, workDeclared } from '#/lib/jobs';
 import { getBackendJobs, getBackendQueues, startDaemons } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
@@ -49,9 +48,8 @@ export async function startJobsService(): Promise<void> {
   validateJobDeclarations((cron) => boss.previewSchedule(cron, { count: 1 }));
   await scheduleJobs(boss);
   await workDeclared(boss);
-  // The one process per deployment reports the database's statistics and the app's counts.
+  // The one process per deployment reports the database's statistics.
   registerPostgresMetrics();
-  registerAppCountMetrics();
   stopDaemons = await startDaemons('jobs');
 
   const nextRuns = getBackendJobs()
