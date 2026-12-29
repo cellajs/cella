@@ -7,7 +7,7 @@ import { getSeedDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { issueHandoffToken } from '#/modules/auth/core';
-import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
+import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/registration/operations/register-lti-platform';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
 import { ltiIssuerUrl, ltiPlatformConfiguration } from '#/modules/lti-platform/helpers/platform-offer';
 import {

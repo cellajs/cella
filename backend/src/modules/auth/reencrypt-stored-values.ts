@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { baseDb } from '#/db/db';
-import { reencryptConnectionKeys } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { reencryptConnectionKeys } from '#/modules/auth/flows/lti/connections/helpers/connection-key';
 import { reencryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { findTotpSecrets, replaceTotpUnderFirstKey } from '#/modules/auth/flows/totps/totps-queries';
 import { findConnectionById, findConnectionKeys, lockConnection, updateConnectionKeys } from '#/modules/connections/connections-queries';
@@ -60,7 +60,7 @@ export async function reencryptStoredValues(): Promise<void> {
   }
 
   if (tally.failed > 0) throw new Error(`Data keys: ${tally.failed} stored values were not rewritten under the first key`);
-  if (tally.rewritten > 0) log.info('Data keys: rewrote stored values', { count: tally.rewritten });
+  if (tally.rewritten > 0) log.info('Data keys: rewrote stored values', { runRewrite: tally.rewritten });
   else log.info('Data keys: every stored value is under the first key');
 }
 

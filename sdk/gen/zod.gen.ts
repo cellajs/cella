@@ -206,6 +206,21 @@ export const zChannelBase = z.object({
 });
 
 /**
+ * Registered passkey of a user, with the device it was registered on.
+ */
+export const zPasskey = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  deviceName: z.string().max(255).nullable(),
+  deviceType: z.enum(['desktop', 'mobile']),
+  deviceOs: z.string().max(255).nullable(),
+  browser: z.string().max(255).nullable(),
+  nameOnDevice: z.string().max(255),
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+});
+
+/**
  * Sign-in methods and active sessions for the signed-in user: organization SSO connections, verified secondary emails, passkeys, TOTP, and active sessions with creation and last-used timestamps.
  */
 export const zMeAuth = z.object({
@@ -268,19 +283,7 @@ export const zMeAuth = z.object({
       newDevice: z.boolean(),
     }),
   ),
-  passkeys: z.array(
-    z.object({
-      id: z.uuid(),
-      userId: z.uuid(),
-      deviceName: z.string().max(255).nullable(),
-      deviceType: z.enum(['desktop', 'mobile']),
-      deviceOs: z.string().max(255).nullable(),
-      browser: z.string().max(255).nullable(),
-      nameOnDevice: z.string().max(255),
-      createdAt: z.string(),
-      lastUsedAt: z.string().nullable(),
-    }),
-  ),
+  passkeys: z.array(zPasskey),
 });
 
 /**
@@ -307,6 +310,19 @@ export const zUser = z.object({
   isAnonymous: z.boolean(),
   lastSeenAt: z.string().nullable(),
   lastSignInAt: z.string().nullable(),
+});
+
+/**
+ * WebAuthn challenge for one passkey ceremony, with the passkeys it allows or excludes.
+ */
+export const zPasskeyChallenge = z.object({
+  challenge: z.string(),
+  credentials: z.array(
+    z.object({
+      id: z.string(),
+      transports: z.array(z.string()).optional(),
+    }),
+  ),
 });
 
 /**
@@ -1247,15 +1263,6 @@ export const zSignOutResponse = z.void();
  */
 export const zGetMyAuthResponse = zMeAuth;
 
-export const zToggleMfaBody = z.object({
-  mfaRequired: z.boolean(),
-});
-
-/**
- * User
- */
-export const zToggleMfaResponse = zUser;
-
 export const zRevokeMySessionsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
 });
@@ -1294,6 +1301,33 @@ export const zRevokeMySessionsResponse = zBatchRejections.and(
   }),
 );
 
+export const zToggleMfaBody = z.object({
+  mfaRequired: z.boolean(),
+});
+
+/**
+ * User
+ */
+export const zToggleMfaResponse = zUser;
+
+export const zDeleteMyIdentityPath = z.object({
+  identityId: z.string().max(50),
+});
+
+/**
+ * Identity deleted
+ */
+export const zDeleteMyIdentityResponse = z.void();
+
+export const zDeleteMyEmailPath = z.object({
+  emailId: z.string().max(50),
+});
+
+/**
+ * Email address deleted
+ */
+export const zDeleteMyEmailResponse = z.void();
+
 export const zRevokeUserSessionsPath = z.object({
   userId: z.string().max(50),
 });
@@ -1317,24 +1351,6 @@ export const zDeleteUserFactorResponse = z.object({
   deleted: z.number(),
   mfaDisabled: z.boolean(),
 });
-
-export const zDeleteMyIdentityPath = z.object({
-  identityId: z.string().max(50),
-});
-
-/**
- * Identity deleted
- */
-export const zDeleteMyIdentityResponse = z.void();
-
-export const zDeleteMyEmailPath = z.object({
-  emailId: z.string().max(50),
-});
-
-/**
- * Email address deleted
- */
-export const zDeleteMyEmailResponse = z.void();
 
 export const zDeleteUserIdentitiesPath = z.object({
   userId: z.string().max(50),
@@ -1369,6 +1385,77 @@ export const zGetPendingMagicLinkResponse = z.object({
   email: z.string(),
 });
 
+export const zIssuePasskeyChallengeBody = z.object({
+  purpose: z.enum(['registration', 'authentication', 'mfa']),
+});
+
+/**
+ * Challenge issued
+ */
+export const zIssuePasskeyChallengeResponse = zPasskeyChallenge;
+
+export const zCreatePasskeyBody = z.object({
+  attestation: z.object({
+    id: z.string().max(2048),
+    rawId: z.string().max(2048),
+    response: z.object({
+      clientDataJSON: z.string().max(2048),
+      attestationObject: z.string().max(16384),
+      authenticatorData: z.string().max(2048).optional(),
+      transports: z.array(z.string().max(255)).max(10).optional(),
+      publicKeyAlgorithm: z.number().optional(),
+      publicKey: z.string().max(16384).optional(),
+    }),
+    authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
+    type: z.enum(['public-key']),
+  }),
+  nameOnDevice: z.string().max(255),
+  userHandle: z
+    .string()
+    .max(86)
+    .regex(/^[A-Za-z0-9_-]{1,86}$/)
+    .optional(),
+});
+
+/**
+ * Passkey created
+ */
+export const zCreatePasskeyResponse = zPasskey;
+
+export const zDeletePasskeyPath = z.object({
+  passkeyId: z.string().max(50),
+});
+
+/**
+ * Passkey deleted
+ */
+export const zDeletePasskeyResponse = z.void();
+
+export const zSignInWithPasskeyBody = z.object({
+  assertion: z.object({
+    id: z.string().max(2048),
+    rawId: z.string().max(2048),
+    response: z.object({
+      clientDataJSON: z.string().max(2048),
+      authenticatorData: z.string().max(2048),
+      signature: z.string().max(2048),
+      userHandle: z
+        .string()
+        .max(86)
+        .regex(/^[A-Za-z0-9_-]{1,86}$/)
+        .optional(),
+    }),
+    authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
+    type: z.enum(['public-key']),
+  }),
+  purpose: z.enum(['authentication', 'mfa']),
+});
+
+/**
+ * Signed in
+ */
+export const zSignInWithPasskeyResponse = z.void();
+
 /**
  * TOTP key generated
  */
@@ -1397,238 +1484,9 @@ export const zSignInWithTotpBody = z.object({
 });
 
 /**
- * TOTP verified
+ * Signed in
  */
 export const zSignInWithTotpResponse = z.void();
-
-export const zCreatePasskeyBody = z.object({
-  attestation: z.object({
-    id: z.string().max(2048),
-    rawId: z.string().max(2048),
-    response: z.object({
-      clientDataJSON: z.string().max(2048),
-      attestationObject: z.string().max(16384),
-      authenticatorData: z.string().max(2048).optional(),
-      transports: z.array(z.string().max(255)).max(10).optional(),
-      publicKeyAlgorithm: z.number().optional(),
-      publicKey: z.string().max(16384).optional(),
-    }),
-    authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-    type: z.enum(['public-key']),
-  }),
-  nameOnDevice: z.string().max(255),
-  userHandle: z
-    .string()
-    .max(86)
-    .regex(/^[A-Za-z0-9_-]{1,86}$/)
-    .optional(),
-});
-
-/**
- * Passkey created
- */
-export const zCreatePasskeyResponse = z.object({
-  id: z.uuid(),
-  userId: z.uuid(),
-  deviceName: z.string().max(255).nullable(),
-  deviceType: z.enum(['desktop', 'mobile']),
-  deviceOs: z.string().max(255).nullable(),
-  browser: z.string().max(255).nullable(),
-  nameOnDevice: z.string().max(255),
-  createdAt: z.string(),
-  lastUsedAt: z.string().nullable(),
-});
-
-export const zDeletePasskeyPath = z.object({
-  passkeyId: z.string().max(50),
-});
-
-/**
- * Passkey deleted
- */
-export const zDeletePasskeyResponse = z.void();
-
-export const zGeneratePasskeyChallengeBody = z.object({
-  purpose: z.enum(['registration', 'authentication', 'mfa']),
-});
-
-/**
- * Challenge generated
- */
-export const zGeneratePasskeyChallengeResponse = z.object({
-  challenge: z.string(),
-  credentials: z.array(
-    z.object({
-      id: z.string(),
-      transports: z.array(z.string()).optional(),
-    }),
-  ),
-});
-
-export const zSignInWithPasskeyBody = z.object({
-  assertion: z.object({
-    id: z.string().max(2048),
-    rawId: z.string().max(2048),
-    response: z.object({
-      clientDataJSON: z.string().max(2048),
-      authenticatorData: z.string().max(2048),
-      signature: z.string().max(2048),
-      userHandle: z
-        .string()
-        .max(86)
-        .regex(/^[A-Za-z0-9_-]{1,86}$/)
-        .optional(),
-    }),
-    authenticatorAttachment: z.enum(['cross-platform', 'platform']).optional(),
-    type: z.enum(['public-key']),
-  }),
-  purpose: z.enum(['authentication', 'mfa']),
-});
-
-/**
- * Passkey verified
- */
-export const zSignInWithPasskeyResponse = z.void();
-
-export const zGetSsoEntryPath = z.object({
-  connectionId: z.string().max(50),
-});
-
-/**
- * Public SSO sign-in entry for one institution at an organization, including its federation, institution, organization, and status. Addressed by the connection ID.
- */
-export const zGetSsoEntryResponse = z.object({
-  id: z.string(),
-  status: z.enum(['pending', 'active', 'disabled']),
-  federation: z.object({
-    key: z.enum(['surfconext']),
-    name: z.string(),
-  }),
-  institution: z.object({
-    name: z.string(),
-  }),
-  organization: z.object({
-    id: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    thumbnailUrl: z.string().nullable(),
-  }),
-});
-
-/**
- * Identity linking initialized
- */
-export const zStartSsoAddIdentityResponse = z.void();
-
-export const zStartSsoPath = z.object({
-  connectionId: z.string().max(50),
-});
-
-export const zStartSsoQuery = z.object({
-  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
-  redirectPath: z.string().max(2048).optional(),
-});
-
-export const zStartSsoFederationPath = z.object({
-  federation: z.string().min(1).max(64),
-});
-
-export const zStartSsoFederationQuery = z.object({
-  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
-  redirectPath: z.string().max(2048).optional(),
-});
-
-export const zSsoCallbackQuery = z.object({
-  code: z.string().max(2048).optional(),
-  state: z.string().max(255),
-  iss: z.string().max(2048).optional(),
-  error: z.string().max(255).optional(),
-  error_description: z.string().max(2048).optional(),
-  error_uri: z.string().max(2048).optional(),
-});
-
-/**
- * Recovery link sent
- *
- * Contains the email address the recovery link was sent to.
- */
-export const zSendSsoRecoveryLinkResponse = z.object({
-  email: z.string(),
-});
-
-export const zRegisterLtiPlatformQuery = z.object({
-  link: z.string().max(255),
-  openid_configuration: z.string().max(2048),
-  registration_token: z.string().max(2048).optional(),
-});
-
-export const zInitiateLtiLoginQuery = z.object({
-  iss: z.string().max(255).optional(),
-  login_hint: z.string().max(4096).optional(),
-  target_link_uri: z.string().max(2048).optional(),
-  lti_message_hint: z.string().max(4096).optional(),
-  lti_deployment_id: z.string().max(255).optional(),
-  client_id: z.string().max(255).optional(),
-  lti_storage_target: z.string().max(255).optional(),
-});
-
-export const zInitiateLtiLoginByPostBody = z.object({
-  iss: z.string().max(255).optional(),
-  login_hint: z.string().max(4096).optional(),
-  target_link_uri: z.string().max(2048).optional(),
-  lti_message_hint: z.string().max(4096).optional(),
-  lti_deployment_id: z.string().max(255).optional(),
-  client_id: z.string().max(255).optional(),
-  lti_storage_target: z.string().max(255).optional(),
-});
-
-export const zInitiateLtiLoginByPostQuery = z.object({
-  lti_storage_target: z.string().max(255).optional(),
-});
-
-export const zReceiveLtiLaunchBody = z.object({
-  id_token: z.string().max(32768).optional(),
-  state: z.string().max(2048).optional(),
-  error: z.string().max(255).optional(),
-  error_description: z.string().max(2048).optional(),
-});
-
-export const zGetLtiKeySetPath = z.object({
-  connectionId: z.uuid(),
-});
-
-/**
- * Key set
- */
-export const zGetLtiKeySetResponse = z.object({
-  keys: z.array(
-    z.object({
-      kty: z.enum(['RSA']),
-      n: z.string(),
-      e: z.string(),
-      kid: z.string(),
-      alg: z.enum(['RS256']),
-      use: z.enum(['sig']),
-    }),
-  ),
-});
-
-export const zFinishLtiLaunchBody = z.object({
-  id_token: z.string().max(32768).optional(),
-  state: z.string().max(2048).optional(),
-  storage_value: z.string().max(255).optional(),
-});
-
-export const zRedeemLtiHandoffBody = z.object({
-  code: z.string().max(255),
-});
-
-/**
- * Session token
- */
-export const zRedeemLtiHandoffResponse = z.object({
-  token: z.string(),
-});
 
 export const zGetStepUpQuery = z.object({
   kind: z.enum(['system', 'factor', 'code', 'account', 'enroll']).optional().default('account'),
@@ -1681,20 +1539,152 @@ export const zStepUpResponse = z.void();
 /**
  * Challenge issued
  */
-export const zGenerateStepUpPasskeyChallengeResponse = z.object({
-  challenge: z.string(),
-  credentials: z.array(
-    z.object({
-      id: z.string(),
-      transports: z.array(z.string()).optional(),
-    }),
-  ),
-});
+export const zIssueStepUpPasskeyChallengeResponse = zPasskeyChallenge;
 
 /**
  * Code sent
  */
 export const zSendStepUpCodeResponse = z.void();
+
+export const zGetSsoEntryPath = z.object({
+  connectionId: z.string().max(50),
+});
+
+/**
+ * Public SSO sign-in entry for one institution at an organization, including its federation, institution, organization, and status. Addressed by the connection ID.
+ */
+export const zGetSsoEntryResponse = z.object({
+  id: z.string(),
+  status: z.enum(['pending', 'active', 'disabled']),
+  federation: z.object({
+    key: z.enum(['surfconext']),
+    name: z.string(),
+  }),
+  institution: z.object({
+    name: z.string(),
+  }),
+  organization: z.object({
+    id: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    thumbnailUrl: z.string().nullable(),
+  }),
+});
+
+export const zStartSsoPath = z.object({
+  connectionId: z.string().max(50),
+});
+
+export const zStartSsoQuery = z.object({
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
+  redirectPath: z.string().max(2048).optional(),
+});
+
+export const zStartSsoFederationPath = z.object({
+  federation: z.string().min(1).max(64),
+});
+
+export const zStartSsoFederationQuery = z.object({
+  kind: z.enum(['auth', 'add-identity']).optional().default('auth'),
+  redirectPath: z.string().max(2048).optional(),
+});
+
+export const zSsoCallbackQuery = z.object({
+  code: z.string().max(2048).optional(),
+  state: z.string().max(255),
+  iss: z.string().max(2048).optional(),
+  error: z.string().max(255).optional(),
+  error_description: z.string().max(2048).optional(),
+  error_uri: z.string().max(2048).optional(),
+});
+
+/**
+ * Identity linking initialized
+ */
+export const zStartSsoAddIdentityResponse = z.void();
+
+/**
+ * Recovery link sent
+ *
+ * Contains the email address the recovery link was sent to.
+ */
+export const zSendSsoRecoveryLinkResponse = z.object({
+  email: z.string(),
+});
+
+export const zRegisterLtiPlatformQuery = z.object({
+  link: z.string().max(255),
+  openid_configuration: z.string().max(2048),
+  registration_token: z.string().max(2048).optional(),
+});
+
+export const zGetLtiKeySetPath = z.object({
+  connectionId: z.uuid(),
+});
+
+/**
+ * Key set
+ */
+export const zGetLtiKeySetResponse = z.object({
+  keys: z.array(
+    z.object({
+      kty: z.enum(['RSA']),
+      n: z.string(),
+      e: z.string(),
+      kid: z.string(),
+      alg: z.enum(['RS256']),
+      use: z.enum(['sig']),
+    }),
+  ),
+});
+
+export const zInitiateLtiLoginQuery = z.object({
+  iss: z.string().max(255).optional(),
+  login_hint: z.string().max(4096).optional(),
+  target_link_uri: z.string().max(2048).optional(),
+  lti_message_hint: z.string().max(4096).optional(),
+  lti_deployment_id: z.string().max(255).optional(),
+  client_id: z.string().max(255).optional(),
+  lti_storage_target: z.string().max(255).optional(),
+});
+
+export const zInitiateLtiLoginByPostBody = z.object({
+  iss: z.string().max(255).optional(),
+  login_hint: z.string().max(4096).optional(),
+  target_link_uri: z.string().max(2048).optional(),
+  lti_message_hint: z.string().max(4096).optional(),
+  lti_deployment_id: z.string().max(255).optional(),
+  client_id: z.string().max(255).optional(),
+  lti_storage_target: z.string().max(255).optional(),
+});
+
+export const zInitiateLtiLoginByPostQuery = z.object({
+  lti_storage_target: z.string().max(255).optional(),
+});
+
+export const zReceiveLtiLaunchBody = z.object({
+  id_token: z.string().max(32768).optional(),
+  state: z.string().max(2048).optional(),
+  error: z.string().max(255).optional(),
+  error_description: z.string().max(2048).optional(),
+});
+
+export const zFinishLtiLaunchBody = z.object({
+  id_token: z.string().max(32768).optional(),
+  state: z.string().max(2048).optional(),
+  storage_value: z.string().max(255).optional(),
+});
+
+export const zRedeemLtiHandoffBody = z.object({
+  code: z.string().max(255),
+});
+
+/**
+ * Session token
+ */
+export const zRedeemLtiHandoffResponse = z.object({
+  token: z.string(),
+});
 
 export const zListLtiConnectionsPath = z.object({
   organizationId: z.string().max(50),

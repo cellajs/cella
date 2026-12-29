@@ -15,7 +15,7 @@ import {
   updateLtiConnection,
 } from 'sdk';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { tokenPaging } from '~/query/lists/infinite-query-options';

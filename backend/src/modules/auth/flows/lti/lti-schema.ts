@@ -32,10 +32,15 @@ export const ltiRegisterQuerySchema = z.object({
 export const ltiIdSchema = z.string().min(1).max(255);
 
 /** A profile claim, kept only when it fits a column; a longer or empty one is dropped. */
-export const profileClaim = z.string().min(1).max(maxLength.field).optional().catch(undefined);
+export const profileClaimSchema = z.string().min(1).max(maxLength.field).optional().catch(undefined);
 
 /** What a platform releases of a person, in a launch and in a member list alike. */
-export const ltiPersonClaimsSchema = z.object({ name: profileClaim, given_name: profileClaim, family_name: profileClaim, email: profileClaim });
+export const ltiPersonClaimsSchema = z.object({
+  name: profileClaimSchema,
+  given_name: profileClaimSchema,
+  family_name: profileClaimSchema,
+  email: profileClaimSchema,
+});
 
 /** A person's LIS roles, each as its full URI. */
 export const ltiRolesSchema = z

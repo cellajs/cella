@@ -119,7 +119,7 @@ describe('account-security routes need a step-up', async () => {
     const user = await createTestUser('setup-totp@security-test.com');
     const session = await insertStaleSession(user);
     const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
-    const withChallenge = () => ({ ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-challenge', secret)}` });
+    const withChallenge = () => ({ ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-setup', secret)}` });
     const totpsOf = () => db.select().from(totpsTable).where(eq(totpsTable.userId, user.id));
 
     await expectStepUpRequired(await call(generateTotpKey, { headers: session.headers }));
@@ -157,7 +157,7 @@ describe('account-security routes need a step-up', async () => {
     const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
 
     await stepUpByEmail(session);
-    const withChallenge = { ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-challenge', secret)}` };
+    const withChallenge = { ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-setup', secret)}` };
     expect((await call(createTotp, { body: { code: totpCode(secret) }, headers: withChallenge })).response.status).toBe(201);
     expect(await sessionRow(session.id)).toMatchObject({ steppedUpVia: 'totp' });
   });

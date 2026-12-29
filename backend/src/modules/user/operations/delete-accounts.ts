@@ -4,14 +4,14 @@ import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
 import { writeTransaction } from '#/db/write-transaction';
 import { clearActorTimes, deleteActorsByIds } from '#/modules/actors/actors-queries';
-import { closeSessions } from '#/modules/auth/core';
+import { dropRevokedSessions } from '#/modules/auth/core';
 import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-queries';
 import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organization-queries';
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 
 /** The delete took the session rows along: the cache drop and the stream close follow its commit. */
 export function closeDeletedSessions(userIds: string[]) {
-  for (const userId of userIds) closeSessions(userId, 'all', 'user_deleted');
+  for (const userId of userIds) dropRevokedSessions(userId, 'all', 'user_deleted');
 }
 
 /**

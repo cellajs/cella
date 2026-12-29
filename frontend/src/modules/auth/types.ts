@@ -1,13 +1,13 @@
 // review:unreviewed
 
-import type { GeneratePasskeyChallengeData, GeneratePasskeyChallengeResponse, GetRedeemedLinkResponse } from 'sdk';
+import type { GetRedeemedLinkResponse, IssuePasskeyChallengeData, IssuePasskeyChallengeResponse } from 'sdk';
 
-export type PasskeyChallengeBody = GeneratePasskeyChallengeData['body'];
+export type PasskeyChallengeBody = IssuePasskeyChallengeData['body'];
 
 export type PasskeyVerifyPurpose = Exclude<PasskeyChallengeBody['purpose'], 'registration'>;
 
 /** A passkey listed with a passkey challenge, with the transports its registration reported. */
-export type PasskeyCredential = GeneratePasskeyChallengeResponse['credentials'][number];
+export type PasskeyCredential = IssuePasskeyChallengeResponse['credentials'][number];
 
 export type TokenInvitation = NonNullable<GetRedeemedLinkResponse['invitation']>;
 

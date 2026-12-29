@@ -1,19 +1,19 @@
 // review:unreviewed
 
 import type { UserContext } from '#/core/context';
-import { findRecoveryTarget } from '#/modules/auth/account/operations/recovery-target';
+import { requireRecoveryTarget } from '#/modules/auth/account/operations/require-recovery-target';
 import { revokeUserSessionsOp } from '#/modules/auth/account/operations/revoke-user-sessions';
-import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
+import { sendAccountSecurityEmail } from '#/modules/auth/core/helpers/send-account-security-email';
 import { deleteMagicTokensTo } from '#/modules/auth/core/tokens/tokens-queries';
 import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
  * Deletes all institution identities and secondary emails for a target user and revokes their sessions.
- * @throws Same errors as `findRecoveryTarget`.
+ * @throws Same errors as `requireRecoveryTarget`.
  */
 export async function deleteUserIdentitiesOp(ctx: UserContext, userId: string) {
-  const user = await findRecoveryTarget(ctx, userId);
+  const user = await requireRecoveryTarget(ctx, userId);
 
   const deleted = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };

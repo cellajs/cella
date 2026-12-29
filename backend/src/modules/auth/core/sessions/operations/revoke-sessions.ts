@@ -23,12 +23,6 @@ type RevokeSessionsOpts = SessionSelection & {
   by: ActorId | null;
 };
 
-/** Call after the commit that ended the sessions; other processes stop serving them within the cache's 10 seconds. */
-export function closeSessions(userId: string, sessionIds: string[] | 'all', reason: SessionRevocationReason | 'user_deleted') {
-  dropCachedSessions(userId);
-  if (sessionIds === 'all' || sessionIds.length > 0) authEvents.emit('session.revoked', { userId, sessionIds, reason });
-}
-
 /**
  * Ends the user's selected active sessions; a revoked session is never stamped again.
  * In a surrounding transaction, call it last: the sessions close at once, before the stamps commit.
@@ -53,8 +47,8 @@ export async function revokeSessions(ctx: DbContext, opts: RevokeSessionsOpts): 
     return stamped;
   });
 
-  const everySession = 'all' in opts && !opts.kind;
-  closeSessions(userId, everySession ? 'all' : ended.map((session) => session.id), reason);
+  const endsEverySession = 'all' in opts && !opts.kind;
+  dropRevokedSessions(userId, endsEverySession ? 'all' : ended.map((session) => session.id), reason);
   log.info('Sessions revoked', { userId, reason, count: ended.length });
 
   return ended;
@@ -69,6 +63,12 @@ export async function revokeConnectionSessions(ctx: DbContext, { connectionId, b
 
   const idsByUser = new Map<string, string[]>();
   for (const { userId, id } of ended) idsByUser.set(userId, [...(idsByUser.get(userId) ?? []), id]);
-  for (const [userId, sessionIds] of idsByUser) closeSessions(userId, sessionIds, 'admin_revoke');
+  for (const [userId, sessionIds] of idsByUser) dropRevokedSessions(userId, sessionIds, 'admin_revoke');
   log.info('Sessions revoked', { connectionId, reason: 'admin_revoke', count: ended.length });
+}
+
+/** Call after the commit that ended the sessions; other processes stop serving them within the cache's 10 seconds. */
+export function dropRevokedSessions(userId: string, sessionIds: string[] | 'all', reason: SessionRevocationReason | 'user_deleted') {
+  dropCachedSessions(userId);
+  if (sessionIds === 'all' || sessionIds.length > 0) authEvents.emit('session.revoked', { userId, sessionIds, reason });
 }

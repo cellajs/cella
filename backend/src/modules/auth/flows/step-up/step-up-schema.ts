@@ -10,7 +10,7 @@ export const stepUpQuerySchema = z.object({
     .enum(stepUpKinds)
     .default('account')
     .describe(
-      'Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor).',
+      'What the step-up is for: `system` (system routes), `factor` (API keys, service accounts and LTI registrations), `code` (adding an institution identity or assigning an admin role), `account` (account changes or deletion), `enroll` (enrolling a second factor).',
     ),
 });
 

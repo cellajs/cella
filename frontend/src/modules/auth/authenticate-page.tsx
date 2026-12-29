@@ -8,13 +8,13 @@ import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { ApiError, isNetworkError } from '~/lib/api';
-import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
-import { usePasskeySignIn } from '~/modules/auth/passkey-method';
+import { type AuthAlternative, AuthAlternatives } from '~/modules/auth/methods/auth-alternatives';
+import { useSignInWithPasskeyMutation } from '~/modules/auth/methods/query';
+import { useSsoAlternatives } from '~/modules/auth/methods/use-sso-alternatives';
 import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
 import { redeemedLinkQueryOptions, signInOfferQueryOptions } from '~/modules/auth/query';
 import { ServerUnavailableAlert } from '~/modules/auth/server-unavailable-alert';
-import { useSsoAlternatives } from '~/modules/auth/sso-method';
 import { AcceptInvitationStep } from '~/modules/auth/steps/accept-invitation';
 import { CheckEmailStep } from '~/modules/auth/steps/check-email';
 import { InvitationStep } from '~/modules/auth/steps/invitation';
@@ -53,11 +53,11 @@ export function AuthenticatePage() {
     error: tokenError,
   } = useQuery({ ...tokenQuery, meta: { ...tokenQuery.meta, suppressGlobalErrorToast: (error) => !!signedInUser && error.status === 401 } });
 
-  const { data: signInOffer, isLoading: isOfferLoading, isError: isOfferError } = useQuery(signInOfferQueryOptions);
+  const { data: signInOffer, isLoading: isOfferLoading, isError: isOfferError } = useQuery(signInOfferQueryOptions());
 
   const showSlowWarning = useDelayedFlag(isOfferLoading, offerSlowMs);
 
-  const passkeySignIn = usePasskeySignIn('authentication');
+  const { mutate: signInWithPasskey } = useSignInWithPasskeyMutation('authentication');
   const sso = useSsoAlternatives(tokenData?.ssoConnectionId, signInOffer?.federations);
   // With sign-up closed the email step only signs in, and the other ways in say so.
   const verb = step === 'signIn' || (step === 'checkEmail' && !appConfig.has.selfRegistration) ? 'sign_in' : 'continue';
@@ -118,7 +118,15 @@ export function AuthenticatePage() {
   // On the email step too: a synced passkey works in a browser that never signed in here.
   const passkeyWays: AuthAlternative[] =
     isSigningIn && isAuthMethodEnabled('passkey')
-      ? [{ id: 'passkey', icon: FingerprintPatternIcon, label: t('c:passkey.sign_in'), shortLabel: t('c:passkey'), onClick: passkeySignIn }]
+      ? [
+          {
+            id: 'passkey',
+            icon: FingerprintPatternIcon,
+            label: t('c:passkey.sign_in'),
+            shortLabel: t('c:passkey'),
+            onClick: () => signInWithPasskey(),
+          },
+        ]
       : [];
   const ssoWays = sso.institution ? [sso.institution, ...sso.federations] : sso.federations;
 

@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { createPasskey, generatePasskeyChallenge } from 'sdk';
+import { createPasskey, issuePasskeyChallenge } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
@@ -158,7 +158,7 @@ describe('Passkey challenges', async () => {
   });
 
   it('must not get a registration challenge without a session, which would be bound to no account', async () => {
-    const unbound = await call(generatePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
+    const unbound = await call(issuePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
     expect(unbound.response.status).toBe(401);
     expect(unbound.response.headers.getSetCookie()).toEqual([]);
   });

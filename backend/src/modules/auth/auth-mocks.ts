@@ -5,51 +5,12 @@ import { mockPastIsoDate, mockRefDate, mockTimestamps, mockUuid, withFakerSeed }
 import { mockActorRef, mockChannelBase } from '#/schemas/entity-base-mocks';
 import { TimeSpan } from '#/utils/time-span';
 
-export const mockPasskeyChallengeResponse = (key = 'passkey-challenge:default') =>
-  withFakerSeed(key, () => ({
-    challenge: faker.string.alphanumeric(43),
-    credentials: [{ id: faker.string.alphanumeric(32), transports: ['hybrid', 'internal'] }],
-  }));
-
-export const mockPasskeyResponse = (key = 'passkey:default') =>
-  withFakerSeed(key, () => {
-    const device = faker.helpers.arrayElement([
-      { deviceName: 'MacBook Pro', deviceType: 'desktop', deviceOs: 'macOS', browser: 'Chrome' },
-      { deviceName: 'iPhone', deviceType: 'mobile', deviceOs: 'iOS', browser: 'Safari' },
-    ] as const);
-    return {
-      id: mockUuid(),
-      userId: mockUuid(),
-      ...device,
-      nameOnDevice: `${device.browser} on ${device.deviceName}`,
-      createdAt: mockPastIsoDate(),
-      lastUsedAt: null,
-    };
-  });
-
-export const mockTotpKeyResponse = () => ({
-  totpUri: 'otpauth://totp/App:user@example.com?secret=EXAMPLE-BASE32-KEY&issuer=App',
-  manualKey: 'EXAMPLE-BASE32-KEY',
-});
-
 export const mockRedeemedLinkResponse = (key = 'token-data:default') =>
   withFakerSeed(key, () => ({
     email: faker.internet.email({ provider: 'demo.local' }).toLowerCase(),
     userId: mockUuid(),
     inviterName: faker.person.fullName(),
   }));
-
-export const mockSsoEntryResponse = (key = 'sso-entry:default') =>
-  withFakerSeed(key, () => {
-    const name = faker.company.name();
-    return {
-      id: mockUuid(),
-      status: 'active' as const,
-      federation: { key: 'surfconext', name: 'SURFconext' },
-      institution: { name: 'Utrecht University' },
-      organization: { id: mockUuid(), name, slug: faker.helpers.slugify(name).toLowerCase(), thumbnailUrl: null },
-    };
-  });
 
 export const mockMeAuthResponse = (key = 'me-auth:default') =>
   withFakerSeed(key, () => {
@@ -92,22 +53,42 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
     };
   });
 
-/** Mock LTI context response after a successful member import. */
-export const mockLtiContextResponse = (key = 'ltiContext:default') =>
+export const mockPasskeyChallengeResponse = (key = 'passkey-challenge:default') =>
+  withFakerSeed(key, () => ({
+    challenge: faker.string.alphanumeric(43),
+    credentials: [{ id: faker.string.alphanumeric(32), transports: ['hybrid', 'internal'] }],
+  }));
+
+export const mockPasskeyResponse = (key = 'passkey:default') =>
   withFakerSeed(key, () => {
-    const { createdAt, updatedAt } = mockTimestamps();
+    const device = faker.helpers.arrayElement([
+      { deviceName: 'MacBook Pro', deviceType: 'desktop', deviceOs: 'macOS', browser: 'Chrome' },
+      { deviceName: 'iPhone', deviceType: 'mobile', deviceOs: 'iOS', browser: 'Safari' },
+    ] as const);
     return {
       id: mockUuid(),
-      connectionId: mockUuid(),
-      contextId: 'biology-101',
-      label: 'BIO-101',
-      title: 'Introduction to biology',
-      channel: mockChannelBase(`${key}:channel`),
-      membershipsUrl: 'https://lms.example.com/api/lti/courses/biology-101/memberships',
-      importRanAt: updatedAt,
-      importFoundCount: 42,
-      importIssue: null,
-      createdAt,
+      userId: mockUuid(),
+      ...device,
+      nameOnDevice: `${device.browser} on ${device.deviceName}`,
+      createdAt: mockPastIsoDate(),
+      lastUsedAt: null,
+    };
+  });
+
+export const mockTotpKeyResponse = () => ({
+  totpUri: 'otpauth://totp/App:user@example.com?secret=EXAMPLE-BASE32-KEY&issuer=App',
+  manualKey: 'EXAMPLE-BASE32-KEY',
+});
+
+export const mockSsoEntryResponse = (key = 'sso-entry:default') =>
+  withFakerSeed(key, () => {
+    const name = faker.company.name();
+    return {
+      id: mockUuid(),
+      status: 'active' as const,
+      federation: { key: 'surfconext', name: 'SURFconext' },
+      institution: { name: 'Utrecht University' },
+      organization: { id: mockUuid(), name, slug: faker.helpers.slugify(name).toLowerCase(), thumbnailUrl: null },
     };
   });
 
@@ -139,3 +120,22 @@ export const mockLtiConnectionResponse = (key = 'connection:lti') =>
     updatedBy: null,
     ...mockTimestamps(),
   }));
+
+/** Mock LTI context response after a successful member import. */
+export const mockLtiContextResponse = (key = 'ltiContext:default') =>
+  withFakerSeed(key, () => {
+    const { createdAt, updatedAt } = mockTimestamps();
+    return {
+      id: mockUuid(),
+      connectionId: mockUuid(),
+      contextId: 'biology-101',
+      label: 'BIO-101',
+      title: 'Introduction to biology',
+      channel: mockChannelBase(`${key}:channel`),
+      membershipsUrl: 'https://lms.example.com/api/lti/courses/biology-101/memberships',
+      importRanAt: updatedAt,
+      importFoundCount: 42,
+      importIssue: null,
+      createdAt,
+    };
+  });

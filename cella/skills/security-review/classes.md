@@ -9,7 +9,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-add-identity, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
-- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `newHashedToken`, `generateApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
+- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `generateHashedToken`, `generateApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
 - **Holds:**
   - `magic-link`: replay of an opened link through another link's cookie, sign-in from a browser that did not ask, an email scanner using the link up, a planted link while signed in, sign-up for someone else's address.
   - `sign-out-magic-link`: the next user at a shared computer reopening the owner's link. `sign-out-mfa-challenge`: a session kept alive through a challenge at sign-out.
@@ -25,7 +25,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** the cookie MAC, attributes, injection through a name or attribute value, fixation at sign-in, the session cap, sign-out ending the stream and the cache entry, last-seen, session cache races.
 - **Advisories:** 5 (hono cookie name and attribute injection, NBSP prefix on read).
-- **Search:** start in `backend/src/modules/auth/core/sessions/`, `backend/src/middlewares/guard/` and `cella/docs/authentication/`; grep `hono/cookie`, `setAuthCookie`, `getAuthCookie`, `deleteAuthCookie`, `cookieSecrets`, `createSession`, `setUserSession`, `revokeSessions`, `closeSessions`, `loadCachedSession`, `dropCachedSessions`, `closeStaleStreams`, `updateLastSeenAt`, `hashToken`, `safeEqual`, `Set-Cookie`.
+- **Search:** start in `backend/src/modules/auth/core/sessions/`, `backend/src/middlewares/guard/` and `cella/docs/authentication/`; grep `hono/cookie`, `setAuthCookie`, `getAuthCookie`, `deleteAuthCookie`, `cookieSecrets`, `createSession`, `setUserSession`, `revokeSessions`, `dropRevokedSessions`, `loadCachedSession`, `dropCachedSessions`, `closeStaleStreams`, `updateLastSeenAt`, `hashToken`, `safeEqual`, `Set-Cookie`.
 - **Holds:**
   - `cookie-integrity`: an unsigned cookie, a value signed for another cookie name, a past max age, a foreign secret.
   - `session-model`: a forged secret via a cached session id, the stored hash replayed as a cookie, an expired session via a warm cache, a failed lookup that must not sign out.
@@ -54,7 +54,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `mfa-factor-race` (factor delete racing the MFA toggle), `mfa-step-up` (the toggle needs step-up, MFA on needs both factors, an SSO session cannot turn MFA on).
   - `tests/sign-in/{totp,passkey}` (another user's passkey id on delete, a second key rejected); `tests/sign-in/devices*` and `device-id` cover new-browser notices and device cookies.
 - **Asks:** the WebAuthn L3 verification steps as a checklist against the `@simplewebauthn/server` options; the step-up-routes table against the AUTHENTICATION.md table.
-- **Not this class:** session cookie MAC, fixation and `setCookie` values belong to A2, including the `totp-challenge` cookie signing and name binding. The `sso` stamp, `email_verified` and the connection id through MFA belong to A4. Machine tokens, API key hashing and OAuth consent contents belong to A5 (the step-up on them is table 2). Secrets in logs and `DATA_ENCRYPTION_KEY` handling belong to D1. The rate limiter store shape belongs to C8.
+- **Not this class:** session cookie MAC, fixation and `setCookie` values belong to A2, including the `totp-setup` cookie signing and name binding. The `sso` stamp, `email_verified` and the connection id through MFA belong to A4. Machine tokens, API key hashing and OAuth consent contents belong to A5 (the step-up on them is table 2). Secrets in logs and `DATA_ENCRYPTION_KEY` handling belong to D1. The rate limiter store shape belongs to C8.
 
 ### A4 Institutional sign-in
 - **Gain:** account takeover.

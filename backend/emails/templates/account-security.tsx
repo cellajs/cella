@@ -6,7 +6,7 @@ import { formatEmailTime } from '../frame';
 import { durationText, endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
-type AccountSecurityType =
+export type AccountSecurityType =
   | 'mfa-enabled'
   | 'mfa-disabled'
   | 'totp-lockout'

@@ -28,20 +28,20 @@ export const mfaFactorRules = {
     const missing = factorMethods.find((method) => !isAuthMethodEnabled(method));
     if (missing) throw new AppError(400, 'invalid_auth_method', 'warn', { meta: { authMethod: missing } });
 
-    const { passkey, totp } = await findHeldFactors(ctx, { userId });
-    if (!passkey || !totp) throw new AppError(400, 'mfa_factors_required', 'warn');
+    const { hasPasskey, hasTotp } = await findHeldFactors(ctx, { userId });
+    if (!hasPasskey || !hasTotp) throw new AppError(400, 'mfa_factors_required', 'warn');
   },
 
   /**
-   * Deletes a factor through `remove` in a `locked` transaction; a rejection rolls the delete back.
+   * Deletes a factor through `deleteRow` in a `locked` transaction; a rejection rolls the delete back.
    * @throws AppError 400 `mfa_factor_in_use` when MFA is on and the user now lacks a passkey or an authenticator app.
    */
-  deleteFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {
+  deleteFactor<T>(userId: string, deleteRow: (txCtx: DbContext) => Promise<T>): Promise<T> {
     return mfaFactorRules.locked(userId, async (txCtx) => {
-      const removed = await remove(txCtx);
-      const { mfaRequired, passkey, totp } = await findHeldFactors(txCtx, { userId });
-      if (mfaRequired && (!passkey || !totp)) throw new AppError(400, 'mfa_factor_in_use', 'warn');
-      return removed;
+      const deleted = await deleteRow(txCtx);
+      const { mfaRequired, hasPasskey, hasTotp } = await findHeldFactors(txCtx, { userId });
+      if (mfaRequired && (!hasPasskey || !hasTotp)) throw new AppError(400, 'mfa_factor_in_use', 'warn');
+      return deleted;
     });
   },
 };

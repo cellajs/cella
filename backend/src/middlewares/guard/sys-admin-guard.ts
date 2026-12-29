@@ -3,7 +3,7 @@
 import { redactText } from 'shared/telemetry/redact';
 import { AppError } from '#/core/app-error';
 import { xMiddleware } from '#/core/x-middleware';
-import { sendSecurityInboxEmail, stepUpRequired } from '#/modules/auth/core';
+import { sendSecurityInboxEmail, stepUpRequiredError } from '#/modules/auth/core';
 import { getIp } from '#/utils/get-ip';
 
 /** Admits only `isSystemAdmin`, which `userGuard` sets only from an allow-listed IP on a session that proved a second factor. */
@@ -20,7 +20,7 @@ export const sysAdminGuard = xMiddleware(
   async (ctx, next) => {
     const { user, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
 
-    if (systemRoleStepUpMethods) throw stepUpRequired(systemRoleStepUpMethods);
+    if (systemRoleStepUpMethods) throw stepUpRequiredError(systemRoleStepUpMethods);
     if (!isSystemAdmin) {
       await sendSecurityInboxEmail('sysadmin-fail', { ip: getIp(ctx) ?? 'unknown', route: redactText(ctx.req.path) }, user.id);
       throw new AppError(403, 'no_sysadmin', 'warn', { meta: { user: user.id } });

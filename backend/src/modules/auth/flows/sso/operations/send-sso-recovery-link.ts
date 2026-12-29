@@ -4,8 +4,8 @@ import { z } from '@hono/zod-openapi';
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
-import { deleteAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';
+import { deleteAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
+import { readJsonCookie } from '#/modules/auth/core/helpers/read-json-cookie';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
 import { TimeSpan } from '#/utils/time-span';
 

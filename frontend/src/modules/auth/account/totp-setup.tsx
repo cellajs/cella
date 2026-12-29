@@ -6,14 +6,14 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { totpKeyQueryOptions, useCreateTotpMutation } from '~/modules/auth/account/query';
-import { OneTimeCodeForm } from '~/modules/auth/one-time-code-form';
+import { OneTimeCodeForm } from '~/modules/auth/methods/one-time-code-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Button } from '~/modules/ui/button';
 
-/** The setup key's `totp-challenge` cookie lives 5 minutes; the setup expires the setup key slightly before, to avoid a race. */
+/** The setup key's `totp-setup` cookie lives 5 minutes; the setup expires the setup key slightly before, to avoid a race. */
 const keyExpiryMs = 4.5 * 60 * 1000;
 
 interface TotpSetupProps {

@@ -361,17 +361,22 @@ export type MeAuth = {
      */
     newDevice: boolean;
   }>;
-  passkeys: Array<{
-    id: string;
-    userId: string;
-    deviceName: string | null;
-    deviceType: 'desktop' | 'mobile';
-    deviceOs: string | null;
-    browser: string | null;
-    nameOnDevice: string;
-    createdAt: string;
-    lastUsedAt: string | null;
-  }>;
+  passkeys: Array<Passkey>;
+};
+
+/**
+ * Registered passkey of a user, with the device it was registered on.
+ */
+export type Passkey = {
+  id: string;
+  userId: string;
+  deviceName: string | null;
+  deviceType: 'desktop' | 'mobile';
+  deviceOs: string | null;
+  browser: string | null;
+  nameOnDevice: string;
+  createdAt: string;
+  lastUsedAt: string | null;
 };
 
 /**
@@ -403,6 +408,17 @@ export type User = {
   isAnonymous: boolean;
   lastSeenAt: string | null;
   lastSignInAt: string | null;
+};
+
+/**
+ * WebAuthn challenge for one passkey ceremony, with the passkeys it allows or excludes.
+ */
+export type PasskeyChallenge = {
+  challenge: string;
+  credentials: Array<{
+    id: string;
+    transports?: Array<string>;
+  }>;
 };
 
 /**
@@ -2525,53 +2541,6 @@ export type GetMyAuthResponses = {
 
 export type GetMyAuthResponse = GetMyAuthResponses[keyof GetMyAuthResponses];
 
-export type ToggleMfaData = {
-  body: {
-    mfaRequired: boolean;
-  };
-  path?: never;
-  query?: never;
-  url: '/auth:toggle-mfa';
-};
-
-export type ToggleMfaErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ToggleMfaError = ToggleMfaErrors[keyof ToggleMfaErrors];
-
-export type ToggleMfaResponses = {
-  /**
-   * User
-   */
-  200: User;
-};
-
-export type ToggleMfaResponse = ToggleMfaResponses[keyof ToggleMfaResponses];
-
 export type RevokeMySessionsData = {
   body: {
     /**
@@ -2646,6 +2615,131 @@ export type RevokeMySessionsResponses = {
 };
 
 export type RevokeMySessionsResponse = RevokeMySessionsResponses[keyof RevokeMySessionsResponses];
+
+export type ToggleMfaData = {
+  body: {
+    mfaRequired: boolean;
+  };
+  path?: never;
+  query?: never;
+  url: '/auth:toggle-mfa';
+};
+
+export type ToggleMfaErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ToggleMfaError = ToggleMfaErrors[keyof ToggleMfaErrors];
+
+export type ToggleMfaResponses = {
+  /**
+   * User
+   */
+  200: User;
+};
+
+export type ToggleMfaResponse = ToggleMfaResponses[keyof ToggleMfaResponses];
+
+export type DeleteMyIdentityData = {
+  body?: never;
+  path: {
+    identityId: string;
+  };
+  query?: never;
+  url: '/auth/identities/{identityId}';
+};
+
+export type DeleteMyIdentityErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteMyIdentityError = DeleteMyIdentityErrors[keyof DeleteMyIdentityErrors];
+
+export type DeleteMyIdentityResponses = {
+  /**
+   * Identity deleted
+   */
+  204: void;
+};
+
+export type DeleteMyIdentityResponse = DeleteMyIdentityResponses[keyof DeleteMyIdentityResponses];
+
+export type DeleteMyEmailData = {
+  body?: never;
+  path: {
+    emailId: string;
+  };
+  query?: never;
+  url: '/auth/emails/{emailId}';
+};
+
+export type DeleteMyEmailErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteMyEmailError = DeleteMyEmailErrors[keyof DeleteMyEmailErrors];
+
+export type DeleteMyEmailResponses = {
+  /**
+   * Email address deleted
+   */
+  204: void;
+};
+
+export type DeleteMyEmailResponse = DeleteMyEmailResponses[keyof DeleteMyEmailResponses];
 
 export type RevokeUserSessionsData = {
   body?: never;
@@ -2747,84 +2841,6 @@ export type DeleteUserFactorResponses = {
 };
 
 export type DeleteUserFactorResponse = DeleteUserFactorResponses[keyof DeleteUserFactorResponses];
-
-export type DeleteMyIdentityData = {
-  body?: never;
-  path: {
-    identityId: string;
-  };
-  query?: never;
-  url: '/auth/identities/{identityId}';
-};
-
-export type DeleteMyIdentityErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteMyIdentityError = DeleteMyIdentityErrors[keyof DeleteMyIdentityErrors];
-
-export type DeleteMyIdentityResponses = {
-  /**
-   * Identity deleted
-   */
-  204: void;
-};
-
-export type DeleteMyIdentityResponse = DeleteMyIdentityResponses[keyof DeleteMyIdentityResponses];
-
-export type DeleteMyEmailData = {
-  body?: never;
-  path: {
-    emailId: string;
-  };
-  query?: never;
-  url: '/auth/emails/{emailId}';
-};
-
-export type DeleteMyEmailErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeleteMyEmailError = DeleteMyEmailErrors[keyof DeleteMyEmailErrors];
-
-export type DeleteMyEmailResponses = {
-  /**
-   * Email address deleted
-   */
-  204: void;
-};
-
-export type DeleteMyEmailResponse = DeleteMyEmailResponses[keyof DeleteMyEmailResponses];
 
 export type DeleteUserIdentitiesData = {
   body?: never;
@@ -2996,6 +3012,221 @@ export type ConfirmMagicLinkErrors = {
 };
 
 export type ConfirmMagicLinkError = ConfirmMagicLinkErrors[keyof ConfirmMagicLinkErrors];
+
+export type IssuePasskeyChallengeData = {
+  body: {
+    purpose: 'registration' | 'authentication' | 'mfa';
+  };
+  path?: never;
+  query?: never;
+  url: '/auth/issue-passkey-challenge';
+};
+
+export type IssuePasskeyChallengeErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type IssuePasskeyChallengeError = IssuePasskeyChallengeErrors[keyof IssuePasskeyChallengeErrors];
+
+export type IssuePasskeyChallengeResponses = {
+  /**
+   * Challenge issued
+   */
+  200: PasskeyChallenge;
+};
+
+export type IssuePasskeyChallengeResponse = IssuePasskeyChallengeResponses[keyof IssuePasskeyChallengeResponses];
+
+export type CreatePasskeyData = {
+  body: {
+    attestation: {
+      id: string;
+      rawId: string;
+      response: {
+        clientDataJSON: string;
+        attestationObject: string;
+        authenticatorData?: string;
+        transports?: Array<string>;
+        publicKeyAlgorithm?: number;
+        publicKey?: string;
+      };
+      authenticatorAttachment?: 'cross-platform' | 'platform';
+      type: 'public-key';
+    };
+    nameOnDevice: string;
+    userHandle?: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/auth/passkeys';
+};
+
+export type CreatePasskeyErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CreatePasskeyError = CreatePasskeyErrors[keyof CreatePasskeyErrors];
+
+export type CreatePasskeyResponses = {
+  /**
+   * Passkey created
+   */
+  201: Passkey;
+};
+
+export type CreatePasskeyResponse = CreatePasskeyResponses[keyof CreatePasskeyResponses];
+
+export type DeletePasskeyData = {
+  body?: never;
+  path: {
+    passkeyId: string;
+  };
+  query?: never;
+  url: '/auth/passkeys/{passkeyId}';
+};
+
+export type DeletePasskeyErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeletePasskeyError = DeletePasskeyErrors[keyof DeletePasskeyErrors];
+
+export type DeletePasskeyResponses = {
+  /**
+   * Passkey deleted
+   */
+  204: void;
+};
+
+export type DeletePasskeyResponse = DeletePasskeyResponses[keyof DeletePasskeyResponses];
+
+export type SignInWithPasskeyData = {
+  body: {
+    assertion: {
+      id: string;
+      rawId: string;
+      response: {
+        clientDataJSON: string;
+        authenticatorData: string;
+        signature: string;
+        userHandle?: string;
+      };
+      authenticatorAttachment?: 'cross-platform' | 'platform';
+      type: 'public-key';
+    };
+    purpose: 'authentication' | 'mfa';
+  };
+  path?: never;
+  query?: never;
+  url: '/auth/sign-in-with-passkey';
+};
+
+export type SignInWithPasskeyErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type SignInWithPasskeyError = SignInWithPasskeyErrors[keyof SignInWithPasskeyErrors];
+
+export type SignInWithPasskeyResponses = {
+  /**
+   * Signed in
+   */
+  204: void;
+};
+
+export type SignInWithPasskeyResponse = SignInWithPasskeyResponses[keyof SignInWithPasskeyResponses];
 
 export type GenerateTotpKeyData = {
   body?: never;
@@ -3171,38 +3402,169 @@ export type SignInWithTotpError = SignInWithTotpErrors[keyof SignInWithTotpError
 
 export type SignInWithTotpResponses = {
   /**
-   * TOTP verified
+   * Signed in
    */
   204: void;
 };
 
 export type SignInWithTotpResponse = SignInWithTotpResponses[keyof SignInWithTotpResponses];
 
-export type CreatePasskeyData = {
+export type GetStepUpData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * What the step-up is for: `system` (system routes), `factor` (API keys, service accounts and LTI registrations), `code` (adding an institution identity or assigning an admin role), `account` (account changes or deletion), `enroll` (enrolling a second factor).
+     */
+    kind?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
+  };
+  url: '/auth/step-up';
+};
+
+export type GetStepUpErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type GetStepUpError = GetStepUpErrors[keyof GetStepUpErrors];
+
+export type GetStepUpResponses = {
+  /**
+   * Step-up state
+   */
+  200: {
+    /**
+     * Whether the session verified user presence recently enough for the requested step-up kind.
+     */
+    steppedUp: boolean;
+    /**
+     * Verification methods the user can use to satisfy the requested step-up kind.
+     */
+    methods: Array<'passkey' | 'totp' | 'email' | 'enroll'>;
+  };
+};
+
+export type GetStepUpResponse = GetStepUpResponses[keyof GetStepUpResponses];
+
+export type StepUpData = {
   body: {
-    attestation: {
+    passkeyAssertion?: {
       id: string;
       rawId: string;
       response: {
         clientDataJSON: string;
-        attestationObject: string;
-        authenticatorData?: string;
-        transports?: Array<string>;
-        publicKeyAlgorithm?: number;
-        publicKey?: string;
+        authenticatorData: string;
+        signature: string;
+        userHandle?: string;
       };
       authenticatorAttachment?: 'cross-platform' | 'platform';
       type: 'public-key';
     };
-    nameOnDevice: string;
-    userHandle?: string;
+    totpCode?: string;
+    emailCode?: string;
   };
   path?: never;
   query?: never;
-  url: '/auth/passkeys';
+  url: '/auth/step-up';
 };
 
-export type CreatePasskeyErrors = {
+export type StepUpErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type StepUpError = StepUpErrors[keyof StepUpErrors];
+
+export type StepUpResponses = {
+  /**
+   * Session stepped up
+   */
+  204: void;
+};
+
+export type StepUpResponse = StepUpResponses[keyof StepUpResponses];
+
+export type IssueStepUpPasskeyChallengeData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/auth/issue-step-up-passkey-challenge';
+};
+
+export type IssueStepUpPasskeyChallengeErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type IssueStepUpPasskeyChallengeError = IssueStepUpPasskeyChallengeErrors[keyof IssueStepUpPasskeyChallengeErrors];
+
+export type IssueStepUpPasskeyChallengeResponses = {
+  /**
+   * Challenge issued
+   */
+  200: PasskeyChallenge;
+};
+
+export type IssueStepUpPasskeyChallengeResponse = IssueStepUpPasskeyChallengeResponses[keyof IssueStepUpPasskeyChallengeResponses];
+
+export type SendStepUpCodeData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/auth/send-step-up-code';
+};
+
+export type SendStepUpCodeErrors = {
   /**
    * Bad request
    */
@@ -3220,194 +3582,21 @@ export type CreatePasskeyErrors = {
    */
   409: ConflictError;
   /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
    * Too many requests
    */
   429: TooManyRequestsError;
 };
 
-export type CreatePasskeyError = CreatePasskeyErrors[keyof CreatePasskeyErrors];
+export type SendStepUpCodeError = SendStepUpCodeErrors[keyof SendStepUpCodeErrors];
 
-export type CreatePasskeyResponses = {
+export type SendStepUpCodeResponses = {
   /**
-   * Passkey created
-   */
-  201: {
-    id: string;
-    userId: string;
-    deviceName: string | null;
-    deviceType: 'desktop' | 'mobile';
-    deviceOs: string | null;
-    browser: string | null;
-    nameOnDevice: string;
-    createdAt: string;
-    lastUsedAt: string | null;
-  };
-};
-
-export type CreatePasskeyResponse = CreatePasskeyResponses[keyof CreatePasskeyResponses];
-
-export type DeletePasskeyData = {
-  body?: never;
-  path: {
-    passkeyId: string;
-  };
-  query?: never;
-  url: '/auth/passkeys/{passkeyId}';
-};
-
-export type DeletePasskeyErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type DeletePasskeyError = DeletePasskeyErrors[keyof DeletePasskeyErrors];
-
-export type DeletePasskeyResponses = {
-  /**
-   * Passkey deleted
+   * Code sent
    */
   204: void;
 };
 
-export type DeletePasskeyResponse = DeletePasskeyResponses[keyof DeletePasskeyResponses];
-
-export type GeneratePasskeyChallengeData = {
-  body: {
-    purpose: 'registration' | 'authentication' | 'mfa';
-  };
-  path?: never;
-  query?: never;
-  url: '/auth/generate-passkey-challenge';
-};
-
-export type GeneratePasskeyChallengeErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GeneratePasskeyChallengeError = GeneratePasskeyChallengeErrors[keyof GeneratePasskeyChallengeErrors];
-
-export type GeneratePasskeyChallengeResponses = {
-  /**
-   * Challenge generated
-   */
-  200: {
-    challenge: string;
-    credentials: Array<{
-      id: string;
-      transports?: Array<string>;
-    }>;
-  };
-};
-
-export type GeneratePasskeyChallengeResponse = GeneratePasskeyChallengeResponses[keyof GeneratePasskeyChallengeResponses];
-
-export type SignInWithPasskeyData = {
-  body: {
-    assertion: {
-      id: string;
-      rawId: string;
-      response: {
-        clientDataJSON: string;
-        authenticatorData: string;
-        signature: string;
-        userHandle?: string;
-      };
-      authenticatorAttachment?: 'cross-platform' | 'platform';
-      type: 'public-key';
-    };
-    purpose: 'authentication' | 'mfa';
-  };
-  path?: never;
-  query?: never;
-  url: '/auth/sign-in-with-passkey';
-};
-
-export type SignInWithPasskeyErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type SignInWithPasskeyError = SignInWithPasskeyErrors[keyof SignInWithPasskeyErrors];
-
-export type SignInWithPasskeyResponses = {
-  /**
-   * Passkey verified
-   */
-  204: void;
-};
-
-export type SignInWithPasskeyResponse = SignInWithPasskeyResponses[keyof SignInWithPasskeyResponses];
+export type SendStepUpCodeResponse = SendStepUpCodeResponses[keyof SendStepUpCodeResponses];
 
 export type GetSsoEntryData = {
   body?: never;
@@ -3465,43 +3654,6 @@ export type GetSsoEntryResponses = {
 };
 
 export type GetSsoEntryResponse = GetSsoEntryResponses[keyof GetSsoEntryResponses];
-
-export type StartSsoAddIdentityData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/auth/sso/add-identity';
-};
-
-export type StartSsoAddIdentityErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StartSsoAddIdentityError = StartSsoAddIdentityErrors[keyof StartSsoAddIdentityErrors];
-
-export type StartSsoAddIdentityResponses = {
-  /**
-   * Identity linking initialized
-   */
-  204: void;
-};
-
-export type StartSsoAddIdentityResponse = StartSsoAddIdentityResponses[keyof StartSsoAddIdentityResponses];
 
 export type StartSsoData = {
   body?: never;
@@ -3616,11 +3768,48 @@ export type SsoCallbackErrors = {
 
 export type SsoCallbackError = SsoCallbackErrors[keyof SsoCallbackErrors];
 
+export type StartSsoAddIdentityData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/auth/sso/add-identity';
+};
+
+export type StartSsoAddIdentityErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type StartSsoAddIdentityError = StartSsoAddIdentityErrors[keyof StartSsoAddIdentityErrors];
+
+export type StartSsoAddIdentityResponses = {
+  /**
+   * Identity linking initialized
+   */
+  204: void;
+};
+
+export type StartSsoAddIdentityResponse = StartSsoAddIdentityResponses[keyof StartSsoAddIdentityResponses];
+
 export type SendSsoRecoveryLinkData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/auth/send-sso-recovery-link';
+  url: '/auth/sso/send-recovery-link';
 };
 
 export type SendSsoRecoveryLinkErrors = {
@@ -3718,6 +3907,59 @@ export type RegisterLtiPlatformResponses = {
    */
   200: unknown;
 };
+
+export type GetLtiKeySetData = {
+  body?: never;
+  path: {
+    connectionId: string;
+  };
+  query?: never;
+  url: '/auth/lti/connections/{connectionId}/jwks';
+};
+
+export type GetLtiKeySetErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type GetLtiKeySetError = GetLtiKeySetErrors[keyof GetLtiKeySetErrors];
+
+export type GetLtiKeySetResponses = {
+  /**
+   * Key set
+   */
+  200: {
+    keys: Array<{
+      kty: 'RSA';
+      /**
+       * RSA public key modulus.
+       */
+      n: string;
+      /**
+       * RSA public key exponent.
+       */
+      e: string;
+      /**
+       * Key ID included in the header of client assertions signed with this key.
+       */
+      kid: string;
+      alg: 'RS256';
+      use: 'sig';
+    }>;
+  };
+};
+
+export type GetLtiKeySetResponse = GetLtiKeySetResponses[keyof GetLtiKeySetResponses];
 
 export type InitiateLtiLoginData = {
   body?: never;
@@ -3923,59 +4165,6 @@ export type ReceiveLtiLaunchResponses = {
   200: unknown;
 };
 
-export type GetLtiKeySetData = {
-  body?: never;
-  path: {
-    connectionId: string;
-  };
-  query?: never;
-  url: '/auth/lti/connections/{connectionId}/jwks';
-};
-
-export type GetLtiKeySetErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GetLtiKeySetError = GetLtiKeySetErrors[keyof GetLtiKeySetErrors];
-
-export type GetLtiKeySetResponses = {
-  /**
-   * Key set
-   */
-  200: {
-    keys: Array<{
-      kty: 'RSA';
-      /**
-       * RSA public key modulus.
-       */
-      n: string;
-      /**
-       * RSA public key exponent.
-       */
-      e: string;
-      /**
-       * Key ID included in the header of client assertions signed with this key.
-       */
-      kid: string;
-      alg: 'RS256';
-      use: 'sig';
-    }>;
-  };
-};
-
-export type GetLtiKeySetResponse = GetLtiKeySetResponses[keyof GetLtiKeySetResponses];
-
 export type FinishLtiLaunchData = {
   body: {
     /**
@@ -4082,201 +4271,6 @@ export type RedeemLtiHandoffResponses = {
 };
 
 export type RedeemLtiHandoffResponse = RedeemLtiHandoffResponses[keyof RedeemLtiHandoffResponses];
-
-export type GetStepUpData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor).
-     */
-    kind?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
-  };
-  url: '/auth/step-up';
-};
-
-export type GetStepUpErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GetStepUpError = GetStepUpErrors[keyof GetStepUpErrors];
-
-export type GetStepUpResponses = {
-  /**
-   * Step-up state
-   */
-  200: {
-    /**
-     * Whether the session verified user presence recently enough for the requested step-up kind.
-     */
-    steppedUp: boolean;
-    /**
-     * Verification methods the user can use to satisfy the requested step-up kind.
-     */
-    methods: Array<'passkey' | 'totp' | 'email' | 'enroll'>;
-  };
-};
-
-export type GetStepUpResponse = GetStepUpResponses[keyof GetStepUpResponses];
-
-export type StepUpData = {
-  body: {
-    passkeyAssertion?: {
-      id: string;
-      rawId: string;
-      response: {
-        clientDataJSON: string;
-        authenticatorData: string;
-        signature: string;
-        userHandle?: string;
-      };
-      authenticatorAttachment?: 'cross-platform' | 'platform';
-      type: 'public-key';
-    };
-    totpCode?: string;
-    emailCode?: string;
-  };
-  path?: never;
-  query?: never;
-  url: '/auth/step-up';
-};
-
-export type StepUpErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type StepUpError = StepUpErrors[keyof StepUpErrors];
-
-export type StepUpResponses = {
-  /**
-   * Session stepped up
-   */
-  204: void;
-};
-
-export type StepUpResponse = StepUpResponses[keyof StepUpResponses];
-
-export type GenerateStepUpPasskeyChallengeData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/auth/generate-step-up-passkey-challenge';
-};
-
-export type GenerateStepUpPasskeyChallengeErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type GenerateStepUpPasskeyChallengeError = GenerateStepUpPasskeyChallengeErrors[keyof GenerateStepUpPasskeyChallengeErrors];
-
-export type GenerateStepUpPasskeyChallengeResponses = {
-  /**
-   * Challenge issued
-   */
-  200: {
-    challenge: string;
-    credentials: Array<{
-      id: string;
-      transports?: Array<string>;
-    }>;
-  };
-};
-
-export type GenerateStepUpPasskeyChallengeResponse = GenerateStepUpPasskeyChallengeResponses[keyof GenerateStepUpPasskeyChallengeResponses];
-
-export type SendStepUpCodeData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/auth/send-step-up-code';
-};
-
-export type SendStepUpCodeErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Conflict
-   */
-  409: ConflictError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type SendStepUpCodeError = SendStepUpCodeErrors[keyof SendStepUpCodeErrors];
-
-export type SendStepUpCodeResponses = {
-  /**
-   * Code sent
-   */
-  204: void;
-};
-
-export type SendStepUpCodeResponse = SendStepUpCodeResponses[keyof SendStepUpCodeResponses];
 
 export type ListLtiConnectionsData = {
   body?: never;

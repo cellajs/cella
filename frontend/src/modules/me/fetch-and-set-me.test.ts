@@ -8,7 +8,7 @@ const endSession = vi.hoisted(() => vi.fn(async () => {}));
 const dropPushSubscription = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('sdk', () => ({ getMe: vi.fn(async () => server.me) }));
-vi.mock('~/modules/auth/end-session', () => ({ endSession }));
+vi.mock('~/modules/auth/sign-out/end-session', () => ({ endSession }));
 vi.mock('~/modules/notification/use-push-subscription', () => ({ dropPushSubscription }));
 // The store follows the user's language; no translations are loaded here.
 vi.mock('i18next', () => ({ default: { language: 'en', changeLanguage: vi.fn() } }));

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq } from 'drizzle-orm';
-import { generateStepUpPasskeyChallenge, getStepUp, revokeMySessions, sendStepUpCode, stepUp } from 'sdk';
+import { getStepUp, issueStepUpPasskeyChallenge, revokeMySessions, sendStepUpCode, stepUp } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -72,7 +72,7 @@ describe('step-up', async () => {
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
 
     // Positive control: a step-up challenge issued to this session's user.
-    const issued = issuedChallenge(await call(generateStepUpPasskeyChallenge, { headers: session.headers }));
+    const issued = issuedChallenge(await call(issueStepUpPasskeyChallenge, { headers: session.headers }));
     const { response } = await call(stepUp, {
       body: { passkeyAssertion: passkey.assert(issued.challenge) },
       headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },

@@ -9,13 +9,14 @@ import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import {
   type InsertSessionModel,
   type SessionKind,
+  type SessionModel,
   type SessionRevocationReason,
   sessionFactColumns,
   sessionsTable,
 } from '#/modules/auth/core/sessions/sessions-db';
 import { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 import { heldFactorsSql } from '#/modules/auth/flows/mfa/mfa-queries';
-import { connectionsTable } from '#/modules/connections/connections-db';
+import { type ConnectionModel, connectionsTable } from '#/modules/connections/connections-db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { userSelect } from '#/modules/user/helpers/select';
@@ -25,8 +26,52 @@ import { pick } from '#/utils/pick';
 
 const servedSessionColumns = pick(getColumns(sessionsTable), sessionBaseSchema.keyof().options);
 
+/** Stores a session; its `secretHash` is the hash of the session token, never the token. */
+export async function insertSession(ctx: DbContext, { values }: { values: InsertSessionModel }) {
+  await ctx.var.db.insert(sessionsTable).values(values);
+}
+
+interface FindSessionBySecretOpts {
+  /** The hash of the session token, the only form the database stores. */
+  secretHash: string;
+}
+
+/** The session a token's hash identifies, also when revoked or expired, with its user; undefined for an unknown hash. */
+export async function findSessionBySecret(ctx: DbContext, { secretHash }: FindSessionBySecretOpts) {
+  const query = ctx.var.db
+    .select({
+      session: sessionFactColumns,
+      browserKeyHash: sessionsTable.browserKeyHash,
+      revokedAt: sessionsTable.revokedAt,
+      user: userSelect,
+      systemRole: systemRolesTable.role,
+      bindingsVersion: actorsTable.bindingsVersion,
+      connectionOrganizationId: connectionsTable.organizationId,
+      connectionStatus: connectionsTable.status,
+    })
+    .from(sessionsTable)
+    .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
+    .innerJoin(actorsTable, eq(actorsTable.id, usersTable.id))
+    .leftJoin(systemRolesTable, eq(systemRolesTable.userId, usersTable.id))
+    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
+    .where(eq(sessionsTable.secretHash, secretHash))
+    .limit(1);
+  const rows = await executeNamed(query);
+  return rows.at(0);
+}
+
 /** A session neither revoked nor expired at `now`, an ISO timestamp. */
 export const activeSessionWhere = (now: string) => and(isNull(sessionsTable.revokedAt), gt(sessionsTable.expiresAt, now));
+
+/** The session while it is active; undefined otherwise. */
+export async function findActiveSession(ctx: DbContext, { id }: { id: string }) {
+  const rows = await ctx.var.db
+    .select({ id: sessionsTable.id })
+    .from(sessionsTable)
+    .where(and(eq(sessionsTable.id, id), activeSessionWhere(getIsoDate())))
+    .limit(1);
+  return rows.at(0);
+}
 
 interface FindActiveSessionsHeldByUserOpts {
   userId: string;
@@ -61,37 +106,15 @@ export const findActiveSessionsHeldByUser = async (
 export const findUserSessions = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db.select(servedSessionColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
 
-interface FindSessionBySecretOpts {
-  /** The hash of the session token, the only form the database stores. */
-  secretHash: string;
+/** What decides whether a session still backs a stream and which memberships it admits. */
+export interface SessionState
+  extends Pick<SessionModel, 'id' | 'userId' | 'revokedAt' | 'revocationReason' | 'expiresAt' | 'authMethod' | 'connectionId'> {
+  /** Null for a session no connection started, like its status. */
+  connectionOrganizationId: ConnectionModel['organizationId'] | null;
+  connectionStatus: ConnectionModel['status'] | null;
 }
 
-/** The session a token's hash identifies, also when revoked or expired, with its user; undefined for an unknown hash. */
-export async function findSessionBySecret(ctx: DbContext, { secretHash }: FindSessionBySecretOpts) {
-  const query = ctx.var.db
-    .select({
-      session: sessionFactColumns,
-      browserKeyHash: sessionsTable.browserKeyHash,
-      revokedAt: sessionsTable.revokedAt,
-      user: userSelect,
-      systemRole: systemRolesTable.role,
-      bindingsVersion: actorsTable.bindingsVersion,
-      connectionOrganizationId: connectionsTable.organizationId,
-      connectionStatus: connectionsTable.status,
-    })
-    .from(sessionsTable)
-    .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
-    .innerJoin(actorsTable, eq(actorsTable.id, usersTable.id))
-    .leftJoin(systemRolesTable, eq(systemRolesTable.userId, usersTable.id))
-    .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
-    .where(eq(sessionsTable.secretHash, secretHash))
-    .limit(1);
-  const rows = await executeNamed(query);
-  return rows.at(0);
-}
-
-/** What decides whether these sessions still back a stream and which memberships they admit. */
-export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }) =>
+export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[] }): Promise<SessionState[]> =>
   ctx.var.db
     .select({
       ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authMethod', 'connectionId']),
@@ -101,24 +124,6 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
     .from(sessionsTable)
     .leftJoin(connectionsTable, eq(connectionsTable.id, sessionsTable.connectionId))
     .where(inArray(sessionsTable.id, ids));
-
-/** One session as {@link findSessionStates} reads it. */
-export type SessionState = Awaited<ReturnType<typeof findSessionStates>>[number];
-
-/** The session while it is active; undefined otherwise. */
-export async function findActiveSession(ctx: DbContext, { id }: { id: string }) {
-  const rows = await ctx.var.db
-    .select({ id: sessionsTable.id })
-    .from(sessionsTable)
-    .where(and(eq(sessionsTable.id, id), activeSessionWhere(getIsoDate())))
-    .limit(1);
-  return rows.at(0);
-}
-
-/** Stores a session; its `secretHash` is the hash of the session token, never the token. */
-export async function insertSession(ctx: DbContext, { values }: { values: InsertSessionModel }) {
-  await ctx.var.db.insert(sessionsTable).values(values);
-}
 
 interface UpdateSessionsRevokedOpts {
   match: { userId: string; ids?: string[]; kind?: SessionKind; except?: string } | { connectionId: string };
@@ -149,23 +154,22 @@ export async function updateSessionsRevoked(ctx: DbContext, { match, revokedBy, 
     .returning(servedSessionColumns);
 }
 
-interface GetStepUpFactsOpts {
+interface FindStepUpFactsOpts {
   sessionId: string;
   userId: string;
   /** Start of the step-up window, an ISO timestamp. */
   since: string;
   /** The hash of the step-up cookie the request presents; undefined without one. */
-  presentedSecret?: string;
+  stepUpSecretHash?: string;
 }
 
 /**
  * What a session's step-up state is decided from; undefined when the session row is gone.
  * A stamp counts only with its step-up cookie: a session cookie copied before the proof stays unproven.
  */
-export async function findStepUpFacts(ctx: DbContext, { sessionId, userId, since, presentedSecret }: GetStepUpFactsOpts) {
+export async function findStepUpFacts(ctx: DbContext, { sessionId, userId, since, stepUpSecretHash }: FindStepUpFactsOpts) {
   // A select field renders a column without its table: `sessions.user_id` here would read the subquery's `user_id`.
-  const held = heldFactorsSql(userId);
-  const stampHeld = presentedSecret ? eq(sessionsTable.steppedUpSecretHash, presentedSecret) : sql`false`;
+  const stampHeld = stepUpSecretHash ? eq(sessionsTable.steppedUpSecretHash, stepUpSecretHash) : sql`false`;
   const rows = await ctx.var.db
     .select({
       stampedVia: sql<StepUpProof | null>`case when ${sessionsTable.steppedUpAt} > ${since} and ${stampHeld} then ${sessionsTable.steppedUpVia} end`,
@@ -173,8 +177,7 @@ export async function findStepUpFacts(ctx: DbContext, { sessionId, userId, since
       steppedUpAt: sessionsTable.steppedUpAt,
       signedInRecently: sql<boolean>`${sessionsTable.createdAt} > ${since}`,
       createdAt: sessionsTable.createdAt,
-      hasPasskey: held.passkey,
-      hasTotp: held.totp,
+      ...heldFactorsSql(userId),
       mfaRequired: sql<boolean>`exists (select 1 from ${usersTable} where ${usersTable.id} = ${userId} and ${usersTable.mfaRequired})`,
       hasProvenEmail: sql<boolean>`exists (select 1 from ${emailsTable} where ${emailsTable.userId} = ${userId})`,
       hasSystemRole: sql<boolean>`exists (select 1 from ${systemRolesTable} where ${systemRolesTable.userId} = ${userId} and ${systemRolesTable.role} = 'admin')`,

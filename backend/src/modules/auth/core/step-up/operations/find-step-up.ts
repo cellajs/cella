@@ -31,7 +31,7 @@ export async function findStepUp(ctx: StepUpContext, kind: StepUpKind): Promise<
     sessionId: session.id,
     userId: session.userId,
     since: isoDateAgo(stepUpWindow),
-    presentedSecret: stepUpCookie ? hashToken(stepUpCookie) : undefined,
+    stepUpSecretHash: stepUpCookie ? hashToken(stepUpCookie) : undefined,
   });
   if (!row) return { steppedUp: false, methods: [], factor: null, proof: null, provenAt: null };
 
@@ -89,7 +89,7 @@ export async function findStepUp(ctx: StepUpContext, kind: StepUpKind): Promise<
 }
 
 /** The 403 `step_up_required` rejection, with the methods the user can offer in `meta.methods`. */
-export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
+export const stepUpRequiredError = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
 
 /**
  * Rejects a session not stepped up for `kind`; the routes that step up admit no anonymous session.
@@ -97,6 +97,6 @@ export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'st
  */
 export async function requireStepUp(ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> {
   const state = await findStepUp(ctx, kind);
-  if (!state.steppedUp) throw stepUpRequired(state.methods);
+  if (!state.steppedUp) throw stepUpRequiredError(state.methods);
   return state;
 }

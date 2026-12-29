@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
-import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { linkTokenKinds, type TokenPolicy, tokenKinds, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { setCookieOf } from '../../../../../tests/helpers';
 

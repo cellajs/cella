@@ -1,19 +1,17 @@
 // review:unreviewed
 
-import { useMutation } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { LogInIcon, MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { resendInvitationWithToken, sendSsoRecoveryLink } from 'sdk';
+import { resendInvitationWithToken } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
-import { authStore } from '~/modules/auth/auth-store';
+import { useSendSsoRecoveryLinkMutation } from '~/modules/auth/query';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { ResendInvitationButton } from '~/modules/memberships/resend-invitation-button';
 import { Button } from '~/modules/ui/button';
 
 export function AuthErrorPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
   const { error: errorType, tokenId } = useSearch({ from: '/_public/auth/error' });
 
@@ -24,13 +22,7 @@ export function AuthErrorPage() {
 
   // This browser may ask once for a sign-in link, which opens the account page to add the institution identity.
   const offersRecoveryLink = (errorType === 'sso_email_exists' || errorType === 'sso_email_unproven') && isAuthMethodEnabled('magic');
-  const { mutate: sendRecoveryLink, isPending: isSendingRecoveryLink } = useMutation({
-    mutationFn: () => sendSsoRecoveryLink(),
-    onSuccess: ({ email }) => {
-      authStore.getState().setMagicLinkSent(email, 'signin');
-      void navigate({ to: '/auth/authenticate', replace: true });
-    },
-  });
+  const { mutate: sendRecoveryLink, isPending: isSendingRecoveryLink } = useSendSsoRecoveryLinkMutation();
 
   const hasPrimaryAction = !!resendTokenId || offersRecoveryLink;
 

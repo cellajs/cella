@@ -27,15 +27,15 @@ import { lisContextRoles, lisInstitutionRoles, lisSystemRoles, ltiNrps } from '#
 import { getPgBoss } from '#/lib/pg-boss';
 import { ltiContextRole } from '#/lti.app';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { generateConnectionKey, keyOverlap, keyRotationPeriod } from '#/modules/auth/flows/lti/helpers/connection-key';
-import { maxMembersPages } from '#/modules/auth/flows/lti/helpers/platform-memberships';
-import { ltiKeySetUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
+import { generateConnectionKey, keyOverlap, keyRotationPeriod } from '#/modules/auth/flows/lti/connections/helpers/connection-key';
+import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/connections/operations/rotate-lti-connection-keys';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
-import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
-import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
-import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
-import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/operations/rotate-lti-connection-keys';
+import { ltiKeySetUrl } from '#/modules/auth/flows/lti/lti-urls';
+import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/registration/operations/register-lti-platform';
+import { maxMembersPages } from '#/modules/auth/flows/lti/roster/helpers/platform-memberships';
+import { resolveLtiServiceAccountId } from '#/modules/auth/flows/lti/roster/operations/connection-service-account';
+import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/roster/operations/import-lti-members';
 import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -941,7 +941,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const side = await connectToFakePlatform();
     const { connection } = side;
     if (!isLtiConnection(connection)) throw new Error('no LTI connection');
-    const importing = await openTransaction((tx) => connectionServiceAccountId({ var: { db: tx } }, connection));
+    const importing = await openTransaction((tx) => resolveLtiServiceAccountId({ var: { db: tx } }, connection));
 
     const deleting = call(deleteLtiConnection, { path: { ...side.path, ltiConnectionId: connection.id }, headers: side.headers });
     await blockingOne(importing.pid);

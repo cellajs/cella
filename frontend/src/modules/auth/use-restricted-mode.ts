@@ -8,6 +8,6 @@ import { signInOfferQueryOptions } from '~/modules/auth/query';
 export function useRestrictedMode() {
   const storeRestrictedMode = useAuthStore((state) => state.restrictedMode);
   // Cache-only: the authenticate page fetches the sign-in offer
-  const { data: signInOffer } = useQuery({ ...signInOfferQueryOptions, enabled: false });
+  const { data: signInOffer } = useQuery({ ...signInOfferQueryOptions(), enabled: false });
   return storeRestrictedMode || !!signInOffer?.restrictedMode;
 }

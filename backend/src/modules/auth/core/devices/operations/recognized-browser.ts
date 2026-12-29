@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { findDevicesByEmail } from '#/modules/auth/core/devices/devices-queries';
-import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { hashDeviceIdForUser } from '#/utils/hash-pii';
 
 /** Device rows are read on the base pool, regardless of the route's `ctx.var.db`. */

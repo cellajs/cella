@@ -105,7 +105,7 @@ Database lifecycle follows authentication: **sign-in** binds it, **sign-out** fl
 
 ## Ending a session
 
-Every teardown runs through `endSession(reason)` in `frontend/src/modules/auth/end-session.ts`. The server always invalidates the session before local data is deleted, Yjs edits flush before Dexie closes, and teardown after boot triggers a full page reload (only sign-in navigates in place). A cached **user hint** in `localStorage` lets tabs identify the user before API requests complete.
+Every teardown runs through `endSession(reason)` in `frontend/src/modules/auth/sign-out/end-session.ts`. The server always invalidates the session before local data is deleted, Yjs edits flush before Dexie closes, and teardown after boot triggers a full page reload (only sign-in navigates in place). A cached **user hint** in `localStorage` lets tabs identify the user before API requests complete.
 
 | Reason | Trigger | Server | Database | Next step |
 | --- | --- | --- | --- | --- |

@@ -20,7 +20,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';

@@ -10,7 +10,7 @@ vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => (
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
 const { onReadsRateLimited, noteRateLimit } = await import('~/lib/rate-limits');
-const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
+const { fetchConsentDetails } = await import('~/modules/auth/oauth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
 
@@ -74,10 +74,10 @@ describe('API client error responses', () => {
   // The consent page sends a 401 to sign-in.
   it('reads a failed consent request the same way', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html><body>Bad Gateway</body></html>', { status: 502 })));
-    await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 502, type: 'service_unavailable' });
+    await expect(fetchConsentDetails('uid-1')).rejects.toMatchObject({ status: 502, type: 'service_unavailable' });
 
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ type: 'no_session', status: 401 }, { status: 401 })));
-    await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 401, type: 'no_session' });
+    await expect(fetchConsentDetails('uid-1')).rejects.toMatchObject({ status: 401, type: 'no_session' });
   });
 });
 

@@ -32,13 +32,15 @@ import {
   getMyAuth,
   revokeMySessions,
   revokeUserSessions,
+  startSsoAddIdentity,
   toggleMfa,
 } from 'sdk';
 import { ApiError } from '~/lib/api';
 import type { Passkey } from '~/modules/auth/account/types';
-import { getPasskeyRegistrationCredential } from '~/modules/auth/passkey-credentials';
-import { ensureStepUp, withStepUp } from '~/modules/auth/step-up';
-import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
+import { getPasskeyRegistrationCredential } from '~/modules/auth/methods/passkey-credentials';
+import { ssoStartUrl } from '~/modules/auth/methods/sso-start-url';
+import { ensureStepUp, withStepUp } from '~/modules/auth/step-up/step-up';
+import { StepUpDismissedError } from '~/modules/auth/step-up/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { applyUpdatedSelf } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
@@ -49,13 +51,14 @@ const accountKeys = {
   totpKey: ['auth', 'account', 'totp-key'] as const,
   mfa: ['auth', 'account', 'mfa'] as const,
   register: { passkey: ['auth', 'account', 'register', 'passkey'] as const, totp: ['auth', 'account', 'register', 'totp'] as const },
-  recovery: ['auth', 'account', 'recovery'] as const,
+  addIdentity: ['auth', 'account', 'add-identity'] as const,
   delete: {
     passkey: ['auth', 'account', 'delete', 'passkey'] as const,
     totp: ['auth', 'account', 'delete', 'totp'] as const,
     sessions: ['auth', 'account', 'delete', 'sessions'] as const,
     signInPath: ['auth', 'account', 'delete', 'sign-in-path'] as const,
   },
+  recovery: ['auth', 'account', 'recovery'] as const,
 };
 
 export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }) });
@@ -171,6 +174,15 @@ export const useRevokeSessionsMutation = () =>
       });
       toaster.success(t('c:success.sessions_signed_out', { count: revoked.length }));
     },
+  });
+
+/** Adds an institution identity: the backend pins the next sign-in's callback to this account, and that sign-in links it. */
+export const useStartAddIdentityMutation = () =>
+  useMutation({
+    mutationKey: accountKeys.addIdentity,
+    mutationFn: (_connectionId: string) => withStepUp(() => startSsoAddIdentity()),
+    onSuccess: (_data, connectionId) =>
+      window.location.assign(ssoStartUrl({ connectionId }, { kind: 'add-identity', redirectPath: window.location.pathname + window.location.hash })),
   });
 
 /** An institution identity or an address besides the primary, by its id. */

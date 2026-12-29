@@ -3,7 +3,7 @@
 import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
 import { recordAct } from '#/modules/activities/record-act';
-import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { asksForEmbeddedSession, resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import { deleteHeldLink, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
@@ -18,7 +18,7 @@ const signedOutCookies: CookieName[] = [
   'magic',
   'magic-requested',
   'mfa-challenge',
-  'totp-challenge',
+  'totp-setup',
   'passkey-challenge',
   'sso-state',
   'sso-recovery',

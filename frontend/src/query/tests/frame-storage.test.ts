@@ -45,7 +45,7 @@ async function launch(userId: string) {
   const { getLocalUserDb } = await import('~/query/local-user-db');
   const { userStore } = await import('~/modules/user/user-store');
   const { syncWriteOptions } = await import('~/query/writes/mutation-queue');
-  const { endSession } = await import('~/modules/auth/end-session');
+  const { endSession } = await import('~/modules/auth/sign-out/end-session');
   queryClient.setMutationDefaults(['thing', 'update'], { ...syncWriteOptions, mutationFn: () => new Promise(() => {}) });
   (await import('~/query/local-user-storage')).initLocalUserStorage();
   // Cast: the storage reads the id alone.

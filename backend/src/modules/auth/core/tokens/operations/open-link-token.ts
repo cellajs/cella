@@ -18,7 +18,7 @@ type RedeemedLinkTarget = (token: TokenModel) => Promise<string>;
 const linkOpeners = new Map<LinkTokenKind, LinkOpener>();
 const redeemedLinkTargets = new Map<HeldLinkKind, RedeemedLinkTarget>();
 
-const unregistered = (kind: string) => new AppError(500, 'server_error', 'error', { meta: { kind } });
+const unregisteredKindError = (kind: string) => new AppError(500, 'server_error', 'error', { meta: { kind } });
 
 /** Registers what opening a link of `kind` does; a kind registers once. */
 export function registerLinkOpener(kind: LinkTokenKind, opener: LinkOpener): void {
@@ -59,9 +59,9 @@ async function appOnceAccepted(ctx: RequestContext, err: unknown): Promise<strin
 }
 
 /** Opens an emailed link of `kind` from the raw value in its URL. */
-export function openLinkToken(ctx: RequestContext, kind: LinkTokenKind, rawToken: string) {
+export function openLinkTokenOp(ctx: RequestContext, kind: LinkTokenKind, rawToken: string) {
   const opener = linkOpeners.get(kind);
-  if (!opener) throw unregistered(kind);
+  if (!opener) throw unregisteredKindError(kind);
   return opener(ctx, rawToken);
 }
 
@@ -69,9 +69,9 @@ export function openLinkToken(ctx: RequestContext, kind: LinkTokenKind, rawToken
  * Redeems the invitation link this browser holds, on the POST from its confirm page.
  * @returns The URL the page navigates to.
  */
-export async function confirmHeldLink(ctx: RequestContext, kind: HeldLinkKind): Promise<string> {
+export async function redeemLinkTokenOp(ctx: RequestContext, kind: HeldLinkKind): Promise<string> {
   const target = redeemedLinkTargets.get(kind);
-  if (!target) throw unregistered(kind);
+  if (!target) throw unregisteredKindError(kind);
   try {
     return await target(await redeemHeldLink(ctx, kind));
   } catch (err) {

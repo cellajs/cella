@@ -13,8 +13,8 @@ import {
   revokeApiKey,
 } from 'sdk';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
-import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
+import { StepUpDismissedError } from '~/modules/auth/step-up/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { cacheCreate, cacheUpdate } from '~/query/lists/cache-mutations';
 import { readWholeList } from '~/query/lists/read-whole-list';

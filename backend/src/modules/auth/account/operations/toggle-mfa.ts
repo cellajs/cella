@@ -4,11 +4,11 @@ import { AppError } from '#/core/app-error';
 import type { RequestContext, UserContext } from '#/core/context';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { recordAct } from '#/modules/activities/record-act';
-import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
-import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
+import { deleteAuthCookie } from '#/modules/auth/core/helpers/cookie';
+import { sendAccountSecurityEmail } from '#/modules/auth/core/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
-import { findStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/find-step-up';
+import { findStepUp, stepUpRequiredError } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
 import { requireSignedInUser } from '#/modules/user/operations/require-signed-in-user';
 import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
@@ -28,7 +28,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
     if (mfaRequired) {
       await mfaFactorRules.requireCanEnable(txCtx, user.id);
       // `factor` steps up the mfa session issued below; an SSO-proven session has none and must step up first.
-      if (!factor) throw stepUpRequired(methods);
+      if (!factor) throw stepUpRequiredError(methods);
     }
     // Read under lock to send security email and event only when this request flips the flag.
     const changed = (await findMfaRequired(txCtx, { userId: user.id, memberOfAny: 'any' })) !== mfaRequired;

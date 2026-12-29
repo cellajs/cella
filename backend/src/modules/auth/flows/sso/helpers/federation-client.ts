@@ -28,12 +28,12 @@ const requestOptions = (options: FederationClientOpts) => ({
 const discovered = new Map<string, Promise<oauth.AuthorizationServer>>();
 
 /** Drops the cached discovery of a federation. */
-export const forgetFederation = (key: string) => discovered.delete(key);
+export const dropFederation = (key: string) => discovered.delete(key);
 
 /** Makes `auth_time` a required id_token claim (OIDC Core §5.5): an asserted MFA's step-up is dated from it. */
 const essentialClaims = JSON.stringify({ id_token: { auth_time: { essential: true } } });
 
-interface AuthorizationUrlInput {
+interface AuthorizationUrlOpts {
   state: string;
   codeVerifier: string;
   nonce: string;
@@ -44,7 +44,7 @@ interface AuthorizationUrlInput {
 /** The federation's authorization URL: PKCE S256, a nonce the id_token must echo and an essential `auth_time`. */
 export async function createFederationAuthorizationUrl(
   federation: Federation,
-  { state, codeVerifier, nonce, loginHint }: AuthorizationUrlInput,
+  { state, codeVerifier, nonce, loginHint }: AuthorizationUrlOpts,
   options: FederationClientOpts = {},
 ): Promise<URL> {
   const as = await discoverFederation(federation, options);
@@ -115,7 +115,7 @@ export async function exchangeFederationCode(
     if (error instanceof AppError) throw error;
     if (isFederationRejection(error)) {
       // Stale metadata or keys can fail a valid sign-in: the next sign-in rediscovers.
-      forgetFederation(federation.key);
+      dropFederation(federation.key);
       log.warn('Federation code exchange failed', { authMethod: federation.key, error: error.message });
       throw new AppError(401, 'invalid_proof', 'error', { meta: { authMethod: federation.key }, originalError: error });
     }

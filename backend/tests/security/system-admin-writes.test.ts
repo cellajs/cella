@@ -187,7 +187,7 @@ describe('System admin factors', async () => {
   const setUpTotp = async (session: TestSession) => {
     const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
     const generated = await call(generateTotpKey, { headers: session.headers });
-    const withChallenge = { ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-challenge', secret)}` };
+    const withChallenge = { ...defaultHeaders, Cookie: `${session.cookie}; ${authCookie('totp-setup', secret)}` };
     return { generated, created: await call(createTotp, { body: { code: totpCode(secret) }, headers: withChallenge }) };
   };
 

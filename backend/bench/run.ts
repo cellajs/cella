@@ -6,7 +6,7 @@ import { type AppChecks, type CheckResult, type RunOutcome, runBench } from '@ce
 import pg from 'pg';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
-import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
+import { authCookieName } from '#/modules/auth/core/helpers/cookie';
 import { benchUuidPrefix } from '#/utils/bench-identity';
 import { costPerRow, type PipelineSnapshot, pipelineFindings, settlePipeline, syncCounterFindings } from './cdc-checks';
 import { baseUrl, dbUrl } from './config';

@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, publicGuard, stepUpFactorGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { ltiKeySetLimiter, ltiLaunchLimiter, ltiLoginLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
@@ -20,6 +19,7 @@ import {
   ltiRegisterQuerySchema,
   updateLtiConnectionBodySchema,
 } from '#/modules/auth/flows/lti/lti-schema';
+import { ltiRegistrationUrl } from '#/modules/auth/flows/lti/lti-urls';
 import { listPageSchema, locationSchema, organizationParamSchema, pageQuerySchema } from '#/schemas';
 import { issuedUrlSchema } from '#/schemas/common-schemas';
 
@@ -67,6 +67,26 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
       },
     },
   }),
+  getLtiKeySet: xRoute({
+    method: 'get',
+    path: '/lti/connections/{connectionId}/jwks',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [publicGuard],
+    xRateLimiter: [ltiKeySetLimiter],
+    summary: 'Get LTI key set',
+    description:
+      'Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.',
+    request: { params: ltiKeySetParamSchema },
+    responses: {
+      200: {
+        ...json('Key set', ltiKeySetSchema, {
+          keys: [{ kty: 'RSA', n: 'example-modulus', e: 'AQAB', kid: 'example-key-id', alg: 'RS256', use: 'sig' }],
+        }),
+        headers: { 'Cache-Control': { description: 'Cache duration for platforms (5 minutes).', schema: { type: 'string' } } },
+      },
+      ...errors(404),
+    },
+  }),
   initiateLtiLogin: xRoute({
     method: 'get',
     path: '/lti/login',
@@ -111,26 +131,6 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
       },
     },
   }),
-  getLtiKeySet: xRoute({
-    method: 'get',
-    path: '/lti/connections/{connectionId}/jwks',
-    xEnabledBy: { authMethod: 'lti' },
-    xGuard: [publicGuard],
-    xRateLimiter: [ltiKeySetLimiter],
-    summary: 'Get LTI key set',
-    description:
-      'Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.',
-    request: { params: ltiKeySetParamSchema },
-    responses: {
-      200: {
-        ...json('Key set', ltiKeySetSchema, {
-          keys: [{ kty: 'RSA', n: 'example-modulus', e: 'AQAB', kid: 'example-key-id', alg: 'RS256', use: 'sig' }],
-        }),
-        headers: { 'Cache-Control': { description: 'Cache duration for platforms (5 minutes).', schema: { type: 'string' } } },
-      },
-      ...errors(404),
-    },
-  }),
   finishLtiLaunch: xRoute({
     method: 'post',
     path: '/lti/finish',
@@ -172,21 +172,6 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
   }),
 });
 
-/** The LTI contexts of an organization's LTI connections, for a user who may update the organization. */
-export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
-  listLtiContexts: xRoute({
-    method: 'get',
-    path: '/',
-    xEnabledBy: { authMethod: 'lti' },
-    xGuard: [userGuard, tenantGuard, orgGuard],
-    summary: 'Get LTI contexts',
-    description:
-      "Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
-    request: { params: organizationParamSchema, query: listLtiContextsQuerySchema },
-    responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
-  }),
-});
-
 /** An organization's LTI connections, for a user who may update the organization. */
 export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
   listLtiConnections: xRoute({
@@ -212,7 +197,7 @@ export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
     request: { params: organizationParamSchema },
     responses: {
       200: json('Registration link', issuedUrlSchema, {
-        url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,
+        url: ltiRegistrationUrl('example-registration-link'),
         expiresAt: '2026-11-18T13:00:00.000Z',
       }),
     },
@@ -240,5 +225,20 @@ export const ltiConnectionRoutes = createXRoutes(['connections', 'cella'], {
       'Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.',
     request: { params: ltiConnectionParamSchema },
     responses: { 204: { description: 'Connection deleted' } },
+  }),
+});
+
+/** The LTI contexts of an organization's LTI connections, for a user who may update the organization. */
+export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
+  listLtiContexts: xRoute({
+    method: 'get',
+    path: '/',
+    xEnabledBy: { authMethod: 'lti' },
+    xGuard: [userGuard, tenantGuard, orgGuard],
+    summary: 'Get LTI contexts',
+    description:
+      "Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
+    request: { params: organizationParamSchema, query: listLtiContextsQuerySchema },
+    responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
   }),
 });

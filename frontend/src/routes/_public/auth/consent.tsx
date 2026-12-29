@@ -2,7 +2,7 @@
 
 import { createFileRoute } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { OAuthConsentPage } from '~/modules/auth/oauth-consent-page';
+import { OAuthConsentPage } from '~/modules/auth/oauth/oauth-consent-page';
 import { consentRouteSearchParamsSchema } from '~/modules/auth/search-params-schemas';
 import { pageHead } from '~/utils/app-title';
 

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTOTPKeyURI, generateTOTP, matchTOTPStep } from '#/modules/auth/flows/totps/helpers/totp-core';
+import { createTotpKeyUri, generateTotp, matchTotpStep } from '#/modules/auth/flows/totps/helpers/totp-core';
 
 // RFC 6238 Appendix B test vectors: HMAC-SHA1, 8 digits, 30s interval.
 const rfcKey = new TextEncoder().encode('12345678901234567890');
@@ -18,24 +18,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('generateTOTP', () => {
+describe('generateTotp', () => {
   it.each(rfcVectors)('matches the RFC 6238 vector at t=%i', (time, expected) => {
-    expect(generateTOTP(rfcKey, 30, 8, time)).toBe(expected);
+    expect(generateTotp(rfcKey, 30, 8, time)).toBe(expected);
   });
 
   it('zero-pads codes to the requested digit count', () => {
-    expect(generateTOTP(rfcKey, 30, 8, 1111111109)).toBe('07081804');
-    expect(generateTOTP(rfcKey, 30, 8, 1111111109)).toHaveLength(8);
+    expect(generateTotp(rfcKey, 30, 8, 1111111109)).toBe('07081804');
+    expect(generateTotp(rfcKey, 30, 8, 1111111109)).toHaveLength(8);
   });
 });
 
-describe('matchTOTPStep', () => {
+describe('matchTotpStep', () => {
   it('returns the step of the current code and of codes within the grace period', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1111111111 * 1000));
 
-    expect(matchTOTPStep(rfcKey, 30, 8, '14050471', 60)).toBe(Math.floor(1111111111 / 30));
-    expect(matchTOTPStep(rfcKey, 30, 8, '07081804', 60)).toBe(Math.floor(1111111109 / 30));
+    expect(matchTotpStep(rfcKey, 30, 8, '14050471', 60)).toBe(Math.floor(1111111111 / 30));
+    expect(matchTotpStep(rfcKey, 30, 8, '07081804', 60)).toBe(Math.floor(1111111109 / 30));
   });
 
   it('rejects codes outside the grace period', () => {
@@ -43,23 +43,23 @@ describe('matchTOTPStep', () => {
     vi.setSystemTime(new Date(1111111111 * 1000));
 
     // Code for t=59 is decades away from the fake clock
-    expect(matchTOTPStep(rfcKey, 30, 8, '94287082', 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, '94287082', 60)).toBeNull();
     // Three steps (90s) either side is past a 60s grace period: the window is five codes, never more.
-    expect(matchTOTPStep(rfcKey, 30, 8, generateTOTP(rfcKey, 30, 8, 1111111111 - 90), 60)).toBeNull();
-    expect(matchTOTPStep(rfcKey, 30, 8, generateTOTP(rfcKey, 30, 8, 1111111111 + 90), 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, generateTotp(rfcKey, 30, 8, 1111111111 - 90), 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, generateTotp(rfcKey, 30, 8, 1111111111 + 90), 60)).toBeNull();
   });
 
   it('rejects codes with the wrong length without throwing', () => {
-    expect(matchTOTPStep(rfcKey, 30, 8, '123', 60)).toBeNull();
-    expect(matchTOTPStep(rfcKey, 30, 8, '', 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, '123', 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, '', 60)).toBeNull();
     // Eight characters, but not eight bytes
-    expect(matchTOTPStep(rfcKey, 30, 8, '١٤٠٥٠٤٧١', 60)).toBeNull();
+    expect(matchTotpStep(rfcKey, 30, 8, '١٤٠٥٠٤٧١', 60)).toBeNull();
   });
 });
 
-describe('createTOTPKeyURI', () => {
+describe('createTotpKeyUri', () => {
   it('builds an otpauth URI with base32 secret and all parameters', () => {
-    const uri = createTOTPKeyURI('Cella App', 'user@example.com', rfcKey, 30, 6);
+    const uri = createTotpKeyUri('Cella App', 'user@example.com', rfcKey, 30, 6);
     const url = new URL(uri);
 
     expect(url.protocol).toBe('otpauth:');

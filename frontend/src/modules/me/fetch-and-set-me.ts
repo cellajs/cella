@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { getMe } from 'sdk';
-import { endSession } from '~/modules/auth/end-session';
+import { endSession } from '~/modules/auth/sign-out/end-session';
 import { dropPushSubscription } from '~/modules/notification/use-push-subscription';
 import { userStore } from '~/modules/user/user-store';
 

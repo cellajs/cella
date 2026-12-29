@@ -4,7 +4,7 @@ import { nanoid } from 'shared/utils/nanoid';
 import type { RequestContext } from '#/core/context';
 import { lookupIp } from '#/lib/geoip';
 import { type RequestDevice, requestDevice } from '#/lib/request-device';
-import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { getAuthCookie, setAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { getIp } from '#/utils/get-ip';
 import { TimeSpan } from '#/utils/time-span';
 

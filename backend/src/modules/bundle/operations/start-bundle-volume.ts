@@ -22,7 +22,7 @@ import { bundleRequestRejected, bundleStatusRejected, bundleUnavailable, require
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { partitionByPermission } from '#/permissions/split-by-permission';
-import { newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -159,7 +159,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     const bytes = resolved.reduce((sum, { size }) => sum + size, textBytes);
     if (bytes > bundleLimits.bytesPerVolume) throw bundleRequestRejected('volume_too_large');
 
-    const token = newHashedToken();
+    const token = generateHashedToken();
     const storeKey = bundleVolumeKey(bundle, volume);
     const claimed: BundleVolumeState = {
       status: 'starting',

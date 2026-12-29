@@ -6,12 +6,12 @@ import { FingerprintPatternIcon, SmartphoneIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { signOut } from 'sdk';
-import { AuthAlternatives } from '~/modules/auth/auth-alternatives';
 import { AuthEmailButton, AuthHeader } from '~/modules/auth/auth-header';
 import { useAuthStore } from '~/modules/auth/auth-store';
-import { usePasskeySignIn } from '~/modules/auth/passkey-method';
+import { AuthAlternatives } from '~/modules/auth/methods/auth-alternatives';
+import { useSignInWithPasskeyMutation } from '~/modules/auth/methods/query';
+import { TotpSignInForm } from '~/modules/auth/methods/totp-sign-in-form';
 import { mfaChallengeQueryOptions } from '~/modules/auth/query';
-import { TotpSignInForm } from '~/modules/auth/totp-method';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
@@ -21,11 +21,11 @@ export function MfaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const { data: challenge } = useSuspenseQuery(mfaChallengeQueryOptions);
+  const { data: challenge } = useSuspenseQuery(mfaChallengeQueryOptions());
   const signedIn = useAuthStore((state) => state.signedIn);
 
   const [isTotpActive, setIsTotpActive] = useState(false);
-  const passkeySignIn = usePasskeySignIn('mfa');
+  const { mutate: signInWithPasskey } = useSignInWithPasskeyMutation('mfa');
 
   const handleCancelMfa = async () => {
     await signOut().then(
@@ -48,7 +48,7 @@ export function MfaPage() {
         <TotpSignInForm onCancel={() => setIsTotpActive(false)} />
       ) : (
         <>
-          <Button size="block" onClick={passkeySignIn}>
+          <Button size="block" onClick={() => signInWithPasskey()}>
             <FingerprintPatternIcon />
             <span className="truncate">{t('c:passkey.sign_in')}</span>
           </Button>

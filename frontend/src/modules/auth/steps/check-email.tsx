@@ -1,16 +1,13 @@
 // review:unreviewed
 
-import { useMutation } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { type CheckEmailData, checkEmail } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
-import { ApiError } from '~/lib/api';
 import { AuthHeader, InvitationAvatar } from '~/modules/auth/auth-header';
 import { authStore, useAuthStore } from '~/modules/auth/auth-store';
 import { LegalNotice } from '~/modules/auth/legal-notice';
-import { useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
+import { useCheckEmailMutation, useOtherAccountInvitation, useSendMagicLinkMutation } from '~/modules/auth/query';
 import { SignUpDisabled } from '~/modules/auth/sign-up-disabled';
 import { EmailField, type EmailFormValues, emailFormSchema } from '~/modules/auth/steps/email-field';
 import { useRestrictedMode } from '~/modules/auth/use-restricted-mode';
@@ -39,16 +36,18 @@ export function CheckEmailStep() {
 
   const { mutate: sendLink, isPending: isSending } = useSendMagicLinkMutation();
 
+  const { mutate: checkEmail, isPending: isChecking } = useCheckEmailMutation();
+
+  const continueWith = (email: string, recognized: boolean) => {
+    if (magicLinkEnabled) return sendLink({ email, mode: recognized ? 'signin' : 'neutral' });
+    // Without magic links the sign-in step offers the passkey.
+    if (!recognized) authStore.getState().setRestrictedMode(true);
+    authStore.getState().setStep('signIn', email);
+  };
+
   // Only a browser that signed in to the address learns it has an account; any other gets the same link and page.
-  const { mutate: submitEmail, isPending: isChecking } = useMutation({
-    mutationFn: async (body: CheckEmailData['body']) => !restrictedMode && (await isRecognizedBrowser(body)),
-    onSuccess: (recognized, { email }) => {
-      if (magicLinkEnabled) return sendLink({ email, mode: recognized ? 'signin' : 'neutral' });
-      // Without magic links the sign-in step offers the passkey.
-      if (!recognized) authStore.getState().setRestrictedMode(true);
-      authStore.getState().setStep('signIn', email);
-    },
-  });
+  const submitEmail = ({ email }: EmailFormValues) =>
+    restrictedMode ? continueWith(email, false) : checkEmail({ email }, { onSuccess: ({ recognized }) => continueWith(email, recognized) });
 
   return (
     <FormProvider {...form}>
@@ -68,7 +67,7 @@ export function CheckEmailStep() {
       {appConfig.has.selfRegistration && !inviteOtherAccount && <LegalNotice mode="continue" />}
 
       {(isAuthMethodEnabled('passkey') || magicLinkEnabled) && (
-        <form noValidate onSubmit={form.handleSubmit((body) => submitEmail(body), defaultOnInvalid)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={form.handleSubmit(submitEmail, defaultOnInvalid)} className="flex flex-col gap-4">
           <EmailField control={form.control} />
           <SubmitButton loading={isChecking || isSending} size="block">
             {t('c:continue')}
@@ -78,14 +77,4 @@ export function CheckEmailStep() {
       )}
     </FormProvider>
   );
-}
-
-/** A browser past its lookup budget (a 429) counts as unrecognized, and no toast follows. */
-async function isRecognizedBrowser(body: CheckEmailData['body']) {
-  try {
-    return (await checkEmail({ body })).recognized;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 429) return false;
-    throw error;
-  }
 }

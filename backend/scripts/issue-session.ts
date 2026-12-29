@@ -4,13 +4,13 @@ import { and, eq, not } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { baseDb } from '#/db/db';
-import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
+import { authCookieName, sealAuthCookie } from '#/modules/auth/core/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { activeSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
 import { countingFactorMethods, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
-import { newHashedToken } from '#/utils/hash-token';
+import { generateHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 
 /**
@@ -45,10 +45,11 @@ await baseDb
   .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(activeSessionWhere(now))));
 
 const hours = Number(hoursArg ?? 24);
-const { raw: sessionSecret, hash: secretHash } = newHashedToken();
-const held = await findHeldFactors({ var: { db: baseDb } }, { userId: owner.userId });
-const factor = countingFactorMethods().find((method) => held?.[method]);
-const stepUp = factor ? newHashedToken() : null;
+const { raw: sessionSecret, hash: secretHash } = generateHashedToken();
+const { hasPasskey, hasTotp } = await findHeldFactors({ var: { db: baseDb } }, { userId: owner.userId });
+const held = { passkey: hasPasskey, totp: hasTotp };
+const factor = countingFactorMethods().find((method) => held[method]);
+const stepUp = factor ? generateHashedToken() : null;
 
 await baseDb.insert(sessionsTable).values({
   id: generateId(),

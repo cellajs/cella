@@ -35,7 +35,7 @@ import {
   updateServiceAccount,
 } from 'sdk';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { OrgChannel } from '~/modules/entities/types';

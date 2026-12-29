@@ -7,7 +7,7 @@ import { batchDeleteMembers, deleteInvitation, inviteMembers, updateMembership }
 import { isRecord } from 'shared/utils/as-record';
 import { getHideMoveOrder } from 'shared/utils/display-order';
 import type { ApiError } from '~/lib/api';
-import { withStepUp } from '~/modules/auth/step-up';
+import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';

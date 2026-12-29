@@ -6,7 +6,7 @@ import { Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { meAuthQueryOptions, useDeleteTotpMutation } from '~/modules/auth/account/query';
 import { TotpSetup } from '~/modules/auth/account/totp-setup';
-import { ensureStepUp } from '~/modules/auth/step-up';
+import { ensureStepUp } from '~/modules/auth/step-up/step-up';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { RelativeDate } from '~/modules/common/relative-date';

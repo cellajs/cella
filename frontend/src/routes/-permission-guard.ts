@@ -2,8 +2,8 @@
 
 import { redirect } from '@tanstack/react-router';
 import { appConfig } from 'shared';
-import { ensureStepUp } from '~/modules/auth/step-up';
-import { StepUpDismissedError } from '~/modules/auth/step-up-retry';
+import { ensureStepUp } from '~/modules/auth/step-up/step-up';
+import { StepUpDismissedError } from '~/modules/auth/step-up/step-up-retry';
 import { userStore } from '~/modules/user/user-store';
 
 // Nav gating only hides links: this guard repeats its check in `beforeLoad`, and the backend enforces.

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { createTotp, generatePasskeyChallenge, generateTotpKey, openLinkToken, signInWithTotp, startSsoFederation, toggleMfa } from 'sdk';
+import { createTotp, generateTotpKey, issuePasskeyChallenge, openLinkToken, signInWithTotp, startSsoFederation, toggleMfa } from 'sdk';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
 import { authCookie, createMfaToken, createTestSession, createTestUser, createTotpUser, expectRejection } from '../helpers';
@@ -20,7 +20,7 @@ describe('passkey method disabled', async () => {
   const call = await createAppClient();
 
   it('should reject passkey generation', async () => {
-    const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
+    const { response: res, error } = await call(issuePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
     await expectRejection({ response: res, error }, 400, 'invalid_auth_method');
   });
 

@@ -3,20 +3,21 @@
 import type { z } from '@hono/zod-openapi';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env, RequestContext } from '#/core/context';
-import { launchStepRejectionPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';
-import { registeredPage, registrationRejectionPage } from '#/modules/auth/flows/lti/helpers/registration-page';
+import { deleteLtiConnectionOp } from '#/modules/auth/flows/lti/connections/operations/delete-lti-connection';
+import { getLtiKeySetOp } from '#/modules/auth/flows/lti/connections/operations/get-lti-key-set';
+import { listLtiConnectionsOp } from '#/modules/auth/flows/lti/connections/operations/list-lti-connections';
+import { listLtiContextsOp } from '#/modules/auth/flows/lti/connections/operations/list-lti-contexts';
+import { updateLtiConnectionOp } from '#/modules/auth/flows/lti/connections/operations/update-lti-connection';
+import { launchStepRejectionPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/launch/helpers/platform-storage-pages';
+import { finishLtiLaunchOp } from '#/modules/auth/flows/lti/launch/operations/finish-lti-launch';
+import { initiateLtiLoginOp } from '#/modules/auth/flows/lti/launch/operations/initiate-lti-login';
+import { receiveLtiLaunchOp } from '#/modules/auth/flows/lti/launch/operations/receive-lti-launch';
+import { redeemLtiHandoffOp } from '#/modules/auth/flows/lti/launch/operations/redeem-lti-handoff';
 import { authLtiRoutes, ltiConnectionRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
 import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
-import { createLtiRegistrationLinkOp } from '#/modules/auth/flows/lti/operations/create-lti-registration-link';
-import { deleteLtiConnectionOp } from '#/modules/auth/flows/lti/operations/delete-lti-connection';
-import { finishLtiLaunchOp, redeemLtiHandoffOp } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
-import { getLtiKeySetOp } from '#/modules/auth/flows/lti/operations/get-lti-key-set';
-import { initiateLtiLoginOp } from '#/modules/auth/flows/lti/operations/initiate-lti-login';
-import { listLtiConnectionsOp } from '#/modules/auth/flows/lti/operations/list-lti-connections';
-import { listLtiContextsOp } from '#/modules/auth/flows/lti/operations/list-lti-contexts';
-import { receiveLtiLaunchOp } from '#/modules/auth/flows/lti/operations/receive-lti-launch';
-import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
-import { updateLtiConnectionOp } from '#/modules/auth/flows/lti/operations/update-lti-connection';
+import { registeredPage, registrationRejectionPage } from '#/modules/auth/flows/lti/registration/helpers/registration-page';
+import { createLtiRegistrationLinkOp } from '#/modules/auth/flows/lti/registration/operations/create-lti-registration-link';
+import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/registration/operations/register-lti-platform';
 import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
@@ -30,6 +31,10 @@ app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
     return registrationRejectionPage(ctx, err);
   }
 });
+
+app.openapi(authLtiRoutes.getLtiKeySet, async (ctx) =>
+  ctx.json(await getLtiKeySetOp(ctx.req.valid('param').connectionId), 200, { 'Cache-Control': 'public, max-age=300' }),
+);
 
 const respondToLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) =>
   respondWithStoragePage(ctx, () => initiateLtiLoginOp(params));
@@ -51,10 +56,6 @@ app.openapi(authLtiRoutes.initiateLtiLoginByPost, (ctx) => {
 
 app.openapi(authLtiRoutes.receiveLtiLaunch, (ctx) => respondWithStoragePage(ctx, () => receiveLtiLaunchOp(ctx.req.valid('form'))));
 
-app.openapi(authLtiRoutes.getLtiKeySet, async (ctx) =>
-  ctx.json(await getLtiKeySetOp(ctx.req.valid('param').connectionId), 200, { 'Cache-Control': 'public, max-age=300' }),
-);
-
 app.openapi(authLtiRoutes.finishLtiLaunch, async (ctx) => {
   try {
     return ctx.redirect(await finishLtiLaunchOp(ctx, ctx.req.valid('form')), 303);
@@ -68,15 +69,6 @@ app.openapi(authLtiRoutes.redeemLtiHandoff, async (ctx) =>
 );
 
 export const authLtiHandlers = app;
-
-const contextApp = new OpenAPIHono<Env>();
-
-contextApp.openapi(ltiContextRoutes.listLtiContexts, async (ctx) => {
-  const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => listLtiContextsOp(ctx, query, page)), 200);
-});
-
-export const ltiContextHandlers = contextApp;
 
 const connectionApp = new OpenAPIHono<Env>();
 
@@ -97,3 +89,12 @@ connectionApp.openapi(ltiConnectionRoutes.deleteLtiConnection, async (ctx) => {
 });
 
 export const ltiConnectionHandlers = connectionApp;
+
+const contextApp = new OpenAPIHono<Env>();
+
+contextApp.openapi(ltiContextRoutes.listLtiContexts, async (ctx) => {
+  const query = ctx.req.valid('query');
+  return ctx.json(await readListPage(ctx, query, (page) => listLtiContextsOp(ctx, query, page)), 200);
+});
+
+export const ltiContextHandlers = contextApp;

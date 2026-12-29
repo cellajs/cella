@@ -2,7 +2,7 @@
 
 import { PencilIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AccountRecovery } from '~/modules/auth/account/account-recovery';
+import { UserAccountRecovery } from '~/modules/auth/account/user-account-recovery';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { dateColumn, ellipsisColumn, emailColumn } from '~/modules/common/data-table/columns';
@@ -24,7 +24,7 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
     children: (
       <div className="flex flex-col gap-8">
         <UpdateUserForm user={user} />
-        <AccountRecovery user={user} />
+        <UserAccountRecovery user={user} />
       </div>
     ),
   });
