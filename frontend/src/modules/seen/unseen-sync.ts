@@ -18,6 +18,23 @@ export function noteUnseenReconciled(): void {
   lastReconcileAt = Date.now();
 }
 
+/** Counts each delivered range and each removal that leaves no row; rows no event listed ask for the exact recount. */
+export function subscribeUnseenSync(): () => void {
+  const unsubscribes = [
+    onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),
+    // A tombstone is counted when its synced row arrives
+    onRowsRemoved(({ productType, ids, channelId, softDeleted }) => {
+      if (!softDeleted) applyUnfetchableRemovalUnseen(productType, ids, channelId);
+    }),
+    onRowsMissed(({ productTypes }) => {
+      if (productTypes.some(isSeenTracked)) void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
+    }),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribes) unsubscribe();
+  };
+}
+
 /** Badge deltas for a synced range, under the same filters as the server's `findUnseenCountsByUser`. */
 function ingestSyncedRows(productType: ProductEntityType, fallbackChannelId: string, rows: { id: string; [key: string]: unknown }[]): void {
   if (!isSeenTracked(productType)) return;
@@ -53,21 +70,4 @@ function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds
   if (unseen === 0) return;
   if (channelId) applyUnseenDelta(channelId, productType, -unseen);
   else void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
-}
-
-/** Counts each delivered range and each removal that leaves no row; rows no event listed ask for the exact recount. */
-export function subscribeUnseenSync(): () => void {
-  const unsubscribes = [
-    onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),
-    // A tombstone is counted when its synced row arrives
-    onRowsRemoved(({ productType, ids, channelId, softDeleted }) => {
-      if (!softDeleted) applyUnfetchableRemovalUnseen(productType, ids, channelId);
-    }),
-    onRowsMissed(({ productTypes }) => {
-      if (productTypes.some(isSeenTracked)) void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
-    }),
-  ];
-  return () => {
-    for (const unsubscribe of unsubscribes) unsubscribe();
-  };
 }

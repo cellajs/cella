@@ -16,7 +16,7 @@ export const ltiKeySetUrl = (connectionId: string) => `${appConfig.apiAuthUrl}/l
  * The app as an LTI tool in a Dynamic Registration request; its `jwks_uri` serves this connection's keys alone.
  * Canvas always gets a privacy level: Canvas's code and documentation disagree on what an absent level means.
  */
-export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: string) => {
+export function ltiRegistrationRequest(connectionId: string, productFamilyCode: string) {
   const isCanvas = productFamilyCode === 'canvas';
   return {
     application_type: 'web',
@@ -48,4 +48,4 @@ export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: 
       ...(isCanvas && { [canvasMembers.privacyLevel]: appConfig.ltiAsksEmail ? 'public' : 'name_only' }),
     },
   };
-};
+}

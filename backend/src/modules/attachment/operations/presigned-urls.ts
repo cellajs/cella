@@ -17,29 +17,21 @@ import { partitionByPermission } from '#/permissions/split-by-permission';
 
 type PresignedUrlsBody = z.infer<typeof attachmentPresignedUrlsBodySchema>;
 type PresignedUrlItem = z.infer<typeof attachmentPresignedUrlSchema>;
-type AttachmentVariant = z.infer<typeof attachmentVariantSchema>;
 
 interface PresignedUrlsResult {
   results: PresignedUrlItem[];
   rejectedIds: string[];
 }
 
-/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension; a waveform is JSON, which downloads. */
-const declaredTypeOf = (attachment: AttachmentModel, variant: AttachmentVariant): string | null => {
-  const key = attachment.keys[variant];
-  if (key === undefined || variant === 'original') return attachment.contentType;
-  if (variant === 'converted') return attachment.convertedContentType;
-  if (variant === 'waveform') return 'application/json';
-  return `image/${key.slice(key.lastIndexOf('.') + 1)}`;
-};
-
-const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): string => {
-  const extension = /\.[a-z0-9]+$/i.exec(attachment.keys[variant] ?? '')?.[0];
-  if (variant === 'original' || !extension) return attachment.filename;
-  return attachment.filename.replace(/(\.[^.]*)?$/, extension);
-};
-
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
+
+/** Signs private-bucket download URLs for up to 50 attachments the caller may read. */
+export async function presignAttachmentUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
+  const { allowed } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
+  return signFiles(allowed, items);
+}
+
+type AttachmentVariant = z.infer<typeof attachmentVariantSchema>;
 
 /**
  * Signs the requested variants of the `rows`, each one the caller may read; `rejectedIds` never tells a missing id from a denied one.
@@ -87,10 +79,19 @@ async function signFiles(
   return { results: signed, rejectedIds };
 }
 
-/** Signs private-bucket download URLs for up to 50 attachments the caller may read. */
-export async function presignAttachmentUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
-  const { allowed } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
-  return signFiles(allowed, items);
+/** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension; a waveform is JSON, which downloads. */
+function declaredTypeOf(attachment: AttachmentModel, variant: AttachmentVariant): string | null {
+  const key = attachment.keys[variant];
+  if (key === undefined || variant === 'original') return attachment.contentType;
+  if (variant === 'converted') return attachment.convertedContentType;
+  if (variant === 'waveform') return 'application/json';
+  return `image/${key.slice(key.lastIndexOf('.') + 1)}`;
+}
+
+function filenameOf(attachment: AttachmentModel, variant: AttachmentVariant): string {
+  const extension = /\.[a-z0-9]+$/i.exec(attachment.keys[variant] ?? '')?.[0];
+  if (variant === 'original' || !extension) return attachment.filename;
+  return attachment.filename.replace(/(\.[^.]*)?$/, extension);
 }
 
 /** Whether `attachment` is the shared `row` or listed in its `owned` embedding; a draft never is. */

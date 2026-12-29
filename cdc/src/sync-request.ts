@@ -7,6 +7,8 @@ import { cdcDb } from './lib/db';
 
 const { countTimeoutMs, verifyTimeoutMs } = resourceLimits.syncCounters;
 
+await main().finally(() => cdcDb.$client.end());
+
 /** CLI for `pnpm sync verify` and `pnpm sync rebuild`: requests a sync counter verify or rebuild and awaits the result. */
 async function main(): Promise<void> {
   const request = process.argv[2];
@@ -35,5 +37,3 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-
-await main().finally(() => cdcDb.$client.end());

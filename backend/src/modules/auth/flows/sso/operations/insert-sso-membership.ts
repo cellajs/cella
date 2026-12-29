@@ -21,7 +21,7 @@ interface InsertSsoMembershipOpts extends Pick<SsoSignInFacts, 'connection'> {
  * Inserts an SSO sign-in's membership in the connection's organization, at its least role; without a free seat the user gets none.
  * @throws Error when the organization's tenant is missing.
  */
-export const insertSsoMembership = async (ctx: DbContext, { userId, organization, connection }: InsertSsoMembershipOpts) => {
+export async function insertSsoMembership(ctx: DbContext, { userId, organization, connection }: InsertSsoMembershipOpts) {
   const organizationId = organization.id;
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
   if (!tenant) throw new Error(`[sso] Organization ${organizationId} has no tenant, whose id it shares`);
@@ -32,4 +32,4 @@ export const insertSsoMembership = async (ctx: DbContext, { userId, organization
 
   const role = hierarchy.getLeastPrivilegedRole('organization');
   await insertMemberships(ctx, { items: [{ userId, role, entity: organization, createdBy: userId }] });
-};
+}

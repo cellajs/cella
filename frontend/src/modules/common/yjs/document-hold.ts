@@ -52,36 +52,6 @@ export function announceUploads(conn: YjsConnection) {
   }
 }
 
-// Wait for persistence before clearing the presence claim because the relay forwards presence immediately.
-function whenSaved(conn: YjsConnection, run: () => void) {
-  const saved = () => !stateOf(conn).unsaved || !isOpen(conn);
-  if (saved()) return run();
-  const unsubscribe = useConnectionStore.subscribe(() => {
-    if (!saved()) return;
-    unsubscribe();
-    run();
-  });
-}
-
-function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
-  const readFragment = () => (!isOpen(conn) ? null : stateOf(conn).phase === 'ready' ? conn.parts.fragment : undefined);
-  const now = readFragment();
-  if (now !== undefined) return Promise.resolve(now);
-  return new Promise((resolve) => {
-    let unsubscribe = () => {};
-    const done = (fragment: Y.XmlFragment | null) => {
-      unsubscribe();
-      clearTimeout(timer);
-      resolve(fragment);
-    };
-    const timer = setTimeout(() => done(null), editableWaitMs);
-    unsubscribe = useConnectionStore.subscribe(() => {
-      const next = readFragment();
-      if (next !== undefined) done(next);
-    });
-  });
-}
-
 // Ended connections cannot accept holds because writes will never save.
 export function holdDocumentConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
   const { entityId, entityType } = conn.docRef;
@@ -109,4 +79,34 @@ export function holdDocumentConnection(conn: YjsConnection, blockIds: string[]):
       });
     },
   };
+}
+
+function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
+  const readFragment = () => (!isOpen(conn) ? null : stateOf(conn).phase === 'ready' ? conn.parts.fragment : undefined);
+  const now = readFragment();
+  if (now !== undefined) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    let unsubscribe = () => {};
+    const done = (fragment: Y.XmlFragment | null) => {
+      unsubscribe();
+      clearTimeout(timer);
+      resolve(fragment);
+    };
+    const timer = setTimeout(() => done(null), editableWaitMs);
+    unsubscribe = useConnectionStore.subscribe(() => {
+      const next = readFragment();
+      if (next !== undefined) done(next);
+    });
+  });
+}
+
+// Wait for persistence before clearing the presence claim because the relay forwards presence immediately.
+function whenSaved(conn: YjsConnection, run: () => void) {
+  const saved = () => !stateOf(conn).unsaved || !isOpen(conn);
+  if (saved()) return run();
+  const unsubscribe = useConnectionStore.subscribe(() => {
+    if (!saved()) return;
+    unsubscribe();
+    run();
+  });
 }

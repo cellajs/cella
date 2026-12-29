@@ -7,6 +7,8 @@ import { storybookPort } from '../../shared/src/tool-ports.ts';
 
 const port = storybookPort();
 
+ensurePlaywrightBrowsers();
+
 /** Runs at test startup, not in postinstall, which ignored install scripts and supply-chain scanners would skip. */
 function ensurePlaywrightBrowsers() {
   try {
@@ -16,7 +18,7 @@ function ensurePlaywrightBrowsers() {
   }
 }
 
-ensurePlaywrightBrowsers();
+const inUse = await isPortInUse(port);
 
 function isPortInUse(p: number, host = '127.0.0.1'): Promise<boolean> {
   return new Promise((resolve) => {
@@ -33,7 +35,6 @@ function isPortInUse(p: number, host = '127.0.0.1'): Promise<boolean> {
   });
 }
 
-const inUse = await isPortInUse(port);
 if (inUse) {
   // Reuse an existing server so test commands can share a manually started Storybook.
   console.log(`[storybook] Port ${port} already in use: reusing existing Storybook server.`);

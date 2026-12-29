@@ -60,31 +60,35 @@ let cooldownUntil = 0;
 let stopTracking = () => {};
 const listeners = new Set<() => void>();
 
-const setVisible = (next: boolean) => {
+const subscribeToNothing = () => () => {};
+
+const getVisible = () => visible;
+
+/** Shows the buttons of every caller and ignores scrolling for `resetCooldownMs`. */
+export function resetScrollVisibility() {
+  cooldownUntil = Date.now() + resetCooldownMs;
+  show();
+}
+
+function show() {
+  shownAt = Date.now();
+  setVisible(true);
+}
+
+function setVisible(next: boolean) {
   if (next === visible) return;
   visible = next;
   for (const listener of listeners) listener();
-};
+}
 
-const show = () => {
-  shownAt = Date.now();
-  setVisible(true);
-};
-
-const onTravel = (travel: number, byGesture: boolean, resetTravel: () => void) => {
-  const isAtTop = window.scrollY <= topZone;
-  // Before the returns: a jump to the top also shows the buttons
-  if (isAtTop && !visible) show();
-  if (!byGesture) return;
-  if (Date.now() < cooldownUntil) return resetTravel();
-
-  // Never hides at the top, where iOS springing back from an overscroll travels down
-  if (travel < -showThreshold) show();
-  else if (travel > hideThreshold && !isAtTop && Date.now() - shownAt > minVisibleMs) setVisible(false);
-};
+/** Visible on window scroll up, hidden on scroll down; every caller shares one state. */
+export function useScrollVisibility(enabled = true) {
+  const isVisible = useSyncExternalStore(enabled ? subscribe : subscribeToNothing, getVisible);
+  return !enabled || isVisible;
+}
 
 /** The first subscriber starts the one window scroll listener, the last stops it. */
-const subscribe = (listener: () => void) => {
+function subscribe(listener: () => void) {
   if (!listeners.size) {
     visible = true;
     cooldownUntil = Date.now() + initialCooldownMs;
@@ -95,20 +99,16 @@ const subscribe = (listener: () => void) => {
     listeners.delete(listener);
     if (!listeners.size) stopTracking();
   };
-};
+}
 
-const subscribeToNothing = () => () => {};
+function onTravel(travel: number, byGesture: boolean, resetTravel: () => void) {
+  const isAtTop = window.scrollY <= topZone;
+  // Before the returns: a jump to the top also shows the buttons
+  if (isAtTop && !visible) show();
+  if (!byGesture) return;
+  if (Date.now() < cooldownUntil) return resetTravel();
 
-const getVisible = () => visible;
-
-/** Shows the buttons of every caller and ignores scrolling for `resetCooldownMs`. */
-export const resetScrollVisibility = () => {
-  cooldownUntil = Date.now() + resetCooldownMs;
-  show();
-};
-
-/** Visible on window scroll up, hidden on scroll down; every caller shares one state. */
-export const useScrollVisibility = (enabled = true) => {
-  const isVisible = useSyncExternalStore(enabled ? subscribe : subscribeToNothing, getVisible);
-  return !enabled || isVisible;
-};
+  // Never hides at the top, where iOS springing back from an overscroll travels down
+  if (travel < -showThreshold) show();
+  else if (travel > hideThreshold && !isAtTop && Date.now() - shownAt > minVisibleMs) setVisible(false);
+}

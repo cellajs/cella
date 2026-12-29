@@ -17,30 +17,6 @@ import { Button } from '~/modules/ui/button';
 import type { BaseUser } from '~/modules/user/types';
 import { useCurrentUser, useUserStore } from '~/modules/user/user-store';
 
-function RevokeSessionsConfirm({ userId }: { userId: string }) {
-  const overlay = useOverlayClose();
-  const { mutate, isPending } = useRevokeUserSessionsMutation(userId);
-  return <DeleteForm label="c:sign_out_everywhere" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
-}
-
-function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: RecoverableFactor }) {
-  const overlay = useOverlayClose();
-  const { mutate, isPending } = useDeleteUserFactorMutation(userId, factor);
-  return (
-    <DeleteForm
-      label={factor === 'passkey' ? 'c:remove_passkeys' : 'c:remove_totp'}
-      onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })}
-      loading={isPending}
-    />
-  );
-}
-
-function RemoveIdentitiesConfirm({ userId }: { userId: string }) {
-  const overlay = useOverlayClose();
-  const { mutate, isPending } = useDeleteUserIdentitiesMutation(userId);
-  return <DeleteForm label="c:remove_identities" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
-}
-
 /** Each action asks for a confirmation and a step-up, and emails the user. */
 export function AccountRecovery({ user }: { user: BaseUser }) {
   const { t } = useTranslation();
@@ -121,4 +97,28 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
       </div>
     </section>
   );
+}
+
+function RevokeSessionsConfirm({ userId }: { userId: string }) {
+  const overlay = useOverlayClose();
+  const { mutate, isPending } = useRevokeUserSessionsMutation(userId);
+  return <DeleteForm label="c:sign_out_everywhere" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
+}
+
+function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: RecoverableFactor }) {
+  const overlay = useOverlayClose();
+  const { mutate, isPending } = useDeleteUserFactorMutation(userId, factor);
+  return (
+    <DeleteForm
+      label={factor === 'passkey' ? 'c:remove_passkeys' : 'c:remove_totp'}
+      onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })}
+      loading={isPending}
+    />
+  );
+}
+
+function RemoveIdentitiesConfirm({ userId }: { userId: string }) {
+  const overlay = useOverlayClose();
+  const { mutate, isPending } = useDeleteUserIdentitiesMutation(userId);
+  return <DeleteForm label="c:remove_identities" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
 }

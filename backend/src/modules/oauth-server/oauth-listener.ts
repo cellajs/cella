@@ -22,41 +22,7 @@ import { runWithLogContext } from '#/utils/logger';
 
 const oauthMount = servicePaths.oauth;
 
-/** Checks database connectivity and signing key availability for `?depth=full` health checks. */
-async function healthComponents(): Promise<Record<string, HealthComponent>> {
-  const components: Record<string, HealthComponent> = {};
-  let hasSigningKey = false;
-  try {
-    await baseDb.execute(sql`select 1`);
-    components.database = gradeDatabase(true);
-    hasSigningKey = (await currentSigningKeyId()) !== undefined;
-  } catch {
-    components.database ??= gradeDatabase(false);
-  }
-  components.signingKey = hasSigningKey ? { status: 'healthy' } : { status: 'unhealthy', reason: 'signing_key_missing' };
-  return components;
-}
-
 type Listener = (req: IncomingMessage, res: ServerResponse) => void;
-
-/** Wraps an oidc-provider handler in Hono log context for per-IP fetch limiting while passing raw Node req/res through. */
-function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
-  const app = new Hono<Env>();
-  app.onError(appErrorHandler);
-  app.use(instrumentRequest);
-  app.use(setRequestId);
-  app.use((ctx, next) => runWithLogContext(ctx, next));
-  app.all('*', async (c) => {
-    await handle(c.env.incoming, c.env.outgoing);
-    // The span reads its status from this marker: the provider wrote the response to `outgoing` itself.
-    const sent = new Response(null, { status: c.env.outgoing.statusCode, headers: RESPONSE_ALREADY_SENT.headers });
-    // Reading `body` makes node-server see the marker: it would write the headers of an unread `Response` again.
-    void sent.body;
-    return sent;
-  });
-  const listener = getRequestListener(app.fetch, { autoCleanupIncoming: false });
-  return (req, res) => void listener(req, res);
-}
 
 /** One Node request listener for the whole OAuth service. */
 export function createOauthListener(provider: Provider): Listener {
@@ -90,4 +56,38 @@ export function createOauthListener(provider: Provider): Listener {
     res.statusCode = 404;
     res.end();
   };
+}
+
+/** Wraps an oidc-provider handler in Hono log context for per-IP fetch limiting while passing raw Node req/res through. */
+function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
+  const app = new Hono<Env>();
+  app.onError(appErrorHandler);
+  app.use(instrumentRequest);
+  app.use(setRequestId);
+  app.use((ctx, next) => runWithLogContext(ctx, next));
+  app.all('*', async (c) => {
+    await handle(c.env.incoming, c.env.outgoing);
+    // The span reads its status from this marker: the provider wrote the response to `outgoing` itself.
+    const sent = new Response(null, { status: c.env.outgoing.statusCode, headers: RESPONSE_ALREADY_SENT.headers });
+    // Reading `body` makes node-server see the marker: it would write the headers of an unread `Response` again.
+    void sent.body;
+    return sent;
+  });
+  const listener = getRequestListener(app.fetch, { autoCleanupIncoming: false });
+  return (req, res) => void listener(req, res);
+}
+
+/** Checks database connectivity and signing key availability for `?depth=full` health checks. */
+async function healthComponents(): Promise<Record<string, HealthComponent>> {
+  const components: Record<string, HealthComponent> = {};
+  let hasSigningKey = false;
+  try {
+    await baseDb.execute(sql`select 1`);
+    components.database = gradeDatabase(true);
+    hasSigningKey = (await currentSigningKeyId()) !== undefined;
+  } catch {
+    components.database ??= gradeDatabase(false);
+  }
+  components.signingKey = hasSigningKey ? { status: 'healthy' } : { status: 'unhealthy', reason: 'signing_key_missing' };
+  return components;
 }

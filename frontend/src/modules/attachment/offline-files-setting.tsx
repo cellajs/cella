@@ -34,16 +34,6 @@ const snapEase = 'ease-overshoot';
 
 const stopPercent = (index: number) => (index / lastIndex) * 100;
 
-/** Where a byte count sits on the track: each stop at its tier's budget, linear in between. */
-function trackPercent(bytes: number) {
-  for (let index = 1; index <= lastIndex; index++) {
-    if (bytes > budgets[index]) continue;
-    const span = budgets[index] - budgets[index - 1];
-    return stopPercent(index - 1 + (span > 0 ? Math.max(0, bytes - budgets[index - 1]) / span : 1));
-  }
-  return 100;
-}
-
 /** A tier that removes stored files waits for a confirmation; any other applies at once. */
 export function OfflineFilesSetting() {
   const { t } = useTranslation();
@@ -265,4 +255,14 @@ export function OfflineFilesSetting() {
       </div>
     </div>
   );
+}
+
+/** Where a byte count sits on the track: each stop at its tier's budget, linear in between. */
+function trackPercent(bytes: number) {
+  for (let index = 1; index <= lastIndex; index++) {
+    if (bytes > budgets[index]) continue;
+    const span = budgets[index] - budgets[index - 1];
+    return stopPercent(index - 1 + (span > 0 ? Math.max(0, bytes - budgets[index - 1]) / span : 1));
+  }
+  return 100;
 }

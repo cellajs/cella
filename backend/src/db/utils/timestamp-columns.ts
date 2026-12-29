@@ -6,12 +6,12 @@ import { type AnyPgTable, PgTimestampString, PgTimestampStringBuilder } from 'dr
 const driverTimestamp = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:([+-]\d{2})(?::?(\d{2}))?)?$/;
 
 /** The app's one timestamp text, UTC to the millisecond; text that is no instant passes through: the row still maps. */
-export const toIsoTimestamp = (value: string): string => {
+export function toIsoTimestamp(value: string): string {
   const match = driverTimestamp.exec(value);
   const [, date, time, fraction = '', hours, minutes = '00'] = match ?? [];
   const parsed = match ? new Date(`${date}T${time}.${fraction.padEnd(3, '0').slice(0, 3)}${hours ? `${hours}:${minutes}` : 'Z'}`) : new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
-};
+}
 
 /** Drizzle's string mode hands the driver text through; this column maps it with `toIsoTimestamp`. */
 class IsoTimestampString extends PgTimestampString {

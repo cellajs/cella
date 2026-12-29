@@ -133,13 +133,6 @@ interface Drag {
 
 const noDrag: Drag = { depth: 0, carried: 0, keepsSource: false };
 
-/** The files a drag carries, which a browser counts before the drop. */
-const carriedFiles = (event: Event) => {
-  const transfer = 'dataTransfer' in event && event.dataTransfer instanceof DataTransfer ? event.dataTransfer : null;
-  if (!transfer?.types.includes('Files')) return 0;
-  return [...transfer.items].filter((item) => item.kind === 'file').length || null;
-};
-
 /** The picked source above the queue: a file dropped or pasted anywhere in it joins the queue. */
 function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, link, onClose }: SourcesViewProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -202,6 +195,13 @@ function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, link,
       {hasFiles && <QueueActions uppy={uppy} count={files.length} isUploading={isUploading} />}
     </div>
   );
+}
+
+/** The files a drag carries, which a browser counts before the drop. */
+function carriedFiles(event: Event) {
+  const transfer = 'dataTransfer' in event && event.dataTransfer instanceof DataTransfer ? event.dataTransfer : null;
+  if (!transfer?.types.includes('Files')) return 0;
+  return [...transfer.items].filter((item) => item.kind === 'file').length || null;
 }
 
 /** The frame over what a drop joins, with the count the drag carries. */

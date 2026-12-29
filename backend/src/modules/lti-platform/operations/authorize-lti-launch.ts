@@ -45,8 +45,6 @@ const authenticationRequestSchema = z.object({
   resubmitted: requestParam,
 });
 
-type AuthenticationRequest = z.infer<typeof authenticationRequestSchema>;
-
 /** OIDC authentication error posted back to the registered `redirect_uri` (OIDC Core 3.1.2.6). */
 class LaunchError extends Error {
   readonly error: string;
@@ -64,102 +62,6 @@ class LaunchError extends Error {
 
 /** Shared error description for missing launch records and missing sessions to prevent session probing. */
 const noLaunchMatches = 'no launch matches the hints';
-
-/** Validates OIDC launch params in section 5.1.1.2 order before reading the launch record. */
-const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
-  if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
-  if (request.response_type !== 'id_token') throw new LaunchError('unsupported_response_type', 'response_type must be id_token');
-  if (request.response_mode !== 'form_post') throw new LaunchError('invalid_request', 'response_mode must be form_post');
-  if (!request.nonce) throw new LaunchError('invalid_request', 'nonce is required');
-  if (request.prompt !== 'none') throw new LaunchError('invalid_request', 'prompt must be none');
-  const { login_hint: loginHint, lti_message_hint: messageHint } = request;
-  if (!loginHint || !messageHint || !isUuid(loginHint)) throw new LaunchError('login_required', noLaunchMatches);
-  return { nonce: request.nonce, loginHint, ...readLaunchHint(messageHint) };
-};
-
-interface LaunchRecordRef {
-  loginHint: string;
-  rawToken: string;
-  clientId: string;
-  sessionId: string;
-}
-
-/** Consumes the launch handoff token only for the originating session. */
-const spendLaunchRecord = async ({ loginHint, rawToken, clientId, sessionId }: LaunchRecordRef) => {
-  const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken, id: loginHint, sessionId }).catch((err) => {
-    if (err instanceof AppError && err.status === 401) return null;
-    throw err;
-  });
-  const target = record?.ltiResourceLinkId ? await findLtiLaunchTarget(dbCtx, { resourceLinkId: record.ltiResourceLinkId }) : undefined;
-  if (!record?.createdBy || !target || target.client.id !== clientId || target.resourceLink.organizationId !== record.organizationId) {
-    throw new LaunchError('login_required', noLaunchMatches);
-  }
-  return { personId: record.createdBy, target };
-};
-
-/** Re-verifies tab availability and caller authorization at launch time. */
-const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
-  const { resourceLink } = target;
-  const archivedChannelIds = await loadArchivedChannelIds(dbCtx, resourceLink.organizationId);
-  const blockReason = ltiTabBlockReason({ ...target, link: resourceLink, archivedChannelIds });
-  if (blockReason === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
-  if (blockReason) throw new LaunchError('access_denied', `the tab does not open: ${blockReason}`);
-
-  const person = await findServedUserById(dbCtx, { id: personId });
-  const launcher =
-    person &&
-    (await readAsLauncher(personId, resourceLink).catch((err) => {
-      if (err instanceof AppError && err.status === 404) return null;
-      throw err;
-    }));
-  if (!person || !launcher) throw new LaunchError('access_denied', 'the person may not open the tab');
-  return { person, ...launcher };
-};
-
-/** Builds LTI 1.3 resource link launch claims (sections 5.3 and 5.4); timestamps are added during signing. */
-const launchClaims = async ({ nonce, target, personId, preload }: { nonce: string; target: LaunchTarget; personId: string; preload: boolean }) => {
-  const { account, installation, client, resourceLink } = target;
-  const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
-
-  const context = linkContext(resourceLink);
-  const roles = ltiLaunchRoles({ personId, memberships, link: resourceLink, channel });
-  const custom = { ...launchCustom(client), ...(preload && { [ltiPreloadParam]: 'true' }) };
-  const readsMembers = installation.grantedScopes.includes(ltiNrps.accessScope);
-
-  return {
-    iss: appConfig.oauthUrl,
-    aud: client.id,
-    azp: client.id,
-    sub: personId,
-    nonce,
-    ...releasedClaims(installation.releasedFields, client.ltiToolConfig.claims, person),
-    [ltiClaims.messageType]: 'LtiResourceLinkRequest',
-    [ltiClaims.version]: '1.3.0',
-    [ltiClaims.deploymentId]: account.id,
-    [ltiClaims.targetLinkUri]: launchTargetLinkUri(client),
-    [ltiClaims.resourceLink]: { id: resourceLink.id, title: client.name },
-    [ltiClaims.roles]: roles,
-    ...(context && {
-      [ltiClaims.context]: { id: channel.id, label: channel.slug, title: channel.name, type: context.types },
-    }),
-    ...(Object.keys(custom).length && { [ltiClaims.custom]: custom }),
-    [ltiClaims.launchPresentation]: { document_target: 'iframe', locale: person.languageCode },
-    [ltiClaims.toolPlatform]: {
-      guid: resourceLink.organizationId,
-      name: appConfig.name,
-      product_family_code: appConfig.slug,
-      version: env.RELEASE_SHA,
-    },
-    ...(context && readsMembers && { [ltiClaims.namesRoleService]: launchNamesRoleService(resourceLink, context) }),
-  };
-};
-
-/** Returns a same-origin self-submitting form to attach the session cookie after a cross-site navigation. */
-const resubmission = (request: AuthenticationRequest) => {
-  const action = ltiIssuerUrl('authorization');
-  const fields = Object.fromEntries(Object.entries(request).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
-  return { action, fields: { ...fields, resubmitted: '1' }, formOrigins: [new URL(action).origin] };
-};
 
 /**
  * Handles the LTI OIDC authorization endpoint (1EdTech Security Framework 5.1.1), returning form-post fields for the signed ID token or OIDC error.
@@ -198,4 +100,102 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
     log.warn('LTI launch rejected', { clientId: registration.id, error: err.error, reason: err.reason });
     return formResponse({ error: err.error, error_description: err.description });
   }
+}
+
+type AuthenticationRequest = z.infer<typeof authenticationRequestSchema>;
+
+/** Validates OIDC launch params in section 5.1.1.2 order before reading the launch record. */
+function requireValidAuthenticationRequest(request: AuthenticationRequest) {
+  if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
+  if (request.response_type !== 'id_token') throw new LaunchError('unsupported_response_type', 'response_type must be id_token');
+  if (request.response_mode !== 'form_post') throw new LaunchError('invalid_request', 'response_mode must be form_post');
+  if (!request.nonce) throw new LaunchError('invalid_request', 'nonce is required');
+  if (request.prompt !== 'none') throw new LaunchError('invalid_request', 'prompt must be none');
+  const { login_hint: loginHint, lti_message_hint: messageHint } = request;
+  if (!loginHint || !messageHint || !isUuid(loginHint)) throw new LaunchError('login_required', noLaunchMatches);
+  return { nonce: request.nonce, loginHint, ...readLaunchHint(messageHint) };
+}
+
+/** Returns a same-origin self-submitting form to attach the session cookie after a cross-site navigation. */
+function resubmission(request: AuthenticationRequest) {
+  const action = ltiIssuerUrl('authorization');
+  const fields = Object.fromEntries(Object.entries(request).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
+  return { action, fields: { ...fields, resubmitted: '1' }, formOrigins: [new URL(action).origin] };
+}
+
+interface LaunchRecordRef {
+  loginHint: string;
+  rawToken: string;
+  clientId: string;
+  sessionId: string;
+}
+
+/** Consumes the launch handoff token only for the originating session. */
+async function spendLaunchRecord({ loginHint, rawToken, clientId, sessionId }: LaunchRecordRef) {
+  const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken, id: loginHint, sessionId }).catch((err) => {
+    if (err instanceof AppError && err.status === 401) return null;
+    throw err;
+  });
+  const target = record?.ltiResourceLinkId ? await findLtiLaunchTarget(dbCtx, { resourceLinkId: record.ltiResourceLinkId }) : undefined;
+  if (!record?.createdBy || !target || target.client.id !== clientId || target.resourceLink.organizationId !== record.organizationId) {
+    throw new LaunchError('login_required', noLaunchMatches);
+  }
+  return { personId: record.createdBy, target };
+}
+
+/** Builds LTI 1.3 resource link launch claims (sections 5.3 and 5.4); timestamps are added during signing. */
+async function launchClaims({ nonce, target, personId, preload }: { nonce: string; target: LaunchTarget; personId: string; preload: boolean }) {
+  const { account, installation, client, resourceLink } = target;
+  const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
+
+  const context = linkContext(resourceLink);
+  const roles = ltiLaunchRoles({ personId, memberships, link: resourceLink, channel });
+  const custom = { ...launchCustom(client), ...(preload && { [ltiPreloadParam]: 'true' }) };
+  const readsMembers = installation.grantedScopes.includes(ltiNrps.accessScope);
+
+  return {
+    iss: appConfig.oauthUrl,
+    aud: client.id,
+    azp: client.id,
+    sub: personId,
+    nonce,
+    ...releasedClaims(installation.releasedFields, client.ltiToolConfig.claims, person),
+    [ltiClaims.messageType]: 'LtiResourceLinkRequest',
+    [ltiClaims.version]: '1.3.0',
+    [ltiClaims.deploymentId]: account.id,
+    [ltiClaims.targetLinkUri]: launchTargetLinkUri(client),
+    [ltiClaims.resourceLink]: { id: resourceLink.id, title: client.name },
+    [ltiClaims.roles]: roles,
+    ...(context && {
+      [ltiClaims.context]: { id: channel.id, label: channel.slug, title: channel.name, type: context.types },
+    }),
+    ...(Object.keys(custom).length && { [ltiClaims.custom]: custom }),
+    [ltiClaims.launchPresentation]: { document_target: 'iframe', locale: person.languageCode },
+    [ltiClaims.toolPlatform]: {
+      guid: resourceLink.organizationId,
+      name: appConfig.name,
+      product_family_code: appConfig.slug,
+      version: env.RELEASE_SHA,
+    },
+    ...(context && readsMembers && { [ltiClaims.namesRoleService]: launchNamesRoleService(resourceLink, context) }),
+  };
+}
+
+/** Re-verifies tab availability and caller authorization at launch time. */
+async function requireLaunchAllowed({ personId, target }: { personId: string; target: LaunchTarget }) {
+  const { resourceLink } = target;
+  const archivedChannelIds = await loadArchivedChannelIds(dbCtx, resourceLink.organizationId);
+  const blockReason = ltiTabBlockReason({ ...target, link: resourceLink, archivedChannelIds });
+  if (blockReason === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
+  if (blockReason) throw new LaunchError('access_denied', `the tab does not open: ${blockReason}`);
+
+  const person = await findServedUserById(dbCtx, { id: personId });
+  const launcher =
+    person &&
+    (await readAsLauncher(personId, resourceLink).catch((err) => {
+      if (err instanceof AppError && err.status === 404) return null;
+      throw err;
+    }));
+  if (!person || !launcher) throw new LaunchError('access_denied', 'the person may not open the tab');
+  return { person, ...launcher };
 }

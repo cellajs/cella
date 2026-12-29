@@ -21,17 +21,17 @@ export const logWhere = ({ entityType, entityId, organizationId }: YjsDocKey) =>
   and(eq(yjsUpdatesTable.entityType, entityType), eq(yjsUpdatesTable.entityId, entityId), eq(yjsUpdatesTable.organizationId, organizationId));
 
 /** The document's log, oldest first. */
-export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<LogRow[]> => {
+export async function findYjsLog(ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<LogRow[]> {
   const rows = await ctx.var.db
     .select({ id: yjsUpdatesTable.id, payload: yjsUpdatesTable.payload, userId: yjsUpdatesTable.userId, createdAt: yjsUpdatesTable.createdAt })
     .from(yjsUpdatesTable)
     .where(logWhere(doc))
     .orderBy(asc(yjsUpdatesTable.id));
   return rows.map((row) => ({ ...row, payload: new Uint8Array(row.payload) }));
-};
+}
 
 /** Reads base state and oldest-first log under FOR SHARE to serialize with compaction; returns null if missing or hidden by RLS. */
-export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<YjsDocumentRead | null> => {
+export async function findYjsDocument(ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<YjsDocumentRead | null> {
   const [document] = await ctx.var.db
     .select({ state: yjsDocumentsTable.state, seedId: yjsDocumentsTable.seedId })
     .from(yjsDocumentsTable)
@@ -39,7 +39,7 @@ export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey 
     .for('share');
   if (!document) return null;
   return { seedId: document.seedId, base: new Uint8Array(document.state), rows: await findYjsLog(ctx, { doc }) };
-};
+}
 
 interface InsertYjsDocumentOpts {
   doc: YjsDocKey;
@@ -50,22 +50,22 @@ interface InsertYjsDocumentOpts {
 }
 
 /** Inserts the document row unless a row exists: concurrent seeds on any relay or the API converge on the first. */
-export const insertYjsDocument = async (ctx: DbContext, { doc, state, seedId }: InsertYjsDocumentOpts) => {
+export async function insertYjsDocument(ctx: DbContext, { doc, state, seedId }: InsertYjsDocumentOpts) {
   const { entityType, entityId, organizationId } = doc;
   await ctx.var.db
     .insert(yjsDocumentsTable)
     .values({ entityType, entityId, organizationId, state: Buffer.from(state), seedId, updatedAt: getIsoDate() })
     .onConflictDoNothing({ target: [yjsDocumentsTable.entityType, yjsDocumentsTable.entityId] });
-};
+}
 
 /** Returns the document's seed id (or undefined), holding FOR KEY SHARE so concurrent retirement waits. */
-export const findYjsDocumentSeedId = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
+export async function findYjsDocumentSeedId(ctx: DbContext, { doc }: { doc: YjsDocKey }) {
   const rows = await ctx.var.db.select({ seedId: yjsDocumentsTable.seedId }).from(yjsDocumentsTable).where(docWhere(doc)).for('key share');
   return rows.at(0);
-};
+}
 
 /** Returns the document's seed id and combined base + log byte size (scans all log rows), or undefined if missing. */
-export const findYjsDocumentBytes = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
+export async function findYjsDocumentBytes(ctx: DbContext, { doc }: { doc: YjsDocKey }) {
   // `octet_length` avoids loading payload bytes; bare columns in the subquery reference the log table.
   const logBytes = sql`(SELECT coalesce(sum(octet_length(${yjsUpdatesTable.payload})), 0) FROM ${yjsUpdatesTable} WHERE ${logWhere(doc)})`;
   const rows = await ctx.var.db
@@ -73,7 +73,7 @@ export const findYjsDocumentBytes = async (ctx: DbContext, { doc }: { doc: YjsDo
     .from(yjsDocumentsTable)
     .where(docWhere(doc));
   return rows.at(0);
-};
+}
 
 interface InsertYjsUpdateOpts {
   doc: YjsDocKey;
@@ -88,7 +88,7 @@ interface InsertYjsUpdateOpts {
  * Inserts a log row if the document still holds `seedId`, locking the document FOR KEY SHARE against concurrent retirement.
  * @returns Current stored seed id (or null if missing) and inserted row id (or null if not inserted).
  */
-export const insertYjsUpdate = async (ctx: DbContext, { doc, seedId, userId, payload }: InsertYjsUpdateOpts) => {
+export async function insertYjsUpdate(ctx: DbContext, { doc, seedId, userId, payload }: InsertYjsUpdateOpts) {
   const { entityType, entityId, organizationId } = doc;
   const { rows } = await ctx.var.db.execute<{ seedId: string | null; id: string | null }>(sql`
     WITH document AS (
@@ -103,7 +103,7 @@ export const insertYjsUpdate = async (ctx: DbContext, { doc, seedId, userId, pay
   const row = rows.at(0);
   if (!row) throw new Error('The append statement returned no row');
   return { seedId: row.seedId, id: row.id === null ? null : Number(row.id) };
-};
+}
 
 interface FindOutsideWriteOpts {
   doc: YjsDocKey;
@@ -112,14 +112,14 @@ interface FindOutsideWriteOpts {
 }
 
 /** One outside write (a row with no sender) of the document's log that `exceptIds` lacks; undefined when there is none. */
-export const findOutsideWrite = async (ctx: DbContext, { doc, exceptIds }: FindOutsideWriteOpts) => {
+export async function findOutsideWrite(ctx: DbContext, { doc, exceptIds }: FindOutsideWriteOpts) {
   const rows = await ctx.var.db
     .select({ id: yjsUpdatesTable.id })
     .from(yjsUpdatesTable)
     .where(and(logWhere(doc), isNull(yjsUpdatesTable.userId), exceptIds.length > 0 ? notInArray(yjsUpdatesTable.id, [...exceptIds]) : undefined))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** Deletes the document rows of these entities. */
 export const deleteYjsDocuments = async (ctx: DbContext, { entityType, entityIds }: { entityType: ProductEntityType; entityIds: string[] }) =>
@@ -129,12 +129,12 @@ export const deleteYjsDocuments = async (ctx: DbContext, { entityType, entityIds
     .returning({ entityId: yjsDocumentsTable.entityId, organizationId: yjsDocumentsTable.organizationId });
 
 /** Deletes the update log of these entities' documents. */
-export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }: { entityType: ProductEntityType; entityIds: string[] }) => {
+export async function deleteYjsUpdates(ctx: DbContext, { entityType, entityIds }: { entityType: ProductEntityType; entityIds: string[] }) {
   await ctx.var.db.delete(yjsUpdatesTable).where(and(eq(yjsUpdatesTable.entityType, entityType), inArray(yjsUpdatesTable.entityId, entityIds)));
-};
+}
 
 /** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
-export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
+export async function findEntityDescription(ctx: DbContext, { doc }: { doc: YjsDocKey }) {
   const table = productTables[doc.entityType]();
   // Not every product has a description: the row is locked and read as an empty one
   const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
@@ -145,4 +145,4 @@ export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsD
     .where(and(eq(table.id, doc.entityId), eq(table.organizationId, doc.organizationId), isNull(table.deletedAt)))
     .for('share');
   return rows.at(0) ?? null;
-};
+}

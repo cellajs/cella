@@ -52,12 +52,12 @@ const organizationList = organizationKeys.list.base;
 const unsubscribes: (() => void)[] = [];
 
 /** Waits for the first read: a refetch after it sends a request of its own. */
-const observeList = async (queryKey: QueryKey) => {
+async function observeList(queryKey: QueryKey) {
   const listFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
   unsubscribes.push(new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {}));
   await vi.waitFor(() => expect(queryClient.getQueryData(queryKey)).toBeDefined());
   return listFetch;
-};
+}
 
 const updated = (subjectId: string, jitterWindow?: number): StreamSignal => ({
   type: 'channel.updated',

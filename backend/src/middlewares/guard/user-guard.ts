@@ -19,16 +19,6 @@ import {
 } from '#/modules/auth/core';
 import { isSystemAdminAddress } from '#/utils/system-admin-address';
 
-/**
- * The system role needs a second factor this session proved, within the step-up window for a non-`GET` request.
- * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
- */
-const systemRoleStepUpMethods = async (ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> => {
-  const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
-  const { steppedUp, methods } = await findStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
-  return steppedUp ? null : methods;
-};
-
 /** Sets the session's user as actor, with memberships only in the tenants that serve the session now. */
 export const userGuard = xMiddleware(
   {
@@ -74,3 +64,13 @@ export const userGuard = xMiddleware(
     await next();
   },
 );
+
+/**
+ * The system role needs a second factor this session proved, within the step-up window for a non-`GET` request.
+ * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
+ */
+async function systemRoleStepUpMethods(ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> {
+  const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
+  const { steppedUp, methods } = await findStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
+  return steppedUp ? null : methods;
+}

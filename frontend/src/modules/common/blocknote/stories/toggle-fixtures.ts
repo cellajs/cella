@@ -20,7 +20,7 @@ export type ToggleName = 'rollout' | 'fallback' | 'questions';
 const toggleNames: ToggleName[] = ['rollout', 'fallback', 'questions'];
 
 /** Block ids carry `scope`: story files run side by side and share one localStorage. */
-export const toggleFixture = (scope: string) => {
+export function toggleFixture(scope: string) {
   const id = (name: string) => `${scope}-${name}`;
   const key = (name: ToggleName) => `toggle-${id(name)}`;
 
@@ -66,4 +66,4 @@ export const toggleFixture = (scope: string) => {
     arrow: (container: ParentNode, name: ToggleName) =>
       container.querySelector<HTMLButtonElement>(`[data-id="${id(name)}"] > ${toggleButtonSelector}`),
   };
-};
+}

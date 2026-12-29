@@ -22,11 +22,13 @@ const everyCan = Array.from(
   (_, allowed) => (action: EntityActionType) => (allowed & (1 << appConfig.entityActions.indexOf(action))) !== 0,
 );
 
+validateLisRoles();
+
 /**
  * Checks every input of the app-owned role functions at boot: a non-empty list needs a LIS role (LTI Core 1.3, 5.3.7).
  * @throws Error identifying the function and the input it returned a wrong list for.
  */
-const validateLisRoles = () => {
+function validateLisRoles() {
   const check = (roles: string[], call: string, can: (action: EntityActionType) => boolean) => {
     if (!roles.length || roles.some(isLisRole)) return;
     const allowed = appConfig.entityActions.filter(can).join(', ') || 'nothing';
@@ -38,16 +40,7 @@ const validateLisRoles = () => {
   }
   for (const role of [...hierarchy.getRoles('organization'), null])
     for (const can of everyCan) check(ltiInstitutionRolesFor(can, role), `ltiInstitutionRolesFor(${role})`, can);
-};
-
-validateLisRoles();
-
-/** What a person may do in a channel, judged by `memberships` alone. */
-const canIn = (personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: CheckableRow) => {
-  const access = sessionAccess(personId, memberships);
-  const row = rowToCheck(channelType, channel);
-  return (action: EntityActionType) => checkAccess(access, action, row).allowed;
-};
+}
 
 /**
  * A member's LTI context roles in a channel, judged by their membership there alone: power from above changes nothing.
@@ -55,6 +48,13 @@ const canIn = (personId: string, memberships: ActorBinding[], channelType: Chann
  */
 export const ltiRolesIn = (personId: string, membership: ActorBinding | undefined, channelType: ChannelEntityType, channel: CheckableRow) =>
   membership ? ltiRolesFor(channelType, canIn(personId, [membership], channelType, channel), membership.role) : [];
+
+/** What a person may do in a channel, judged by `memberships` alone. */
+function canIn(personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: CheckableRow) {
+  const access = sessionAccess(personId, memberships);
+  const row = rowToCheck(channelType, channel);
+  return (action: EntityActionType) => checkAccess(access, action, row).allowed;
+}
 
 interface LtiLaunchRolesOpts {
   personId: string;
@@ -65,7 +65,7 @@ interface LtiLaunchRolesOpts {
 }
 
 /** A launch's LTI roles; on a members tab, its context roles come from the channel membership alone. */
-export const ltiLaunchRoles = ({ personId, memberships, link, channel }: LtiLaunchRolesOpts) => {
+export function ltiLaunchRoles({ personId, memberships, link, channel }: LtiLaunchRolesOpts) {
   const membershipIn = (channelId: string) => memberships.find((membership) => membership.channelId === channelId);
   const membership = membershipIn(link.channelId);
   const contextRoles = !linkContext(link)
@@ -76,4 +76,4 @@ export const ltiLaunchRoles = ({ personId, memberships, link, channel }: LtiLaun
   const organizationMembership = membershipIn(link.organizationId);
   const can = organizationMembership && canIn(personId, [organizationMembership], 'organization', { id: link.organizationId });
   return [...contextRoles, ...ltiInstitutionRolesFor(can ?? (() => false), organizationMembership?.role ?? null)];
-};
+}

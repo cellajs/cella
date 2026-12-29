@@ -11,12 +11,12 @@ import { writeProvenanceMessage } from '#/lib/write-provenance';
 const provenanceOpened = new WeakSet<DbOrTx>();
 
 /** Records that `tx` opened with its provenance: a write inside it emits none. */
-export const noteProvenanceOpened = (tx: DbOrTx): void => {
+export function noteProvenanceOpened(tx: DbOrTx): void {
   provenanceOpened.add(tx);
-};
+}
 
 /** Runs `fn` with the provenance that tells CDC who wrote; joins an open transaction without a savepoint. */
-export const writeTransaction = async <V extends DbContext['var'], T>(ctx: { var: V }, fn: (txCtx: { var: V }) => Promise<T>): Promise<T> => {
+export async function writeTransaction<V extends DbContext['var'], T>(ctx: { var: V }, fn: (txCtx: { var: V }) => Promise<T>): Promise<T> {
   const { db } = ctx.var;
   const message = provenanceOpened.has(db) ? null : await writeProvenanceMessage();
   if ('$client' in db) {
@@ -32,4 +32,4 @@ export const writeTransaction = async <V extends DbContext['var'], T>(ctx: { var
     provenanceOpened.add(db);
   }
   return fn(ctx);
-};
+}

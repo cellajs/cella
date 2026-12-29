@@ -8,26 +8,12 @@ const separatorLine = /^sep=([^"\r\n])(?:\r\n|\r|\n|$)/i;
 const quote = (field: string) => `"${field.replaceAll('"', '""')}"`;
 
 /** Rows as RFC 4180 CSV that reads back unchanged: a first field a reader would drop (`sep=`, a BOM) is quoted. */
-export const toCsv = (rows: string[][]): string => {
+export function toCsv(rows: string[][]): string {
   const csv = rows
     .map((row) => (row.length === 1 && row[0] === '' ? '""' : row.map((field) => (/[",;\t\r\n]/.test(field) ? quote(field) : field)).join(',')))
     .join('\n');
   return csv.startsWith('\uFEFF') || separatorLine.test(csv) ? quote(rows[0][0]) + csv.slice(rows[0][0].length) : csv;
-};
-
-// A spreadsheet saves CSV with semicolons where a comma is the decimal mark.
-const delimiterOf = (text: string) => {
-  const counts = [0, 0, 0];
-  let quoted = false;
-  for (let index = 0; index < text.length && (quoted || (text[index] !== '\n' && text[index] !== '\r')); index++) {
-    if (text[index] === '"') quoted = !quoted;
-    else if (!quoted) {
-      const found = delimiters.indexOf(text[index]);
-      if (found >= 0) counts[found] += 1;
-    }
-  }
-  return delimiters[counts.indexOf(Math.max(...counts))];
-};
+}
 
 interface CsvLimits {
   maxRows?: number;
@@ -36,10 +22,10 @@ interface CsvLimits {
 }
 
 /** Rows of CSV or TSV text, short rows padded; undefined once the grid would pass `maxCells`, before it is built. */
-export const fromCsv = (
+export function fromCsv(
   text: string,
   { maxRows = Number.POSITIVE_INFINITY, maxCells = Number.POSITIVE_INFINITY }: CsvLimits = {},
-): string[][] | undefined => {
+): string[][] | undefined {
   const withoutBom = text.replace(/^\uFEFF/, '');
   const separator = separatorLine.exec(withoutBom);
   const source = separator ? withoutBom.slice(separator[0].length) : withoutBom;
@@ -90,4 +76,18 @@ export const fromCsv = (
   }
   if ((field || row.length || rowQuoted) && rows.length < maxRows && !endRow()) return undefined;
   return rows.map((cells) => [...cells, ...Array<string>(width - cells.length).fill('')]);
-};
+}
+
+// A spreadsheet saves CSV with semicolons where a comma is the decimal mark.
+function delimiterOf(text: string) {
+  const counts = [0, 0, 0];
+  let quoted = false;
+  for (let index = 0; index < text.length && (quoted || (text[index] !== '\n' && text[index] !== '\r')); index++) {
+    if (text[index] === '"') quoted = !quoted;
+    else if (!quoted) {
+      const found = delimiters.indexOf(text[index]);
+      if (found >= 0) counts[found] += 1;
+    }
+  }
+  return delimiters[counts.indexOf(Math.max(...counts))];
+}

@@ -8,14 +8,14 @@ const deviceAsks = () => globalThis.matchMedia(deviceQuery).matches;
 
 export const prefersMoreContrast = () => uiStore.getState().contrast === 'more' || deviceAsks();
 
-function subscribeToDevice(onChange: () => void) {
-  const query = globalThis.matchMedia(deviceQuery);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-
 export function useMoreContrast() {
   const chosen = useUIStore((state) => state.contrast === 'more');
   const asked = useSyncExternalStore(subscribeToDevice, deviceAsks);
   return chosen || asked;
+}
+
+function subscribeToDevice(onChange: () => void) {
+  const query = globalThis.matchMedia(deviceQuery);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
 }

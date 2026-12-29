@@ -46,22 +46,10 @@ const byId = (a: RowBase, b: RowBase) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 
 const isForbidden = (error: unknown) => error instanceof ApiError && error.status === 403;
 
-const stringField = (row: object, key: string) => {
-  const value = asRecord(row)[key];
-  return typeof value === 'string' && value ? value : null;
-};
-
 const channelTypesBelow = (entityType: ChannelEntityType) => hierarchy.getOrderedDescendants(entityType).filter(hierarchy.isChannel);
 
 // `data/` holds the records and `files/` the attachments: documents in either would mix with them
 const reservedFolders = new Set(['data', 'files', ...bundleReservedPaths.map((path) => path.split('/')[0])]);
-
-/** Whether the server signs the attachment's original, by the rule its volume start applies. */
-const isPackable = (row: RowBase, organizationId: string) => {
-  const { keys, bucketName } = asRecord(row);
-  if (!isRecord(keys) || typeof keys.original !== 'string' || typeof bucketName !== 'string') return false;
-  return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, 'original');
-};
 
 /** A writer or another person a row identifies, as `ActorRef` or a user object. */
 const isPerson = (value: unknown): value is ManifestPerson =>
@@ -69,105 +57,6 @@ const isPerson = (value: unknown): value is ManifestPerson =>
   typeof value.id === 'string' &&
   typeof value.name === 'string' &&
   (value.kind === 'user' || value.kind === 'service_account' || value.entityType === 'user');
-
-const addPeople = (row: RowBase, people: Map<string, ManifestPerson>) => {
-  for (const value of Object.values(asRecord(row))) {
-    for (const item of Array.isArray(value) ? value : [value]) {
-      if (isPerson(item) && !people.has(item.id)) people.set(item.id, { id: item.id, name: item.name });
-    }
-  }
-};
-
-/** Reads every page by calling the list's query function directly: the cache and its error toast stay out. */
-async function readChannelList(listQuery: ChannelListQuery, organizationId: string, signal: AbortSignal): Promise<EnrichedChannel[]> {
-  const { queryFn, queryKey, meta, initialPageParam, getNextPageParam } = listQuery({ organizationId });
-  if (typeof queryFn !== 'function') return [];
-  const pages: ListPage<EnrichedChannel>[] = [];
-  const pageParams: PageParam[] = [];
-  for (let pageParam: PageParam | null | undefined = initialPageParam; pageParam !== undefined && pageParam !== null; ) {
-    const request = { client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' as const };
-    const page = await fetchWithinRateLimit(async () => queryFn(request), signal);
-    pages.push(page);
-    pageParams.push(pageParam);
-    pageParam = getNextPageParam(page, pages, pageParam, pageParams);
-  }
-  return pages.flatMap(({ results }) => results);
-}
-
-/**
- * Null without a reader, or when the read is denied or finds the channel gone.
- * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
- */
-async function readChannelRow(entityType: ChannelEntityType, { organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
-  const fetchOne = getChannelModule(entityType)?.fetchOne;
-  if (!fetchOne) return null;
-  try {
-    return await fetchWithinRateLimit(() => fetchOne({ organizationId, id }), signal);
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
-    throw error;
-  }
-}
-
-async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal): Promise<Map<string, ChannelRead>> {
-  const scopeRow = await readChannelRow(scope.entityType, scope, scope.id, signal);
-  const channels = new Map<string, ChannelRead>([
-    [scope.id, { channel: { entityType: scope.entityType, id: scope.id, name: scope.name, parentId: null }, row: scopeRow }],
-  ]);
-  for (const entityType of channelTypesBelow(scope.entityType)) {
-    const listQuery = getChannelListQuery(entityType);
-    if (!listQuery) continue;
-    const parentType = hierarchy.getParent(entityType);
-    const parentColumn = parentType ? entityIdColumnKey(parentType) : null;
-    const rows = await readChannelList(listQuery, scope.organizationId, signal).catch((error) => {
-      if (isForbidden(error)) return [];
-      throw error;
-    });
-    for (const row of rows) {
-      // An organization's lists hold its channels alone
-      if (scope.entityType !== 'organization' && !hierarchy.isAtOrInside(entityType, row, scope.id)) continue;
-      channels.set(row.id, { channel: { entityType, id: row.id, name: row.name, parentId: parentColumn && stringField(row, parentColumn) }, row });
-    }
-  }
-  return channels;
-}
-
-/** The listed channels, plus each channel below the scope a row identifies, e.g. one an admin reads without membership. */
-async function manifestChannels(
-  scope: ChannelBundleScope,
-  rowsByType: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
-  signal: AbortSignal,
-): Promise<ChannelRead[]> {
-  const channels = await readListedChannels(scope, signal);
-  const below = new Set<string>(channelTypesBelow(scope.entityType));
-  const unnamed = new Map<string, { entityType: ChannelEntityType; parentId: string | null }>();
-  for (const [productType, rows] of rowsByType) {
-    const channelTypes = hierarchy.getOrderedAncestors(productType).filter((type) => hierarchy.isChannel(type) && below.has(type));
-    for (const row of rows) {
-      for (const entityType of channelTypes) {
-        const id = stringField(row, entityIdColumnKey(entityType));
-        if (!id || channels.has(id) || unnamed.has(id)) continue;
-        const parentType = hierarchy.getParent(entityType);
-        unnamed.set(id, { entityType, parentId: parentType ? stringField(row, entityIdColumnKey(parentType)) : null });
-      }
-    }
-  }
-  for (const [id, { entityType, parentId }] of unnamed) {
-    const row = await readChannelRow(entityType, scope, id, signal);
-    channels.set(id, { channel: { entityType, id, name: row?.name ?? null, parentId }, row });
-  }
-  return [...channels.values()];
-}
-
-/** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization; one that is not there counts as left out. */
-async function readAttachmentRows({ organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
-  const wanted = new Set(ids);
-  const rows = await fetchAllRows('attachment', { organizationId }, { signal }).catch((error) => {
-    if (isForbidden(error)) return [];
-    throw error;
-  });
-  return rows.filter(({ id }) => wanted.has(id));
-}
 
 /** Yields the JSON Lines, documents and files of the scope's channels and readable product types. */
 export async function* channelBundleEntries(
@@ -216,21 +105,6 @@ interface RowsBundleOptions {
 
 /** Each row once, the last read winning, in id order: two exports of the same rows read alike. */
 const uniqueRows = (rows: readonly RowBase[]) => [...new Map(rows.map((row) => [row.id, row])).values()].sort(byId);
-
-const tableCsv = (table: BundleSectionTable, rows: readonly RowBase[], context: BundleSectionContext, failed: Set<string>) => {
-  const cells = rows.flatMap((row) => {
-    try {
-      return [table.cells(row, context)];
-    } catch {
-      failed.add(row.id);
-      return [];
-    }
-  });
-  return spreadsheetCsv(
-    table.columns,
-    cells.map((row) => row.map(csvValue)),
-  );
-};
 
 const channelSectionRows = (scope: ChannelBundleScope, reads: readonly ChannelRead[]): SectionRows[] =>
   [scope.entityType, ...channelTypesBelow(scope.entityType)].flatMap((entityType) => {
@@ -374,4 +248,130 @@ export async function* rowsBundleEntries(
     ...(leftOut.size > 0 && { filesLeftOut: leftOut.size }),
     ...(!includeDocuments && { dataOnly: true }),
   };
+}
+
+/** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization; one that is not there counts as left out. */
+async function readAttachmentRows({ organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
+  const wanted = new Set(ids);
+  const rows = await fetchAllRows('attachment', { organizationId }, { signal }).catch((error) => {
+    if (isForbidden(error)) return [];
+    throw error;
+  });
+  return rows.filter(({ id }) => wanted.has(id));
+}
+
+/** The listed channels, plus each channel below the scope a row identifies, e.g. one an admin reads without membership. */
+async function manifestChannels(
+  scope: ChannelBundleScope,
+  rowsByType: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
+  signal: AbortSignal,
+): Promise<ChannelRead[]> {
+  const channels = await readListedChannels(scope, signal);
+  const below = new Set<string>(channelTypesBelow(scope.entityType));
+  const unnamed = new Map<string, { entityType: ChannelEntityType; parentId: string | null }>();
+  for (const [productType, rows] of rowsByType) {
+    const channelTypes = hierarchy.getOrderedAncestors(productType).filter((type) => hierarchy.isChannel(type) && below.has(type));
+    for (const row of rows) {
+      for (const entityType of channelTypes) {
+        const id = stringField(row, entityIdColumnKey(entityType));
+        if (!id || channels.has(id) || unnamed.has(id)) continue;
+        const parentType = hierarchy.getParent(entityType);
+        unnamed.set(id, { entityType, parentId: parentType ? stringField(row, entityIdColumnKey(parentType)) : null });
+      }
+    }
+  }
+  for (const [id, { entityType, parentId }] of unnamed) {
+    const row = await readChannelRow(entityType, scope, id, signal);
+    channels.set(id, { channel: { entityType, id, name: row?.name ?? null, parentId }, row });
+  }
+  return [...channels.values()];
+}
+
+async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal): Promise<Map<string, ChannelRead>> {
+  const scopeRow = await readChannelRow(scope.entityType, scope, scope.id, signal);
+  const channels = new Map<string, ChannelRead>([
+    [scope.id, { channel: { entityType: scope.entityType, id: scope.id, name: scope.name, parentId: null }, row: scopeRow }],
+  ]);
+  for (const entityType of channelTypesBelow(scope.entityType)) {
+    const listQuery = getChannelListQuery(entityType);
+    if (!listQuery) continue;
+    const parentType = hierarchy.getParent(entityType);
+    const parentColumn = parentType ? entityIdColumnKey(parentType) : null;
+    const rows = await readChannelList(listQuery, scope.organizationId, signal).catch((error) => {
+      if (isForbidden(error)) return [];
+      throw error;
+    });
+    for (const row of rows) {
+      // An organization's lists hold its channels alone
+      if (scope.entityType !== 'organization' && !hierarchy.isAtOrInside(entityType, row, scope.id)) continue;
+      channels.set(row.id, { channel: { entityType, id: row.id, name: row.name, parentId: parentColumn && stringField(row, parentColumn) }, row });
+    }
+  }
+  return channels;
+}
+
+/**
+ * Null without a reader, or when the read is denied or finds the channel gone.
+ * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
+ */
+async function readChannelRow(entityType: ChannelEntityType, { organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
+  const fetchOne = getChannelModule(entityType)?.fetchOne;
+  if (!fetchOne) return null;
+  try {
+    return await fetchWithinRateLimit(() => fetchOne({ organizationId, id }), signal);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+    throw error;
+  }
+}
+
+/** Reads every page by calling the list's query function directly: the cache and its error toast stay out. */
+async function readChannelList(listQuery: ChannelListQuery, organizationId: string, signal: AbortSignal): Promise<EnrichedChannel[]> {
+  const { queryFn, queryKey, meta, initialPageParam, getNextPageParam } = listQuery({ organizationId });
+  if (typeof queryFn !== 'function') return [];
+  const pages: ListPage<EnrichedChannel>[] = [];
+  const pageParams: PageParam[] = [];
+  for (let pageParam: PageParam | null | undefined = initialPageParam; pageParam !== undefined && pageParam !== null; ) {
+    const request = { client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' as const };
+    const page = await fetchWithinRateLimit(async () => queryFn(request), signal);
+    pages.push(page);
+    pageParams.push(pageParam);
+    pageParam = getNextPageParam(page, pages, pageParam, pageParams);
+  }
+  return pages.flatMap(({ results }) => results);
+}
+
+function stringField(row: object, key: string) {
+  const value = asRecord(row)[key];
+  return typeof value === 'string' && value ? value : null;
+}
+
+/** Whether the server signs the attachment's original, by the rule its volume start applies. */
+function isPackable(row: RowBase, organizationId: string) {
+  const { keys, bucketName } = asRecord(row);
+  if (!isRecord(keys) || typeof keys.original !== 'string' || typeof bucketName !== 'string') return false;
+  return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, 'original');
+}
+
+function tableCsv(table: BundleSectionTable, rows: readonly RowBase[], context: BundleSectionContext, failed: Set<string>) {
+  const cells = rows.flatMap((row) => {
+    try {
+      return [table.cells(row, context)];
+    } catch {
+      failed.add(row.id);
+      return [];
+    }
+  });
+  return spreadsheetCsv(
+    table.columns,
+    cells.map((row) => row.map(csvValue)),
+  );
+}
+
+function addPeople(row: RowBase, people: Map<string, ManifestPerson>) {
+  for (const value of Object.values(asRecord(row))) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (isPerson(item) && !people.has(item.id)) people.set(item.id, { id: item.id, name: item.name });
+    }
+  }
 }

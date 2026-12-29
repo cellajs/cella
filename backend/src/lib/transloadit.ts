@@ -34,19 +34,19 @@ const hmacHex = (algorithm: 'sha1' | 'sha384', secret: string, text: string) =>
 // Transloadit request signing requires HMAC-SHA384; this is message authentication, not password storage
 const signParams = (paramsText: string, secret: string) => `sha384:${hmacHex('sha384', secret, paramsText)}`;
 
-const transloaditKeys = () => {
-  const { TRANSLOADIT_KEY: key, TRANSLOADIT_SECRET: secret } = env;
-  return key && secret ? { key, secret } : null;
-};
-
 /** Whether the backend holds Transloadit keys. */
 export const isTransloaditConfigured = (): boolean => transloaditKeys() !== null;
+
+function transloaditKeys() {
+  const { TRANSLOADIT_KEY: key, TRANSLOADIT_SECRET: secret } = env;
+  return key && secret ? { key, secret } : null;
+}
 
 /**
  * Signed assembly params for one upload, capped in file count and total size regardless of the client's restrictions.
  * @returns The params and their signature, or null when Transloadit is not configured.
  */
-export const signedUploadParams = (templateId: UploadTemplateId, sub: string, maxFiles = appConfig.uploads.maxFilesPerUpload) => {
+export function signedUploadParams(templateId: UploadTemplateId, sub: string, maxFiles = appConfig.uploads.maxFilesPerUpload) {
   const keys = transloaditKeys();
   if (!keys) return null;
 
@@ -78,7 +78,7 @@ export const signedUploadParams = (templateId: UploadTemplateId, sub: string, ma
   };
 
   return { params, signature: signParams(JSON.stringify(params), keys.secret) };
-};
+}
 
 /** One file a bundle volume's packer fetches: a signed link, and the path the file takes inside the zip. */
 interface BundleImport {
@@ -108,56 +108,6 @@ const notificationPayload = ['without_uploads', 'without_results', 'without_para
 const importStepName = (index: number) => `f${String(index + 1).padStart(4, '0')}`;
 
 const importStepPattern = /^f\d{4,}$/;
-
-/** Params of a bundle volume's Assembly; imported files count against `max_number_of_files` only, never `max_size`. */
-const bundleAssemblyParams = (input: BundleAssemblyInput, auth: { key: string; expires: string; nonce: string }) => {
-  const imports = Object.fromEntries(
-    input.imports.map(({ url, path }, index) => [
-      importStepName(index),
-      {
-        robot: '/http/import',
-        url,
-        user_meta: { path },
-        // These keep a file with unreadable metadata from failing the Assembly or dropping out uncounted.
-        output_meta: false,
-        ignore_errors: ['meta', 'import'],
-        import_on_errors: ['meta'],
-      },
-    ]),
-  );
-  const params = {
-    auth: { key: auth.key, expires: auth.expires, max_size: 0, max_number_of_files: input.imports.length + input.textCount },
-    nonce: auth.nonce,
-    notify_url: input.notifyUrl,
-    notification_payload: notificationPayload,
-    steps: {
-      ':original': { robot: '/upload/handle' },
-      ...imports,
-      zip: {
-        robot: '/file/compress',
-        use: { steps: [':original', ...Object.keys(imports)], bundle_steps: true },
-        format: 'zip',
-        archive_name: input.archiveName,
-        // Fastest compression level (0 is rejected).
-        compression_level: -1,
-        // biome-ignore lint/suspicious/noTemplateCurlyInString: Transloadit's own variable, which it fills per file
-        path: '${file.user_meta.path}',
-      },
-      exported: {
-        robot: '/s3/store',
-        use: 'zip',
-        credentials: appConfig.s3.privateBucketName,
-        host: appConfig.s3.host,
-        no_vhost: true,
-        url_prefix: '',
-        acl: 'private',
-        path: `/${input.storeKey}`,
-      },
-    },
-  };
-  params.auth.max_size = input.textBytes + Buffer.byteLength(JSON.stringify(params)) + uploadOverheadBytes;
-  return params;
-};
 
 /** The fields of an Assembly status this client reads: the rest, signed links included, is never kept. */
 const assemblyStatusSchema = z.object({
@@ -222,11 +172,61 @@ export async function createBundleAssembly(input: BundleAssemblyInput): Promise<
   return { assemblyId, statusUrl, tusUrl };
 }
 
+/** Params of a bundle volume's Assembly; imported files count against `max_number_of_files` only, never `max_size`. */
+function bundleAssemblyParams(input: BundleAssemblyInput, auth: { key: string; expires: string; nonce: string }) {
+  const imports = Object.fromEntries(
+    input.imports.map(({ url, path }, index) => [
+      importStepName(index),
+      {
+        robot: '/http/import',
+        url,
+        user_meta: { path },
+        // These keep a file with unreadable metadata from failing the Assembly or dropping out uncounted.
+        output_meta: false,
+        ignore_errors: ['meta', 'import'],
+        import_on_errors: ['meta'],
+      },
+    ]),
+  );
+  const params = {
+    auth: { key: auth.key, expires: auth.expires, max_size: 0, max_number_of_files: input.imports.length + input.textCount },
+    nonce: auth.nonce,
+    notify_url: input.notifyUrl,
+    notification_payload: notificationPayload,
+    steps: {
+      ':original': { robot: '/upload/handle' },
+      ...imports,
+      zip: {
+        robot: '/file/compress',
+        use: { steps: [':original', ...Object.keys(imports)], bundle_steps: true },
+        format: 'zip',
+        archive_name: input.archiveName,
+        // Fastest compression level (0 is rejected).
+        compression_level: -1,
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: Transloadit's own variable, which it fills per file
+        path: '${file.user_meta.path}',
+      },
+      exported: {
+        robot: '/s3/store',
+        use: 'zip',
+        credentials: appConfig.s3.privateBucketName,
+        host: appConfig.s3.host,
+        no_vhost: true,
+        url_prefix: '',
+        acl: 'private',
+        path: `/${input.storeKey}`,
+      },
+    },
+  };
+  params.auth.max_size = input.textBytes + Buffer.byteLength(JSON.stringify(params)) + uploadOverheadBytes;
+  return params;
+}
+
 /**
  * Creates an Assembly from signed params.
  * @throws TransloaditError when Transloadit rejects the Assembly or does not respond.
  */
-const postAssembly = async (paramsText: string, secret: string, fields: Record<string, string> = {}): Promise<AssemblyStatus> => {
+async function postAssembly(paramsText: string, secret: string, fields: Record<string, string> = {}): Promise<AssemblyStatus> {
   const form = new FormData();
   form.set('params', paramsText);
   form.set('signature', signParams(paramsText, secret));
@@ -244,13 +244,7 @@ const postAssembly = async (paramsText: string, secret: string, fields: Record<s
   if (!status) throw new TransloaditError(`http_${response.status}`);
   if (status.error || !response.ok) throw new TransloaditError(status.error ?? `http_${response.status}`);
   return status;
-};
-
-const isAssemblyUrl = (url: string): boolean => {
-  if (!URL.canParse(url)) return false;
-  const { protocol, hostname, username, password } = new URL(url);
-  return protocol === 'https:' && !username && !password && (hostname === 'transloadit.com' || hostname.endsWith('.transloadit.com'));
-};
+}
 
 /**
  * Fetches an Assembly's status from its URL, which needs no key.
@@ -264,6 +258,12 @@ export async function fetchAssemblyStatus(statusUrl: string): Promise<AssemblySt
   const status = parseAssemblyStatus(response.text);
   if (!status) throw new TransloaditError(`http_${response.status}`);
   return status;
+}
+
+function isAssemblyUrl(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname, username, password } = new URL(url);
+  return protocol === 'https:' && !username && !password && (hostname === 'transloadit.com' || hostname.endsWith('.transloadit.com'));
 }
 
 /** Cancels a running Assembly, best effort; the stored URL must pass the host check, and no redirect is followed. */
@@ -309,11 +309,6 @@ const linkImageKinds = ['image', 'icon'] as const;
 /** The pictures a link card shows: the page's preview and its site's icon. */
 export type LinkImageKind = (typeof linkImageKinds)[number];
 
-interface LinkImageImport {
-  kind: LinkImageKind;
-  url: string;
-}
-
 /** Longest side of each copy in pixels: a card shows its picture at most 640 wide and its icon at 10. */
 const linkImageSides: Record<LinkImageKind, number> = { image: 1200, icon: 64 };
 
@@ -323,54 +318,6 @@ const linkImageMaxBytes = 8 * 1024 * 1024;
 const sha256Pattern = /^[0-9a-f]{64}$/;
 
 const assemblyPollMs = 500;
-
-/** Per image: import, re-encode as stripped WebP within its side (a file no image robot reads yields nothing), hash, store. */
-const linkImageParams = (images: LinkImageImport[], organizationId: string, auth: { key: string; expires: string }) => {
-  const steps = Object.fromEntries(
-    images.flatMap(({ kind, url }) => [
-      [`${kind}_import`, { robot: '/http/import', url, max_file_size: linkImageMaxBytes, ignore_errors: ['meta', 'import'] }],
-      [
-        `${kind}_webp`,
-        {
-          use: `${kind}_import`,
-          robot: '/image/resize',
-          format: 'webp',
-          strip: true,
-          width: linkImageSides[kind],
-          height: linkImageSides[kind],
-          resize_strategy: 'fit',
-          zoom: false,
-        },
-      ],
-      [`${kind}_hash`, { use: `${kind}_webp`, robot: '/file/hash', algorithm: 'sha256', result: true }],
-      [
-        kind,
-        {
-          use: `${kind}_hash`,
-          robot: '/s3/store',
-          credentials: appConfig.s3.publicBucketName,
-          host: appConfig.s3.host,
-          no_vhost: true,
-          url_prefix: '',
-          acl: 'public-read',
-          headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
-          // `file.meta.hash` is Transloadit's own variable, which it fills per file
-          path: `/${organizationId}/link-cards/\${file.meta.hash}.webp`,
-        },
-      ],
-    ]),
-  );
-  return { auth: { ...auth, max_number_of_files: images.length }, nonce: nanoid(16), steps };
-};
-
-/** Follows an Assembly until it ends; `signal` ends the wait. */
-const awaitAssembly = async (statusUrl: string, signal: AbortSignal): Promise<AssemblyStatus> => {
-  for (;;) {
-    const status = await fetchAssemblyStatus(statusUrl);
-    if (status.error || (status.ok !== 'ASSEMBLY_UPLOADING' && status.ok !== 'ASSEMBLY_EXECUTING')) return status;
-    await delay(assemblyPollMs, undefined, { signal });
-  }
-};
 
 /**
  * Copies a page's preview picture and icon into the organization's `link-cards` folder through Transloadit, which
@@ -416,4 +363,57 @@ export async function copyLinkImages(
     if (sha256Pattern.test(hash)) copies[kind] = `${appConfig.mediaAssetOrigin}/${organizationId}/link-cards/${hash}.webp`;
   }
   return copies;
+}
+
+interface LinkImageImport {
+  kind: LinkImageKind;
+  url: string;
+}
+
+/** Per image: import, re-encode as stripped WebP within its side (a file no image robot reads yields nothing), hash, store. */
+function linkImageParams(images: LinkImageImport[], organizationId: string, auth: { key: string; expires: string }) {
+  const steps = Object.fromEntries(
+    images.flatMap(({ kind, url }) => [
+      [`${kind}_import`, { robot: '/http/import', url, max_file_size: linkImageMaxBytes, ignore_errors: ['meta', 'import'] }],
+      [
+        `${kind}_webp`,
+        {
+          use: `${kind}_import`,
+          robot: '/image/resize',
+          format: 'webp',
+          strip: true,
+          width: linkImageSides[kind],
+          height: linkImageSides[kind],
+          resize_strategy: 'fit',
+          zoom: false,
+        },
+      ],
+      [`${kind}_hash`, { use: `${kind}_webp`, robot: '/file/hash', algorithm: 'sha256', result: true }],
+      [
+        kind,
+        {
+          use: `${kind}_hash`,
+          robot: '/s3/store',
+          credentials: appConfig.s3.publicBucketName,
+          host: appConfig.s3.host,
+          no_vhost: true,
+          url_prefix: '',
+          acl: 'public-read',
+          headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+          // `file.meta.hash` is Transloadit's own variable, which it fills per file
+          path: `/${organizationId}/link-cards/\${file.meta.hash}.webp`,
+        },
+      ],
+    ]),
+  );
+  return { auth: { ...auth, max_number_of_files: images.length }, nonce: nanoid(16), steps };
+}
+
+/** Follows an Assembly until it ends; `signal` ends the wait. */
+async function awaitAssembly(statusUrl: string, signal: AbortSignal): Promise<AssemblyStatus> {
+  for (;;) {
+    const status = await fetchAssemblyStatus(statusUrl);
+    if (status.error || (status.ok !== 'ASSEMBLY_UPLOADING' && status.ok !== 'ASSEMBLY_EXECUTING')) return status;
+    await delay(assemblyPollMs, undefined, { signal });
+  }
 }

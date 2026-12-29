@@ -14,22 +14,10 @@ let showTimer: ReturnType<typeof setTimeout> | undefined;
 let stopWatching: (() => void) | undefined;
 const listeners = new Set<() => void>();
 
-function setShown(shown: boolean) {
-  if (shown === isShown) return;
-  isShown = shown;
-  for (const listener of listeners) listener();
-}
+const getIsShown = () => isShown;
 
-function update() {
-  clearTimeout(showTimer);
-  if (onlineManager.isOnline() || document.visibilityState !== 'visible') return setShown(false);
-  if (!isShown) showTimer = setTimeout(() => setShown(true), Math.max(showDelayMs, visibleAt + resumeGraceMs - Date.now()));
-}
-
-function onVisibilityChange() {
-  if (document.visibilityState === 'visible') visibleAt = Date.now();
-  update();
-}
+/** Whether the app shows that it is offline; no frame after resume shows an outage met while hidden. */
+export const useOfflineShown = () => useSyncExternalStore(subscribe, getIsShown);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -51,7 +39,19 @@ function subscribe(listener: () => void) {
   };
 }
 
-const getIsShown = () => isShown;
+function update() {
+  clearTimeout(showTimer);
+  if (onlineManager.isOnline() || document.visibilityState !== 'visible') return setShown(false);
+  if (!isShown) showTimer = setTimeout(() => setShown(true), Math.max(showDelayMs, visibleAt + resumeGraceMs - Date.now()));
+}
 
-/** Whether the app shows that it is offline; no frame after resume shows an outage met while hidden. */
-export const useOfflineShown = () => useSyncExternalStore(subscribe, getIsShown);
+function setShown(shown: boolean) {
+  if (shown === isShown) return;
+  isShown = shown;
+  for (const listener of listeners) listener();
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') visibleAt = Date.now();
+  update();
+}

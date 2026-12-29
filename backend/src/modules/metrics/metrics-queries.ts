@@ -15,17 +15,17 @@ import { usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';
 
 /** Counts the channel type's rows in tenants of a counted kind (`appConfig.tenantKinds`). */
-export const countChannelRows = async (ctx: DbContext, { entityType }: { entityType: ChannelEntityType }) => {
+export async function countChannelRows(ctx: DbContext, { entityType }: { entityType: ChannelEntityType }) {
   const table = getEntityTable(entityType);
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
     .from(table)
     .where(tenantKindWhere(organizationColumnOf(entityType), countedTenantKinds()));
   return total;
-};
+}
 
 /** Counts the accounts behind the public user count; a demo's or a sample's account has no proven address. */
-export const countPublicUsers = async (ctx: DbContext) => {
+export async function countPublicUsers(ctx: DbContext) {
   const memberOf = sql`SELECT 1 FROM ${membershipsTable} WHERE ${membershipsTable.userId} = ${usersTable.id}`;
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
@@ -34,7 +34,7 @@ export const countPublicUsers = async (ctx: DbContext) => {
       sql`${hasProvenEmail(usersTable.id)} AND (NOT EXISTS (${memberOf}) OR EXISTS (${memberOf} AND ${tenantKindWhere(membershipsTable.organizationId, countedTenantKinds())}))`,
     );
   return total;
-};
+}
 
 /**
  * The organizations in tenants of a counted kind with their channel counters, the most members first (`m:c:total`).
@@ -60,7 +60,7 @@ export const listCountedOrganizations = async (
  * Sums counter keys over the organizations in tenants of a counted kind, listed or not.
  * @returns The sum of each key some organization holds; a key none holds is absent.
  */
-export const sumCountedOrganizationCounters = async (ctx: DbContext, keys: string[]) => {
+export async function sumCountedOrganizationCounters(ctx: DbContext, keys: string[]) {
   const { rows } = await ctx.var.db.execute<{ key: string; total: string }>(sql`
     SELECT entry.key, SUM(entry.value::bigint)::text AS total
     FROM ${organizationsTable}
@@ -69,4 +69,4 @@ export const sumCountedOrganizationCounters = async (ctx: DbContext, keys: strin
     WHERE ${tenantKindWhere(organizationsTable.id, countedTenantKinds())} AND entry.key IN ${keys}
     GROUP BY entry.key`);
   return new Map(rows.map(({ key, total }) => [key, Number(total)]));
-};
+}

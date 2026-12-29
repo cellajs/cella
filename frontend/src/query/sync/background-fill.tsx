@@ -23,6 +23,32 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
+const memberListLimit = 200;
+
+// Matches members lists (`['member', 'list', …]`) and invitation lists (`['invites', 'member', 'list', …]`).
+const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
+
+/** Primes offline query caches once the realtime stream is live. */
+export function BackgroundFill() {
+  const streamStatus = useStore(streamManager.store, (state) => state.status);
+
+  useEffect(() => {
+    if (streamStatus === 'live') console.debug('[BackgroundFill] Connected and live');
+    if (streamStatus === 'error') console.debug('[BackgroundFill] Connection error, will retry...');
+  }, [streamStatus]);
+
+  useEffect(() => {
+    if (streamStatus !== 'live') return;
+    const controller = new AbortController();
+    runBackgroundFill(controller.signal).catch((error) => {
+      if (!controller.signal.aborted) console.debug('[BackgroundFill] Background fill error:', error);
+    });
+    return () => controller.abort();
+  }, [streamStatus]);
+
+  return null;
+}
+
 // Primes offline caches once the stream is live, prioritizing the active route organization.
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   // Yield briefly to page requests.
@@ -58,6 +84,22 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   console.debug(`[BackgroundFill] Complete: ${routeItems.length} in the route's organization, ${otherItems.length} in others`);
 }
 
+// Flattens menu sections in pre-order (parents before submenu items).
+function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] {
+  const items: UserMenuItem[] = [];
+
+  function collect(menuItems: UserMenuItem[]) {
+    for (const item of menuItems) {
+      items.push(item);
+      if (item.submenu) collect(item.submenu);
+    }
+  }
+
+  for (const section of Object.values(menu)) collect(section);
+
+  return items;
+}
+
 // Waits for read rate-limit headroom before priming an item.
 async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Promise<void> {
   const wait = rateLimitWaitMs(userReadFraction);
@@ -65,11 +107,6 @@ async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Pro
   await sleep(wait);
   if (!signal.aborted) await fillMenuItem(item);
 }
-
-const memberListLimit = 200;
-
-// Matches members lists (`['member', 'list', …]`) and invitation lists (`['invites', 'member', 'list', …]`).
-const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
 // Uses `staleTime: 'static'` on non-synced queries so only cold entries fetch on stream-live.
 async function fillMenuItem(item: UserMenuItem): Promise<void> {
@@ -95,41 +132,4 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
       return isInfiniteCall(options) ? await queryClient.infiniteQuery(options) : await queryClient.query(options);
     }),
   );
-}
-
-// Flattens menu sections in pre-order (parents before submenu items).
-function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] {
-  const items: UserMenuItem[] = [];
-
-  function collect(menuItems: UserMenuItem[]) {
-    for (const item of menuItems) {
-      items.push(item);
-      if (item.submenu) collect(item.submenu);
-    }
-  }
-
-  for (const section of Object.values(menu)) collect(section);
-
-  return items;
-}
-
-/** Primes offline query caches once the realtime stream is live. */
-export function BackgroundFill() {
-  const streamStatus = useStore(streamManager.store, (state) => state.status);
-
-  useEffect(() => {
-    if (streamStatus === 'live') console.debug('[BackgroundFill] Connected and live');
-    if (streamStatus === 'error') console.debug('[BackgroundFill] Connection error, will retry...');
-  }, [streamStatus]);
-
-  useEffect(() => {
-    if (streamStatus !== 'live') return;
-    const controller = new AbortController();
-    runBackgroundFill(controller.signal).catch((error) => {
-      if (!controller.signal.aborted) console.debug('[BackgroundFill] Background fill error:', error);
-    });
-    return () => controller.abort();
-  }, [streamStatus]);
-
-  return null;
 }

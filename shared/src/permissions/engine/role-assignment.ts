@@ -16,7 +16,7 @@ export interface RoleAssignment {
  * A role the channel does not declare never passes; otherwise the least-privileged role passes.
  * Another role may not outrank the actor's role on the channel unless an elevated role above it allows the action.
  */
-export const mayAssignRole = (rules: PermissionRules, access: Access, { channel: row, role, action }: RoleAssignment): boolean => {
+export function mayAssignRole(rules: PermissionRules, access: Access, { channel: row, role, action }: RoleAssignment): boolean {
   const hierarchy = resolveHierarchy(rules.hierarchy);
   const channelType = row.entityType;
   const declared: readonly string[] = hierarchy.getRoles(channelType);
@@ -31,4 +31,4 @@ export const mayAssignRole = (rules: PermissionRules, access: Access, { channel:
   // Without the actor's bindings on the channel, only an elevated role above it can allow the action.
   const elevatedAbove = (binding: Binding) => !onChannel(binding) && hierarchy.isElevated(binding.channelType, binding.role);
   return getDecision(rules, { ...access, bindings: bindings.filter(elevatedAbove) }, row).can[action];
-};
+}

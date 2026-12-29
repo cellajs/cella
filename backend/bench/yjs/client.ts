@@ -64,27 +64,6 @@ export interface YjsClient {
   stop: () => void;
 }
 
-const countFailure = (run: TypingRun, name: string) => {
-  run.failures[name] = (run.failures[name] ?? 0) + 1;
-};
-
-async function fetchYjsToken({ vu, product }: TypingRun, docIndex: number, userIndex: number): Promise<string> {
-  const res = await vu.http.get(`${benchOrgPath}/yjs/token?entityType=${product.type}&entityId=${product.rowId(docIndex)}`, {
-    headers: { cookie: benchCookie(userIndex) },
-    name: 'GET /yjs/token',
-  });
-  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} returned ${res.status}: ${res.text().slice(0, 200)}`);
-  return (res.json() as z.output<typeof yjsTokenResponseSchema>).token;
-}
-
-/** The sync subtype of a frame y-websocket sends; null for any other message. */
-function syncSubtype(data: unknown): number | null {
-  const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data instanceof Uint8Array ? data : null;
-  if (!bytes || bytes.length < 2) return null;
-  const decoder = decoding.createDecoder(bytes);
-  return decoding.readVarUint(decoder) === yjsMessageTypes.Sync ? decoding.readVarUint(decoder) : null;
-}
-
 const renewalFrame = (token: string) =>
   encoding.encode((encoder) => {
     encoding.writeVarUint(encoder, yjsMessageTypes.Renewal);
@@ -95,44 +74,6 @@ const renewalFrame = (token: string) =>
 interface Ledger {
   unsaved: number[];
   opened: boolean;
-}
-
-/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay responds to with `Saved` in order. */
-function ledgerSocket(run: TypingRun, ledger: Ledger) {
-  // @types/ws does not declare the WHATWG socket ws implements. ws stays for handshake errors with the HTTP status.
-  const Base = WebSocket as unknown as typeof globalThis.WebSocket;
-  return class LedgerSocket extends Base {
-    constructor(url: string | URL, protocols?: string | string[]) {
-      super(url, protocols);
-      if (ledger.opened) run.vu.counter('yjs.reconnects');
-      ledger.opened = true;
-      ledger.unsaved = [];
-    }
-
-    override send(data: Parameters<InstanceType<typeof Base>['send']>[0]) {
-      const subtype = syncSubtype(data);
-      if (subtype === yjsSyncSubtypes.Step2 || subtype === yjsSyncSubtypes.Update) ledger.unsaved.push(performance.now());
-      super.send(data);
-    }
-  };
-}
-
-/** Times each typed character from its keystroke to its arrival at the viewer. */
-function timeArrivals(run: TypingRun, doc: Y.Doc, provider: WebsocketProvider): void {
-  doc.on('update', (update: Uint8Array, origin: unknown) => {
-    if (origin !== provider || run.phase === 'setup') return;
-    const now = performance.now();
-    const meta = Y.parseUpdateMeta(update);
-    for (const [clientId, to] of meta.to) {
-      for (let clock = meta.from.get(clientId) ?? 0; clock < to; clock++) {
-        const key = `${clientId}:${clock}`;
-        const sentAt = run.sentAt.get(key);
-        if (sentAt === undefined) continue;
-        run.sentAt.delete(key);
-        run.vu.histogram('yjs.peer_latency_ms', now - sentAt);
-      }
-    }
-  });
 }
 
 /** Opens one person's editor connection to a document: the socket, its token renewals and its counts. */
@@ -214,5 +155,64 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
       provider.destroy();
       doc.destroy();
     },
+  });
+}
+
+async function fetchYjsToken({ vu, product }: TypingRun, docIndex: number, userIndex: number): Promise<string> {
+  const res = await vu.http.get(`${benchOrgPath}/yjs/token?entityType=${product.type}&entityId=${product.rowId(docIndex)}`, {
+    headers: { cookie: benchCookie(userIndex) },
+    name: 'GET /yjs/token',
+  });
+  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} returned ${res.status}: ${res.text().slice(0, 200)}`);
+  return (res.json() as z.output<typeof yjsTokenResponseSchema>).token;
+}
+
+/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay responds to with `Saved` in order. */
+function ledgerSocket(run: TypingRun, ledger: Ledger) {
+  // @types/ws does not declare the WHATWG socket ws implements. ws stays for handshake errors with the HTTP status.
+  const Base = WebSocket as unknown as typeof globalThis.WebSocket;
+  return class LedgerSocket extends Base {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      super(url, protocols);
+      if (ledger.opened) run.vu.counter('yjs.reconnects');
+      ledger.opened = true;
+      ledger.unsaved = [];
+    }
+
+    override send(data: Parameters<InstanceType<typeof Base>['send']>[0]) {
+      const subtype = syncSubtype(data);
+      if (subtype === yjsSyncSubtypes.Step2 || subtype === yjsSyncSubtypes.Update) ledger.unsaved.push(performance.now());
+      super.send(data);
+    }
+  };
+}
+
+/** The sync subtype of a frame y-websocket sends; null for any other message. */
+function syncSubtype(data: unknown): number | null {
+  const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data instanceof Uint8Array ? data : null;
+  if (!bytes || bytes.length < 2) return null;
+  const decoder = decoding.createDecoder(bytes);
+  return decoding.readVarUint(decoder) === yjsMessageTypes.Sync ? decoding.readVarUint(decoder) : null;
+}
+
+function countFailure(run: TypingRun, name: string) {
+  run.failures[name] = (run.failures[name] ?? 0) + 1;
+}
+
+/** Times each typed character from its keystroke to its arrival at the viewer. */
+function timeArrivals(run: TypingRun, doc: Y.Doc, provider: WebsocketProvider): void {
+  doc.on('update', (update: Uint8Array, origin: unknown) => {
+    if (origin !== provider || run.phase === 'setup') return;
+    const now = performance.now();
+    const meta = Y.parseUpdateMeta(update);
+    for (const [clientId, to] of meta.to) {
+      for (let clock = meta.from.get(clientId) ?? 0; clock < to; clock++) {
+        const key = `${clientId}:${clock}`;
+        const sentAt = run.sentAt.get(key);
+        if (sentAt === undefined) continue;
+        run.sentAt.delete(key);
+        run.vu.histogram('yjs.peer_latency_ms', now - sentAt);
+      }
+    }
   });
 }

@@ -13,11 +13,11 @@ import { insertSession, warmSession } from './session-helpers';
 const nextFailure = vi.hoisted(() => ({ write: null as 'revoke' | null }));
 
 /** Throws the pool's timeout once when `write` is the next failure. */
-const failIfAsked = (write: 'revoke') => {
+function failIfAsked(write: 'revoke') {
   if (nextFailure.write !== write) return;
   nextFailure.write = null;
   throw new Error('timeout exceeded when trying to connect');
-};
+}
 
 vi.mock('#/modules/auth/core/sessions/operations/revoke-sessions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/auth/core/sessions/operations/revoke-sessions')>();

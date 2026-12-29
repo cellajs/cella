@@ -26,7 +26,35 @@ const contentTypes: Record<string, string> = {
 };
 
 const variants = ['original', 'thumbnail', 'preview', 'converted'] as const;
-type Variant = (typeof variants)[number];
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+
+async function main(): Promise<void> {
+  const { assets, files } = readLocalAssets();
+  const manifest = `${JSON.stringify(assets, null, 2)}\n`;
+
+  if (checkOnly) {
+    // The imported manifest is parsed: formatter whitespace in the committed file is no drift.
+    const stale = JSON.stringify(seedAssets) !== JSON.stringify(assets);
+    if (stale) console.warn(`${crossMark} seeds/seed-assets.json is stale; run pnpm --filter backend seed:assets`);
+    const problems = await verifyPublished(files);
+    for (const problem of problems) console.error(`${crossMark} ${problem}`);
+    if (problems.length || stale) process.exit(1);
+    console.info(`${checkMark} ${files.length} objects published under ${appConfig.s3.publicCDNUrl}/${seedAssetsPrefix}`);
+    return;
+  }
+
+  await upload(files);
+  writeFileSync(manifestPath, manifest);
+  console.info(`${checkMark} wrote seeds/seed-assets.json (${assets.length} assets)`);
+
+  const problems = await verifyPublished(files);
+  for (const problem of problems) console.error(`${crossMark} ${problem}`);
+  if (problems.length) process.exit(1);
+}
 
 interface LocalFile {
   key: string;
@@ -34,6 +62,8 @@ interface LocalFile {
   contentType: string;
   size: number;
 }
+
+type Variant = (typeof variants)[number];
 
 /** Reads the asset folders into manifest entries plus the files behind them, sorted by folder name. */
 function readLocalAssets(): { assets: SeedAsset[]; files: LocalFile[] } {
@@ -136,32 +166,3 @@ async function upload(files: LocalFile[]): Promise<void> {
   console.info(`Uploaded ${uploaded} of ${files.length} objects to ${bucket}/${seedAssetsPrefix}`);
   if (conflicts) process.exit(1);
 }
-
-async function main(): Promise<void> {
-  const { assets, files } = readLocalAssets();
-  const manifest = `${JSON.stringify(assets, null, 2)}\n`;
-
-  if (checkOnly) {
-    // The imported manifest is parsed: formatter whitespace in the committed file is no drift.
-    const stale = JSON.stringify(seedAssets) !== JSON.stringify(assets);
-    if (stale) console.warn(`${crossMark} seeds/seed-assets.json is stale; run pnpm --filter backend seed:assets`);
-    const problems = await verifyPublished(files);
-    for (const problem of problems) console.error(`${crossMark} ${problem}`);
-    if (problems.length || stale) process.exit(1);
-    console.info(`${checkMark} ${files.length} objects published under ${appConfig.s3.publicCDNUrl}/${seedAssetsPrefix}`);
-    return;
-  }
-
-  await upload(files);
-  writeFileSync(manifestPath, manifest);
-  console.info(`${checkMark} wrote seeds/seed-assets.json (${assets.length} assets)`);
-
-  const problems = await verifyPublished(files);
-  for (const problem of problems) console.error(`${crossMark} ${problem}`);
-  if (problems.length) process.exit(1);
-}
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});

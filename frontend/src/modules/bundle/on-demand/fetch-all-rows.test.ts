@@ -22,10 +22,10 @@ interface Row {
 /** The server's rows, and a write before each range chunk it serves. */
 const server = { rows: [] as Row[], chunksServed: 0, beforeChunk: (_served: number) => {} };
 
-const reset = (rows: Row[]) => {
+function reset(rows: Row[]) {
   Object.assign(server, { rows, chunksServed: 0 });
   server.beforeChunk = () => {};
-};
+}
 
 const id = (n: number) => `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const existing = (n: number, seq: number): Row => ({ id: id(n), seq, deletedAt: null });
@@ -34,10 +34,10 @@ const unsequenced = (n: number): Row => existing(n, -(n + 1));
 const nextSeq = () => Math.max(0, ...server.rows.map((row) => row.seq)) + 1;
 
 /** A write that the API commits and CDC sequences: the row moves to the end of the range. */
-const touch = (row: Row, deleted = false) => {
+function touch(row: Row, deleted = false) {
   if (deleted) row.deletedAt = '2026-12-01T00:00:00.000Z';
   row.seq = nextSeq();
-};
+}
 
 // Mirrors `seqRangeFetch`: the rows in (`afterSeq`, `untilSeq`], in (seq, id) order
 registerEntityQueryKeys(createEntityKeys('attachment'), async ({ query: { afterSeq, untilSeq, maxPageSize } }) => {

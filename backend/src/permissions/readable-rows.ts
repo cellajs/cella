@@ -18,24 +18,6 @@ export type ChannelEntityTable = (typeof entityTables)[ChannelEntityType];
 
 type ReadContext = OrganizationIdContext & AccessContext;
 
-/**
- * The entity type a table registers under, read off the table: grants and table never disagree.
- * @throws Error for a table none of `types` registers: a readable-rows filter reads entity tables alone.
- */
-const typeOfTable = <T extends ProductEntityType | ChannelEntityType>(types: readonly T[], table: ProductEntityTable | ChannelEntityTable): T => {
-  const entityType = types.find((type) => getEntityTable(type) === table);
-  if (!entityType) throw new Error('[Permission] A readable-rows filter was given a table no product or channel type registers.');
-  return entityType;
-};
-
-/** The rows of a product table the caller's read grants reach, inside the request's organization. */
-const grantedProductsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL => {
-  const productType = typeOfTable(hierarchy.productTypes, table);
-  noteReadableRows(productType);
-  const grants = readGrants(accessFrom(ctx), productType, requestOrganizationId(ctx, productType));
-  return and(requestOrganizationWhere(ctx, table, productType), grantsWhere(grants, table, productType, ctx.var.actor?.id)) ?? sql`false`;
-};
-
 interface ListedProductsOpts {
   /** Keeps soft-deleted rows: a range fetch returns them as tombstones. */
   includeTombstones?: boolean;
@@ -46,10 +28,28 @@ interface ListedProductsOpts {
  * Narrow them with conditions joined by `and`. The tenant policy hides no soft-deleted row: this filter does, unless `includeTombstones`.
  * @throws AppError 500 on a route without `tenantGuard`.
  */
-export const listedProductsWhere = (ctx: ReadContext, table: ProductEntityTable, { includeTombstones = false }: ListedProductsOpts = {}): SQL => {
+export function listedProductsWhere(ctx: ReadContext, table: ProductEntityTable, { includeTombstones = false }: ListedProductsOpts = {}): SQL {
   const listed = listedWhere(grantedProductsWhere(ctx, table), table);
   return includeTombstones ? listed : (and(listed, isNull(table.deletedAt)) ?? listed);
-};
+}
+
+/** The rows of a product table the caller's read grants reach, inside the request's organization. */
+function grantedProductsWhere(ctx: ReadContext, table: ProductEntityTable): SQL {
+  const productType = typeOfTable(hierarchy.productTypes, table);
+  noteReadableRows(productType);
+  const grants = readGrants(accessFrom(ctx), productType, requestOrganizationId(ctx, productType));
+  return and(requestOrganizationWhere(ctx, table, productType), grantsWhere(grants, table, productType, ctx.var.actor?.id)) ?? sql`false`;
+}
+
+/**
+ * The entity type a table registers under, read off the table: grants and table never disagree.
+ * @throws Error for a table none of `types` registers: a readable-rows filter reads entity tables alone.
+ */
+function typeOfTable<T extends ProductEntityType | ChannelEntityType>(types: readonly T[], table: ProductEntityTable | ChannelEntityTable): T {
+  const entityType = types.find((type) => getEntityTable(type) === table);
+  if (!entityType) throw new Error('[Permission] A readable-rows filter was given a table no product or channel type registers.');
+  return entityType;
+}
 
 /**
  * The caller's own drafts of a product table within their read grants, none for a visitor or a table without drafts.
@@ -63,7 +63,7 @@ export const ownDraftsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL
  * The rows of a channel table `getValidChannel` admits; a list filters out the archived ones itself.
  * A draft channel is among them for a role holder on it and for whoever may update it.
  */
-export const readableChannelsWhere = (ctx: ReadContext, table: ChannelEntityTable): SQL => {
+export function readableChannelsWhere(ctx: ReadContext, table: ChannelEntityTable): SQL {
   const channelType = typeOfTable(hierarchy.channelTypes, table);
   noteReadableRows(channelType);
   const { organizationId } = ctx.var;
@@ -71,4 +71,4 @@ export const readableChannelsWhere = (ctx: ReadContext, table: ChannelEntityTabl
   const inOrganization = organizationId ? eq(organizationColumnOf(channelType), organizationId) : undefined;
   const granted = channelGrantsWhere(channelReadGrants(accessFrom(ctx), channelType), table, channelType, ctx.var.actor?.id);
   return and(inOrganization, granted) ?? granted;
-};
+}

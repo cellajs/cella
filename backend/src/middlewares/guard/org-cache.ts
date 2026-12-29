@@ -15,14 +15,14 @@ export const loadCachedOrganization = (
 ): Promise<OrganizationModel | undefined> => organizationCache.load(organizationId, read);
 
 /** Seeds an entry, for a test that runs the guard without a database. */
-export const setOrgCache = (organizationId: string, organization: OrganizationModel): void => {
+export function setOrgCache(organizationId: string, organization: OrganizationModel): void {
   organizationCache.set(organizationId, organization);
-};
+}
 
 /** After a write to the organization's row or its tenant's. */
-export const dropCachedOrganization = (organizationId: string): void => {
+export function dropCachedOrganization(organizationId: string): void {
   organizationCache.delete(organizationId);
-};
+}
 
 /** Drops every entry, for a test to stand in for the TTL passing. */
 export const clearOrgCache = (): void => organizationCache.clear();

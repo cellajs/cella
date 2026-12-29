@@ -12,13 +12,13 @@ interface EmailPreviewArgs {
 const devEmails = `${servicePaths.backend}/dev/emails`;
 const textStyle = { font: '14px system-ui, sans-serif' };
 
-const readOk = (res: Response) => {
+function readOk(res: Response) {
   if (!res.ok) throw new Error(`Backend responded ${res.status}`);
   return res;
-};
+}
 
 /** Renders backend email HTML through the same-origin `devEmails` proxy in `.storybook/main.ts`, picked from its `/list`. */
-const EmailPreview = ({ lng, placeholders }: EmailPreviewArgs) => {
+function EmailPreview({ lng, placeholders }: EmailPreviewArgs) {
   const [names, setNames] = useState<string[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -78,7 +78,7 @@ const EmailPreview = ({ lng, placeholders }: EmailPreviewArgs) => {
       )}
     </>
   );
-};
+}
 
 const meta = {
   title: 'Emails/Email templates',

@@ -6,14 +6,6 @@ import plugin from 'tailwindcss/plugin';
 
 type PluginApi = Parameters<Parameters<typeof plugin>[0]>[0];
 
-// `[class~="not-prose"]` makes any ancestor class change restyle all prose. `.not-prose` matches the same elements.
-const rewriteNotProse = (value: unknown): unknown => {
-  if (typeof value === 'string') return value.replaceAll('[class~="not-prose"]', '.not-prose');
-  if (Array.isArray(value)) return value.map(rewriteNotProse);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [rewriteNotProse(k), rewriteNotProse(v)]));
-  return value;
-};
-
 // Cast: the package type `{ handler: () => void }` omits the handler's API argument and the plugin's `config`.
 const typography = typographyPlugin() as unknown as { handler: (api: PluginApi) => void; config: { theme: Record<string, unknown> } };
 
@@ -33,3 +25,11 @@ export default plugin(
     },
   },
 );
+
+// `[class~="not-prose"]` makes any ancestor class change restyle all prose. `.not-prose` matches the same elements.
+function rewriteNotProse(value: unknown): unknown {
+  if (typeof value === 'string') return value.replaceAll('[class~="not-prose"]', '.not-prose');
+  if (Array.isArray(value)) return value.map(rewriteNotProse);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [rewriteNotProse(k), rewriteNotProse(v)]));
+  return value;
+}

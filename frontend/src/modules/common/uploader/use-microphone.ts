@@ -7,14 +7,6 @@ import { levelOfDecibels } from '~/modules/common/waveform';
 // One read covers about 85 ms at 48 kHz: the span between two reads of the waveform
 const sampleCount = 4096;
 
-/** The level of a stretch of samples, from 0 to 1. Only samples that are all zero, as a muted microphone sends, read 0. */
-const levelOf = (samples: Float32Array) => {
-  let sum = 0;
-  for (const sample of samples) sum += sample * sample;
-  if (sum === 0) return 0;
-  return levelOfDecibels(10 * Math.log10(sum / samples.length));
-};
-
 export interface OpenMicrophone {
   stream: MediaStream;
   /** The input the browser opened; some browsers do not tell. */
@@ -22,17 +14,6 @@ export interface OpenMicrophone {
   /** The level of the last 85 ms, from 0 to 1. */
   readLevel: () => number;
 }
-
-const release = (stream: MediaStream) => {
-  for (const track of stream.getTracks()) track.stop();
-};
-
-// Chrome returns the default input for an `ideal` one. A picked input that is gone or will not open gives way to the default
-const openInput = (microphoneId: string | null) => {
-  const openDefault = () => navigator.mediaDevices.getUserMedia({ audio: true });
-  if (!microphoneId) return openDefault();
-  return navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: microphoneId } } }).catch(openDefault);
-};
 
 /**
  * The microphone, open while the component is mounted, on the input picked in the UI store.
@@ -104,4 +85,23 @@ export function useMicrophone() {
   };
 
   return { microphone, failed, inputs, retry };
+}
+
+// Chrome returns the default input for an `ideal` one. A picked input that is gone or will not open gives way to the default
+function openInput(microphoneId: string | null) {
+  const openDefault = () => navigator.mediaDevices.getUserMedia({ audio: true });
+  if (!microphoneId) return openDefault();
+  return navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: microphoneId } } }).catch(openDefault);
+}
+
+function release(stream: MediaStream) {
+  for (const track of stream.getTracks()) track.stop();
+}
+
+/** The level of a stretch of samples, from 0 to 1. Only samples that are all zero, as a muted microphone sends, read 0. */
+function levelOf(samples: Float32Array) {
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  if (sum === 0) return 0;
+  return levelOfDecibels(10 * Math.log10(sum / samples.length));
 }

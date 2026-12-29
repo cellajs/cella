@@ -32,21 +32,6 @@ type StoredVariant = Exclude<BlobVariant, 'raw'>;
 const matchesMimePattern = (mimeType: string, pattern: string): boolean =>
   pattern === '*' || pattern === '*/*' || (pattern.endsWith('/*') ? mimeType.startsWith(pattern.slice(0, -1)) : mimeType === pattern);
 
-/** Whether the `localBlobStorage` limits let a device keep the file itself; previews are kept either way. */
-const keepsFile = ({ size, contentType }: Attachment): boolean => {
-  const { maxFileBytes, excludedContentTypes, allowedContentTypes } = appConfig.localBlobStorage;
-  if (maxFileBytes && size > maxFileBytes) return false;
-  if (!contentType) return true;
-  if (excludedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern))) return false;
-  return !allowedContentTypes.length || allowedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern));
-};
-
-/** The variants a viewer shows: a text file with a converted copy opens as uploaded from a document, converted elsewhere. */
-const shownFileVariants = (attachment: Attachment): StoredVariant[] => {
-  if (!getVariantKey(attachment, 'converted')) return ['original'];
-  return isTextFile(attachment.contentType, attachment.filename) ? ['original', 'converted'] : ['converted'];
-};
-
 /** Previews first, then the file. */
 const wantedVariants = (attachment: Attachment, { previews, files }: OfflineFilesRules): StoredVariant[] => [
   ...(previews ? (['thumbnail', 'preview'] as const) : []),
@@ -289,6 +274,21 @@ class AttachmentDownloadService {
       return 'failed-other';
     }
   }
+}
+
+/** Whether the `localBlobStorage` limits let a device keep the file itself; previews are kept either way. */
+function keepsFile({ size, contentType }: Attachment): boolean {
+  const { maxFileBytes, excludedContentTypes, allowedContentTypes } = appConfig.localBlobStorage;
+  if (maxFileBytes && size > maxFileBytes) return false;
+  if (!contentType) return true;
+  if (excludedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern))) return false;
+  return !allowedContentTypes.length || allowedContentTypes.some((pattern) => matchesMimePattern(contentType, pattern));
+}
+
+/** The variants a viewer shows: a text file with a converted copy opens as uploaded from a document, converted elsewhere. */
+function shownFileVariants(attachment: Attachment): StoredVariant[] {
+  if (!getVariantKey(attachment, 'converted')) return ['original'];
+  return isTextFile(attachment.contentType, attachment.filename) ? ['original', 'converted'] : ['converted'];
 }
 
 export const downloadService = new AttachmentDownloadService();

@@ -2,6 +2,9 @@
 
 import * as Y from 'yjs';
 
+/** The text node people type into; null until `prepareParagraph` of one client reached this document. */
+export const typedText = (doc: Y.Doc): Y.XmlText | null => paragraphOf(doc).text;
+
 /** The first paragraph of the BlockNote fragment, and its text node once someone typed into it. */
 function paragraphOf(doc: Y.Doc): { paragraph: Y.XmlElement | null; text: Y.XmlText | null } {
   const queue: (Y.XmlFragment | Y.XmlElement)[] = [doc.getXmlFragment('document-store')];
@@ -17,9 +20,6 @@ function paragraphOf(doc: Y.Doc): { paragraph: Y.XmlElement | null; text: Y.XmlT
   }
   return { paragraph: null, text: null };
 }
-
-/** The text node people type into; null until `prepareParagraph` of one client reached this document. */
-export const typedText = (doc: Y.Doc): Y.XmlText | null => paragraphOf(doc).text;
 
 export const openText = (doc: Y.Doc): string => typedText(doc)?.toString() ?? '';
 

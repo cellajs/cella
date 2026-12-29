@@ -28,18 +28,18 @@ export const isPendingUpload = (attachment: Pick<Attachment, 'keys'>) => hasLoca
 const pendingUploads = new Map<string, PendingUpload>();
 const listeners = new Set<() => void>();
 
-export const addPendingUpload = (attachmentId: string, uploader: Attachment['createdBy']): void => {
+export function addPendingUpload(attachmentId: string, uploader: Attachment['createdBy']): void {
   pendingUploads.set(attachmentId, { uploader });
-};
+}
 
 export const getPendingUpload = (attachmentId: string) => pendingUploads.get(attachmentId);
 
-export const getBlockPendingUpload = (props: { attachmentId?: unknown; url?: unknown }) => {
+export function getBlockPendingUpload(props: { attachmentId?: unknown; url?: unknown }) {
   const attachmentId = attachmentIdOf(props);
   return attachmentId ? pendingUploads.get(attachmentId) : undefined;
-};
+}
 
-export const clearStoredUploads = (isStored: (attachmentId: string) => boolean): void => {
+export function clearStoredUploads(isStored: (attachmentId: string) => boolean): void {
   let cleared = false;
   for (const id of pendingUploads.keys()) {
     if (!isStored(id)) continue;
@@ -47,18 +47,18 @@ export const clearStoredUploads = (isStored: (attachmentId: string) => boolean):
     cleared = true;
   }
   if (cleared) for (const listener of listeners) listener();
-};
+}
 
 export const hasPendingUploads = () => pendingUploads.size > 0;
 
 /** Called when any pending attachment's file arrives in storage. */
-export const subscribePendingUploads = (listener: () => void): (() => void) => {
+export function subscribePendingUploads(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-};
+}
 
-export const pendingUploadMessage = ({ uploader }: PendingUpload): { key: TKey; params?: { name: string } } => {
+export function pendingUploadMessage({ uploader }: PendingUpload): { key: TKey; params?: { name: string } } {
   if (uploader && uploader.id === userStore.getState().user?.id) return { key: 'c:only_on_your_other_device' };
   const name = getFirstName(uploader?.name);
   return name ? { key: 'c:only_on_device', params: { name } } : { key: 'c:not_uploaded_yet' };
-};
+}

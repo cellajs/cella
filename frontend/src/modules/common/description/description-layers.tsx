@@ -4,6 +4,33 @@ import { type ComponentProps, type ReactNode, type RefObject, useLayoutEffect, u
 import type { InPlaceDescription } from '~/modules/common/description/use-in-place-description';
 import { cn } from '~/utils/cn';
 
+interface DescriptionLayersProps extends Omit<ComponentProps<'div'>, 'onClickCapture' | 'ref'> {
+  inPlace: InPlaceDescription;
+  /** Gets `inPlace.onStaticReady` for its `onReady`, and `inPlace.staticOverride` where the app applies it. */
+  staticView: ReactNode;
+  /** Gets `inPlace.apiRef` for its `contentApiRef`, and `inPlace.onEditorReady`. */
+  editor: ReactNode;
+  /** Rendered outside the layers and their click capture, positioned against the description's box. */
+  children?: ReactNode;
+}
+
+/** Stacks the static and the editor of a description shown in place, holding its height across their swap. */
+export function DescriptionLayers({ inPlace, staticView, editor, className, children, ...props }: DescriptionLayersProps) {
+  const holderRef = useRef<HTMLDivElement>(null);
+  const layersRef = useRef<HTMLDivElement>(null);
+  usePreservedHeight(holderRef, layersRef);
+
+  return (
+    <div ref={holderRef} className="relative">
+      <div {...props} ref={layersRef} className={cn('relative', className)} onClickCapture={inPlace.onClickCapture}>
+        {inPlace.staticMounted && <div className={inPlace.holding ? 'invisible absolute inset-0' : undefined}>{staticView}</div>}
+        {inPlace.editorMounted && <div className={inPlace.editorInFlow ? undefined : 'invisible absolute inset-0 overflow-hidden'}>{editor}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** Holds the last non-empty height while the content is briefly empty: the surrounding layout does not reflow. */
 function usePreservedHeight(holderRef: RefObject<HTMLElement | null>, contentRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -36,31 +63,4 @@ function usePreservedHeight(holderRef: RefObject<HTMLElement | null>, contentRef
       mutationObserver.disconnect();
     };
   }, [holderRef, contentRef]);
-}
-
-interface DescriptionLayersProps extends Omit<ComponentProps<'div'>, 'onClickCapture' | 'ref'> {
-  inPlace: InPlaceDescription;
-  /** Gets `inPlace.onStaticReady` for its `onReady`, and `inPlace.staticOverride` where the app applies it. */
-  staticView: ReactNode;
-  /** Gets `inPlace.apiRef` for its `contentApiRef`, and `inPlace.onEditorReady`. */
-  editor: ReactNode;
-  /** Rendered outside the layers and their click capture, positioned against the description's box. */
-  children?: ReactNode;
-}
-
-/** Stacks the static and the editor of a description shown in place, holding its height across their swap. */
-export function DescriptionLayers({ inPlace, staticView, editor, className, children, ...props }: DescriptionLayersProps) {
-  const holderRef = useRef<HTMLDivElement>(null);
-  const layersRef = useRef<HTMLDivElement>(null);
-  usePreservedHeight(holderRef, layersRef);
-
-  return (
-    <div ref={holderRef} className="relative">
-      <div {...props} ref={layersRef} className={cn('relative', className)} onClickCapture={inPlace.onClickCapture}>
-        {inPlace.staticMounted && <div className={inPlace.holding ? 'invisible absolute inset-0' : undefined}>{staticView}</div>}
-        {inPlace.editorMounted && <div className={inPlace.editorInFlow ? undefined : 'invisible absolute inset-0 overflow-hidden'}>{editor}</div>}
-      </div>
-      {children}
-    </div>
-  );
 }

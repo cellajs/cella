@@ -9,7 +9,7 @@ import type { Env } from '#/core/context';
 const [productType, otherProductType] = hierarchy.productTypes;
 
 /** A list route that returns one row of `:type`, after reading `?filtered` through its readable-rows filter when given. */
-const listApp = async () => {
+async function listApp() {
   const { readListPage } = await import('#/utils/list-page');
   const { listedProductsWhere } = await import('#/permissions/readable-rows');
   const { runWithLogContext } = await import('#/utils/logger');
@@ -25,7 +25,7 @@ const listApp = async () => {
     return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0, ...range }, read));
   });
   return app;
-};
+}
 
 afterEach(() => {
   vi.doUnmock('#/core/openapi-validation');

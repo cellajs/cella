@@ -91,12 +91,6 @@ export interface DownloadQueueEntry {
   fileReplacedAt?: string | null;
 }
 
-function boundDb() {
-  const db = getLocalUserDb();
-  if (!db) throw new Error('[attachmentsDb] No localUserDb bound (signed out)');
-  return db;
-}
-
 /** The accessors throw while signed out: check `getLocalUserDb()` first. */
 export const attachmentsDb = {
   get blobs(): Dexie.Table<AttachmentBlob, string> {
@@ -106,3 +100,9 @@ export const attachmentsDb = {
     return boundDb().downloadQueue;
   },
 };
+
+function boundDb() {
+  const db = getLocalUserDb();
+  if (!db) throw new Error('[attachmentsDb] No localUserDb bound (signed out)');
+  return db;
+}

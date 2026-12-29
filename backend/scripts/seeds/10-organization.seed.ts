@@ -24,14 +24,8 @@ const db = getSeedDb();
 
 const systemAdminMembershipCount = 10;
 
-const isOrganizationSeeded = async () => {
-  const organizationsInTable = await db.select().from(organizationsTable).limit(1);
-
-  return organizationsInTable.length > 0;
-};
-
 // Seed organizations with data
-export const organizationsSeed = async () => {
+export async function organizationsSeed() {
   const spinner = startSpinner('Seeding organizations...');
 
   if (await isOrganizationSeeded()) {
@@ -92,9 +86,15 @@ export const organizationsSeed = async () => {
   }
 
   succeedSpinner(`Created ${tenantCount} tenants with one organization each, ${membersPerOrganization} members per organization`);
-};
+}
 
-const addAdminMembership = (adminUser: UserModel, organization: OrganizationModel, adminMemberships: InsertMembershipModel[]) => {
+async function isOrganizationSeeded() {
+  const organizationsInTable = await db.select().from(organizationsTable).limit(1);
+
+  return organizationsInTable.length > 0;
+}
+
+function addAdminMembership(adminUser: UserModel, organization: OrganizationModel, adminMemberships: InsertMembershipModel[]) {
   if (getMembershipOrderOffset(organization.id) % 2 !== 0) return;
 
   if (adminMemberships.length >= systemAdminMembershipCount) return;
@@ -106,6 +106,6 @@ const addAdminMembership = (adminUser: UserModel, organization: OrganizationMode
   membership.displayOrder = 1 + adminMemberships.length * 10;
 
   adminMemberships.push(membership);
-};
+}
 
 export const seedConfig: SeedScript = { name: 'organizations', run: organizationsSeed };

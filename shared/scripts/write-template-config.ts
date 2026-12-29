@@ -59,6 +59,35 @@ const templateLeaves: readonly TemplateLeaf[] = [
 const indentOf = (line: string) => line.length - line.trimStart().length;
 const isCommentLine = (line: string) => /^\s*(\/\/|\/\*\*|\*)/.test(line);
 
+/** The column the default config wraps its doc comments at. */
+const commentWidth = 120;
+
+/** `source` with every leaf applied; throws when a leaf or its anchor is gone. */
+export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], file: string): string {
+  const lines = source.split('\n');
+  for (const leaf of leaves) {
+    const { start, end } = locate(lines, leaf.path, file);
+    const indent = ' '.repeat(indentOf(lines[start]));
+    const key = leaf.path.split('.').at(-1);
+    if (leaf.remove) {
+      const cut = commentAbove(lines, start);
+      lines.splice(cut, end + 1 - cut);
+      continue;
+    }
+    const replacement: string[] = [];
+    if (leaf.value !== undefined) replacement.push(`${indent}${key}: ${leaf.value},`);
+    else if (leaf.replace) {
+      const [from, to] = leaf.replace;
+      if (!lines[start].includes(from)) throw new Error(`${file}: \`${leaf.path}\` holds no \`${from}\`.`);
+      replacement.push(lines[start].replace(from, to));
+    } else replacement.push(...lines.slice(start, end + 1));
+    const cut = leaf.comment === undefined ? start : commentAbove(lines, start);
+    const above = leaf.comment === undefined ? [] : renderComment(leaf.comment, indent);
+    lines.splice(cut, end + 1 - cut, ...above, ...replacement);
+  }
+  return lines.join('\n');
+}
+
 /** Line indexes of the leaf at `path`: its declaration and the last line of its value. */
 function locate(lines: string[], path: string, file: string): { start: number; end: number } {
   let from = lines.findIndex((line) => line.startsWith('export const config = {'));
@@ -92,9 +121,6 @@ function commentAbove(lines: string[], index: number): number {
   return start;
 }
 
-/** The column the default config wraps its doc comments at. */
-const commentWidth = 120;
-
 function renderComment(text: string, indent: string): string[] {
   const oneLine = `${indent}/** ${text} */`;
   if (oneLine.length <= commentWidth) return [oneLine];
@@ -109,32 +135,6 @@ function renderComment(text: string, indent: string): string[] {
   }
   if (row) rows.push(row);
   return [`${indent}/**`, ...rows.map((line) => `${indent} * ${line}`), `${indent} */`];
-}
-
-/** `source` with every leaf applied; throws when a leaf or its anchor is gone. */
-export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], file: string): string {
-  const lines = source.split('\n');
-  for (const leaf of leaves) {
-    const { start, end } = locate(lines, leaf.path, file);
-    const indent = ' '.repeat(indentOf(lines[start]));
-    const key = leaf.path.split('.').at(-1);
-    if (leaf.remove) {
-      const cut = commentAbove(lines, start);
-      lines.splice(cut, end + 1 - cut);
-      continue;
-    }
-    const replacement: string[] = [];
-    if (leaf.value !== undefined) replacement.push(`${indent}${key}: ${leaf.value},`);
-    else if (leaf.replace) {
-      const [from, to] = leaf.replace;
-      if (!lines[start].includes(from)) throw new Error(`${file}: \`${leaf.path}\` holds no \`${from}\`.`);
-      replacement.push(lines[start].replace(from, to));
-    } else replacement.push(...lines.slice(start, end + 1));
-    const cut = leaf.comment === undefined ? start : commentAbove(lines, start);
-    const above = leaf.comment === undefined ? [] : renderComment(leaf.comment, indent);
-    lines.splice(cut, end + 1 - cut, ...above, ...replacement);
-  }
-  return lines.join('\n');
 }
 
 /** Edits that give `config.default.ts` an app's shape for `check-config-shape.ts`. */

@@ -19,19 +19,6 @@ interface GetNextSelectedCellPositionOptions<TRow> {
   nextPosition: Position;
 }
 
-function findNextFocusableColumn<TRow>(columns: readonly CalculatedColumn<TRow>[], startIdx: number, direction: 1 | -1): number {
-  let idx = startIdx;
-  const maxIdx = columns.length - 1;
-
-  while (idx >= 0 && idx <= maxIdx) {
-    const column = columns[idx];
-    if (column.focusable !== false) return idx;
-    idx += direction;
-  }
-
-  return direction === 1 ? maxIdx + 1 : -1;
-}
-
 export function getNextSelectedCellPosition<TRow>({
   moveNext,
   cellNavigationMode,
@@ -73,6 +60,19 @@ export function getNextSelectedCellPosition<TRow>({
   }
 
   return { idx: nextIdx, rowIdx: nextRowIdx };
+}
+
+function findNextFocusableColumn<TRow>(columns: readonly CalculatedColumn<TRow>[], startIdx: number, direction: 1 | -1): number {
+  let idx = startIdx;
+  const maxIdx = columns.length - 1;
+
+  while (idx >= 0 && idx <= maxIdx) {
+    const column = columns[idx];
+    if (column.focusable !== false) return idx;
+    idx += direction;
+  }
+
+  return direction === 1 ? maxIdx + 1 : -1;
 }
 
 interface CanExitGridOptions {

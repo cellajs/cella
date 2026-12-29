@@ -12,6 +12,19 @@ import { UserProfile } from '~/modules/user/user-profile';
 import { useUserStore } from '~/modules/user/user-store';
 import { tw } from '~/utils/tw';
 
+export function UserSheetHandler() {
+  const { t } = useTranslation();
+
+  useUrlSheet({
+    searchParamKey: 'userSheetId',
+    renderContent: (id, organizationId) => <UserSheet id={id} organizationId={organizationId} />,
+    // The title labels the sheet for assistive technology; the profile shows the user's own name as its heading.
+    options: { side: 'right', title: t('c:profile'), titleHidden: true, className: tw('p-0 sm:w-[80vw] lg:max-w-7xl') },
+  });
+
+  return null;
+}
+
 function UserSheet({ id, organizationId }: { id: string; organizationId: string | undefined }) {
   const isOnline = useOnlineManager();
   const isSelf = useUserStore((state) => state.user?.id === id);
@@ -24,17 +37,4 @@ function UserSheet({ id, organizationId }: { id: string; organizationId: string 
   if (error) return <ErrorPlaceholder error={error} />;
 
   return <ContentPlaceholder icon={isOnline ? FlameKindlingIcon : CloudOffIcon} title={isOnline ? 'error:no_user_found' : 'c:offline.text'} />;
-}
-
-export function UserSheetHandler() {
-  const { t } = useTranslation();
-
-  useUrlSheet({
-    searchParamKey: 'userSheetId',
-    renderContent: (id, organizationId) => <UserSheet id={id} organizationId={organizationId} />,
-    // The title labels the sheet for assistive technology; the profile shows the user's own name as its heading.
-    options: { side: 'right', title: t('c:profile'), titleHidden: true, className: tw('p-0 sm:w-[80vw] lg:max-w-7xl') },
-  });
-
-  return null;
 }

@@ -19,17 +19,17 @@ const readMethods = new Set(['GET', 'HEAD']);
  * A read for an organization other than its page's, by the `/@<slug>` path in its `Referer`.
  * A `Referer` that is missing or cut to its origin counts as the person's read: retention ends an organization nobody was active in.
  */
-export const isBackgroundRead = (
+export function isBackgroundRead(
   method: string,
   referer: string | undefined,
   { id, slug }: Pick<GuardVariables['organization'], 'id' | 'slug'>,
-): boolean => {
+): boolean {
   const firstSegment = URL.parse(referer ?? '')
     ?.pathname.toLowerCase()
     .split('/')[1];
   if (!firstSegment || !readMethods.has(method)) return false;
   return firstSegment !== `@${slug}` && firstSegment !== `@${id}`;
-};
+}
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
@@ -49,26 +49,6 @@ interface Presented {
   /** The request's browser holds the signed device cookie of an earlier sign-in. */
   fromKnownBrowser?: boolean;
 }
-
-/** Whether a bearer JWT specifies this app's issuer (checked without verifying its signature). */
-const isAppAccessToken = (jwt: string) => {
-  try {
-    return decodeJwt(jwt).iss === appConfig.oauthUrl;
-  } catch {
-    return false;
-  }
-};
-
-/** Reads headers in the order of `carriesMachineProof` and counts only values this app could have made. */
-const presentedProof = (ctx: RequestContext): ProofType | undefined => {
-  const key = apiKeyFrom(ctx);
-  if (key && parseApiKey(key)) return 'api_key';
-  const jwt = bearerJwtFrom(ctx);
-  if (jwt && isAppAccessToken(jwt)) return 'access_token';
-  if (asksForEmbeddedSession(ctx) && getAuthCookie(ctx, 'embedded-browser-key')) return 'session';
-  if (getAuthCookie(ctx, 'session')) return 'session';
-  return undefined;
-};
 
 /** Span attributes of a request's rejection: a monitor counts it by its type, whatever the span's status. */
 export const rejectionSpanAttributes = (rejection: Env['Variables']['rejection']): Attributes => ({
@@ -129,7 +109,7 @@ export const requestSpanAttributes = ({
  * A span that records nothing stamps no active day: a day the monitor never received cannot count as a day before.
  * @param at - When the request started, which picks its day.
  */
-export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void => {
+export function setRequestSpanAttributes(ctx: RequestContext, at: Date): void {
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
@@ -161,4 +141,24 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
       rejection,
     }),
   );
-};
+}
+
+/** Reads headers in the order of `carriesMachineProof` and counts only values this app could have made. */
+function presentedProof(ctx: RequestContext): ProofType | undefined {
+  const key = apiKeyFrom(ctx);
+  if (key && parseApiKey(key)) return 'api_key';
+  const jwt = bearerJwtFrom(ctx);
+  if (jwt && isAppAccessToken(jwt)) return 'access_token';
+  if (asksForEmbeddedSession(ctx) && getAuthCookie(ctx, 'embedded-browser-key')) return 'session';
+  if (getAuthCookie(ctx, 'session')) return 'session';
+  return undefined;
+}
+
+/** Whether a bearer JWT specifies this app's issuer (checked without verifying its signature). */
+function isAppAccessToken(jwt: string) {
+  try {
+    return decodeJwt(jwt).iss === appConfig.oauthUrl;
+  } catch {
+    return false;
+  }
+}

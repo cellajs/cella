@@ -5,7 +5,7 @@ import { lisContextRoles } from '#/lib/lti-vocabulary';
 import { mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
-export const mockLtiInstallationResponse = (key = 'ltiInstallation:default') => {
+export function mockLtiInstallationResponse(key = 'ltiInstallation:default') {
   const installation = withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
     return {
@@ -41,9 +41,9 @@ export const mockLtiInstallationResponse = (key = 'ltiInstallation:default') => 
     approvedBy: mockActorRef(`${key}:approved-by`),
     disabledBy: null,
   };
-};
+}
 
-export const mockLtiResourceLinkResponse = (key = 'ltiResourceLink:default') => {
+export function mockLtiResourceLinkResponse(key = 'ltiResourceLink:default') {
   const resourceLink = withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
     return {
@@ -59,7 +59,7 @@ export const mockLtiResourceLinkResponse = (key = 'ltiResourceLink:default') => 
     };
   });
   return { ...resourceLink, createdBy: mockActorRef(`${key}:created-by`), updatedBy: mockActorRef(`${key}:updated-by`) };
-};
+}
 
 /** A page of an LTI context's members for an installation that releases the name alone. */
 export const mockLtiMembershipContainerResponse = (key = 'ltiMembershipContainer:default') =>

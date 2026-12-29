@@ -39,7 +39,7 @@ const newRowId = 'new';
  * `row` itself, or a new `entityType` row homed at `row`; null when `entityType` has no place under `row`.
  * @throws MissingAncestorError when the row lacks an ancestor id column
  */
-export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | null => {
+export function toCheckFor(entityType: EntityType, row: CanRow): RowToCheck | null {
   const columns = asRecord(row);
   if (entityType === 'user') return hierarchy.isChannel(row.entityType) ? peopleToCheck(row.entityType, { ...columns, id: row.id }) : null;
   if (row.entityType === entityType) {
@@ -51,23 +51,23 @@ export const toCheckFor = (entityType: EntityType, row: CanRow): RowToCheck | nu
   const ancestorIds = hierarchy.resolveAncestorIdsAt(entityType, row.entityType, columns);
   // A new row counts as published: a draft hides from all but its author, and this row has none yet.
   return ancestorIds && rowToCheckFrom(entityType, ancestorIds, { id: newRowId, fields: { publishedAt: true } });
-};
+}
 
 /** Archived channels a write on `row` acts in or below, per the cache; a channel the cache lacks counts as unarchived. */
-export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
+export function archivedChannelIds(row: CanRow): ReadonlySet<string> {
   const own = hierarchy.isChannel(row.entityType) && row.archived ? [row.id] : [];
   const above = hierarchy
     .resolveNonNullAncestors(row.entityType, row)
     .filter(({ type, id }) => type !== 'organization' && findInCache<CanRow>(type, id)?.archived)
     .map(({ id }) => id);
   return new Set([...own, ...above]);
-};
+}
 
 /** The engine's decision without the archive rule, for code outside React. */
-export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
+export function canAccess(access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean {
   const toCheck = toCheckFor(entityType, row);
   return !!toCheck && checkAccess(access, action, toCheck).allowed;
-};
+}
 
 /** The signed-in user's access over their memberships; no user is a visitor. */
 export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>

@@ -16,18 +16,6 @@ if (!live) {
   process.exit(0);
 }
 
-/** Drops the scratch database; recreates it when `fresh`. */
-const resetDatabase = async (fresh: boolean) => {
-  const client = new pg.Client({ connectionString: localDatabaseUrl('test', 'postgres') });
-  await client.connect();
-  try {
-    await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
-    if (fresh) await client.query(`CREATE DATABASE ${database}`);
-  } finally {
-    await client.end();
-  }
-};
-
 const folder = mkdtempSync(join(tmpdir(), 'live-migration-'));
 try {
   const archive = join(folder, 'drizzle.tar');
@@ -60,4 +48,17 @@ try {
   rmSync(folder, { recursive: true, force: true });
   await resetDatabase(false);
 }
+
+/** Drops the scratch database; recreates it when `fresh`. */
+async function resetDatabase(fresh: boolean) {
+  const client = new pg.Client({ connectionString: localDatabaseUrl('test', 'postgres') });
+  await client.connect();
+  try {
+    await client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    if (fresh) await client.query(`CREATE DATABASE ${database}`);
+  } finally {
+    await client.end();
+  }
+}
+
 process.exit(0);

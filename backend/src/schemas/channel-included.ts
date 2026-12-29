@@ -7,8 +7,27 @@ import { userMinimalBaseSchema } from '#/schemas/minimal-base';
 import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
+// Required: the compiler lists every response builder below the organization that leaves out `inheritedToolsConfig`.
+const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
+  included.extend({
+    inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(
+      "Merged tool configuration inherited from ancestor channels (organization first), where `hidden` IDs are unioned, the narrowest ancestor's `order` takes precedence, and this channel's own `toolsConfig` applies on top. Always sent regardless of caller read access to ancestor channels, and excluded from the `ETag`.",
+    ),
+  });
+
+type ChannelIncludedSchema<T extends ChannelEntityType> = T extends 'organization'
+  ? ReturnType<typeof includedSchema>
+  : ReturnType<typeof withInheritedLayer>;
+
+/** Included data attached to a channel response; channels below the organization also include `inheritedToolsConfig`. */
+export function channelIncludedSchema<T extends ChannelEntityType>(entityType: T): ChannelIncludedSchema<T> {
+  const included = includedSchema(entityType);
+  // Cast: comparing `entityType` narrows the value, never `T`.
+  return (entityType === 'organization' ? included : withInheritedLayer(included, entityType)) as ChannelIncludedSchema<T>;
+}
+
 /** Counts are included only when the caller has read access to every counted row, including channel members. */
-const includedSchema = (entityType: ChannelEntityType) => {
+function includedSchema(entityType: ChannelEntityType) {
   const descendants = hierarchy.getOrderedDescendants(entityType);
   const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number().optional()));
 
@@ -33,23 +52,4 @@ const includedSchema = (entityType: ChannelEntityType) => {
     counts: countsSchema.optional(),
     members: z.array(userMinimalBaseSchema).optional(),
   });
-};
-
-// Required: the compiler lists every response builder below the organization that leaves out `inheritedToolsConfig`.
-const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
-  included.extend({
-    inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(
-      "Merged tool configuration inherited from ancestor channels (organization first), where `hidden` IDs are unioned, the narrowest ancestor's `order` takes precedence, and this channel's own `toolsConfig` applies on top. Always sent regardless of caller read access to ancestor channels, and excluded from the `ETag`.",
-    ),
-  });
-
-type ChannelIncludedSchema<T extends ChannelEntityType> = T extends 'organization'
-  ? ReturnType<typeof includedSchema>
-  : ReturnType<typeof withInheritedLayer>;
-
-/** Included data attached to a channel response; channels below the organization also include `inheritedToolsConfig`. */
-export const channelIncludedSchema = <T extends ChannelEntityType>(entityType: T): ChannelIncludedSchema<T> => {
-  const included = includedSchema(entityType);
-  // Cast: comparing `entityType` narrows the value, never `T`.
-  return (entityType === 'organization' ? included : withInheritedLayer(included, entityType)) as ChannelIncludedSchema<T>;
-};
+}

@@ -9,16 +9,6 @@ import { jitterWindowFor, organizationTopic, streamSubscriberManager, userTopic 
 import type { StreamSignal } from '#/schemas';
 import { log } from '#/utils/logger';
 
-function audienceSubscribers(audience: Audience): StreamSubscriber[] {
-  if (audience.kind === 'user') return streamSubscriberManager.getByTopic(userTopic(audience.userId));
-  const { row, action } = audience;
-  const organizationId = row.entityType === 'organization' ? row.id : row.channelIds.organization;
-  if (!organizationId) return [];
-  const subscribers = streamSubscriberManager.getByTopic(organizationTopic(organizationId));
-  const decisions = accessDecisions(subscribers, action, row);
-  return subscribers.filter((_, index) => decisions[index]);
-}
-
 /**
  * Tells an audience's open streams, with ids only, that something changed: call it after the write commits.
  * Never throws: a type no module declared for this audience is logged and dropped, since the write stands.
@@ -42,4 +32,14 @@ export async function sendSignal(
   // Readers refresh what the signal is about: each at its own moment of a window that grows with their number.
   if (audience.kind === 'readers') signal.jitterWindow = jitterWindowFor(subscribers.length);
   await sendToSubscribers(subscribers, { event: 'signal', data: signal });
+}
+
+function audienceSubscribers(audience: Audience): StreamSubscriber[] {
+  if (audience.kind === 'user') return streamSubscriberManager.getByTopic(userTopic(audience.userId));
+  const { row, action } = audience;
+  const organizationId = row.entityType === 'organization' ? row.id : row.channelIds.organization;
+  if (!organizationId) return [];
+  const subscribers = streamSubscriberManager.getByTopic(organizationTopic(organizationId));
+  const decisions = accessDecisions(subscribers, action, row);
+  return subscribers.filter((_, index) => decisions[index]);
 }

@@ -24,31 +24,31 @@ import { clearSecurityTestData } from './helpers';
 // The one-click limiter is under test here: the test that relies on it posts from an address of its own.
 vi.unmock('#/middlewares/rate-limiter/core');
 
-const signUp = async (label: string) => {
+async function signUp(label: string) {
   const user = await createAccount({ var: { db: baseDb } }, { newUser: mockUser({ email: `${label}@example.test` }), via: 'magic' });
   await maintenanceDb.update(usersTable).set({ newsletter: true }).where(eq(usersTable.id, user.id));
   return user;
-};
+}
 
 /** Every setting an unsubscribe link may switch, read past RLS. */
-const emailSettings = async (userId: string) => {
+async function emailSettings(userId: string) {
   const [user] = await maintenanceDb.select({ newsletter: usersTable.newsletter }).from(usersTable).where(eq(usersTable.id, userId));
   const [preferences] = await maintenanceDb
     .select({ digest: notificationPreferencesTable.digest, mentionEmails: notificationPreferencesTable.mentionEmails })
     .from(notificationPreferencesTable)
     .where(eq(notificationPreferencesTable.userId, userId));
   return { ...user, ...preferences };
-};
+}
 
 /** Opens an unsubscribe link the way a reader, an email scanner or a link preview does. */
-const openLink = async (link: string) => {
+async function openLink(link: string) {
   const { apiApp } = await import('#/routes');
   const response = await apiApp.request(link.replace(appConfig.apiUrl, ''), { headers: defaultHeaders });
   return { status: response.status, location: new URL(response.headers.get('location') ?? '', appConfig.frontendUrl) };
-};
+}
 
 /** Posts a link the way one-click unsubscribe does (RFC 8058): a form post with no Origin or session. */
-const postLink = async (link: string, action: 'unsubscribe' | 'resubscribe' = 'unsubscribe', ip = defaultHeaders['x-forwarded-for']) => {
+async function postLink(link: string, action: 'unsubscribe' | 'resubscribe' = 'unsubscribe', ip = defaultHeaders['x-forwarded-for']) {
   const { apiApp } = await import('#/routes');
   const path = link.replace(appConfig.apiUrl, '');
   const target = action === 'unsubscribe' ? path : path.replace('/notifications/unsubscribe', '/notifications:resubscribe');
@@ -56,7 +56,7 @@ const postLink = async (link: string, action: 'unsubscribe' | 'resubscribe' = 'u
   const init = action === 'unsubscribe' ? { headers: oneClick, body: 'List-Unsubscribe=One-Click' } : { headers: defaultHeaders };
   const response = await apiApp.request(target, { method: 'POST', ...init });
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
-};
+}
 
 const tokenOf = (userId: string, category: UnsubscribeCategory) => new URL(buildUnsubscribeLink(userId, category)).searchParams.get('token') ?? '';
 

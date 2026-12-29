@@ -9,9 +9,9 @@ import { uiStore } from '~/modules/common/ui-store';
 let events: ToastManagerEvent[] = [];
 let unsubscribe: (() => void) | undefined;
 
-const subscribe = () => {
+function subscribe() {
   unsubscribe = toastManager[' subscribe']((event) => events.push(event));
-};
+}
 
 describe('toaster', () => {
   beforeEach(() => {

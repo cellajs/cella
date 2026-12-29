@@ -4,20 +4,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type DateMiniOptions, dayMs, describeDateMini, hourMs, minuteMs, msFromNow } from '~/utils/format-date';
 
-const getDelay = (date: string, compact?: boolean) => {
-  const age = -msFromNow(date);
-  if (age < minuteMs) return 10_000;
-  if (age < hourMs) return 30_000;
-  // A date past a day stays put, a compact count goes on: "1d" turns "2d"
-  if (age < dayMs || compact) return hourMs;
-  return 0;
-};
-
 /**
  * `useRelativeDate` plus the text's `kind` ("now", a count or a date), for a sentence worded per kind.
  * @public
  */
-export const useRelativeTime = (date: string, { ago, compact }: DateMiniOptions = {}) => {
+export function useRelativeTime(date: string, { ago, compact }: DateMiniOptions = {}) {
   const { i18n } = useTranslation();
   const language = i18n.language;
   const [time, setTime] = useState(() => describeDateMini(date, { ago, compact }));
@@ -38,6 +29,15 @@ export const useRelativeTime = (date: string, { ago, compact }: DateMiniOptions 
   }, [date, ago, compact, language]);
 
   return time;
-};
+}
+
+function getDelay(date: string, compact?: boolean) {
+  const age = -msFromNow(date);
+  if (age < minuteMs) return 10_000;
+  if (age < hourMs) return 30_000;
+  // A date past a day stays put, a compact count goes on: "1d" turns "2d"
+  if (age < dayMs || compact) return hourMs;
+  return 0;
+}
 
 export const useRelativeDate = (date: string, options?: DateMiniOptions) => useRelativeTime(date, options).text;

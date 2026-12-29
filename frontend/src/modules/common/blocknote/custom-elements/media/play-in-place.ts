@@ -3,47 +3,6 @@
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef } from 'react';
 import { mountLinkPlayer } from '~/modules/common/link-player';
 
-const showPlaying = (tile: Element, element: HTMLElement) => {
-  element.dataset.view = tile.getAttribute('data-view') ?? '';
-  tile.querySelector('.bn-file-tile-face')?.after(element);
-  tile.setAttribute('data-view', 'playing');
-};
-
-/** Plays a lone video in place of its poster, like the editor's tile. */
-const playInPlace = (button: HTMLElement) => {
-  const tile = button.closest('.bn-file-tile');
-  const src = button.dataset.playSrc;
-  if (!tile || !src) return null;
-  const video = Object.assign(document.createElement('video'), {
-    className: 'bn-file-tile-image',
-    src,
-    controls: true,
-    autoplay: true,
-    playsInline: true,
-  });
-  video.addEventListener(
-    'ended',
-    () => {
-      video.closest('.bn-file-tile')?.setAttribute('data-view', video.dataset.view ?? '');
-      video.remove();
-    },
-    { once: true },
-  );
-  showPlaying(tile, video);
-  video.focus();
-  return video;
-};
-
-/** Loads a link card's player in place of its picture; a later render shows the picture again. */
-const loadPlayerInPlace = (button: HTMLElement) => {
-  const tile = button.closest('.bn-file-tile');
-  const src = button.dataset.playSrc;
-  if (!tile || !src) return;
-  const container = Object.assign(document.createElement('div'), { className: 'bn-file-tile-image' });
-  mountLinkPlayer(container, src, tile.querySelector('.bn-file-tile-name')?.textContent ?? '');
-  showPlaying(tile, container);
-};
-
 interface PlayingVideo {
   video: HTMLVideoElement;
   /** Whether the video held focus when the HTML last rendered: a render removes it from the page and blurs it. */
@@ -104,4 +63,45 @@ export function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>
     return true;
   };
   return { onClick };
+}
+
+function showPlaying(tile: Element, element: HTMLElement) {
+  element.dataset.view = tile.getAttribute('data-view') ?? '';
+  tile.querySelector('.bn-file-tile-face')?.after(element);
+  tile.setAttribute('data-view', 'playing');
+}
+
+/** Plays a lone video in place of its poster, like the editor's tile. */
+function playInPlace(button: HTMLElement) {
+  const tile = button.closest('.bn-file-tile');
+  const src = button.dataset.playSrc;
+  if (!tile || !src) return null;
+  const video = Object.assign(document.createElement('video'), {
+    className: 'bn-file-tile-image',
+    src,
+    controls: true,
+    autoplay: true,
+    playsInline: true,
+  });
+  video.addEventListener(
+    'ended',
+    () => {
+      video.closest('.bn-file-tile')?.setAttribute('data-view', video.dataset.view ?? '');
+      video.remove();
+    },
+    { once: true },
+  );
+  showPlaying(tile, video);
+  video.focus();
+  return video;
+}
+
+/** Loads a link card's player in place of its picture; a later render shows the picture again. */
+function loadPlayerInPlace(button: HTMLElement) {
+  const tile = button.closest('.bn-file-tile');
+  const src = button.dataset.playSrc;
+  if (!tile || !src) return;
+  const container = Object.assign(document.createElement('div'), { className: 'bn-file-tile-image' });
+  mountLinkPlayer(container, src, tile.querySelector('.bn-file-tile-name')?.textContent ?? '');
+  showPlaying(tile, container);
 }

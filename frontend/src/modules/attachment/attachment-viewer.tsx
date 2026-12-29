@@ -65,48 +65,11 @@ export interface CarouselItemData {
   linkCard?: Attachment['linkCard'];
 }
 
-/** Keyed by the slide: the check of one slide's copy never shows on the next. */
-function CopyLinkButton({ link }: { link: string }) {
-  const { t } = useTranslation();
-  const { copied, copyToClipboard } = useCopyToClipboard();
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      aria-label={t('c:copy_link')}
-      className="-my-1 shrink-0"
-      onClick={async ({ currentTarget }) => {
-        if (!(await copyToClipboard(link, currentTarget))) toaster.error(t('c:copy_failed'));
-      }}
-    >
-      {copied ? <CheckIcon className="text-success size-5" /> : <LinkIcon className="size-5" />}
-    </Button>
-  );
-}
-
 /** An action for the shown item: a header button on a wide screen, a row of the header's menu on a phone. */
 export interface ViewerAction {
   label: TKey;
   icon: IconComponent;
   onSelect: () => void;
-}
-
-/** The item's icon and name, the dialog's title: an edit keeps it above the picture. */
-function ViewerTitle({ item }: { item: CarouselItemData }) {
-  const { t } = useTranslation();
-
-  if (!item.name) return <DialogTitle className="sr-only">{item.filename || t('c:attachment')}</DialogTitle>;
-  return (
-    <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
-      {item.linkCard ? (
-        <LinkIcon className="size-4 shrink-0" />
-      ) : (
-        item.contentType && <FilePlaceholder contentType={item.contentType} className="size-4 shrink-0" strokeWidth={2} />
-      )}
-      <MiddleCut text={item.name} />
-    </DialogTitle>
-  );
 }
 
 interface Editing extends OpenedPicture {
@@ -382,5 +345,42 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
         </>
       )}
     </Carousel>
+  );
+}
+
+/** The item's icon and name, the dialog's title: an edit keeps it above the picture. */
+function ViewerTitle({ item }: { item: CarouselItemData }) {
+  const { t } = useTranslation();
+
+  if (!item.name) return <DialogTitle className="sr-only">{item.filename || t('c:attachment')}</DialogTitle>;
+  return (
+    <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
+      {item.linkCard ? (
+        <LinkIcon className="size-4 shrink-0" />
+      ) : (
+        item.contentType && <FilePlaceholder contentType={item.contentType} className="size-4 shrink-0" strokeWidth={2} />
+      )}
+      <MiddleCut text={item.name} />
+    </DialogTitle>
+  );
+}
+
+/** Keyed by the slide: the check of one slide's copy never shows on the next. */
+function CopyLinkButton({ link }: { link: string }) {
+  const { t } = useTranslation();
+  const { copied, copyToClipboard } = useCopyToClipboard();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={t('c:copy_link')}
+      className="-my-1 shrink-0"
+      onClick={async ({ currentTarget }) => {
+        if (!(await copyToClipboard(link, currentTarget))) toaster.error(t('c:copy_failed'));
+      }}
+    >
+      {copied ? <CheckIcon className="text-success size-5" /> : <LinkIcon className="size-5" />}
+    </Button>
   );
 }

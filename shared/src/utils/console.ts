@@ -15,11 +15,11 @@ export const tildeMark = pc.bold(pc.yellowBright('~'));
 export const loadingMark = pc.bold(pc.cyan('↻'));
 
 /** pino-pretty format: [HH:MM:ss.lll]. */
-export const timestamp = () => {
+export function timestamp() {
   const d = new Date();
   const h = String(d.getHours()).padStart(2, '0');
   const m = String(d.getMinutes()).padStart(2, '0');
   const s = String(d.getSeconds()).padStart(2, '0');
   const ms = String(d.getMilliseconds()).padStart(3, '0');
   return pc.dim(`[${h}:${m}:${s}.${ms}]`);
-};
+}

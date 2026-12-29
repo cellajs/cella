@@ -6,14 +6,14 @@ import { appConfig } from 'shared';
 const writtenPort = /^[^/]*\/\/[^/?#]*:\d+(?:[/?#]|$)/;
 
 /** Moves a portless `localhost` DSN, meaning the app itself, onto `origin`; any other DSN is returned as written. */
-export const dsnOnOrigin = (dsn: string, origin: string): string => {
+export function dsnOnOrigin(dsn: string, origin: string): string {
   const url = URL.parse(dsn);
   if (url?.hostname !== 'localhost' || writtenPort.test(dsn)) return dsn;
   const own = new URL(origin);
   url.protocol = own.protocol;
   url.host = own.host;
   return url.href;
-};
+}
 
 /** The config's DSN; on a local stack a portless `localhost` DSN moves to the app's origin. */
 export const monitoringDsn = appConfig.isLocal ? dsnOnOrigin(appConfig.monitoring.dsn, appConfig.frontendUrl) : appConfig.monitoring.dsn;

@@ -46,10 +46,10 @@ const rejected = Object.assign(new Error('null value in column "organization_id"
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** The status and the reasons of the grade: what a deploy and a person read first. */
-const grade = () => {
+function grade() {
   const { status, reasons } = gradeHealth();
   return { status, reasons };
-};
+}
 
 beforeEach(() => {
   replicationState.reset();

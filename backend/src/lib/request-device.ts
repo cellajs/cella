@@ -72,28 +72,10 @@ const firstMatch = (ua: string, patterns: [RegExp, string][]) => patterns.find((
 /** A hint's structured-field string without its quotes. */
 const unquote = (value: string | undefined) => value?.trim().replace(/^"|"$/g, '');
 
-/** Reduced Chrome UAs send "K" in the model's slot, Firefox "Mobile" or "Tablet", and a computer's model hint is empty. */
-const validModel = (model: string | undefined) => {
-  const trimmed = model?.trim();
-  if (!trimmed || trimmed.length > 40 || /^(?:K|wv|Mobile|Tablet|rv:.*)$/.test(trimmed)) return null;
-  return trimmed;
-};
-
 const androidModel = (ua: string) => validModel(/\bAndroid [\d.]+; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(ua)?.[1]);
 
-/** Windows reports 13 and up for Windows 11, 1 to 10 for Windows 10, and 0 for older versions. */
-const osVersionOf = (os: string | null, platformVersion: string | undefined) => {
-  const match = /^(\d+)(?:\.(\d+))?/.exec(platformVersion ?? '');
-  if (!match) return null;
-  const major = Number(match[1]);
-  if (os === 'Android') return String(major);
-  if (os === 'macOS') return major >= 11 ? String(major) : `${major}.${match[2] ?? 0}`;
-  if (os === 'Windows') return major >= 13 ? '11' : major >= 1 ? '10' : null;
-  return null;
-};
-
 /** Device name, type, OS, its version and browser; every value but the length-capped model is a fixed label. */
-export const parseDevice = (userAgent: string | undefined, hints: ClientHints = {}): RequestDevice => {
+export function parseDevice(userAgent: string | undefined, hints: ClientHints = {}): RequestDevice {
   const ua = (userAgent ?? '').slice(0, 500);
   const platform = unquote(hints.platform);
 
@@ -104,7 +86,25 @@ export const parseDevice = (userAgent: string | undefined, hints: ClientHints = 
 
   const name = apple ? `Apple ${apple}` : (validModel(unquote(hints.model)) ?? androidModel(ua));
   return { name, type: mobile ? 'mobile' : 'desktop', os, osVersion: osVersionOf(os, unquote(hints.platformVersion)), browser };
-};
+}
+
+/** Reduced Chrome UAs send "K" in the model's slot, Firefox "Mobile" or "Tablet", and a computer's model hint is empty. */
+function validModel(model: string | undefined) {
+  const trimmed = model?.trim();
+  if (!trimmed || trimmed.length > 40 || /^(?:K|wv|Mobile|Tablet|rv:.*)$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** Windows reports 13 and up for Windows 11, 1 to 10 for Windows 10, and 0 for older versions. */
+function osVersionOf(os: string | null, platformVersion: string | undefined) {
+  const match = /^(\d+)(?:\.(\d+))?/.exec(platformVersion ?? '');
+  if (!match) return null;
+  const major = Number(match[1]);
+  if (os === 'Android') return String(major);
+  if (os === 'macOS') return major >= 11 ? String(major) : `${major}.${match[2] ?? 0}`;
+  if (os === 'Windows') return major >= 13 ? '11' : major >= 1 ? '10' : null;
+  return null;
+}
 
 /** The requesting device, from its User-Agent header and Chromium's client hints. */
 export const requestDevice = (ctx: RequestContext) =>

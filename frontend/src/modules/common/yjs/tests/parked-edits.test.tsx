@@ -81,11 +81,11 @@ async function renderActions() {
   return container;
 }
 
-const button = (container: HTMLElement, text: string) => {
+function button(container: HTMLElement, text: string) {
   const found = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
   if (!found) throw new Error(`no button "${text}"`);
   return found;
-};
+}
 
 /** Waits until a toast showed: parking resolves over the database and a dynamic import. */
 const untilShown = (count = 1) => vi.waitFor(() => expect(toasts.shown).toHaveLength(count));

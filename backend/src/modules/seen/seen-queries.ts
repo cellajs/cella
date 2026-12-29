@@ -36,7 +36,7 @@ interface FindUnseenCountsByUserOpts {
 }
 
 /** Counts readable, existing, unseen rows per home channel after its cutoff; `unseen-sync.ts` mirrors `seenRecencySql`. */
-export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels, productTypes, readableWhereByType }: FindUnseenCountsByUserOpts) => {
+export async function findUnseenCountsByUser(ctx: DbContext, { userId, channels, productTypes, readableWhereByType }: FindUnseenCountsByUserOpts) {
   const rows: { channelId: string; productType: SeenTrackedProductType; unseenCount: number }[] = [];
   // `or()` of no channels admits every row.
   if (channels.length === 0) return rows;
@@ -69,7 +69,7 @@ export const findUnseenCountsByUser = async (ctx: DbContext, { userId, channels,
   }
 
   return rows;
-};
+}
 
 interface FindSeenCandidatesOpts {
   productType: SeenTrackedProductType;
@@ -78,7 +78,7 @@ interface FindSeenCandidatesOpts {
 }
 
 /** The ids of the rows of `productType` the filters admit. */
-export const findSeenCandidates = async (ctx: DbContext, { productType, where }: FindSeenCandidatesOpts) => {
+export async function findSeenCandidates(ctx: DbContext, { productType, where }: FindSeenCandidatesOpts) {
   const table: SeenProductTable = getEntityTable(productType);
   // The entity table is resolved at runtime, so its id column reads as unknown; every entity id is a string.
   const rows = await ctx.var.db
@@ -86,7 +86,7 @@ export const findSeenCandidates = async (ctx: DbContext, { productType, where }:
     .from(table)
     .where(and(...where));
   return rows.map(({ id }) => id as string);
-};
+}
 
 interface InsertSeenByOpts {
   userId: string;
@@ -98,7 +98,7 @@ interface InsertSeenByOpts {
  * Records the rows as seen by the user and bumps the view count of each first view; returns how many were new.
  * Of two concurrent marks of one row, the primary key admits one: the other waits for it, then skips the row.
  */
-export const insertSeenBy = async (ctx: DbContext, { userId, productType, productIds }: InsertSeenByOpts) => {
+export async function insertSeenBy(ctx: DbContext, { userId, productType, productIds }: InsertSeenByOpts) {
   // Sorted: two overlapping marks of one user wait on their rows in one order.
   const rows = productIds.toSorted().map((productId) => sql`(${userId}::uuid, ${productId}::uuid, ${productType})`);
 
@@ -120,4 +120,4 @@ export const insertSeenBy = async (ctx: DbContext, { userId, productType, produc
   `);
 
   return Number(result.rows[0]?.new_count ?? 0);
-};
+}

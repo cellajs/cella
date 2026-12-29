@@ -11,11 +11,11 @@ export const bundleVolumeKey = (bundle: BundlePlace, volume: number) =>
   `${bundle.organizationId}/${bundle.createdBy}/bundles/${bundle.id}/volume-${volume}.zip`;
 
 /** Where Transloadit posts a volume's outcome; the token ties the post to that volume of that bundle. */
-export const bundleNotifyUrl = (bundle: BundlePlace, volume: number, token: string) => {
+export function bundleNotifyUrl(bundle: BundlePlace, volume: number, token: string) {
   const url = new URL(`${appConfig.apiUrl}/organizations/${bundle.organizationId}/bundles:notify`);
   url.search = new URLSearchParams({ bundleId: bundle.id, volume: String(volume), token }).toString();
   return url.href;
-};
+}
 
 /** The file name a volume's zip saves under. */
 export const bundleVolumeFileName = (name: string, volume: number) => safeFileName(`${name}-${volume}.zip`);

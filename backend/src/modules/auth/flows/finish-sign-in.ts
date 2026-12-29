@@ -12,13 +12,13 @@ import type { UserWithActorTimes } from '#/modules/user/helpers/select';
  * Completes a browser-navigated first-factor sign-in by starting an MFA challenge or creating a session.
  * @throws AppError 403 `system_access_forbidden` before any MFA challenge for a system admin outside the IP allow-list.
  */
-export const finishSignIn = async (
+export async function finishSignIn(
   ctx: RequestContext,
   user: UserWithActorTimes,
   authMethod: AuthMethod,
   redirectPath?: string | null,
   extras: SessionExtras = {},
-) => {
+) {
   const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
   // An institution's MFA never stands in for a system admin's own factor.
   const { steppedUpVia, steppedUpAt, ...unproven } = extras;
@@ -34,4 +34,4 @@ export const finishSignIn = async (
   if (!mfaRedirectPath) await setUserSession(ctx, user, authMethod, sessionExtras);
 
   return navigationRedirect(ctx, redirectUrl);
-};
+}

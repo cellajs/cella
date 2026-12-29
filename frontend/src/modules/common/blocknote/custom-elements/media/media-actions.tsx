@@ -33,15 +33,6 @@ import type { IconComponent } from '~/modules/common/icons/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useDownloader } from '~/modules/common/use-downloader';
 
-// One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
-const putIn = async (editor: CustomBlockNoteEditor, { id, props }: MediaBlockShape, format: TextFormat, media: RefContext) => {
-  const text = await loadFileText(props, media, putInLimits.bytes);
-  if (text === null) return void toaster.error(i18n.t('error:download_failed'));
-  if (!editor.getBlock(id)) return;
-  const rejected = putInBlocks(editor, id, text === undefined ? undefined : blocksForText(editor, format, text, media));
-  if (rejected) toaster.error(i18n.t(rejected === 'unbuildable' ? 'c:put_in_unbuildable' : 'c:put_in_too_large'));
-};
-
 const putInActions: Record<TextFormat['type'], { icon: IconComponent; label: TKey }> = {
   table: { icon: TableIcon, label: 'c:put_in_as_table' },
   code: { icon: CodeXmlIcon, label: 'c:put_in_as_code' },
@@ -175,4 +166,13 @@ export function MediaActions({ block, editor, onEdit, tile, open = false }: Medi
       </button>
     </div>
   );
+}
+
+// One undo brings the file back. The download stops at the byte limit even when the block claims a smaller size.
+async function putIn(editor: CustomBlockNoteEditor, { id, props }: MediaBlockShape, format: TextFormat, media: RefContext) {
+  const text = await loadFileText(props, media, putInLimits.bytes);
+  if (text === null) return void toaster.error(i18n.t('error:download_failed'));
+  if (!editor.getBlock(id)) return;
+  const rejected = putInBlocks(editor, id, text === undefined ? undefined : blocksForText(editor, format, text, media));
+  if (rejected) toaster.error(i18n.t(rejected === 'unbuildable' ? 'c:put_in_unbuildable' : 'c:put_in_too_large'));
 }

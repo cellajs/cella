@@ -29,20 +29,6 @@ interface LtiPersonOpts {
 const identityKeyOf = ({ connection, person }: Pick<LtiPersonOpts, 'connection' | 'person'>) =>
   ({ kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.sub }) as const;
 
-/** Reads a person's `lti` identity and seat under the lock that a launch and an import of them both take. */
-const lockLtiPerson = async (ctx: DbContext, opts: LtiPersonOpts) => {
-  await lockIdentityKey(ctx, identityKeyOf(opts));
-  return findLtiPerson(ctx, opts);
-};
-
-const findLtiPerson = async (ctx: DbContext, { connection, organization, person }: LtiPersonOpts) => {
-  const identity = await findIdentityBySubject(ctx, identityKeyOf({ connection, person }));
-  const seats = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
-  return { identity, seat: seats.at(0) };
-};
-
-type LtiIdentity = NonNullable<Awaited<ReturnType<typeof findLtiPerson>>['identity']>;
-
 /** How a person is provisioned: a launch signs them in, a member import writes as the connection's service account. */
 export type LtiProvisioning = { via: 'launch'; signedInAt: string } | { via: 'import'; by: ActorId };
 
@@ -50,18 +36,6 @@ export type LtiProvisioning = { via: 'launch'; signedInAt: string } | { via: 'im
 const writerOf = (provisioning: LtiProvisioning, userId: UserId): ActorId => (provisioning.via === 'import' ? provisioning.by : userId);
 
 const signedInAtOf = (provisioning: LtiProvisioning) => (provisioning.via === 'launch' ? provisioning.signedInAt : undefined);
-
-const updateLtiPerson = async (
-  ctx: DbContext,
-  identity: LtiIdentity,
-  { connection, person, provisioning }: { connection: LtiConnection; person: LtiPerson; provisioning: LtiProvisioning },
-) => {
-  const email = ltiKeptEmail(person);
-  const signedInAt = signedInAtOf(provisioning);
-  const signIn = signedInAt ? { lastSignInAt: signedInAt, provenAt: identity.provenAt ?? signedInAt, connectionId: connection.id } : undefined;
-  if (signIn || identity.email !== email) await updateIdentity(ctx, { id: identity.id, values: { ...signIn, email } });
-  await nameLtiAccount(ctx, { userId: identity.userId, person, by: writerOf(provisioning, identity.userId) });
-};
 
 interface ProvisionLtiPersonOpts extends LtiPersonOpts {
   /** The tenant's member limit (`restrictions.quotas.user`). */
@@ -73,53 +47,79 @@ interface ProvisionLtiPersonOpts extends LtiPersonOpts {
  * Finds or creates the account for an LTI person by their `lti` identity.
  * @returns The account and its seat; undefined when the person needs a seat and none is left, with nothing written.
  */
-export const provisionLtiPerson = async (
+export async function provisionLtiPerson(
   ctx: DbContext,
   { connection, organization, memberQuota, person, provisioning }: ProvisionLtiPersonOpts,
-): Promise<{ userId: UserId; seat?: Seat } | undefined> => {
+): Promise<{ userId: UserId; seat?: Seat } | undefined> {
   const { identity, seat } = await lockLtiPerson(ctx, { connection, organization, person });
   if (!seat && !(await hasFreeSeats(ctx, { organizationId: organization.id, quota: memberQuota }))) return;
   if (!identity) return { userId: await createLtiAccount(ctx, { connection, person, signedInAt: signedInAtOf(provisioning) }) };
   await updateLtiPerson(ctx, identity, { connection, person, provisioning });
   return { userId: identity.userId, seat };
-};
+}
+
+/** Reads a person's `lti` identity and seat under the lock that a launch and an import of them both take. */
+async function lockLtiPerson(ctx: DbContext, opts: LtiPersonOpts) {
+  await lockIdentityKey(ctx, identityKeyOf(opts));
+  return findLtiPerson(ctx, opts);
+}
+
+async function findLtiPerson(ctx: DbContext, { connection, organization, person }: LtiPersonOpts) {
+  const identity = await findIdentityBySubject(ctx, identityKeyOf({ connection, person }));
+  const seats = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
+  return { identity, seat: seats.at(0) };
+}
+
+type LtiIdentity = NonNullable<Awaited<ReturnType<typeof findLtiPerson>>['identity']>;
+
+async function updateLtiPerson(
+  ctx: DbContext,
+  identity: LtiIdentity,
+  { connection, person, provisioning }: { connection: LtiConnection; person: LtiPerson; provisioning: LtiProvisioning },
+) {
+  const email = ltiKeptEmail(person);
+  const signedInAt = signedInAtOf(provisioning);
+  const signIn = signedInAt ? { lastSignInAt: signedInAt, provenAt: identity.provenAt ?? signedInAt, connectionId: connection.id } : undefined;
+  if (signIn || identity.email !== email) await updateIdentity(ctx, { id: identity.id, values: { ...signIn, email } });
+  await nameLtiAccount(ctx, { userId: identity.userId, person, by: writerOf(provisioning, identity.userId) });
+}
 
 /**
  * Signs in a person whose `lti` identity's account holds a seat, writing no membership, role or seat.
  * @returns The account; undefined for anyone else, with nothing written.
  */
-export const signInKnownLtiMember = async (ctx: DbContext, { signedInAt, ...opts }: LtiPersonOpts & { signedInAt: string }) => {
+export async function signInKnownLtiMember(ctx: DbContext, { signedInAt, ...opts }: LtiPersonOpts & { signedInAt: string }) {
   const { identity, seat } = await lockLtiPerson(ctx, opts);
   if (!identity || !seat) return;
   await updateLtiPerson(ctx, identity, { ...opts, provisioning: { via: 'launch', signedInAt } });
   return identity.userId;
-};
+}
 
 /**
  * Finds a person whom a launch would leave as they are, with only reads.
  * @param role - The role the launch gives in `channel`; a seat keeps its own.
  * @returns The account; undefined where a launch would create or change an account, a seat or a role.
  */
-export const findSetUpLtiMember = async (
+export async function findSetUpLtiMember(
   ctx: DbContext,
   { channel, role, ...opts }: LtiPersonOpts & { channel: MembershipChannel; role: MembershipModel['role'] | undefined },
-) => {
+) {
   const { identity, seat } = await findLtiPerson(ctx, opts);
   if (!identity || !seat) return;
   if (channel.entityType === 'organization') return identity.userId;
   const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: channel.id });
   return membership?.role === role ? identity.userId : undefined;
-};
+}
 
 /** Maps LTI roles via `ltiContextRole`; an unknown role falls back to `channelType`'s least privileged role. */
-export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFacts, 'channelType'>): MembershipModel['role'] | null => {
+export function ltiRoleIn(channelType: ChannelEntityType, facts: Omit<LtiRoleFacts, 'channelType'>): MembershipModel['role'] | null {
   const role = ltiContextRole({ ...facts, channelType });
   if (role === null) return null;
   const roles: readonly string[] = hierarchy.getRoles(channelType);
   if (roles.includes(role)) return role;
   log.warn('LTI role mapping returned no role of the channel type', { channelType, role, connectionId: facts.connection.id });
   return hierarchy.getLeastPrivilegedRole(channelType);
-};
+}
 
 interface ApplyLtiRoleOpts {
   organization: OrganizationModel;
@@ -140,7 +140,7 @@ interface ApplyLtiRoleOpts {
  * context gives. A person without a seat is seated first, at the organization's least role, and the context records
  * that seat as given. A seat the person holds keeps its role.
  */
-export const applyLtiRole = async (ctx: DbContext, { organization, contextId, channel, userId, seat, role, provisioning }: ApplyLtiRoleOpts) => {
+export async function applyLtiRole(ctx: DbContext, { organization, contextId, channel, userId, seat, role, provisioning }: ApplyLtiRoleOpts) {
   const by = writerOf(provisioning, userId);
   const memberships: LtiContextMembership[] = [];
   if (!seat) {
@@ -160,4 +160,4 @@ export const applyLtiRole = async (ctx: DbContext, { organization, contextId, ch
     }
   }
   await recordLtiContextMemberships(ctx, { contextId, userId, memberships, listed: provisioning.via === 'import', by });
-};
+}

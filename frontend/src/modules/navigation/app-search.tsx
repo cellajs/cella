@@ -62,84 +62,6 @@ interface FoundQuery {
   fetchNextPage: () => Promise<unknown>;
 }
 
-/** One type's rows on this device in the shape of a fetched list: one page that holds them all. */
-const foundOnDevice = (entityType: SearchableEntityType, q: string): FoundQuery => {
-  const results = findOnDevice(entityType, q);
-  return {
-    data: { pages: [{ results, totalSize: results.length }] },
-    hasNextPage: false,
-    isFetching: false,
-    isLoading: false,
-    fetchNextPage: () => Promise.resolve(),
-  };
-};
-
-/** One type's found rows; a list that does not run holds none, also when the cache has its key. */
-function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: boolean) {
-  const pages = runs ? (query.data?.pages ?? []) : [];
-  const items = pages.flatMap((page) => page.results);
-  const last = pages.at(-1);
-  return {
-    entityType,
-    runs,
-    items,
-    total: last?.totalSize,
-    // Rows the next page adds: a page's total is above the rows read up to it while a next page exists
-    nextCount: last && query.hasNextPage ? Math.min(pages[0].results.length, last.totalSize - items.length) : 0,
-    isFetching: runs && query.isFetching,
-    isLoading: runs && query.isLoading,
-    fetchNextPage: () => void query.fetchNextPage(),
-  };
-}
-
-interface ResultRowProps {
-  item: SearchResult;
-  role?: MembershipBase['role'];
-  onPick: () => void;
-  onRemove?: () => void;
-}
-
-function ResultRow({ item, role, onPick, onRemove }: ResultRowProps) {
-  const { t } = useTranslation();
-
-  return (
-    <ComboboxItem
-      value={{ type: 'result', onPick } satisfies SearchSelection}
-      data-already-member={!!role}
-      className="group group/recent justify-between"
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <EntityAvatar entity={item} className="size-8" />
-        <span className="link-decoration truncate font-medium group-data-[already-member=true]:hover:underline group-data-[already-member=true]:active:decoration-current">
-          <HighlightText text={item.name} />
-        </span>
-      </div>
-      {onRemove ? (
-        <SearchRecentRemoveButton onRemove={onRemove} />
-      ) : (
-        role && (
-          <span className="text-muted-foreground flex shrink-0 items-center gap-1 font-medium">
-            <CheckIcon className="text-success" />
-            {t(`c:${role}`)}
-          </span>
-        )
-      )}
-    </ComboboxItem>
-  );
-}
-
-/** A row that acts on the search itself, such as showing a whole type. */
-function MoreRow({ label, onPick }: { label: string; onPick: () => void }) {
-  return (
-    <ComboboxItem value={{ type: 'result', onPick } satisfies SearchSelection} className="text-muted-foreground">
-      <SearchRowIcon>
-        <ArrowRightIcon />
-      </SearchRowIcon>
-      {label}
-    </ComboboxItem>
-  );
-}
-
 /** Finds people and channels; a type narrows to one list, and a row opens what it shows. Offline it finds what the lists on this device hold. */
 export function AppSearch() {
   const { t } = useTranslation();
@@ -332,5 +254,83 @@ export function AppSearch() {
       // 2rem is the rows' avatar size: the field's icon lines up with the avatars and its text with the names
       className="[--search-icon-size:2rem] [--search-icon-start:1rem]"
     />
+  );
+}
+
+/** One type's found rows; a list that does not run holds none, also when the cache has its key. */
+function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: boolean) {
+  const pages = runs ? (query.data?.pages ?? []) : [];
+  const items = pages.flatMap((page) => page.results);
+  const last = pages.at(-1);
+  return {
+    entityType,
+    runs,
+    items,
+    total: last?.totalSize,
+    // Rows the next page adds: a page's total is above the rows read up to it while a next page exists
+    nextCount: last && query.hasNextPage ? Math.min(pages[0].results.length, last.totalSize - items.length) : 0,
+    isFetching: runs && query.isFetching,
+    isLoading: runs && query.isLoading,
+    fetchNextPage: () => void query.fetchNextPage(),
+  };
+}
+
+/** One type's rows on this device in the shape of a fetched list: one page that holds them all. */
+function foundOnDevice(entityType: SearchableEntityType, q: string): FoundQuery {
+  const results = findOnDevice(entityType, q);
+  return {
+    data: { pages: [{ results, totalSize: results.length }] },
+    hasNextPage: false,
+    isFetching: false,
+    isLoading: false,
+    fetchNextPage: () => Promise.resolve(),
+  };
+}
+
+interface ResultRowProps {
+  item: SearchResult;
+  role?: MembershipBase['role'];
+  onPick: () => void;
+  onRemove?: () => void;
+}
+
+function ResultRow({ item, role, onPick, onRemove }: ResultRowProps) {
+  const { t } = useTranslation();
+
+  return (
+    <ComboboxItem
+      value={{ type: 'result', onPick } satisfies SearchSelection}
+      data-already-member={!!role}
+      className="group group/recent justify-between"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <EntityAvatar entity={item} className="size-8" />
+        <span className="link-decoration truncate font-medium group-data-[already-member=true]:hover:underline group-data-[already-member=true]:active:decoration-current">
+          <HighlightText text={item.name} />
+        </span>
+      </div>
+      {onRemove ? (
+        <SearchRecentRemoveButton onRemove={onRemove} />
+      ) : (
+        role && (
+          <span className="text-muted-foreground flex shrink-0 items-center gap-1 font-medium">
+            <CheckIcon className="text-success" />
+            {t(`c:${role}`)}
+          </span>
+        )
+      )}
+    </ComboboxItem>
+  );
+}
+
+/** A row that acts on the search itself, such as showing a whole type. */
+function MoreRow({ label, onPick }: { label: string; onPick: () => void }) {
+  return (
+    <ComboboxItem value={{ type: 'result', onPick } satisfies SearchSelection} className="text-muted-foreground">
+      <SearchRowIcon>
+        <ArrowRightIcon />
+      </SearchRowIcon>
+      {label}
+    </ComboboxItem>
   );
 }

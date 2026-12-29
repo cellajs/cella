@@ -55,6 +55,11 @@ export const cachedChannelName = (entityType: ChannelEntityType, id: string): st
 
 type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 'channelId'>;
 
+/** A row the cache has not enriched links by its organization's id; an organization row is its own organization. */
+function resolveChannelRoute({ entityType, slug, organizationId, organizationSlug }: EnrichedChannel): ChannelRoute {
+  return buildChannelRoute(entityType, organizationSlug ?? organizationId ?? slug, slug);
+}
+
 /** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */
 function buildChannelRoute(entityType: ChannelEntityType, organizationSlug: string, slug: string): ChannelRoute {
   return {
@@ -64,26 +69,11 @@ function buildChannelRoute(entityType: ChannelEntityType, organizationSlug: stri
   };
 }
 
-/** A row the cache has not enriched links by its organization's id; an organization row is its own organization. */
-function resolveChannelRoute({ entityType, slug, organizationId, organizationSlug }: EnrichedChannel): ChannelRoute {
-  return buildChannelRoute(entityType, organizationSlug ?? organizationId ?? slug, slug);
-}
-
 /** @public */
-export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizationId: string }): EntityRoute => {
+export function getNearestAncestorRoute(channel: EnrichedChannel & { organizationId: string }): EntityRoute {
   const { entityType, organizationId } = channel;
   const [nearest] = hierarchy.resolveNonNullAncestors(entityType, channel);
   return getChannelPageRoute({ organizationId, channelType: nearest.type, channelId: nearest.id });
-};
-
-/** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
-function getSubjectSearch({ productType, subjectId, threadId }: ProductLocation): Record<string, string> {
-  if (!productType || !subjectId) return {};
-
-  const { param, hostParam } = getProductDeepLink(productType);
-  // A notification's thread defaults to its subject: a `threadId` equal to `subjectId` identifies no host.
-  const threadToOpen = threadId && threadId !== subjectId ? threadId : undefined;
-  return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && threadToOpen ? { [hostParam]: threadToOpen } : {}) };
 }
 
 /** Only a route from the product's own `pageRoute` has a `hash`. */
@@ -93,6 +83,16 @@ export function getProductRoute(location: ProductLocation): EntityRoute & { hash
     getChannelModule(location.channelType)?.productRoute?.(location) ||
     getChannelPageRoute(location);
   return { ...route, search: { ...route.search, ...getSubjectSearch(location) } };
+}
+
+/** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
+function getSubjectSearch({ productType, subjectId, threadId }: ProductLocation): Record<string, string> {
+  if (!productType || !subjectId) return {};
+
+  const { param, hostParam } = getProductDeepLink(productType);
+  // A notification's thread defaults to its subject: a `threadId` equal to `subjectId` identifies no host.
+  const threadToOpen = threadId && threadId !== subjectId ? threadId : undefined;
+  return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && threadToOpen ? { [hostParam]: threadToOpen } : {}) };
 }
 
 export function getChannelPageRoute({ organizationId, channelType, channelId }: ChannelLocation): ChannelRoute {

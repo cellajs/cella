@@ -21,28 +21,6 @@ import {
 } from './blocknote-schema-configs.ts';
 
 type MentionImplementation = CustomInlineContentImplementation<typeof mentionConfig, StyleSchema>;
-/** BlockNote's `HTMLElement` plus the two members used here, spelled out for packages compiled without the DOM lib. */
-type RenderedDom = ReturnType<MentionImplementation['render']>['dom'] & {
-  setAttribute: (name: string, value: string) => void;
-  textContent: string | null;
-};
-
-interface ServerDocument {
-  createElement: (tag: string) => RenderedDom;
-}
-
-/** `createBlockSpec` requires a render; renders run only on a conversion to HTML, never between blocks and a Y.Doc. */
-const serverDocument = (): ServerDocument => {
-  const { document } = globalThis as { document?: ServerDocument };
-  if (!document) throw new Error('BlockNote server render needs a DOM document on globalThis');
-  return document;
-};
-
-/** `contentDOM` keeps an inline-content block's text in server HTML. */
-const renderInlineBlock = () => {
-  const dom = serverDocument().createElement('div');
-  return { dom, contentDOM: dom };
-};
 
 /** Matches the frontend's `data-mention-id` span, which mention derivation reads from HTML. */
 const renderMention: MentionImplementation['render'] = (inlineContent) => {
@@ -70,3 +48,26 @@ export const serverBlockNoteSchema = BlockNoteSchema.create()
     } satisfies Record<CustomBlockType, unknown>,
     inlineContentSpecs: { mention: createInlineContentSpec(mentionConfig, { render: renderMention }) },
   });
+
+/** `contentDOM` keeps an inline-content block's text in server HTML. */
+function renderInlineBlock() {
+  const dom = serverDocument().createElement('div');
+  return { dom, contentDOM: dom };
+}
+
+/** BlockNote's `HTMLElement` plus the two members used here, spelled out for packages compiled without the DOM lib. */
+type RenderedDom = ReturnType<MentionImplementation['render']>['dom'] & {
+  setAttribute: (name: string, value: string) => void;
+  textContent: string | null;
+};
+
+interface ServerDocument {
+  createElement: (tag: string) => RenderedDom;
+}
+
+/** `createBlockSpec` requires a render; renders run only on a conversion to HTML, never between blocks and a Y.Doc. */
+function serverDocument(): ServerDocument {
+  const { document } = globalThis as { document?: ServerDocument };
+  if (!document) throw new Error('BlockNote server render needs a DOM document on globalThis');
+  return document;
+}

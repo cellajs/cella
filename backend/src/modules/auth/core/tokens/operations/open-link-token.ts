@@ -21,36 +21,13 @@ const redeemedLinkTargets = new Map<HeldLinkKind, RedeemedLinkTarget>();
 const unregistered = (kind: string) => new AppError(500, 'server_error', 'error', { meta: { kind } });
 
 /** Registers what opening a link of `kind` does; a kind registers once. */
-export const registerLinkOpener = (kind: LinkTokenKind, opener: LinkOpener): void => {
+export function registerLinkOpener(kind: LinkTokenKind, opener: LinkOpener): void {
   if (linkOpeners.has(kind)) throw new Error(`[auth] the link kind ${kind} has an opener already`);
   linkOpeners.set(kind, opener);
-};
-
-/** Registers a link of `kind` that is held for its confirm page and, once redeemed, sends the browser to `target`. */
-const registerHeldLink = (kind: HeldLinkKind, target: RedeemedLinkTarget): void => {
-  redeemedLinkTargets.set(kind, target);
-  registerLinkOpener(kind, (ctx, rawToken) => holdLink(ctx, kind, rawToken, target));
-};
+}
 
 /** The link kinds an opener is registered for. */
 export const registeredLinkKinds = (): LinkTokenKind[] => [...linkOpeners.keys()];
-
-/** The link of an accepted invitation is gone: a signed-in member who opens the email again goes to the app. */
-const appOnceAccepted = async (ctx: RequestContext, err: unknown): Promise<string> => {
-  if (err instanceof AppError && err.type === 'invitation_not_found' && (await findSession(ctx))) {
-    return `${appConfig.frontendUrl}${appConfig.defaultRedirectPath}`;
-  }
-  throw err;
-};
-
-/** Holds a link for its confirm page; a link this browser redeemed before goes on to its target. */
-const holdLink = async (ctx: RequestContext, kind: HeldLinkKind, rawToken: string, redeemedTarget: RedeemedLinkTarget) => {
-  const target = await holdLinkToken(ctx, kind, rawToken)
-    .then((redeemed) => (redeemed ? redeemedTarget(redeemed) : `${appConfig.frontendUrl}/auth/confirm-link/${kind}`))
-    .catch((err) => appOnceAccepted(ctx, err));
-  // Every target is a page on `appConfig.frontendUrl`.
-  return ctx.redirect(target, 302); // nosec
-};
 
 // A redeemed invitation link opens the sign-in page on its confirm step.
 registerHeldLink('invitation', async (token) => {
@@ -58,18 +35,41 @@ registerHeldLink('invitation', async (token) => {
   return `${appConfig.frontendUrl}/auth/authenticate?tokenId=${token.id}`;
 });
 
+/** Registers a link of `kind` that is held for its confirm page and, once redeemed, sends the browser to `target`. */
+function registerHeldLink(kind: HeldLinkKind, target: RedeemedLinkTarget): void {
+  redeemedLinkTargets.set(kind, target);
+  registerLinkOpener(kind, (ctx, rawToken) => holdLink(ctx, kind, rawToken, target));
+}
+
+/** Holds a link for its confirm page; a link this browser redeemed before goes on to its target. */
+async function holdLink(ctx: RequestContext, kind: HeldLinkKind, rawToken: string, redeemedTarget: RedeemedLinkTarget) {
+  const target = await holdLinkToken(ctx, kind, rawToken)
+    .then((redeemed) => (redeemed ? redeemedTarget(redeemed) : `${appConfig.frontendUrl}/auth/confirm-link/${kind}`))
+    .catch((err) => appOnceAccepted(ctx, err));
+  // Every target is a page on `appConfig.frontendUrl`.
+  return ctx.redirect(target, 302); // nosec
+}
+
+/** The link of an accepted invitation is gone: a signed-in member who opens the email again goes to the app. */
+async function appOnceAccepted(ctx: RequestContext, err: unknown): Promise<string> {
+  if (err instanceof AppError && err.type === 'invitation_not_found' && (await findSession(ctx))) {
+    return `${appConfig.frontendUrl}${appConfig.defaultRedirectPath}`;
+  }
+  throw err;
+}
+
 /** Opens an emailed link of `kind` from the raw value in its URL. */
-export const openLinkToken = (ctx: RequestContext, kind: LinkTokenKind, rawToken: string) => {
+export function openLinkToken(ctx: RequestContext, kind: LinkTokenKind, rawToken: string) {
   const opener = linkOpeners.get(kind);
   if (!opener) throw unregistered(kind);
   return opener(ctx, rawToken);
-};
+}
 
 /**
  * Redeems the invitation link this browser holds, on the POST from its confirm page.
  * @returns The URL the page navigates to.
  */
-export const confirmHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): Promise<string> => {
+export async function confirmHeldLink(ctx: RequestContext, kind: HeldLinkKind): Promise<string> {
   const target = redeemedLinkTargets.get(kind);
   if (!target) throw unregistered(kind);
   try {
@@ -77,4 +77,4 @@ export const confirmHeldLink = async (ctx: RequestContext, kind: HeldLinkKind): 
   } catch (err) {
     return appOnceAccepted(ctx, err);
   }
-};
+}

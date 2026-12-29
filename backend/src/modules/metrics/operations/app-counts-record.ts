@@ -93,14 +93,6 @@ const countApp = () =>
     ),
   );
 
-/** The body's text, and how far it is past its budget: 1 or less when it fits. */
-async function measure(body: AppCountsBody) {
-  const text = JSON.stringify(body);
-  const escaped = JSON.stringify(text);
-  const over = Math.max(Buffer.byteLength(escaped) / maxEscapedBytes, (await gzipText(escaped)).length / maxGzippedBytes);
-  return { text, over };
-}
-
 const cutName = (name: string) => (name.length <= cutNameLength ? name : [...name].slice(0, cutNameLength).join(''));
 
 const sizeOf = ([, , members, entities]: OrganizationCounts) => [...members, ...entities].reduce((sum, count) => sum + count, 0);
@@ -120,6 +112,14 @@ export async function budgetedText(body: AppCountsBody): Promise<string> {
     measured = await measure({ ...body, organizations: largestFirst.slice(0, kept).sort(byId) });
   }
   return measured.text;
+}
+
+/** The body's text, and how far it is past its budget: 1 or less when it fits. */
+async function measure(body: AppCountsBody) {
+  const text = JSON.stringify(body);
+  const escaped = JSON.stringify(text);
+  const over = Math.max(Buffer.byteLength(escaped) / maxEscapedBytes, (await gzipText(escaped)).length / maxGzippedBytes);
+  return { text, over };
 }
 
 let lastCountAt = Number.NEGATIVE_INFINITY;

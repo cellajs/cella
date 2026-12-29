@@ -17,17 +17,6 @@ const phoneRiseClass = tw(
   'max-sm:[--phone-rise:144px] max-sm:motion-safe:data-ending-style:translate-y-(--phone-rise) max-sm:motion-safe:starting:translate-y-(--phone-rise)',
 );
 
-/** Ends a full screen dialog at the on-screen keyboard. */
-function followVisualViewport(element: HTMLDivElement) {
-  const viewport = window.visualViewport;
-  if (!viewport) return;
-
-  const update = () => element.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
-  update();
-  viewport.addEventListener('resize', update);
-  return () => viewport.removeEventListener('resize', update);
-}
-
 export function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
@@ -36,25 +25,8 @@ export function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
-}
-
 export function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
-}
-
-function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
-  return (
-    <DialogPrimitive.Backdrop
-      data-slot="dialog-overlay"
-      className={cn(
-        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 starting:opacity-0',
-        className,
-      )}
-      {...props}
-    />
-  );
 }
 
 /** Where the popup sits: `dock` at the bottom of `layer` or else the screen, `inline` in `container` with no backdrop. */
@@ -120,6 +92,34 @@ export function DialogContent({
       </DialogPrimitive.Viewport>
     </DialogPortal>
   );
+}
+
+function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+}
+
+function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
+  return (
+    <DialogPrimitive.Backdrop
+      data-slot="dialog-overlay"
+      className={cn(
+        'bg-overlay fixed inset-0 z-115 transition-opacity duration-200 in-[.sheeter-open]:z-125 data-ending-style:opacity-0 starting:opacity-0',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Ends a full screen dialog at the on-screen keyboard. */
+function followVisualViewport(element: HTMLDivElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+
+  const update = () => element.style.setProperty('--visual-viewport-height', `${viewport.height}px`);
+  update();
+  viewport.addEventListener('resize', update);
+  return () => viewport.removeEventListener('resize', update);
 }
 
 export interface HeaderBarProps extends Omit<ComponentProps<'div'>, 'ref'> {

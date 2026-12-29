@@ -49,37 +49,17 @@ interface AwarenessWindow {
 
 const awarenessWindows = new WeakMap<CollabSocket, AwarenessWindow>();
 
+/** Reads the leading message type varint of a frame, or null if malformed. */
+export function peekMessageType(data: Uint8Array): number | null {
+  return readMessageType(decoding.createDecoder(data));
+}
+
 function readMessageType(decoder: decoding.Decoder): number | null {
   try {
     return decoding.readVarUint(decoder);
   } catch {
     return null;
   }
-}
-
-/** Reads the leading message type varint of a frame, or null if malformed. */
-export function peekMessageType(data: Uint8Array): number | null {
-  return readMessageType(decoding.createDecoder(data));
-}
-
-function encodeSync(subtype: (typeof yjsSyncSubtypes)[keyof typeof yjsSyncSubtypes], payload: Uint8Array): Uint8Array {
-  const encoder = encoding.createEncoder();
-  encoding.writeVarUint(encoder, yjsMessageTypes.Sync);
-  encoding.writeVarUint(encoder, subtype);
-  encoding.writeVarUint8Array(encoder, payload);
-  return encoding.toUint8Array(encoder);
-}
-
-/** Sent before every Step1 response; clients with a mismatched seed id reset before merging. */
-function encodeSeedId(seedId: string): Uint8Array {
-  const encoder = encoding.createEncoder();
-  encoding.writeVarUint(encoder, yjsMessageTypes.SeedId);
-  encoding.writeVarString(encoder, seedId);
-  return encoding.toUint8Array(encoder);
-}
-
-function sendSaved(collab: CollabSession, ws: CollabSocket): void {
-  sendFrame(collab.doc.organizationId, ws, savedFrame);
 }
 
 /** Closes a socket with BadRequest (4400) when a frame is rejected. */
@@ -95,23 +75,6 @@ interface AwarenessEntry {
   state: string;
 }
 
-/** Leaves out an entry over `maxStateBytes`: none is held for a later relay. */
-function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
-  const decoder = decoding.createDecoder(update);
-  const count = decoding.readVarUint(decoder);
-  if (count > awareness.maxEntries) return null;
-  const entries: AwarenessEntry[] = [];
-  for (let i = 0; i < count; i++) {
-    const entry = {
-      clientId: decoding.readVarUint(decoder),
-      clock: decoding.readVarUint(decoder),
-      state: decoding.readVarString(decoder),
-    };
-    if (Buffer.byteLength(entry.state) <= awareness.maxStateBytes) entries.push(entry);
-  }
-  return entries;
-}
-
 /** Strict hex color validation prevents CSS injection when peers render `color` in a `style` attribute. */
 const presenceStateSchema = z.union([
   z.null(),
@@ -119,6 +82,12 @@ const presenceStateSchema = z.union([
 ]);
 
 const isRelayablePresence = (state: string): boolean => presenceStateSchema.safeParse(parseJson(state)).success;
+
+/** Sends current session presence to a newly joined socket in one awareness frame. */
+export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
+  const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
+  if (entries.length > 0) sendFrame(collab.doc.organizationId, ws, encodeAwarenessMessage(entries));
+}
 
 function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
   const update = encoding.createEncoder();
@@ -132,49 +101,6 @@ function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
   encoding.writeVarUint(encoder, yjsMessageTypes.Awareness);
   encoding.writeVarUint8Array(encoder, encoding.toUint8Array(update));
   return encoding.toUint8Array(encoder);
-}
-
-/** Relays authorized awareness entries; frames with no relayable entries do not start a rate-limit interval. */
-function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
-  const relayed: AwarenessEntry[] = [];
-  for (const entry of entries) {
-    if (isRelayablePresence(entry.state) && claimAwarenessClient(collab, ws, ctx.userId, entry) === 'relay') relayed.push(entry);
-  }
-  if (relayed.length === 0) return;
-  rate.relayedAt = Date.now();
-  // Echo to sender to prevent solo editors from hitting y-websocket's 30 s idle timeout.
-  broadcastToCollab(collab, encodeAwarenessMessage(relayed));
-}
-
-/** Buffers the latest entry per client until the rate interval expires to avoid stale peer cursors. */
-function holdAwareness(
-  ctx: SocketContext,
-  collab: CollabSession,
-  ws: CollabSocket,
-  rate: AwarenessWindow,
-  entries: AwarenessEntry[],
-  waitMs: number,
-): void {
-  for (const entry of entries) {
-    const holder = collab.awarenessHolders.get(entry.clientId);
-    if (holder && holder.userId !== ctx.userId) continue;
-    const held = rate.held.get(entry.clientId);
-    if (held ? held.clock <= entry.clock : rate.held.size < awareness.maxEntries) rate.held.set(entry.clientId, entry);
-  }
-  if (rate.held.size === 0) return;
-  rate.timer ??= setTimeout(() => {
-    rate.timer = undefined;
-    const latest = [...rate.held.values()];
-    rate.held.clear();
-    if (ws.readyState !== ws.OPEN || !getCollab(collab.doc)?.sockets.has(ws)) return;
-    relayAwareness(ctx, collab, ws, rate, latest);
-  }, waitMs);
-}
-
-/** Sends current session presence to a newly joined socket in one awareness frame. */
-export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
-  const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
-  if (entries.length > 0) sendFrame(collab.doc.organizationId, ws, encodeAwarenessMessage(entries));
 }
 
 /** Processes one incoming WebSocket frame of a socket in its document's session. */
@@ -232,6 +158,64 @@ export async function applyFrame(ctx: SocketContext, ws: CollabSocket, data: Uin
   }
 }
 
+function sendSaved(collab: CollabSession, ws: CollabSocket): void {
+  sendFrame(collab.doc.organizationId, ws, savedFrame);
+}
+
+/** Leaves out an entry over `maxStateBytes`: none is held for a later relay. */
+function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
+  const decoder = decoding.createDecoder(update);
+  const count = decoding.readVarUint(decoder);
+  if (count > awareness.maxEntries) return null;
+  const entries: AwarenessEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    const entry = {
+      clientId: decoding.readVarUint(decoder),
+      clock: decoding.readVarUint(decoder),
+      state: decoding.readVarString(decoder),
+    };
+    if (Buffer.byteLength(entry.state) <= awareness.maxStateBytes) entries.push(entry);
+  }
+  return entries;
+}
+
+/** Relays authorized awareness entries; frames with no relayable entries do not start a rate-limit interval. */
+function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
+  const relayed: AwarenessEntry[] = [];
+  for (const entry of entries) {
+    if (isRelayablePresence(entry.state) && claimAwarenessClient(collab, ws, ctx.userId, entry) === 'relay') relayed.push(entry);
+  }
+  if (relayed.length === 0) return;
+  rate.relayedAt = Date.now();
+  // Echo to sender to prevent solo editors from hitting y-websocket's 30 s idle timeout.
+  broadcastToCollab(collab, encodeAwarenessMessage(relayed));
+}
+
+/** Buffers the latest entry per client until the rate interval expires to avoid stale peer cursors. */
+function holdAwareness(
+  ctx: SocketContext,
+  collab: CollabSession,
+  ws: CollabSocket,
+  rate: AwarenessWindow,
+  entries: AwarenessEntry[],
+  waitMs: number,
+): void {
+  for (const entry of entries) {
+    const holder = collab.awarenessHolders.get(entry.clientId);
+    if (holder && holder.userId !== ctx.userId) continue;
+    const held = rate.held.get(entry.clientId);
+    if (held ? held.clock <= entry.clock : rate.held.size < awareness.maxEntries) rate.held.set(entry.clientId, entry);
+  }
+  if (rate.held.size === 0) return;
+  rate.timer ??= setTimeout(() => {
+    rate.timer = undefined;
+    const latest = [...rate.held.values()];
+    rate.held.clear();
+    if (ws.readyState !== ws.OPEN || !getCollab(collab.doc)?.sockets.has(ws)) return;
+    relayAwareness(ctx, collab, ws, rate, latest);
+  }, waitMs);
+}
+
 /** Removes a socket from its session and broadcasts null presence (clock + 1) for its released awareness clients. */
 export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
   const rate = awarenessWindows.get(ws);
@@ -246,37 +230,42 @@ export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
   broadcastToCollab(collab, encodeAwarenessMessage(released.map(({ clientId, clock }) => ({ clientId, clock: clock + 1, state: 'null' }))));
 }
 
-/** Seeds a document from its entity description; returns `unconvertible` on conversion failure to avoid overwriting with empty state. */
-async function seedFromDescription(doc: YjsDocKey): Promise<YjsDocumentRead | null | 'unconvertible'> {
-  let unconvertible = false;
+/** Responds to Sync Step1 with seed id, rejection state, Step2 diff, relay Step1, and buffered peer frames. */
+async function respondToStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
+  if (ws.readyState !== ws.OPEN) return;
   try {
-    return await seedDocument(doc, (description) => {
-      try {
-        return buildYjsSeed(doc, description);
-      } catch (err) {
-        unconvertible = true;
-        log.warn(`The description of ${docKey(doc)} does not convert: its document does not open`, { err });
-        throw err;
-      }
-    });
-  } catch (err) {
-    if (unconvertible) return 'unconvertible';
-    throw err;
+    Y.decodeStateVector(clientStateVector);
+  } catch {
+    rejectFrame(collab.doc, ctx.userId, ws, 'Malformed state vector');
+    return;
   }
-}
+  const held: Uint8Array[] = [];
+  collab.handshakes.set(ws, held);
+  try {
+    const loaded = await withDocumentLock(collab, () => loadDocumentState(collab, ws));
+    if (!loaded || ws.readyState !== ws.OPEN) return;
 
-/** Broadcasts unseen log rows to the session and marks them seen; returns the count sent. */
-function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: CollabSocket): number {
-  let relayed = 0;
-  for (const row of rows) {
-    if (collab.seen.has(row.id)) continue;
-    collab.seen.add(row.id);
-    collab.maxHeldBytes += row.payload.length;
-    if (classifyUpdate(row.payload) !== 'update') continue;
-    broadcastToCollab(collab, encodeSync(yjsSyncSubtypes.Update, row.payload), exclude);
-    relayed++;
+    const send = (frame: Uint8Array) => sendFrame(collab.doc.organizationId, ws, frame);
+    send(encodeSeedId(loaded.seedId));
+    send(encodeRejection(collab.rejection));
+    ctx.awaitingReply = true;
+    if (!loaded.state) {
+      send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
+      send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVector(new Y.Doc())));
+    } else {
+      try {
+        send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
+        send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
+      } catch (err) {
+        log.error(`The stored state of ${docKey(collab.doc)} does not encode: responding with all of it`, { err });
+        send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
+        ctx.awaitingReply = false;
+      }
+    }
+    for (const frame of held) send(frame);
+  } finally {
+    collab.handshakes.delete(ws);
   }
-  return relayed;
 }
 
 /** Loads document state and relays unseen rows to peers (excluding `ws`); returns null if deleted, reseeded, or unconvertible. */
@@ -316,42 +305,53 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
   return { state, seedId: document.seedId };
 }
 
-/** Responds to Sync Step1 with seed id, rejection state, Step2 diff, relay Step1, and buffered peer frames. */
-async function respondToStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
-  if (ws.readyState !== ws.OPEN) return;
+/** Seeds a document from its entity description; returns `unconvertible` on conversion failure to avoid overwriting with empty state. */
+async function seedFromDescription(doc: YjsDocKey): Promise<YjsDocumentRead | null | 'unconvertible'> {
+  let unconvertible = false;
   try {
-    Y.decodeStateVector(clientStateVector);
-  } catch {
-    rejectFrame(collab.doc, ctx.userId, ws, 'Malformed state vector');
-    return;
-  }
-  const held: Uint8Array[] = [];
-  collab.handshakes.set(ws, held);
-  try {
-    const loaded = await withDocumentLock(collab, () => loadDocumentState(collab, ws));
-    if (!loaded || ws.readyState !== ws.OPEN) return;
-
-    const send = (frame: Uint8Array) => sendFrame(collab.doc.organizationId, ws, frame);
-    send(encodeSeedId(loaded.seedId));
-    send(encodeRejection(collab.rejection));
-    ctx.awaitingReply = true;
-    if (!loaded.state) {
-      send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
-      send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVector(new Y.Doc())));
-    } else {
+    return await seedDocument(doc, (description) => {
       try {
-        send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
-        send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
+        return buildYjsSeed(doc, description);
       } catch (err) {
-        log.error(`The stored state of ${docKey(collab.doc)} does not encode: responding with all of it`, { err });
-        send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
-        ctx.awaitingReply = false;
+        unconvertible = true;
+        log.warn(`The description of ${docKey(doc)} does not convert: its document does not open`, { err });
+        throw err;
       }
-    }
-    for (const frame of held) send(frame);
-  } finally {
-    collab.handshakes.delete(ws);
+    });
+  } catch (err) {
+    if (unconvertible) return 'unconvertible';
+    throw err;
   }
+}
+
+/** Broadcasts unseen log rows to the session and marks them seen; returns the count sent. */
+function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: CollabSocket): number {
+  let relayed = 0;
+  for (const row of rows) {
+    if (collab.seen.has(row.id)) continue;
+    collab.seen.add(row.id);
+    collab.maxHeldBytes += row.payload.length;
+    if (classifyUpdate(row.payload) !== 'update') continue;
+    broadcastToCollab(collab, encodeSync(yjsSyncSubtypes.Update, row.payload), exclude);
+    relayed++;
+  }
+  return relayed;
+}
+
+function encodeSync(subtype: (typeof yjsSyncSubtypes)[keyof typeof yjsSyncSubtypes], payload: Uint8Array): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, yjsMessageTypes.Sync);
+  encoding.writeVarUint(encoder, subtype);
+  encoding.writeVarUint8Array(encoder, payload);
+  return encoding.toUint8Array(encoder);
+}
+
+/** Sent before every Step1 response; clients with a mismatched seed id reset before merging. */
+function encodeSeedId(seedId: string): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, yjsMessageTypes.SeedId);
+  encoding.writeVarString(encoder, seedId);
+  return encoding.toUint8Array(encoder);
 }
 
 /** Appends a valid update to the log before broadcasting it; returns true if saved or empty. */
@@ -399,12 +399,12 @@ export function catchUp(collab: CollabSession): Promise<void> {
   return run;
 }
 
+setCatchUpHandler(startCatchUp);
+
 /** Fires a catch-up without awaiting; failures retry on the next notice, stamp, or handshake. */
 function startCatchUp(collab: CollabSession): void {
   catchUp(collab).catch((err) => log.warn(`Relaying the log of ${docKey(collab.doc)} failed`, { err }));
 }
-
-setCatchUpHandler(startCatchUp);
 
 /** Handles a log notice; checks all ids because batched commits can arrive out of order. A document no socket here loaded is compacted. */
 export function onLogNotice(notice: LogNotice): void {

@@ -6,6 +6,12 @@ import { benchUuidPrefix } from '#/utils/bench-identity';
 /** The fourth UUID group per id name, kept to reject two names that hash alike. */
 const idGroups = new Map<string, string>();
 
+/**
+ * Deterministic id of bench row `index` of `name`, an entity type or a table of your own: the name alone sets its group.
+ * @public
+ */
+export const benchUuid = (name: string, index: number) => `${benchUuidPrefix}${idGroup(name)}-${index.toString(16).padStart(12, '0')}`;
+
 /** 14 bits of the name's hash under the two variant bits a UUID check asks for. */
 function idGroup(name: string): string {
   const known = idGroups.get(name);
@@ -17,12 +23,6 @@ function idGroup(name: string): string {
   idGroups.set(name, group);
   return group;
 }
-
-/**
- * Deterministic id of bench row `index` of `name`, an entity type or a table of your own: the name alone sets its group.
- * @public
- */
-export const benchUuid = (name: string, index: number) => `${benchUuidPrefix}${idGroup(name)}-${index.toString(16).padStart(12, '0')}`;
 
 /** Finds every bench id in a table's `id` column, whatever its name: the `cleanupWhere` of a seed whose rows take `benchUuid`. */
 export const benchIdsWhere = `id BETWEEN '${benchUuidPrefix}8000-000000000000'::uuid AND '${benchUuidPrefix}bfff-ffffffffffff'::uuid`;

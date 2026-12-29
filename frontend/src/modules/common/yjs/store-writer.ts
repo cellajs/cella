@@ -66,12 +66,6 @@ interface YDocWriterOptions {
   unsaved?: boolean;
 }
 
-// Handles Dexie-wrapped `QuotaExceededError`.
-function isQuotaError(error: unknown): boolean {
-  if (!isRecord(error)) return false;
-  return error.name === 'QuotaExceededError' || (isRecord(error.inner) && error.inner.name === 'QuotaExceededError');
-}
-
 interface Batch {
   local: Uint8Array[];
   remote: Uint8Array[];
@@ -380,6 +374,12 @@ class StoreWriter implements YDocWriter {
     this.options.onChange?.();
     if (isQuotaError(error)) void warnOnStoragePressure({ limitsReached: true });
   }
+}
+
+// Handles Dexie-wrapped `QuotaExceededError`.
+function isQuotaError(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  return error.name === 'QuotaExceededError' || (isRecord(error.inner) && error.inner.name === 'QuotaExceededError');
 }
 
 /** Starts persisting `doc` under `seedId` in the user's IndexedDB; returns null if no database is open. */

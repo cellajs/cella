@@ -41,15 +41,15 @@ let yjsLoaded: typeof Y | undefined;
 /** Synchronously returns the cached `yjs` module if already loaded. */
 export const loadedYjs = () => yjsLoaded;
 /** Lazy-loads `yjs` so boot-time storage helpers avoid bundling it eagerly. */
-export const loadYjs = () => {
+export function loadYjs() {
   yjsModule ??= import('yjs').then((module) => {
     yjsLoaded = module;
     return module;
   });
   return yjsModule;
-};
+}
 
-export const noop = () => {};
+export function noop() {}
 
 interface StoredWriter {
   readonly key: YDocKey;
@@ -76,14 +76,6 @@ export async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
   await rowsOf(db, key).delete();
 }
 
-// Reads base state and ordered update rows inside a transaction over `yDocStates` and `yDocUpdates`.
-async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
-  const base = await db.yDocStates.get(keyPath(key));
-  // Compound index orders matching keys by primary key (insertion order).
-  const rows = await rowsOf(db, key).toArray();
-  return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
-}
-
 /** Moves a stored document to `unsaveableYDocs`; caller must hold a rw transaction over all four tables. */
 export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
   const { updates } = await readStored(db, entry);
@@ -93,6 +85,14 @@ export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YD
   const id = await db.unsaveableYDocs.add(parked);
   await deleteStored(db, entry);
   return { ...parked, id };
+}
+
+// Reads base state and ordered update rows inside a transaction over `yDocStates` and `yDocUpdates`.
+async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
+  const base = await db.yDocStates.get(keyPath(key));
+  // Compound index orders matching keys by primary key (insertion order).
+  const rows = await rowsOf(db, key).toArray();
+  return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
 }
 
 /** Loads a stored document from the bound user database; returns null if absent or unbound. */

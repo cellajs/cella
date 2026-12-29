@@ -5,6 +5,43 @@ import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } fro
 import { browserMemoryBytes, browserZipEntries, bundleLimits } from 'shared/bundle/limits';
 import type { ZipTarget } from '~/modules/bundle/zip-target';
 
+export type ZipRejection = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
+
+export class ZipRejectedError extends Error {
+  reason: ZipRejection;
+  path: string;
+
+  constructor(reason: ZipRejection, path: string) {
+    super(`A zip written in the browser rejected ${path}: ${reason}`);
+    this.name = 'ZipRejectedError';
+    this.reason = reason;
+    this.path = path;
+  }
+}
+
+export async function zipToDisk(
+  entries: readonly BundleTextEntry[],
+  target: ZipTarget,
+  { signal, onProgress }: { signal: AbortSignal; onProgress: (written: number) => void },
+): Promise<void> {
+  const writer = createZipWriter(target);
+  const tally = createZipTally(target);
+  try {
+    for (const { path, text } of entries) {
+      signal.throwIfAborted();
+      // Rejected, never rewritten: a document's links name the path it was given
+      tally.add(path, utf8Length(text));
+      await writer.add(path, new TextEncoder().encode(text), 6);
+      onProgress(tally.written.entries);
+    }
+    signal.throwIfAborted();
+    await writer.finish();
+  } catch (error) {
+    await target.abort().catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Awaits each entry's write: a slow disk holds the writer back. */
 function createZipWriter(target: ZipTarget) {
   let written = Promise.resolve();
@@ -37,20 +74,6 @@ function createZipWriter(target: ZipTarget) {
   };
 }
 
-export type ZipRejection = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
-
-export class ZipRejectedError extends Error {
-  reason: ZipRejection;
-  path: string;
-
-  constructor(reason: ZipRejection, path: string) {
-    super(`A zip written in the browser rejected ${path}: ${reason}`);
-    this.name = 'ZipRejectedError';
-    this.reason = reason;
-    this.path = path;
-  }
-}
-
 function createZipTally(target: ZipTarget) {
   // fflate writes no zip64; memory holds far less
   const maxBytes = target.streamsToDisk ? bundleLimits.bytesPerVolume : browserMemoryBytes;
@@ -68,29 +91,6 @@ function createZipTally(target: ZipTarget) {
       if (written.bytes > maxBytes) throw new ZipRejectedError('too_large', path);
     },
   };
-}
-
-export async function zipToDisk(
-  entries: readonly BundleTextEntry[],
-  target: ZipTarget,
-  { signal, onProgress }: { signal: AbortSignal; onProgress: (written: number) => void },
-): Promise<void> {
-  const writer = createZipWriter(target);
-  const tally = createZipTally(target);
-  try {
-    for (const { path, text } of entries) {
-      signal.throwIfAborted();
-      // Rejected, never rewritten: a document's links name the path it was given
-      tally.add(path, utf8Length(text));
-      await writer.add(path, new TextEncoder().encode(text), 6);
-      onProgress(tally.written.entries);
-    }
-    signal.throwIfAborted();
-    await writer.finish();
-  } catch (error) {
-    await target.abort().catch(() => undefined);
-    throw error;
-  }
 }
 
 export interface ZipFile {

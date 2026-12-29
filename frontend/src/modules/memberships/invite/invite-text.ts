@@ -9,7 +9,7 @@ export const isInviteEmail = (value: string) => zInviteMembersBody.shape.emails.
 const addressPattern = /(?<![^\s<(:"[])[A-Z0-9._%+'-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9_-])/gi;
 
 /** Splits text into lowercased, unique addresses; a part with no address goes to `unparsed` for the form to name. */
-export const parseInviteText = (text: string) => {
+export function parseInviteText(text: string) {
   const emails = new Set<string>();
   const unparsed = new Set<string>();
 
@@ -26,4 +26,4 @@ export const parseInviteText = (text: string) => {
   }
 
   return { emails: [...emails], unparsed: [...unparsed] };
-};
+}

@@ -50,18 +50,6 @@ export function organizationOf({ result: { tableMeta, activity, rowData } }: Pic
   return activity.organizationId;
 }
 
-/** Suppresses row-identifying durable signals for channels deleted in the same flush as an ancestor. */
-function flushSignals(changes: PendingChange[], h: EntityHierarchy): (change: PendingChange) => DurableSignal[] {
-  const isChannelDelete = ({ result: { tableMeta, activity } }: PendingChange) => activity.action === 'delete' && h.isChannel(tableMeta.type);
-  const deletedChannelIds = new Set(changes.filter(isChannelDelete).map(({ result }) => result.rowData.id));
-  return (change) => {
-    const { tableMeta, activity, rowData } = change.result;
-    const signals = durableSignalsOf(tableMeta.type, activity.action, h);
-    const covered = isChannelDelete(change) && h.resolveNonNullAncestors(tableMeta.type, rowData).some(({ id }) => deletedChannelIds.has(id));
-    return covered ? signals.filter(({ identifiesRow }) => !identifiesRow) : signals;
-  };
-}
-
 /** Plans per-organization sequence ranges and merges count deltas in WAL order. */
 export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = hierarchy): FlushDeltaPlan {
   const sequenceable = changes.filter(({ result }) => isSequenceable(result, h));
@@ -79,4 +67,16 @@ export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = h
   }
 
   return { organizationSequenceGroups, countDeltasByChannelId };
+}
+
+/** Suppresses row-identifying durable signals for channels deleted in the same flush as an ancestor. */
+function flushSignals(changes: PendingChange[], h: EntityHierarchy): (change: PendingChange) => DurableSignal[] {
+  const isChannelDelete = ({ result: { tableMeta, activity } }: PendingChange) => activity.action === 'delete' && h.isChannel(tableMeta.type);
+  const deletedChannelIds = new Set(changes.filter(isChannelDelete).map(({ result }) => result.rowData.id));
+  return (change) => {
+    const { tableMeta, activity, rowData } = change.result;
+    const signals = durableSignalsOf(tableMeta.type, activity.action, h);
+    const covered = isChannelDelete(change) && h.resolveNonNullAncestors(tableMeta.type, rowData).some(({ id }) => deletedChannelIds.has(id));
+    return covered ? signals.filter(({ identifiesRow }) => !identifiesRow) : signals;
+  };
 }

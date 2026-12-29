@@ -24,11 +24,11 @@ const texts = (state: Uint8Array) =>
   (JSON.parse(stateToBlocksJson(state)) as { content: { text?: string }[] }[]).map((block) => block.content.map((part) => part.text ?? '').join(''));
 
 /** Top-level children of the editor's fragment: one block group for one document, two when two histories merged. */
-const blockGroups = (state: Uint8Array) => {
+function blockGroups(state: Uint8Array) {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, state);
   return doc.getXmlFragment(yjsFragmentName).length;
-};
+}
 
 const merge = (...updates: (Uint8Array | null)[]) => Y.mergeUpdates(updates.filter((update) => update !== null));
 

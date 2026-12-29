@@ -34,12 +34,12 @@ const resourceLabel = (entityType: string) => i18n.t(entityType, { ns: 'c', defa
  * Entity-scoped error title and text from the `resource_` key, matching the frontend.
  * @returns Null without an entity type or matching key; `text` is null when the key has no `.text`.
  */
-export const resourceErrorTexts = (type: ErrorKey, entityType?: string) => {
+export function resourceErrorTexts(type: ErrorKey, entityType?: string) {
   const key = `resource_${type}`;
   if (!entityType || !i18n.exists(key, { ns: 'error' })) return null;
   const options = { ns: 'error' as const, resource: resourceLabel(entityType), defaultValue: '' };
   return { title: i18n.t(key, options), text: i18n.t(`${key}.text`, options) || null };
-};
+}
 
 interface AppErrorOpts {
   entityType?: ApiErrorBody['entityType'];

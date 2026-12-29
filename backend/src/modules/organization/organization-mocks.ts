@@ -18,7 +18,18 @@ import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 const organizationName = mockUniqueEnforcer();
 
-const generateOrganizationBase = (id: string, name: string, createdAt: string) => {
+export const mockOrganization = ({
+  id = mockUuid(),
+  name,
+  createdAt,
+}: {
+  id?: string;
+  name?: string;
+  createdAt?: string;
+} = {}): InsertOrganizationModel =>
+  generateOrganizationBase(id, name ?? organizationName.enforce(() => faker.company.name()), createdAt ?? mockPastIsoDate());
+
+function generateOrganizationBase(id: string, name: string, createdAt: string) {
   const base = mockChannelColumns('organization', { id, name, createdAt });
   const { slug } = base;
 
@@ -37,18 +48,7 @@ const generateOrganizationBase = (id: string, name: string, createdAt: string) =
     organizationFlags: { ...appConfig.defaultOrganizationFlags },
     setupConfig: { ...appConfig.defaultSetupConfig },
   };
-};
-
-export const mockOrganization = ({
-  id = mockUuid(),
-  name,
-  createdAt,
-}: {
-  id?: string;
-  name?: string;
-  createdAt?: string;
-} = {}): InsertOrganizationModel =>
-  generateOrganizationBase(id, name ?? organizationName.enforce(() => faker.company.name()), createdAt ?? mockPastIsoDate());
+}
 
 /** The base mock with its API-only fields: writer references and `included`. */
 export const mockOrganizationResponse = (key = 'organization:default') =>
@@ -65,10 +65,10 @@ export const mockOrganizationResponse = (key = 'organization:default') =>
 export const mockOrganizationPublishResponse = () => ({ organization: mockOrganizationResponse(), invitationCount: 12 });
 
 /** The update body a caller with an API key or access token sends: only the fields it changes. */
-export const mockUpdateOrganizationBody = () => {
+export function mockUpdateOrganizationBody() {
   const { name, timeZone } = mockOrganizationResponse();
   return { name: `${name} Group`, timeZone };
-};
+}
 
 export const mockOrganizationsPageResponse = (count = 2) => mockListPage(mockOrganizationResponse, count);
 

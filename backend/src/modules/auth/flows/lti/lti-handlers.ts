@@ -31,18 +31,18 @@ app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
   }
 });
 
-const respondWithStoragePage = async (ctx: RequestContext, step: () => Promise<StorageExchange>) => {
+const respondToLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) =>
+  respondWithStoragePage(ctx, () => initiateLtiLoginOp(params));
+
+app.openapi(authLtiRoutes.initiateLtiLogin, (ctx) => respondToLogin(ctx, ctx.req.valid('query')));
+
+async function respondWithStoragePage(ctx: RequestContext, step: () => Promise<StorageExchange>) {
   try {
     return storagePage(ctx, await step());
   } catch (err) {
     return launchStepRejectionPage(ctx, err);
   }
-};
-
-const respondToLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) =>
-  respondWithStoragePage(ctx, () => initiateLtiLoginOp(params));
-
-app.openapi(authLtiRoutes.initiateLtiLogin, (ctx) => respondToLogin(ctx, ctx.req.valid('query')));
+}
 
 app.openapi(authLtiRoutes.initiateLtiLoginByPost, (ctx) => {
   const form = ctx.req.valid('form');

@@ -20,12 +20,6 @@ import { findUserById } from '#/modules/user/user-queries';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** One email's invitations; `rawToken` is set only when no account holds the address. */
-interface EmailBatch {
-  channel: EntityModel<ChannelEntityType>;
-  group: (InvitationModel & { rawToken?: string })[];
-}
-
 interface EmailInvitationsOpts {
   /** Pending invitations of one organization. */
   ids: string[];
@@ -33,6 +27,40 @@ interface EmailInvitationsOpts {
   organization: { defaultLanguageCode: string; name: string };
   /** The manager who sends the emails, stamped as the rows' sender; none for a publish or an invitee's own resend. */
   by?: UserId;
+}
+
+interface EmailWithinCapsOpts extends Omit<EmailInvitationsOpts, 'ids'> {
+  /** Pending invitations of one organization. */
+  invitations: { id: string; email: string }[];
+  /** Emails reserved by a take before the caller's row writes; without it the caps are taken here for every address. */
+  taken?: TakenInvitationEmails;
+}
+
+/**
+ * Emails invitations under the tenant's caps, the one path every membership invitation's email takes.
+ * An address emailed in the last day gets nothing; its link keeps working.
+ * @returns The invitations whose email went out.
+ * @throws AppError 429 `invitation_limit_reached` past the daily emails, when the caps are taken here; nothing is sent.
+ */
+export async function emailWithinCaps(ctx: DbContext & InvitationEmailsContext, { invitations, taken, ...opts }: EmailWithinCapsOpts) {
+  const take = taken ?? (await takeInvitationEmails(ctx, { sendNow: invitations.map(({ email }) => email) }));
+  const { emails, emailedInLastDay } = take;
+
+  const toSend = invitations.filter(({ email }) => !emailedInLastDay.has(email));
+  const emailed = await emailInvitations(ctx, { ...opts, ids: toSend.map(({ id }) => id) });
+  const sentAddresses = new Set(emailed.map(({ email }) => email));
+  await refundInvitationEmails(
+    ctx,
+    take,
+    emails.filter((email) => !sentAddresses.has(email)),
+  );
+  return emailed;
+}
+
+/** One email's invitations; `rawToken` is set only when no account holds the address. */
+interface EmailBatch {
+  channel: EntityModel<ChannelEntityType>;
+  group: (InvitationModel & { rawToken?: string })[];
 }
 
 /**
@@ -82,34 +110,6 @@ async function emailInvitations(ctx: DbContext, { ids, organization, by }: Email
     emailed.push(...group);
   }
 
-  return emailed;
-}
-
-interface EmailWithinCapsOpts extends Omit<EmailInvitationsOpts, 'ids'> {
-  /** Pending invitations of one organization. */
-  invitations: { id: string; email: string }[];
-  /** Emails reserved by a take before the caller's row writes; without it the caps are taken here for every address. */
-  taken?: TakenInvitationEmails;
-}
-
-/**
- * Emails invitations under the tenant's caps, the one path every membership invitation's email takes.
- * An address emailed in the last day gets nothing; its link keeps working.
- * @returns The invitations whose email went out.
- * @throws AppError 429 `invitation_limit_reached` past the daily emails, when the caps are taken here; nothing is sent.
- */
-export async function emailWithinCaps(ctx: DbContext & InvitationEmailsContext, { invitations, taken, ...opts }: EmailWithinCapsOpts) {
-  const take = taken ?? (await takeInvitationEmails(ctx, { sendNow: invitations.map(({ email }) => email) }));
-  const { emails, emailedInLastDay } = take;
-
-  const toSend = invitations.filter(({ email }) => !emailedInLastDay.has(email));
-  const emailed = await emailInvitations(ctx, { ...opts, ids: toSend.map(({ id }) => id) });
-  const sentAddresses = new Set(emailed.map(({ email }) => email));
-  await refundInvitationEmails(
-    ctx,
-    take,
-    emails.filter((email) => !sentAddresses.has(email)),
-  );
   return emailed;
 }
 

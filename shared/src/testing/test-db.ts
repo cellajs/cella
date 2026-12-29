@@ -8,11 +8,11 @@ import { isRecord } from '../utils/as-record.ts';
 export const testWorkerDatabase = (poolId: number | string) => `backend_worker_${poolId}`;
 
 /** `url` with its database swapped for `database`. */
-export const withDatabase = (url: string, database: string) => {
+export function withDatabase(url: string, database: string) {
   const next = new URL(url);
   next.pathname = `/${database}`;
   return next.toString();
-};
+}
 
 // backend/vitest.config.ts sets `TEST_DB_PER_WORKER`; the main process and the Yjs and CDC tests share `postgres`.
 // biome-ignore lint/style/noProcessEnv: read before any env module exists

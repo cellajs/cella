@@ -6,17 +6,6 @@ import { interactionPolicy } from 'oidc-provider';
 import { appConfig } from 'shared';
 import { findSession } from '#/modules/auth/core';
 
-/** Returns the user id for the active app session on `req`, or null without one (`res` is never written). */
-async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Promise<string | null> {
-  const headers = new Headers();
-  for (const name of ['cookie', 'x-forwarded-for']) {
-    const value = req.headers[name];
-    if (typeof value === 'string') headers.set(name, value);
-  }
-  const ctx = new Context(new Request(appConfig.oauthUrl, { headers }), { env: { incoming: req, outgoing: res } });
-  return (await findSession(ctx, { embedded: false }))?.user.id ?? null;
-}
-
 /** Builds the interaction policy with a login check requiring the browser's app session to match the OIDC session user. */
 export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
   const policy = interactionPolicy.base();
@@ -36,4 +25,15 @@ export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
     ),
   );
   return policy;
+}
+
+/** Returns the user id for the active app session on `req`, or null without one (`res` is never written). */
+async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Promise<string | null> {
+  const headers = new Headers();
+  for (const name of ['cookie', 'x-forwarded-for']) {
+    const value = req.headers[name];
+    if (typeof value === 'string') headers.set(name, value);
+  }
+  const ctx = new Context(new Request(appConfig.oauthUrl, { headers }), { env: { incoming: req, outgoing: res } });
+  return (await findSession(ctx, { embedded: false }))?.user.id ?? null;
 }

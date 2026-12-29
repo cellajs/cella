@@ -66,7 +66,7 @@ const queuedVariables = (client: QueryClient) =>
     .map(({ state }) => state.variables);
 
 /** Stores this release's cache under the key of another cache version. */
-const moveCache = async (key: string) => {
+async function moveCache(key: string) {
   const db = getLocalUserDb()!;
   const queries = await db.queries.toArray();
   const meta = (await db.meta.get(cacheKey))!;
@@ -74,19 +74,19 @@ const moveCache = async (key: string) => {
   await db.queries.bulkPut(queries.map((query) => ({ ...query, id: query.id.replace(cacheKey, key) })));
   await db.meta.delete(cacheKey);
   await db.meta.put({ ...meta, key });
-};
+}
 
 /** Writes the changes the persister noted without waiting out the write throttle. */
 const save = () => flushPersister();
 
 /** Opens a tab: restores a client the way a database bind does, and the store is written from that client. */
-const reload = async (client = new QueryClient()) => {
+async function reload(client = new QueryClient()) {
   // Every mutation key has defaults, as each module's `query.ts` sets them for its writes before the restore.
   client.setMutationDefaults([], { mutationFn: () => new Promise(() => {}) });
   resetPersister();
   await restorePersistedCache(client);
   return client;
-};
+}
 
 beforeEach(() => {
   bindLocalUserDb('u1');

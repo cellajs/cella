@@ -7,13 +7,6 @@ import { appConfig } from 'shared';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { fetchPushVapid, registerPushSubscription, unregisterPushSubscription } from '~/modules/notification/query';
 
-/** `applicationServerKey` wants raw bytes; VAPID keys travel base64url-encoded. */
-function urlBase64ToUint8Array(base64: string) {
-  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
-}
-
 const isPushSupported = () =>
   appConfig.has.push && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -95,4 +88,11 @@ export function usePushSubscription() {
   };
 
   return { supported, enabled, busy, enable, disable };
+}
+
+/** `applicationServerKey` wants raw bytes; VAPID keys travel base64url-encoded. */
+function urlBase64ToUint8Array(base64: string) {
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }

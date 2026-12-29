@@ -23,24 +23,15 @@ import { log } from '#/utils/logger';
  * The table of a product type with a visitor view.
  * @throws Error for a type without a visitor view or the share columns: its share route is an authoring mistake.
  */
-export const shareTableOf = (entityType: ProductEntityType): ShareTable => {
+export function shareTableOf(entityType: ProductEntityType): ShareTable {
   const table = getEntityTable(entityType);
   if (!visitorViews[entityType] || !hasShareColumns(table)) {
     throw new Error(`[share] ${entityType} declares no visitorView() or its table spreads no shareColumns: it takes no share.`);
   }
   return table;
-};
+}
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-
-/** The stored share of a row the enclosing transaction holds locked. */
-const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) => {
-  const [stored] = await txCtx.var.db
-    .select({ shared: table.shared, shareEndsAt: table.shareEndsAt })
-    .from(table)
-    .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
-  return { shared: stored?.shared === true, shareEndsAt: textOrNull(stored?.shareEndsAt) };
-};
 
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
@@ -74,6 +65,15 @@ export async function shareProductOp(
 
   log.info('Product shared', { entityType, id });
   return { link, [entityType]: await servedShareRow(ctx, table, row) };
+}
+
+/** The stored share of a row the enclosing transaction holds locked. */
+async function storedShare(txCtx: ActorContext, table: ShareTable, id: string) {
+  const [stored] = await txCtx.var.db
+    .select({ shared: table.shared, shareEndsAt: table.shareEndsAt })
+    .from(table)
+    .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
+  return { shared: stored?.shared === true, shareEndsAt: textOrNull(stored?.shareEndsAt) };
 }
 
 /**

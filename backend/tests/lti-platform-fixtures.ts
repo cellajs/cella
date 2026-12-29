@@ -17,7 +17,7 @@ const nrpsHeaders = { 'Content-Type': ltiNrps.mediaType };
  * Instructure's hosted Canvas, after canvas-lms `SecurityController#openid_configuration` and `Lti::Oidc.auth_domain`.
  * Its registration response follows `DynamicRegistrationController#render_registration`.
  */
-export const canvasPlatform = (schoolHost: string, clientId: string): PlatformFixture => {
+export function canvasPlatform(schoolHost: string, clientId: string): PlatformFixture {
   const issuer = 'https://canvas.instructure.com';
   const sso = 'sso.canvaslms.com';
   return {
@@ -55,10 +55,10 @@ export const canvasPlatform = (schoolHost: string, clientId: string): PlatformFi
     },
     membershipsUrl: (courseId) => `https://${schoolHost}/api/lti/courses/${courseId}/names_and_roles`,
   };
-};
+}
 
 /** One page of Canvas's member list, after the canvas-lms docs (names_and_role, API pagination). */
-export const canvasMemberPage = (url: URL, members: Record<string, unknown>[], next?: string) => {
+export function canvasMemberPage(url: URL, members: Record<string, unknown>[], next?: string) {
   const page = (number: number) => `${url.origin}${url.pathname}?page=${number}&per_page=50`;
   const links = [`<${url.href}>; rel="current"`, ...(next ? [`<${next}>; rel="next"`] : []), `<${page(1)}>; rel="first"`, `<${page(2)}>; rel="last"`];
   const container = {
@@ -67,7 +67,7 @@ export const canvasMemberPage = (url: URL, members: Record<string, unknown>[], n
     members,
   };
   return Response.json(container, { headers: { ...nrpsHeaders, Link: links.join(',') } });
-};
+}
 
 /** A member as Canvas's example lists one. */
 export const canvasMember = (userId: string, name: string) => ({
@@ -113,11 +113,11 @@ export const moodlePlatform = (host: string, clientId: string): PlatformFixture 
 });
 
 /** One page of Moodle's member list, after ltiservice_memberships `users_to_json`. */
-export const moodleMemberPage = (url: URL, members: Record<string, unknown>[], nextFrom?: number) => {
+export function moodleMemberPage(url: URL, members: Record<string, unknown>[], nextFrom?: number) {
   const nextUrl = nextFrom !== undefined && `${url.origin}${url.pathname}?limit=50&from=${nextFrom}`;
   const container = { id: `${url.origin}${url.pathname}`, context: { id: '2', label: 'BIO101', title: 'Introduction to biology' }, members };
   return Response.json(container, { headers: { ...nrpsHeaders, ...(nextUrl && { Link: `<${nextUrl}>; rel="next"` }) } });
-};
+}
 
 /** A member as Moodle's `users_to_json` lists one, with the user's id number as its sourced id. */
 export const moodleMember = (userId: string, name: string, roles: string[]) => ({

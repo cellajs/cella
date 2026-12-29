@@ -18,20 +18,20 @@ interface CanDropArgs {
   zone: 'top' | 'bottom' | 'center';
 }
 
-function isSelfOrDescendantOf(rootId: string, candidateId: string, byId: Map<string, TreeItem>): boolean {
-  if (candidateId === rootId) return true;
-  let current = byId.get(candidateId);
-  while (current) {
-    const { parentId } = current;
-    if (parentId === rootId) return true;
-    if (parentId == null) return false;
-    current = byId.get(parentId);
-  }
-  return false;
-}
-
 // Keyed by the rows array, which each render rebuilds: places are computed once per array.
 const siblingPlaces = new WeakMap<readonly TreeItem[], Map<string, ReorderPosition>>();
+
+/** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
+export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
+  const row = rows[rowIdx];
+  const { index, total } = siblingPosition(rows, rowIdx);
+  return {
+    'aria-level': (row?._depth ?? 0) + 1,
+    'aria-expanded': row?._hasChildren ? row._isExpanded : undefined,
+    'aria-posinset': index + 1,
+    'aria-setsize': total,
+  };
+}
 
 /** The place of the row at `rowIdx` among its visible siblings. */
 function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosition {
@@ -45,18 +45,6 @@ function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosi
     siblingPlaces.set(rows, places);
   }
   return places.get(rows[rowIdx]?.id) ?? { index: 0, total: 1 };
-}
-
-/** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
-export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
-  const row = rows[rowIdx];
-  const { index, total } = siblingPosition(rows, rowIdx);
-  return {
-    'aria-level': (row?._depth ?? 0) + 1,
-    'aria-expanded': row?._hasChildren ? row._isExpanded : undefined,
-    'aria-posinset': index + 1,
-    'aria-setsize': total,
-  };
 }
 
 const sortedChildren = <T extends TreeItem>(items: readonly T[], parentId: string | null) =>
@@ -191,4 +179,16 @@ export function useTreeRows<T extends TreeItem>(items: T[], { maxDepth, mutate }
     position: (rowIdx: number) => siblingPosition(rows, rowIdx),
     gridProps,
   };
+}
+
+function isSelfOrDescendantOf(rootId: string, candidateId: string, byId: Map<string, TreeItem>): boolean {
+  if (candidateId === rootId) return true;
+  let current = byId.get(candidateId);
+  while (current) {
+    const { parentId } = current;
+    if (parentId === rootId) return true;
+    if (parentId == null) return false;
+    current = byId.get(parentId);
+  }
+  return false;
 }

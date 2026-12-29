@@ -38,13 +38,6 @@ export function organizationIdOf(message: DmlMessage): string | null {
   return row && getStringValue(row, type === 'organization' || type === 'tenant' ? 'id' : 'organization_id');
 }
 
-function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {
-  const rowData = rowImageOf(tableMeta, row ?? {});
-  const activity = createActivity(tableMeta, rowData, action);
-  activity.changes = action === 'create' ? changesOf(tableMeta, null, rowData) : changesOf(tableMeta, rowData, null);
-  return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: null, tableMeta };
-}
-
 /**
  * Parses a DML message into an activity and row image.
  * @returns Null for uncaptured tables, tombstone hard deletes, and no-op updates.
@@ -64,4 +57,11 @@ export function parseMessage(message: DmlMessage): ParseMessageResult | null {
       return isTombstone(removed.rowData) ? null : removed;
     }
   }
+}
+
+function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'create' | 'delete'): ParseMessageResult {
+  const rowData = rowImageOf(tableMeta, row ?? {});
+  const activity = createActivity(tableMeta, rowData, action);
+  activity.changes = action === 'create' ? changesOf(tableMeta, null, rowData) : changesOf(tableMeta, rowData, null);
+  return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: null, tableMeta };
 }

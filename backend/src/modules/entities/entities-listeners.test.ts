@@ -34,7 +34,7 @@ defineBackendModule({
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
 });
 
-const fakeSubscriber = (userId: string) => {
+function fakeSubscriber(userId: string) {
   const sent: { event?: string; data: string }[] = [];
   let ended = false;
   const stream = {
@@ -48,7 +48,7 @@ const fakeSubscriber = (userId: string) => {
   const subscriber = streamSubscriber(userId, stream, [organizationMembership(org, memberRole, userId)], org);
   streamSubscriberManager.register(subscriber, [`user:${userId}`]);
   return { subscriber, sent, isEnded: () => ended };
-};
+}
 
 /** A membership event in the shape CDC sends. */
 const membershipEvent = (action: 'create' | 'update' | 'delete', userId: string, changedFields: string[] | null = null): ActivityEvent =>
@@ -149,11 +149,11 @@ const productEvent = (action: 'create' | 'update' | 'delete', rows: Pick<Activit
 const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[]) => productEvent('update', rows);
 
 /** A reader of every attachment of the organization, by its role alone. */
-const adminReader = (userId: string) => {
+function adminReader(userId: string) {
   const reader = fakeSubscriber(userId);
   reader.subscriber.memberships = [organizationMembership(org, 'admin', userId)];
   return reader;
-};
+}
 
 const framesOf = (sent: { event?: string; data: string }[]) =>
   sent

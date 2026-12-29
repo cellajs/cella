@@ -13,17 +13,6 @@ const compareCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const foldedFieldsByRow = new WeakMap<Attachment, string[]>();
 
-/** The fields the server searches, folded once per row object: a changed row is a new object. */
-function searchFieldsOf(row: Attachment): string[] {
-  const cached = foldedFieldsByRow.get(row);
-  if (cached) return cached;
-  // The server searches `keywords`, this text cut at a fixed length
-  const keywords = searchableTextFromBlocks(parseBlocks(row.description) ?? []);
-  const fields = [row.name, row.filename, row.contentType, keywords].map(foldText);
-  foldedFieldsByRow.set(row, fields);
-  return fields;
-}
-
 /** `rows` in `orderBy`'s order; the id breaks a tie in the same direction, as in the server's list. */
 export function sortAttachments(rows: Attachment[], orderBy: AttachmentsSearch['orderBy']): Attachment[] {
   const [field, order = 'asc'] = orderBy.split(' ');
@@ -44,4 +33,15 @@ export function filterAttachments(rows: Attachment[], { q, kinds, shared }: Pick
       (!shared || shareStatus(row) === 'active') &&
       (!terms.length || matchesTerms(searchFieldsOf(row), terms)),
   );
+}
+
+/** The fields the server searches, folded once per row object: a changed row is a new object. */
+function searchFieldsOf(row: Attachment): string[] {
+  const cached = foldedFieldsByRow.get(row);
+  if (cached) return cached;
+  // The server searches `keywords`, this text cut at a fixed length
+  const keywords = searchableTextFromBlocks(parseBlocks(row.description) ?? []);
+  const fields = [row.name, row.filename, row.contentType, keywords].map(foldText);
+  foldedFieldsByRow.set(row, fields);
+  return fields;
 }

@@ -72,7 +72,7 @@ const fetchOrganizationsPage = async (
   signal?: AbortSignal,
 ): Promise<ListPage<EnrichedOrganization>> => listOrganizations({ query: { ...query, ...page }, signal });
 
-export const organizationsListQueryOptions = ({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) => {
+export function organizationsListQueryOptions({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) {
   const filters = withDefaults(params);
 
   return infiniteQueryOptions({
@@ -80,7 +80,7 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
     ...tokenPaging(limit, (page, signal) => fetchOrganizationsPage({ ...filters, include }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
-};
+}
 
 /** The API creates the organization's tenant with it. */
 export const useOrganizationCreateMutation = () =>
@@ -89,7 +89,7 @@ export const useOrganizationCreateMutation = () =>
 export const useOrganizationUpdateMutation = () =>
   useMutation(channelUpdateOptions('organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })));
 
-export const useOrganizationPublishMutation = () => {
+export function useOrganizationPublishMutation() {
   const queryClient = useQueryClient();
   const listKey = keys.list.base;
 
@@ -102,10 +102,10 @@ export const useOrganizationPublishMutation = () => {
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });
-};
+}
 
 /** One request per organization: a rejected delete throws. */
-export const deleteOrganizations = async (organizations: Organization[]) => {
+export async function deleteOrganizations(organizations: Organization[]) {
   await Promise.all(organizations.map(({ id }) => deleteOrganization({ path: { organizationId: id } })));
   return { rejectedIds: [] };
-};
+}

@@ -12,7 +12,7 @@ import { safeEqual } from '#/utils/safe-equal';
  * Call before handling the federation's response: rejections during add-identity redirect to `/account`.
  * @returns null when the cookie is missing, unreadable, or holds another round trip's state.
  */
-export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
+export function readStateCookie(ctx: Context<Env>, state: string): RoundTrip | null {
   if (!state) return null;
 
   const roundTrip = readJsonCookie(ctx, 'sso-state', roundTripSchema);
@@ -21,4 +21,4 @@ export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | n
   deleteAuthCookie(ctx, 'sso-state');
   if (roundTrip.kind === 'add-identity') ctx.set('errorPagePath', '/account');
   return roundTrip;
-};
+}

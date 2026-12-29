@@ -15,10 +15,10 @@ export const bundleUnavailable = (reason?: string) =>
  * Rejects an export on a server that cannot pack or store one.
  * @throws AppError 503 `bundle_unavailable` without Transloadit keys or object storage keys.
  */
-export const requireBundlesAvailable = () => {
+export function requireBundlesAvailable() {
   if (isTransloaditConfigured() && isObjectStorageConfigured()) return;
   throw bundleUnavailable();
-};
+}
 
 /** A request the bundle's caps or paths reject, by reason. */
 export const bundleRequestRejected = (reason: string) => new AppError(400, 'invalid_request', 'warn', { entityType: 'bundle', meta: { reason } });

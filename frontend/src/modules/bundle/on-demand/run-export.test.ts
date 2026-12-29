@@ -114,11 +114,11 @@ const row = (id: string, volumeCount: number, status = 'building') => ({
   volumes: Array.from({ length: volumeCount }, () => ({ status: 'pending' })),
 });
 
-const defaultCreate = async ({ body }: { body: { id: string; volumeCount: number } }) => {
+async function defaultCreate({ body }: { body: { id: string; volumeCount: number } }) {
   events.push('create');
   return row(body.id, body.volumeCount);
-};
-const defaultStart = async ({ path, body }: { path: { bundleId: string }; body: { volume: number } }) => {
+}
+async function defaultStart({ path, body }: { path: { bundleId: string }; body: { volume: number } }) {
   events.push(`start:${body.volume}`);
   if (body.volume === 2 && startsRejected-- > 0) {
     throw Object.assign(new ApiError({ status: 409, type: 'bundle_status' }), { reason: 'starting' });
@@ -128,7 +128,7 @@ const defaultStart = async ({ path, body }: { path: { bundleId: string }; body: 
     assemblyUrl: `https://api2.transloadit.com/assemblies/${body.volume}`,
     bundle: row(path.bundleId, 2, 'building'),
   };
-};
+}
 
 sdk.createBundle.mockImplementation(defaultCreate);
 sdk.startBundleVolume.mockImplementation(defaultStart);

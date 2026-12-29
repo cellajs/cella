@@ -38,101 +38,7 @@ const authorizationRoutes = new Set(['authorization', 'pushed_authorization_requ
 /** Per-request API key authenticated in `compareClientSecret`, read during scope and claim assembly. */
 const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; organizationId: string }>();
 
-/** Returns the maximum scopes grantable to a token for the authenticated client. */
-function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
-  const kind = clientKindOf(client);
-  if (kind === 'lti') return ltiInstallationOf(client)?.granted_scopes ?? [];
-  if (kind !== 'service') return accessScopes.offered;
-  const key = presentedKeys.get(ctx);
-  // No recorded key means client authentication did not run for this request: grant nothing.
-  if (!key) return [];
-  return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
-}
-
-/** Validates an LTI tool token request against its organization API and granted scopes, mapping NRPS scope to `accessScope`. */
-function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: ResourceRef) {
-  const installation = ltiInstallationOf(client);
-  if (!installation) return;
-  if (resource.type !== 'api' || resource.organizationId !== installation.organization_id) throw new errors.InvalidTarget();
-  if (!ctx.oidc.params) return;
-  const asked = String(ctx.oidc.params.scope ?? '')
-    .split(' ')
-    .filter(Boolean);
-  const rejected = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
-  if (rejected) throw new errors.InvalidScope('requested scope is not granted', rejected);
-  // The grant handler reads `params.scope` after this and keeps only the scopes the resource lists.
-  if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
-}
-
 type IssuedClaims = z.input<typeof issuedClaimsSchema>;
-
-/** Computes RFC 8176 `amr` values from recorded grant sign-in metadata. */
-const amrOfStamp = (authMethod: string | null, proof: string | null) => {
-  const method = knownAuthMethods.find((known) => known === authMethod);
-  const stamp = stepUpProofs.find((known) => known === proof) ?? null;
-  return method ? amrOf(method, stamp) : [];
-};
-
-/** The code or refresh token that `findAccount` receives at the token endpoint. */
-interface GrantSource {
-  clientId?: string;
-  grantId?: string;
-  resource?: unknown;
-}
-
-/** Verifies grant policy during code exchange or refresh, revoking the grant on policy rejection. */
-async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
-  if (!source) {
-    const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
-    return !!user;
-  }
-  const organizationIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.organizationId : null));
-  if (!organizationIds.every((organizationId): organizationId is string => !!organizationId)) return false;
-
-  const signIn = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : undefined;
-  if (!signIn) return false;
-  let rejection: string | null = null;
-  for (const organizationId of organizationIds) {
-    rejection ??= await usedGrantRejection({ userId: sub, clientId: source.clientId ?? '', organizationId }, signIn.connectionId);
-  }
-  if (!rejection) return true;
-  if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
-  log.info('OAuth grant rejected', { rejection, grantId: source.grantId });
-  return false;
-}
-
-/** Charges the per-IP client metadata fetch limiter bound in `server.ts`; rejects unbound fetches. */
-async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Promise<boolean> {
-  try {
-    return await chargeLimiter(clientMetadataFetchLimiter);
-  } catch (err) {
-    // Interaction routes have no OIDC context and rethrow the limiter's AppError directly.
-    if (!ctx || !(err instanceof AppError) || err.status !== 429) throw err;
-    ctx.set('Retry-After', String(err.meta?.retryAfter ?? 1));
-    throw new TooManyFetches();
-  }
-}
-
-/** Rejects CIMD metadata documents that set internal adapter fields or non-`none` auth methods, and makes a loopback client `native`. */
-function allowClient(_ctx: KoaContextWithOIDC, client: { redirectUris?: readonly string[] }): boolean {
-  const claimed = appClientProperties.find((property) => property in client);
-  if (claimed) throw new errors.InvalidClientMetadata(`client_id metadata document must not set ${claimed}`);
-  // Disallow signing auth methods on CIMD clients to prevent unguarded JWKS fetches.
-  if ('tokenEndpointAuthMethod' in client && client.tokenEndpointAuthMethod !== 'none') {
-    throw new errors.InvalidClientMetadata('client_id metadata document must use token_endpoint_auth_method none');
-  }
-  // A static document cannot list the port a desktop client binds, and a missing `application_type` means `web`.
-  if (redirectsToLoopback(client.redirectUris ?? [])) Object.assign(client, { applicationType: 'native' });
-  return true;
-}
-
-/** Routes oidc-provider outbound HTTP requests through `guardedFetch`. */
-async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
-  const url = input instanceof Request ? input.url : input.toString();
-  const headers = Object.fromEntries(new Headers(init.headers));
-  const { status, headers: responseHeaders, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
-  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: responseHeaders });
-}
 
 /** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */
 export async function createProvider(): Promise<Provider> {
@@ -280,6 +186,100 @@ export async function createProvider(): Promise<Provider> {
   };
 
   return provider;
+}
+
+/** Routes oidc-provider outbound HTTP requests through `guardedFetch`. */
+async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  const url = input instanceof Request ? input.url : input.toString();
+  const headers = Object.fromEntries(new Headers(init.headers));
+  const { status, headers: responseHeaders, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
+  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: responseHeaders });
+}
+
+/** Charges the per-IP client metadata fetch limiter bound in `server.ts`; rejects unbound fetches. */
+async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Promise<boolean> {
+  try {
+    return await chargeLimiter(clientMetadataFetchLimiter);
+  } catch (err) {
+    // Interaction routes have no OIDC context and rethrow the limiter's AppError directly.
+    if (!ctx || !(err instanceof AppError) || err.status !== 429) throw err;
+    ctx.set('Retry-After', String(err.meta?.retryAfter ?? 1));
+    throw new TooManyFetches();
+  }
+}
+
+/** Rejects CIMD metadata documents that set internal adapter fields or non-`none` auth methods, and makes a loopback client `native`. */
+function allowClient(_ctx: KoaContextWithOIDC, client: { redirectUris?: readonly string[] }): boolean {
+  const claimed = appClientProperties.find((property) => property in client);
+  if (claimed) throw new errors.InvalidClientMetadata(`client_id metadata document must not set ${claimed}`);
+  // Disallow signing auth methods on CIMD clients to prevent unguarded JWKS fetches.
+  if ('tokenEndpointAuthMethod' in client && client.tokenEndpointAuthMethod !== 'none') {
+    throw new errors.InvalidClientMetadata('client_id metadata document must use token_endpoint_auth_method none');
+  }
+  // A static document cannot list the port a desktop client binds, and a missing `application_type` means `web`.
+  if (redirectsToLoopback(client.redirectUris ?? [])) Object.assign(client, { applicationType: 'native' });
+  return true;
+}
+
+/** Validates an LTI tool token request against its organization API and granted scopes, mapping NRPS scope to `accessScope`. */
+function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: ResourceRef) {
+  const installation = ltiInstallationOf(client);
+  if (!installation) return;
+  if (resource.type !== 'api' || resource.organizationId !== installation.organization_id) throw new errors.InvalidTarget();
+  if (!ctx.oidc.params) return;
+  const asked = String(ctx.oidc.params.scope ?? '')
+    .split(' ')
+    .filter(Boolean);
+  const rejected = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
+  if (rejected) throw new errors.InvalidScope('requested scope is not granted', rejected);
+  // The grant handler reads `params.scope` after this and keeps only the scopes the resource lists.
+  if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
+}
+
+/** Returns the maximum scopes grantable to a token for the authenticated client. */
+function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
+  const kind = clientKindOf(client);
+  if (kind === 'lti') return ltiInstallationOf(client)?.granted_scopes ?? [];
+  if (kind !== 'service') return accessScopes.offered;
+  const key = presentedKeys.get(ctx);
+  // No recorded key means client authentication did not run for this request: grant nothing.
+  if (!key) return [];
+  return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
+}
+
+/** The code or refresh token that `findAccount` receives at the token endpoint. */
+interface GrantSource {
+  clientId?: string;
+  grantId?: string;
+  resource?: unknown;
+}
+
+/** Verifies grant policy during code exchange or refresh, revoking the grant on policy rejection. */
+async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
+  if (!source) {
+    const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
+    return !!user;
+  }
+  const organizationIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.organizationId : null));
+  if (!organizationIds.every((organizationId): organizationId is string => !!organizationId)) return false;
+
+  const signIn = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : undefined;
+  if (!signIn) return false;
+  let rejection: string | null = null;
+  for (const organizationId of organizationIds) {
+    rejection ??= await usedGrantRejection({ userId: sub, clientId: source.clientId ?? '', organizationId }, signIn.connectionId);
+  }
+  if (!rejection) return true;
+  if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
+  log.info('OAuth grant rejected', { rejection, grantId: source.grantId });
+  return false;
+}
+
+/** Computes RFC 8176 `amr` values from recorded grant sign-in metadata. */
+function amrOfStamp(authMethod: string | null, proof: string | null) {
+  const method = knownAuthMethods.find((known) => known === authMethod);
+  const stamp = stepUpProofs.find((known) => known === proof) ?? null;
+  return method ? amrOf(method, stamp) : [];
 }
 
 class TooManyFetches extends Error {

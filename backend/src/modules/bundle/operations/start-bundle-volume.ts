@@ -34,8 +34,64 @@ const bundleStartWindowMs = (appConfig.retention.unfinishedDays * 24 * 60 * 60 *
 /** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
+/**
+ * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
+ * @throws AppError 404 for a bundle the caller may not read, and alike for a missing or unreadable file.
+ * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
+ * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
+ * @throws AppError 400 `invalid_request` for a rejected path, a file listed twice or a volume number out of range.
+ * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
+ * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_rejected'` when Transloadit rejects the Assembly.
+ */
+export async function startBundleVolumeOp(
+  ctx: OrgContext,
+  bundleId: string,
+  input: StartVolumeInput,
+): Promise<{ tusUrl: string; assemblyUrl: string; bundle: BundleResponse }> {
+  const { volume, files, textCount, textBytes } = input;
+  requireSafeFiles(files);
+
+  const claim = await claimVolume(ctx, bundleId, input);
+  if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, servedRow(bundlesTable, claim.target.bundle)) };
+
+  let assembly: CreatedAssembly;
+  try {
+    const imports = await Promise.all(
+      claim.files.map(async ({ path, key, bucketName }) => ({ url: await getFetchUrlFromKey(key, bucketName), path })),
+    );
+    assembly = await createBundleAssembly({
+      imports,
+      textCount,
+      textBytes,
+      notifyUrl: bundleNotifyUrl(claim.bundle, volume, claim.token.raw),
+      storeKey: claim.storeKey,
+      archiveName: safeFileName(`${claim.bundle.name}-${volume}`),
+    });
+  } catch (error) {
+    await releaseClaim(ctx, claim);
+    if (error instanceof RangeError) throw bundleRequestRejected('params_too_large');
+    log.warn('Bundle volume could not start its Assembly', { bundleId, volume, code: error instanceof TransloaditError ? error.code : 'unknown' });
+    throw bundleUnavailable('packer_rejected');
+  }
+
+  let recorded: BundleModel | undefined;
+  try {
+    recorded = await recordAssembly(ctx, claim, assembly);
+  } catch (error) {
+    await cancelAssembly(assembly.statusUrl);
+    throw error;
+  }
+  if (!recorded) {
+    await cancelAssembly(assembly.statusUrl);
+    throw bundleStatusRejected('claim_lost');
+  }
+
+  log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });
+  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await withActorRef(ctx, servedRow(bundlesTable, recorded)) };
+}
+
 /** Paths compare in any letter case, and a file listed twice is rejected: the packer would fetch and zip it twice. */
-const requireSafeFiles = (files: StartVolumeInput['files']) => {
+function requireSafeFiles(files: StartVolumeInput['files']) {
   const paths = new Set<string>();
   const named = new Set<string>();
   for (const { attachmentId, path } of files) {
@@ -47,16 +103,6 @@ const requireSafeFiles = (files: StartVolumeInput['files']) => {
     paths.add(key);
     named.add(attachmentId);
   }
-};
-
-type BundleWrite = Partial<Pick<BundleModel, 'volumes' | 'keys' | 'assemblies'>>;
-
-/** Writes a step of the start: fields only the server writes, which leave the stored `stx` alone. */
-async function writeStart(txCtx: ActorContext, bundle: BundleModel, values: BundleWrite) {
-  const updated = await updateBundle(txCtx, { id: bundle.id, values: { ...values, ...updateStamps(txCtx.var.actor.id) } });
-  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
-  await dispatchMutation(txCtx, 'bundle.updated', { before: [bundle], after: [updated] });
-  return updated;
 }
 
 /** A volume whose start this request holds, with the bundle as the claim left it. */
@@ -132,6 +178,25 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
   });
 }
 
+type BundleWrite = Partial<Pick<BundleModel, 'volumes' | 'keys' | 'assemblies'>>;
+
+/** Writes a step of the start: fields only the server writes, which leave the stored `stx` alone. */
+async function writeStart(txCtx: ActorContext, bundle: BundleModel, values: BundleWrite) {
+  const updated = await updateBundle(txCtx, { id: bundle.id, values: { ...values, ...updateStamps(txCtx.var.actor.id) } });
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'bundle' });
+  await dispatchMutation(txCtx, 'bundle.updated', { before: [bundle], after: [updated] });
+  return updated;
+}
+
+/** Sets a claimed volume back to pending while the claim holds; its zip key stays. */
+async function releaseClaim(ctx: OrgContext, claim: Claim) {
+  await tenantWrite(ctx, async (txCtx) => {
+    const locked = await lockHeldClaim(txCtx, ctx, claim);
+    if (!locked) return;
+    await writeStart(txCtx, locked.bundle, { volumes: locked.bundle.volumes.with(claim.volume - 1, pendingVolume) });
+  });
+}
+
 /** Locks the bundle; undefined when the bundle was deleted or its volume left `starting` meanwhile. */
 async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }, volume }: Claim) {
   const bundle = await lockBundle(txCtx, { id, organizationId: ctx.var.organizationId });
@@ -150,69 +215,4 @@ async function recordAssembly(ctx: OrgContext, claim: Claim, assembly: CreatedAs
     const volumes = bundle.volumes.with(claim.volume - 1, { ...current, status: 'uploading' });
     return writeStart(txCtx, bundle, { volumes, assemblies: { ...bundle.assemblies, [claim.volume]: recorded } });
   });
-}
-
-/** Sets a claimed volume back to pending while the claim holds; its zip key stays. */
-async function releaseClaim(ctx: OrgContext, claim: Claim) {
-  await tenantWrite(ctx, async (txCtx) => {
-    const locked = await lockHeldClaim(txCtx, ctx, claim);
-    if (!locked) return;
-    await writeStart(txCtx, locked.bundle, { volumes: locked.bundle.volumes.with(claim.volume - 1, pendingVolume) });
-  });
-}
-
-/**
- * Starts one volume's packing; no transaction waits on Transloadit, and the Assembly params never leave the server.
- * @throws AppError 404 for a bundle the caller may not read, and alike for a missing or unreadable file.
- * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
- * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
- * @throws AppError 400 `invalid_request` for a rejected path, a file listed twice or a volume number out of range.
- * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
- * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_rejected'` when Transloadit rejects the Assembly.
- */
-export async function startBundleVolumeOp(
-  ctx: OrgContext,
-  bundleId: string,
-  input: StartVolumeInput,
-): Promise<{ tusUrl: string; assemblyUrl: string; bundle: BundleResponse }> {
-  const { volume, files, textCount, textBytes } = input;
-  requireSafeFiles(files);
-
-  const claim = await claimVolume(ctx, bundleId, input);
-  if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, servedRow(bundlesTable, claim.target.bundle)) };
-
-  let assembly: CreatedAssembly;
-  try {
-    const imports = await Promise.all(
-      claim.files.map(async ({ path, key, bucketName }) => ({ url: await getFetchUrlFromKey(key, bucketName), path })),
-    );
-    assembly = await createBundleAssembly({
-      imports,
-      textCount,
-      textBytes,
-      notifyUrl: bundleNotifyUrl(claim.bundle, volume, claim.token.raw),
-      storeKey: claim.storeKey,
-      archiveName: safeFileName(`${claim.bundle.name}-${volume}`),
-    });
-  } catch (error) {
-    await releaseClaim(ctx, claim);
-    if (error instanceof RangeError) throw bundleRequestRejected('params_too_large');
-    log.warn('Bundle volume could not start its Assembly', { bundleId, volume, code: error instanceof TransloaditError ? error.code : 'unknown' });
-    throw bundleUnavailable('packer_rejected');
-  }
-
-  let recorded: BundleModel | undefined;
-  try {
-    recorded = await recordAssembly(ctx, claim, assembly);
-  } catch (error) {
-    await cancelAssembly(assembly.statusUrl);
-    throw error;
-  }
-  if (!recorded) {
-    await cancelAssembly(assembly.statusUrl);
-    throw bundleStatusRejected('claim_lost');
-  }
-
-  log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });
-  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await withActorRef(ctx, servedRow(bundlesTable, recorded)) };
 }

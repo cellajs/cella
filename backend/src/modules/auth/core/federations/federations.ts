@@ -14,28 +14,28 @@ export interface Federation extends FederationConfig {
   redirectUri: string;
 }
 
-const clientOf = (key: FederationKey) => {
+/** Whether this deployment holds a client for the federation: without one, no connection can be created or used. */
+export function isFederationConfigured(key: FederationKey): boolean {
+  const { clientId, clientSecret } = clientOf(key);
+  return !!clientId && !!clientSecret;
+}
+
+function clientOf(key: FederationKey) {
   const values: Record<string, unknown> = env;
   const read = (suffix: string) => {
     const value = values[`SSO_${key.toUpperCase()}_${suffix}`];
     return typeof value === 'string' ? value : undefined;
   };
   return { clientId: read('CLIENT_ID'), clientSecret: read('CLIENT_SECRET') };
-};
-
-/** Whether this deployment holds a client for the federation: without one, no connection can be created or used. */
-export const isFederationConfigured = (key: FederationKey): boolean => {
-  const { clientId, clientSecret } = clientOf(key);
-  return !!clientId && !!clientSecret;
-};
+}
 
 /**
  * The federation with its client.
  * @throws AppError 400 `sso_not_configured` when the deployment holds no client for it.
  */
-export const getFederation = (key: FederationKey): Federation => {
+export function getFederation(key: FederationKey): Federation {
   const { clientId, clientSecret } = clientOf(key);
   if (!clientId || !clientSecret) throw new AppError(400, 'sso_not_configured', 'error', { meta: { authMethod: key } });
 
   return { ...appConfig.federations[key], key, clientId, clientSecret, redirectUri: `${appConfig.apiAuthUrl}/sso/callback` };
-};
+}

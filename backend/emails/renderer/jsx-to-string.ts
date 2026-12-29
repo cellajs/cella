@@ -10,19 +10,6 @@ import { escapeAttribute, escapeText } from './escape-string.js';
 import { isValidElement } from './is-valid-element.js';
 import { stringifyStyles } from './stringify-styles.js';
 
-const renderSuspense = async (children: ReactNode[]): ReturnType<typeof jsxToString> => {
-  try {
-    const result = await jsxToString(children);
-    return result;
-  } catch (error) {
-    if (error instanceof Promise) {
-      await error;
-      return renderSuspense(children);
-    }
-    throw error;
-  }
-};
-
 /**
  * Slightly modified version of Hyperons's
  * [`renderToString`](https://github.com/i-like-robots/hyperons/blob/main/src/render-to-string.js).
@@ -158,6 +145,19 @@ export async function jsxToString(element: ReactNode): Promise<string> {
     throw new Error(`Unsupported JSX element type ${JSON.stringify(type)}`);
   }
   return '';
+}
+
+async function renderSuspense(children: ReactNode[]): ReturnType<typeof jsxToString> {
+  try {
+    const result = await jsxToString(children);
+    return result;
+  } catch (error) {
+    if (error instanceof Promise) {
+      await error;
+      return renderSuspense(children);
+    }
+    throw error;
+  }
 }
 
 function isIterable(node: unknown): node is Iterable<unknown> {

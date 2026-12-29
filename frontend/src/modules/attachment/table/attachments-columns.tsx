@@ -32,17 +32,7 @@ import { cn } from '~/utils/cn';
 const viewsTracked = isSeenTracked('attachment');
 const numbered = numberedProductTypes.includes('attachment');
 
-/** Views are only counted inside the unseen-count retention window; older rows read 0. */
-const isOutsideSeenWindow = (createdAt: string | null | undefined) => {
-  if (!createdAt) return false;
-
-  const createdTime = new Date(createdAt).getTime();
-  if (Number.isNaN(createdTime)) return false;
-
-  return Date.now() - createdTime > seenWindowMs;
-};
-
-export const useAttachmentsColumns = () => {
+export function useAttachmentsColumns() {
   const { t } = useTranslation();
 
   const can = useCan();
@@ -216,4 +206,14 @@ export const useAttachmentsColumns = () => {
   ];
 
   return useColumnVisibility(columns);
-};
+}
+
+/** Views are only counted inside the unseen-count retention window; older rows read 0. */
+function isOutsideSeenWindow(createdAt: string | null | undefined) {
+  if (!createdAt) return false;
+
+  const createdTime = new Date(createdAt).getTime();
+  if (Number.isNaN(createdTime)) return false;
+
+  return Date.now() - createdTime > seenWindowMs;
+}

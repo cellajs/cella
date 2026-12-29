@@ -35,15 +35,6 @@ const exportedIdNames: Record<string, string | null> = {
   sessionId: null,
 };
 
-function withExportedIdNames(fields: Attributes): Attributes {
-  const attributes: Attributes = {};
-  for (const [key, value] of Object.entries(fields)) {
-    const exported = Object.hasOwn(exportedIdNames, key) ? exportedIdNames[key] : key;
-    if (exported === key || (exported && !Object.hasOwn(fields, exported))) attributes[exported] = value;
-  }
-  return attributes;
-}
-
 /** The OTel log record of a line's fields. It holds no time or trace: emitted inside the log call, it takes that moment and the active span. */
 export function toLogRecord(line: Record<string, unknown>): LogRecord {
   const { time, level, hostname, pid, msg, trace_id, span_id, ...fields } = line;
@@ -54,4 +45,13 @@ export function toLogRecord(line: Record<string, unknown>): LogRecord {
     severityText: label.toLowerCase(),
     attributes: { ...withExportedIdNames(fields), ...exceptionAttributes(line) },
   };
+}
+
+function withExportedIdNames(fields: Attributes): Attributes {
+  const attributes: Attributes = {};
+  for (const [key, value] of Object.entries(fields)) {
+    const exported = Object.hasOwn(exportedIdNames, key) ? exportedIdNames[key] : key;
+    if (exported === key || (exported && !Object.hasOwn(fields, exported))) attributes[exported] = value;
+  }
+  return attributes;
 }

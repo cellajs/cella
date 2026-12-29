@@ -30,7 +30,7 @@ export const fetchApp = async (path: string, init?: RequestInit) =>
   (await import('#/routes')).apiApp.fetch(new Request(`http://localhost${path}`, init));
 
 /** The storage exchange a login or launch page carries in its body. */
-export const pageExchange = (page: string) => {
+export function pageExchange(page: string) {
   return JSON.parse(decodeHtml(/data-exchange="([^"]*)"/.exec(page)?.[1] ?? '{}')) as {
     subject: string;
     key: string;
@@ -39,7 +39,7 @@ export const pageExchange = (page: string) => {
     origin: string;
     target?: string;
   };
-};
+}
 
 /** Resolves every host to the loopback address, where the test listeners respond. */
 export const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
@@ -190,10 +190,10 @@ export async function registerAppAtItself(issuer: string) {
 }
 
 /** The login initiation in a started launch's URL: the LTI tool's login URL and the params of its query. */
-export const loginInitiationOf = (launchUrl: string) => {
+export function loginInitiationOf(launchUrl: string) {
   const { origin, pathname, searchParams } = new URL(launchUrl);
   return { action: `${origin}${pathname}`, fields: Object.fromEntries(searchParams) };
-};
+}
 
 /** Plays a launch of the platform's tab in a browser signed in by `cookie`; the test keeps the platform's storage. */
 export async function launchLtiTab(

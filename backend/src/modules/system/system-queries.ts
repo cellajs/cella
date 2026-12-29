@@ -31,14 +31,14 @@ export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds
     );
 
 /** The user's system role row when they hold `role`; undefined otherwise. */
-export const findSystemRole = async (ctx: DbContext, { userId, role }: { userId: string; role: SystemRoleModel['role'] }) => {
+export async function findSystemRole(ctx: DbContext, { userId, role }: { userId: string; role: SystemRoleModel['role'] }) {
   const rows = await ctx.var.db
     .select({ role: systemRolesTable.role })
     .from(systemRolesTable)
     .where(and(eq(systemRolesTable.userId, userId), eq(systemRolesTable.role, role)))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** Which of these users hold `role`. */
 export const findSystemRoleHolders = async (ctx: DbContext, { userIds, role }: { userIds: string[]; role: SystemRoleModel['role'] }) =>

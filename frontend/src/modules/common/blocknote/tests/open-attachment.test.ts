@@ -40,13 +40,13 @@ const pdf = 'application/pdf';
 const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** A file block and its row; `converted` is the type of the PDF copy the upload made of it. */
-const fileBlock = (name: string, mimeType: string, converted: string | null): CustomBlock => {
+function fileBlock(name: string, mimeType: string, converted: string | null): CustomBlock {
   const keys = { original: 'org/file', ...(converted && { converted: 'org/file.pdf' }) };
   rows.set(id, { id, ...context, publicBucket: false, contentType: mimeType, convertedContentType: converted, keys });
   const size = { size: 0, width: 0, height: 0 };
   const props = { name, mimeType, url: id, attachmentId: id, ...size, excerpt: '', caption: '', backgroundColor: 'default' } as const;
   return { id: 'block-1', type: 'file', content: undefined, children: [], props };
-};
+}
 
 const opened = (): CarouselItemData => openAttachmentDialog.mock.calls[0][0].attachments[0];
 

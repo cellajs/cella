@@ -33,18 +33,6 @@ const editEveryMs = 100;
 const beforeMs = 1_000;
 const afterMs = 3_000;
 
-/** Restores the target's seeded membership: later scenarios sign in as the target too. */
-async function restoreMembership(): Promise<void> {
-  const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
-  try {
-    await pool.query('DELETE FROM memberships WHERE user_id = $1 AND organization_id = $2', [userId(targetUser), benchOrgId]);
-    const row = { ...loadtestOrgMembership(targetUser), createdAt: new Date().toISOString() };
-    await insertSeedRows(pool, 'memberships', [row]);
-  } finally {
-    await pool.end();
-  }
-}
-
 /**
  * After the target's removal, a frame it hears that identifies a row past the frontier, or a read that succeeds for it, is a leak.
  * The target also replays the bystander's last range fetch, which must be rejected.
@@ -132,5 +120,17 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
     await writer;
     await Promise.all([target, bystander, revoker].map((client) => client.disconnect()));
     await restoreMembership();
+  }
+}
+
+/** Restores the target's seeded membership: later scenarios sign in as the target too. */
+async function restoreMembership(): Promise<void> {
+  const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
+  try {
+    await pool.query('DELETE FROM memberships WHERE user_id = $1 AND organization_id = $2', [userId(targetUser), benchOrgId]);
+    const row = { ...loadtestOrgMembership(targetUser), createdAt: new Date().toISOString() };
+    await insertSeedRows(pool, 'memberships', [row]);
+  } finally {
+    await pool.end();
   }
 }

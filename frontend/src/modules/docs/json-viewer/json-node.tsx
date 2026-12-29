@@ -14,15 +14,6 @@ import { describeNode, isDescriptionKeyword, type JsonPath, matchRowPaths } from
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-interface NodeKeyProps {
-  keyName: string | number | false;
-  showKeyQuotes: boolean;
-  isObjectValue: boolean;
-  hasSelfRequired: boolean;
-  openapiMode?: 'spec' | 'schema';
-  ref?: Ref<HTMLSpanElement>;
-}
-
 const colon = <span className="text-muted-foreground mr-1">:</span>;
 
 const jsonSchemaTypes = new Set(['string', 'number', 'integer', 'boolean', 'array', 'object', 'null', 'any']);
@@ -39,160 +30,10 @@ const partClass = {
   matchBadge: tw('bg-(--match-bg) text-(--match-fg)'),
 };
 
-function NodeKey({ keyName, showKeyQuotes, isObjectValue, hasSelfRequired, openapiMode, ref }: NodeKeyProps) {
-  if (keyName === false) return null;
-
-  if (typeof keyName === 'number') {
-    return (
-      <span>
-        <span ref={ref} className={partClass.index}>
-          {keyName}
-        </span>
-        {colon}
-      </span>
-    );
-  }
-
-  // Dictionary key from additionalProperties, written as [key].
-  const isDictionaryKey = openapiMode === 'schema' && keyName.startsWith('[') && keyName.endsWith(']');
-  const isMuted = isDictionaryKey || (openapiMode === 'schema' && !isObjectValue);
-
-  return (
-    // One unit: the colon never wraps away from its key.
-    <span className="wrap-anywhere">
-      <span ref={ref} className={cn(isMuted ? 'text-muted-foreground' : partClass.key, isDictionaryKey && 'italic')}>
-        <HighlightText text={showKeyQuotes && !isDictionaryKey ? `"${keyName}"` : keyName} />
-      </span>
-      {hasSelfRequired && <SchemaBadge className="text-muted-foreground ml-1.5">required</SchemaBadge>}
-      {colon}
-    </span>
-  );
-}
-
 const quote = <span className="group-data-[openapi-mode=schema]/json-viewer:hidden">"</span>;
-
-interface PrimitiveTextProps {
-  value: unknown;
-  /** Cuts a longer string to this many characters and an ellipsis. */
-  maxLength?: number;
-}
-
-function PrimitiveText({ value, maxLength }: PrimitiveTextProps) {
-  if (typeof value === 'string') {
-    const isCut = maxLength !== undefined && value.length > maxLength;
-    return (
-      <span className={partClass.string}>
-        {quote}
-        <HighlightText text={isCut ? value.slice(0, maxLength) : value} />
-        {isCut && <span className="text-muted-foreground">…</span>}
-        {quote}
-      </span>
-    );
-  }
-  if (value === null || value === undefined) return <span className={partClass.null}>{String(value)}</span>;
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return (
-      <span className={typeof value === 'number' ? partClass.number : partClass.boolean}>
-        <HighlightText text={String(value)} />
-      </span>
-    );
-  }
-  return <span>{String(value)}</span>;
-}
 
 /** A longer string shows this many characters until clicked. */
 const collapseStringsAfter = 200;
-
-function PrimitiveValue({ value, openapiMode }: { value: unknown; openapiMode?: 'spec' | 'schema' }) {
-  const { t } = useTranslation();
-  const [isExpanded, setIsExpanded] = useState(false);
-
-  if (typeof value !== 'string') return <PrimitiveText value={value} />;
-  if (openapiMode === 'schema' && jsonSchemaTypes.has(value)) return <SchemaType>{value}</SchemaType>;
-  if (value.length <= collapseStringsAfter) return <PrimitiveText value={value} />;
-
-  const toggle = () => setIsExpanded((prev) => !prev);
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: text inside a real button cannot be selected to copy.
-    <span
-      className="focus-effect cursor-pointer rounded"
-      role="button"
-      tabIndex={0}
-      aria-expanded={isExpanded}
-      onClick={toggle}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        toggle();
-      }}
-      title={t(isExpanded ? 'c:collapse' : 'c:expand')}
-    >
-      <PrimitiveText value={value} maxLength={isExpanded ? undefined : collapseStringsAfter} />
-    </span>
-  );
-}
-
-/** Follows a local `$ref`, such as '#/components/schemas/User', to its node. */
-function RefButton({ refPath }: { refPath: string }) {
-  const { setTargetPath } = useJsonViewerContext();
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setTargetPath(refPath.slice(2).split('/'));
-      }}
-      className="link-reveal text-primary cursor-pointer text-left text-sm wrap-anywhere"
-    >
-      "{refPath}"
-    </button>
-  );
-}
-
-interface CollapsedPreviewProps {
-  itemCount: number;
-  closeBracket: string;
-  hiddenMatchCount: number;
-}
-
-function CollapsedPreview({ itemCount, closeBracket, hiddenMatchCount }: CollapsedPreviewProps) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <span className="text-muted-foreground mx-1.5 text-xs whitespace-nowrap italic">{t('c:item_count', { count: itemCount })}</span>
-      <span className={partClass.bracket}>{closeBracket}</span>
-      {hiddenMatchCount > 0 && (
-        <span className={cn(partClass.matchBadge, 'ml-1.5 rounded px-1.5 py-0.5 text-sm font-medium')} title={t('c:matches_collapsed.text')}>
-          {t('c:match_count', { count: hiddenMatchCount })}
-        </span>
-      )}
-    </>
-  );
-}
-
-function CopyNodeButton({ value }: { value: unknown }) {
-  const { t } = useTranslation();
-  const { copied, copyToClipboard } = useCopyToClipboard(2000);
-
-  const handleCopy = (event: MouseEvent) => {
-    event.stopPropagation();
-    void copyToClipboard(JSON.stringify(value, null, 2), event.currentTarget);
-  };
-
-  return (
-    // Absolute in the padding its row reserves: as a flex item it would wrap onto an empty line
-    <button
-      type="button"
-      className="focus-effect hover:bg-hover absolute end-0.5 top-px inline-flex h-lh cursor-pointer items-center justify-center rounded px-0.5 opacity-0 transition-opacity group-hover/node:opacity-60 hover:opacity-100 focus-visible:opacity-100"
-      onClick={handleCopy}
-      aria-label={t('c:copy')}
-      title={t('c:copy')}
-    >
-      <CopiedIcon copied={copied} icon={CopyIcon} />
-    </button>
-  );
-}
 
 // Adjacent spans leave no place to break: each label of the row wraps as one flex item.
 const labelRowClass = tw('flex flex-wrap items-baseline');
@@ -366,5 +207,164 @@ export function JsonNode({ value, path, keyName, depth, visualDepth }: JsonNodeP
         </div>
       )}
     </div>
+  );
+}
+
+interface NodeKeyProps {
+  keyName: string | number | false;
+  showKeyQuotes: boolean;
+  isObjectValue: boolean;
+  hasSelfRequired: boolean;
+  openapiMode?: 'spec' | 'schema';
+  ref?: Ref<HTMLSpanElement>;
+}
+
+function NodeKey({ keyName, showKeyQuotes, isObjectValue, hasSelfRequired, openapiMode, ref }: NodeKeyProps) {
+  if (keyName === false) return null;
+
+  if (typeof keyName === 'number') {
+    return (
+      <span>
+        <span ref={ref} className={partClass.index}>
+          {keyName}
+        </span>
+        {colon}
+      </span>
+    );
+  }
+
+  // Dictionary key from additionalProperties, written as [key].
+  const isDictionaryKey = openapiMode === 'schema' && keyName.startsWith('[') && keyName.endsWith(']');
+  const isMuted = isDictionaryKey || (openapiMode === 'schema' && !isObjectValue);
+
+  return (
+    // One unit: the colon never wraps away from its key.
+    <span className="wrap-anywhere">
+      <span ref={ref} className={cn(isMuted ? 'text-muted-foreground' : partClass.key, isDictionaryKey && 'italic')}>
+        <HighlightText text={showKeyQuotes && !isDictionaryKey ? `"${keyName}"` : keyName} />
+      </span>
+      {hasSelfRequired && <SchemaBadge className="text-muted-foreground ml-1.5">required</SchemaBadge>}
+      {colon}
+    </span>
+  );
+}
+
+/** Follows a local `$ref`, such as '#/components/schemas/User', to its node. */
+function RefButton({ refPath }: { refPath: string }) {
+  const { setTargetPath } = useJsonViewerContext();
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setTargetPath(refPath.slice(2).split('/'));
+      }}
+      className="link-reveal text-primary cursor-pointer text-left text-sm wrap-anywhere"
+    >
+      "{refPath}"
+    </button>
+  );
+}
+
+function PrimitiveValue({ value, openapiMode }: { value: unknown; openapiMode?: 'spec' | 'schema' }) {
+  const { t } = useTranslation();
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  if (typeof value !== 'string') return <PrimitiveText value={value} />;
+  if (openapiMode === 'schema' && jsonSchemaTypes.has(value)) return <SchemaType>{value}</SchemaType>;
+  if (value.length <= collapseStringsAfter) return <PrimitiveText value={value} />;
+
+  const toggle = () => setIsExpanded((prev) => !prev);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: text inside a real button cannot be selected to copy.
+    <span
+      className="focus-effect cursor-pointer rounded"
+      role="button"
+      tabIndex={0}
+      aria-expanded={isExpanded}
+      onClick={toggle}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        toggle();
+      }}
+      title={t(isExpanded ? 'c:collapse' : 'c:expand')}
+    >
+      <PrimitiveText value={value} maxLength={isExpanded ? undefined : collapseStringsAfter} />
+    </span>
+  );
+}
+
+interface PrimitiveTextProps {
+  value: unknown;
+  /** Cuts a longer string to this many characters and an ellipsis. */
+  maxLength?: number;
+}
+
+function PrimitiveText({ value, maxLength }: PrimitiveTextProps) {
+  if (typeof value === 'string') {
+    const isCut = maxLength !== undefined && value.length > maxLength;
+    return (
+      <span className={partClass.string}>
+        {quote}
+        <HighlightText text={isCut ? value.slice(0, maxLength) : value} />
+        {isCut && <span className="text-muted-foreground">…</span>}
+        {quote}
+      </span>
+    );
+  }
+  if (value === null || value === undefined) return <span className={partClass.null}>{String(value)}</span>;
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return (
+      <span className={typeof value === 'number' ? partClass.number : partClass.boolean}>
+        <HighlightText text={String(value)} />
+      </span>
+    );
+  }
+  return <span>{String(value)}</span>;
+}
+
+interface CollapsedPreviewProps {
+  itemCount: number;
+  closeBracket: string;
+  hiddenMatchCount: number;
+}
+
+function CollapsedPreview({ itemCount, closeBracket, hiddenMatchCount }: CollapsedPreviewProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className="text-muted-foreground mx-1.5 text-xs whitespace-nowrap italic">{t('c:item_count', { count: itemCount })}</span>
+      <span className={partClass.bracket}>{closeBracket}</span>
+      {hiddenMatchCount > 0 && (
+        <span className={cn(partClass.matchBadge, 'ml-1.5 rounded px-1.5 py-0.5 text-sm font-medium')} title={t('c:matches_collapsed.text')}>
+          {t('c:match_count', { count: hiddenMatchCount })}
+        </span>
+      )}
+    </>
+  );
+}
+
+function CopyNodeButton({ value }: { value: unknown }) {
+  const { t } = useTranslation();
+  const { copied, copyToClipboard } = useCopyToClipboard(2000);
+
+  const handleCopy = (event: MouseEvent) => {
+    event.stopPropagation();
+    void copyToClipboard(JSON.stringify(value, null, 2), event.currentTarget);
+  };
+
+  return (
+    // Absolute in the padding its row reserves: as a flex item it would wrap onto an empty line
+    <button
+      type="button"
+      className="focus-effect hover:bg-hover absolute end-0.5 top-px inline-flex h-lh cursor-pointer items-center justify-center rounded px-0.5 opacity-0 transition-opacity group-hover/node:opacity-60 hover:opacity-100 focus-visible:opacity-100"
+      onClick={handleCopy}
+      aria-label={t('c:copy')}
+      title={t('c:copy')}
+    >
+      <CopiedIcon copied={copied} icon={CopyIcon} />
+    </button>
   );
 }

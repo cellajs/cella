@@ -5,74 +5,11 @@ import type { OpenApiSchema, OpenApiSpec } from './types.ts';
 
 const schemaRefPrefix = '#/components/schemas/';
 
-function resolveRef(ref: string, spec: OpenApiSpec): OpenApiSchema | undefined {
-  return ref.startsWith(schemaRefPrefix) ? spec.components?.schemas?.[ref.slice(schemaRefPrefix.length)] : undefined;
-}
+const numericConstraints = ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const;
 
-interface NullableReference {
-  type: readonly string[];
-  ref: string;
-  targetDescription?: string;
-}
-
-/** Matches a schema whose only alternatives are a `$ref` and null, which a caller collapses to a nullable type. */
-function matchNullableReference(schema: OpenApiSchema, spec: OpenApiSpec): NullableReference | undefined {
-  if (schema.anyOf && schema.oneOf) return undefined;
-  const alternatives = schema.anyOf ?? schema.oneOf;
-  if (alternatives?.length !== 2) return undefined;
-
-  const referenced = alternatives.find((candidate) => candidate.$ref);
-  const nullable = alternatives.find((candidate) => candidate.type === 'null');
-  if (!referenced?.$ref || !nullable || referenced === nullable) return undefined;
-
-  const target = resolveRef(referenced.$ref, spec);
-  const targetType = target?.type ?? (target?.properties ? 'object' : undefined);
-  if (!targetType) return undefined;
-
-  const types = Array.isArray(targetType) ? targetType : [targetType];
-  return {
-    type: [...new Set([...types, 'null'])],
-    ref: referenced.$ref,
-    ...(target?.description && { targetDescription: target.description }),
-  };
-}
-
-/** Matches an allOf node that holds one `$ref` and nothing beside it but descriptions: a reference with a description of its own. */
-function matchDescribedReference(schema: OpenApiSchema): { reference: OpenApiSchema; description: string | undefined } | undefined {
-  const { allOf = [], ...own } = schema;
-  const [reference, ...otherReferences] = allOf.filter((member) => member.$ref);
-  const notes = [...allOf.filter((member) => !member.$ref), own];
-  if (!reference || otherReferences.length > 0 || notes.some((note) => Object.keys(note).some((key) => key !== 'description'))) return undefined;
-  return { reference, description: notes.findLast((note) => note.description)?.description };
-}
-
-interface FlatAllOf {
-  members: OpenApiSchema[];
-  /** Every `$ref` among the members, nested ones included, the base first. */
-  refs: string[];
-}
-
-/** The schemas an allOf node combines: each member, a `$ref` or nested allOf replaced once by what it holds, then the node's own keywords. */
-function flattenAllOf(schema: OpenApiSchema, spec: OpenApiSpec, flat: FlatAllOf = { members: [], refs: [] }): FlatAllOf {
-  for (const member of schema.allOf ?? []) {
-    if (member.$ref && flat.refs.includes(member.$ref)) continue;
-    if (member.$ref) flat.refs.push(member.$ref);
-    flattenAllOf((member.$ref && resolveRef(member.$ref, spec)) || member, spec, flat);
-  }
-  flat.members.push(schema);
-  return flat;
-}
-
-/** Later members override earlier properties, type, description and additionalProperties, and required arrays are combined. */
-function mergeAllOf(members: readonly OpenApiSchema[]): OpenApiSchema {
-  const properties: NonNullable<OpenApiSchema['properties']> = Object.assign({}, ...members.map((member) => member.properties));
-  return {
-    type: members.findLast((member) => member.type)?.type ?? 'object',
-    properties: Object.keys(properties).length > 0 ? properties : undefined,
-    required: members.flatMap((member) => member.required ?? []),
-    description: members.findLast((member) => member.description)?.description,
-    additionalProperties: members.findLast((member) => member.additionalProperties !== undefined)?.additionalProperties,
-  };
+/** Resolves a top-level schema: a response body, a request body, or a component schema. */
+export function resolveSchema(schema: OpenApiSchema, spec: OpenApiSpec): GenSchema {
+  return resolveNode(schema, spec, { nested: false });
 }
 
 interface ResolveOptions {
@@ -80,14 +17,6 @@ interface ResolveOptions {
   nested: boolean;
   /** Set for a property or parameter that must be present. */
   required?: boolean;
-}
-
-const numericConstraints = ['minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const;
-
-function copyDefined<K extends keyof GenSchema>(source: GenSchema, target: GenSchema, keys: readonly K[]) {
-  for (const key of keys) {
-    if (source[key] !== undefined) target[key] = source[key];
-  }
 }
 
 /** Dereferences $refs, folds the required array into inline flags, and keeps reference metadata on the node. */
@@ -176,9 +105,80 @@ function resolveNode(
   return result;
 }
 
-/** Resolves a top-level schema: a response body, a request body, or a component schema. */
-export function resolveSchema(schema: OpenApiSchema, spec: OpenApiSpec): GenSchema {
-  return resolveNode(schema, spec, { nested: false });
+function resolveRef(ref: string, spec: OpenApiSpec): OpenApiSchema | undefined {
+  return ref.startsWith(schemaRefPrefix) ? spec.components?.schemas?.[ref.slice(schemaRefPrefix.length)] : undefined;
+}
+
+interface NullableReference {
+  type: readonly string[];
+  ref: string;
+  targetDescription?: string;
+}
+
+/** Matches a schema whose only alternatives are a `$ref` and null, which a caller collapses to a nullable type. */
+function matchNullableReference(schema: OpenApiSchema, spec: OpenApiSpec): NullableReference | undefined {
+  if (schema.anyOf && schema.oneOf) return undefined;
+  const alternatives = schema.anyOf ?? schema.oneOf;
+  if (alternatives?.length !== 2) return undefined;
+
+  const referenced = alternatives.find((candidate) => candidate.$ref);
+  const nullable = alternatives.find((candidate) => candidate.type === 'null');
+  if (!referenced?.$ref || !nullable || referenced === nullable) return undefined;
+
+  const target = resolveRef(referenced.$ref, spec);
+  const targetType = target?.type ?? (target?.properties ? 'object' : undefined);
+  if (!targetType) return undefined;
+
+  const types = Array.isArray(targetType) ? targetType : [targetType];
+  return {
+    type: [...new Set([...types, 'null'])],
+    ref: referenced.$ref,
+    ...(target?.description && { targetDescription: target.description }),
+  };
+}
+
+/** Matches an allOf node that holds one `$ref` and nothing beside it but descriptions: a reference with a description of its own. */
+function matchDescribedReference(schema: OpenApiSchema): { reference: OpenApiSchema; description: string | undefined } | undefined {
+  const { allOf = [], ...own } = schema;
+  const [reference, ...otherReferences] = allOf.filter((member) => member.$ref);
+  const notes = [...allOf.filter((member) => !member.$ref), own];
+  if (!reference || otherReferences.length > 0 || notes.some((note) => Object.keys(note).some((key) => key !== 'description'))) return undefined;
+  return { reference, description: notes.findLast((note) => note.description)?.description };
+}
+
+interface FlatAllOf {
+  members: OpenApiSchema[];
+  /** Every `$ref` among the members, nested ones included, the base first. */
+  refs: string[];
+}
+
+/** The schemas an allOf node combines: each member, a `$ref` or nested allOf replaced once by what it holds, then the node's own keywords. */
+function flattenAllOf(schema: OpenApiSchema, spec: OpenApiSpec, flat: FlatAllOf = { members: [], refs: [] }): FlatAllOf {
+  for (const member of schema.allOf ?? []) {
+    if (member.$ref && flat.refs.includes(member.$ref)) continue;
+    if (member.$ref) flat.refs.push(member.$ref);
+    flattenAllOf((member.$ref && resolveRef(member.$ref, spec)) || member, spec, flat);
+  }
+  flat.members.push(schema);
+  return flat;
+}
+
+/** Later members override earlier properties, type, description and additionalProperties, and required arrays are combined. */
+function mergeAllOf(members: readonly OpenApiSchema[]): OpenApiSchema {
+  const properties: NonNullable<OpenApiSchema['properties']> = Object.assign({}, ...members.map((member) => member.properties));
+  return {
+    type: members.findLast((member) => member.type)?.type ?? 'object',
+    properties: Object.keys(properties).length > 0 ? properties : undefined,
+    required: members.flatMap((member) => member.required ?? []),
+    description: members.findLast((member) => member.description)?.description,
+    additionalProperties: members.findLast((member) => member.additionalProperties !== undefined)?.additionalProperties,
+  };
+}
+
+function copyDefined<K extends keyof GenSchema>(source: GenSchema, target: GenSchema, keys: readonly K[]) {
+  for (const key of keys) {
+    if (source[key] !== undefined) target[key] = source[key];
+  }
 }
 
 /** Resolves a parameter or property schema, with its required flag inline. */

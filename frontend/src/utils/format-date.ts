@@ -39,7 +39,7 @@ type DateMiniKind = 'now' | 'count' | 'date';
 export const msFromNow = (date: string | number) => new Date(date).getTime() - Date.now();
 
 /** A compact date and what its text reads: "now", a count ("3h") or a date ("Sep 23"). */
-export const describeDateMini = (startDate: string, { ago, compact }: DateMiniOptions = {}): { text: string; kind: DateMiniKind } => {
+export function describeDateMini(startDate: string, { ago, compact }: DateMiniOptions = {}): { text: string; kind: DateMiniKind } {
   const diff = Math.abs(msFromNow(startDate));
   if (diff <= secondMs) return { text: t('c:time_mini.now'), kind: 'now' };
   if (diff >= dayMs && !compact) {
@@ -51,7 +51,7 @@ export const describeDateMini = (startDate: string, { ago, compact }: DateMiniOp
   const [unit, unitMs] = unitOf(diff);
   const count = t(`c:time_mini.${unit}s`, { count: Math.floor(diff / unitMs) });
   return { text: ago ? t('c:time_ago', { time: count }) : count, kind: 'count' };
-};
+}
 
 /**
  * `describeDateMini` as text alone.
@@ -60,11 +60,11 @@ export const describeDateMini = (startDate: string, { ago, compact }: DateMiniOp
 export const dateMini = (startDate: string, options?: DateMiniOptions) => describeDateMini(startDate, options).text;
 
 /** Distance from now in words, for inside a sentence: "3 hours ago", "in 2 days", "yesterday". */
-export const dateRelative = (date: string | number) => {
+export function dateRelative(date: string | number) {
   const diff = msFromNow(date);
   const [unit, unitMs] = unitOf(Math.abs(diff));
   return new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' }).format(Math.round(diff / unitMs), unit);
-};
+}
 
 /** The local time on a 24-hour clock: "9:05", "20:29". */
 export const clockTime = (date: Date) => `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -77,7 +77,7 @@ const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth()
  * 'day' reads "tomorrow", "Sep 23", and "Sep 23, 2024" outside this year: it fills a slot inside a sentence.
  * A caller that shows it alone, such as a table cell, wraps it in `upperFirst`.
  */
-export const dateShort = (date?: string | number | null | Date, precision: 'day' | 'minute' = 'minute') => {
+export function dateShort(date?: string | number | null | Date, precision: 'day' | 'minute' = 'minute') {
   if (!date) return null;
   const local = new Date(date);
   const now = new Date();
@@ -95,7 +95,7 @@ export const dateShort = (date?: string | number | null | Date, precision: 'day'
 
   if (!showsTime) return day;
   return `${upperFirst(day)}, ${clockTime(local)}`;
-};
+}
 
 const withClock = (date: Date, options: Intl.DateTimeFormatOptions) => `${date.toLocaleDateString(i18n.language, options)}, ${clockTime(date)}`;
 

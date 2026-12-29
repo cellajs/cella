@@ -17,7 +17,7 @@ import { organizationMembership, streamSubscriber } from './tests/stream-subscri
 /** The tests use drafts: the draft veto makes a row unreadable under any app's permission config. */
 const org = 'org-moveout-a';
 
-const fakeSubscriber = (memberships: MembershipBase[], userId: string) => {
+function fakeSubscriber(memberships: MembershipBase[], userId: string) {
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {
@@ -26,7 +26,7 @@ const fakeSubscriber = (memberships: MembershipBase[], userId: string) => {
   } as unknown as SSEStreamingApi;
 
   return { subscriber: streamSubscriber(userId, stream, memberships, org), received };
-};
+}
 
 const nullAncestorScopes = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((channelType) => [entityIdColumnKey(channelType), null]));
 

@@ -21,10 +21,10 @@ interface AuthorizationUrlParams {
 }
 
 /** The authorization URL of one code flow round trip. */
-export const authorizationUrl = async (
+export async function authorizationUrl(
   endpoint: string,
   { clientId, redirectUri, scopes, state, codeVerifier, nonce, loginHint }: AuthorizationUrlParams,
-) => {
+) {
   const url = new URL(endpoint);
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
@@ -36,7 +36,7 @@ export const authorizationUrl = async (
   url.searchParams.set('nonce', nonce);
   if (loginHint) url.searchParams.set('login_hint', loginHint);
   return url;
-};
+}
 
 /** An authorization response the callback validated. */
 export interface AuthorizationResponse {
@@ -46,11 +46,11 @@ export interface AuthorizationResponse {
 }
 
 /** The response as `validateAuthResponse` reads it, which compares `iss` with the server's issuer. */
-export const authorizationResponseParams = ({ code, state, iss }: AuthorizationResponse) => {
+export function authorizationResponseParams({ code, state, iss }: AuthorizationResponse) {
   const params = new URLSearchParams({ code, state });
   if (iss) params.set('iss', iss);
   return params;
-};
+}
 
 /** True when oauth4webapi rejected the federation's response; any other error is an internal fault. */
 export const isFederationRejection = (error: unknown): error is Error =>

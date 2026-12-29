@@ -36,16 +36,6 @@ const cdcMessageSchema = z.union([
 /** A message as CDC builds it, before the parse. */
 export type CdcMessageInput = z.input<typeof cdcMessageSchema>;
 
-function eventOf(message: z.infer<typeof cdcMessageSchema>): ActivityEvent {
-  if ('rows' in message) {
-    const { activity, ancestorIds } = message;
-    const rows = message.rows.map((row) => ({ ...row, rowData: { ...ancestorIds, ...row.rowData, organizationId: activity.organizationId } }));
-    return { ...activity, rows, rowData: null };
-  }
-  const { rowData, requestId } = message;
-  return { ...message.activity, rowData, rows: null, requestId };
-}
-
 /** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */
 export function cdcSecretRejection(presented: string | string[] | undefined): string | undefined {
   let expected: string;
@@ -245,6 +235,16 @@ class CdcSocket {
     this.wss?.close();
     this.wss = null;
   }
+}
+
+function eventOf(message: z.infer<typeof cdcMessageSchema>): ActivityEvent {
+  if ('rows' in message) {
+    const { activity, ancestorIds } = message;
+    const rows = message.rows.map((row) => ({ ...row, rowData: { ...ancestorIds, ...row.rowData, organizationId: activity.organizationId } }));
+    return { ...activity, rows, rowData: null };
+  }
+  const { rowData, requestId } = message;
+  return { ...message.activity, rowData, rows: null, requestId };
 }
 
 /** The process's one CDC socket. */

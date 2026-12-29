@@ -25,27 +25,6 @@ const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button
 
 const parentRouteId = '/_app/@{$organizationSlug}/organization';
 
-/** The toast says how many draft invitations the publish sent. */
-function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name'> }) {
-  const { t } = useTranslation();
-  const overlay = useOverlayClose();
-  const { mutate, isPending } = useOrganizationPublishMutation();
-
-  const publish = () =>
-    mutate(
-      { path: { organizationId: organization.id } },
-      {
-        onSuccess: ({ invitationCount }) => {
-          const description = invitationCount ? t('c:invitations_sent', { count: invitationCount }) : undefined;
-          toaster.success(t('c:success.publish_resource', { name: organization.name }), { description });
-          overlay?.close();
-        },
-      },
-    );
-
-  return <ConfirmForm icon={RocketIcon} label={t('c:publish')} loading={isPending} onConfirm={publish} />;
-}
-
 export function OrganizationPage({ organizationId }: { organizationId: string }) {
   const { t } = useTranslation();
 
@@ -91,4 +70,25 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
       <ChannelPageTabs header={header} parentRouteId={parentRouteId} />
     </>
   );
+}
+
+/** The toast says how many draft invitations the publish sent. */
+function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name'> }) {
+  const { t } = useTranslation();
+  const overlay = useOverlayClose();
+  const { mutate, isPending } = useOrganizationPublishMutation();
+
+  const publish = () =>
+    mutate(
+      { path: { organizationId: organization.id } },
+      {
+        onSuccess: ({ invitationCount }) => {
+          const description = invitationCount ? t('c:invitations_sent', { count: invitationCount }) : undefined;
+          toaster.success(t('c:success.publish_resource', { name: organization.name }), { description });
+          overlay?.close();
+        },
+      },
+    );
+
+  return <ConfirmForm icon={RocketIcon} label={t('c:publish')} loading={isPending} onConfirm={publish} />;
 }

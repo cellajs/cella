@@ -20,7 +20,7 @@ interface Page<T> extends ListPage<T> {
 const rowsOf = (count: number, prefix = 'row') => Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${String(i).padStart(5, '0')}` }));
 
 /** Mimics `readListPage` (backend/src/utils/list-page.ts) with an unsealed token; `cap` is the list's largest page. */
-const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pageToken }: PageRequest, cap: number): Page<T> => {
+function servePage<T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pageToken }: PageRequest, cap: number): Page<T> {
   const maxPageSize = Math.min(asked, cap);
   const position = pageToken ? (JSON.parse(pageToken) as { offset: number; anchors: string[] }) : { offset: 0, anchors: [] };
   const reach = skip || !position.anchors.length ? 0 : Math.min(10, position.offset);
@@ -40,7 +40,7 @@ const servePage = <T extends Row>(list: T[], { maxPageSize: asked, skip = 0, pag
     ...(page.length > maxPageSize && { nextPageToken: JSON.stringify(next) }),
     ...(reach > 0 && !placed && { positionLost: true as const }),
   };
-};
+}
 
 /** The backend over `list`; `signal: false` never sets `positionLost`, and `beforePage` writes between page reads. */
 function backend(
@@ -67,28 +67,28 @@ const read = async <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>, signa
   (await readWholeList((page) => fetchWithinRateLimit(() => fetchPage(page), signal), { list: 'row' })).results;
 
 /** Ids of rows that exist at both the start and the end of a read that `held` lacks. */
-const missed = (start: Row[], end: Row[], held: Row[]) => {
+function missed(start: Row[], end: Row[], held: Row[]) {
   const existing = new Set(end.map(({ id }) => id));
   const got = new Set(held.map(({ id }) => id));
   return start.filter(({ id }) => existing.has(id) && !got.has(id)).map(({ id }) => id);
-};
+}
 
 /** A read's rows, or the name of its error. */
-const outcome = async <T>(fetchPage: (page: PageRequest) => Promise<Page<T>>) => {
+async function outcome<T>(fetchPage: (page: PageRequest) => Promise<Page<T>>) {
   try {
     return { rows: await read(fetchPage) };
   } catch (error) {
     return { error: (error as Error).name };
   }
-};
+}
 
-const moveRow = (list: Row[], id: string, to: number) => {
+function moveRow(list: Row[], id: string, to: number) {
   const [row] = list.splice(
     list.findIndex((candidate) => candidate.id === id),
     1,
   );
   list.splice(to, 0, row);
-};
+}
 
 // A table CSV and an export save every row the list holds, or nothing.
 describe('readWholeList', () => {
@@ -289,7 +289,7 @@ interface KeyedRow extends Row {
   key: number;
 }
 
-const mulberry32 = (seed: number) => {
+function mulberry32(seed: number) {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -297,9 +297,9 @@ const mulberry32 = (seed: number) => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-};
+}
 
-const insertSorted = (list: KeyedRow[], row: KeyedRow) => {
+function insertSorted(list: KeyedRow[], row: KeyedRow) {
   let low = 0;
   let high = list.length;
   while (low < high) {
@@ -308,7 +308,7 @@ const insertSorted = (list: KeyedRow[], row: KeyedRow) => {
     else high = middle;
   }
   list.splice(low, 0, row);
-};
+}
 
 type Write = 'create' | 'remove' | 'removeMany' | 'moveFar' | 'moveNear';
 

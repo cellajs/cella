@@ -21,17 +21,12 @@ export interface UploadOptions extends UppyRequest {
   onDeleteImage?: () => void;
 }
 
-/** The title, with the unsaved badge while a closed dialog keeps files. */
-function KeptTitle({ title, keepId }: { title: string; keepId: string }) {
-  return <UnsavedTitle title={title} unsaved={useKeptFileCount(keepId) > 0} />;
-}
-
 const uploaderId = 'uploader';
 
 export const closeUploader = () => dialoger.getState().remove(uploaderId);
 
 /** Offline, the dialog takes images alone, and audio and screen capture wait for cloud uploads. */
-export const openUploader = async (data: UploadOptions) => {
+export async function openUploader(data: UploadOptions) {
   const isOnline = onlineManager.isOnline();
   const request: UppyRequest = {
     ...data,
@@ -59,4 +54,9 @@ export const openUploader = async (data: UploadOptions) => {
     className: 'upload-dialog-height flex flex-col sm:max-w-2xl',
     drawerOnMobile: false,
   });
-};
+}
+
+/** The title, with the unsaved badge while a closed dialog keeps files. */
+function KeptTitle({ title, keepId }: { title: string; keepId: string }) {
+  return <UnsavedTitle title={title} unsaved={useKeptFileCount(keepId) > 0} />;
+}

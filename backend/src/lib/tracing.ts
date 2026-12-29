@@ -29,6 +29,16 @@ const sessionBaggage: SpanProcessor = {
   shutdown: () => Promise.resolve(),
 };
 
+/** Backend OTel SDK; its instrumentations patch `pg` and `http` whatever loaded them first. */
+export const otel: OtelSDK = createOtelSDK({
+  service: serviceTelemetry,
+  // Without export nothing is instrumented, and a local processor alone would start a trace pipeline that exports nothing.
+  instrumentations: serviceTelemetry.sink ? instrumentations() : [],
+  spanProcessors: serviceTelemetry.sink ? [sessionBaggage, queryRequestRoute] : [],
+  // The runtime pool only: pg-boss's own pool and the maintenance pool stay out.
+  pool: { name: 'runtime', load: async () => (await import('#/db/db')).baseDb.$client },
+});
+
 /**
  * The HTTP, undici and pg instrumentations. Adding one also needs its package in the backend, whose bundle keeps @opentelemetry external.
  * Server spans come from `instrumentRequest` alone, which a listener's app mounts.
@@ -49,13 +59,3 @@ function instrumentations(): Instrumentation[] {
   for (const name of ['pg', 'http', 'https']) require(name);
   return constructed;
 }
-
-/** Backend OTel SDK; its instrumentations patch `pg` and `http` whatever loaded them first. */
-export const otel: OtelSDK = createOtelSDK({
-  service: serviceTelemetry,
-  // Without export nothing is instrumented, and a local processor alone would start a trace pipeline that exports nothing.
-  instrumentations: serviceTelemetry.sink ? instrumentations() : [],
-  spanProcessors: serviceTelemetry.sink ? [sessionBaggage, queryRequestRoute] : [],
-  // The runtime pool only: pg-boss's own pool and the maintenance pool stay out.
-  pool: { name: 'runtime', load: async () => (await import('#/db/db')).baseDb.$client },
-});

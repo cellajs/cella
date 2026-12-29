@@ -46,11 +46,11 @@ const begin = (commitLsn: string) => collectMessage(commitLsn, { tag: 'begin', x
 const commit = (commitEndLsn: string) => collectMessage(commitEndLsn, { tag: 'commit', commitEndLsn } as never);
 
 /** A replication client that takes every acknowledgement, as an open subscription does. */
-const serviceWith = (acknowledge = vi.fn(async () => true)) => {
+function serviceWith(acknowledge = vi.fn(async () => true)) {
   const stop = vi.fn(async () => {});
   replicationState.client = { acknowledge, stop } as unknown as typeof replicationState.client;
   return { acknowledge, stop };
-};
+}
 
 beforeEach(async () => {
   replicationState.reset();

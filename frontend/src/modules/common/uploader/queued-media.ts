@@ -15,17 +15,17 @@ export interface MediaFacts {
 }
 
 /** The kind of preview a queued file has: only a file on this device, of a kind the attachment viewer draws. */
-export const previewKindOf = (file: CustomUppyFile): PreviewKind | null => {
+export function previewKindOf(file: CustomUppyFile): PreviewKind | null {
   if (!(file.data instanceof Blob)) return null;
   const kind = fileKindOf(file.type, file.name);
   if (kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'pdf') return kind;
   return isTextFile(file.type, file.name) ? 'text' : null;
-};
+}
 
-export const formatDuration = (seconds: number) => {
+export function formatDuration(seconds: number) {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
+}
 
 // A file the browser cannot play may never fire its events
 const readTimeoutMs = 5_000;
@@ -39,16 +39,50 @@ const nextEvent = (element: HTMLMediaElement, type: 'loadedmetadata' | 'timeupda
     element.addEventListener('error', () => reject(element.error), { once: true });
   });
 
-const drawFrame = (video: HTMLVideoElement) => {
-  if (!video.videoWidth) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = posterWidthPx;
-  canvas.height = Math.round((posterWidthPx * video.videoHeight) / video.videoWidth);
-  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.8);
-};
+const timedOut = () => new Promise<MediaFacts>((resolve) => setTimeout(() => resolve(noFacts), readTimeoutMs));
 
-const readFacts = async (blob: Blob, kind: 'audio' | 'video'): Promise<MediaFacts> => {
+// Kept as long as the file's data lives: a row and the preview read a file once
+const factsByBlob = new WeakMap<Blob, Promise<MediaFacts>>();
+
+// The levels a recording drew while it was made, one a tenth of a second: a file from disk has none
+const levelsByBlob = new WeakMap<Blob, number[]>();
+
+export function keepRecordedLevels(blob: Blob, levels: number[]) {
+  if (levels.length) levelsByBlob.set(blob, levels);
+}
+
+export const recordedLevelsOf = (file: CustomUppyFile) => (file.data instanceof Blob ? (levelsByBlob.get(file.data) ?? null) : null);
+
+/** A queued recording's or clip's length, and a clip's first frame; null until read and for other files. */
+export function useMediaFacts(file: CustomUppyFile): MediaFacts | null {
+  const kind = previewKindOf(file);
+  const blob = kind === 'audio' || kind === 'video' ? file.data : null;
+  const [read, setRead] = useState<{ blob: Blob; facts: MediaFacts } | null>(null);
+
+  useEffect(() => {
+    if (!(blob instanceof Blob) || (kind !== 'audio' && kind !== 'video')) return;
+    let current = true;
+    void mediaFactsOf(blob, kind).then((facts) => {
+      if (current) setRead({ blob, facts });
+    });
+    return () => {
+      current = false;
+    };
+  }, [blob, kind]);
+
+  return read && read.blob === blob ? read.facts : null;
+}
+
+function mediaFactsOf(blob: Blob, kind: 'audio' | 'video') {
+  let facts = factsByBlob.get(blob);
+  if (!facts) {
+    facts = Promise.race([readFacts(blob, kind).catch(() => noFacts), timedOut()]);
+    factsByBlob.set(blob, facts);
+  }
+  return facts;
+}
+
+async function readFacts(blob: Blob, kind: 'audio' | 'video'): Promise<MediaFacts> {
   const element = document.createElement(kind);
   const url = URL.createObjectURL(blob);
   element.muted = true;
@@ -75,47 +109,13 @@ const readFacts = async (blob: Blob, kind: 'audio' | 'video'): Promise<MediaFact
     element.load();
     URL.revokeObjectURL(url);
   }
-};
+}
 
-const timedOut = () => new Promise<MediaFacts>((resolve) => setTimeout(() => resolve(noFacts), readTimeoutMs));
-
-// Kept as long as the file's data lives: a row and the preview read a file once
-const factsByBlob = new WeakMap<Blob, Promise<MediaFacts>>();
-
-const mediaFactsOf = (blob: Blob, kind: 'audio' | 'video') => {
-  let facts = factsByBlob.get(blob);
-  if (!facts) {
-    facts = Promise.race([readFacts(blob, kind).catch(() => noFacts), timedOut()]);
-    factsByBlob.set(blob, facts);
-  }
-  return facts;
-};
-
-// The levels a recording drew while it was made, one a tenth of a second: a file from disk has none
-const levelsByBlob = new WeakMap<Blob, number[]>();
-
-export const keepRecordedLevels = (blob: Blob, levels: number[]) => {
-  if (levels.length) levelsByBlob.set(blob, levels);
-};
-
-export const recordedLevelsOf = (file: CustomUppyFile) => (file.data instanceof Blob ? (levelsByBlob.get(file.data) ?? null) : null);
-
-/** A queued recording's or clip's length, and a clip's first frame; null until read and for other files. */
-export function useMediaFacts(file: CustomUppyFile): MediaFacts | null {
-  const kind = previewKindOf(file);
-  const blob = kind === 'audio' || kind === 'video' ? file.data : null;
-  const [read, setRead] = useState<{ blob: Blob; facts: MediaFacts } | null>(null);
-
-  useEffect(() => {
-    if (!(blob instanceof Blob) || (kind !== 'audio' && kind !== 'video')) return;
-    let current = true;
-    void mediaFactsOf(blob, kind).then((facts) => {
-      if (current) setRead({ blob, facts });
-    });
-    return () => {
-      current = false;
-    };
-  }, [blob, kind]);
-
-  return read && read.blob === blob ? read.facts : null;
+function drawFrame(video: HTMLVideoElement) {
+  if (!video.videoWidth) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = posterWidthPx;
+  canvas.height = Math.round((posterWidthPx * video.videoHeight) / video.videoWidth);
+  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.8);
 }

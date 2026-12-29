@@ -41,25 +41,6 @@ const pluginKey = new PluginKey<PluginState>('file-group');
 const membersOf = (groups: readonly FileGroup[]): ReadonlyMap<string, MemberLayout> =>
   new Map(groups.flatMap(({ blockIds, spans }) => blockIds.map((id) => [id, spans ? (blockIds.length > 1 ? 'tile' : 'lone') : 'naturalShape'])));
 
-const topLevelBlocks = (doc: EditorState['doc'], uploading?: (id: string) => boolean) => {
-  const blocks: (GroupedBlock & { from: number; to: number })[] = [];
-  doc.firstChild?.forEach((container, offset) => {
-    const from = offset + 1;
-    const content = container.firstChild;
-    const id = String(container.attrs.id);
-    blocks.push({
-      id,
-      type: content?.type.name ?? '',
-      props: content?.attrs ?? {},
-      hasChildren: container.childCount > 1,
-      uploading: uploading?.(id),
-      from,
-      to: from + container.nodeSize,
-    });
-  });
-  return blocks;
-};
-
 /** Lays out consecutive file blocks as tiles through decorations, without changing the document. */
 export const fileGroupExtension = createExtension(({ editor }) => {
   const store = createStore<FileGroupState>({
@@ -142,14 +123,33 @@ export const fileGroupExtension = createExtension(({ editor }) => {
   };
 });
 
-export const fileGroupStore = (editor: AnyBlockNoteEditor) => {
+function topLevelBlocks(doc: EditorState['doc'], uploading?: (id: string) => boolean) {
+  const blocks: (GroupedBlock & { from: number; to: number })[] = [];
+  doc.firstChild?.forEach((container, offset) => {
+    const from = offset + 1;
+    const content = container.firstChild;
+    const id = String(container.attrs.id);
+    blocks.push({
+      id,
+      type: content?.type.name ?? '',
+      props: content?.attrs ?? {},
+      hasChildren: container.childCount > 1,
+      uploading: uploading?.(id),
+      from,
+      to: from + container.nodeSize,
+    });
+  });
+  return blocks;
+}
+
+export function fileGroupStore(editor: AnyBlockNoteEditor) {
   const extension = editor.getExtension(fileGroupExtension);
   if (!extension) throw new Error('The editor has no file group extension');
   return extension.store;
-};
+}
 
 /** Draws the drop cursor beside a tile where the default line would cross a row; the drop itself is unchanged. */
-export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPositionContext): ComputeDropPositionContext['defaultPosition'] => {
+export function fileGroupDropPosition({ view, defaultPosition }: ComputeDropPositionContext): ComputeDropPositionContext['defaultPosition'] {
   if (defaultPosition?.orientation !== 'block-horizontal') return defaultPosition;
   const $pos = view.state.doc.resolve(defaultPosition.pos);
   if ($pos.depth !== 1) return defaultPosition;
@@ -164,25 +164,25 @@ export const fileGroupDropPosition = ({ view, defaultPosition }: ComputeDropPosi
     return { pos: defaultPosition.pos - nodeBefore.nodeSize, orientation: 'block-vertical-right' };
   }
   return defaultPosition;
-};
+}
 
 /** One selection a handle's drag carries whole; null when the blocks are no longer at the top level. */
-export const fileGroupSelection = (doc: ProseMirrorNode, { blockIds }: Pick<FileGroup, 'blockIds'>): Selection | null => {
+export function fileGroupSelection(doc: ProseMirrorNode, { blockIds }: Pick<FileGroup, 'blockIds'>): Selection | null {
   const blocks = topLevelBlocks(doc);
   const anchor = blocks.find(({ id }) => id === blockIds[0])?.from;
   const head = blocks.find(({ id }) => id === blockIds[blockIds.length - 1])?.to;
   if (anchor === undefined || head === undefined) return null;
   // BlockNote's MultipleNodeSelection, registered under this id but not exported, drags every node it spans
   return Selection.fromJSON(doc, { type: 'multiple-node', anchor, head });
-};
+}
 
 /** Draws `groups` as tiles in a synchronous static render; the store holds them only during `render`. */
-export const renderWithFileGroups = <T>(
+export function renderWithFileGroups<T>(
   editor: AnyBlockNoteEditor,
   groups: readonly FileGroup[],
   previews: ReadonlyMap<string, string>,
   render: () => T,
-): T => {
+): T {
   if (groups.length === 0) return render();
   const store = fileGroupStore(editor);
   const previous = store.state;
@@ -192,4 +192,4 @@ export const renderWithFileGroups = <T>(
   } finally {
     store.setState(previous);
   }
-};
+}

@@ -33,20 +33,6 @@ const generatedMigrationHeader = `-- ⚠️ AUTO-GENERATED: DO NOT EDIT THIS FIL
 --
 `;
 
-function sectionRule(tag: string, title: string): string {
-  const rule = `-- ${'═'.repeat(74)}`;
-  return `${rule}\n-- [${tag}] ${title}\n${rule}`;
-}
-
-/** Writes the SQL over the side-effects file unless it holds the same SQL. */
-function writeSideEffectsFile(sql: string): 'created' | 'changed' | 'unchanged' {
-  const finalSql = generatedMigrationHeader + sql;
-  const previous = existsSync(sideEffectsPath) ? readFileSync(sideEffectsPath, 'utf-8') : undefined;
-  if (previous === finalSql) return 'unchanged';
-  writeFileSync(sideEffectsPath, finalSql);
-  return previous === undefined ? 'created' : 'changed';
-}
-
 const resultLines = {
   created: `${checkMark} Side effects created`,
   changed: `${tildeMark} Side effects changed`,
@@ -110,4 +96,18 @@ ${body}
     }
   }
   console.info('');
+}
+
+function sectionRule(tag: string, title: string): string {
+  const rule = `-- ${'═'.repeat(74)}`;
+  return `${rule}\n-- [${tag}] ${title}\n${rule}`;
+}
+
+/** Writes the SQL over the side-effects file unless it holds the same SQL. */
+function writeSideEffectsFile(sql: string): 'created' | 'changed' | 'unchanged' {
+  const finalSql = generatedMigrationHeader + sql;
+  const previous = existsSync(sideEffectsPath) ? readFileSync(sideEffectsPath, 'utf-8') : undefined;
+  if (previous === finalSql) return 'unchanged';
+  writeFileSync(sideEffectsPath, finalSql);
+  return previous === undefined ? 'created' : 'changed';
 }

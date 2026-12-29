@@ -7,6 +7,9 @@ import type { CalculatedColumn, CellEdit, CellRendererProps, MergedSlots } from 
 import { isCellEditableUtil } from '~/modules/common/data-grid/utils/selected-cell-utils';
 import { bodyCellFocusRing, getCellClassname, getCellStyle } from '~/modules/common/data-grid/utils/style-utils';
 
+// Rows build their cells in a loop, which the compiler cannot cache per cell: memo skips a cell whose props stay the same.
+export const CellComponent = memo(Cell) as typeof Cell;
+
 function Cell<TRow>({ column, isCellActive, row, rowIdx, className, onCellClick, updateRow, activateCell, ref }: CellRendererProps<TRow>) {
   const { tabIndex, childTabIndex, onFocus } = useRovingTabIndex(isCellActive);
 
@@ -126,6 +129,4 @@ function renderCellContent<TRow>(column: CellRendererProps<TRow>['column'], prop
   return content;
 }
 
-// Rows build their cells in a loop, which the compiler cannot cache per cell: memo skips a cell whose props stay the same.
-export const CellComponent = memo(Cell) as typeof Cell;
 export const defaultRenderCell = <TRow,>(key: Key, props: CellRendererProps<TRow>) => <CellComponent key={key} {...props} />;

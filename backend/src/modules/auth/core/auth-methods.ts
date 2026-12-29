@@ -24,17 +24,17 @@ export type FactorMethod = (typeof factorMethods)[number];
 export const isSecondFactor = (proof: StepUpProof | null | undefined): proof is 'passkey' | 'totp' | 'sso' =>
   proof === 'passkey' || proof === 'totp' || proof === 'sso';
 
+/** The RFC 8176 `amr` values of a sign-in and its step-up proof; a second-factor proof, a passkey sign-in's included, adds `mfa`. */
+export function amrOf(method: AuthMethod, factor: StepUpProof | null): string[] {
+  const values = new Set([...amrValuesOf(method), ...(factor ? amrValuesOf(factor) : [])]);
+  if (isSecondFactor(factor)) values.add('mfa');
+  return [...values];
+}
+
 /** The `amr` registry has no value for WebAuthn: a passkey takes the nearest pair. */
-const amrValuesOf = (method: AuthMethod | StepUpProof): string[] => {
+function amrValuesOf(method: AuthMethod | StepUpProof): string[] {
   if (method === 'passkey') return ['hwk', 'user'];
   if (method === 'totp' || method === 'email' || method === 'magic') return ['otp'];
   if (method === 'anonymous' || method === 'sso') return [];
   return [`ext:${method}`];
-};
-
-/** The RFC 8176 `amr` values of a sign-in and its step-up proof; a second-factor proof, a passkey sign-in's included, adds `mfa`. */
-export const amrOf = (method: AuthMethod, factor: StepUpProof | null): string[] => {
-  const values = new Set([...amrValuesOf(method), ...(factor ? amrValuesOf(factor) : [])]);
-  if (isSecondFactor(factor)) values.add('mfa');
-  return [...values];
-};
+}

@@ -3,19 +3,33 @@
 import { cn } from '~/utils/cn';
 import { placeholderColorClass } from '~/utils/placeholder-color-class';
 
-/** Seeds on the whole text: ids made in the same second differ in a few characters. */
-function randomFrom(text: string) {
-  let seed = 2166136261;
-  for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
+const outlinePoints = 10;
+
+interface PlaceholderCoverProps {
+  id: string;
+  wide?: boolean;
 }
 
-const outlinePoints = 10;
+export function PlaceholderCover({ id, wide = false }: PlaceholderCoverProps) {
+  const width = wide ? 760 : 250;
+  const { path, lighter } = placeholderBlob(id, width);
+  const colorClass = placeholderColorClass(id);
+  const color = `var(${colorClass.replace('bg-', '--color-')})`;
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${width} 100`}
+      preserveAspectRatio="xMidYMid slice"
+      className={cn('absolute inset-0 size-full dark:brightness-60', colorClass)}
+    >
+      <path
+        d={path}
+        fill={lighter ? `oklch(from ${color} calc(l + 0.054) calc(c * 0.89) h)` : `oklch(from ${color} calc(l - 0.055) calc(c * 1.07) h)`}
+      />
+    </svg>
+  );
+}
 
 /**
  * One organic shape that leaves a frame of `width` by 100 on its left or right, the same for an id on every call.
@@ -56,28 +70,14 @@ function placeholderBlob(id: string, width: number) {
   return { path: `${path}z`, lighter: random() < 0.55 };
 }
 
-interface PlaceholderCoverProps {
-  id: string;
-  wide?: boolean;
-}
-
-export function PlaceholderCover({ id, wide = false }: PlaceholderCoverProps) {
-  const width = wide ? 760 : 250;
-  const { path, lighter } = placeholderBlob(id, width);
-  const colorClass = placeholderColorClass(id);
-  const color = `var(${colorClass.replace('bg-', '--color-')})`;
-
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox={`0 0 ${width} 100`}
-      preserveAspectRatio="xMidYMid slice"
-      className={cn('absolute inset-0 size-full dark:brightness-60', colorClass)}
-    >
-      <path
-        d={path}
-        fill={lighter ? `oklch(from ${color} calc(l + 0.054) calc(c * 0.89) h)` : `oklch(from ${color} calc(l - 0.055) calc(c * 1.07) h)`}
-      />
-    </svg>
-  );
+/** Seeds on the whole text: ids made in the same second differ in a few characters. */
+function randomFrom(text: string) {
+  let seed = 2166136261;
+  for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
 }

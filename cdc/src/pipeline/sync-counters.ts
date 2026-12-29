@@ -55,41 +55,8 @@ export function compareSyncCounters(stored: CounterDeltas, counted: CounterDelta
   return differences;
 }
 
-async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
-  const rows = await db.execute<{ channel_id: string; counts: Record<string, number> }>(sql`SELECT channel_id, counts FROM channel_counters`);
-  return new Map(rows.rows.map((row) => [row.channel_id, row.counts]));
-}
-
-/**
- * Captures the recount snapshot and emits a non-transactional fence message immediately into the WAL.
- * @returns Raw `pg_current_snapshot()` text.
- */
-async function openRecount(tx: Tx, fenceId: string, timeoutMs: number): Promise<string> {
-  const { snapshot } = (await tx.execute<{ snapshot: string }>(sql`SELECT pg_current_snapshot()::text AS snapshot`)).rows[0];
-  await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${fenceMessagePrefix}, ${fenceId})`);
-  await tx.execute(sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`);
-  return snapshot;
-}
-
 /** Minimum generation in epoch minutes to prevent reuse after database restore. */
 const nextGeneration = sql`GREATEST(${syncStateTable.generation} + 1, floor(extract(epoch FROM now()) / 60)::int)`;
-
-/**
- * Gives the covered organizations the next generation, and records the incident and the fence, inside the rebuild transaction.
- * @returns New sync counter generation.
- */
-async function writeRebuild(tx: Tx, kept: SyncFence, reason: IncidentReason, details: IncidentDetails): Promise<number> {
-  const { organizationIds } = kept;
-  await tx.insert(syncStateTable).values({ id: syncStateId }).onConflictDoNothing();
-  const [{ generation }] = await tx
-    .update(syncStateTable)
-    .set({ generation: nextGeneration, fence: kept })
-    .where(eq(syncStateTable.id, syncStateId))
-    .returning({ generation: syncStateTable.generation });
-  await writeGeneration({ var: { db: tx } }, organizationIds, generation);
-  await tx.insert(syncIncidentsTable).values({ reason, ...details, organizationIds, generation });
-  return generation;
-}
 
 /** True for expected rebuilds (explicit request, initial slot, declared bulk write, or one that a CDC stop interrupted). */
 const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): boolean =>
@@ -98,60 +65,11 @@ const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): bo
   (reason === 'lost_slot' && !details.unrecordedFrom) ||
   (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
 
-/** Updates runtime generation, sends an immediate health report and the monitor's events, and logs rebuild details. */
-function reportRebuild(reason: IncidentReason, organizationIds: string[] | null, generation: number, details: IncidentDetails): void {
-  replicationState.generation = generation;
-  sendHealthReport();
-  sendRebuiltEvents(reason, organizationIds);
-  const expected = isExpectedRebuild(reason, details);
-  log[expected ? 'info' : 'error']('Sync counters rebuilt from the tables: clients refetch', {
-    reason,
-    ...(organizationIds?.length === 1 && { organizationId: organizationIds[0] }),
-    organizationIds: organizationIds ?? 'all',
-    generation,
-    ...details,
-    // A monitor opens one issue per type and message: neither may hold an id or a number.
-    ...(!expected && { 'exception.type': 'SyncRebuild', 'exception.message': reason }),
-    corrections: details.corrections?.slice(0, 20),
-    correctionCount: details.corrections?.length ?? 0,
-  });
-}
-
 /** Rebuilds running or waiting for a flush to end: no verify and no requested rebuild starts beside one. */
 let rebuilds = 0;
 
 /** True while a verify counts: a rebuild that starts meanwhile replaces its fence, and the verify ends without a result. */
 let verifying = false;
-
-/** Clears `sync_state.fence` and closes the rebuild fence once the stream passes it. */
-function closeFenceWhenPassed(fenceId: string): void {
-  void fence
-    .whenPassed()
-    .then(async (passed) => {
-      if (!passed) return;
-      // The stored fence goes first: one this process no longer holds open reads as an interrupted rebuild.
-      await cdcDb
-        .update(syncStateTable)
-        .set({ fence: null })
-        .where(and(eq(syncStateTable.id, syncStateId), sql`${syncStateTable.fence}->>'id' = ${fenceId}`));
-      log.info('The stream has passed the rebuild: every change counts again');
-    })
-    .catch((error) => log.warn('Could not clear the rebuild fence', { err: error }))
-    .finally(() => {
-      if (fence.id === fenceId) fence.close();
-    });
-}
-
-/**
- * The organizations a rebuild covers: with those of a rebuild the stream has not passed, whose fence it replaces.
- * @returns Null for every organization, also when the list is too long to count by id.
- */
-function coveredOrganizationIds(organizationIds: string[] | null): string[] | null {
-  const open = fence.rebuiltOrganizationIds;
-  if (!organizationIds || !open) return null;
-  const covered = [...new Set([...open, ...organizationIds])];
-  return covered.length > maxListedOrganizations ? null : covered;
-}
 
 /**
  * Rebuilds the sync counters of the organizations from tables between flushes and gives them a new generation, on which their clients refetch.
@@ -194,6 +112,83 @@ export async function rebuildSyncCounters(reason: IncidentReason, organizationId
   } finally {
     rebuilds -= 1;
   }
+}
+
+/**
+ * The organizations a rebuild covers: with those of a rebuild the stream has not passed, whose fence it replaces.
+ * @returns Null for every organization, also when the list is too long to count by id.
+ */
+function coveredOrganizationIds(organizationIds: string[] | null): string[] | null {
+  const open = fence.rebuiltOrganizationIds;
+  if (!organizationIds || !open) return null;
+  const covered = [...new Set([...open, ...organizationIds])];
+  return covered.length > maxListedOrganizations ? null : covered;
+}
+
+/**
+ * Captures the recount snapshot and emits a non-transactional fence message immediately into the WAL.
+ * @returns Raw `pg_current_snapshot()` text.
+ */
+async function openRecount(tx: Tx, fenceId: string, timeoutMs: number): Promise<string> {
+  const { snapshot } = (await tx.execute<{ snapshot: string }>(sql`SELECT pg_current_snapshot()::text AS snapshot`)).rows[0];
+  await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${fenceMessagePrefix}, ${fenceId})`);
+  await tx.execute(sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`);
+  return snapshot;
+}
+
+/**
+ * Gives the covered organizations the next generation, and records the incident and the fence, inside the rebuild transaction.
+ * @returns New sync counter generation.
+ */
+async function writeRebuild(tx: Tx, kept: SyncFence, reason: IncidentReason, details: IncidentDetails): Promise<number> {
+  const { organizationIds } = kept;
+  await tx.insert(syncStateTable).values({ id: syncStateId }).onConflictDoNothing();
+  const [{ generation }] = await tx
+    .update(syncStateTable)
+    .set({ generation: nextGeneration, fence: kept })
+    .where(eq(syncStateTable.id, syncStateId))
+    .returning({ generation: syncStateTable.generation });
+  await writeGeneration({ var: { db: tx } }, organizationIds, generation);
+  await tx.insert(syncIncidentsTable).values({ reason, ...details, organizationIds, generation });
+  return generation;
+}
+
+/** Clears `sync_state.fence` and closes the rebuild fence once the stream passes it. */
+function closeFenceWhenPassed(fenceId: string): void {
+  void fence
+    .whenPassed()
+    .then(async (passed) => {
+      if (!passed) return;
+      // The stored fence goes first: one this process no longer holds open reads as an interrupted rebuild.
+      await cdcDb
+        .update(syncStateTable)
+        .set({ fence: null })
+        .where(and(eq(syncStateTable.id, syncStateId), sql`${syncStateTable.fence}->>'id' = ${fenceId}`));
+      log.info('The stream has passed the rebuild: every change counts again');
+    })
+    .catch((error) => log.warn('Could not clear the rebuild fence', { err: error }))
+    .finally(() => {
+      if (fence.id === fenceId) fence.close();
+    });
+}
+
+/** Updates runtime generation, sends an immediate health report and the monitor's events, and logs rebuild details. */
+function reportRebuild(reason: IncidentReason, organizationIds: string[] | null, generation: number, details: IncidentDetails): void {
+  replicationState.generation = generation;
+  sendHealthReport();
+  sendRebuiltEvents(reason, organizationIds);
+  const expected = isExpectedRebuild(reason, details);
+  log[expected ? 'info' : 'error']('Sync counters rebuilt from the tables: clients refetch', {
+    reason,
+    ...(organizationIds?.length === 1 && { organizationId: organizationIds[0] }),
+    organizationIds: organizationIds ?? 'all',
+    generation,
+    ...details,
+    // A monitor opens one issue per type and message: neither may hold an id or a number.
+    ...(!expected && { 'exception.type': 'SyncRebuild', 'exception.message': reason }),
+    corrections: details.corrections?.slice(0, 20),
+    correctionCount: details.corrections?.length ?? 0,
+  });
 }
 
 /**
@@ -263,6 +258,11 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
   }
 }
 
+async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
+  const rows = await db.execute<{ channel_id: string; counts: Record<string, number> }>(sql`SELECT channel_id, counts FROM channel_counters`);
+  return new Map(rows.rows.map((row) => [row.channel_id, row.counts]));
+}
+
 /**
  * Loads the last generation given out, which the health report carries.
  * @returns The stored fence of a rebuild this process does not hold open, or null: its changes were not judged by that fence.
@@ -289,14 +289,14 @@ export async function findResetState(): Promise<{ lastActivityAt: string | null;
   return { lastActivityAt, countersAreLost: lastActivityAt !== null && !has_counters };
 }
 
+let dailyVerifyAt = nextVerifyAt();
+
 function nextVerifyAt(now = Date.now()): number {
   const next = new Date(now);
   next.setUTCHours(verifyHourUtc, 0, 0, 0);
   if (next.getTime() <= now) next.setUTCDate(next.getUTCDate() + 1);
   return next.getTime();
 }
-
-let dailyVerifyAt = nextVerifyAt();
 
 let scheduleTimer: NodeJS.Timeout | null = null;
 

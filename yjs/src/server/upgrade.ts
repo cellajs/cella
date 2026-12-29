@@ -46,62 +46,6 @@ const appOrigin = new URL(appConfig.frontendUrl).origin;
 /** Public signing key verifying Yjs tokens signed by the backend. */
 const tokenVerifyKey = yjsTokenVerifyKey(env.YJS_TOKEN_PUBLIC_KEY);
 
-/** Writes an HTTP error response and destroys the socket once flushed. */
-function rejectUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
-  if (socket.destroyed) return;
-  const body = JSON.stringify({ reason });
-  socket.once('finish', () => socket.destroy());
-  socket.end(
-    `HTTP/1.1 ${status} ${statusText[status]}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
-  );
-}
-
-/** Verifies a Renewal frame's Yjs token and extends `ctx.expiresAt`, closing on invalid or mismatched claims. */
-function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
-  const receivedAt = Date.now();
-  if (receivedAt - ctx.renewedAt < resourceLimits.socket.renewalGapMs) return;
-  let token: string;
-  try {
-    const decoder = decoding.createDecoder(data);
-    decoding.readVarUint(decoder);
-    token = decoding.readVarString(decoder);
-  } catch {
-    rejectFrame(ctx.doc, ctx.userId, ws, 'Malformed renewal');
-    return;
-  }
-  const result = verifyYjsToken(token, tokenVerifyKey);
-  const { doc } = ctx;
-  const claims = result.ok ? result.payload : null;
-  if (
-    claims?.userId === ctx.userId &&
-    claims.entityType === doc.entityType &&
-    claims.entityId === doc.entityId &&
-    claims.organizationId === doc.organizationId
-  ) {
-    ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
-    ctx.renewedAt = receivedAt;
-    return;
-  }
-  if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
-  else log.warn(`Yjs token in a renewal rejected for ${docKey(doc)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
-  ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
-}
-
-/** Strips the `/yjs` reverse-proxy path prefix while preserving the query string. */
-function stripYjsPrefix(url: string): string {
-  if (url === servicePaths.yjs) return '/';
-  return url.startsWith(`${servicePaths.yjs}/`) ? url.slice(servicePaths.yjs.length) : url;
-}
-
-/** Parses the request URL ignoring the Host header, or returns null if malformed. */
-function parseTarget(req: IncomingMessage): URL | null {
-  try {
-    return new URL(stripYjsPrefix(req.url ?? '/'), 'http://relay.invalid');
-  } catch {
-    return null;
-  }
-}
-
 /** Handles HTTP upgrade requests, guarding raw socket errors until `ws` owns the WebSocket. */
 export function setupUpgradeHandler(server: WebSocketServer): (req: IncomingMessage, socket: Duplex, head: Buffer) => void {
   return (req, socket, head) => {
@@ -121,6 +65,16 @@ export function setupUpgradeHandler(server: WebSocketServer): (req: IncomingMess
       else rejectUpgrade(socket, 500, 'Upgrade failed');
     });
   };
+}
+
+/** Writes an HTTP error response and destroys the socket once flushed. */
+function rejectUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
+  if (socket.destroyed) return;
+  const body = JSON.stringify({ reason });
+  socket.once('finish', () => socket.destroy());
+  socket.end(
+    `HTTP/1.1 ${status} ${statusText[status]}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
+  );
 }
 
 async function admitUpgrade(
@@ -236,6 +190,21 @@ async function admitUpgrade(
   });
 }
 
+/** Parses the request URL ignoring the Host header, or returns null if malformed. */
+function parseTarget(req: IncomingMessage): URL | null {
+  try {
+    return new URL(stripYjsPrefix(req.url ?? '/'), 'http://relay.invalid');
+  } catch {
+    return null;
+  }
+}
+
+/** Strips the `/yjs` reverse-proxy path prefix while preserving the query string. */
+function stripYjsPrefix(url: string): string {
+  if (url === servicePaths.yjs) return '/';
+  return url.startsWith(`${servicePaths.yjs}/`) ? url.slice(servicePaths.yjs.length) : url;
+}
+
 /** Joins the socket to its document's session, applies its sync frames one at a time, and leaves after the queued ones on close. */
 export function setupConnectionHandler(server: WebSocketServer): void {
   server.on('connection', (ws: WebSocket, ctx: SocketContext) => {
@@ -299,4 +268,35 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       cleanup();
     });
   });
+}
+
+/** Verifies a Renewal frame's Yjs token and extends `ctx.expiresAt`, closing on invalid or mismatched claims. */
+function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
+  const receivedAt = Date.now();
+  if (receivedAt - ctx.renewedAt < resourceLimits.socket.renewalGapMs) return;
+  let token: string;
+  try {
+    const decoder = decoding.createDecoder(data);
+    decoding.readVarUint(decoder);
+    token = decoding.readVarString(decoder);
+  } catch {
+    rejectFrame(ctx.doc, ctx.userId, ws, 'Malformed renewal');
+    return;
+  }
+  const result = verifyYjsToken(token, tokenVerifyKey);
+  const { doc } = ctx;
+  const claims = result.ok ? result.payload : null;
+  if (
+    claims?.userId === ctx.userId &&
+    claims.entityType === doc.entityType &&
+    claims.entityId === doc.entityId &&
+    claims.organizationId === doc.organizationId
+  ) {
+    ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
+    ctx.renewedAt = receivedAt;
+    return;
+  }
+  if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
+  else log.warn(`Yjs token in a renewal rejected for ${docKey(doc)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
+  ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
 }

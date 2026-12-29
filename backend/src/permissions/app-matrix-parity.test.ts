@@ -38,7 +38,7 @@ interface Row {
 }
 
 /** Every home of a product: each subset of its levels below the organization, all on the first or second id. */
-const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
+function rowsOf(hierarchy: EntityHierarchy, product: string): Row[] {
   const levels = hierarchy.getOrderedAncestors(product).filter((level) => level !== 'organization');
   return Array.from({ length: 1 << levels.length }, (_, mask) => mask).flatMap((mask) =>
     [0, 1].flatMap((idIndex) => {
@@ -51,10 +51,10 @@ const rowsOf = (hierarchy: EntityHierarchy, product: string): Row[] => {
       );
     }),
   );
-};
+}
 
 /** Deterministic PRNG (mulberry32) so failures reproduce exactly. */
-const mulberry32 = (seed: number) => {
+function mulberry32(seed: number) {
   let a = seed;
   return () => {
     a |= 0;
@@ -63,13 +63,13 @@ const mulberry32 = (seed: number) => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-};
+}
 
-const pick = <T>(random: () => number, values: readonly T[]): T => {
+function pick<T>(random: () => number, values: readonly T[]): T {
   const value = values[Math.floor(random() * values.length)];
   if (value === undefined) throw new Error('pick: empty values');
   return value;
-};
+}
 
 interface Scenario {
   rules: PermissionRules;
@@ -78,7 +78,7 @@ interface Scenario {
 }
 
 /** The fixture's matrix in half the scenarios, random read cells over its hierarchy in the rest. */
-const randomScenario = (random: () => number, fixture: MatrixFixture, product: string, i: number): Scenario => {
+function randomScenario(random: () => number, fixture: MatrixFixture, product: string, i: number): Scenario {
   const { hierarchy } = fixture.rules;
   const chain = hierarchy.getOrderedAncestors(product);
   const real = random() < 0.5;
@@ -121,7 +121,7 @@ const randomScenario = (random: () => number, fixture: MatrixFixture, product: s
     access,
     label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${visitor ? 'visitor' : holds})`,
   };
-};
+}
 
 beforeAll(async () => {
   await seedDb.execute(sql`drop table if exists test_app_matrix_rows`);

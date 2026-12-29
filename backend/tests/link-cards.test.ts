@@ -20,7 +20,7 @@ const privateAddress: ResolvedAddress = { address: '10.0.0.5', family: 4 };
 
 const html = (head: string) => new Response(`<html><head>${head}</head><body></body></html>`, { headers: { 'Content-Type': 'text/html' } });
 /** A page that never ends: its head opens and padding follows for as long as anyone reads. */
-const endless = () => {
+function endless() {
   const encoder = new TextEncoder();
   let opened = false;
   const body = new ReadableStream<Uint8Array>({
@@ -32,7 +32,7 @@ const endless = () => {
     },
   });
   return new Response(body, { headers: { 'Content-Type': 'text/html' } });
-};
+}
 
 /** The sites a test serves: the real guarded fetch runs, with its caps, over a fake network of public hosts. */
 let site: Record<string, () => Response> = {};

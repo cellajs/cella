@@ -37,7 +37,33 @@ const openApiDoc = registerOpenApiDocs(apiApp);
 // The SDK's dev watcher regenerates from the cache this writes.
 if (appConfig.isLocal) await writeOpenApiCache(openApiDoc);
 
-const main = async () => {
+setupGracefulShutdown({
+  name: 'api',
+  otel,
+  cleanup: async () => {
+    // Side by side: a slow drain never takes the job queue's grace period.
+    await Promise.all([stopPublicListener(), stopServices(), stopPgBoss()]);
+  },
+  log: (msg) => process.stderr.write(`[api] ${msg}\n`),
+});
+
+/** Ends the event streams before the listener: an open one would use up its wait. */
+async function stopPublicListener() {
+  await sendHeldChangesOnStop();
+  await resyncStreams();
+  await closeServer(server);
+}
+
+/** Closes the internal listener last: a folded CDC sends its buffered changes through it. */
+async function stopServices() {
+  await Promise.all(stops.map((stop) => stop()));
+  internalListener?.close();
+  await closeServer(internalListener?.server);
+}
+
+await main();
+
+async function main() {
   const { port, internalPort } = appConfig.services.backend;
   console.info(`${timestamp()} [boot] mode=${appConfig.mode} port=${port}`);
   if (appConfig.mode === 'development' && !checksAuthoringRules) {
@@ -113,30 +139,4 @@ Tunnel: ${pc.bold(pc.magentaBright(tunnelUrl || '-'))}`);
 
     console.info(' ');
   });
-};
-
-/** Ends the event streams before the listener: an open one would use up its wait. */
-async function stopPublicListener() {
-  await sendHeldChangesOnStop();
-  await resyncStreams();
-  await closeServer(server);
 }
-
-/** Closes the internal listener last: a folded CDC sends its buffered changes through it. */
-async function stopServices() {
-  await Promise.all(stops.map((stop) => stop()));
-  internalListener?.close();
-  await closeServer(internalListener?.server);
-}
-
-setupGracefulShutdown({
-  name: 'api',
-  otel,
-  cleanup: async () => {
-    // Side by side: a slow drain never takes the job queue's grace period.
-    await Promise.all([stopPublicListener(), stopServices(), stopPgBoss()]);
-  },
-  log: (msg) => process.stderr.write(`[api] ${msg}\n`),
-});
-
-await main();

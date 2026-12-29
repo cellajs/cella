@@ -31,7 +31,7 @@ function Harness({ defaultValues }: { defaultValues: Values }) {
 
 const edit = (name: keyof Values, value: Values[keyof Values]) => act(() => form.setValue(name, value, { shouldDirty: true }));
 
-const submitChanges = async (onChanges?: (changes: Partial<Values>, values: Values) => void) => {
+async function submitChanges(onChanges?: (changes: Partial<Values>, values: Values) => void) {
   let submitted: Partial<Values> | undefined;
   await act(() =>
     form.handleChanges((changes, values) => {
@@ -40,7 +40,7 @@ const submitChanges = async (onChanges?: (changes: Partial<Values>, values: Valu
     })(),
   );
   return submitted;
-};
+}
 
 describe('useFormWithUnsaved handleChanges', () => {
   let container: HTMLDivElement;

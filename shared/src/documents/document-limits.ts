@@ -15,7 +15,7 @@ export const maxBlockDepth = 128;
 export const maxWalkedBlockLevels = 100;
 
 /** The deepest array or object nesting in `json`, counted before any parse; stops counting at `stopAt`. */
-export const bracketDepth = (json: string, stopAt = Number.POSITIVE_INFINITY): number => {
+export function bracketDepth(json: string, stopAt = Number.POSITIVE_INFINITY): number {
   let depth = 0;
   let deepest = 0;
   let inString = false;
@@ -33,7 +33,7 @@ export const bracketDepth = (json: string, stopAt = Number.POSITIVE_INFINITY): n
     } else if (char === ']' || char === '}') depth--;
   }
   return deepest;
-};
+}
 
 /** Whether `json` nests arrays and objects past `maxBlockDepth`. */
 export const nestsTooDeep = (json: string): boolean => bracketDepth(json, maxBlockDepth + 1) > maxBlockDepth;

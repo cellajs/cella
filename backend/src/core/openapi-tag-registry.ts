@@ -16,15 +16,15 @@ interface OpenApiTag {
 /** Insertion order is the display order. */
 const tagRegistry = new Map<string, OpenApiTag>();
 
-const registerTag = (tag: OpenApiTag): void => {
-  if (!tagRegistry.has(tag.tag)) tagRegistry.set(tag.tag, tag);
-};
-
 /** Every registered tag, in display order. */
 export const getRegisteredTags = (): OpenApiTag[] => [...tagRegistry.values()];
 
 // Registered eagerly so module tags can reference them as parents.
 registerTag({ tag: 'cella', kind: 'maintainer', description: 'Core modules provided by the template.' });
+
+function registerTag(tag: OpenApiTag): void {
+  if (!tagRegistry.has(tag.tag)) tagRegistry.set(tag.tag, tag);
+}
 
 registerTag({ tag: 'app', kind: 'maintainer', description: 'Application-specific modules.' });
 
@@ -48,8 +48,8 @@ registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channe
 registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities, which are content entities without memberships.' });
 
 /** Registers a backend module tag under its maintainer, collapsing multiline descriptions to one line. */
-export const registerModuleTag = ({ name, maintainer, description, packages, hidden }: ModuleConfig): void => {
+export function registerModuleTag({ name, maintainer, description, packages, hidden }: ModuleConfig): void {
   if (packages.includes('backend')) {
     registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: maintainer, description: description.replace(/\s+/g, ' ') });
   }
-};
+}

@@ -15,20 +15,6 @@ import { type AgedRows, entityTables } from '#/tables';
 const { retention } = appConfig;
 
 /**
- * The longest wait between two runs of an hourly (`m * * * *`) or a daily (`m h * * *`) cron, in hours.
- * @throws On a cron of any other shape.
- */
-const everyHours = (job: string, cron: string): number => {
-  const [minute, hour, ...rest] = cron.trim().split(/\s+/);
-  const isNumber = (field: string) => /^\d+$/.test(field);
-  if (isNumber(minute) && rest.length === 3 && rest.every((field) => field === '*')) {
-    if (hour === '*') return 1;
-    if (isNumber(hour)) return 24;
-  }
-  throw new Error(`retention: the cron "${cron}" of job "${job}" is neither hourly nor daily`);
-};
-
-/**
  * Builds the app's retention schedule for OpenAPI `x-retention`; call after all modules register.
  * @throws When a referenced job is undeclared or its cron is neither hourly nor daily.
  */
@@ -104,4 +90,18 @@ export function describeRetention(): RetentionSchedule {
   const copies = copyRules.map(({ what, period }) => ({ what, period, days: retention[period] }));
 
   return { jobs, entities, dataKinds, copies };
+}
+
+/**
+ * The longest wait between two runs of an hourly (`m * * * *`) or a daily (`m h * * *`) cron, in hours.
+ * @throws On a cron of any other shape.
+ */
+function everyHours(job: string, cron: string): number {
+  const [minute, hour, ...rest] = cron.trim().split(/\s+/);
+  const isNumber = (field: string) => /^\d+$/.test(field);
+  if (isNumber(minute) && rest.length === 3 && rest.every((field) => field === '*')) {
+    if (hour === '*') return 1;
+    if (isNumber(hour)) return 24;
+  }
+  throw new Error(`retention: the cron "${cron}" of job "${job}" is neither hourly nor daily`);
 }

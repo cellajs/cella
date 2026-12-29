@@ -86,7 +86,7 @@ else {
 }`;
 
 /** The login or launch storage page, which only the connection's own platform may frame. */
-export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
+export function storagePage(ctx: RequestContext, exchange: StorageExchange) {
   const data = JSON.stringify({
     ...exchange,
     fields: undefined,
@@ -105,7 +105,7 @@ export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
     ${form}`;
   const frameAncestors = exchange.pageOrigin ? `${exchange.origin} ${exchange.pageOrigin}` : exchange.origin;
   return protocolPage(ctx, { body, script: storageScript, frameAncestors, formAction: "'self'" });
-};
+}
 
 /** Error page for a rejected launch step, frameable by any platform: contains no script, form, or session. */
 export const launchStepRejectionPage = (ctx: RequestContext, err: unknown) => rejectionPage(ctx, err, anyFrameAncestor);

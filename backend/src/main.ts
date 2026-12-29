@@ -8,6 +8,29 @@ import { env } from '#/env';
 import { type AppBackendServiceName, appBackendServiceNames, type ProcessService } from '#/env-service-secrets';
 import type { BackendService } from '#/lib/module';
 
+// MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.
+const entries: Record<ProcessService, () => Promise<unknown>> = {
+  ...recordFromKeys(appBackendServiceNames, (name) => () => runStandalone(name, () => appService(name))),
+  api: () => import('#/main.api'),
+  migrate: () => import('#/main.migrate'),
+  mcp: () =>
+    runStandalone('mcp', async () => {
+      const { startMcpService, stopMcpService } = await import('#/modules/mcp/mcp-service');
+      return { start: startMcpService, stop: stopMcpService };
+    }),
+  oauth: () =>
+    runStandalone('oauth', async () => {
+      // `startOauthService` imports the other two after the wait for the API: loaded here, they load during it.
+      const [{ startOauthService, stopOauthService }] = await Promise.all([
+        import('#/modules/oauth-server/oauth-service'),
+        import('#/modules/oauth-server/provider'),
+        import('#/modules/oauth-server/oauth-listener'),
+      ]);
+      return { start: startOauthService, stop: stopOauthService };
+    }),
+  jobs: () => runStandalone('jobs', jobsService),
+};
+
 type StandaloneService = Exclude<ProcessService, 'api' | 'migrate'>;
 
 /**
@@ -59,28 +82,5 @@ async function jobsService(): Promise<Pick<BackendService, 'start' | 'stop'>> {
     stop: () => Promise.all([closeServer(server), stopJobsService(), stopPgBoss()]),
   };
 }
-
-// MCP, OAuth and jobs skip API initialization and wait for the migrate companion's migrations.
-const entries: Record<ProcessService, () => Promise<unknown>> = {
-  ...recordFromKeys(appBackendServiceNames, (name) => () => runStandalone(name, () => appService(name))),
-  api: () => import('#/main.api'),
-  migrate: () => import('#/main.migrate'),
-  mcp: () =>
-    runStandalone('mcp', async () => {
-      const { startMcpService, stopMcpService } = await import('#/modules/mcp/mcp-service');
-      return { start: startMcpService, stop: stopMcpService };
-    }),
-  oauth: () =>
-    runStandalone('oauth', async () => {
-      // `startOauthService` imports the other two after the wait for the API: loaded here, they load during it.
-      const [{ startOauthService, stopOauthService }] = await Promise.all([
-        import('#/modules/oauth-server/oauth-service'),
-        import('#/modules/oauth-server/provider'),
-        import('#/modules/oauth-server/oauth-listener'),
-      ]);
-      return { start: startOauthService, stop: stopOauthService };
-    }),
-  jobs: () => runStandalone('jobs', jobsService),
-};
 
 await entries[env.SERVICE]();

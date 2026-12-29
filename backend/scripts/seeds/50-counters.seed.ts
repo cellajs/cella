@@ -14,7 +14,7 @@ const db = getSeedDb();
  * Makes the counters match the seeded rows; CDC keeps the channel counters once its replication slot exists.
  * Without a slot the seed recounts them: a CDC that starts later never sees the seed's rows.
  */
-export const countersSeed = async () => {
+export async function countersSeed() {
   startSpinner('Recalculating counters...');
 
   const { productRows } = await recountViewCounts({ var: { db } });
@@ -28,6 +28,6 @@ export const countersSeed = async () => {
 
   const { channelRows } = await db.transaction((tx) => recountChannelCounters({ var: { db: tx } }, null));
   succeedSpinner(`Recalculated counters for ${channelRows} channel entities, ${productRows} product entities`);
-};
+}
 
 export const seedConfig: SeedScript = { name: 'counters', run: countersSeed, allowProduction: true };

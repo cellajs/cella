@@ -5,23 +5,23 @@ import { createClient, createConfig } from '../sdk/gen/client/index.ts';
 import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/gen/index.ts';
 
 /** SDK client for the signed-in user that validates responses against the spec and includes request details on error. */
-export const apiClient = ({ apiUrl, header }: Session) => {
+export function apiClient({ apiUrl, header }: Session) {
   const client = createClient(createConfig({ baseUrl: apiUrl, headers: { cookie: header }, throwOnError: true }));
   client.interceptors.error.use((error, response, _request, options) =>
     response && !response.ok ? new Error(`${options.method} ${options.url} returned ${response.status}`) : error,
   );
   return client;
-};
+}
+
+export const openMenuSheet = (page: Page) => pressNavItem(page, 'Menu');
 
 /** Presses a nav button by label; dispatching a click avoids hover states and tooltips in screenshots. */
-const pressNavItem = async (page: Page, name: string) => {
+async function pressNavItem(page: Page, name: string) {
   const navs = page.locator('#sidebar-nav, #bottom-bar-nav, #floating-nav');
   // A substring: a count badge or the account's avatar adds to the label
   await navs.getByRole('button', { name }).filter({ visible: true }).dispatchEvent('click');
   await settle(page);
-};
-
-export const openMenuSheet = (page: Page) => pressNavItem(page, 'Menu');
+}
 
 export const openSearchSheet = (page: Page) => pressNavItem(page, 'Search');
 

@@ -15,7 +15,7 @@ import { channelOrganizationId } from '~/modules/entities/channel-organization-i
 import type { EnrichedChannel } from '~/modules/entities/types';
 
 /** Uploads into `channel`: a channel below the organization homes the uploads on itself. */
-export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
+export function useAttachmentsUploadDialog(channel: EnrichedChannel) {
   const organizationId = channelOrganizationId(channel);
   const homeIds: AttachmentHomeIds | undefined =
     channel.entityType === 'organization' ? undefined : { [entityIdColumnKey(channel.entityType)]: channel.id };
@@ -59,4 +59,4 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
   };
 
   return { open, keptCount };
-};
+}

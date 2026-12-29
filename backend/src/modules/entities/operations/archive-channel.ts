@@ -19,28 +19,6 @@ import { TimeSpan } from '#/utils/time-span';
 
 type ChannelRows = CapturedModel<ChannelEntityType>[];
 
-// Updates `archived` and `expiresAt` for one channel type and dispatches `<type>.updated`; returns updated ids.
-const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, rows: ChannelRows, archived: boolean) => {
-  const table = channelTables[channelType]();
-  // Archiving schedules removal via nightly retention; unarchiving clears the expiry.
-  const expiresAt = archived ? isoDateIn(new TimeSpan(appConfig.retention.archivedChannelDays, 'd')) : null;
-  const written: ChannelRows = await txCtx.var.db
-    .update(table)
-    .set({ archived, expiresAt, ...updateStamps(txCtx.var.actor.id) })
-    .where(
-      inArray(
-        table.id,
-        rows.map(({ id }) => id),
-      ),
-    )
-    .returning();
-  const writtenById = new Map(written.map((row) => [row.id, row]));
-  const before = rows.filter((row) => writtenById.has(row.id));
-  const after = before.map((row) => ({ ...row, ...writtenById.get(row.id) }));
-  await dispatchMutation(txCtx, `${channelType}.updated`, { before, after });
-  return after.map(({ id }) => id);
-};
-
 /**
  * Archives or unarchives a channel and optionally its updatable descendants (`includeDescendants`).
  * Readable descendants without update permission are returned in `rejectedIds`; unreadable ones are omitted.
@@ -89,4 +67,26 @@ export async function archiveChannelOp(
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, rejectedIds });
 
   return { rejectedIds };
+}
+
+// Updates `archived` and `expiresAt` for one channel type and dispatches `<type>.updated`; returns updated ids.
+async function writeArchived(txCtx: OrgContext, channelType: ChannelEntityType, rows: ChannelRows, archived: boolean) {
+  const table = channelTables[channelType]();
+  // Archiving schedules removal via nightly retention; unarchiving clears the expiry.
+  const expiresAt = archived ? isoDateIn(new TimeSpan(appConfig.retention.archivedChannelDays, 'd')) : null;
+  const written: ChannelRows = await txCtx.var.db
+    .update(table)
+    .set({ archived, expiresAt, ...updateStamps(txCtx.var.actor.id) })
+    .where(
+      inArray(
+        table.id,
+        rows.map(({ id }) => id),
+      ),
+    )
+    .returning();
+  const writtenById = new Map(written.map((row) => [row.id, row]));
+  const before = rows.filter((row) => writtenById.has(row.id));
+  const after = before.map((row) => ({ ...row, ...writtenById.get(row.id) }));
+  await dispatchMutation(txCtx, `${channelType}.updated`, { before, after });
+  return after.map(({ id }) => id);
 }

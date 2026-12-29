@@ -20,8 +20,23 @@ const ownElements = (cell: HTMLTableCellElement, selector: string) =>
 
 const inOwnCell = (table: HTMLTableElement, element: Element) => element.closest('td, th')?.closest('table') === table;
 
+const hasOneColumn = (table: HTMLTableElement) =>
+  [...table.rows].every((row) => row.cells.length <= 1) && !!tableSlots(table)?.slots.every((row) => row.length <= 1);
+
+// A layout table puts a table in every cell of a row; a data table puts a small table among other cells
+const tablesFillARow = (table: HTMLTableElement) =>
+  [...table.rows].some((row) => row.cells.length > 0 && [...row.cells].every((cell) => ownElements(cell, 'table').length > 0));
+
+/** True for a table that lays out a page, e.g. in an email or an old site. */
+export function isLayoutTable(table: HTMLTableElement, insideLayout = false) {
+  if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
+  const holdsTable = !!table.querySelector('table');
+  if (!holdsTable && !insideLayout) return hasOneColumn(table) && holdsBlocks(table);
+  return hasOneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
+}
+
 // A data cell holds at most one paragraph of text
-const holdsBlocks = (table: HTMLTableElement) => {
+function holdsBlocks(table: HTMLTableElement) {
   const blocks = table.querySelectorAll(`h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, ${mediaTags}`);
   if ([...blocks].some((element) => inOwnCell(table, element))) return true;
   const paragraphs = new Map<Element, number>();
@@ -33,24 +48,35 @@ const holdsBlocks = (table: HTMLTableElement) => {
     paragraphs.set(cell, count);
   }
   return false;
-};
+}
 
-const hasOneColumn = (table: HTMLTableElement) =>
-  [...table.rows].every((row) => row.cells.length <= 1) && !!tableSlots(table)?.slots.every((row) => row.length <= 1);
+const isHeaderRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
 
-// A layout table puts a table in every cell of a row; a data table puts a small table among other cells
-const tablesFillARow = (table: HTMLTableElement) =>
-  [...table.rows].some((row) => row.cells.length > 0 && [...row.cells].every((cell) => ownElements(cell, 'table').length > 0));
+const treeOrder = (table: HTMLTableElement) =>
+  [...table.children].flatMap((child) =>
+    child instanceof HTMLTableRowElement ? [child] : child instanceof HTMLTableSectionElement ? [...child.rows] : [],
+  );
 
-/** True for a table that lays out a page, e.g. in an email or an old site. */
-export const isLayoutTable = (table: HTMLTableElement, insideLayout = false) => {
-  if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
-  const holdsTable = !!table.querySelector('table');
-  if (!holdsTable && !insideLayout) return hasOneColumn(table) && holdsBlocks(table);
-  return hasOneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
-};
+/** Rewrites pasted tables as the browser lays them out, and unwraps layout tables into their cells' content. */
+export function repairTables(html: string) {
+  if (!/<table[\s>]/i.test(html)) return html;
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  const layout = new Set<HTMLTableElement>();
+  // Outer tables first: whether a table lays out the page depends on the table around it
+  for (const table of body.querySelectorAll('table')) {
+    const outer = table.parentElement?.closest('table');
+    if ((!outer || layout.has(outer)) && isLayoutTable(table, !!outer)) layout.add(table);
+  }
+  for (const table of layout) unwrap(table);
+  let changed = layout.size > 0;
+  for (const table of body.querySelectorAll('table')) {
+    changed = moveCaptionsAbove(table) || changed;
+    changed = repairTable(table) || changed;
+  }
+  return changed ? body.innerHTML : html;
+}
 
-const unwrap = (table: HTMLTableElement) => {
+function unwrap(table: HTMLTableElement) {
   const blocks: HTMLElement[] = [];
   for (const part of [...captionsOf(table), ...cellsOf(table)]) {
     // A cell that shows nothing holds an email's spacing
@@ -60,9 +86,9 @@ const unwrap = (table: HTMLTableElement) => {
     blocks.push(block);
   }
   table.replaceWith(...blocks);
-};
+}
 
-const moveCaptionsAbove = (table: HTMLTableElement) => {
+function moveCaptionsAbove(table: HTMLTableElement) {
   const captions = captionsOf(table);
   for (const caption of captions) {
     // A `div` holds what a caption may: a paragraph of its own, a list
@@ -72,39 +98,10 @@ const moveCaptionsAbove = (table: HTMLTableElement) => {
     caption.remove();
   }
   return captions.length > 0;
-};
-
-const isHeaderRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
-
-// Past `maxSlots`, cells go in as listed without spans: the editor would fill spans that large cell by cell
-const padRowsWithoutSpans = (table: HTMLTableElement) => {
-  const rows = [...table.rows];
-  const width = rows.reduce((widest, row) => Math.max(widest, row.cells.length), 0);
-  for (const row of rows) {
-    for (const cell of row.cells) for (const name of ['colspan', 'rowspan', 'colwidth']) cell.removeAttribute(name);
-    const tag = isHeaderRow(row) ? 'th' : 'td';
-    for (let missing = width - row.cells.length; missing > 0; missing -= 1) row.append(table.ownerDocument.createElement(tag));
-  }
-  return true;
-};
-
-const setSpan = (cell: HTMLTableCellElement, name: 'colspan' | 'rowspan', span: number) => {
-  const value = cell.getAttribute(name);
-  if (value === String(span) || (span === 1 && value === null)) return false;
-  if (span === 1) cell.removeAttribute(name);
-  else cell.setAttribute(name, String(span));
-  // BlockNote reads a width per column the cell spans
-  if (name === 'colspan') cell.removeAttribute('colwidth');
-  return true;
-};
-
-const treeOrder = (table: HTMLTableElement) =>
-  [...table.children].flatMap((child) =>
-    child instanceof HTMLTableRowElement ? [child] : child instanceof HTMLTableSectionElement ? [...child.rows] : [],
-  );
+}
 
 // Makes each cell a rectangle of slots, covers every slot once and puts row groups where CSS draws them
-const repairTable = (table: HTMLTableElement) => {
+function repairTable(table: HTMLTableElement) {
   const layout = tableSlots(table);
   if (!layout) return padRowsWithoutSpans(table);
   const { rows, slots } = layout;
@@ -151,23 +148,26 @@ const repairTable = (table: HTMLTableElement) => {
     else table.append(...group);
   }
   return true;
-};
+}
 
-/** Rewrites pasted tables as the browser lays them out, and unwraps layout tables into their cells' content. */
-export const repairTables = (html: string) => {
-  if (!/<table[\s>]/i.test(html)) return html;
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  const layout = new Set<HTMLTableElement>();
-  // Outer tables first: whether a table lays out the page depends on the table around it
-  for (const table of body.querySelectorAll('table')) {
-    const outer = table.parentElement?.closest('table');
-    if ((!outer || layout.has(outer)) && isLayoutTable(table, !!outer)) layout.add(table);
+// Past `maxSlots`, cells go in as listed without spans: the editor would fill spans that large cell by cell
+function padRowsWithoutSpans(table: HTMLTableElement) {
+  const rows = [...table.rows];
+  const width = rows.reduce((widest, row) => Math.max(widest, row.cells.length), 0);
+  for (const row of rows) {
+    for (const cell of row.cells) for (const name of ['colspan', 'rowspan', 'colwidth']) cell.removeAttribute(name);
+    const tag = isHeaderRow(row) ? 'th' : 'td';
+    for (let missing = width - row.cells.length; missing > 0; missing -= 1) row.append(table.ownerDocument.createElement(tag));
   }
-  for (const table of layout) unwrap(table);
-  let changed = layout.size > 0;
-  for (const table of body.querySelectorAll('table')) {
-    changed = moveCaptionsAbove(table) || changed;
-    changed = repairTable(table) || changed;
-  }
-  return changed ? body.innerHTML : html;
-};
+  return true;
+}
+
+function setSpan(cell: HTMLTableCellElement, name: 'colspan' | 'rowspan', span: number) {
+  const value = cell.getAttribute(name);
+  if (value === String(span) || (span === 1 && value === null)) return false;
+  if (span === 1) cell.removeAttribute(name);
+  else cell.setAttribute(name, String(span));
+  // BlockNote reads a width per column the cell spans
+  if (name === 'colspan') cell.removeAttribute('colwidth');
+  return true;
+}

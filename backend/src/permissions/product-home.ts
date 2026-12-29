@@ -46,17 +46,6 @@ interface HomeHierarchy {
   hierarchy?: EntityHierarchy;
 }
 
-/** Possible home channel types below the organization, deepest first. */
-const homeLevels = (entityType: string, hierarchy: EntityHierarchy) => {
-  const homes = resolveHierarchy(hierarchy).getPossibleHomeChannels(entityType);
-  return { levels: homes.filter((type) => type !== 'organization'), organizationIsHome: homes.includes('organization') };
-};
-
-const hasId = (item: Record<string, unknown>, channelType: string) => {
-  const id = item[entityIdColumnKey(channelType)];
-  return typeof id === 'string' && id !== '';
-};
-
 /** Create-item home id fields; optional when the ancestor is nullable. */
 type HomeFields<T extends ProductEntityType> = EntityIdColumns<
   Extract<HomeChannelType<T>, NullableAncestorType<T>> & EntityType,
@@ -65,21 +54,27 @@ type HomeFields<T extends ProductEntityType> = EntityIdColumns<
   EntityIdColumns<Exclude<HomeChannelType<T>, NullableAncestorType<T>> & EntityType, z.ZodType<string | undefined>>;
 
 /** Create-body home id fields below the organization; `validateHomeIds` rejects multiple ids. */
-export const homeFieldsSchema = <T extends ProductEntityType>(entityType: T, { hierarchy = appHierarchy }: HomeHierarchy = {}) => {
+export function homeFieldsSchema<T extends ProductEntityType>(entityType: T, { hierarchy = appHierarchy }: HomeHierarchy = {}) {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const onlyHome = levels.length === 1 && !organizationIsHome;
   // Cast: keys are built dynamically per hierarchy level.
   return Object.fromEntries(
     levels.map((type) => [entityIdColumnKey(type), onlyHome ? validUuidSchema : validUuidSchema.optional()]),
   ) as HomeFields<T>;
-};
+}
+
+/** Possible home channel types below the organization, deepest first. */
+function homeLevels(entityType: string, hierarchy: EntityHierarchy) {
+  const homes = resolveHierarchy(hierarchy).getPossibleHomeChannels(entityType);
+  return { levels: homes.filter((type) => type !== 'organization'), organizationIsHome: homes.includes('organization') };
+}
 
 /** Validates that a create item specifies at most one home id, and at least one when a channel is required. */
-export const validateHomeIds = (
+export function validateHomeIds(
   entityType: ProductEntityType,
   item: Record<string, unknown>,
   { hierarchy = appHierarchy }: HomeHierarchy = {},
-): HomeIssue | null => {
+): HomeIssue | null {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const provided = levels.filter((type) => hasId(item, type));
 
@@ -90,7 +85,12 @@ export const validateHomeIds = (
     return { path: [entityIdColumnKey(levels[0])], type: 'home_required', message: t('error:home_required.text') };
   }
   return null;
-};
+}
+
+function hasId(item: Record<string, unknown>, channelType: string) {
+  const id = item[entityIdColumnKey(channelType)];
+  return typeof id === 'string' && id !== '';
+}
 
 /** Zod `superRefine` validating each create item's home channel ids. */
 export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<string, unknown>[], ctx: z.RefinementCtx) => {
@@ -108,26 +108,18 @@ interface ResolveRowHomeOpts extends HomeHierarchy {
   readHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
 
-/** Resolves the home channel without access scopes; the subsequent create check enforces scopes on the product. */
-const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => {
-  const entity = await resolveChannelInOrganization(ctx, id, type);
-  const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', rowToCheck(type, entity));
-  if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
-  return entity;
-};
-
 /**
  * Resolves the target home specified in `input`, populates ancestor ids from the home row, and enforces create permission.
  * @returns Ancestor id columns to write and the resolved home channel (null when directly under the organization).
  * @throws AppError 400 (`ambiguous_home`, `home_required`), 404 (missing or unreadable home), or 403 (create denied).
  */
-export const resolveRowHome = async <T extends ProductEntityType>(
+export async function resolveRowHome<T extends ProductEntityType>(
   ctx: OrgContext,
   entityType: T,
   input: Record<string, unknown>,
   row: RowWithHome,
   { hierarchy = appHierarchy, readHome = resolveReadableHome }: ResolveRowHomeOpts = {},
-): Promise<{ columns: ResolvedHome<T>; home: HomeChannel<T> | null }> => {
+): Promise<{ columns: ResolvedHome<T>; home: HomeChannel<T> | null }> {
   const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
 
@@ -141,4 +133,12 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   requireCanCreate(ctx, rowToCheck<ProductEntityType>(entityType, { ...row, ...stamped }));
   // Casts: columns and home are built dynamically per hierarchy level.
   return { columns: stamped as ResolvedHome<T>, home: home as HomeChannel<T> | null };
-};
+}
+
+/** Resolves the home channel without access scopes; the subsequent create check enforces scopes on the product. */
+async function resolveReadableHome(ctx: OrgContext, id: string, type: ChannelEntityType) {
+  const entity = await resolveChannelInOrganization(ctx, id, type);
+  const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', rowToCheck(type, entity));
+  if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
+  return entity;
+}

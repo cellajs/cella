@@ -23,6 +23,19 @@ interface UploadHostApi {
 
 const UploadHostContext = createContext<UploadHostApi | null>(null);
 
+/** The editor's upload dialog goes through the nearest host, or a host of its own inside the editor. */
+export function EditorFilePanel({ media }: { media?: UploadingMedia }) {
+  const host = use(UploadHostContext);
+
+  if (!media) return null;
+  if (host) return <FilePanelBridge host={host} media={media} />;
+  return (
+    <UploadHostProvider>
+      <EditorFilePanel media={media} />
+    </UploadHostProvider>
+  );
+}
+
 /** Reports the dialog's target and the live editor to `UploadHostProvider`, which handles closing. */
 function FilePanelBridge({ host, media }: { host: UploadHostApi; media: UploadingMedia }) {
   const editor = useBlockNoteEditor(editorBlockNoteSchema);
@@ -48,19 +61,6 @@ function FilePanelBridge({ host, media }: { host: UploadHostApi; media: Uploadin
   }, [addAt, host]);
 
   return null;
-}
-
-/** The editor's upload dialog goes through the nearest host, or a host of its own inside the editor. */
-export function EditorFilePanel({ media }: { media?: UploadingMedia }) {
-  const host = use(UploadHostContext);
-
-  if (!media) return null;
-  if (host) return <FilePanelBridge host={host} media={media} />;
-  return (
-    <UploadHostProvider>
-      <EditorFilePanel media={media} />
-    </UploadHostProvider>
-  );
 }
 
 /** Holds the Uppy dialog outside the editor subtree, where a remount mid-upload cannot tear it down. */

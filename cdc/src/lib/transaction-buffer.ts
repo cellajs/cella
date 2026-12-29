@@ -39,11 +39,6 @@ interface OpenTransaction {
   provenance: WriteProvenance | null;
 }
 
-/** Applies write provenance to an activity; provenance `actorId` overrides the row's writer column. */
-function applyProvenance(activity: CdcActivity, { actorId, ...recorded }: WriteProvenance): void {
-  Object.assign(activity, { ...recorded, actorId: actorId ?? activity.actorId } satisfies Partial<CdcActivity>);
-}
-
 /** Buffers changes per source transaction, suppresses cascaded channel deletes, and emits whole transactions at COMMIT. */
 export class TransactionBuffer {
   private transaction: OpenTransaction | null = null;
@@ -251,4 +246,9 @@ export class TransactionBuffer {
 
     return false;
   }
+}
+
+/** Applies write provenance to an activity; provenance `actorId` overrides the row's writer column. */
+function applyProvenance(activity: CdcActivity, { actorId, ...recorded }: WriteProvenance): void {
+  Object.assign(activity, { ...recorded, actorId: actorId ?? activity.actorId } satisfies Partial<CdcActivity>);
 }

@@ -41,11 +41,6 @@ const maxFailures = 5;
 // Retry delay (ms) when a transient error omits `Retry-After`.
 const fallbackRetryMs = 5000;
 
-const retryAfterMs = (error: unknown) => {
-  const seconds = error instanceof ApiError ? Number(error.retryAfter) : Number.NaN;
-  return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
-};
-
 /** Waits for the user's share of the read rate limit before each try, and retries a transient failure. */
 export async function fetchWithinRateLimit<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
@@ -59,32 +54,17 @@ export async function fetchWithinRateLimit<T>(send: () => Promise<T>, signal?: A
   }
 }
 
+function retryAfterMs(error: unknown) {
+  const seconds = error instanceof ApiError ? Number(error.retryAfter) : Number.NaN;
+  return seconds > 0 ? seconds * 1000 : fallbackRetryMs;
+}
+
 /** The backend sets `positionLost` when a page read by token may not start where the previous page ended. */
 interface ReadPage<T> extends ListPage<T> {
   positionLost?: true;
 }
 
 type FetchPage<T> = (page: PageRequest) => Promise<ReadPage<T>>;
-
-// Iterates one full pass using each page's `nextPageToken`, or `skip` when tokens are absent.
-async function* listPages<T>(fetchPage: FetchPage<T>): AsyncGenerator<ReadPage<T>> {
-  let request: PageRequest = { maxPageSize: pageSizeCap };
-  let fullPage = 0;
-  let read = 0;
-  for (let pages = 0; ; pages++) {
-    if (pages >= maxPages) throw new Error(`A list kept growing: its read found no end in ${maxPages} pages`);
-    const page = await fetchPage(request);
-    yield page;
-    read += page.results.length;
-    if (pages === 0) fullPage = page.results.length;
-    if (page.nextPageToken) {
-      request = { maxPageSize: pageSizeCap, pageToken: page.nextPageToken };
-      continue;
-    }
-    if (page.results.length === 0 || page.results.length < fullPage || read >= page.totalSize) return;
-    request = { maxPageSize: pageSizeCap, skip: read };
-  }
-}
 
 /** The smaller total: rows created during the pass may be missing, and rows removed during it need not be held. */
 const passTotal = (first: number, last: number) => Math.min(first, last);
@@ -130,5 +110,25 @@ export async function readWholeList<T>(fetchPage: FetchPage<T>, { list = 'A list
       if (held < total) throw new IncompleteReadError(list, held, total);
       throw new ShiftedReadError(list, pass);
     }
+  }
+}
+
+// Iterates one full pass using each page's `nextPageToken`, or `skip` when tokens are absent.
+async function* listPages<T>(fetchPage: FetchPage<T>): AsyncGenerator<ReadPage<T>> {
+  let request: PageRequest = { maxPageSize: pageSizeCap };
+  let fullPage = 0;
+  let read = 0;
+  for (let pages = 0; ; pages++) {
+    if (pages >= maxPages) throw new Error(`A list kept growing: its read found no end in ${maxPages} pages`);
+    const page = await fetchPage(request);
+    yield page;
+    read += page.results.length;
+    if (pages === 0) fullPage = page.results.length;
+    if (page.nextPageToken) {
+      request = { maxPageSize: pageSizeCap, pageToken: page.nextPageToken };
+      continue;
+    }
+    if (page.results.length === 0 || page.results.length < fullPage || read >= page.totalSize) return;
+    request = { maxPageSize: pageSizeCap, skip: read };
   }
 }

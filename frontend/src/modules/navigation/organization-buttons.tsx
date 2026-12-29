@@ -20,6 +20,38 @@ import { SidebarMenu } from '~/modules/ui/sidebar';
 import { useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 
+export function SidebarOrganizationButtons({ isCollapsed }: { isCollapsed: boolean }) {
+  const user = useUserStore((state) => state.user);
+  const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
+  const navSheetOrganizationId = useNavigationStore((state) => state.navSheetOrganizationId);
+  const isOrganizationsPage = useMatch({ from: '/_app/organizations', shouldThrow: false, select: () => true }) ?? false;
+
+  const { menu } = useMenu(user?.id);
+  const organizations = menuOrganizations(menu);
+  const routeOrganizationId = useRouteOrganizationId(organizations);
+  const unseenCounts = useOrganizationUnseenCounts(menu);
+
+  // The full menu sheet and the organizations page show these counts on their own rows
+  const listsCounts = (navSheetOpen === 'menu' && !navSheetOrganizationId) || isOrganizationsPage;
+
+  return (
+    <SidebarMenu className="no-scrollbar min-h-0 gap-0 overflow-y-auto">
+      {sortAndFilterMenu(organizations, 'active').map((organization) => {
+        const isActive = navSheetOpen === 'menu' && navSheetOrganizationId === organization.id;
+        return (
+          <SidebarOrganizationButton
+            key={organization.id}
+            {...{ organization, isActive, isCollapsed }}
+            unseenCount={listsCounts || isActive ? 0 : (unseenCounts.get(organization.id) ?? 0)}
+            isCurrent={organization.id === routeOrganizationId}
+          />
+        );
+      })}
+      <SidebarOrganizationsButton isCollapsed={isCollapsed} isCurrent={isOrganizationsPage} />
+    </SidebarMenu>
+  );
+}
+
 interface SidebarOrganizationButtonProps {
   organization: UserMenuItem;
   /** 0 hides the badge. */
@@ -95,37 +127,5 @@ function SidebarOrganizationsButton({ isCollapsed, isCurrent }: SidebarOrganizat
         <EllipsisIcon className="size-4" strokeWidth={(appConfig.theme.strokeWidth * 5) / 4} />
       </span>
     </SidebarNavButton>
-  );
-}
-
-export function SidebarOrganizationButtons({ isCollapsed }: { isCollapsed: boolean }) {
-  const user = useUserStore((state) => state.user);
-  const navSheetOpen = useNavigationStore((state) => state.navSheetOpen);
-  const navSheetOrganizationId = useNavigationStore((state) => state.navSheetOrganizationId);
-  const isOrganizationsPage = useMatch({ from: '/_app/organizations', shouldThrow: false, select: () => true }) ?? false;
-
-  const { menu } = useMenu(user?.id);
-  const organizations = menuOrganizations(menu);
-  const routeOrganizationId = useRouteOrganizationId(organizations);
-  const unseenCounts = useOrganizationUnseenCounts(menu);
-
-  // The full menu sheet and the organizations page show these counts on their own rows
-  const listsCounts = (navSheetOpen === 'menu' && !navSheetOrganizationId) || isOrganizationsPage;
-
-  return (
-    <SidebarMenu className="no-scrollbar min-h-0 gap-0 overflow-y-auto">
-      {sortAndFilterMenu(organizations, 'active').map((organization) => {
-        const isActive = navSheetOpen === 'menu' && navSheetOrganizationId === organization.id;
-        return (
-          <SidebarOrganizationButton
-            key={organization.id}
-            {...{ organization, isActive, isCollapsed }}
-            unseenCount={listsCounts || isActive ? 0 : (unseenCounts.get(organization.id) ?? 0)}
-            isCurrent={organization.id === routeOrganizationId}
-          />
-        );
-      })}
-      <SidebarOrganizationsButton isCollapsed={isCollapsed} isCurrent={isOrganizationsPage} />
-    </SidebarMenu>
   );
 }

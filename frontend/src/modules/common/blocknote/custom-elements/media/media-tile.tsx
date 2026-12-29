@@ -22,11 +22,6 @@ import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachme
 import { fileKindView } from '~/modules/common/file-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 
-const extensionLabelOf = (name: string) => {
-  const { extension } = splitFileName(name);
-  return extension.length <= 4 ? extension.toUpperCase() : undefined;
-};
-
 // `image` also shows a video's poster or a document's first page; `video` shows the first frame.
 type TileView =
   | { type: 'image'; src?: string }
@@ -37,16 +32,59 @@ type TileView =
 
 const shows = (view: TileView) => view.type === 'image' || view.type === 'video' || view.type === 'playing';
 
-/** With no stored size, a video or a file not yet showing reserves 16:9; a picture keeps its natural size. */
-const naturalShapeStyle = (block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined => {
-  const { width, height } = block.props;
-  const known = width > 0 && height > 0;
-  const ratio = known ? width / height : block.type === 'video' || view.type !== 'image' ? 16 / 9 : undefined;
-  if (resizedWidth) return { width: `${resizedWidth}px`, aspectRatio: ratio };
-  if (!ratio) return undefined;
-  const fitted = Math.min(known ? width : naturalShapeLimit.width, naturalShapeLimit.width, naturalShapeLimit.height * ratio);
-  return { width: `${Math.round(fitted)}px`, aspectRatio: ratio };
-};
+/** Marks a video's tile that plays elsewhere, as in the file viewer. */
+export function PlayBadge() {
+  return (
+    <span className="bn-file-tile-play">
+      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
+    </span>
+  );
+}
+
+interface PlayButtonProps {
+  onClick?: () => void;
+  /** In the static render, `usePlayingInPlace` plays this in place: a video file, or a link card's player. */
+  src?: string;
+}
+
+export function PlayButton({ onClick, src }: PlayButtonProps) {
+  const { t } = useTranslation();
+  return (
+    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
+      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
+    </button>
+  );
+}
+
+interface StaticTileProps {
+  block: MediaBlockShape;
+  layout: MemberLayout;
+  preview?: string;
+  hidden: boolean;
+}
+
+export function StaticTile({ block, layout, preview, hidden }: StaticTileProps) {
+  const pending = getBlockPendingUpload(block.props);
+  const naturalShape = layout === 'naturalShape';
+  // The first pass holds only references, which load nothing: an image or a video shows in the second.
+  const src = !hidden && isLoadableUrl(block.props.url) ? block.props.url : undefined;
+  const view: TileView = hidden ? { type: 'icon' } : pending ? pendingView(pending, layout !== 'tile') : tileView(block, src, preview);
+  const play = naturalShape && block.type === 'video' && src ? <PlayButton src={src} /> : undefined;
+  return <FileTile block={block} view={view} naturalShape={naturalShape} resizedWidth={block.props.previewWidth} play={play} />;
+}
+
+// A lone tile has room to say whose device holds the file; a grouped tile tells only a screen reader.
+function pendingView(pending: PendingUpload, lone: boolean): TileView {
+  const message = pendingText(pending);
+  return { type: 'icon', state: <CloudOffIcon className="size-6" strokeWidth={1.5} aria-label={message} />, note: lone ? message : undefined };
+}
+
+function tileView(block: MediaBlockShape, src: string | undefined, preview: string | undefined): TileView {
+  if (block.type === 'image') return { type: 'image', src };
+  if (preview) return { type: 'image', src: preview };
+  if (block.type === 'video') return src ? { type: 'video', src } : { type: 'empty' };
+  return { type: 'icon' };
+}
 
 interface FileTileProps {
   block: MediaBlockShape;
@@ -148,88 +186,29 @@ function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, pla
   );
 }
 
+/** With no stored size, a video or a file not yet showing reserves 16:9; a picture keeps its natural size. */
+function naturalShapeStyle(block: MediaBlockShape, view: TileView, resizedWidth?: number): CSSProperties | undefined {
+  const { width, height } = block.props;
+  const known = width > 0 && height > 0;
+  const ratio = known ? width / height : block.type === 'video' || view.type !== 'image' ? 16 / 9 : undefined;
+  if (resizedWidth) return { width: `${resizedWidth}px`, aspectRatio: ratio };
+  if (!ratio) return undefined;
+  const fitted = Math.min(known ? width : naturalShapeLimit.width, naturalShapeLimit.width, naturalShapeLimit.height * ratio);
+  return { width: `${Math.round(fitted)}px`, aspectRatio: ratio };
+}
+
+function extensionLabelOf(name: string) {
+  const { extension } = splitFileName(name);
+  return extension.length <= 4 ? extension.toUpperCase() : undefined;
+}
+
 // Focused for the keyboard that pressed play. Mousedown stops here: the editor would move focus off the video.
-const holdPlayingVideo = (video: HTMLVideoElement | null) => {
+function holdPlayingVideo(video: HTMLVideoElement | null) {
   if (!video) return;
   video.focus();
   const keep = (event: MouseEvent) => event.stopPropagation();
   video.addEventListener('mousedown', keep);
   return () => video.removeEventListener('mousedown', keep);
-};
-
-/** Marks a video's tile that plays elsewhere, as in the file viewer. */
-export function PlayBadge() {
-  return (
-    <span className="bn-file-tile-play">
-      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-    </span>
-  );
-}
-
-interface PlayButtonProps {
-  onClick?: () => void;
-  /** In the static render, `usePlayingInPlace` plays this in place: a video file, or a link card's player. */
-  src?: string;
-}
-
-export function PlayButton({ onClick, src }: PlayButtonProps) {
-  const { t } = useTranslation();
-  return (
-    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
-      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-    </button>
-  );
-}
-
-const tileView = (block: MediaBlockShape, src: string | undefined, preview: string | undefined): TileView => {
-  if (block.type === 'image') return { type: 'image', src };
-  if (preview) return { type: 'image', src: preview };
-  if (block.type === 'video') return src ? { type: 'video', src } : { type: 'empty' };
-  return { type: 'icon' };
-};
-
-// A lone tile has room to say whose device holds the file; a grouped tile tells only a screen reader.
-const pendingView = (pending: PendingUpload, lone: boolean): TileView => {
-  const message = pendingText(pending);
-  return { type: 'icon', state: <CloudOffIcon className="size-6" strokeWidth={1.5} aria-label={message} />, note: lone ? message : undefined };
-};
-
-interface StaticTileProps {
-  block: MediaBlockShape;
-  layout: MemberLayout;
-  preview?: string;
-  hidden: boolean;
-}
-
-export function StaticTile({ block, layout, preview, hidden }: StaticTileProps) {
-  const pending = getBlockPendingUpload(block.props);
-  const naturalShape = layout === 'naturalShape';
-  // The first pass holds only references, which load nothing: an image or a video shows in the second.
-  const src = !hidden && isLoadableUrl(block.props.url) ? block.props.url : undefined;
-  const view: TileView = hidden ? { type: 'icon' } : pending ? pendingView(pending, layout !== 'tile') : tileView(block, src, preview);
-  const play = naturalShape && block.type === 'video' && src ? <PlayButton src={src} /> : undefined;
-  return <FileTile block={block} view={view} naturalShape={naturalShape} resizedWidth={block.props.previewWidth} play={play} />;
-}
-
-// Resolves again when the row's preview key arrives, e.g. after a file uploaded elsewhere.
-function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
-  const previewKey = useCachedAttachmentKey(attachmentId, 'preview');
-  const [preview, setPreview] = useState<{ attachmentId: string; key: string | null; src: string | null }>();
-  const { organizationId } = media;
-  useEffect(() => {
-    if (!attachmentId) return;
-    let active = true;
-    resolvePreviewImageUrl(attachmentId, { organizationId }).then(
-      (src) => {
-        if (active) setPreview({ attachmentId, key: previewKey, src });
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
-  }, [attachmentId, previewKey, organizationId]);
-  return preview && preview.attachmentId === attachmentId && preview.key === previewKey ? (preview.src ?? undefined) : undefined;
 }
 
 interface LiveTileState {
@@ -239,13 +218,6 @@ interface LiveTileState {
   preview: string | undefined;
   lone: boolean;
 }
-
-const liveTileView = (block: MediaBlockShape, { file, upload, preview, lone }: LiveTileState): TileView => {
-  if (upload) return { type: 'icon', state: <Spinner size="sm" noDelay />, note: lone ? upload.note : undefined };
-  if (file.status === 'pending') return pendingView(file.pending, lone);
-  if (file.status === 'gone') return { type: 'icon' };
-  return tileView(block, file.status === 'ready' ? file.src : undefined, preview);
-};
 
 export function LiveTile({ block, editor, upload }: MediaRenderProps & { upload: LiveTileState['upload'] }) {
   const layout = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.get(block.id) });
@@ -280,4 +252,32 @@ export function LiveTile({ block, editor, upload }: MediaRenderProps & { upload:
       <MediaField block={block} editor={editor} editing={editing} onDone={() => setEditing(null)} />
     </FileTile>
   );
+}
+
+// Resolves again when the row's preview key arrives, e.g. after a file uploaded elsewhere.
+function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
+  const previewKey = useCachedAttachmentKey(attachmentId, 'preview');
+  const [preview, setPreview] = useState<{ attachmentId: string; key: string | null; src: string | null }>();
+  const { organizationId } = media;
+  useEffect(() => {
+    if (!attachmentId) return;
+    let active = true;
+    resolvePreviewImageUrl(attachmentId, { organizationId }).then(
+      (src) => {
+        if (active) setPreview({ attachmentId, key: previewKey, src });
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [attachmentId, previewKey, organizationId]);
+  return preview && preview.attachmentId === attachmentId && preview.key === previewKey ? (preview.src ?? undefined) : undefined;
+}
+
+function liveTileView(block: MediaBlockShape, { file, upload, preview, lone }: LiveTileState): TileView {
+  if (upload) return { type: 'icon', state: <Spinner size="sm" noDelay />, note: lone ? upload.note : undefined };
+  if (file.status === 'pending') return pendingView(file.pending, lone);
+  if (file.status === 'gone') return { type: 'icon' };
+  return tileView(block, file.status === 'ready' ? file.src : undefined, preview);
 }

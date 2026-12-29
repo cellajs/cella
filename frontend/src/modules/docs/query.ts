@@ -13,17 +13,6 @@ const versionedUrl = (url: string) => `${url}?v=${__APP_VERSION__}`;
 /** Where Vite serves the docs JSON that the sdk generates into sdk/gen. */
 const docsBaseUrl = `${appConfig.frontendUrl}/static/docs.gen`;
 
-/** Checks the Content-Type to catch an SPA HTML fallback response. */
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(versionedUrl(url)).catch((error: unknown) => {
-    throw error instanceof TypeError ? new NetworkError(error.message, { cause: error }) : error;
-  });
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  const contentType = response.headers.get('content-type');
-  if (!contentType?.includes('application/json')) throw new Error(`Expected JSON from ${url} but got ${contentType}`);
-  return response.json() as Promise<T>;
-}
-
 const openApiPath = `${appConfig.frontendUrl}/static/openapi.json`;
 
 export const openApiUrl = versionedUrl(openApiPath);
@@ -46,16 +35,15 @@ export const openApiSpecQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-function groupBy<T>(items: T[], getKeys: (item: T) => string | string[]): Record<string, T[]> {
-  const result: Record<string, T[]> = {};
-  for (const item of items) {
-    const keys = getKeys(item);
-    for (const key of Array.isArray(keys) ? keys : [keys]) {
-      result[key] ??= [];
-      result[key].push(item);
-    }
-  }
-  return result;
+/** Checks the Content-Type to catch an SPA HTML fallback response. */
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(versionedUrl(url)).catch((error: unknown) => {
+    throw error instanceof TypeError ? new NetworkError(error.message, { cause: error }) : error;
+  });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  const contentType = response.headers.get('content-type');
+  if (!contentType?.includes('application/json')) throw new Error(`Expected JSON from ${url} but got ${contentType}`);
+  return response.json() as Promise<T>;
 }
 
 export const operationsQueryOptions = queryOptions({
@@ -68,6 +56,18 @@ export const operationsByTagQueryOptions = queryOptions({
   ...operationsQueryOptions,
   select: (ops: GenOperationSummary[]) => groupBy(ops, (op) => op.tags),
 });
+
+function groupBy<T>(items: T[], getKeys: (item: T) => string | string[]): Record<string, T[]> {
+  const result: Record<string, T[]> = {};
+  for (const item of items) {
+    const keys = getKeys(item);
+    for (const key of Array.isArray(keys) ? keys : [keys]) {
+      result[key] ??= [];
+      result[key].push(item);
+    }
+  }
+  return result;
+}
 
 export const tagsQueryOptions = queryOptions({
   queryKey: docsKeys.operationTags,
@@ -111,9 +111,9 @@ export const tagDetailsQueryOptions = (tagName: string) =>
   });
 
 /** A failed prefetch reports nothing: the section's own query fetches again. */
-export const prefetchTagDetails = (tagName: string) => {
+export function prefetchTagDetails(tagName: string) {
   void queryClient.query(tagDetailsQueryOptions(tagName)).catch(() => {});
-};
+}
 
 /** The `buildDefinitionIndex` of a generated sdk file, which Vite serves from /static. */
 const definitionIndexQueryOptions = (queryKey: readonly string[], file: string) =>

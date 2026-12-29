@@ -26,15 +26,15 @@ export type FileBlockProps = Pick<MediaBlockProps, 'name' | 'url'> &
   Partial<Pick<MediaBlockProps, 'attachmentId' | 'mimeType' | 'size' | 'width' | 'height' | 'excerpt'>>;
 
 /** By id, or in a public mode by its public-bucket key: the preview or converted variant, else the original. */
-export const attachmentBlockProps = (attachment: Attachment, mediaMode: BlockNoteMediaMode): FileBlockProps => {
+export function attachmentBlockProps(attachment: Attachment, mediaMode: BlockNoteMediaMode): FileBlockProps {
   const { keys, id, filename, contentType, size } = attachment;
   const publicKey = contentType.startsWith('image/') ? keys.preview || keys.converted || keys.original : keys.converted || keys.original;
   const url = (mediaMode !== 'private-attachment' && attachment.publicBucket && publicKey) || id;
   return { name: filename, url, attachmentId: id, mimeType: contentType, size };
-};
+}
 
 /** The first file fills `targetBlockId`, whose type stays; without that block, all files go after the last block. */
-export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], targetBlockId: string) => {
+export function writeFileBlocks(editor: CustomBlockNoteEditor, files: FileBlockProps[], targetBlockId: string) {
   editor.transact(() => {
     const target = editor.getBlock(targetBlockId);
     let referenceId = (target ?? editor.document[editor.document.length - 1]).id;
@@ -47,16 +47,16 @@ export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockP
       } else referenceId = editor.insertBlocks([{ type: mediaTypeOf(props.name, props.mimeType), props }], referenceId, 'after')[0].id;
     }
   });
-};
+}
 
 export const isEmptyParagraph = (block: CustomBlock) =>
   block.type === 'paragraph' && Array.isArray(block.content) && block.content.length === 0 && block.children.length === 0;
 
 /** A file's block by its name and content type; only a picture or a video holds `look`. */
-export const fileBlock = <TProps extends Partial<FileBlockProps>>(props: TProps, look: MediaLook) => {
+export function fileBlock<TProps extends Partial<FileBlockProps>>(props: TProps, look: MediaLook) {
   const type = mediaTypeOf(props.name, props.mimeType);
   return type === 'image' || type === 'video' ? { type, props: { ...props, look } } : { type, props };
-};
+}
 
 /** A link attachment's tile, which holds what it shows: a reader without the row sees the same tile. */
 const linkBlock = ({ id, name, linkCard: { url, kind, image, icon, playerUrl } }: LinkAttachment) => ({
@@ -89,7 +89,7 @@ export const addLinkBlock = (editor: CustomBlockNoteEditor, link: LinkAttachment
   addBlocks(editor, [linkBlock(link)], atBlockId);
 
 // A next paste continues after these files; a new line between two files would split their group.
-export const placeCaretAfter = (editor: CustomBlockNoteEditor, blockId: string) => {
+export function placeCaretAfter(editor: CustomBlockNoteEditor, blockId: string) {
   if (!editor.getBlock(blockId)) return;
   let last = blockId;
   let next = editor.getNextBlock(blockId);
@@ -99,4 +99,4 @@ export const placeCaretAfter = (editor: CustomBlockNoteEditor, blockId: string) 
   }
   const target = next && Array.isArray(next.content) ? next : editor.insertBlocks([{ type: 'paragraph' }], last, 'after')[0];
   editor.setTextCursorPosition(target, 'start');
-};
+}

@@ -23,28 +23,6 @@ const tooltipSideOffset = 8;
 /** Larger below sm, where the bottom bar shows the icons. */
 const navItemIconClass = tw('size-6 shrink-0 transition-transform group-hover:scale-110 sm:size-5');
 
-function NavItemIcon({ navItem }: { navItem: NavItem }) {
-  if (navItem.iconComponent) {
-    const ItemIcon = navItem.iconComponent;
-    return <ItemIcon className={navItemIconClass} icon={navItem.icon} />;
-  }
-
-  const Icon = navItem.icon;
-  return <Icon className={navItemIconClass} />;
-}
-
-interface NavItemBadgeProps {
-  navItem: NavItem;
-  isActive: boolean;
-  className?: string;
-}
-
-function NavItemBadge({ navItem, isActive, className }: NavItemBadgeProps) {
-  if (!navItem.badge) return null;
-  const ItemBadge = navItem.badge;
-  return <ItemBadge isActive={isActive} className={className} />;
-}
-
 interface SidebarNavButtonProps {
   label: string;
   isCollapsed: boolean;
@@ -130,6 +108,28 @@ export function SidebarNavItemButton({
       <NavItemIcon navItem={navItem} />
     </SidebarNavButton>
   );
+}
+
+interface NavItemBadgeProps {
+  navItem: NavItem;
+  isActive: boolean;
+  className?: string;
+}
+
+function NavItemBadge({ navItem, isActive, className }: NavItemBadgeProps) {
+  if (!navItem.badge) return null;
+  const ItemBadge = navItem.badge;
+  return <ItemBadge isActive={isActive} className={className} />;
+}
+
+function NavItemIcon({ navItem }: { navItem: NavItem }) {
+  if (navItem.iconComponent) {
+    const ItemIcon = navItem.iconComponent;
+    return <ItemIcon className={navItemIconClass} icon={navItem.icon} />;
+  }
+
+  const Icon = navItem.icon;
+  return <Icon className={navItemIconClass} />;
 }
 
 export function BottomBarNavItemButton({ navItem, isActive }: Omit<NavItemButtonProps, 'isCollapsed'>) {

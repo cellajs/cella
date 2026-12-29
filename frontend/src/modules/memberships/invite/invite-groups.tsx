@@ -40,86 +40,6 @@ const revealStep = 50;
 // Up to this many hidden chips show at once; more come `revealStep` at a time to avoid a wall of chips.
 const revealAllUpTo = 100;
 
-function EditableAddress({ value, onFix }: { value: string; onFix: (text: string) => void }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState(value);
-
-  return (
-    <Input
-      aria-label={t('c:invite_fix_address', { address: value })}
-      value={text}
-      inputMode="email"
-      autoCapitalize="none"
-      spellCheck={false}
-      {...skipPasswordManagers}
-      className="focus-inset h-8 px-2"
-      onChange={({ target }) => setText(target.value)}
-      onBlur={() => onFix(text)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return;
-        event.preventDefault();
-        onFix(text);
-      }}
-    />
-  );
-}
-
-interface InviteChipProps {
-  address: string;
-  person?: InvitePerson;
-  /** A date or reason beside the address. */
-  fact?: string;
-  /** When true, every person chip in the tile shows its address; a press on any of them toggles this. */
-  pinned: boolean;
-  onPin: () => void;
-  onRemove: () => void;
-}
-
-/** A person's chip sizes to the longer of name and address: swapping them on hover or press never moves the row. */
-function InviteChip({ address, person, fact, pinned, onPin, onRemove }: InviteChipProps) {
-  const { t } = useTranslation();
-  const [hovered, setHovered] = useState(false);
-  // After a press, the hover preview pauses until the pointer leaves: the chip shows what the press did.
-  const [pressed, setPressed] = useState(false);
-  const showsAddress = pinned || (hovered && !pressed);
-
-  return (
-    <Chip
-      className="h-auto min-h-6 rounded-xl"
-      onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') setHovered(true);
-      }}
-      onPointerLeave={() => {
-        setHovered(false);
-        setPressed(false);
-      }}
-      onPress={
-        person &&
-        (() => {
-          onPin();
-          setPressed(true);
-        })
-      }
-      pressLabel={person && t('c:invite_chip_person', { name: person.name, address })}
-      onRemove={onRemove}
-      removeLabel={t('c:remove_resource', { resource: address })}
-      start={person && <EntityAvatar entity={person} className="size-6 text-xs" />}
-    >
-      <span className="flex flex-wrap gap-x-1.5 whitespace-normal">
-        {person ? (
-          <span className="inline-grid text-start break-all *:[grid-area:1/1]">
-            <span className={showsAddress ? 'invisible' : undefined}>{person.name}</span>
-            <span className={showsAddress ? undefined : 'invisible'}>{address}</span>
-          </span>
-        ) : (
-          <span className="break-all">{address}</span>
-        )}
-        {fact && <span className="text-muted-foreground whitespace-nowrap">{fact}</span>}
-      </span>
-    </Chip>
-  );
-}
-
 interface InviteGroupsProps {
   check: InviteCheck;
   list: InviteList;
@@ -244,5 +164,85 @@ export function InviteGroups({ check, list, draft, role }: InviteGroupsProps) {
         );
       })}
     </Accordion>
+  );
+}
+
+function EditableAddress({ value, onFix }: { value: string; onFix: (text: string) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(value);
+
+  return (
+    <Input
+      aria-label={t('c:invite_fix_address', { address: value })}
+      value={text}
+      inputMode="email"
+      autoCapitalize="none"
+      spellCheck={false}
+      {...skipPasswordManagers}
+      className="focus-inset h-8 px-2"
+      onChange={({ target }) => setText(target.value)}
+      onBlur={() => onFix(text)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || isComposingKey(event.nativeEvent)) return;
+        event.preventDefault();
+        onFix(text);
+      }}
+    />
+  );
+}
+
+interface InviteChipProps {
+  address: string;
+  person?: InvitePerson;
+  /** A date or reason beside the address. */
+  fact?: string;
+  /** When true, every person chip in the tile shows its address; a press on any of them toggles this. */
+  pinned: boolean;
+  onPin: () => void;
+  onRemove: () => void;
+}
+
+/** A person's chip sizes to the longer of name and address: swapping them on hover or press never moves the row. */
+function InviteChip({ address, person, fact, pinned, onPin, onRemove }: InviteChipProps) {
+  const { t } = useTranslation();
+  const [hovered, setHovered] = useState(false);
+  // After a press, the hover preview pauses until the pointer leaves: the chip shows what the press did.
+  const [pressed, setPressed] = useState(false);
+  const showsAddress = pinned || (hovered && !pressed);
+
+  return (
+    <Chip
+      className="h-auto min-h-6 rounded-xl"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setHovered(true);
+      }}
+      onPointerLeave={() => {
+        setHovered(false);
+        setPressed(false);
+      }}
+      onPress={
+        person &&
+        (() => {
+          onPin();
+          setPressed(true);
+        })
+      }
+      pressLabel={person && t('c:invite_chip_person', { name: person.name, address })}
+      onRemove={onRemove}
+      removeLabel={t('c:remove_resource', { resource: address })}
+      start={person && <EntityAvatar entity={person} className="size-6 text-xs" />}
+    >
+      <span className="flex flex-wrap gap-x-1.5 whitespace-normal">
+        {person ? (
+          <span className="inline-grid text-start break-all *:[grid-area:1/1]">
+            <span className={showsAddress ? 'invisible' : undefined}>{person.name}</span>
+            <span className={showsAddress ? undefined : 'invisible'}>{address}</span>
+          </span>
+        ) : (
+          <span className="break-all">{address}</span>
+        )}
+        {fact && <span className="text-muted-foreground whitespace-nowrap">{fact}</span>}
+      </span>
+    </Chip>
   );
 }

@@ -26,8 +26,11 @@ const createHighlighter = createBundledHighlighter({
 
 let highlighter: ReturnType<typeof createHighlighter> | undefined;
 
+/** Highlights code blocks with the theme of the docs and the code viewer. */
+export const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: codeHighlighter });
+
 // One highlighter per page: BlockNote keeps the first highlighter an editor makes for all editors
-const codeHighlighter = () => {
+function codeHighlighter() {
   highlighter ??= createHighlighter({ themes: [codeTheme.name], langs: [] }).then((shiki) => {
     // prosemirror-highlight styles a token by its color alone unless it carries an `htmlStyle`: the theme's bold and italic need one
     const { codeToTokens } = shiki;
@@ -39,14 +42,11 @@ const codeHighlighter = () => {
     return shiki;
   });
   return highlighter;
-};
-
-/** Highlights code blocks with the theme of the docs and the code viewer. */
-export const syntaxHighlighter = SyntaxHighlightingExtension({ createHighlighter: codeHighlighter });
+}
 
 /** Code as lines of tokens colored as the editor's code blocks color them. */
-export const highlightCode = async (code: string, language: HighlightedLanguage) => {
+export async function highlightCode(code: string, language: HighlightedLanguage) {
   const shiki = await codeHighlighter();
   if (!shiki.getLoadedLanguages().includes(language)) await shiki.loadLanguage(language);
   return shiki.codeToTokens(code, { lang: language, theme: codeTheme.name }).tokens;
-};
+}

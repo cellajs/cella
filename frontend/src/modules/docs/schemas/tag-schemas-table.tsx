@@ -13,6 +13,12 @@ interface TagSchemasTableProps {
   tagKinds: (keyof GenTagsByKind)[];
 }
 
+export function TagSchemasTable({ schemas, tagName, tagKinds }: TagSchemasTableProps) {
+  const columns = useColumns(tagName, tagKinds);
+
+  return <TagTable<GenComponentSchema> rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} />;
+}
+
 function useColumns(tagName: string, tagKinds: (keyof GenTagsByKind)[]): TableColumn<GenComponentSchema>[] {
   const { t } = useTranslation();
 
@@ -41,10 +47,4 @@ function useColumns(tagName: string, tagKinds: (keyof GenTagsByKind)[]): TableCo
     },
     ...tagKindColumns,
   ];
-}
-
-export function TagSchemasTable({ schemas, tagName, tagKinds }: TagSchemasTableProps) {
-  const columns = useColumns(tagName, tagKinds);
-
-  return <TagTable<GenComponentSchema> rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} />;
 }

@@ -13,6 +13,9 @@ export function dropMessage(prefix: string, reason: string): void {
   log.warn('A logical message was dropped', { prefix, reason });
 }
 
+/** Parses a `provenancePrefix` logical message; returns null if invalid. */
+export const parseWriteProvenance = (content: Uint8Array): WriteProvenance | null => parseBody(provenancePrefix, content, writeProvenanceSchema);
+
 function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>): T | null {
   const body = parseJson(new TextDecoder().decode(content));
   if (body === undefined) {
@@ -24,9 +27,6 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
   dropMessage(prefix, parsed.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`).join('; '));
   return null;
 }
-
-/** Parses a `provenancePrefix` logical message; returns null if invalid. */
-export const parseWriteProvenance = (content: Uint8Array): WriteProvenance | null => parseBody(provenancePrefix, content, writeProvenanceSchema);
 
 /** Parses an act's logical message into an activity record; returns null if invalid. */
 export function parseAct(content: Uint8Array): Act | null {

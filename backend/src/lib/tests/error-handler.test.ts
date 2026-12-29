@@ -11,7 +11,7 @@ import { i18n } from '#/lib/i18n';
 import enError from '../../../../shared/locales/en/error.json';
 
 /** What a client outside development sees of a thrown value. */
-const seenByClient = (err: unknown) => {
+function seenByClient(err: unknown) {
   const {
     title: _title,
     willRedirect: _willRedirect,
@@ -20,7 +20,7 @@ const seenByClient = (err: unknown) => {
     ...seen
   } = toClientError(err, {}, { exposeServerMessage: false });
   return seen;
-};
+}
 
 /** Clients branch on and translate `type`: `server_error` is for the server's own fault alone. */
 describe('toClientError', () => {

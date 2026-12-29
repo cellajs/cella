@@ -31,7 +31,7 @@ const requestOptions = (challenge: string, credentials?: PasskeyCredential[]): P
 export const isConditionalMediationAvailable = (): Promise<boolean> => browserSupportsWebAuthnAutofill();
 
 /** Passkey autofill: the passkey the user picks identifies the account. */
-export const startConditionalMediation = async (onCredential: (body: SignInWithPasskeyData['body']) => void, signal: AbortSignal) => {
+export async function startConditionalMediation(onCredential: (body: SignInWithPasskeyData['body']) => void, signal: AbortSignal) {
   const { challenge } = await getChallenge({ purpose: 'authentication' });
 
   // The ceremony is managed by @simplewebauthn's singleton abort service; forward external aborts
@@ -44,9 +44,9 @@ export const startConditionalMediation = async (onCredential: (body: SignInWithP
   });
 
   onCredential({ assertion, purpose: 'authentication' });
-};
+}
 
-export const getPasskeyRegistrationCredential = async () => {
+export async function getPasskeyRegistrationCredential() {
   // The user's passkeys, so an authenticator that holds one already will not register a second.
   const { challenge, credentials } = await getChallenge({ purpose: 'registration' });
 
@@ -75,28 +75,28 @@ export const getPasskeyRegistrationCredential = async () => {
   });
 
   return { attestation, nameOnDevice, userHandle };
-};
+}
 
 /** Only a passkey challenge for an MFA sign-in lists the account's passkeys; otherwise the browser offers its discoverable ones. */
-export const getPasskeyVerifyCredential = async ({ purpose }: { purpose: PasskeyVerifyPurpose }) => {
+export async function getPasskeyVerifyCredential({ purpose }: { purpose: PasskeyVerifyPurpose }) {
   const { challenge, credentials } = await getChallenge({ purpose });
 
   const assertion = await startAuthentication({ optionsJSON: requestOptions(challenge, credentials) });
 
   return { assertion, purpose };
-};
+}
 
 /** The step-up passkey challenge is bound to the signed-in account. */
-export const getPasskeyStepUpCredential = async () => {
+export async function getPasskeyStepUpCredential() {
   const { challenge, credentials } = await generateStepUpPasskeyChallenge();
 
   return startAuthentication({ optionsJSON: requestOptions(challenge, credentials) });
-};
+}
 
 /** A base64url passkey challenge from the backend, which the WebAuthn options JSON takes as is. */
 const getChallenge = (body: PasskeyChallengeBody) => generatePasskeyChallenge({ body });
 
-const generatePasskeyName = () => {
+function generatePasskeyName() {
   const nouns = [
     'Phoenix',
     'Dragon',
@@ -140,4 +140,4 @@ const generatePasskeyName = () => {
   const adjective = adjectives[Math.floor(Math.random() * adjectives.length)];
   const noun = nouns[Math.floor(Math.random() * nouns.length)];
   return `${adjective}${noun}`;
-};
+}

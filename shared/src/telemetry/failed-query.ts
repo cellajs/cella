@@ -17,11 +17,11 @@ export const isFailedQueryMessage = (message: string): boolean => message.starts
  * The database's reason for a failed query, read from the cause Drizzle wraps.
  * @returns `cause.code` when `message` is empty (e.g. a multi-address connection failure).
  */
-export const failedQueryReason = (cause: unknown): string => {
+export function failedQueryReason(cause: unknown): string {
   if (!isRecord(cause)) return unknownReason;
   if (typeof cause.message === 'string' && cause.message) return cause.message;
   return typeof cause.code === 'string' ? cause.code : unknownReason;
-};
+}
 
 /**
  * Replaces `message` occurrences in `stack` with `replacement`.
@@ -34,11 +34,11 @@ export const replaceInStack = (stack: string, message: string, replacement: stri
  * A failed query rebuilt with the database's reason as its message, for a span or a crash report: both keep an
  * error's message and drop its cause. Any other value is returned as it is.
  */
-export const withoutFailedQuery = (err: unknown): unknown => {
+export function withoutFailedQuery(err: unknown): unknown {
   if (!(err instanceof Error) || !isFailedQueryMessage(err.message)) return err;
   const reason = failedQueryReason(err.cause);
   const safe = new Error(reason, { cause: err.cause });
   safe.name = err.name;
   safe.stack = err.stack && replaceInStack(err.stack, err.message, reason);
   return safe;
-};
+}

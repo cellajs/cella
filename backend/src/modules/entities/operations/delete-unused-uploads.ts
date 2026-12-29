@@ -34,19 +34,6 @@ type UnusedUploadsInput = z.infer<typeof uploadsSchema>;
 
 const withoutLeadingSlash = (key: string) => key.replace(/^\/+/, '');
 
-// Returns keys unreferenced by any file row (including tombstones) or any user/channel image column.
-async function unnamedKeys(keys: string[], organizationId: string | null): Promise<string[]> {
-  // Match both slash variants because stored keys may retain a leading slash dropped in DB rows.
-  const spellings = keys.map(withoutLeadingSlash).flatMap((key) => [key, `/${key}`]);
-  const files = organizationId
-    ? await tenantReadById(organizationId, (db) => findNamedFileKeys({ var: { db } }, { organizationId, keys: spellings, includeTombstones: true }))
-    : new Set<string>();
-  const named = new Set([...files].map(withoutLeadingSlash));
-  const unnamed = keys.filter((key) => !named.has(withoutLeadingSlash(key)));
-  const images = await findNamedImageKeys(dbCtx, { keys: unnamed.map(withoutLeadingSlash), holder: 'any' });
-  return unnamed.filter((key) => !images.has(withoutLeadingSlash(key)));
-}
-
 /**
  * Deletes unreferenced uploads stored since `since` that are older than `appConfig.retention.unusedDays`.
  * @returns Number of objects deleted.
@@ -73,6 +60,19 @@ export async function deleteUnusedUploads({ bucketName, sub, organizationId, sin
   return deleted;
 }
 
+// Returns keys unreferenced by any file row (including tombstones) or any user/channel image column.
+async function unnamedKeys(keys: string[], organizationId: string | null): Promise<string[]> {
+  // Match both slash variants because stored keys may retain a leading slash dropped in DB rows.
+  const spellings = keys.map(withoutLeadingSlash).flatMap((key) => [key, `/${key}`]);
+  const files = organizationId
+    ? await tenantReadById(organizationId, (db) => findNamedFileKeys({ var: { db } }, { organizationId, keys: spellings, includeTombstones: true }))
+    : new Set<string>();
+  const named = new Set([...files].map(withoutLeadingSlash));
+  const unnamed = keys.filter((key) => !named.has(withoutLeadingSlash(key)));
+  const images = await findNamedImageKeys(dbCtx, { keys: unnamed.map(withoutLeadingSlash), holder: 'any' });
+  return unnamed.filter((key) => !images.has(withoutLeadingSlash(key)));
+}
+
 export const unusedUploadsQueue = {
   name: 'unused-uploads',
   retryLimit: 5,
@@ -84,7 +84,7 @@ export const unusedUploadsQueue = {
 } satisfies BackendQueue;
 
 /** Schedules a daily unused-upload cleanup job for an upload prefix; logs and swallows queue errors. */
-export const scheduleUnusedUploads = async ({ bucketName, sub, organizationId }: Omit<UnusedUploadsInput, 'since'>): Promise<void> => {
+export async function scheduleUnusedUploads({ bucketName, sub, organizationId }: Omit<UnusedUploadsInput, 'since'>): Promise<void> {
   if (!isObjectStorageConfigured()) return;
   try {
     const boss = await getPgBoss('producer');
@@ -94,4 +94,4 @@ export const scheduleUnusedUploads = async ({ bucketName, sub, organizationId }:
   } catch (err) {
     log.warn('Check for unused uploads not scheduled', { bucketName, sub, err });
   }
-};
+}

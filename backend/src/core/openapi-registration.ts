@@ -14,13 +14,8 @@ import { ltiNrps } from '#/lib/lti-vocabulary';
 import { authCookieName } from '#/modules/auth/core';
 import { registerAllErrorResponses } from '#/schemas/error-response-schemas';
 
-const scopeDescription = (scope: string): string => {
-  const [entity, verb] = scope.split(':');
-  return verb === 'read' ? `Read ${entity}s` : `Create, update and delete ${entity}s`;
-};
-
 /** Register OpenAPI schemas and mount the /openapi.json endpoint. */
-export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
+export function registerOpenApiDocs(app: OpenAPIHono<Env>) {
   const registry = app.openAPIRegistry;
   validateRoutes(registry.definitions);
 
@@ -85,10 +80,15 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
   app.get('/openapi.json', (ctx) => ctx.json(openApiDoc));
 
   return openApiDoc;
-};
+}
+
+function scopeDescription(scope: string): string {
+  const [entity, verb] = scope.split(':');
+  return verb === 'read' ? `Read ${entity}s` : `Create, update and delete ${entity}s`;
+}
 
 /** Writes the spec to `openapi.cache.json` (SDK and docs input) when changed; skipped in read-only deployed images. */
-export const writeOpenApiCache = async (openApiDoc: ReturnType<typeof registerOpenApiDocs>) => {
+export async function writeOpenApiCache(openApiDoc: ReturnType<typeof registerOpenApiDocs>) {
   const cachePath = './openapi.cache.json';
   // A checkout on shifted dev ports writes the configured URLs: the SDK and docs built from this file are committed.
   const nextDoc = withConfiguredDevPorts(JSON.stringify(openApiDoc, null, 2));
@@ -103,4 +103,4 @@ export const writeOpenApiCache = async (openApiDoc: ReturnType<typeof registerOp
   const tmpPath = './openapi.cache.json.tmp';
   await fs.writeFile(tmpPath, nextDoc);
   await fs.rename(tmpPath, cachePath);
-};
+}

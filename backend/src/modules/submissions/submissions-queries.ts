@@ -20,12 +20,12 @@ const { emailedAt, approvedAt, approvedBy, ...submissionColumns } = getColumns(s
 const submissionOrderColumns = pick(submissionsTable, ['id', 'email', 'createdAt', 'kind']);
 
 /** Returns undefined for a duplicate waitlist or info submission: same kind, same address in any case. */
-export const insertSubmission = async (ctx: DbContext, { email, kind, message }: Pick<InsertSubmissionModel, 'email' | 'kind' | 'message'>) => {
+export async function insertSubmission(ctx: DbContext, { email, kind, message }: Pick<InsertSubmissionModel, 'email' | 'kind' | 'message'>) {
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db.insert(submissionsTable).values({ email, kind, message }).onConflictDoNothing().returning(submissionColumns),
   );
   return rows.at(0);
-};
+}
 
 interface FindSubmissionsPageOpts extends OrderBy<typeof submissionListQuerySchema> {
   /** Searches the address. */
@@ -35,7 +35,7 @@ interface FindSubmissionsPageOpts extends OrderBy<typeof submissionListQuerySche
 }
 
 /** A page of submissions with `invited`, and the total. */
-export const findSubmissionsPage = async (ctx: DbContext, { q, field, direction, limit, offset }: FindSubmissionsPageOpts) => {
+export async function findSubmissionsPage(ctx: DbContext, { q, field, direction, limit, offset }: FindSubmissionsPageOpts) {
   const { db } = ctx.var;
 
   const filter = searchWhere([submissionsTable.email], q);
@@ -52,7 +52,7 @@ export const findSubmissionsPage = async (ctx: DbContext, { q, field, direction,
 
   const rows = db.select({ id: submissionsTable.id }).from(submissionsTable).where(filter);
   return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
-};
+}
 
 /** Deletes submissions by id. */
 export const deleteSubmissionsByIds = async (ctx: DbContext, { ids }: { ids: string[] }) =>
@@ -75,7 +75,7 @@ interface ApproveWaitlistSubmissionsOpts {
 }
 
 /** Approves the waitlist submissions among `ids` that no one approved yet and whose address no account has proven. */
-export const approveWaitlistSubmissions = async (ctx: DbContext, { ids, approvedBy }: ApproveWaitlistSubmissionsOpts) => {
+export async function approveWaitlistSubmissions(ctx: DbContext, { ids, approvedBy }: ApproveWaitlistSubmissionsOpts) {
   const now = getIsoDate();
   const provenAddress = ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(eq(emailsTable.email, submissionsTable.email));
 
@@ -88,14 +88,14 @@ export const approveWaitlistSubmissions = async (ctx: DbContext, { ids, approved
       )
       .returning({ id: submissionsTable.id, email: submissionsTable.email }),
   );
-};
+}
 
 /** Whether a system admin approved the address's waitlist submission. */
-export const hasApprovedWaitlistSubmission = async (ctx: DbContext, { email }: { email: string }) => {
+export async function hasApprovedWaitlistSubmission(ctx: DbContext, { email }: { email: string }) {
   const rows = await ctx.var.db
     .select({ id: submissionsTable.id })
     .from(submissionsTable)
     .where(and(eq(submissionsTable.email, email), eq(submissionsTable.kind, 'waitlist'), isNotNull(submissionsTable.approvedAt)))
     .limit(1);
   return rows.length > 0;
-};
+}

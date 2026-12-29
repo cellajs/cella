@@ -12,28 +12,6 @@ import { FieldContent, FieldDescription, FieldLabel, FieldLayout, FieldTitle } f
 import { Switch } from '~/modules/ui/switch';
 import { useCurrentUser } from '~/modules/user/user-store';
 
-interface MfaConfirmationProps {
-  /** The setting to switch to: `true` turns MFA on. */
-  mfaRequired: boolean;
-}
-
-/** A session that is not stepped up first proves the user's second factor. */
-function MfaConfirmation({ mfaRequired }: MfaConfirmationProps) {
-  const { t } = useTranslation();
-  const overlay = useOverlayClose();
-  const { mutate: toggleMfa, isPending } = useToggleMfaMutation();
-
-  return (
-    <ConfirmForm
-      variant={mfaRequired ? 'default' : 'destructive'}
-      icon={mfaRequired ? ShieldCheckIcon : ShieldMinusIcon}
-      label={t(mfaRequired ? 'c:enable_resource' : 'c:disable_resource', { resource: t('c:mfa_short') })}
-      loading={isPending}
-      onConfirm={() => toggleMfa({ mfaRequired }, { onSuccess: overlay?.close })}
-    />
-  );
-}
-
 export function MfaSwitch() {
   const { t } = useTranslation();
   const user = useCurrentUser();
@@ -75,5 +53,27 @@ export function MfaSwitch() {
         </FieldLayout>
       </FieldLabel>
     </div>
+  );
+}
+
+interface MfaConfirmationProps {
+  /** The setting to switch to: `true` turns MFA on. */
+  mfaRequired: boolean;
+}
+
+/** A session that is not stepped up first proves the user's second factor. */
+function MfaConfirmation({ mfaRequired }: MfaConfirmationProps) {
+  const { t } = useTranslation();
+  const overlay = useOverlayClose();
+  const { mutate: toggleMfa, isPending } = useToggleMfaMutation();
+
+  return (
+    <ConfirmForm
+      variant={mfaRequired ? 'default' : 'destructive'}
+      icon={mfaRequired ? ShieldCheckIcon : ShieldMinusIcon}
+      label={t(mfaRequired ? 'c:enable_resource' : 'c:disable_resource', { resource: t('c:mfa_short') })}
+      loading={isPending}
+      onConfirm={() => toggleMfa({ mfaRequired }, { onSuccess: overlay?.close })}
+    />
   );
 }

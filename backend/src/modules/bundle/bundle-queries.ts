@@ -18,41 +18,41 @@ export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing({ target: bundlesTable.id }).returning();
 
 /** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
-export const lockBundle = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
+export async function lockBundle(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
     .select()
     .from(bundlesTable)
     .where(and(eq(bundlesTable.id, id), eq(bundlesTable.organizationId, organizationId), isNull(bundlesTable.deletedAt)))
     .for('no key update');
   return rows.at(0);
-};
+}
 
 /** A bundle's secret column and zip location, a deleted bundle's too. */
-export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
+export async function findBundleStorage(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
     .select(pick(bundlesTable, ['assemblies', 'bucketName', 'keys', 'deletedAt']))
     .from(bundlesTable)
     .where(and(eq(bundlesTable.id, id), eq(bundlesTable.organizationId, organizationId)));
   return rows.at(0);
-};
+}
 
 /** How many active bundles `createdBy` holds in the request's tenant. */
-export const countActiveBundlesOf = async (ctx: ActorContext, createdBy: string) => {
+export async function countActiveBundlesOf(ctx: ActorContext, createdBy: string) {
   const [row] = await ctx.var.db
     .select({ total: count() })
     .from(bundlesTable)
     .where(and(eq(bundlesTable.organizationId, ctx.var.organizationId), eq(bundlesTable.createdBy, createdBy), isNull(bundlesTable.deletedAt)));
   return row?.total ?? 0;
-};
+}
 
 /**
  * Writes `values` to the bundle the enclosing transaction holds locked; undefined when no row has `id`.
  * The row comes back whole, secret column included: pass it through `servedRow` before it goes into a response.
  */
-export const updateBundle = async (ctx: DbContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof bundlesTable> }) => {
+export async function updateBundle(ctx: DbContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof bundlesTable> }) {
   const rows = await ctx.var.db.update(bundlesTable).set(values).where(eq(bundlesTable.id, id)).returning();
   return rows.at(0);
-};
+}
 
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
@@ -66,7 +66,7 @@ interface FindBundlesPageOpts extends OrderBy<typeof bundleListQuerySchema> {
 }
 
 /** A page of bundles as served. */
-export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOpts) => {
+export async function findBundlesPage(ctx: ActorContext, opts: FindBundlesPageOpts) {
   const { db } = ctx.var;
   const { q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(bundlesTable, range);
@@ -88,4 +88,4 @@ export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOp
     ? { kind: 'pageLength' }
     : cappedTotal(db, db.select({ id: bundlesTable.id }).from(bundlesTable).where(whereClause));
   return resolveListTotal(itemsQuery, totalSource, { limit, offset });
-};
+}

@@ -33,11 +33,11 @@ const formSchema = zCreateSubmissionBody.extend({ message: zCreateSubmissionBody
 type FormValues = z.infer<typeof formSchema>;
 
 /** True when `ContactMap` renders: a large screen, a map style for the mode and the company's coordinates. */
-export const useShowContactMap = () => {
+export function useShowContactMap() {
   const isLargeScreen = useBreakpointAbove('lg');
   const hasMapStyle = useUIStore((state) => !!appConfig.mapStyleUrls[state.mode]);
   return isLargeScreen && hasMapStyle && !!appConfig.company.address?.coordinates;
-};
+}
 
 export function ContactMap() {
   return (

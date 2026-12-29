@@ -89,16 +89,17 @@ export function setCatchUpHandler(handler: (collab: CollabSession) => void): voi
   onUnseenRow = handler;
 }
 
-/** Marks the document active; ends the session if deleted, or triggers catch-up on a missed notice. */
-function stampActive(collab: CollabSession): void {
-  const loaded = collab.seedId !== null;
-  stampDocumentActive(collab.doc).then(
-    ({ exists, lastLogId }) => {
-      if (!exists && loaded) endCollab(collab);
-      else if (loaded && lastLogId !== null && !collab.seen.has(lastLogId)) onUnseenRow(collab);
-    },
-    (err) => log.warn(`Marking ${docKey(collab.doc)} active failed`, { err }),
-  );
+/** Adds an authorized socket to the document's session, creating one if needed. */
+export function joinCollab(doc: YjsDocKey, ws: CollabSocket): CollabSession {
+  const collab = collabSessions.get(docKey(doc));
+  if (!collab) return openCollab(doc, [ws]);
+
+  if (collab.finishTimer) {
+    clearTimeout(collab.finishTimer);
+    collab.finishTimer = undefined;
+  }
+  collab.sockets.add(ws);
+  return collab;
 }
 
 /** Opens a session and stamps the document active periodically to prevent orphan sweeps. */
@@ -121,28 +122,16 @@ function openCollab(doc: YjsDocKey, sockets: CollabSocket[]): CollabSession {
   return collab;
 }
 
-/** Adds an authorized socket to the document's session, creating one if needed. */
-export function joinCollab(doc: YjsDocKey, ws: CollabSocket): CollabSession {
-  const collab = collabSessions.get(docKey(doc));
-  if (!collab) return openCollab(doc, [ws]);
-
-  if (collab.finishTimer) {
-    clearTimeout(collab.finishTimer);
-    collab.finishTimer = undefined;
-  }
-  collab.sockets.add(ws);
-  return collab;
-}
-
-function dropCollab(collab: CollabSession): void {
-  const key = docKey(collab.doc);
-  clearTimeout(collab.finishTimer);
-  clearTimeout(collab.compactTimer);
-  clearInterval(collab.stampTimer);
-  collab.finishTimer = undefined;
-  collab.compactTimer = undefined;
-  collab.compactDueAt = undefined;
-  if (collabSessions.get(key) === collab) collabSessions.delete(key);
+/** Marks the document active; ends the session if deleted, or triggers catch-up on a missed notice. */
+function stampActive(collab: CollabSession): void {
+  const loaded = collab.seedId !== null;
+  stampDocumentActive(collab.doc).then(
+    ({ exists, lastLogId }) => {
+      if (!exists && loaded) endCollab(collab);
+      else if (loaded && lastLogId !== null && !collab.seen.has(lastLogId)) onUnseenRow(collab);
+    },
+    (err) => log.warn(`Marking ${docKey(collab.doc)} active failed`, { err }),
+  );
 }
 
 /** Reason a session ended: document rows deleted (`retired`), seed id changed (`reseeded`), or entity found deleted at a seed (`deleted`). */
@@ -160,12 +149,27 @@ export function endCollab(collab: CollabSession, reason: EndReason = 'retired'):
   }
 }
 
+function dropCollab(collab: CollabSession): void {
+  const key = docKey(collab.doc);
+  clearTimeout(collab.finishTimer);
+  clearTimeout(collab.compactTimer);
+  clearInterval(collab.stampTimer);
+  collab.finishTimer = undefined;
+  collab.compactTimer = undefined;
+  collab.compactDueAt = undefined;
+  if (collabSessions.get(key) === collab) collabSessions.delete(key);
+}
+
 /** Outcome of finalizing an idle session: re-joined, retryable failure, or done. */
 type FinishResult = 'joined' | 'retry' | 'done';
 
-/** True if a socket joined after finalization started (still connected or armed a newer finish timer). */
-function joinedSince(collab: CollabSession): boolean {
-  return collab.sockets.size > 0 || collab.finishTimer !== undefined;
+/** Compacts an orphaned document log in a temporary session; a joining socket adopts it. */
+export async function finishOrphan(doc: YjsDocKey): Promise<FinishResult> {
+  if (getCollab(doc)) return 'joined';
+  const collab = openCollab(doc, []);
+  const outcome = await finishCollab(collab);
+  if (outcome !== 'joined') dropCollab(collab);
+  return outcome;
 }
 
 /** Compacts an empty session under the document lock; deletes rows only when the entity is gone. */
@@ -196,13 +200,19 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
   return joinedSince(collab) ? 'joined' : outcome;
 }
 
-/** Compacts an orphaned document log in a temporary session; a joining socket adopts it. */
-export async function finishOrphan(doc: YjsDocKey): Promise<FinishResult> {
-  if (getCollab(doc)) return 'joined';
-  const collab = openCollab(doc, []);
-  const outcome = await finishCollab(collab);
-  if (outcome !== 'joined') dropCollab(collab);
-  return outcome;
+/** True if a socket joined after finalization started (still connected or armed a newer finish timer). */
+function joinedSince(collab: CollabSession): boolean {
+  return collab.sockets.size > 0 || collab.finishTimer !== undefined;
+}
+
+/** Compacts a document logged to while no socket here loaded it, in a socketless session, on the compaction debounce. */
+export function finishNoticed(doc: YjsDocKey): void {
+  const collab = getCollab(doc) ?? openCollab(doc, []);
+  if (collab.sockets.size > 0) return;
+  const { debounceMs, maxWaitMs } = resourceLimits.compaction;
+  const now = Date.now();
+  collab.compactDueAt ??= now + maxWaitMs;
+  armFinish(collab, Math.max(0, Math.min(debounceMs, collab.compactDueAt - now)));
 }
 
 /** Finishes a session with no sockets after `delayMs`, then forgets it; a joining socket cancels the timer. */
@@ -221,16 +231,6 @@ function armFinish(collab: CollabSession, delayMs: number): void {
     if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
     dropCollab(collab);
   }, delayMs);
-}
-
-/** Compacts a document logged to while no socket here loaded it, in a socketless session, on the compaction debounce. */
-export function finishNoticed(doc: YjsDocKey): void {
-  const collab = getCollab(doc) ?? openCollab(doc, []);
-  if (collab.sockets.size > 0) return;
-  const { debounceMs, maxWaitMs } = resourceLimits.compaction;
-  const now = Date.now();
-  collab.compactDueAt ??= now + maxWaitMs;
-  armFinish(collab, Math.max(0, Math.min(debounceMs, collab.compactDueAt - now)));
 }
 
 /** Awareness client released when a socket disconnects, with its last relayed clock. */
@@ -252,12 +252,6 @@ export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] 
   }
   if (collab.sockets.size === 0) armFinish(collab, resourceLimits.session.finishDelayMs);
   return released;
-}
-
-function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
-  let held = 0;
-  for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
-  return held;
 }
 
 /**
@@ -287,6 +281,12 @@ export function claimAwarenessClient(
   return 'relay';
 }
 
+function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
+  let held = 0;
+  for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
+  return held;
+}
+
 /** Encodes a `Rejection` protocol frame (0 when null). */
 export function encodeRejection(rejection: YjsRejection | null): Uint8Array {
   return encoding.encode((encoder) => {
@@ -303,13 +303,6 @@ export function noteRejection(collab: CollabSession, result: CompactionResult): 
   broadcastToCollab(collab, encodeRejection(rejection));
 }
 
-/** Force-terminates a socket exceeding buffer limits and releases its tenant quota. */
-function endSocket(organizationId: string, ws: CollabSocket, limit: LimitScope, unsentBytes: number): void {
-  log.warn('Socket ended: unsent frames past a limit', { organizationId, limit, unsentBytes });
-  ws.terminate();
-  releaseSocket(organizationId, ws);
-}
-
 /** Sends a frame if the socket and relay unsent-byte limits allow, terminating the largest buffered sockets to make room. */
 export function sendFrame(organizationId: string, ws: CollabSocket, frame: Uint8Array): void {
   if (ws.readyState !== ws.OPEN) return;
@@ -322,6 +315,13 @@ export function sendFrame(organizationId: string, ws: CollabSocket, frame: Uint8
   }
   if (ws.readyState !== ws.OPEN) return;
   ws.send(frame, chargeUnsent(organizationId, ws, frame.length));
+}
+
+/** Force-terminates a socket exceeding buffer limits and releases its tenant quota. */
+function endSocket(organizationId: string, ws: CollabSocket, limit: LimitScope, unsentBytes: number): void {
+  log.warn('Socket ended: unsent frames past a limit', { organizationId, limit, unsentBytes });
+  ws.terminate();
+  releaseSocket(organizationId, ws);
 }
 
 /** Broadcasts a frame to all open sockets in the session except `exclude`. */

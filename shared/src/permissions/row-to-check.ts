@@ -15,11 +15,11 @@ export type AncestorIdColumns<TEntityType extends string> = Partial<ChannelIdCol
  * `null` marks an unused ancestor.
  * @throws MissingAncestorError when a required ancestor id is `undefined`
  */
-export const rowToCheckFrom = <TEntityType extends ChannelEntityType | ProductEntityType>(
+export function rowToCheckFrom<TEntityType extends ChannelEntityType | ProductEntityType>(
   entityType: TEntityType,
   ancestorChannelIds: AncestorIdColumns<TEntityType>,
   options?: { id?: string; createdBy?: string | null; fields?: Record<string, unknown> },
-): RowToCheck => {
+): RowToCheck {
   const channelIds: AncestorChannelIds = {};
 
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
@@ -36,7 +36,7 @@ export const rowToCheckFrom = <TEntityType extends ChannelEntityType | ProductEn
     ...(options?.createdBy !== undefined && { createdBy: options.createdBy }),
     ...(options?.fields !== undefined && { fields: options.fields }),
   };
-};
+}
 
 /** An entity row as `rowToCheck` reads it: its id, creator and ancestor id columns, and fields for row-derived rules. */
 export type CheckableRow<TEntityType extends string = string> = { id: string; createdBy?: string | null } & AncestorIdColumns<TEntityType> &
@@ -53,10 +53,10 @@ export const rowToCheck = <TEntityType extends ChannelEntityType | ProductEntity
  * @param channel - The channel row, or a membership row with its `channelId` as `id`.
  * @throws MissingAncestorError when the channel lacks an ancestor id
  */
-export const peopleToCheck = <TChannelType extends ChannelEntityType>(
+export function peopleToCheck<TChannelType extends ChannelEntityType>(
   channelType: TChannelType,
   channel: { id: string } & AncestorIdColumns<TChannelType>,
-): RowToCheck => {
+): RowToCheck {
   const { channelIds } = rowToCheckFrom(channelType, channel, { id: channel.id });
   return { entityType: 'user', channelIds: { ...channelIds, [channelType]: channel.id } };
-};
+}

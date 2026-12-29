@@ -9,10 +9,10 @@ import { findMembershipsByUserIds } from '#/modules/memberships/memberships-quer
 import { membershipActorVars } from '#/permissions/access';
 import { clearSecurityTestData, createTestTenant } from './helpers';
 
-const organizationOfTransaction = async (db: DbOrTx) => {
+async function organizationOfTransaction(db: DbOrTx) {
   const { rows } = await db.execute<{ organizationId: string }>(sql`SELECT current_setting('app.organization_id') AS "organizationId"`);
   return rows[0].organizationId;
-};
+}
 
 /** A client's organization id only selects among the tenants its actor is admitted to. */
 describe('the organization selector of the tenant helpers', async () => {

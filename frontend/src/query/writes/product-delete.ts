@@ -25,22 +25,6 @@ interface ProductDeleteConfig<TVars> {
   send: (variables: TVars) => Promise<BatchRejections>;
 }
 
-// Offline: cancels unsent creates whose rows are all being deleted and returns their ids.
-function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[]): string[] {
-  if (onlineManager.isOnline()) return [];
-
-  const deleted = new Set(ids);
-  const cancelled: string[] = [];
-  const mutationCache = queryClient.getMutationCache();
-  for (const mutation of mutationCache.findAll({ mutationKey: createMutationKey, predicate: isUnsent })) {
-    const rowIds = createRowsOf(mutation.state.variables).flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
-    if (rowIds.length === 0 || !rowIds.every((id) => deleted.has(id))) continue;
-    cancelled.push(...rowIds);
-    mutationCache.remove(mutation);
-  }
-  return cancelled;
-}
-
 /** @public */
 export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: RowBase[]): void {
   if (rows.length === 0) return;
@@ -117,4 +101,20 @@ export function productDeleteVariables<TRow extends ProductRow>({ organizationId
 
   const remaining = rows.filter(({ id }) => !cancelled.has(id));
   return remaining.length === 0 ? null : { organizationId, rows: remaining };
+}
+
+// Offline: cancels unsent creates whose rows are all being deleted and returns their ids.
+function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[]): string[] {
+  if (onlineManager.isOnline()) return [];
+
+  const deleted = new Set(ids);
+  const cancelled: string[] = [];
+  const mutationCache = queryClient.getMutationCache();
+  for (const mutation of mutationCache.findAll({ mutationKey: createMutationKey, predicate: isUnsent })) {
+    const rowIds = createRowsOf(mutation.state.variables).flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
+    if (rowIds.length === 0 || !rowIds.every((id) => deleted.has(id))) continue;
+    cancelled.push(...rowIds);
+    mutationCache.remove(mutation);
+  }
+  return cancelled;
 }

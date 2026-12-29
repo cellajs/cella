@@ -14,14 +14,14 @@ interface TemplateStorage {
 export const systemUploadPrefix = 'system';
 
 /** Bucket of uploads through `templateId`: public only when its template says so, never by the client's choice. */
-export const uploadStorage = (templateId: UploadTemplateId) => {
+export function uploadStorage(templateId: UploadTemplateId) {
   const template: TemplateStorage = uploadTemplates[templateId];
   const publicBucket = template.publicBucket === true;
   return { publicBucket, bucketName: publicBucket ? appConfig.s3.publicBucketName : appConfig.s3.privateBucketName };
-};
+}
 
 /** Whether only a system admin may upload through `templateId`; such uploads belong to no organization. */
-export const isSystemUploadTemplate = (templateId: UploadTemplateId): boolean => {
+export function isSystemUploadTemplate(templateId: UploadTemplateId): boolean {
   const template: TemplateStorage = uploadTemplates[templateId];
   return template.systemAdminOnly === true;
-};
+}

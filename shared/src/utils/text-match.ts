@@ -29,27 +29,8 @@ export const parseTerms = (query: string | null | undefined): string[] =>
 export const matchesTerms = (foldedFields: string[], terms: string[]): boolean =>
   terms.length > 0 && terms.every((term) => foldedFields.some((field) => field.includes(term)));
 
-/** Folds per code point, mapping each folded code unit to the range in `text` it came from. */
-const foldWithRanges = (text: string, fold: TextFold): { folded: string; ranges: MatchRange[] } => {
-  let folded = '';
-  const ranges: MatchRange[] = [];
-  let start = 0;
-  for (const char of text) {
-    const end = start + char.length;
-    const piece = fold(char);
-    const previous = ranges.at(-1);
-    // A dropped accent belongs to the letter before it, a hyphen or apostrophe a list's fold drops does not
-    if (!piece && isCombiningMark(char) && previous?.[1] === start) previous[1] = end;
-    const range: MatchRange = [start, end];
-    for (let i = 0; i < piece.length; i++) ranges.push(range);
-    folded += piece;
-    start = end;
-  }
-  return { folded, ranges };
-};
-
 /** Every term's occurrences in `text` as merged ranges in reading order; the terms must be folded with `fold`. */
-export const findMatchRanges = (text: string, terms: string[], fold: TextFold = foldText): MatchRange[] => {
+export function findMatchRanges(text: string, terms: string[], fold: TextFold = foldText): MatchRange[] {
   if (!text || !terms.length) return [];
   const { folded, ranges } = foldWithRanges(text, fold);
 
@@ -71,10 +52,29 @@ export const findMatchRanges = (text: string, terms: string[], fold: TextFold = 
     else merged.push(range);
   }
   return merged;
-};
+}
+
+/** Folds per code point, mapping each folded code unit to the range in `text` it came from. */
+function foldWithRanges(text: string, fold: TextFold): { folded: string; ranges: MatchRange[] } {
+  let folded = '';
+  const ranges: MatchRange[] = [];
+  let start = 0;
+  for (const char of text) {
+    const end = start + char.length;
+    const piece = fold(char);
+    const previous = ranges.at(-1);
+    // A dropped accent belongs to the letter before it, a hyphen or apostrophe a list's fold drops does not
+    if (!piece && isCombiningMark(char) && previous?.[1] === start) previous[1] = end;
+    const range: MatchRange = [start, end];
+    for (let i = 0; i < piece.length; i++) ranges.push(range);
+    folded += piece;
+    start = end;
+  }
+  return { folded, ranges };
+}
 
 /** A window of about `length` characters around the first match, or the text's start when nothing matches. */
-export const trimAroundMatch = (text: string, terms: string[], length = 120, fold: TextFold = foldText): string => {
+export function trimAroundMatch(text: string, terms: string[], length = 120, fold: TextFold = foldText): string {
   if (text.length <= length) return text;
 
   const first = findMatchRanges(text, terms, fold)[0];
@@ -83,4 +83,4 @@ export const trimAroundMatch = (text: string, terms: string[], length = 120, fol
   const start = Math.max(0, Math.min(first[0] - Math.floor(length / 3), text.length - length));
   const end = Math.min(text.length, start + length);
   return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
-};
+}

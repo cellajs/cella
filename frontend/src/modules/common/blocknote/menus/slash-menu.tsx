@@ -54,12 +54,6 @@ interface SlashItem extends DefaultReactSuggestionItem {
   digit?: number;
 }
 
-/** `indexed` comes first, picked by the digit keys (at most nine), then `rest`. */
-interface OrderedSlashItems {
-  indexed: SlashItem[];
-  rest: SlashItem[];
-}
-
 const leadKeys: SlashItemKeys[] = ['checklistItem', 'bullet_list', 'numbered_list', 'code_block', 'notify'];
 const mediaKeys: SlashItemKeys[] = ['image', 'video', 'audio', 'file'];
 const trailKeys: SlashItemKeys[] = [...objectKeys(headingKeyLevels), 'paragraph', 'table', 'quote', 'divider'];
@@ -90,8 +84,43 @@ const addItem = (item: SlashItem, editor: CustomBlockNoteEditor, look: MediaLook
   onItemClick: () => setAddAt(editor, { blockId: editor.getTextCursorPosition().block.id, look }),
 });
 
+export function CustomSlashMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
+  const { indexed, rest } = getSlashMenuItems(editor, allowedTypes, headingLevels);
+  const numbered = [...indexed.map((item, index) => ({ ...item, digit: index + 1 })), ...rest];
+
+  // Only the list as `/` opens it carries the digits; a typed query filters the unnumbered items.
+  return (
+    <SuggestionMenuController
+      triggerCharacter="/"
+      getItems={async (query: string): Promise<SlashItem[]> => (query ? filterSuggestionItems([...indexed, ...rest], query) : numbered)}
+      suggestionMenuComponent={SlashMenuList}
+    />
+  );
+}
+
+/** `indexed` comes first, picked by the digit keys (at most nine), then `rest`. */
+interface OrderedSlashItems {
+  indexed: SlashItem[];
+  rest: SlashItem[];
+}
+
+function getSlashMenuItems(
+  editor: CustomBlockNoteEditor,
+  allowedTypes: CustomBlockTypes[],
+  headingLevels: CustomBlockNoteMenuProps['headingLevels'],
+): OrderedSlashItems {
+  const baseItems = [...getDefaultReactSlashMenuItems(editor), getTableSlashItem(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
+
+  const { heading, ...restTypeToKeys } = baseBlockNoteTypeToKeys;
+  const allowedTypeToKeys = { ...restTypeToKeys, heading: heading.filter((key) => headingLevels.includes(headingKeyLevels[key])) };
+  const allowedKeys: Set<string> = new Set(allowedTypes.flatMap((type) => allowedTypeToKeys[type]));
+
+  const items = baseItems.filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key));
+  return orderSlashItems(items, editor);
+}
+
 /** Lists, code, notify, files and the toggle list go on the digit keys; headings, paragraph, table, quote and divider follow. */
-const orderSlashItems = (items: SlashItem[], editor: CustomBlockNoteEditor): OrderedSlashItems => {
+function orderSlashItems(items: SlashItem[], editor: CustomBlockNoteEditor): OrderedSlashItems {
   const pick = (keys: SlashItemKeys[]) => keys.flatMap((key) => items.filter((item) => item.key === key));
   const fileItem = items.find((item) => item.key === 'file');
   // An editor that takes no plain file keeps its media kinds apart: an any-file dialog would let other kinds in.
@@ -105,35 +134,6 @@ const orderSlashItems = (items: SlashItem[], editor: CustomBlockNoteEditor): Ord
     indexed: [...pick(leadKeys), ...files, ...pick(['toggle_list'])],
     rest: [...pick(trailKeys), ...items.filter((item) => !listedKeys.includes(item.key))],
   };
-};
-
-const getSlashMenuItems = (
-  editor: CustomBlockNoteEditor,
-  allowedTypes: CustomBlockTypes[],
-  headingLevels: CustomBlockNoteMenuProps['headingLevels'],
-): OrderedSlashItems => {
-  const baseItems = [...getDefaultReactSlashMenuItems(editor), getTableSlashItem(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
-
-  const { heading, ...restTypeToKeys } = baseBlockNoteTypeToKeys;
-  const allowedTypeToKeys = { ...restTypeToKeys, heading: heading.filter((key) => headingLevels.includes(headingKeyLevels[key])) };
-  const allowedKeys: Set<string> = new Set(allowedTypes.flatMap((type) => allowedTypeToKeys[type]));
-
-  const items = baseItems.filter((item): item is SlashItem => 'key' in item && typeof item.key === 'string' && allowedKeys.has(item.key));
-  return orderSlashItems(items, editor);
-};
-
-export function CustomSlashMenu({ editor, allowedTypes, headingLevels }: CustomBlockNoteMenuProps) {
-  const { indexed, rest } = getSlashMenuItems(editor, allowedTypes, headingLevels);
-  const numbered = [...indexed.map((item, index) => ({ ...item, digit: index + 1 })), ...rest];
-
-  // Only the list as `/` opens it carries the digits; a typed query filters the unnumbered items.
-  return (
-    <SuggestionMenuController
-      triggerCharacter="/"
-      getItems={async (query: string): Promise<SlashItem[]> => (query ? filterSuggestionItems([...indexed, ...rest], query) : numbered)}
-      suggestionMenuComponent={SlashMenuList}
-    />
-  );
 }
 
 function SlashMenuList({ items, loadingState, selectedIndex, onItemClick }: SuggestionMenuProps<SlashItem>) {

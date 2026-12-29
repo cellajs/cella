@@ -51,21 +51,6 @@ type PanelReorderDragData = { dragItem: true; type: 'panelReorder'; panelId: str
 const isPanelReorderDragData = (data: Record<string | symbol, unknown>): data is PanelReorderDragData =>
   data.dragItem === true && data.type === 'panelReorder' && typeof data.panelId === 'string';
 
-/** Null when an id is missing or the order does not change. */
-function reorderPanels(currentOrder: string[], sourceId: string, targetId: string, edge: Edge | null): string[] | null {
-  const fromIndex = currentOrder.indexOf(sourceId);
-  const toIndex = currentOrder.indexOf(targetId);
-  if (fromIndex === -1 || toIndex === -1) return null;
-
-  const newOrder = currentOrder.filter((id) => id !== sourceId);
-  const newTargetIdx = newOrder.indexOf(targetId);
-  const insertIdx = edge === 'right' ? newTargetIdx + 1 : newTargetIdx;
-  newOrder.splice(insertIdx, 0, sourceId);
-
-  if (newOrder.every((id, i) => currentOrder[i] === id)) return null;
-  return newOrder;
-}
-
 // Panel widths are in pixels, not percentages.
 export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, children, onPanelReorder, ref }: BoardLayoutProps) {
   const reorderable = !!onPanelReorder;
@@ -183,6 +168,21 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
       {panelGroup}
     </ScrollArea>
   );
+}
+
+/** Null when an id is missing or the order does not change. */
+function reorderPanels(currentOrder: string[], sourceId: string, targetId: string, edge: Edge | null): string[] | null {
+  const fromIndex = currentOrder.indexOf(sourceId);
+  const toIndex = currentOrder.indexOf(targetId);
+  if (fromIndex === -1 || toIndex === -1) return null;
+
+  const newOrder = currentOrder.filter((id) => id !== sourceId);
+  const newTargetIdx = newOrder.indexOf(targetId);
+  const insertIdx = edge === 'right' ? newTargetIdx + 1 : newTargetIdx;
+  newOrder.splice(insertIdx, 0, sourceId);
+
+  if (newOrder.every((id, i) => currentOrder[i] === id)) return null;
+  return newOrder;
 }
 
 interface BoardPanelFrameProps {

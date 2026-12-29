@@ -15,7 +15,7 @@ export const bumpBindingsVersionTrigger = 'memberships_bump_bindings_version';
  * @returns Idempotent SQL and the organization's most privileged role.
  * @throws When the organization declares no roles (failing migration generation).
  */
-export const keepOrganizationAdminSQL = (): { adminRole: string; sql: string } => {
+export function keepOrganizationAdminSQL(): { adminRole: string; sql: string } {
   const adminRole = hierarchy.getMostPrivilegedRole('organization');
   const name = keepOrganizationAdminConstraint;
   const role = literal(adminRole);
@@ -51,14 +51,14 @@ END;`;
 ${triggerSql({ name, table: 'memberships', event: 'AFTER UPDATE OF role, channel_id OR DELETE', forEach: 'ROW', function: name, deferred: true })}`;
 
   return { adminRole, sql };
-};
+}
 
 /**
  * Any membership write gives its user a new `actors.bindings_version`, the key of the guards' membership cache.
  * A random value never repeats, also after a user id is reused or the database is restored.
  * @returns The idempotent SQL.
  */
-export const bumpBindingsVersionSQL = (): string => {
+export function bumpBindingsVersionSQL(): string {
   const name = bumpBindingsVersionTrigger;
   const body = `BEGIN
   UPDATE public.actors SET bindings_version = gen_random_uuid() WHERE id = COALESCE(NEW.user_id, OLD.user_id);
@@ -68,4 +68,4 @@ END;`;
   return `${functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'unpinnedInvoker', body })}
 --> statement-breakpoint
 ${triggerSql({ name, table: 'memberships', event: 'AFTER INSERT OR UPDATE OR DELETE', forEach: 'ROW', function: name })}`;
-};
+}

@@ -19,15 +19,6 @@ const listPrefixesOf = (entityType: 'user' | ChannelEntityType): QueryKey[] =>
 
 const foldedFieldsByRow = new WeakMap<DeviceRow, string[]>();
 
-/** The fields the server searches, folded once per row object: a changed row is a new object. */
-function searchFieldsOf(row: DeviceRow): string[] {
-  const cached = foldedFieldsByRow.get(row);
-  if (cached) return cached;
-  const fields = (row.entityType === 'user' ? [row.name, row.email ?? ''] : [row.name]).map(foldText);
-  foldedFieldsByRow.set(row, fields);
-  return fields;
-}
-
 /** One type's rows in the lists on this device that hold every word of `q`, by name; no words finds them all, and an archived channel is never found. */
 export function findOnDevice(entityType: 'user' | ChannelEntityType, q: string): DeviceRow[] {
   const terms = parseTerms(q);
@@ -41,4 +32,13 @@ export function findOnDevice(entityType: 'user' | ChannelEntityType, q: string):
     });
   }
   return [...rowsById.values()].sort((a, b) => collator.compare(a.name, b.name));
+}
+
+/** The fields the server searches, folded once per row object: a changed row is a new object. */
+function searchFieldsOf(row: DeviceRow): string[] {
+  const cached = foldedFieldsByRow.get(row);
+  if (cached) return cached;
+  const fields = (row.entityType === 'user' ? [row.name, row.email ?? ''] : [row.name]).map(foldText);
+  foldedFieldsByRow.set(row, fields);
+  return fields;
 }

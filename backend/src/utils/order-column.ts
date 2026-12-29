@@ -12,18 +12,18 @@ interface GetOrderColumnsOpts<T extends Record<string, AnyColumn | SQLWrapper>> 
 }
 
 /** Resolves a list's field and direction, which its request schema defaults, to deterministic `.orderBy()` expressions. */
-export const getOrderColumns = <T extends Record<string, AnyColumn | SQLWrapper>>({
+export function getOrderColumns<T extends Record<string, AnyColumn | SQLWrapper>>({
   field,
   direction,
   columns,
   tieBreaker,
   append = [],
-}: GetOrderColumnsOpts<T>): SQL[] => {
+}: GetOrderColumnsOpts<T>): SQL[] {
   const orderFunc = direction === 'asc' ? asc : desc;
   const selected = columns[field];
   const stableOrder = selected !== tieBreaker ? [orderFunc(tieBreaker)] : [];
   return [orderFunc(selected), ...stableOrder, ...append];
-};
+}
 
 /** The `.orderBy()` expressions of a list whose request specifies no field: by creation, then by id. */
 export const creationOrder = ({ createdAt, id }: { createdAt: AnyColumn; id: AnyColumn }, direction: OrderDirection): SQL[] =>

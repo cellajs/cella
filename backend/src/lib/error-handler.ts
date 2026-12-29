@@ -60,10 +60,10 @@ const pgConstraintMap: Record<string, { status: AppErrorStatus; type: ErrorKey; 
 };
 
 /** The error type mapped to a database error's named constraint; undefined for any other error. */
-export const constraintErrorType = (err: unknown): ErrorKey | undefined => {
+export function constraintErrorType(err: unknown): ErrorKey | undefined {
   const constraint = extractPgError(err)?.constraint;
   return constraint ? pgConstraintMap[constraint]?.type : undefined;
-};
+}
 
 interface PgErrorInfo {
   code: string;
@@ -213,19 +213,6 @@ export function toClientError(
  */
 const rejectionReasonPattern = /^[a-z][a-z0-9_]{0,63}$/;
 
-/**
- * Why a request was rejected, for its span: the `rejectionReason` of the rejecting code's `AppError`, else the error's
- * `meta.reason`, else for a `forbidden` its subject: `tenant`, `people` for a user, `row` for another entity.
- * @returns Undefined where no reason is a lower snake case word of at most 64 characters and no subject applies.
- */
-const rejectionReasonOf = (named: string | undefined, { type, entityType, meta }: ClientError): string | undefined => {
-  const reason = [named, meta?.reason].find((value): value is string => typeof value === 'string' && rejectionReasonPattern.test(value));
-  if (reason || type !== 'forbidden') return reason;
-  if (meta?.resource === 'tenant') return 'tenant';
-  if (entityType) return entityType === 'user' ? 'people' : 'row';
-  return undefined;
-};
-
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // The response states the path too: its secret segments go here, as the logger redacts them in a line.
@@ -287,3 +274,16 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // Problem Details (RFC 9457): the fixed members lead, and a `meta` entry never replaces one of them.
   return ctx.json({ ...problem, ...meta, ...problem }, status, { 'Content-Type': problemJsonType });
 };
+
+/**
+ * Why a request was rejected, for its span: the `rejectionReason` of the rejecting code's `AppError`, else the error's
+ * `meta.reason`, else for a `forbidden` its subject: `tenant`, `people` for a user, `row` for another entity.
+ * @returns Undefined where no reason is a lower snake case word of at most 64 characters and no subject applies.
+ */
+function rejectionReasonOf(named: string | undefined, { type, entityType, meta }: ClientError): string | undefined {
+  const reason = [named, meta?.reason].find((value): value is string => typeof value === 'string' && rejectionReasonPattern.test(value));
+  if (reason || type !== 'forbidden') return reason;
+  if (meta?.resource === 'tenant') return 'tenant';
+  if (entityType) return entityType === 'user' ? 'people' : 'row';
+  return undefined;
+}

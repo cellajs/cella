@@ -125,11 +125,11 @@ interface CacheEvent {
 }
 const cacheWatches = new Set<(event: CacheEvent) => void>();
 /** Settles a token fetch like react-query: a token clears the error, and a failure keeps the token. */
-const settleToken = (entityId: string, result: { token: string } | { error: unknown }) => {
+function settleToken(entityId: string, result: { token: string } | { error: unknown }) {
   const state = 'token' in result ? { data: result.token, error: null } : { ...tokenStates.get(entityId), error: result.error };
   tokenStates.set(entityId, state);
   for (const watch of cacheWatches) watch({ type: 'updated', query: { queryHash: JSON.stringify(['attachment', entityId]), state } });
-};
+}
 
 /** A document that records its `update` listener, so a test can make a local edit. */
 class MockDoc {
@@ -245,20 +245,20 @@ async function mountConnection() {
 /** The scope parking stores with the edits. */
 const scopeOf = (entityId: string) => ({ entityType: 'attachment', entityId, organizationId: 'org-1' });
 
-const close = async (provider: MockProvider, code: number) => {
+async function close(provider: MockProvider, code: number) {
   await act(async () => provider.emit('connection-close', { code, reason: '' }, provider));
-};
+}
 
 /** The relay announces the document's seed id, as it does before every handshake response. */
-const announce = async (provider: MockProvider, seedId: string) => {
+async function announce(provider: MockProvider, seedId: string) {
   await act(async () => provider.messageHandlers[4]?.(undefined, seedId, provider, true, 4));
-};
+}
 
 /** A local edit: y-websocket sends it at once while connected, then the document reports it. */
-const editLocally = async (provider: MockProvider) => {
+async function editLocally(provider: MockProvider) {
   if (provider.wsconnected) provider.sendSync(2);
   await act(async () => provider.doc.onUpdate?.(new Uint8Array(), 'editor'));
-};
+}
 /** The relay's `Saved` for the oldest frame of this socket it has not confirmed yet. */
 const relaySaved = (provider: MockProvider) => act(async () => provider.messageHandlers[5]?.(undefined, undefined, provider, true, 5));
 const handshake = (provider: MockProvider) =>
@@ -268,11 +268,11 @@ const handshake = (provider: MockProvider) =>
     provider.receiveStep2();
     provider.sendSync(1);
   });
-const unloadAsks = () => {
+function unloadAsks() {
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
-};
+}
 
 beforeEach(() => {
   online = true;

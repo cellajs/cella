@@ -46,15 +46,15 @@ export const cursorOf = ({ organizationId, productType }: Lane): number | undefi
 export const lastMoveOf = ({ organizationId, productType }: Lane): number | undefined =>
   syncStore.getState().orgs[organizationId]?.lastMoves[productType];
 
+export const setCursor = ({ organizationId, productType }: Lane, cursor: number): void =>
+  updateOrg(organizationId, ({ cursors }) => ({ cursors: { ...cursors, [productType]: cursor } }));
+
 function updateOrg(organizationId: string, change: (org: OrgCheckpoint) => Partial<OrgCheckpoint>): void {
   syncStore.setState(({ orgs }) => {
     const org = orgs[organizationId] ?? emptyOrg;
     return { orgs: { ...orgs, [organizationId]: { ...org, ...change(org) } } };
   });
 }
-
-export const setCursor = ({ organizationId, productType }: Lane, cursor: number): void =>
-  updateOrg(organizationId, ({ cursors }) => ({ cursors: { ...cursors, [productType]: cursor } }));
 
 export const setLastMove = ({ organizationId, productType }: Lane, seq: number): void =>
   updateOrg(organizationId, ({ lastMoves }) => ({ lastMoves: { ...lastMoves, [productType]: seq } }));

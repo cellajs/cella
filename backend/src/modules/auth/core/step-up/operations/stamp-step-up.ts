@@ -13,7 +13,7 @@ import { newHashedToken } from '#/utils/hash-token';
  * A copy of the session cookie made before the proof lacks the step-up cookie.
  * @returns Whether the session was stamped; false once it ended.
  */
-export const stampStepUp = async (ctx: RequestContext & UserContext, via: StepUpProof): Promise<boolean> => {
+export async function stampStepUp(ctx: RequestContext & UserContext, via: StepUpProof): Promise<boolean> {
   const { raw, hash } = newHashedToken();
   const stamped = await updateSessionSteppedUp(ctx, { id: ctx.var.session.id, userId: ctx.var.user.id, via, secretHash: hash });
   if (stamped) {
@@ -21,4 +21,4 @@ export const stampStepUp = async (ctx: RequestContext & UserContext, via: StepUp
     await recordAct('auth.step_up', { outcome: 'success', subject: { entityType: 'user', id: ctx.var.user.id }, details: { via } });
   }
   return !!stamped;
-};
+}

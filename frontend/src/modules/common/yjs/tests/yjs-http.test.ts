@@ -97,12 +97,12 @@ const pullYjsDocument = vi.fn(async ({ body }: { body: { stateVector: string } }
   update: base64url(Y.encodeStateAsUpdate(server.doc, fromBase64url(body.stateVector))),
   stateVector: base64url(Y.encodeStateVector(server.doc)),
 }));
-const appendToServer = async ({ body }: { body: { update: string; seedId: string } }) => {
+async function appendToServer({ body }: { body: { update: string; seedId: string } }) {
   const update = fromBase64url(body.update);
   server.pushes.push(update);
   Y.applyUpdate(server.doc, update);
   return { status: 'appended' as const };
-};
+}
 const pushYjsUpdate = vi.fn(appendToServer);
 vi.mock('sdk', () => ({
   getYjsToken: vi.fn(),

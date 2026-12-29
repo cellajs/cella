@@ -6,7 +6,7 @@ import { afterAll, beforeAll } from 'vitest';
 import { memberRole } from './fixtures';
 
 /** For the whole file, organization members at `role` or any role above it read the organization's people. */
-export const assumeMembersReadPeople = (role: OrganizationRole = memberRole) => {
+export function assumeMembersReadPeople(role: OrganizationRole = memberRole) {
   let configured: typeof policyMatrix.user;
   const readers = hierarchy.getRoles('organization').filter((held) => !hierarchy.outranks('organization', role, held));
   beforeAll(() => {
@@ -17,4 +17,4 @@ export const assumeMembersReadPeople = (role: OrganizationRole = memberRole) => 
   afterAll(() => {
     policyMatrix.user = configured;
   });
-};
+}

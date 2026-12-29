@@ -23,12 +23,12 @@ const { downloadGroupFiles } = await import('~/modules/common/blocknote/custom-e
 
 // The text the stubbed fetch returns, by URL
 const served = new Map<string, string>();
-const fetchFile = async (url: string) => {
+async function fetchFile(url: string) {
   events.push(`fetch ${url}`);
   if (url.startsWith('https://broken')) throw new TypeError('Failed to fetch');
   const text = served.get(url);
   return text === undefined ? new Response(null, { status: 404 }) : new Response(strToU8(text), { headers: { 'content-type': 'image/png' } });
-};
+}
 
 interface FileSpec {
   name: string;
@@ -51,11 +51,11 @@ const fileBlocks = (files: FileSpec[]): CustomBlock[] =>
     ),
   ) as CustomBlock[];
 
-const serve = (name: string, text: string, spec: Partial<FileSpec> = {}): FileSpec => {
+function serve(name: string, text: string, spec: Partial<FileSpec> = {}): FileSpec {
   const url = `https://cdn.test/${encodeURIComponent(name)}-${++counter}`;
   served.set(url, text);
   return { name, url, ...spec };
-};
+}
 
 const unzipped = async (blob: Blob) =>
   Object.entries(unzipSync(new Uint8Array(await blob.arrayBuffer()))).map(([name, bytes]) => [name, strFromU8(bytes)]);

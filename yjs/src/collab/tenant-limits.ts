@@ -33,19 +33,6 @@ let openSockets = 0;
 let queuedBytes = 0;
 let unsentBytes = 0;
 
-function holdOf(organizationId: string): TenantHold {
-  let hold = holdsByOrganization.get(organizationId);
-  if (!hold) {
-    hold = { sockets: new Map(), unsentBytes: 0, queuedBytes: 0 };
-    holdsByOrganization.set(organizationId, hold);
-  }
-  return hold;
-}
-
-function forgetIfEmpty(organizationId: string, hold: TenantHold): void {
-  if (hold.sockets.size === 0 && hold.queuedBytes === 0) holdsByOrganization.delete(organizationId);
-}
-
 /** Returns current socket, queued-byte, and unsent-byte usage for a tenant, or undefined if idle. */
 export function heldBy(organizationId: string): { sockets: number; queuedBytes: number; unsentBytes: number } | undefined {
   const hold = holdsByOrganization.get(organizationId);
@@ -67,6 +54,15 @@ export function takeSocket(organizationId: string, socket: CollabSocket): HeldLi
   return null;
 }
 
+function holdOf(organizationId: string): TenantHold {
+  let hold = holdsByOrganization.get(organizationId);
+  if (!hold) {
+    hold = { sockets: new Map(), unsentBytes: 0, queuedBytes: 0 };
+    holdsByOrganization.set(organizationId, hold);
+  }
+  return hold;
+}
+
 /** Releases a socket slot and its unsent bytes; no-op if untracked. */
 export function releaseSocket(organizationId: string, socket: CollabSocket): void {
   const hold = holdOf(organizationId);
@@ -78,6 +74,10 @@ export function releaseSocket(organizationId: string, socket: CollabSocket): voi
     unsentBytes -= socketHold.unsentBytes;
   }
   forgetIfEmpty(organizationId, hold);
+}
+
+function forgetIfEmpty(organizationId: string, hold: TenantHold): void {
+  if (hold.sockets.size === 0 && hold.queuedBytes === 0) holdsByOrganization.delete(organizationId);
 }
 
 const chargedBytes = (frameBytes: number) => frameBytes + relay.queuedFrameOverheadBytes;
@@ -135,14 +135,6 @@ interface UnsentHolder {
   unsentBytes: number;
 }
 
-function largestHolder(organizationId: string, hold: TenantHold, limit: HeldLimit): UnsentHolder | null {
-  let largest: UnsentHolder | null = null;
-  for (const [socket, socketHold] of hold.sockets) {
-    if (socketHold.unsentBytes > (largest?.unsentBytes ?? 0)) largest = { organizationId, socket, limit, unsentBytes: socketHold.unsentBytes };
-  }
-  return largest;
-}
-
 /** Returns the largest unsent-byte holder to terminate before sending `frameBytes`, or null if within limits. */
 export function unsentHolderToEnd(organizationId: string, frameBytes: number): UnsentHolder | null {
   const hold = holdsByOrganization.get(organizationId);
@@ -154,4 +146,12 @@ export function unsentHolderToEnd(organizationId: string, frameBytes: number): U
   let top: [string, TenantHold] | null = null;
   for (const entry of holdsByOrganization) if (entry[1].unsentBytes > (top?.[1].unsentBytes ?? 0)) top = entry;
   return top && largestHolder(top[0], top[1], 'whole');
+}
+
+function largestHolder(organizationId: string, hold: TenantHold, limit: HeldLimit): UnsentHolder | null {
+  let largest: UnsentHolder | null = null;
+  for (const [socket, socketHold] of hold.sockets) {
+    if (socketHold.unsentBytes > (largest?.unsentBytes ?? 0)) largest = { organizationId, socket, limit, unsentBytes: socketHold.unsentBytes };
+  }
+  return largest;
 }

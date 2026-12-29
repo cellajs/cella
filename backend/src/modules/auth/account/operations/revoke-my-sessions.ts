@@ -36,8 +36,8 @@ export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
 }
 
 /** Revokes all sessions of the current user except the current one; requires a stepped-up session. */
-export const endMyOtherSessions = async (ctx: UserContext) => {
+export async function endMyOtherSessions(ctx: UserContext) {
   const sessions = await findUserSessions(ctx, { userId: ctx.var.user.id });
   const otherIds = sessions.flatMap(({ id }) => (id === ctx.var.session.id ? [] : [id]));
   await revokeMySessionsOp(ctx, otherIds);
-};
+}

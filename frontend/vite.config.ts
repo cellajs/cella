@@ -79,12 +79,6 @@ const pageEditor = hasPageEditor
 // Reports the same release as the images: the builder's `RELEASE_SHA`, else the checkout's commit, else 'unknown'.
 const releaseSha = process.env.RELEASE_SHA || checkoutRelease();
 
-/** Proxies RFC 8414 and 9728 metadata at `/.well-known/<name><prefix>` to `<prefix>/.well-known/<name>`, as Caddy redirects it. */
-const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-resource', prefix: string, port: number) => {
-  const location = `/.well-known/${name}`;
-  return { [`${location}${prefix}`]: { target: `http://localhost:${port}`, rewrite: (url: string) => `${url.slice(location.length)}${location}` } };
-};
-
 /** Proxy key for a service path as a whole first segment: `/apiary` stays the app's. Vite reads a `^` key as a regex over path and query. */
 const segmentKey = (path: string) => `^${escapeRegExp(path)}(?:[/?]|$)`;
 
@@ -320,3 +314,9 @@ export default defineConfig({
     __DEV_TOOLS__: JSON.stringify(appConfig.mode !== 'production'),
   },
 });
+
+/** Proxies RFC 8414 and 9728 metadata at `/.well-known/<name><prefix>` to `<prefix>/.well-known/<name>`, as Caddy redirects it. */
+function metadataProxy(name: 'oauth-authorization-server' | 'oauth-protected-resource', prefix: string, port: number) {
+  const location = `/.well-known/${name}`;
+  return { [`${location}${prefix}`]: { target: `http://localhost:${port}`, rewrite: (url: string) => `${url.slice(location.length)}${location}` } };
+}

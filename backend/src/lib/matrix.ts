@@ -31,11 +31,10 @@ const whoamiSchema = z.object({ user_id: z.string() });
 const joinedRoomsSchema = z.object({ joined_rooms: z.array(z.string()) });
 const sentSchema = z.object({ event_id: z.string() });
 
-/** Parses the 429 retry delay from `Retry-After` (seconds) or legacy body `retry_after_ms`. */
-const retryAfterMs = (res: Response, error: z.infer<typeof errorSchema> | undefined) => {
-  const seconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10);
-  return seconds > 0 ? seconds * 1000 : error?.retry_after_ms;
-};
+const roomPath = (roomId: string) => `/rooms/${encodeURIComponent(roomId)}`;
+
+/** The account the token belongs to. */
+export const whoami = (bot: MatrixBot) => call(bot, 'GET', '/account/whoami', whoamiSchema);
 
 /** Never throws and never retries: the caller decides what a failure means. */
 async function call<T>(bot: MatrixBot, method: 'GET' | 'POST' | 'PUT', path: string, schema: z.ZodType<T>, body?: object): Promise<MatrixResult<T>> {
@@ -62,10 +61,11 @@ async function call<T>(bot: MatrixBot, method: 'GET' | 'POST' | 'PUT', path: str
   return parsed.success ? { ok: true, data: parsed.data } : { ok: false, status: res.status, errcode: 'bad_response' };
 }
 
-const roomPath = (roomId: string) => `/rooms/${encodeURIComponent(roomId)}`;
-
-/** The account the token belongs to. */
-export const whoami = (bot: MatrixBot) => call(bot, 'GET', '/account/whoami', whoamiSchema);
+/** Parses the 429 retry delay from `Retry-After` (seconds) or legacy body `retry_after_ms`. */
+function retryAfterMs(res: Response, error: z.infer<typeof errorSchema> | undefined) {
+  const seconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10);
+  return seconds > 0 ? seconds * 1000 : error?.retry_after_ms;
+}
 
 /** The ids of the rooms the bot is a member of. */
 export const joinedRooms = (bot: MatrixBot) => call(bot, 'GET', '/joined_rooms', joinedRoomsSchema);

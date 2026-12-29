@@ -32,13 +32,6 @@ export function CustomSideMenu(props: CustomBlockNoteMenuProps) {
   );
 }
 
-// Tiles wrap by a container query on the editor's width: only the laid-out blocks give their relative position.
-const offsetBetween = (editor: CustomBlockNoteEditor, fromId: string, toId: string) => {
-  const rectOf = (id: string) => editor.domElement?.querySelector(`.bn-block-outer[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-  const [from, to] = [rectOf(fromId), rectOf(toId)];
-  return from && to ? { x: to.left - from.left, y: to.top - from.top } : { x: 0, y: 0 };
-};
-
 function BlockSideMenu() {
   const props = use(SideMenuProps);
   if (!props) throw new Error('BlockSideMenu renders inside CustomSideMenu');
@@ -55,6 +48,34 @@ function BlockSideMenu() {
       {group && <GroupHandle editor={editor} group={group} hoveredId={block.id} />}
       <DragHandle {...{ block, editor, allowedTypes, headingLevels }} insideTile={!!group} />
     </SideMenu>
+  );
+}
+
+interface DragHandleProps extends CustomBlockNoteMenuProps {
+  block: CustomBlock;
+  /** The handle sits in the tile's corner: beside a grouped tile is the group's handle or the tile to its left. */
+  insideTile: boolean;
+}
+
+function DragHandle({ block, editor, allowedTypes, headingLevels, insideTile }: DragHandleProps) {
+  const { t } = useTranslation();
+  const sideMenu = useExtension(SideMenuExtension);
+  return (
+    <Handle
+      label={t('c:reorder')}
+      data-inside-tile={insideTile || undefined}
+      onDragStart={(event) => sideMenu.blockDragStart(event, block)}
+      menu={(close) => (
+        <>
+          <MoveItems
+            editor={editor}
+            move={(direction) => (direction === 'up' ? editor.moveBlocksUp(block) : editor.moveBlocksDown(block))}
+            onMoved={close}
+          />
+          <BlockTypeItems {...{ editor, block, allowedTypes, headingLevels }} />
+        </>
+      )}
+    />
   );
 }
 
@@ -132,34 +153,6 @@ function Handle({ label, onDragStart, menu, ...buttonProps }: HandleProps) {
   );
 }
 
-interface DragHandleProps extends CustomBlockNoteMenuProps {
-  block: CustomBlock;
-  /** The handle sits in the tile's corner: beside a grouped tile is the group's handle or the tile to its left. */
-  insideTile: boolean;
-}
-
-function DragHandle({ block, editor, allowedTypes, headingLevels, insideTile }: DragHandleProps) {
-  const { t } = useTranslation();
-  const sideMenu = useExtension(SideMenuExtension);
-  return (
-    <Handle
-      label={t('c:reorder')}
-      data-inside-tile={insideTile || undefined}
-      onDragStart={(event) => sideMenu.blockDragStart(event, block)}
-      menu={(close) => (
-        <>
-          <MoveItems
-            editor={editor}
-            move={(direction) => (direction === 'up' ? editor.moveBlocksUp(block) : editor.moveBlocksDown(block))}
-            onMoved={close}
-          />
-          <BlockTypeItems {...{ editor, block, allowedTypes, headingLevels }} />
-        </>
-      )}
-    />
-  );
-}
-
 interface GroupHandleProps {
   editor: CustomBlockNoteEditor;
   group: FileGroup;
@@ -211,9 +204,16 @@ function GroupHandle({ editor, group, hoveredId }: GroupHandleProps) {
   );
 }
 
+// Tiles wrap by a container query on the editor's width: only the laid-out blocks give their relative position.
+function offsetBetween(editor: CustomBlockNoteEditor, fromId: string, toId: string) {
+  const rectOf = (id: string) => editor.domElement?.querySelector(`.bn-block-outer[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+  const [from, to] = [rectOf(fromId), rectOf(toId)];
+  return from && to ? { x: to.left - from.left, y: to.top - from.top } : { x: 0, y: 0 };
+}
+
 type MoveDirection = 'up' | 'down';
 
-const moveBlocks = (editor: CustomBlockNoteEditor, blockIds: readonly string[], direction: MoveDirection) => {
+function moveBlocks(editor: CustomBlockNoteEditor, blockIds: readonly string[], direction: MoveDirection) {
   const edge = editor.getBlock(direction === 'up' ? blockIds[0] : blockIds[blockIds.length - 1]);
   const neighbour = edge && (direction === 'up' ? editor.getPrevBlock(edge) : editor.getNextBlock(edge));
   if (!neighbour) return;
@@ -222,7 +222,7 @@ const moveBlocks = (editor: CustomBlockNoteEditor, blockIds: readonly string[], 
     editor.removeBlocks(blocks);
     editor.insertBlocks(blocks, neighbour, direction === 'up' ? 'before' : 'after');
   });
-};
+}
 
 interface FileGroupItemsProps {
   editor: CustomBlockNoteEditor;
@@ -284,24 +284,6 @@ const blockTypeSwitchTypes: CustomBlockTypes[] = ['heading', 'paragraph', 'bulle
 
 type SwitchTypeItem = BlockTypeSelectItem & { type: CustomBlockTypes };
 
-const getBlockTypeItems = (
-  editor: CustomBlockNoteEditor,
-  allowedTypes: CustomBlockTypes[],
-  headingLevels: CustomBlockNoteMenuProps['headingLevels'],
-): SwitchTypeItem[] => {
-  const switchTypes: readonly string[] = blockTypeSwitchTypes.filter((type) => allowedTypes.includes(type));
-  const isAllowedPlainHeading = (props: BlockTypeSelectItem['props']) =>
-    !props?.isToggleable && headingLevels.some((level) => level === props?.level);
-  return [...blockTypeSelectItems(editor), getChecklistTypeItem()].filter(
-    (item): item is SwitchTypeItem => switchTypes.includes(item.type) && (item.type !== 'heading' || isAllowedPlainHeading(item.props)),
-  );
-};
-
-const isCurrentBlockType = (item: BlockTypeSelectItem, block: CustomBlock) => {
-  const blockProps: Record<string, unknown> = block.props;
-  return item.type === block.type && Object.entries(item.props ?? {}).every(([name, value]) => blockProps[name] === value);
-};
-
 interface BlockTypeItemsProps extends CustomBlockNoteMenuProps {
   block: CustomBlock;
 }
@@ -331,4 +313,22 @@ function BlockTypeItems({ editor, block, allowedTypes, headingLevels }: BlockTyp
       {item.name}
     </Components.Generic.Menu.Item>
   ));
+}
+
+function getBlockTypeItems(
+  editor: CustomBlockNoteEditor,
+  allowedTypes: CustomBlockTypes[],
+  headingLevels: CustomBlockNoteMenuProps['headingLevels'],
+): SwitchTypeItem[] {
+  const switchTypes: readonly string[] = blockTypeSwitchTypes.filter((type) => allowedTypes.includes(type));
+  const isAllowedPlainHeading = (props: BlockTypeSelectItem['props']) =>
+    !props?.isToggleable && headingLevels.some((level) => level === props?.level);
+  return [...blockTypeSelectItems(editor), getChecklistTypeItem()].filter(
+    (item): item is SwitchTypeItem => switchTypes.includes(item.type) && (item.type !== 'heading' || isAllowedPlainHeading(item.props)),
+  );
+}
+
+function isCurrentBlockType(item: BlockTypeSelectItem, block: CustomBlock) {
+  const blockProps: Record<string, unknown> = block.props;
+  return item.type === block.type && Object.entries(item.props ?? {}).every(([name, value]) => blockProps[name] === value);
 }

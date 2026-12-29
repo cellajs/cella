@@ -14,37 +14,6 @@ import { HelpText } from '~/modules/ui/help-toggle';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { dateShort } from '~/utils/format-date';
 
-interface PasskeyTileProps {
-  passkey: Passkey;
-  onDelete: (id: string) => void;
-  loading: boolean;
-  /** Undeletable, with a line that says why. */
-  locked: boolean;
-}
-
-function PasskeyTile({ passkey, onDelete, loading, locked }: PasskeyTileProps) {
-  const { t } = useTranslation();
-
-  return (
-    <DeviceTile
-      value={passkey.id}
-      device={passkey}
-      iconBadge={FingerprintPatternIcon}
-      meta={passkey.nameOnDevice}
-      details={<ExpandableTileDetail label={t('c:created_at')}>{dateShort(passkey.createdAt)}</ExpandableTileDetail>}
-      actions={
-        <>
-          <Button variant="secondary" size="sm" className="max-sm:w-full" loading={loading} disabled={locked} onClick={() => onDelete(passkey.id)}>
-            <TrashIcon />
-            {t('c:delete')}
-          </Button>
-          {locked && <p className="text-muted-foreground text-sm">{t('c:passkey_locked.text')}</p>}
-        </>
-      }
-    />
-  );
-}
-
 export function PasskeysList() {
   const { t } = useTranslation();
   const user = useCurrentUser();
@@ -102,5 +71,36 @@ export function PasskeysList() {
         )}
       </div>
     </>
+  );
+}
+
+interface PasskeyTileProps {
+  passkey: Passkey;
+  onDelete: (id: string) => void;
+  loading: boolean;
+  /** Undeletable, with a line that says why. */
+  locked: boolean;
+}
+
+function PasskeyTile({ passkey, onDelete, loading, locked }: PasskeyTileProps) {
+  const { t } = useTranslation();
+
+  return (
+    <DeviceTile
+      value={passkey.id}
+      device={passkey}
+      iconBadge={FingerprintPatternIcon}
+      meta={passkey.nameOnDevice}
+      details={<ExpandableTileDetail label={t('c:created_at')}>{dateShort(passkey.createdAt)}</ExpandableTileDetail>}
+      actions={
+        <>
+          <Button variant="secondary" size="sm" className="max-sm:w-full" loading={loading} disabled={locked} onClick={() => onDelete(passkey.id)}>
+            <TrashIcon />
+            {t('c:delete')}
+          </Button>
+          {locked && <p className="text-muted-foreground text-sm">{t('c:passkey_locked.text')}</p>}
+        </>
+      }
+    />
   );
 }

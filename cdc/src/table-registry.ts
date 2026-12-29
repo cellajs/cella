@@ -12,23 +12,8 @@ import type { TableMeta } from './types';
 /** Varchar length threshold stripped from row images after change detection (publication carries all columns for REPLICA IDENTITY FULL). */
 const stripColumnLength = 10_000;
 
-/**
- * Returns recorded columns for a captured table.
- * @throws If a product table, missing column, or secret column is declared.
- */
-function recordedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
-  const columnsByAnyTable: Partial<Record<string, readonly string[]>> = recordedColumnsByTable;
-  const declared = columnsByAnyTable[tableName] ?? [];
-  if (declared.length > 0 && hierarchy.isProduct(type))
-    throw new Error(`recordedColumnsByTable: ${tableName} is a product table, whose content no activity copies`);
-  const columns = hierarchy.isChannel(type) ? [...channelRecordedColumns, ...declared] : declared;
-  const secret = new Set(secretColumnsOf(tableName));
-  for (const column of columns) {
-    if (!columnKeys.includes(column)) throw new Error(`recordedColumnsByTable: ${tableName} has no column ${column}`);
-    if (secret.has(column)) throw new Error(`recordedColumnsByTable: ${tableName}.${column} is a secret column`);
-  }
-  return columns;
-}
+/** Captured tables indexed by Drizzle table name. */
+export const tableRegistry = buildTableRegistry();
 
 function buildTableRegistry(): Map<string, TableMeta> {
   const captured = [
@@ -54,5 +39,20 @@ function buildTableRegistry(): Map<string, TableMeta> {
   return registry;
 }
 
-/** Captured tables indexed by Drizzle table name. */
-export const tableRegistry = buildTableRegistry();
+/**
+ * Returns recorded columns for a captured table.
+ * @throws If a product table, missing column, or secret column is declared.
+ */
+function recordedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
+  const columnsByAnyTable: Partial<Record<string, readonly string[]>> = recordedColumnsByTable;
+  const declared = columnsByAnyTable[tableName] ?? [];
+  if (declared.length > 0 && hierarchy.isProduct(type))
+    throw new Error(`recordedColumnsByTable: ${tableName} is a product table, whose content no activity copies`);
+  const columns = hierarchy.isChannel(type) ? [...channelRecordedColumns, ...declared] : declared;
+  const secret = new Set(secretColumnsOf(tableName));
+  for (const column of columns) {
+    if (!columnKeys.includes(column)) throw new Error(`recordedColumnsByTable: ${tableName} has no column ${column}`);
+    if (secret.has(column)) throw new Error(`recordedColumnsByTable: ${tableName}.${column} is a secret column`);
+  }
+  return columns;
+}

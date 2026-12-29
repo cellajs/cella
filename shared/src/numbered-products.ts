@@ -13,10 +13,10 @@ export const numberedProductTypes = hierarchy.productTypes.filter((type) => type
 export const productLinkLetter = (type: ProductEntityType): string | undefined => linkLetters[type];
 
 /** How a product's number reads (`A7`); null for 0, which an unnumbered row holds, or for a type without numbers. */
-export const productRef = (type: ProductEntityType, number: number): string | null => {
+export function productRef(type: ProductEntityType, number: number): string | null {
   const letter = linkLetters[type];
   return letter && number > 0 ? `${letter.toUpperCase()}${number}` : null;
-};
+}
 
 // Built once per type: a list's search reads it for every row and word
 const refTerms: Partial<Record<ProductEntityType, RegExp>> = Object.fromEntries(
@@ -24,7 +24,7 @@ const refTerms: Partial<Record<ProductEntityType, RegExp>> = Object.fromEntries(
 );
 
 /** Product number parsed from a folded search term (`a7` or `#7`), or null for any other term. */
-export const productRefNumber = (type: ProductEntityType, term: string): number | null => {
+export function productRefNumber(type: ProductEntityType, term: string): number | null {
   const match = refTerms[type]?.exec(term);
   return match ? Number(match[1]) : null;
-};
+}

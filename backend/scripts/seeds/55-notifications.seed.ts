@@ -41,16 +41,11 @@ export interface NotificationsSeeded {
   adminChannels: Pick<MembershipModel, 'channelType' | 'channelId' | 'organizationId'>[];
 }
 
-const isNotificationsSeeded = async () => {
-  const rows = await db.select({ id: notificationsTable.id }).from(notificationsTable).where(like(notificationsTable.activityId, 'seed:%')).limit(1);
-  return rows.length > 0;
-};
-
 /**
  * Fills the admin's inbox with mentions by other members, each in a row homed in one of the admin's channels.
  * A system admin's read access alone does not make a link to a row outside those channels resolvable from the menu.
  */
-export const notificationsSeed = async () => {
+export async function notificationsSeed() {
   startSpinner('Seeding notifications...');
 
   if (await isNotificationsSeeded()) {
@@ -151,6 +146,11 @@ export const notificationsSeed = async () => {
   const byKind = Object.entries(Object.groupBy(created, ({ kind }) => kind)).map(([kind, group = []]) => `${group.length} ${kind}`);
   const unread = created.filter((row) => !row.readAt).length;
   succeedSpinner(`Created ${created.length} notifications (${byKind.join(', ')}; ${unread} unread)`);
-};
+}
+
+async function isNotificationsSeeded() {
+  const rows = await db.select({ id: notificationsTable.id }).from(notificationsTable).where(like(notificationsTable.activityId, 'seed:%')).limit(1);
+  return rows.length > 0;
+}
 
 export const seedConfig: SeedScript = { name: 'notifications', run: notificationsSeed };

@@ -11,14 +11,6 @@ import { TimeSpan } from '#/utils/time-span';
 /** Chrome caps cookie lifetime at 400 days; the device id slides forward on every sign-in. */
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
-/** Reads or generates the opaque per-browser device id; it recognizes the browser once `createSession` enrolls it. */
-const readOrGenerateDeviceId = (ctx: RequestContext): string => {
-  const existing = getAuthCookie(ctx, 'device-id');
-  const deviceId = existing || nanoid(24);
-  setAuthCookie(ctx, 'device-id', deviceId, deviceIdLifetime);
-  return deviceId;
-};
-
 /** Browser and network facts of a sign-in request; only hashes of the raw IP and device id are stored. */
 export interface SignInContext {
   rawIp: string | null;
@@ -31,9 +23,17 @@ export interface SignInContext {
 }
 
 /** Reads the sign-in request and sets the device id cookie; an embedded session's frame keeps no device cookie. */
-export const collectSignInContext = async (ctx: RequestContext, { embedded = false } = {}): Promise<SignInContext> => {
+export async function collectSignInContext(ctx: RequestContext, { embedded = false } = {}): Promise<SignInContext> {
   const rawIp = getIp(ctx);
   const { regionCode, asn, asnName } = await lookupIp(rawIp);
 
   return { rawIp, regionCode, asn, asnName, device: requestDevice(ctx), deviceId: embedded ? null : readOrGenerateDeviceId(ctx) };
-};
+}
+
+/** Reads or generates the opaque per-browser device id; it recognizes the browser once `createSession` enrolls it. */
+function readOrGenerateDeviceId(ctx: RequestContext): string {
+  const existing = getAuthCookie(ctx, 'device-id');
+  const deviceId = existing || nanoid(24);
+  setAuthCookie(ctx, 'device-id', deviceId, deviceIdLifetime);
+  return deviceId;
+}

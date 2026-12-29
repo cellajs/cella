@@ -35,12 +35,6 @@ const operationOf = ({ sourceDetails }: CdcActivity) => sourceDetails?.operation
 /** The actor, where a person's session or access token proves it. */
 const personActorOf = ({ actorId, proofType }: CdcActivity) => (proofType === 'session' || proofType === 'access_token' ? actorId : null);
 
-/** A move of the audited `column`, split by its new value; null for a change that left it alone. */
-const movedColumn = (activity: CdcActivity, column: string, userId: string | null): ExportedEvent | null => {
-  const moved = activity.changes?.[column];
-  return moved ? { split: { key: column, value: textOf(moved[1]) }, userId } : null;
-};
-
 /** A seat in an organization given or ended, split by the operation that did it. */
 const organizationSeat: ExportRule = (activity, row) =>
   row.channelType === 'organization' ? { split: { key: 'operation', value: operationOf(activity) }, userId: textOf(row.userId) } : null;
@@ -80,6 +74,12 @@ const exportedChanges: ExportedChanges = {
     'auth.step_up': byOutcome,
   },
 };
+
+/** A move of the audited `column`, split by its new value; null for a change that left it alone. */
+function movedColumn(activity: CdcActivity, column: string, userId: string | null): ExportedEvent | null {
+  const moved = activity.changes?.[column];
+  return moved ? { split: { key: column, value: textOf(moved[1]) }, userId } : null;
+}
 
 /** A recorded change or act on the list, with what it sends. */
 export interface ListedEvent {

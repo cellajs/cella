@@ -51,27 +51,34 @@ type LtiAudience = LtiResourceLink['audience'];
 
 const audienceIcons = { members: UsersIcon, editors: PencilIcon } as const satisfies Record<LtiAudience, IconComponent>;
 
-interface LtiAudienceChoiceProps {
-  /** The tab's audience now; none for a tab never placed. */
-  current?: LtiAudience;
-  onChoose: (audience: LtiAudience) => void;
+interface LtiTabCellProps {
+  channel: EnrichedChannel;
+  row: LtiTabRow;
+  tabIndex: number;
 }
 
-/** Whom a tab opens for: the channel's members, or those who may change the channel. */
-function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
+/** The name cell of an LTI tool's row among a channel's tabs, with its audience or, when blocked, why. */
+export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
   const { t } = useTranslation();
-  return zLtiResourceLink.shape.audience.options.map((audience) => (
-    <DropdownActionItem
-      key={audience}
-      icon={audienceIcons[audience]}
-      selected={audience === current}
-      className="h-auto min-h-11"
-      onSelect={() => onChoose(audience)}
-    >
-      <span className="min-w-0 grow text-left whitespace-normal">{t(`c:lti_audience.${audience}`)}</span>
-      <CheckIcon className={cn('text-success size-4 shrink-0', audience !== current && 'invisible')} />
-    </DropdownActionItem>
-  ));
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { blockReason } = row.tab;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="max-w-[calc(100%-2rem)] text-sm leading-tight font-medium wrap-break-word">{row.name}</span>
+        <HelpToggle open={helpOpen} onToggle={() => setHelpOpen((prev) => !prev)} tabIndex={tabIndex} className="-my-1" />
+        {blockReason ? (
+          <span className="text-muted-foreground text-xs leading-tight max-sm:w-full sm:ml-auto">{t(`error:${blockReason}`)}</span>
+        ) : (
+          <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
+        )}
+      </div>
+      <HelpCollapse open={helpOpen}>
+        <LtiTabHelp channel={channel} row={row} tabIndex={tabIndex} />
+      </HelpCollapse>
+    </>
+  );
 }
 
 function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
@@ -109,10 +116,44 @@ function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
   );
 }
 
-interface LtiTabCellProps {
-  channel: EnrichedChannel;
-  row: LtiTabRow;
-  tabIndex: number;
+interface LtiAudienceChoiceProps {
+  /** The tab's audience now; none for a tab never placed. */
+  current?: LtiAudience;
+  onChoose: (audience: LtiAudience) => void;
+}
+
+/** Whom a tab opens for: the channel's members, or those who may change the channel. */
+function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
+  const { t } = useTranslation();
+  return zLtiResourceLink.shape.audience.options.map((audience) => (
+    <DropdownActionItem
+      key={audience}
+      icon={audienceIcons[audience]}
+      selected={audience === current}
+      className="h-auto min-h-11"
+      onSelect={() => onChoose(audience)}
+    >
+      <span className="min-w-0 grow text-left whitespace-normal">{t(`c:lti_audience.${audience}`)}</span>
+      <CheckIcon className={cn('text-success size-4 shrink-0', audience !== current && 'invisible')} />
+    </DropdownActionItem>
+  ));
+}
+
+function LtiTabHelp({ channel, row, tabIndex }: LtiTabCellProps) {
+  const { t } = useTranslation();
+  const { launchOrigins, createdAt, readsMembers, blockReason } = row.tab;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      <p>{t('c:lti_tab_origin.text', { hosts: launchHosts(launchOrigins), date: dateStamp(createdAt) })}</p>
+      {readsMembers && (
+        <p>
+          <NamedText i18nKey="c:lti_tab_reads.text" name={channel.name} />
+        </p>
+      )}
+      {blockReason && <p>{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</p>}
+      <RemoveLtiTab channel={channel} row={row} tabIndex={tabIndex} />
+    </div>
+  );
 }
 
 /** Unlike switching it off, this deletes the resource link: the LTI tool no longer finds what it stored for the tab. */
@@ -138,47 +179,6 @@ function RemoveLtiTab({ channel, row, tabIndex }: LtiTabCellProps) {
       <XIcon />
       {t('c:remove_resource', { resource: t('c:tab') })}
     </Button>
-  );
-}
-
-function LtiTabHelp({ channel, row, tabIndex }: LtiTabCellProps) {
-  const { t } = useTranslation();
-  const { launchOrigins, createdAt, readsMembers, blockReason } = row.tab;
-  return (
-    <div className="flex flex-col gap-1 pt-1">
-      <p>{t('c:lti_tab_origin.text', { hosts: launchHosts(launchOrigins), date: dateStamp(createdAt) })}</p>
-      {readsMembers && (
-        <p>
-          <NamedText i18nKey="c:lti_tab_reads.text" name={channel.name} />
-        </p>
-      )}
-      {blockReason && <p>{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</p>}
-      <RemoveLtiTab channel={channel} row={row} tabIndex={tabIndex} />
-    </div>
-  );
-}
-
-/** The name cell of an LTI tool's row among a channel's tabs, with its audience or, when blocked, why. */
-export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
-  const { t } = useTranslation();
-  const [helpOpen, setHelpOpen] = useState(false);
-  const { blockReason } = row.tab;
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="max-w-[calc(100%-2rem)] text-sm leading-tight font-medium wrap-break-word">{row.name}</span>
-        <HelpToggle open={helpOpen} onToggle={() => setHelpOpen((prev) => !prev)} tabIndex={tabIndex} className="-my-1" />
-        {blockReason ? (
-          <span className="text-muted-foreground text-xs leading-tight max-sm:w-full sm:ml-auto">{t(`error:${blockReason}`)}</span>
-        ) : (
-          <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
-        )}
-      </div>
-      <HelpCollapse open={helpOpen}>
-        <LtiTabHelp channel={channel} row={row} tabIndex={tabIndex} />
-      </HelpCollapse>
-    </>
   );
 }
 

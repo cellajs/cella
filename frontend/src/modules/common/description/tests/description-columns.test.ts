@@ -26,10 +26,10 @@ const row: Row = { id: 'att-1', organizationId: 'org-1', description: 'before', 
 const detailKey = keys.detail.byId(row.id);
 const homeKey = keys.list.home(row.organizationId);
 
-const primeCache = () => {
+function primeCache() {
   queryClient.setQueryData(detailKey, row);
   queryClient.setQueryData(homeKey, { results: [row], totalSize: 1 });
-};
+}
 const detail = () => queryClient.getQueryData<Row>(detailKey);
 const homeRow = () => queryClient.getQueryData<{ results: Row[] }>(homeKey)?.results[0];
 

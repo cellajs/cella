@@ -20,20 +20,6 @@ import { getValidProduct } from '#/permissions/get-valid-product';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** Why a row's file takes no other: a link stores none, an offline upload's is not stored yet, a public file's URL stays cached. */
-const rejectionOf = (entity: AttachmentModel, replacesKey: string) => {
-  if (!hasCloudFile(entity.keys)) return 'no_stored_file';
-  if (entity.publicBucket) return 'public_file';
-  // Someone else replaced the file since the client read the row: its edit was made on a file that is gone.
-  return entity.keys.original === replacesKey ? null : 'file_changed';
-};
-
-/** A moment after the stored stamp, which the database will not move back; another API's clock may run behind this one. */
-const stampAfter = (stored: string | null): string => {
-  const now = getIsoDate();
-  return stored && Date.parse(stored) >= Date.parse(now) ? new Date(Date.parse(stored) + 1).toISOString() : now;
-};
-
 /**
  * Stores another file under an attachment the caller may update, and deletes the file it gives up.
  * @throws AppError 400 for keys outside the caller's upload prefix, or that name no stored object.
@@ -96,4 +82,18 @@ export async function replaceAttachmentFileOp(
   if (written) log.info('Attachment file replaced', { attachmentId: id });
 
   return withActorRef(ctx, servedRow(attachmentsTable, attachment));
+}
+
+/** Why a row's file takes no other: a link stores none, an offline upload's is not stored yet, a public file's URL stays cached. */
+function rejectionOf(entity: AttachmentModel, replacesKey: string) {
+  if (!hasCloudFile(entity.keys)) return 'no_stored_file';
+  if (entity.publicBucket) return 'public_file';
+  // Someone else replaced the file since the client read the row: its edit was made on a file that is gone.
+  return entity.keys.original === replacesKey ? null : 'file_changed';
+}
+
+/** A moment after the stored stamp, which the database will not move back; another API's clock may run behind this one. */
+function stampAfter(stored: string | null): string {
+  const now = getIsoDate();
+  return stored && Date.parse(stored) >= Date.parse(now) ? new Date(Date.parse(stored) + 1).toISOString() : now;
 }

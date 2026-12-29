@@ -18,19 +18,19 @@ interface OrderedItem {
 }
 
 /** Extends by `orderGap` at the list edges. Null means too little space: rebalance the siblings. */
-export const getOrderBetween = (prev: number | undefined, next: number | undefined): number | null => {
+export function getOrderBetween(prev: number | undefined, next: number | undefined): number | null {
   if (next === undefined) return prev === undefined ? defaultOrder : prev + orderGap;
   if (prev === undefined) return next - orderGap;
   if (next - prev < minOrderGap) return null;
   return (prev + next) / 2;
-};
+}
 
 /** With `ascending` (the default) the visual top is the lowest order, descending the highest. */
-export const getEdgeOrder = (existingOrders: number[], edge: 'top' | 'bottom', ascending = true): number => {
+export function getEdgeOrder(existingOrders: number[], edge: 'top' | 'bottom', ascending = true): number {
   if (existingOrders.length === 0) return defaultOrder;
   const edgeIsMin = (edge === 'top') === ascending;
   return edgeIsMin ? Math.min(...existingOrders) - orderGap : Math.max(...existingOrders) + orderGap;
-};
+}
 
 /**
  * Order for a hide/show membership toggle with no explicit order, placed beside the active/hidden boundary.
@@ -49,26 +49,8 @@ export const getHideMoveOrder = (
     hidden ? 'top' : 'bottom',
   );
 
-/** Integer in `(prev, next)` absent from `taken` and closest to the midpoint, else the float midpoint. */
-const pickCleanOrder = (prev: number, next: number, taken: Set<number>): number => {
-  const midpoint = (prev + next) / 2;
-
-  const lo = Math.floor(prev) + 1;
-  const hi = Math.ceil(next) - 1;
-  if (lo > hi) return midpoint;
-
-  const start = Math.min(hi, Math.max(lo, Math.round(midpoint)));
-  for (let radius = 0; radius <= hi - lo; radius++) {
-    const up = start + radius;
-    if (up >= lo && up <= hi && !taken.has(up)) return up;
-    const down = start - radius;
-    if (radius > 0 && down >= lo && down <= hi && !taken.has(down)) return down;
-  }
-  return midpoint;
-};
-
 /** Order for an item dropped on a target's edge; pass `ascending = false` for a descending list. */
-export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sourceId: string, edge: string, ascending = true): number => {
+export function getRelativeOrder(items: OrderedItem[], targetOrder: number, sourceId: string, edge: string, ascending = true): number {
   const goesBefore = ascending ? edge === 'top' : edge === 'bottom';
 
   const sourceOrder = items.find((item) => item.id === sourceId)?.displayOrder;
@@ -94,4 +76,22 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
   if (prev === undefined || next === undefined) return pastTarget();
   if (next - prev < minOrderGap) return targetOrder + (goesBefore ? -orderGap : orderGap);
   return pickCleanOrder(prev, next, taken);
-};
+}
+
+/** Integer in `(prev, next)` absent from `taken` and closest to the midpoint, else the float midpoint. */
+function pickCleanOrder(prev: number, next: number, taken: Set<number>): number {
+  const midpoint = (prev + next) / 2;
+
+  const lo = Math.floor(prev) + 1;
+  const hi = Math.ceil(next) - 1;
+  if (lo > hi) return midpoint;
+
+  const start = Math.min(hi, Math.max(lo, Math.round(midpoint)));
+  for (let radius = 0; radius <= hi - lo; radius++) {
+    const up = start + radius;
+    if (up >= lo && up <= hi && !taken.has(up)) return up;
+    const down = start - radius;
+    if (radius > 0 && down >= lo && down <= hi && !taken.has(down)) return down;
+  }
+  return midpoint;
+}

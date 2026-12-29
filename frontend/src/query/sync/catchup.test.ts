@@ -96,21 +96,21 @@ const rangeRequest = (afterSeq: number, untilSeq: number) => ({
 });
 
 /** Processes a response and the ranges it queued. */
-const catchUp = async (response: CatchUpMyStreamResponse) => {
+async function catchUp(response: CatchUpMyStreamResponse) {
   await handleStreamCatchup(response);
   await flushAllNow();
-};
+}
 
 const okLaneResponse = (frontier: number): CatchUpMyStreamResponse => ({
   organizations: {},
   lanes: [{ organizationId: 'org-1', productType: 'attachment', frontier }],
 });
 
-const observeList = (queryKey: readonly unknown[]) => {
+function observeList(queryKey: readonly unknown[]) {
   const listFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
   const unsubscribe = new QueryObserver(queryClient, { queryKey, queryFn: listFetch, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
   return { listFetch, unsubscribe };
-};
+}
 
 // Labels exist only in the mocked config's embeddings, hence the cast.
 const labelLane = { organizationId: 'org-1', productType: 'label' as ProductEntityType };

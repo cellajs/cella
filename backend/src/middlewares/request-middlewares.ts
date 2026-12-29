@@ -82,15 +82,6 @@ const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
 });
 const openDispatchSpan = httpInstrumentationMiddleware({ ...requestSpanConfig, tracer: internalSpans });
 
-/** Runs the rest of the chain, then records on the open span a crash behind a redirect: `@hono/otel` records a 5xx alone. */
-const nextRecordingCrash = async (ctx: Context<Env>, next: Next) => {
-  await next();
-  const span = trace.getActiveSpan();
-  if (!span || !ctx.error || ctx.res.status >= 500) return;
-  span.recordException(ctx.error);
-  span.setStatus({ code: SpanStatusCode.ERROR, message: ctx.error.message });
-};
-
 /** Opens a request's server span, or an internal span for a request dispatched in process inside another. */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
   if (context.active().getValue(tracedRequestKey))
@@ -113,6 +104,15 @@ export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
     }),
   );
 };
+
+/** Runs the rest of the chain, then records on the open span a crash behind a redirect: `@hono/otel` records a 5xx alone. */
+async function nextRecordingCrash(ctx: Context<Env>, next: Next) {
+  await next();
+  const span = trace.getActiveSpan();
+  if (!span || !ctx.error || ctx.res.status >= 500) return;
+  span.recordException(ctx.error);
+  span.setStatus({ code: SpanStatusCode.ERROR, message: ctx.error.message });
+}
 
 const isUntraced = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.untraced && request.matches(ctx));
 

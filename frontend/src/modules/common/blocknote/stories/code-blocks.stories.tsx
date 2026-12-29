@@ -44,12 +44,12 @@ type Story = StoryObj<typeof meta>;
 const tokens = (canvasElement: HTMLElement, language: string) =>
   canvasElement.querySelectorAll(`[data-id="code-${language}"] [data-content-type="codeBlock"] code span[style*="color"]`);
 
-const expectHighlighted = async (canvasElement: HTMLElement) => {
+async function expectHighlighted(canvasElement: HTMLElement) {
   for (const language of Object.keys(samples).filter((language) => language !== 'text')) {
     await waitFor(() => expect(tokens(canvasElement, language).length).toBeGreaterThan(1), { timeout: 10_000 });
   }
   await expect(tokens(canvasElement, 'text').length).toBe(0);
-};
+}
 
 export const AllLanguages: Story = {
   play: async ({ canvasElement }) => expectHighlighted(canvasElement),

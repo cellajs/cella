@@ -34,21 +34,6 @@ const localLoginsSql = (missing: readonly string[], password: string): string =>
     )
     .join('\n');
 
-/** The required logins the database lacks. */
-async function missingRoles(): Promise<string[]> {
-  const { rows } = await getMaintenanceDb('login setup').execute<{ rolname: string }>(
-    sql.raw(`SELECT rolname FROM pg_roles WHERE rolname IN ('${requiredRoles.join("','")}')`),
-  );
-  return requiredRoles.filter((role) => !rows.some((row) => row.rolname === role));
-}
-
-/** True when the maintenance connection logs in as an application login, which means the logins are the provider's users. */
-async function isRoleManagedExternally(): Promise<boolean> {
-  const result = await getMaintenanceDb('login setup').execute<{ cu: string }>(sql.raw('SELECT CURRENT_USER AS cu'));
-  const currentUser = result.rows[0].cu;
-  return requiredRoles.some((role) => role === currentUser);
-}
-
 /**
  * Makes the three logins of a local database. A deployed database's are the provider's users, which a release neither
  * creates nor alters: one made over SQL gets no right to connect there.
@@ -75,4 +60,19 @@ export async function createDbRoles() {
     throw new Error(`${pc.red('✖')} Failed to set up logins: ${error}`);
   }
   console.info(`${timestamp()} ${pc.green('✔')} Database logins configured${durationSuffix(startedAt)}`);
+}
+
+/** The required logins the database lacks. */
+async function missingRoles(): Promise<string[]> {
+  const { rows } = await getMaintenanceDb('login setup').execute<{ rolname: string }>(
+    sql.raw(`SELECT rolname FROM pg_roles WHERE rolname IN ('${requiredRoles.join("','")}')`),
+  );
+  return requiredRoles.filter((role) => !rows.some((row) => row.rolname === role));
+}
+
+/** True when the maintenance connection logs in as an application login, which means the logins are the provider's users. */
+async function isRoleManagedExternally(): Promise<boolean> {
+  const result = await getMaintenanceDb('login setup').execute<{ cu: string }>(sql.raw('SELECT CURRENT_USER AS cu'));
+  const currentUser = result.rows[0].cu;
+  return requiredRoles.some((role) => role === currentUser);
 }

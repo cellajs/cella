@@ -6,7 +6,7 @@ import { dropPushSubscription } from '~/modules/notification/use-push-subscripti
 import { userStore } from '~/modules/user/user-store';
 
 /** Fetches `/me` into the user store; a different user than the current one ends this tab's session as `replaced`. */
-export const fetchAndSetMe = async () => {
+export async function fetchAndSetMe() {
   const me = await getMe();
   const { user: current, lastUser } = userStore.getState();
 
@@ -20,4 +20,4 @@ export const fetchAndSetMe = async () => {
   if (lastUser && lastUser.id !== me.user.id) void dropPushSubscription().catch(() => {});
   userStore.getState().setMe(me);
   return me.user;
-};
+}

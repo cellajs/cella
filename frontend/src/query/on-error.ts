@@ -21,28 +21,11 @@ export const toastTypeBySeverity: Record<NonNullable<ApiError['severity']>, 'err
   trace: 'info',
 };
 
-/** For severity `error`, the description adds the request id for the user to quote to support. */
-const getToastDescription = (error: ApiError, message: string): ReactNode => {
-  if (error.status === 429 && error.retryAfter) {
-    const wait = createElement(RetryWait, { until: Date.now() + Number(error.retryAfter) * 1000 });
-    if (error.type === 'too_many_requests' || !message) return wait;
-    return createElement(Fragment, null, `${message} `, wait);
-  }
-
-  // Server only returns its raw 5xx message in development.
-  const errorMessage = error.status >= 500 && appConfig.mode === 'development' ? getErrorMessage(error) : '';
-  const cause = errorMessage && errorMessage !== message ? errorMessage : undefined;
-  const report = error.severity === 'error' && error.instance ? error : undefined;
-
-  if (!message && !cause && !report) return undefined;
-  return createElement(ApiErrorDescription, { message, cause, report });
-};
-
 /**
  * Global handler for API request errors; a lost session's 401 ends the session on any page.
  * @param fromMutation - A write without a response gets a toast: it may still have run on the server.
  */
-export const onError = (error: Error | ApiError, meta?: QueryMeta, fromMutation = false) => {
+export function onError(error: Error | ApiError, meta?: QueryMeta, fromMutation = false) {
   // The API client reports a request without a response.
   if (isNetworkError(error)) {
     if (fromMutation && meta?.suppressGlobalErrorToast !== true) {
@@ -78,4 +61,21 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta, fromMutation 
 
   // Omit redirect for `/` because sign-in opens the home page by default.
   void endSession('lost', { redirect: currentLocation === '/' ? undefined : currentLocation });
-};
+}
+
+/** For severity `error`, the description adds the request id for the user to quote to support. */
+function getToastDescription(error: ApiError, message: string): ReactNode {
+  if (error.status === 429 && error.retryAfter) {
+    const wait = createElement(RetryWait, { until: Date.now() + Number(error.retryAfter) * 1000 });
+    if (error.type === 'too_many_requests' || !message) return wait;
+    return createElement(Fragment, null, `${message} `, wait);
+  }
+
+  // Server only returns its raw 5xx message in development.
+  const errorMessage = error.status >= 500 && appConfig.mode === 'development' ? getErrorMessage(error) : '';
+  const cause = errorMessage && errorMessage !== message ? errorMessage : undefined;
+  const report = error.severity === 'error' && error.instance ? error : undefined;
+
+  if (!message && !cause && !report) return undefined;
+  return createElement(ApiErrorDescription, { message, cause, report });
+}

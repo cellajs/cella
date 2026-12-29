@@ -49,11 +49,11 @@ const newSignInEmails = () =>
     .map(({ statics }) => statics as { type: string; details: Record<string, string> })
     .filter((statics) => statics.type === 'new-sign-in');
 
-const signIn = async (user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, authMethod: AuthMethod = 'passkey') => {
+async function signIn(user: Awaited<ReturnType<typeof createTestUser>>, context: SignInContext, authMethod: AuthMethod = 'passkey') {
   const { newDevice } = await createSession(user, context, authMethod);
   if (newDevice) await sendNewSignInEmail({ user, authMethod, newDevice });
   return newDevice;
-};
+}
 
 describe('recordDevice', () => {
   it('reports a browser as new once, then only moves when it was last seen', async () => {

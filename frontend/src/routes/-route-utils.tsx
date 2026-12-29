@@ -11,6 +11,11 @@ import { PageSpinner } from '~/modules/common/spinner';
 /** Severity `info`: a path that matches nothing leaves nothing to reload or report. */
 const pageNotFoundError = () => new ApiError({ type: 'page_not_found', severity: 'info', status: 404, detail: i18n.t('error:page_not_found.text') });
 
+export function RouteErrorComponent({ error, reset }: ErrorComponentProps) {
+  const { boundary, homePath } = useFailedRouteFrame();
+  return <ErrorNotice error={error} resetErrorBoundary={reset} boundary={boundary} homePath={homePath} />;
+}
+
 function useFailedRouteFrame() {
   const routeId = useMatch({ strict: false, select: (match) => match.routeId });
   const matches = useMatches();
@@ -18,11 +23,6 @@ function useFailedRouteFrame() {
   const above = matches.slice(0, failedAt);
   const homePath = matches.slice(0, failedAt + 1).findLast((match) => match.staticData.errorHome)?.staticData.errorHome;
   return { boundary: boundaryOf(above.map((match) => match.staticData)) ?? 'root', homePath };
-}
-
-export function RouteErrorComponent({ error, reset }: ErrorComponentProps) {
-  const { boundary, homePath } = useFailedRouteFrame();
-  return <ErrorNotice error={error} resetErrorBoundary={reset} boundary={boundary} homePath={homePath} />;
 }
 
 /** A route that throws `notFound()` sets this as its `notFoundComponent`, or the notice renders at an ancestor. */
@@ -37,7 +37,7 @@ export function ErrorNoticePageComponent() {
 }
 
 /** Picks what a page shows while it suspends, nothing by default. Without it the router's own boundary shows the default spinner. */
-export const withSuspense = (Component: ComponentType, fallback?: ReactNode) => {
+export function withSuspense(Component: ComponentType, fallback?: ReactNode) {
   const Wrapped = () => (
     <Suspense fallback={fallback}>
       <Component />
@@ -45,6 +45,6 @@ export const withSuspense = (Component: ComponentType, fallback?: ReactNode) => 
   );
   Wrapped.displayName = `withSuspense(${Component.displayName || Component.name || 'Component'})`;
   return Wrapped;
-};
+}
 
 export const withSuspenseSpinner = (Component: ComponentType) => withSuspense(Component, <PageSpinner />);

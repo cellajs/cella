@@ -21,16 +21,16 @@ const inCurrentShape = (mutations: DehydratedMutation[]): DehydratedMutation[] =
 const browserTabIdStorageKey = `${sharedNamePrefix}-tab-session-id`;
 const orphanMaxAgeMs = 2 * 60 * 60 * 1000;
 
+/** Server data persists unless `meta.persist` is false; a transient refetch failure keeps the stored copy. */
+export const shouldPersistQuery = ({ state, meta }: Query): boolean =>
+  (state.status === 'success' || (state.status === 'error' && state.data !== undefined && isTransientFailure(state.error))) &&
+  meta?.persist !== false;
+
 /** True for a failure that says nothing about the data; another 4xx, such as a 404, may mean the data is gone. */
 function isTransientFailure(error: unknown): boolean {
   const status = isRecord(error) ? error.status : undefined;
   return typeof status !== 'number' || status >= 500 || status === 408 || status === 429;
 }
-
-/** Server data persists unless `meta.persist` is false; a transient refetch failure keeps the stored copy. */
-export const shouldPersistQuery = ({ state, meta }: Query): boolean =>
-  (state.status === 'success' || (state.status === 'error' && state.data !== undefined && isTransientFailure(state.error))) &&
-  meta?.persist !== false;
 
 /** A write is stored only when the defaults of its mutation key in `client` let a reload replay it. */
 const dehydrateOptions = (client: QueryClient) =>
@@ -42,25 +42,6 @@ const dehydrateOptions = (client: QueryClient) =>
     shouldDehydrateQuery: shouldPersistQuery,
   }) satisfies DehydrateOptions;
 
-/** Stores a transient failure as an invalidated success: a restored error state shows with no refetch on mount. */
-function storedState(state: DehydratedQuery['state']): DehydratedQuery['state'] {
-  if (state.status !== 'error') return state;
-  return { ...state, status: 'success', error: null, fetchStatus: 'idle', fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true };
-}
-
-/** A running sync write is stored paused and attempted, to resume as a replay: it may commit before the browser tab closes. */
-function storedMutationState(state: DehydratedMutation['state']): DehydratedMutation['state'] {
-  if (state.isPaused) return state;
-  return { ...state, isPaused: true, failureCount: Math.max(state.failureCount, 1) };
-}
-
-// Drops a function `suppressGlobalErrorToast` (not cloneable in IndexedDB); replayed failures toast globally.
-function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
-  if (typeof meta?.suppressGlobalErrorToast !== 'function') return meta;
-  const { suppressGlobalErrorToast: _rule, ...stored } = meta;
-  return stored;
-}
-
 const storedMutations = (queued: DehydratedMutation[]): DehydratedMutation[] =>
   queued.map((mutation) => ({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }));
 
@@ -68,48 +49,12 @@ const storedMutations = (queued: DehydratedMutation[]): DehydratedMutation[] =>
 const stateKeyOf = ({ dataUpdatedAt, dataUpdateCount, isInvalidated }: DehydratedQuery['state']) =>
   `${dataUpdatedAt}:${dataUpdateCount}:${isInvalidated}`;
 
-// Hashes stored product rows while ignoring `seq`, which may lag on the tab that initiated an edit.
-async function contentHashOf(data: unknown): Promise<string> {
-  const text = JSON.stringify(data, (key, value) => (key === 'seq' ? undefined : value));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest, 0, 8), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 const hasWebLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
 
 // Shared across all release versions to detect open browser tabs; keep prefix stable.
 const tabLockPrefix = `${sharedNamePrefix}-tab-open:`;
 
 let browserTabId: string | null = null;
-
-/**
- * This browser tab's id, kept across its reloads. The first call holds the tab's lock until the tab closes: other tabs' restore
- * reads it as this tab being open. A page that restores no cache, such as a memory boot, stores no id and holds no lock.
- */
-function holdBrowserTabId(): string {
-  if (browserTabId) return browserTabId;
-  const id = sessionStorage.getItem(browserTabIdStorageKey) ?? crypto.randomUUID();
-  sessionStorage.setItem(browserTabIdStorageKey, id);
-  if (hasWebLocks) void navigator.locks.request(`${tabLockPrefix}${id}`, () => new Promise(() => {}));
-  browserTabId = id;
-  return id;
-}
-
-/** Browser tab ids currently holding a tab lock; null when undetectable. */
-async function openBrowserTabIds(): Promise<Set<string> | null> {
-  if (!hasWebLocks) return null;
-  try {
-    const { held } = await navigator.locks.query();
-    return new Set(
-      (held ?? [])
-        .map((lock) => lock.name ?? '')
-        .filter((name) => name.startsWith(tabLockPrefix))
-        .map((name) => name.slice(tabLockPrefix.length)),
-    );
-  } catch {
-    return null;
-  }
-}
 
 /** Query churn is written at most once per interval; a change to the queue skips the wait. */
 const persistThrottleMs = 1000;
@@ -136,14 +81,97 @@ let flushAgain = false;
 /** Bumped by `resetPersister`: a restore read under way then fills nothing, and a write under way records nothing. */
 let epoch = 0;
 
-function resetTracker() {
-  lastPersisted.clear();
-  lastMutationsSnapshot = '';
-  lastSyncCheckpoint = null;
-}
-
 /** The cache version in a stored key; 0 in `rq` and `rq:<queryHash>`, the keys of releases that stored one cache. */
 const cacheVersionOf = (key: string): number => Number(key.split(':')[1]) || 0;
+
+/** The writes every browser tab of this user still has to send. */
+export async function countStoredWrites(db: LocalUserDatabase): Promise<number> {
+  const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
+  return entries.reduce((count, { mutations = [] }) => count + mutations.length, 0);
+}
+
+const isCacheChange = (type: string) => type === 'added' || type === 'removed' || type === 'updated';
+
+/** Fills a client from the bound per-user database and writes its changes back until `resetPersister`. */
+export async function restorePersistedCache(queryClient: QueryClient): Promise<void> {
+  const db = getLocalUserDb();
+  if (!db) return;
+  const startedIn = epoch;
+  const stored = await readStore(db);
+  // A reset while this read ran cleared the memory it would fill: the restore that follows the reset reads again.
+  if (!stored || epoch !== startedIn) return;
+
+  // Invalidate product queries not matching the checkpoint's content hashes; non-product queries expire by age.
+  const known = restoreSyncCheckpoint(stored.sync) ? stored.contentHashes : undefined;
+  const queries = stored.queries.map(({ id: _id, contentHash, ...query }): DehydratedQuery => {
+    lastPersisted.set(query.queryHash, { stateKey: stateKeyOf(query.state), contentHash });
+    const isKnown = contentHash !== undefined && known?.[query.queryHash] === contentHash;
+    return isKnown || !productTypeOf(query.queryKey) ? query : { ...query, state: { ...query.state, isInvalidated: true } };
+  });
+  try {
+    hydrate(queryClient, { queries, mutations: stored.mutations });
+  } catch (error) {
+    // The queries go and the queues stay; the mutations hydrated before the failure resume.
+    console.error('[QueryPersister] Failed to hydrate the cache, discarding its queries:', error);
+    await deleteCachesUpTo(db, appConfig.clientCacheVersion).catch((deleteError) =>
+      console.error('[QueryPersister] Failed to remove client:', deleteError),
+    );
+    resetTracker();
+    if (epoch !== startedIn) return;
+  }
+  startWriting(queryClient);
+}
+
+type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaEntry, 'sync' | 'contentHashes'> & { queries: PersistedQueryEntry[] };
+
+/** The stored cache with the queues of this browser tab and closed tabs; null when the read failed, after which nothing is written. */
+async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
+  try {
+    const ownKey = tabMutationKey();
+    await deleteCachesUpTo(db, appConfig.clientCacheVersion - 1);
+
+    // Read in one transaction: the checkpoint is the one stored with these queries.
+    const [queries, { sync, contentHashes } = {}] = await db.transaction('r', db.queries, db.meta, () =>
+      Promise.all([db.queries.where('id').startsWith(`${cacheKey}:`).toArray(), db.meta.get(cacheKey)]),
+    );
+
+    // Takes over closed browser tabs' queues, found by lock or by age when locks cannot be read; an open tab keeps its queue.
+    const openTabs = await openBrowserTabIds();
+    // One transaction moves orphaned queues to this browser tab's key: none is lost if this tab closes before its first write.
+    const tabMutations = await db.transaction('rw', db.meta, async () => {
+      const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
+      const own = entries.find((entry) => entry.key === ownKey)?.mutations ?? [];
+      const orphaned = entries.filter(({ key, timestamp }) => {
+        if (key === ownKey) return false;
+        return openTabs ? !openTabs.has(key.slice(mutationEntryPrefix.length)) : timestamp < Date.now() - orphanMaxAgeMs;
+      });
+      if (orphaned.length === 0) return own;
+      const absorbed = [...own, ...orphaned.flatMap((entry) => entry.mutations ?? [])];
+      await db.meta.bulkDelete(orphaned.map((entry) => entry.key));
+      await db.meta.put({ key: ownKey, timestamp: Date.now(), mutations: absorbed });
+      return absorbed;
+    });
+
+    return { queries, mutations: inCurrentShape(tabMutations), sync, contentHashes };
+  } catch (error) {
+    console.error('[QueryPersister] Failed to restore client:', error);
+    captureHandledError('persister.restore_failed', error);
+    return null;
+  }
+}
+
+/**
+ * This browser tab's id, kept across its reloads. The first call holds the tab's lock until the tab closes: other tabs' restore
+ * reads it as this tab being open. A page that restores no cache, such as a memory boot, stores no id and holds no lock.
+ */
+function holdBrowserTabId(): string {
+  if (browserTabId) return browserTabId;
+  const id = sessionStorage.getItem(browserTabIdStorageKey) ?? crypto.randomUUID();
+  sessionStorage.setItem(browserTabIdStorageKey, id);
+  if (hasWebLocks) void navigator.locks.request(`${tabLockPrefix}${id}`, () => new Promise(() => {}));
+  browserTabId = id;
+  return id;
+}
 
 /** Deletes the caches stored under `version` and lower ones; a newer release's cache and every browser tab's queue stay. */
 async function deleteCachesUpTo(db: LocalUserDatabase, version: number): Promise<void> {
@@ -154,10 +182,76 @@ async function deleteCachesUpTo(db: LocalUserDatabase, version: number): Promise
   });
 }
 
-/** The writes every browser tab of this user still has to send. */
-export async function countStoredWrites(db: LocalUserDatabase): Promise<number> {
-  const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
-  return entries.reduce((count, { mutations = [] }) => count + mutations.length, 0);
+/** Browser tab ids currently holding a tab lock; null when undetectable. */
+async function openBrowserTabIds(): Promise<Set<string> | null> {
+  if (!hasWebLocks) return null;
+  try {
+    const { held } = await navigator.locks.query();
+    return new Set(
+      (held ?? [])
+        .map((lock) => lock.name ?? '')
+        .filter((name) => name.startsWith(tabLockPrefix))
+        .map((name) => name.slice(tabLockPrefix.length)),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function resetTracker() {
+  lastPersisted.clear();
+  lastMutationsSnapshot = '';
+  lastSyncCheckpoint = null;
+}
+
+function startWriting(queryClient: QueryClient): void {
+  const unsubscribeQueries = queryClient.getQueryCache().subscribe(({ type }) => {
+    if (isCacheChange(type)) oweWrite(false);
+  });
+  const unsubscribeMutations = queryClient.getMutationCache().subscribe(({ type }) => {
+    if (isCacheChange(type)) oweWrite(true);
+  });
+  const unsubscribeSync = syncStore.subscribe(() => oweWrite(false));
+  source = {
+    queryClient,
+    unsubscribe: () => {
+      unsubscribeQueries();
+      unsubscribeMutations();
+      unsubscribeSync();
+    },
+  };
+  // A read that settled or a checkpoint set while the restore ran waits for a write that no later change may bring.
+  oweWrite(false);
+}
+
+function oweWrite(queueChanged: boolean): void {
+  if (!source) return;
+  writeOwed = true;
+  // A queue change waits one task: its mutation's optimistic rows, set in this task, join the same transaction.
+  if (queueChanged && !queueWriteArmed) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(requestFlush, 0);
+    queueWriteArmed = true;
+  } else if (!timer) timer = setTimeout(requestFlush, persistThrottleMs);
+}
+
+/** Starts a write, or repeats the write in flight once it ends; settles once no write is under way. */
+function requestFlush(): Promise<void> {
+  if (flight) {
+    flushAgain = true;
+    return flight;
+  }
+  flight = (async () => {
+    try {
+      do {
+        flushAgain = false;
+        await flush();
+      } while (flushAgain);
+    } finally {
+      flight = null;
+    }
+  })();
+  return flight;
 }
 
 /** Writes the cache as it stands, when a change waits for a write. */
@@ -228,124 +322,30 @@ async function flush(): Promise<void> {
   }
 }
 
-/** Starts a write, or repeats the write in flight once it ends; settles once no write is under way. */
-function requestFlush(): Promise<void> {
-  if (flight) {
-    flushAgain = true;
-    return flight;
-  }
-  flight = (async () => {
-    try {
-      do {
-        flushAgain = false;
-        await flush();
-      } while (flushAgain);
-    } finally {
-      flight = null;
-    }
-  })();
-  return flight;
+/** Stores a transient failure as an invalidated success: a restored error state shows with no refetch on mount. */
+function storedState(state: DehydratedQuery['state']): DehydratedQuery['state'] {
+  if (state.status !== 'error') return state;
+  return { ...state, status: 'success', error: null, fetchStatus: 'idle', fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true };
 }
 
-function oweWrite(queueChanged: boolean): void {
-  if (!source) return;
-  writeOwed = true;
-  // A queue change waits one task: its mutation's optimistic rows, set in this task, join the same transaction.
-  if (queueChanged && !queueWriteArmed) {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(requestFlush, 0);
-    queueWriteArmed = true;
-  } else if (!timer) timer = setTimeout(requestFlush, persistThrottleMs);
+// Hashes stored product rows while ignoring `seq`, which may lag on the tab that initiated an edit.
+async function contentHashOf(data: unknown): Promise<string> {
+  const text = JSON.stringify(data, (key, value) => (key === 'seq' ? undefined : value));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest, 0, 8), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const isCacheChange = (type: string) => type === 'added' || type === 'removed' || type === 'updated';
-
-function startWriting(queryClient: QueryClient): void {
-  const unsubscribeQueries = queryClient.getQueryCache().subscribe(({ type }) => {
-    if (isCacheChange(type)) oweWrite(false);
-  });
-  const unsubscribeMutations = queryClient.getMutationCache().subscribe(({ type }) => {
-    if (isCacheChange(type)) oweWrite(true);
-  });
-  const unsubscribeSync = syncStore.subscribe(() => oweWrite(false));
-  source = {
-    queryClient,
-    unsubscribe: () => {
-      unsubscribeQueries();
-      unsubscribeMutations();
-      unsubscribeSync();
-    },
-  };
-  // A read that settled or a checkpoint set while the restore ran waits for a write that no later change may bring.
-  oweWrite(false);
+// Drops a function `suppressGlobalErrorToast` (not cloneable in IndexedDB); replayed failures toast globally.
+function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
+  if (typeof meta?.suppressGlobalErrorToast !== 'function') return meta;
+  const { suppressGlobalErrorToast: _rule, ...stored } = meta;
+  return stored;
 }
 
-type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaEntry, 'sync' | 'contentHashes'> & { queries: PersistedQueryEntry[] };
-
-/** The stored cache with the queues of this browser tab and closed tabs; null when the read failed, after which nothing is written. */
-async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
-  try {
-    const ownKey = tabMutationKey();
-    await deleteCachesUpTo(db, appConfig.clientCacheVersion - 1);
-
-    // Read in one transaction: the checkpoint is the one stored with these queries.
-    const [queries, { sync, contentHashes } = {}] = await db.transaction('r', db.queries, db.meta, () =>
-      Promise.all([db.queries.where('id').startsWith(`${cacheKey}:`).toArray(), db.meta.get(cacheKey)]),
-    );
-
-    // Takes over closed browser tabs' queues, found by lock or by age when locks cannot be read; an open tab keeps its queue.
-    const openTabs = await openBrowserTabIds();
-    // One transaction moves orphaned queues to this browser tab's key: none is lost if this tab closes before its first write.
-    const tabMutations = await db.transaction('rw', db.meta, async () => {
-      const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
-      const own = entries.find((entry) => entry.key === ownKey)?.mutations ?? [];
-      const orphaned = entries.filter(({ key, timestamp }) => {
-        if (key === ownKey) return false;
-        return openTabs ? !openTabs.has(key.slice(mutationEntryPrefix.length)) : timestamp < Date.now() - orphanMaxAgeMs;
-      });
-      if (orphaned.length === 0) return own;
-      const absorbed = [...own, ...orphaned.flatMap((entry) => entry.mutations ?? [])];
-      await db.meta.bulkDelete(orphaned.map((entry) => entry.key));
-      await db.meta.put({ key: ownKey, timestamp: Date.now(), mutations: absorbed });
-      return absorbed;
-    });
-
-    return { queries, mutations: inCurrentShape(tabMutations), sync, contentHashes };
-  } catch (error) {
-    console.error('[QueryPersister] Failed to restore client:', error);
-    captureHandledError('persister.restore_failed', error);
-    return null;
-  }
-}
-
-/** Fills a client from the bound per-user database and writes its changes back until `resetPersister`. */
-export async function restorePersistedCache(queryClient: QueryClient): Promise<void> {
-  const db = getLocalUserDb();
-  if (!db) return;
-  const startedIn = epoch;
-  const stored = await readStore(db);
-  // A reset while this read ran cleared the memory it would fill: the restore that follows the reset reads again.
-  if (!stored || epoch !== startedIn) return;
-
-  // Invalidate product queries not matching the checkpoint's content hashes; non-product queries expire by age.
-  const known = restoreSyncCheckpoint(stored.sync) ? stored.contentHashes : undefined;
-  const queries = stored.queries.map(({ id: _id, contentHash, ...query }): DehydratedQuery => {
-    lastPersisted.set(query.queryHash, { stateKey: stateKeyOf(query.state), contentHash });
-    const isKnown = contentHash !== undefined && known?.[query.queryHash] === contentHash;
-    return isKnown || !productTypeOf(query.queryKey) ? query : { ...query, state: { ...query.state, isInvalidated: true } };
-  });
-  try {
-    hydrate(queryClient, { queries, mutations: stored.mutations });
-  } catch (error) {
-    // The queries go and the queues stay; the mutations hydrated before the failure resume.
-    console.error('[QueryPersister] Failed to hydrate the cache, discarding its queries:', error);
-    await deleteCachesUpTo(db, appConfig.clientCacheVersion).catch((deleteError) =>
-      console.error('[QueryPersister] Failed to remove client:', deleteError),
-    );
-    resetTracker();
-    if (epoch !== startedIn) return;
-  }
-  startWriting(queryClient);
+/** A running sync write is stored paused and attempted, to resume as a replay: it may commit before the browser tab closes. */
+function storedMutationState(state: DehydratedMutation['state']): DehydratedMutation['state'] {
+  if (state.isPaused) return state;
+  return { ...state, isPaused: true, failureCount: Math.max(state.failureCount, 1) };
 }
 
 /** Fills the client of a platform's frame with its person's unsent writes, and stores each change of that queue alone. */

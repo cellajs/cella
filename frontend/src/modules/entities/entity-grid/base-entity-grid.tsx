@@ -41,17 +41,6 @@ interface BaseEntityGridProps<TEntity extends { id: string }> {
 // The total hook always needs a key; this key matches no cached list.
 const noTotalKey: QueryKey = ['entity-grid', 'no-total'];
 
-function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
-  return (
-    <div className={cn(entityGridClass, 'mb-12')}>
-      {Array.from({ length: count }).map((_, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
-        <Skeleton key={index} className="w-full rounded-lg" style={{ height: `${tileHeight}px` }} />
-      ))}
-    </div>
-  );
-}
-
 export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntityGridProps<TEntity>) {
   const { list, preview, onResetFilters } = props;
   const { rows: entities, paging } = list;
@@ -97,6 +86,17 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
       ) : (
         <InfiniteLoader paging={paging} />
       )}
+    </div>
+  );
+}
+
+function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
+  return (
+    <div className={cn(entityGridClass, 'mb-12')}>
+      {Array.from({ length: count }).map((_, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
+        <Skeleton key={index} className="w-full rounded-lg" style={{ height: `${tileHeight}px` }} />
+      ))}
     </div>
   );
 }

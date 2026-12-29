@@ -12,18 +12,6 @@ type ResolveDeltas<T> = { [K in keyof T]: T[K] extends ArrayDelta | undefined ? 
 type UpdateResult<T extends Record<string, unknown>> = { changed: true; values: Partial<ResolveDeltas<T>>; stx: StxBase } | { changed: false };
 
 /**
- * The time to store for an edit of one field, or null when the edit loses to the stored one.
- * It is later than the stored time even when both edits carry one time: clients keep a cached description while its time is equal.
- * @param sent - Absent for a field edited on arrival; a time ahead of `now` counts as `now`.
- * @param stored - Loses when it lies ahead of `now`, which only a clock that ran fast can have written.
- */
-function mergedTime(sent: number | undefined, stored: unknown, now: number): number | null {
-  const time = Math.min(sent ?? now, now);
-  const held = typeof stored === 'number' ? stored : 0;
-  return held > now || time >= held ? Math.max(time, held + 1) : null;
-}
-
-/**
  * Resolves field operations on a row the enclosing transaction holds locked. A set delta always applies. A scalar field loses to an
  * edit of it made later, whenever it arrives. A field without a time counts as edited now.
  */
@@ -49,6 +37,18 @@ export function resolveFieldOps<T extends Record<string, unknown>>(entity: StxRo
 
   if (Object.keys(values).length === 0) return { changed: false };
   return { changed: true, values: values as Partial<ResolveDeltas<T>>, stx: { fieldTimestamps } };
+}
+
+/**
+ * The time to store for an edit of one field, or null when the edit loses to the stored one.
+ * It is later than the stored time even when both edits carry one time: clients keep a cached description while its time is equal.
+ * @param sent - Absent for a field edited on arrival; a time ahead of `now` counts as `now`.
+ * @param stored - Loses when it lies ahead of `now`, which only a clock that ran fast can have written.
+ */
+function mergedTime(sent: number | undefined, stored: unknown, now: number): number | null {
+  const time = Math.min(sent ?? now, now);
+  const held = typeof stored === 'number' ? stored : 0;
+  return held > now || time >= held ? Math.max(time, held + 1) : null;
 }
 
 /** Resolves a write the server makes itself: every changed scalar field counts as edited now. */

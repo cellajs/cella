@@ -11,15 +11,6 @@ import { type MaterializeResult, postMaterialize, stateToBlocksJsonOrNull } from
 /** Maximum unique editor ids included in one materialize request. */
 const maxEditors = 20;
 
-function editorsNewestFirst(rows: readonly LogRow[]): string[] {
-  const editors: string[] = [];
-  for (let i = rows.length - 1; i >= 0 && editors.length < maxEditors; i--) {
-    const userId = rows[i].userId;
-    if (userId && !editors.includes(userId)) editors.push(userId);
-  }
-  return editors;
-}
-
 /** Outcome of compacting a document log; `retired` means deleted and `reseeded` means seed id changed. */
 export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeResult;
 
@@ -89,4 +80,13 @@ export async function compactDocument(doc: YjsDocKey, seedId: string | null, obs
   if (foldResult === 'retired' || foldResult === 'reseeded') return foldResult;
   observer?.removed?.(ids);
   return 'ok';
+}
+
+function editorsNewestFirst(rows: readonly LogRow[]): string[] {
+  const editors: string[] = [];
+  for (let i = rows.length - 1; i >= 0 && editors.length < maxEditors; i--) {
+    const userId = rows[i].userId;
+    if (userId && !editors.includes(userId)) editors.push(userId);
+  }
+  return editors;
 }

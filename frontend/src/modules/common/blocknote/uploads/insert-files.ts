@@ -34,14 +34,6 @@ interface InsertFilesOptions {
   fallback?: (file: File) => InsertedBlocks | undefined;
 }
 
-const once = <T>(make: () => T) => {
-  let made: { value: T } | undefined;
-  return () => {
-    made ??= { value: make() };
-    return made.value;
-  };
-};
-
 // Only `lost` and `removed` get a toast: a `gone` block was removed in this tab, or its failed create showed an error.
 type BlockEnd = 'filled' | 'text' | 'gone' | 'removed' | 'lost';
 
@@ -60,11 +52,42 @@ interface UploadRun {
   removedFiles: { attachment: Attachment; props: FileBlockProps }[];
 }
 
-// `closed` is a standalone editor that unmounted: no stored document holds its blocks.
-type EndTarget = { in: 'editor' } | { in: 'fragment'; fragment: XmlFragment } | { in: 'nowhere' } | { in: 'closed' };
+const fillIn = ({ editor, blockIds }: UploadRun, props: Partial<FileBlockProps>[]) =>
+  editor.transact((tr) => {
+    // The room was reserved when the block went in.
+    tr.setMeta('addToHistory', false).setMeta(documentGuardKey, 'measured');
+    return props.map((blockProps, index): BlockEnd => {
+      const block = editor.getBlock(blockIds[index]);
+      if (block) editor.updateBlock(block, { props: blockProps });
+      return block ? 'filled' : 'gone';
+    });
+  });
+
+/** Adds a block per file at once and fills them in from one upload, outside the history: one undo takes a block out. */
+export async function insertFiles(editor: CustomBlockNoteEditor, files: File[], media: AttachmentMedia, options: InsertFilesOptions = {}) {
+  const fitting = filesThatFit(editor, files);
+  if (fitting === 0) return;
+  const run = placeUploadBlocks(editor, files.slice(0, fitting), media, options);
+  const releaseUnload = holdUnload();
+  let heldForPutBack = false;
+  try {
+    const ends = await uploadInto(run).catch((error: unknown) => {
+      console.error('Upload error:', error);
+      return endWithoutFiles(run);
+    });
+    reportLost(run, ends);
+    heldForPutBack = offerPutBack(run);
+  } finally {
+    run.removals.stop();
+    setUploadFallbacks(editor, run.blockIds);
+    flagUploading(editor, run.blockIds, false);
+    if (!heldForPutBack) run.hold?.release();
+    releaseUnload();
+  }
+}
 
 /** How many files from the start fit the document; warns when some or all do not. */
-const filesThatFit = (editor: CustomBlockNoteEditor, files: File[]) => {
+function filesThatFit(editor: CustomBlockNoteEditor, files: File[]) {
   // The guard lets through the excerpt, address and ids the upload writes later: their room is reserved now.
   let room = documentRoom(editor);
   let fitting = 0;
@@ -76,26 +99,10 @@ const filesThatFit = (editor: CustomBlockNoteEditor, files: File[]) => {
   if (fitting === 0) toaster.warning(i18n.t('c:paste_too_large'), { description: i18n.t('c:paste_too_large.text') });
   else if (fitting < files.length) toaster.warning(i18n.t('c:files_left_out.text', { count: files.length - fitting }));
   return fitting;
-};
-
-const insertAtCursor = (editor: CustomBlockNoteEditor, placeholders: { id: string }[]) => {
-  const anchor = editor.getTextCursorPosition().block;
-  if (isEmptyParagraph(anchor)) return void editor.replaceBlocks([anchor], placeholders);
-  // A caret at a block's start puts the files before it: after an earlier paste of files, the caret sits there.
-  const atBlockStart = editor.transact((tr) => tr.selection.empty && tr.selection.$from.parentOffset === 0);
-  editor.insertBlocks(placeholders, anchor, atBlockStart ? 'before' : 'after');
-};
-
-/** Several files are tiles, and so is a file dropped on a tile; one picture or video shows in the text, as each picture of pasted content does. */
-const lookOf = (editor: CustomBlockNoteEditor, files: File[], at: InsertFilesOptions['at']): MediaLook => {
-  if (at && 'replaces' in at) return 'inline';
-  if (files.length > 1) return 'tile';
-  const layout = at && fileGroupStore(editor).state.members.get(at.blockId);
-  return layout === 'tile' || layout === 'lone' ? 'tile' : 'inline';
-};
+}
 
 /** Puts in a block per file, flagged with its fallback, and holds the stored document for the upload's end. */
-const placeUploadBlocks = (editor: CustomBlockNoteEditor, files: File[], media: AttachmentMedia, { at, fallback }: InsertFilesOptions): UploadRun => {
+function placeUploadBlocks(editor: CustomBlockNoteEditor, files: File[], media: AttachmentMedia, { at, fallback }: InsertFilesOptions): UploadRun {
   const look = lookOf(editor, files, at);
   const placeholders = files.map((file) => ({
     // Other editors read from this UUID v7 when the upload began (`uploadStartOf`)
@@ -123,46 +130,34 @@ const placeUploadBlocks = (editor: CustomBlockNoteEditor, files: File[], media: 
   const hold = uploadsStore(editor).state.holdDocument(blockIds);
   const removals = watchRemovals(hold?.fragmentNow() ?? null, blockIds);
   return { editor, files, media, blockIds, hold, removals, fallbacks, removedFiles: [] };
-};
+}
 
-/** Where an upload ends: in the editor while it is mounted, after unmount in the held document. */
-const endTarget = async ({ editor, hold }: UploadRun): Promise<EndTarget> => {
-  if (hold && !hold.saves()) return { in: 'nowhere' };
-  if (!uploadsStore(editor).state.unmounted) return { in: 'editor' };
-  if (!hold) return { in: 'closed' };
-  const fragment = await hold.fragment();
-  return fragment ? { in: 'fragment', fragment } : { in: 'nowhere' };
-};
+/** Several files are tiles, and so is a file dropped on a tile; one picture or video shows in the text, as each picture of pasted content does. */
+function lookOf(editor: CustomBlockNoteEditor, files: File[], at: InsertFilesOptions['at']): MediaLook {
+  if (at && 'replaces' in at) return 'inline';
+  if (files.length > 1) return 'tile';
+  const layout = at && fileGroupStore(editor).state.members.get(at.blockId);
+  return layout === 'tile' || layout === 'lone' ? 'tile' : 'inline';
+}
 
-const fillIn = ({ editor, blockIds }: UploadRun, props: Partial<FileBlockProps>[]) =>
-  editor.transact((tr) => {
-    // The room was reserved when the block went in.
-    tr.setMeta('addToHistory', false).setMeta(documentGuardKey, 'measured');
-    return props.map((blockProps, index): BlockEnd => {
-      const block = editor.getBlock(blockIds[index]);
-      if (block) editor.updateBlock(block, { props: blockProps });
-      return block ? 'filled' : 'gone';
-    });
-  });
+function once<T>(make: () => T) {
+  let made: { value: T } | undefined;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+}
 
-/** Ends the blocks without their files: each takes its fallback, or leaves the document. */
-const endWithoutFiles = async (run: UploadRun): Promise<BlockEnd[]> => {
-  const { editor, blockIds, fallbacks } = run;
-  const target = await endTarget(run);
-  // The fallbacks go in for real below: a stored document must not hold the fallbacks twice.
-  setUploadFallbacks(editor, blockIds);
-  if (target.in === 'nowhere') return blockIds.map(() => 'lost');
-  if (target.in === 'fragment') return blockIds.map((id) => (takeOutOfDocument(target.fragment, id) ? 'lost' : 'gone'));
-  return blockIds.map((id, index) => {
-    if (!editor.getBlock(id)) return 'gone';
-    if (putInFallback(editor, id, fallbacks?.[index]())) return 'text';
-    editor.transact(takeOut(id));
-    return 'lost';
-  });
-};
+function insertAtCursor(editor: CustomBlockNoteEditor, placeholders: { id: string }[]) {
+  const anchor = editor.getTextCursorPosition().block;
+  if (isEmptyParagraph(anchor)) return void editor.replaceBlocks([anchor], placeholders);
+  // A caret at a block's start puts the files before it: after an earlier paste of files, the caret sits there.
+  const atBlockStart = editor.transact((tr) => tr.selection.empty && tr.selection.$from.parentOffset === 0);
+  editor.insertBlocks(placeholders, anchor, atBlockStart ? 'before' : 'after');
+}
 
 /** Uploads the files, creates their rows and writes each block's file where the upload ends. */
-const uploadInto = async (run: UploadRun): Promise<BlockEnd[]> => {
+async function uploadInto(run: UploadRun): Promise<BlockEnd[]> {
   const { files, media, blockIds, removals } = run;
   const facts = Promise.all(files.map((file) => readFileFacts(file, file.type, file.name)));
   void facts
@@ -201,9 +196,37 @@ const uploadInto = async (run: UploadRun): Promise<BlockEnd[]> => {
   const unused = attachments.filter((_, index) => ends[index] !== 'filled' && ends[index] !== 'removed');
   if (unused.length) discardAttachments(unused, media);
   return ends;
-};
+}
 
-const reportLost = ({ editor, files, media, hold }: UploadRun, ends: BlockEnd[]) => {
+/** Ends the blocks without their files: each takes its fallback, or leaves the document. */
+async function endWithoutFiles(run: UploadRun): Promise<BlockEnd[]> {
+  const { editor, blockIds, fallbacks } = run;
+  const target = await endTarget(run);
+  // The fallbacks go in for real below: a stored document must not hold the fallbacks twice.
+  setUploadFallbacks(editor, blockIds);
+  if (target.in === 'nowhere') return blockIds.map(() => 'lost');
+  if (target.in === 'fragment') return blockIds.map((id) => (takeOutOfDocument(target.fragment, id) ? 'lost' : 'gone'));
+  return blockIds.map((id, index) => {
+    if (!editor.getBlock(id)) return 'gone';
+    if (putInFallback(editor, id, fallbacks?.[index]())) return 'text';
+    editor.transact(takeOut(id));
+    return 'lost';
+  });
+}
+
+// `closed` is a standalone editor that unmounted: no stored document holds its blocks.
+type EndTarget = { in: 'editor' } | { in: 'fragment'; fragment: XmlFragment } | { in: 'nowhere' } | { in: 'closed' };
+
+/** Where an upload ends: in the editor while it is mounted, after unmount in the held document. */
+async function endTarget({ editor, hold }: UploadRun): Promise<EndTarget> {
+  if (hold && !hold.saves()) return { in: 'nowhere' };
+  if (!uploadsStore(editor).state.unmounted) return { in: 'editor' };
+  if (!hold) return { in: 'closed' };
+  const fragment = await hold.fragment();
+  return fragment ? { in: 'fragment', fragment } : { in: 'nowhere' };
+}
+
+function reportLost({ editor, files, media, hold }: UploadRun, ends: BlockEnd[]) {
   const lost = files.filter((_, index) => ends[index] === 'lost');
   if (lost.length === 0) return;
   if (!hold) return void toaster.error(i18n.t('c:upload_failed'));
@@ -214,10 +237,10 @@ const reportLost = ({ editor, files, media, hold }: UploadRun, ends: BlockEnd[])
       : i18n.t('c:upload_lost_counted.text', { count: lost.length, name });
   const open = uploadsStore(editor).state.unmounted && !hold.deleted() && media.upload.openEntity;
   toaster.error(text, open ? { actionProps: { children: i18n.t('c:open'), onClick: open } } : undefined);
-};
+}
 
 /** The hold and the rows of blocks another client removed stay until the toast closes, for Put back to use. */
-const offerPutBack = ({ media, hold, removedFiles }: UploadRun) => {
+function offerPutBack({ media, hold, removedFiles }: UploadRun) {
   if (!hold || removedFiles.length === 0) return false;
   const name = hold.label();
   const [first] = removedFiles;
@@ -258,27 +281,4 @@ const offerPutBack = ({ media, hold, removedFiles }: UploadRun) => {
     onClose: close,
   });
   return true;
-};
-
-/** Adds a block per file at once and fills them in from one upload, outside the history: one undo takes a block out. */
-export async function insertFiles(editor: CustomBlockNoteEditor, files: File[], media: AttachmentMedia, options: InsertFilesOptions = {}) {
-  const fitting = filesThatFit(editor, files);
-  if (fitting === 0) return;
-  const run = placeUploadBlocks(editor, files.slice(0, fitting), media, options);
-  const releaseUnload = holdUnload();
-  let heldForPutBack = false;
-  try {
-    const ends = await uploadInto(run).catch((error: unknown) => {
-      console.error('Upload error:', error);
-      return endWithoutFiles(run);
-    });
-    reportLost(run, ends);
-    heldForPutBack = offerPutBack(run);
-  } finally {
-    run.removals.stop();
-    setUploadFallbacks(editor, run.blockIds);
-    flagUploading(editor, run.blockIds, false);
-    if (!heldForPutBack) run.hold?.release();
-    releaseUnload();
-  }
 }

@@ -25,15 +25,6 @@ const decisionBodySchema = z.object({ accept: z.boolean().optional() });
 /** Returns `logoUri` only if it matches the app origin or CDN (enforced by frontend CSP). */
 const shownLogo = (logoUri?: string) => (logoUri && (isCDNUrl(logoUri) || isOriginIn(logoUri, [appConfig.frontendUrl])) ? logoUri : null);
 
-/** Returns the host for HTTP(S) redirect URIs, or the stripped URI for custom schemes (RFC 8252 §7.1). */
-const redirectTarget = (redirectUri: string) => {
-  const url = new URL(redirectUri);
-  if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
-  url.search = '';
-  url.hash = '';
-  return url.href;
-};
-
 /** Creates the Hono app serving consent interaction routes under `/oauth/interaction/:uid`. */
 export function createInteractionRoutes(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
@@ -141,4 +132,13 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     rejection,
   };
   return { signedIn, details, interaction, clientId, organizationId: resource.organizationId };
+}
+
+/** Returns the host for HTTP(S) redirect URIs, or the stripped URI for custom schemes (RFC 8252 §7.1). */
+function redirectTarget(redirectUri: string) {
+  const url = new URL(redirectUri);
+  if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
+  url.search = '';
+  url.hash = '';
+  return url.href;
 }

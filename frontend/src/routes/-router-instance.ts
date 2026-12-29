@@ -8,15 +8,15 @@ export type RouteCause = AnyRouteMatch['cause'];
 // Late-registered router for code outside React: importing the generated route tree here would be cyclic.
 let instance: RegisteredRouter | null = null;
 
-export const setRouter = (router: RegisteredRouter) => {
+export function setRouter(router: RegisteredRouter) {
   instance = router;
-};
+}
 
 /** Throws during route-module evaluation, which runs before the router exists. */
-export const getRouter = (): RegisteredRouter => {
+export function getRouter(): RegisteredRouter {
   if (!instance) throw new Error('getRouter() called before the router was created');
   return instance;
-};
+}
 
 /** Calls `listener` as each route starts loading; before the router exists it subscribes to nothing. */
 export const subscribeBeforeLoad = (listener: () => void): (() => void) => instance?.subscribe('onBeforeLoad', listener) ?? (() => {});

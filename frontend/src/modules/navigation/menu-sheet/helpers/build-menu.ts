@@ -3,6 +3,8 @@
 import { appConfig, type ChannelEntityType, entityIdColumnKey, type MenuSection, recordFromKeys } from 'shared';
 import type { UserMenuItem } from '~/modules/navigation/types';
 
+const baseMenu = buildInitialMenu(appConfig.menuStructure);
+
 function buildInitialMenu<const T extends readonly { entityType: ChannelEntityType }[]>(
   structure: T,
 ): { [K in T[number]['entityType']]: UserMenuItem[] } {
@@ -12,15 +14,7 @@ function buildInitialMenu<const T extends readonly { entityType: ChannelEntityTy
   );
 }
 
-const baseMenu = buildInitialMenu(appConfig.menuStructure);
-
 const parentIdFieldIn = (section: MenuSection) => section.parentIdField ?? entityIdColumnKey(section.entityType);
-
-/** Null for a field the membership leaves empty or lacks: `parentIdField` may name a column only an app's memberships have. */
-const parentIdIn = (membership: UserMenuItem['membership'], field: string) => {
-  const value: unknown = Reflect.get(membership, field);
-  return typeof value === 'string' && value ? value : null;
-};
 
 export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['nestedType'], UserMenuItem[]>, menuStructure: MenuSection[]) {
   const menu = { ...baseMenu };
@@ -64,4 +58,10 @@ export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['n
   }
 
   return menu;
+}
+
+/** Null for a field the membership leaves empty or lacks: `parentIdField` may name a column only an app's memberships have. */
+function parentIdIn(membership: UserMenuItem['membership'], field: string) {
+  const value: unknown = Reflect.get(membership, field);
+  return typeof value === 'string' && value ? value : null;
 }

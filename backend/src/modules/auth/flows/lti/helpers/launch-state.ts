@@ -13,10 +13,10 @@ export type LaunchState = z.infer<typeof launchStateSchema>;
 export const encodeLaunchState = (state: LaunchState) => Buffer.from(JSON.stringify(state)).toString('base64url');
 
 /** The state a launch posts back; undefined when it is missing or malformed. */
-export const decodeLaunchState = (value: string | undefined): LaunchState | undefined => {
+export function decodeLaunchState(value: string | undefined): LaunchState | undefined {
   if (!value) return undefined;
   return launchStateSchema.safeParse(parseJson(Buffer.from(value, 'base64url').toString('utf8'))).data;
-};
+}
 
 /** The key the login keeps the nonce's value under, in the frame's own storage or the platform's. */
 export const ltiStorageKey = (nonce: string) => `lti_nonce_${nonce}`;

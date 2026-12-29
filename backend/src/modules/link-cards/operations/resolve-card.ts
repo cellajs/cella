@@ -28,14 +28,6 @@ const copyImages = (urls: Record<LinkImageKind, string | null>, organizationId: 
     return { image: null, icon: null };
   });
 
-/** Reads the page with the app's bot `User-Agent` and no cookie or referrer, then has Transloadit copy its images. */
-const readCard = async (url: string, organizationId: string): Promise<LinkCardResponse> => {
-  const headers = { Accept: 'text/html,application/xhtml+xml', 'User-Agent': `${appConfig.slug}-bot/1.0 (+${appConfig.frontendUrl})` };
-  const response = await guardedFetch(url, { headers, maxBytes: pageMaxBytes, maxRedirects, readUntil: '</head>' });
-  const { title, card, images } = cardFromResponse(url, response);
-  return { title, card: { ...card, ...(await copyImages(images, organizationId)) } };
-};
-
 /**
  * A page's card, cached per tenant or read now; reads of one tenant and URL at once share one, except on refresh.
  * @param url A URL the request schema accepted.
@@ -43,7 +35,7 @@ const readCard = async (url: string, organizationId: string): Promise<LinkCardRe
  * @param refresh Reads the page again past a cached card or failure, and caches the new response.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.
  */
-export const resolveCard = async (url: string, organizationId: string, refresh = false): Promise<LinkCardResponse> => {
+export async function resolveCard(url: string, organizationId: string, refresh = false): Promise<LinkCardResponse> {
   const target = new URL(url);
   target.hash = '';
   const href = target.href;
@@ -64,4 +56,12 @@ export const resolveCard = async (url: string, organizationId: string, refresh =
     if (err instanceof AppError) failures.set(key, err);
     throw err;
   }
-};
+}
+
+/** Reads the page with the app's bot `User-Agent` and no cookie or referrer, then has Transloadit copy its images. */
+async function readCard(url: string, organizationId: string): Promise<LinkCardResponse> {
+  const headers = { Accept: 'text/html,application/xhtml+xml', 'User-Agent': `${appConfig.slug}-bot/1.0 (+${appConfig.frontendUrl})` };
+  const response = await guardedFetch(url, { headers, maxBytes: pageMaxBytes, maxRedirects, readUntil: '</head>' });
+  const { title, card, images } = cardFromResponse(url, response);
+  return { title, card: { ...card, ...(await copyImages(images, organizationId)) } };
+}

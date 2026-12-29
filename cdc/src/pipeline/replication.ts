@@ -18,16 +18,6 @@ import { wsClient } from '../network/websocket-client';
 import { acknowledgeStatus, collectMessage, flushHasFailed, resetBuffers } from './collect-message';
 import { findResetState, loadSyncState, rebuildSyncCounters } from './sync-counters';
 
-/** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
-function replicationConnection() {
-  const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
-  const replicationUrl = new URL(connectionString);
-  if (!replicationUrl.searchParams.has('replication')) {
-    replicationUrl.searchParams.set('replication', 'database');
-  }
-  return { connectionString: replicationUrl.toString(), ssl };
-}
-
 /** Creates a fresh replication client for one subscription attempt. */
 export function createReplicationClient(): LogicalReplicationService {
   const client = new LogicalReplicationService(
@@ -70,6 +60,16 @@ export function createReplicationClient(): LogicalReplicationService {
   statusTimer.unref?.();
 
   return client;
+}
+
+/** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
+function replicationConnection() {
+  const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
+  const replicationUrl = new URL(connectionString);
+  if (!replicationUrl.searchParams.has('replication')) {
+    replicationUrl.searchParams.set('replication', 'database');
+  }
+  return { connectionString: replicationUrl.toString(), ssl };
 }
 
 /**

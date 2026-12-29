@@ -22,27 +22,6 @@ import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { log } from '#/utils/logger';
 
-/** Locks a pending LTI installation; throws 404 if missing or 409 if already decided. */
-const lockPendingInstallation = async (txCtx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
-  const found = await lockLtiInstallation(txCtx, { id, organizationId });
-  if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-  if (found.account.status !== 'pending') throw new AppError(409, 'lti_installation_not_pending', 'warn', { meta: { installationId: id } });
-  return found;
-};
-
-/** Rejects any scope not requested by the LTI tool or unsupported by the platform with 400 `lti_scope_not_grantable`. */
-const requireScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) => {
-  const rejected = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
-  if (rejected) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: rejected } });
-};
-
-/** Rejects any personal field not requested by the LTI tool's claims with 400 `lti_field_not_requested`. */
-const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'>, releasedFields: LtiReleasableField[]) => {
-  const requested = requestedFields(client.ltiToolConfig.claims);
-  const unrequested = releasedFields.find((field) => !requested.includes(field));
-  if (unrequested) throw new AppError(400, 'lti_field_not_requested', 'warn', { meta: { field: unrequested } });
-};
-
 /**
  * Approves a pending LTI installation with empty initial grants, checking tenant service-account quota.
  * @throws AppError 403 (quota exceeded), 404 (not found), or 409 (not pending).
@@ -68,11 +47,13 @@ export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id
   return response;
 }
 
-const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
-  if (!next) return undefined;
-  const [a, b] = [new Set(next), new Set(stored)];
-  return a.size === b.size && [...a].every((value) => b.has(value)) ? undefined : next;
-};
+/** Locks a pending LTI installation; throws 404 if missing or 409 if already decided. */
+async function lockPendingInstallation(txCtx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
+  const found = await lockLtiInstallation(txCtx, { id, organizationId });
+  if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
+  if (found.account.status !== 'pending') throw new AppError(409, 'lti_installation_not_pending', 'warn', { meta: { installationId: id } });
+  return found;
+}
 
 /**
  * Updates released fields, granted scopes, or allowed channel types on an approved LTI installation; unchanged values skip writes.
@@ -103,6 +84,25 @@ export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id:
   log.info('LTI installation updated', { installationId: id, organizationId, releasedFields, grantedScopes, channelTypes });
   const [response] = await toLtiInstallations(ctx, [updated]);
   return response;
+}
+
+/** Rejects any personal field not requested by the LTI tool's claims with 400 `lti_field_not_requested`. */
+function requireFieldsRequested({ client }: Pick<LtiInstallationRecord, 'client'>, releasedFields: LtiReleasableField[]) {
+  const requested = requestedFields(client.ltiToolConfig.claims);
+  const unrequested = releasedFields.find((field) => !requested.includes(field));
+  if (unrequested) throw new AppError(400, 'lti_field_not_requested', 'warn', { meta: { field: unrequested } });
+}
+
+/** Rejects any scope not requested by the LTI tool or unsupported by the platform with 400 `lti_scope_not_grantable`. */
+function requireScopesGrantable({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) {
+  const rejected = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
+  if (rejected) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: rejected } });
+}
+
+function changedValues<T>(next: T[] | undefined, stored: T[]) {
+  if (!next) return undefined;
+  const [a, b] = [new Set(next), new Set(stored)];
+  return a.size === b.size && [...a].every((value) => b.has(value)) ? undefined : next;
 }
 
 /**

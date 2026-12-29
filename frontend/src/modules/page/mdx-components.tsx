@@ -8,6 +8,9 @@ import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { CodeBlock, CodeBlockActions, CodeBlockContent } from '~/modules/ui/code-block';
 import { cn } from '~/utils/cn';
 
+/** Provided through MDXProvider: the overrides apply inside imported repo docs too. */
+export const mdxComponents = { a: MdxLink, h2: MdxHeading, pre: MdxPre, table: MdxTable };
+
 /** `#` anchors scroll through the spy store, which waits until lazy content is laid out. */
 function MdxLink({ href = '', children, ...props }: ComponentProps<'a'>) {
   if (href.startsWith('/')) {
@@ -42,15 +45,6 @@ function MdxHeading({ id = '', className, children, ...props }: ComponentProps<'
   );
 }
 
-/** Tables scroll inside their own container so a wide table never widens the page. */
-function MdxTable(props: ComponentProps<'table'>) {
-  return (
-    <div className="overflow-x-auto">
-      <table {...props} />
-    </div>
-  );
-}
-
 /** Wraps the `<pre>` Shiki renders at build time (vite.config.ts). */
 function MdxPre(props: ComponentProps<'pre'>) {
   const preRef = useRef<HTMLPreElement>(null);
@@ -64,5 +58,11 @@ function MdxPre(props: ComponentProps<'pre'>) {
   );
 }
 
-/** Provided through MDXProvider: the overrides apply inside imported repo docs too. */
-export const mdxComponents = { a: MdxLink, h2: MdxHeading, pre: MdxPre, table: MdxTable };
+/** Tables scroll inside their own container so a wide table never widens the page. */
+function MdxTable(props: ComponentProps<'table'>) {
+  return (
+    <div className="overflow-x-auto">
+      <table {...props} />
+    </div>
+  );
+}

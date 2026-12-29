@@ -47,7 +47,7 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'asserted'> {
  * A caller without `knowsAccount` gets the same 204, equally fast, whether or not the address has an account.
  * @throws AppError 403 `sso_required` in place of the pointer email, for a caller that knows the account.
  */
-export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath, asserted }: SendMagicLinkOpts) => {
+export async function sendMagicLinkOp(ctx: RequestContext, { email, redirectPath, asserted }: SendMagicLinkOpts) {
   const normalizedEmail = email.toLowerCase().trim();
   const followed = await findFollowedInvitation(ctx);
   const request: MagicLinkRequest = {
@@ -66,13 +66,13 @@ export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath
 
   // Opening the link in this browser signs in directly; elsewhere it asks for a confirmation first.
   rememberMagicLinkRequest(ctx, request.tokenId);
-};
+}
 
 /**
  * Emails the link, the institution's pointer or nothing, depending on the address's account.
  * @throws AppError 403 `sso_required` in place of the pointer email, for a request that `knowsAccount`.
  */
-const emailMagicLink = async ({ email, redirectPath, asserted, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) => {
+async function emailMagicLink({ email, redirectPath, asserted, knowsAccount, tokenId, followedInvitationId }: MagicLinkRequest) {
   const existingUser = await findUserByEmail(dbCtx, { email });
   const invited = !existingUser && (await hasPendingInvitation(dbCtx, { email }));
 
@@ -124,4 +124,4 @@ const emailMagicLink = async ({ email, redirectPath, asserted, knowsAccount, tok
   if (appConfig.mode === 'development') console.info(`[magic-link] ${email} ${magicLinkUrl}`);
 
   log.info('Magic link created', { userId, signUp: !existingUser });
-};
+}

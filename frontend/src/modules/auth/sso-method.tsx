@@ -12,10 +12,7 @@ import { invitationResumePath } from '~/modules/auth/post-auth-redirect';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import type { IconComponent } from '~/modules/common/icons/types';
 
-export const ssoStartUrl = (
-  target: { connectionId: string } | { federation: string },
-  { kind = 'auth', redirectPath }: StartSsoData['query'] = {},
-) => {
+export function ssoStartUrl(target: { connectionId: string } | { federation: string }, { kind = 'auth', redirectPath }: StartSsoData['query'] = {}) {
   const base =
     'connectionId' in target
       ? `${appConfig.apiAuthUrl}/sso/connections/${target.connectionId}/start`
@@ -23,7 +20,7 @@ export const ssoStartUrl = (
   const params = new URLSearchParams({ kind });
   if (redirectPath) params.set('redirectPath', redirectPath);
   return `${base}?${params}`;
-};
+}
 
 const federationLogos: Partial<Record<FederationKey, IconComponent>> = Object.fromEntries(
   Object.entries(appConfig.federations).flatMap(([key, { name, logoUrl }]) =>

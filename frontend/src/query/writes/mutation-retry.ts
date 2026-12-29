@@ -40,7 +40,7 @@ export function untilHeldForUpdate<TData, TError, TVariables, TContext>(
 }
 
 /** Retry backoff in ms: uses 429 `retryAfter` when present, else exponential backoff capped at 30 s. */
-export const retryDelayMs = (failureCount: number, error: unknown): number => {
+export function retryDelayMs(failureCount: number, error: unknown): number {
   const retryAfterSeconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
   return retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : Math.min(1000 * 2 ** failureCount, 30_000);
-};
+}

@@ -11,17 +11,8 @@ const uploadEndOrigin = Symbol('upload-end');
 
 const isElement = (node: unknown): node is XmlElement => node instanceof XmlElement;
 
-const blockContainerOf = (node: XmlFragment | XmlElement, blockId: string): XmlElement | undefined => {
-  for (const child of node.toArray().filter(isElement)) {
-    if (child.nodeName === 'blockContainer' && child.getAttribute('id') === blockId) return child;
-    const found = blockContainerOf(child, blockId);
-    if (found) return found;
-  }
-  return undefined;
-};
-
 // y-prosemirror keeps a node's attributes unchanged: props set here read back like props `updateBlock` writes.
-export const writeBlockProps = (fragment: XmlFragment, blockId: string, props: Partial<FileBlockProps>) => {
+export function writeBlockProps(fragment: XmlFragment, blockId: string, props: Partial<FileBlockProps>) {
   const content: XmlElement<Record<string, string | number>> | undefined = blockContainerOf(fragment, blockId)
     ?.toArray()
     .find((child): child is XmlElement => isElement(child) && child.nodeName !== 'blockGroup');
@@ -30,17 +21,19 @@ export const writeBlockProps = (fragment: XmlFragment, blockId: string, props: P
     for (const [key, value] of Object.entries(props)) if (value !== undefined) content.setAttribute(key, value);
   }, uploadEndOrigin);
   return true;
-};
+}
 
-const emptyParagraph = () => {
-  const container = new XmlElement('blockContainer');
-  container.setAttribute('id', generateId());
-  container.insert(0, [new XmlElement('paragraph')]);
-  return container;
-};
+function blockContainerOf(node: XmlFragment | XmlElement, blockId: string): XmlElement | undefined {
+  for (const child of node.toArray().filter(isElement)) {
+    if (child.nodeName === 'blockContainer' && child.getAttribute('id') === blockId) return child;
+    const found = blockContainerOf(child, blockId);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 // Lifts the block's nested blocks a level up, matching `replaceBlock` in an open editor.
-export const takeOutOfDocument = (fragment: XmlFragment, blockId: string) => {
+export function takeOutOfDocument(fragment: XmlFragment, blockId: string) {
   const container = blockContainerOf(fragment, blockId);
   const group = container?.parent;
   if (!container || !(group instanceof XmlElement)) return false;
@@ -58,10 +51,17 @@ export const takeOutOfDocument = (fragment: XmlFragment, blockId: string) => {
     }
   }, uploadEndOrigin);
   return true;
-};
+}
+
+function emptyParagraph() {
+  const container = new XmlElement('blockContainer');
+  container.setAttribute('id', generateId());
+  container.insert(0, [new XmlElement('paragraph')]);
+  return container;
+}
 
 // A file put back goes after the last block: nothing a colleague wrote meanwhile moves.
-export const appendFileBlocks = (fragment: XmlFragment, files: FileBlockProps[]) => {
+export function appendFileBlocks(fragment: XmlFragment, files: FileBlockProps[]) {
   const group = fragment.get(0);
   if (!(group instanceof XmlElement)) return false;
   const blocks = files.map((props) => {
@@ -75,10 +75,10 @@ export const appendFileBlocks = (fragment: XmlFragment, files: FileBlockProps[])
   });
   fragment.doc?.transact(() => group.insert(group.length, blocks), uploadEndOrigin);
   return true;
-};
+}
 
 // A colleague who saw no claim may remove an uploading block; only such a remote removal is reported at the end.
-export const watchRemovals = (fragment: XmlFragment | null, blockIds: string[]) => {
+export function watchRemovals(fragment: XmlFragment | null, blockIds: string[]) {
   const removed = new Set<string>();
   const doc = fragment?.doc;
   if (!fragment || !doc) return { removed, stop: () => {} };
@@ -97,4 +97,4 @@ export const watchRemovals = (fragment: XmlFragment | null, blockIds: string[]) 
   };
   doc.on('afterTransaction', check);
   return { removed, stop: () => doc.off('afterTransaction', check) };
-};
+}

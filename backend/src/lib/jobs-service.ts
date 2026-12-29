@@ -14,29 +14,6 @@ import '#/modules.gen'; // composition root: registers every backend module, who
 const installWaitMs = 5 * 60 * 1000;
 const installPollMs = 5_000;
 
-function timeUntil(at: Date): string {
-  const minutes = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 60_000));
-  const [days, hours, mins] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
-  if (days) return `${days}d ${hours}h`;
-  return hours ? `${hours}h ${mins}m` : `${mins}m`;
-}
-
-/** Starts the supervisor instance, retrying while a companion still installs or upgrades the job store. */
-async function startSupervisor() {
-  const deadline = Date.now() + installWaitMs;
-  for (;;) {
-    try {
-      return await getPgBoss('supervisor');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const installing = message.includes('not installed') || message.includes('requires migrations');
-      if (!installing || Date.now() > deadline) throw error;
-      baseLog.warn(`jobs: job store not ready (${message}), retrying in ${installPollMs / 1000}s`);
-      await sleep(installPollMs);
-    }
-  }
-}
-
 let stopDaemons: (() => Promise<void>) | undefined;
 
 /**
@@ -61,6 +38,29 @@ export async function startJobsService(): Promise<void> {
   baseLog.info(`Jobs service: ${scheduled}${queues.length ? `; working queues: ${queues.join(', ')}` : ''}`);
   // `runRetention()` deletes as the table owner: without it, no aged row goes.
   if (!env.DATABASE_ADMIN_URL) baseLog.warn('jobs: DATABASE_ADMIN_URL is not set, so the nightly retention job fails and no aged row goes');
+}
+
+/** Starts the supervisor instance, retrying while a companion still installs or upgrades the job store. */
+async function startSupervisor() {
+  const deadline = Date.now() + installWaitMs;
+  for (;;) {
+    try {
+      return await getPgBoss('supervisor');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const installing = message.includes('not installed') || message.includes('requires migrations');
+      if (!installing || Date.now() > deadline) throw error;
+      baseLog.warn(`jobs: job store not ready (${message}), retrying in ${installPollMs / 1000}s`);
+      await sleep(installPollMs);
+    }
+  }
+}
+
+function timeUntil(at: Date): string {
+  const minutes = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 60_000));
+  const [days, hours, mins] = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60];
+  if (days) return `${days}d ${hours}h`;
+  return hours ? `${hours}h ${mins}m` : `${mins}m`;
 }
 
 /** Stops the `jobs` daemons; pg-boss stops with the process that runs the service. */

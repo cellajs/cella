@@ -14,26 +14,7 @@ import { getStringValue } from './row-image';
 /** Channel id columns initialized to null before row or event ids override them. */
 export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => null);
 
-/**
- * Derives the actor id from row columns; commit-time write provenance overrides it.
- * @param row - New row image, or old row image for a hard delete.
- */
-function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
-  // Tombstone records who deleted the row; null when deleted by retention.
-  if (getStringValue(row, 'deletedAt')) return getStringValue(row, 'deletedBy');
-  if (action === 'create') return getStringValue(row, 'createdBy');
-  // Null `updatedBy` indicates a server-driven write.
-  if (action === 'update') return getStringValue(row, 'updatedBy');
-  // Hard delete carries the old row, whose writer column reflects the last edit, not the remover.
-  return null;
-}
-
 const accessResources = new Set<string>(['membership', 'invitation', 'system_role'] satisfies ResourceType[]);
-
-function activityKindOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityKind {
-  if (tableMeta.kind === 'entity') return h.isProduct(tableMeta.type) ? 'content' : 'admin';
-  return accessResources.has(tableMeta.type) ? 'access' : 'admin';
-}
 
 /**
  * Builds an activity record from a captured row change.
@@ -100,4 +81,23 @@ export function createActivity(
     changes: null,
     details: null,
   };
+}
+
+/**
+ * Derives the actor id from row columns; commit-time write provenance overrides it.
+ * @param row - New row image, or old row image for a hard delete.
+ */
+function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
+  // Tombstone records who deleted the row; null when deleted by retention.
+  if (getStringValue(row, 'deletedAt')) return getStringValue(row, 'deletedBy');
+  if (action === 'create') return getStringValue(row, 'createdBy');
+  // Null `updatedBy` indicates a server-driven write.
+  if (action === 'update') return getStringValue(row, 'updatedBy');
+  // Hard delete carries the old row, whose writer column reflects the last edit, not the remover.
+  return null;
+}
+
+function activityKindOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityKind {
+  if (tableMeta.kind === 'entity') return h.isProduct(tableMeta.type) ? 'content' : 'admin';
+  return accessResources.has(tableMeta.type) ? 'access' : 'admin';
 }

@@ -33,10 +33,6 @@ export interface HealthGrade {
   details: HealthDetails;
 }
 
-function holding(rules: [holds: boolean, reason: string][]): string[] {
-  return rules.filter(([holds]) => holds).map(([, reason]) => reason);
-}
-
 /**
  * Computes CDC's health grade for both `/health` and API health reports.
  * Unhealthy requires intervention or fails deploys; degraded recovers automatically.
@@ -81,6 +77,10 @@ export function gradeHealth(): HealthGrade {
       eventLoopDelayMs,
     },
   };
+}
+
+function holding(rules: [holds: boolean, reason: string][]): string[] {
+  return rules.filter(([holds]) => holds).map(([, reason]) => reason);
 }
 
 /** Returns CDC's component entry for `/health?depth=full`. */

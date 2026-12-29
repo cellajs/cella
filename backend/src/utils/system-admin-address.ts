@@ -8,9 +8,9 @@ import { getIp } from '#/utils/get-ip';
 const systemAdminAllowList = (): string[] => (env.SYSTEM_ADMIN_IP_ALLOWLIST === 'off' ? [] : env.SYSTEM_ADMIN_IP_ALLOWLIST.split(','));
 
 /** Whether the request's address is on the system admin allow-list. */
-export const isSystemAdminAddress = (ctx: RequestContext): boolean => {
+export function isSystemAdminAddress(ctx: RequestContext): boolean {
   const allowList = systemAdminAllowList();
   if (allowList.includes('*')) return true;
   const ip = getIp(ctx);
   return !!ip && allowList.includes(ip);
-};
+}

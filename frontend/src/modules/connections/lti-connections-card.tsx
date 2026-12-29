@@ -70,55 +70,47 @@ export function ImportState({ context }: { context: LtiContext }) {
   return <p>{t('c:lti_import.found', { count: importFoundCount ?? 0, time: dateRelative(importRanAt) })}</p>;
 }
 
-function ContextIssueList({ path, connectionId }: { path: QueryOrgContext; connectionId: string }) {
+/** The LTI platforms the organization is connected to, a list of the Integrations card. */
+export function LtiConnectionsList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(ltiContextIssuesQueryOptions(path, connectionId));
-  const contexts = listRows(data);
-  const total = data.pages.at(-1)?.totalSize ?? contexts.length;
+  const path = { organizationId: organization.id };
+  const connections = useSuspenseQuery(ltiConnectionsQueryOptions(path)).data.results;
+  const { mutate: createLink, isPending } = useCreateLtiRegistrationLinkMutation();
+  // Component state only, never the persisted query cache: the link registers a platform for this tenant
+  const [link, setLink] = useState<CreateLtiRegistrationLinkResponse | null>(null);
+  const [openTile, setOpenTile] = useState<string[]>([]);
+
+  const onCreateLink = () => {
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.create_link');
+    createLink({ path }, { onSuccess: setLink });
+  };
+
   return (
-    <>
-      <ul className="flex flex-col rounded-md border text-sm">
-        {contexts.map((context) => (
-          <li key={context.id} className="flex flex-col gap-0.5 px-3 py-2 not-last:border-b">
-            <div className="flex min-w-0 items-baseline gap-x-2 max-sm:flex-wrap">
-              <span className="truncate font-medium">{context.title ?? context.label ?? context.contextId}</span>
-              {context.title && context.label && <span className="text-muted-foreground shrink-0">{context.label}</span>}
-              <span className="text-muted-foreground truncate max-sm:w-full sm:ml-auto">{context.channel.name}</span>
-            </div>
-            <ImportState context={context} />
-          </li>
-        ))}
-      </ul>
-      {hasNextPage && (
-        <Button variant="ghost" className="w-full" loading={isFetchingNextPage} onClick={() => fetchNextPage()}>
-          {t('c:show_more', { count: total - contexts.length })}
+    <div className="flex flex-col gap-3">
+      <TileListHeading title={t('c:lti_connections')} help={t('c:lti_connections.text')}>
+        <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
+          <LinkIcon />
+          {t('c:connect')}
         </Button>
+      </TileListHeading>
+      {link && (
+        <div className="flex flex-col gap-2">
+          <SecretBox value={link.url} />
+          <p className="text-muted-foreground text-sm">{t('c:registration_link.text', { time: clockTime(new Date(link.expiresAt)) })}</p>
+        </div>
       )}
-    </>
+      {connections.length > 0 ? (
+        <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
+          {connections.map((connection) => (
+            <LtiConnectionTile key={connection.id} connection={connection} path={path} />
+          ))}
+        </Accordion>
+      ) : (
+        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:platform_other') })}</p>
+      )}
+    </div>
   );
 }
-
-/** Its own error boundary keeps the connection and its actions in place when the contexts fail to load. */
-function ContextIssues({ path, connection }: { path: QueryOrgContext; connection: LtiConnection }) {
-  const { t } = useTranslation();
-  return (
-    <TileSection title={t('c:lti_context_issue_count', { count: connection.issueCount })} help={t('c:lti_context_issues.text')}>
-      <ErrorBoundary fallback={<p className="text-muted-foreground text-sm">{t('c:lti_contexts.failed')}</p>}>
-        <Suspense fallback={<Spinner size="sm" />}>
-          <ContextIssueList path={path} connectionId={connection.id} />
-        </Suspense>
-      </ErrorBoundary>
-    </TileSection>
-  );
-}
-
-/** The list leaves pending connections out. */
-const connectionState = ({ status, importIssue }: LtiConnection): { variant: StatusDotVariant; label: TKey } => {
-  if (status !== 'active') return { variant: 'muted', label: 'c:disabled' };
-  if (importIssue === 'register_again') return { variant: 'warning', label: 'c:lti_connection.register_again' };
-  if (importIssue) return { variant: 'warning', label: 'c:lti_connection.cannot_read_members' };
-  return { variant: 'info', label: 'c:active' };
-};
 
 function LtiConnectionTile({ connection, path }: { connection: LtiConnection; path: QueryOrgContext }) {
   const { t } = useTranslation();
@@ -190,44 +182,52 @@ function LtiConnectionTile({ connection, path }: { connection: LtiConnection; pa
   );
 }
 
-/** The LTI platforms the organization is connected to, a list of the Integrations card. */
-export function LtiConnectionsList({ organization }: { organization: EnrichedOrganization }) {
+/** The list leaves pending connections out. */
+function connectionState({ status, importIssue }: LtiConnection): { variant: StatusDotVariant; label: TKey } {
+  if (status !== 'active') return { variant: 'muted', label: 'c:disabled' };
+  if (importIssue === 'register_again') return { variant: 'warning', label: 'c:lti_connection.register_again' };
+  if (importIssue) return { variant: 'warning', label: 'c:lti_connection.cannot_read_members' };
+  return { variant: 'info', label: 'c:active' };
+}
+
+/** Its own error boundary keeps the connection and its actions in place when the contexts fail to load. */
+function ContextIssues({ path, connection }: { path: QueryOrgContext; connection: LtiConnection }) {
   const { t } = useTranslation();
-  const path = { organizationId: organization.id };
-  const connections = useSuspenseQuery(ltiConnectionsQueryOptions(path)).data.results;
-  const { mutate: createLink, isPending } = useCreateLtiRegistrationLinkMutation();
-  // Component state only, never the persisted query cache: the link registers a platform for this tenant
-  const [link, setLink] = useState<CreateLtiRegistrationLinkResponse | null>(null);
-  const [openTile, setOpenTile] = useState<string[]>([]);
-
-  const onCreateLink = () => {
-    if (!onlineManager.isOnline()) return toastOffline('c:offline.create_link');
-    createLink({ path }, { onSuccess: setLink });
-  };
-
   return (
-    <div className="flex flex-col gap-3">
-      <TileListHeading title={t('c:lti_connections')} help={t('c:lti_connections.text')}>
-        <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
-          <LinkIcon />
-          {t('c:connect')}
+    <TileSection title={t('c:lti_context_issue_count', { count: connection.issueCount })} help={t('c:lti_context_issues.text')}>
+      <ErrorBoundary fallback={<p className="text-muted-foreground text-sm">{t('c:lti_contexts.failed')}</p>}>
+        <Suspense fallback={<Spinner size="sm" />}>
+          <ContextIssueList path={path} connectionId={connection.id} />
+        </Suspense>
+      </ErrorBoundary>
+    </TileSection>
+  );
+}
+
+function ContextIssueList({ path, connectionId }: { path: QueryOrgContext; connectionId: string }) {
+  const { t } = useTranslation();
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(ltiContextIssuesQueryOptions(path, connectionId));
+  const contexts = listRows(data);
+  const total = data.pages.at(-1)?.totalSize ?? contexts.length;
+  return (
+    <>
+      <ul className="flex flex-col rounded-md border text-sm">
+        {contexts.map((context) => (
+          <li key={context.id} className="flex flex-col gap-0.5 px-3 py-2 not-last:border-b">
+            <div className="flex min-w-0 items-baseline gap-x-2 max-sm:flex-wrap">
+              <span className="truncate font-medium">{context.title ?? context.label ?? context.contextId}</span>
+              {context.title && context.label && <span className="text-muted-foreground shrink-0">{context.label}</span>}
+              <span className="text-muted-foreground truncate max-sm:w-full sm:ml-auto">{context.channel.name}</span>
+            </div>
+            <ImportState context={context} />
+          </li>
+        ))}
+      </ul>
+      {hasNextPage && (
+        <Button variant="ghost" className="w-full" loading={isFetchingNextPage} onClick={() => fetchNextPage()}>
+          {t('c:show_more', { count: total - contexts.length })}
         </Button>
-      </TileListHeading>
-      {link && (
-        <div className="flex flex-col gap-2">
-          <SecretBox value={link.url} />
-          <p className="text-muted-foreground text-sm">{t('c:registration_link.text', { time: clockTime(new Date(link.expiresAt)) })}</p>
-        </div>
       )}
-      {connections.length > 0 ? (
-        <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-2">
-          {connections.map((connection) => (
-            <LtiConnectionTile key={connection.id} connection={connection} path={path} />
-          ))}
-        </Accordion>
-      ) : (
-        <p className="text-muted-foreground text-sm">{t('c:no_resource_yet', { resource: t('c:platform_other') })}</p>
-      )}
-    </div>
+    </>
   );
 }

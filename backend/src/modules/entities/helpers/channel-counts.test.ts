@@ -16,7 +16,7 @@ const channelRowOf = (channelType: ChannelEntityType) => ({
 });
 
 /** Each home a `productType` row can have under the channel: ungranted ids down to the home, null below it. */
-const placementsUnder = (productType: string, channelType: ChannelEntityType) => {
+function placementsUnder(productType: string, channelType: ChannelEntityType) {
   const ancestors = hierarchy.getOrderedAncestors(productType);
   const below = ancestors.slice(0, ancestors.indexOf(channelType));
   return [...below, channelType].map((home) =>
@@ -27,7 +27,7 @@ const placementsUnder = (productType: string, channelType: ChannelEntityType) =>
       }),
     ),
   );
-};
+}
 
 /** Each channel type, each role at it or above it, unmasked and as a key that reads the channel type alone. */
 const cases = hierarchy.channelTypes.flatMap((channelType) =>

@@ -21,15 +21,6 @@ const restartedAtByQuery = new Map<string, number>();
 /** Errors that started their list over, which the global handler shows no toast for. */
 const restartErrors = new WeakSet<Error>();
 
-/** Resets the list to its first page once the failed read has settled into the query's state. */
-const startOver = (client: QueryClient, queryKey: QueryKey, error: ApiError) => {
-  const hash = hashKey(queryKey);
-  if (Date.now() - (restartedAtByQuery.get(hash) ?? 0) < restartIntervalMs) return;
-  restartedAtByQuery.set(hash, Date.now());
-  restartErrors.add(error);
-  setTimeout(() => client.resetQueries({ queryKey, exact: true }));
-};
-
 interface TokenPageContext {
   pageParam: PageParam;
   signal: AbortSignal;
@@ -53,6 +44,15 @@ export const tokenPaging = <TPage extends ListPage<unknown>>(
   meta: { suppressGlobalErrorToast: (error: ApiError) => restartErrors.has(error) },
   ...baseInfiniteQueryOptions,
 });
+
+/** Resets the list to its first page once the failed read has settled into the query's state. */
+function startOver(client: QueryClient, queryKey: QueryKey, error: ApiError) {
+  const hash = hashKey(queryKey);
+  if (Date.now() - (restartedAtByQuery.get(hash) ?? 0) < restartIntervalMs) return;
+  restartedAtByQuery.set(hash, Date.now());
+  restartErrors.add(error);
+  setTimeout(() => client.resetQueries({ queryKey, exact: true }));
+}
 
 type Existing<T> = Exclude<T, { deletedAt: string }>;
 

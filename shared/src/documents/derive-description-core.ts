@@ -36,7 +36,7 @@ const isMediaOrBlankLine = (block: DescriptionBlock) =>
   (holdsAttachment(block.type) || (block.type !== 'checklistItem' && Array.isArray(block.content) && !inlineTextFromBlock(block)));
 
 /** `attachmentCount` counts every media block and link card with a reference; `attachments` collects only attachment ids. */
-export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionCounts => {
+export function countDescriptionBlocks(blocks: DescriptionBlock[]): DescriptionCounts {
   const counts = emptyDescriptionCounts();
   const source = attempt(
     () => findSummarySource(blocks).source,
@@ -67,10 +67,10 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
   };
   walk(blocks, 0);
   return counts;
-};
+}
 
 /** The first non-checklist block with text, else the first block, with its plain-text length. */
-export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { source: B | undefined; summaryLength: number } => {
+export function findSummarySource<B extends DescriptionBlock>(blocks: B[]): { source: B | undefined; summaryLength: number } {
   const source =
     blocks.find(
       ({ type, content }) =>
@@ -81,7 +81,7 @@ export const findSummarySource = <B extends DescriptionBlock>(blocks: B[]): { so
   const summaryLength = Array.isArray(content) ? content.reduce((len, { text }) => len + (typeof text === 'string' ? text.length : 0), 0) : 0;
 
   return { source, summaryLength };
-};
+}
 
 /** Everything the app derives from one stored description. */
 export interface DerivedDescription {
@@ -112,37 +112,19 @@ const emptySummary = () => ({ summary: '', summaryLength: 0 });
 /** Postgres text cannot hold a NUL character: the stored body escapes it, a derived column drops it. */
 const withoutNul = (text: string) => text.replaceAll('\u0000', '');
 
-const collectMentionNodes = (node: unknown, into: Set<string>): void => {
-  if (Array.isArray(node)) {
-    for (const child of node) collectMentionNodes(child, into);
-    return;
-  }
-  if (!isRecord(node)) return;
-
-  if (node.type === 'mention' && isRecord(node.props)) {
-    const id = node.props.id;
-    // Lowercased to match the database; a non-UUID id is a malformed or hand-written payload and is dropped.
-    if (typeof id === 'string' && isUuid(id)) into.add(id.toLowerCase());
-  }
-
-  for (const value of Object.values(node)) {
-    if (Array.isArray(value) || isRecord(value)) collectMentionNodes(value, into);
-  }
-};
-
-const attempt = <T>(derive: () => T, empty: () => T): T => {
+function attempt<T>(derive: () => T, empty: () => T): T {
   try {
     return derive();
   } catch {
     return empty();
   }
-};
+}
 
 /**
  * Never throws: a malformed description must not fail the write that stores it.
  * Mention ids come from the body itself: the caller decides who may be told about them.
  */
-export const deriveDescription = (description: string | null | undefined): DerivedDescription => {
+export function deriveDescription(description: string | null | undefined): DerivedDescription {
   const blocks = parseBlocks(description) ?? [];
 
   const name = attempt(
@@ -177,4 +159,22 @@ export const deriveDescription = (description: string | null | undefined): Deriv
   }
 
   return { name, keywords, summary, summaryLength, attachments: counts.attachments, mentions: [...mentions], counts, blocks };
-};
+}
+
+function collectMentionNodes(node: unknown, into: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const child of node) collectMentionNodes(child, into);
+    return;
+  }
+  if (!isRecord(node)) return;
+
+  if (node.type === 'mention' && isRecord(node.props)) {
+    const id = node.props.id;
+    // Lowercased to match the database; a non-UUID id is a malformed or hand-written payload and is dropped.
+    if (typeof id === 'string' && isUuid(id)) into.add(id.toLowerCase());
+  }
+
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value) || isRecord(value)) collectMentionNodes(value, into);
+  }
+}

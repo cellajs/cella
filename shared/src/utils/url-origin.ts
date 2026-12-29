@@ -6,7 +6,7 @@ const isWebUrl = (url: URL) => url.protocol === 'https:' || url.protocol === 'ht
  * Whether `url` matches the parsed `http:`/`https:` origin of any valid entry in `origins` without userinfo.
  * Compares parsed origins (never prefixes) to reject `<origin>@evil.example` and `<origin>.evil.example`.
  */
-export const isOriginIn = (url: string, origins: readonly string[]): boolean => {
+export function isOriginIn(url: string, origins: readonly string[]): boolean {
   const parsed = URL.parse(url);
   if (!parsed || !isWebUrl(parsed) || parsed.username || parsed.password) return false;
 
@@ -14,4 +14,4 @@ export const isOriginIn = (url: string, origins: readonly string[]): boolean => 
     const allowed = URL.parse(origin);
     return !!allowed && isWebUrl(allowed) && allowed.origin === parsed.origin;
   });
-};
+}

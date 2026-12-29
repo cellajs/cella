@@ -10,15 +10,15 @@ import { mockLinkCard } from '#/modules/link-cards/link-cards-mocks';
 import { maxLength, translatedError, validUrlSchema } from '#/schemas';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
+const linkUrlSchema = validUrlSchema.refine(isLinkUrl, translatedError('error:invalid_link_url'));
+
 /** True for a URL on the default port, without sign-in details, whose host is a name or a public address. */
-const isLinkUrl = (value: string) => {
+function isLinkUrl(value: string) {
   if (!URL.canParse(value)) return false;
   const { username, password, port, hostname } = new URL(value);
   const literal = hostname.replace(/^\[(.*)\]$/, '$1');
   return !username && !password && !port && (!isIP(literal) || isPublicDestination(literal));
-};
-
-const linkUrlSchema = validUrlSchema.refine(isLinkUrl, translatedError('error:invalid_link_url'));
+}
 
 export const linkCardBodySchema = z.object({
   url: linkUrlSchema.describe('Target page HTTPS URL on the default port.'),

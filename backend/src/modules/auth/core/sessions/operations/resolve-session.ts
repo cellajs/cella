@@ -31,21 +31,21 @@ export interface ResolvedSession {
 }
 
 /** Returns the rejection reason for an inactive session row, or null while active. */
-export const sessionRejection = (
+export function sessionRejection(
   row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
-): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
+): 'session_revoked' | 'session_expired' | 'connection_inactive' | null {
   if (row.revokedAt) return 'session_revoked';
   if (isExpiredDate(row.expiresAt)) return 'session_expired';
   if (row.connectionId && row.connectionStatus !== 'active') return 'connection_inactive';
   return null;
-};
+}
 
 /**
  * Resolves an active session by secret through the session cache; rejected lookups are not cached.
  * @throws AppError 401 (`no_session`, `session_revoked`, `session_expired`, or `unauthorized` when connection is inactive).
  * @public
  */
-export const requireActiveSession = async (sessionSecret: string): Promise<ResolvedSession> => {
+export async function requireActiveSession(sessionSecret: string): Promise<ResolvedSession> {
   const secretHash = hashToken(sessionSecret);
   const entry = await loadCachedSession(secretHash, async () => {
     const result = await findSessionBySecret(dbCtx, { secretHash });
@@ -61,12 +61,7 @@ export const requireActiveSession = async (sessionSecret: string): Promise<Resol
 
   if (isExpiredDate(entry.session.expiresAt)) throw new AppError(401, 'session_expired', 'warn');
   return entry;
-};
-
-const rejectionAsNull = (err: unknown): null => {
-  if (err instanceof AppError) return null;
-  throw err;
-};
+}
 
 // EventSource cannot set headers, allowing the event stream to pass the embedded session secret via query.
 const isEventStream = (ctx: Context) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
@@ -77,8 +72,19 @@ const embeddedSessionSecret = (ctx: Context) =>
 /** Returns whether the request supplies an embedded session header or stream query param. */
 export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionSecret(ctx) !== undefined;
 
+/**
+ * Resolves either the embedded session or the session cookie without clearing cookies on 401.
+ * @throws AppError 401 when missing, unknown, revoked, or expired.
+ */
+export async function resolveSession(ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) {
+  if (embedded) return readEmbeddedSession(ctx);
+  const sessionSecret = getAuthCookie(ctx, 'session');
+  if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
+  return requireActiveSession(sessionSecret);
+}
+
 /** Resolves an embedded session, requiring both the secret and a matching `embedded-browser-key` cookie. */
-const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
+async function readEmbeddedSession(ctx: Context): Promise<ResolvedSession> {
   const secret = embeddedSessionSecret(ctx);
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
   if (!secret || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
@@ -86,19 +92,13 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
   if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
     throw new AppError(401, 'embedded_session_missing', 'warn');
   return resolved;
-};
-
-/**
- * Resolves either the embedded session or the session cookie without clearing cookies on 401.
- * @throws AppError 401 when missing, unknown, revoked, or expired.
- */
-export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) => {
-  if (embedded) return readEmbeddedSession(ctx);
-  const sessionSecret = getAuthCookie(ctx, 'session');
-  if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
-  return requireActiveSession(sessionSecret);
-};
+}
 
 /** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */
 export const findSession = (ctx: Context, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
   resolveSession(ctx, opts).catch(rejectionAsNull);
+
+function rejectionAsNull(err: unknown): null {
+  if (err instanceof AppError) return null;
+  throw err;
+}

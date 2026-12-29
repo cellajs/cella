@@ -15,7 +15,7 @@ const hash = 'a'.repeat(64);
 const kindOf = (ref: string, context: MediaRefContext = ctx) => parseMediaRef(ref, context).kind;
 
 /** Runs `fn` with an asset origin configured, which an app has once an asset service exists. */
-const withAssetOrigin = (origin: string, fn: () => void) => {
+function withAssetOrigin(origin: string, fn: () => void) {
   const configured = appConfig.mediaAssetOrigin;
   appConfig.mediaAssetOrigin = origin;
   try {
@@ -23,7 +23,7 @@ const withAssetOrigin = (origin: string, fn: () => void) => {
   } finally {
     appConfig.mediaAssetOrigin = configured;
   }
-};
+}
 
 describe('parseMediaRef', () => {
   it('accepts an attachment id and a key under the own organization (positive control)', () => {

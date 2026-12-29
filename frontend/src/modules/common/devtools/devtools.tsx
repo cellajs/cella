@@ -7,16 +7,16 @@ import { devtoolsStore } from '~/modules/common/devtools/devtools-store';
 import { queryClient } from '~/query/query-client';
 import { router } from '~/routes/router';
 
-/** Imported on demand so react-scan and its bundled Preact stay out of the eager chunk graph. */
-const runScan = async (enabled: boolean) => {
-  const { scan } = await import('react-scan');
-  scan({ showToolbar: enabled, enabled });
-};
-
 export function toggleReactScan() {
   const { reactScan, setReactScan } = devtoolsStore.getState();
   setReactScan(!reactScan);
   void runScan(!reactScan);
+}
+
+/** Imported on demand so react-scan and its bundled Preact stay out of the eager chunk graph. */
+async function runScan(enabled: boolean) {
+  const { scan } = await import('react-scan');
+  scan({ showToolbar: enabled, enabled });
 }
 
 /** Mounted at the root: inside a sheet, the drawer's transform would contain the fixed-position panels. */

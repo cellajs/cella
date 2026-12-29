@@ -11,12 +11,12 @@ export const scriptUuidPrefix = '00000000';
 let currentMockContext: MockContext = 'example';
 
 /** Sets the context whose prefix every later mock id carries. */
-export const setMockContext = (context: MockContext) => {
+export function setMockContext(context: MockContext) {
   currentMockContext = context;
-};
+}
 
 /** Restores the previous context afterwards. */
-export const withMockContext = <T>(context: MockContext, fn: () => T): T => {
+export function withMockContext<T>(context: MockContext, fn: () => T): T {
   const previousContext = currentMockContext;
   currentMockContext = context;
   try {
@@ -24,20 +24,20 @@ export const withMockContext = <T>(context: MockContext, fn: () => T): T => {
   } finally {
     currentMockContext = previousContext;
   }
-};
+}
 
 /** Seed and load-test ids carry a prefix of their own: load-test data never collides with real or seed data. */
 const idPrefixes: Record<MockContext, string> = { example: '', script: scriptIdPrefix, loadtest: 'lt-' };
 const uuidPrefixes: Record<MockContext, string> = { example: '', script: scriptUuidPrefix, loadtest: '00000001' };
 
 /** A lowercase alphanumeric id of `length` characters, the context's prefix included. */
-export const mockNanoid = (length = 24) => {
+export function mockNanoid(length = 24) {
   const prefix = idPrefixes[currentMockContext];
   return `${prefix}${faker.string.alphanumeric({ length: length - prefix.length, casing: 'lower' })}`;
-};
+}
 
 /** A uuid whose first characters are the context's prefix. */
-export const mockUuid = () => {
+export function mockUuid() {
   const prefix = uuidPrefixes[currentMockContext];
   return `${prefix}${faker.string.uuid().slice(prefix.length)}`;
-};
+}

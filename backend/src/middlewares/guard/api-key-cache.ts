@@ -19,6 +19,6 @@ export const loadCachedApiKey = (hash: string, read: () => Promise<ApiKeyCacheEn
   apiKeyCache.load(hash, read);
 
 /** Drops every cached key of the account; a read in flight at the drop stores nothing. */
-export const dropCachedApiKeys = (accountId: string): void => {
+export function dropCachedApiKeys(accountId: string): void {
   apiKeyCache.invalidateWhere((entry) => entry.account.id === accountId);
-};
+}

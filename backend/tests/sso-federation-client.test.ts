@@ -52,14 +52,14 @@ const idToken = (claims: Record<string, unknown>, { audience = federation.client
     .sign(privateKey);
 
 /** A SURFconext stand-in behind `fetch`; `expiresAt` is in epoch seconds and `issParameter` announces RFC 9207. */
-const federationServer = (options: {
+function federationServer(options: {
   nonce: string;
   tokenAudience?: string;
   userinfoSub?: string;
   tokenResponse?: Record<string, unknown>;
   expiresAt?: number;
   issParameter?: boolean;
-}) => {
+}) {
   const calls: Record<string, number> = {};
   const idTokens: string[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -116,7 +116,7 @@ const federationServer = (options: {
     }
   };
   return { fetch, calls, idTokens };
-};
+}
 
 const roundTrip = { state: 'the-state', codeVerifier: 'a'.repeat(43), nonce: 'the-nonce' };
 

@@ -6,11 +6,11 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
 
-const tooLarge = () => {
-  throw new AppError(413, 'body_too_large', 'warn');
-};
-
 const streamedBodyLimit = bodyLimit({ maxSize: appConfig.maxBodyBytes, onError: tooLarge });
+
+function tooLarge(): never {
+  throw new AppError(413, 'body_too_large', 'warn');
+}
 
 /**
  * Rejects (413) bodies exceeding `maxBodyBytes` for any Content-Type (JSON routes parse every `+json` type).

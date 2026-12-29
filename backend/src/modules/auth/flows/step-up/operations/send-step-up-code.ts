@@ -14,7 +14,7 @@ import { stepUpEmail } from '../../../../../../emails';
  * @throws AppError 400 `invalid_request` when the user may not step up by email, 409 `resource_already_exists` with no
  *   email when a concurrent request issued the session's code first.
  */
-export const sendStepUpCodeOp = async (ctx: UserContext) => {
+export async function sendStepUpCodeOp(ctx: UserContext) {
   const { user, session } = ctx.var;
 
   const { methods } = await findStepUp(ctx, 'enroll');
@@ -29,4 +29,4 @@ export const sendStepUpCodeOp = async (ctx: UserContext) => {
 
   if (appConfig.mode === 'development') console.info(`[step-up] ${user.email} ${code}`);
   log.info('Step-up code sent', { tokenId: token.id });
-};
+}

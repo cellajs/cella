@@ -25,30 +25,6 @@ import { Skeleton } from '~/modules/ui/skeleton';
 
 const statusVariant: Record<HealthStatus, StatusDotVariant> = { healthy: 'success', degraded: 'warning', unhealthy: 'destructive' };
 
-function StatusEntryCard({ graded: { entry, status, component, reason } }: { graded: GradedStatusEntry }) {
-  const { t } = useTranslation();
-
-  return (
-    <Popover>
-      <PopoverTrigger openOnHover closeDelay={150} className="focus-effect flex items-center gap-2 rounded-sm px-1 py-1 text-left text-xs">
-        <StatusDot variant={statusVariant[status]} className="mx-1" />
-        <span className="min-w-0">{t(entry.label)}</span>
-      </PopoverTrigger>
-      <PopoverContent side="top" aria-label={t(entry.label)} className="flex w-60 flex-col gap-1 p-3 text-sm">
-        <p className="font-medium">{t(entry.label)}</p>
-        <p className="text-muted-foreground text-xs">{t(entry.description)}</p>
-        {status !== 'healthy' && (
-          <p className="mt-1 flex items-center gap-2 text-xs">
-            <StatusDot variant={statusVariant[status]} />
-            {t(`c:${status}`)}
-            {component && <span className="text-muted-foreground truncate font-mono">{reason ? `${component}: ${reason}` : component}</span>}
-          </p>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 export function InfoIndicator() {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
@@ -144,5 +120,29 @@ function StatusTile() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function StatusEntryCard({ graded: { entry, status, component, reason } }: { graded: GradedStatusEntry }) {
+  const { t } = useTranslation();
+
+  return (
+    <Popover>
+      <PopoverTrigger openOnHover closeDelay={150} className="focus-effect flex items-center gap-2 rounded-sm px-1 py-1 text-left text-xs">
+        <StatusDot variant={statusVariant[status]} className="mx-1" />
+        <span className="min-w-0">{t(entry.label)}</span>
+      </PopoverTrigger>
+      <PopoverContent side="top" aria-label={t(entry.label)} className="flex w-60 flex-col gap-1 p-3 text-sm">
+        <p className="font-medium">{t(entry.label)}</p>
+        <p className="text-muted-foreground text-xs">{t(entry.description)}</p>
+        {status !== 'healthy' && (
+          <p className="mt-1 flex items-center gap-2 text-xs">
+            <StatusDot variant={statusVariant[status]} />
+            {t(`c:${status}`)}
+            {component && <span className="text-muted-foreground truncate font-mono">{reason ? `${component}: ${reason}` : component}</span>}
+          </p>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

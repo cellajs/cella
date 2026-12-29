@@ -54,17 +54,17 @@ export const queryClient: QueryClient =
     },
   });
 
-/** Back online, product lists are left to the sync engine: its catchup fetches what a dropped stream missed. */
-function applyOnlineState(online: boolean): void {
-  console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
-  if (online) void queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
-}
-
 // Subscribed once per page load; the HMR-preserved client keeps its subscription.
 if (!import.meta.hot?.data?.listenersAttached) {
   onlineManager.subscribe(applyOnlineState);
   // `onlineManager` starts online before any browser event: prime it with what the browser reports now.
   onlineManager.setOnline(navigator.onLine);
+}
+
+/** Back online, product lists are left to the sync engine: its catchup fetches what a dropped stream missed. */
+function applyOnlineState(online: boolean): void {
+  console.info(`[Offline] Network: ${online ? 'online' : 'offline'}`);
+  if (online) void queryClient.invalidateQueries({ refetchType: 'active', predicate: ({ queryKey }) => !productTypeOf(queryKey) });
 }
 
 // Dev only: Vite passes `hot.data` to the next evaluation of this module, which reads both values above.

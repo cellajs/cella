@@ -28,16 +28,16 @@ interface ProductHome {
 }
 
 /** Seeds the channels down to the product's home in the tenant's organization. */
-const seedProductHome = async (entityType: ProductEntityType, tenant: TestTenant, label: string): Promise<ProductHome> => {
+async function seedProductHome(entityType: ProductEntityType, tenant: TestTenant, label: string): Promise<ProductHome> {
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
   );
   await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { createdBy: tenant.user.id, slugPrefix: label });
   return { entityType, tenant, plan };
-};
+}
 
 /** Inserts a mocked row by the tenant's user in the plan's home; without a `seq` it takes the column's default, as a row the API writes does. */
-const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns }: { id: string; seq?: number; deletedAt?: string }) => {
+function insertRow({ entityType, tenant, plan }: ProductHome, { seq, ...columns }: { id: string; seq?: number; deletedAt?: string }) {
   const table = getEntityTable(entityType);
   // Audit users beyond createdBy are nulled: the mock's random ids reference no users rows.
   const { seq: _mockSeq, ...row } = buildInsertableProduct(
@@ -56,7 +56,7 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
   return getMaintenanceDb('test setup')
     .insert(table)
     .values({ ...row, ...(seq !== undefined && { seq }) } as typeof table.$inferInsert);
-};
+}
 
 /** The seq-read contract each product list composes itself, held for every range fetch. */
 describe('Product range fetches', async () => {

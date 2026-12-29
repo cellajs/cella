@@ -15,11 +15,11 @@ export type ServerEndReason = Exclude<ParkReason, 'replaced'>;
 export const yjsTokenKeys = { entity: (entityType: ProductEntityType, entityId: string) => ['yjs', 'token', entityType, entityId] as const };
 
 /** Maps terminal token errors: 403 (`denied`) or 404 (`deleted`). */
-export const yjsTokenRejection = (error: unknown): ServerEndReason | null => {
+export function yjsTokenRejection(error: unknown): ServerEndReason | null {
   if (!(error instanceof ApiError)) return null;
   if (error.status === 404) return 'deleted';
   return error.status === 403 ? 'denied' : null;
-};
+}
 
 /** Returns null on a terminal token rejection even if stale token data remains cached. */
 export const usableToken = (data: string | undefined, error: unknown) => (yjsTokenRejection(error) ? null : (data ?? null));
@@ -43,14 +43,14 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, organizationId }: Y
   });
 
 /** Pulls server updates newer than `stateVector`. */
-export const pullYjsDiff = async ({ entityType, entityId, organizationId }: YjsDocKey, stateVector: Uint8Array) => {
+export async function pullYjsDiff({ entityType, entityId, organizationId }: YjsDocKey, stateVector: Uint8Array) {
   const body = { entityType, entityId, stateVector: toBase64UrlEncoded(stateVector) };
   const response = await pullYjsDocument({ path: { organizationId }, body });
   return { seedId: response.seedId, update: fromBase64UrlEncoded(response.update), stateVector: fromBase64UrlEncoded(response.stateVector) };
-};
+}
 
 /** Pushes a single update (max 512 KB) for `seedId`. */
-export const pushYjsDiff = async ({ entityType, entityId, organizationId }: YjsDocKey, seedId: string, update: Uint8Array) => {
+export async function pushYjsDiff({ entityType, entityId, organizationId }: YjsDocKey, seedId: string, update: Uint8Array) {
   const body = { entityType, entityId, seedId, update: toBase64UrlEncoded(update) };
   await pushYjsUpdate({ path: { organizationId }, body });
-};
+}

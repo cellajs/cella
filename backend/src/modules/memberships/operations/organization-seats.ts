@@ -13,10 +13,10 @@ interface CountTakenSeatsOpts {
 }
 
 /** Seats an organization takes from the tenant's member limit: its members plus its invitations' seats. */
-export const countTakenSeats = async (ctx: DbContext, { organizationId, exceptEmails }: CountTakenSeatsOpts) => {
+export async function countTakenSeats(ctx: DbContext, { organizationId, exceptEmails }: CountTakenSeatsOpts) {
   const members = await countMembershipsByChannel(ctx, { channelType: 'organization', channelId: organizationId });
   return members + (await countInvitationSeats(ctx, { organizationId, exceptEmails }));
-};
+}
 
 interface HasFreeSeatsOpts extends CountTakenSeatsOpts {
   /** The tenant's member limit (`restrictions.quotas.user`). */
@@ -26,8 +26,8 @@ interface HasFreeSeatsOpts extends CountTakenSeatsOpts {
 }
 
 /** Whether `seats` seats are free; locks the member limit until the transaction ends: one writer gets the last seat. */
-export const hasFreeSeats = async (txCtx: DbContext, { quota, seats = 1, ...taken }: HasFreeSeatsOpts) => {
+export async function hasFreeSeats(txCtx: DbContext, { quota, seats = 1, ...taken }: HasFreeSeatsOpts) {
   if (quota === 'unlimited' || seats === 0) return true;
   await lockTenantQuota(txCtx, { organizationId: taken.organizationId, key: 'user' });
   return (await countTakenSeats(txCtx, taken)) + seats <= quota;
-};
+}

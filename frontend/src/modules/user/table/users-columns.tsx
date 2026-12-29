@@ -29,7 +29,7 @@ export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
     ),
   });
 
-export const useUsersColumns = () => {
+export function useUsersColumns() {
   const { t } = useTranslation();
 
   const columns: TableColumn<BaseUser>[] = [
@@ -70,4 +70,4 @@ export const useUsersColumns = () => {
   ];
 
   return useColumnVisibility(columns);
-};
+}

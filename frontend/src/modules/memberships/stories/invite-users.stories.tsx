@@ -97,13 +97,13 @@ const playTags = ['!dev', '!autodocs'];
 const expectSummaryShown = (canvasElement: HTMLElement, text: string) => waitFor(() => expect(within(canvasElement).getByText(text)).toBeVisible());
 
 /** Opens a form through its tile on the chooser, waits for the chooser to leave and returns the form's text box. */
-const openForm = async (canvasElement: HTMLElement, mode: 'email' | 'bulk') => {
+async function openForm(canvasElement: HTMLElement, mode: 'email' | 'bulk') {
   const canvas = within(canvasElement);
   const tile = canvas.getByRole('button', { name: new RegExp(`^${i18n.t(`c:invite_mode_${mode}`)}`) });
   await userEvent.click(tile);
   await waitFor(() => expect(tile).not.toBeInTheDocument());
   return canvas.getByRole('textbox');
-};
+}
 
 export const Chooser: Story = {};
 

@@ -12,13 +12,6 @@ const dayMs = 24 * 60 * 60 * 1000;
 /** Share of seeded rows marked read; the rest keep the badge count non-zero. */
 const readProbability = 0.4;
 
-/** At most 14 days old: the inbox looks recent and rows stay inside `retention.activityDays`. */
-function seedNotificationDate(subjectAt: string): string {
-  const base = Math.max(Date.parse(subjectAt), Date.now() - 14 * dayMs);
-  const jitter = faker.number.int({ min: 60_000, max: 6 * 60 * 60_000 });
-  return new Date(Math.min(base + jitter, Date.now())).toISOString();
-}
-
 /**
  * An inbox row for a seeded subject; `emailedAt` is stamped on every row: no digest emails seeded activity.
  * The seed script skips the actor and finds its rows by the `seed:` prefix of `activityId`.
@@ -43,4 +36,11 @@ export function mockSeedNotification(
     readAt: faker.datatype.boolean({ probability: readProbability }) ? createdAt : null,
     emailedAt: createdAt,
   };
+}
+
+/** At most 14 days old: the inbox looks recent and rows stay inside `retention.activityDays`. */
+function seedNotificationDate(subjectAt: string): string {
+  const base = Math.max(Date.parse(subjectAt), Date.now() - 14 * dayMs);
+  const jitter = faker.number.int({ min: 60_000, max: 6 * 60 * 60_000 });
+  return new Date(Math.min(base + jitter, Date.now())).toISOString();
 }

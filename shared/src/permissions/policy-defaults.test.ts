@@ -68,11 +68,11 @@ const orderRoles = createRoleRegistry(['admin', 'member', 'owner', 'participant'
 type OrderRole = Exclude<(typeof orderRoles.all)[number], 'participant'>;
 
 /** Without `channelBelow`, no project channel below the organization, whose roles then end in `roles` alone. */
-const loadOrder = (
+function loadOrder(
   roles: readonly OrderRole[],
   cells: Partial<Record<string, Partial<Record<OrderRole, Cells>>>>,
   { elevated = [], channelBelow = true }: { elevated?: readonly OrderRole[]; channelBelow?: boolean } = {},
-) => {
+) {
   const builder = createEntityHierarchy(orderRoles);
   const hierarchy = channelBelow
     ? builder
@@ -86,7 +86,7 @@ const loadOrder = (
   };
   // The matrix builder is typed by the app's entities and roles; the fixture vocabulary is cast to them.
   return () => configurePermissions(hierarchy.allTypes as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy);
-};
+}
 
 const manages: Cells = { read: 1, update: 1, delete: 1 };
 

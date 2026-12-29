@@ -10,48 +10,6 @@ import { cn } from '~/utils/cn';
 
 const maxSubjectLength = 80;
 
-/** The first line, and the lines below it folded into one. */
-function foldMessage(message: string) {
-  const [firstLine, ...lines] = message.trim().split('\n');
-  return { firstLine, rest: lines.join(' ').replace(/\s+/g, ' ').trim() };
-}
-
-function MessagePreview({ message }: { message: string }) {
-  const { firstLine, rest } = foldMessage(message);
-  if (!rest) return <span className="line-clamp-2">{firstLine}</span>;
-  return (
-    <>
-      <span className="truncate">{firstLine}</span>
-      <span className="text-muted-foreground truncate">{rest}</span>
-    </>
-  );
-}
-
-interface MessageActionsProps {
-  email: string;
-  message: string;
-  tabIndex: number;
-}
-
-function MessageActions({ email, message, tabIndex }: MessageActionsProps) {
-  const { t } = useTranslation();
-  const { copied, copyToClipboard } = useCopyToClipboard();
-  const subject = `Re: ${foldMessage(message).firstLine.slice(0, maxSubjectLength)}`;
-
-  return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      <Button variant="outline" size="xs" tabIndex={tabIndex} render={<a href={`mailto:${email}?subject=${encodeURIComponent(subject)}`} />}>
-        <ReplyIcon className="size-4" />
-        {t('c:reply_by_email')}
-      </Button>
-      <Button variant="outline" size="xs" tabIndex={tabIndex} onClick={(event) => void copyToClipboard(message, event.currentTarget)}>
-        <CopiedIcon copied={copied} icon={CopyIcon} />
-        {t('c:copy_text')}
-      </Button>
-    </div>
-  );
-}
-
 interface MessageCellProps {
   email: string;
   message: string;
@@ -100,5 +58,47 @@ export function MessageCell({ email, message, open, onToggle, tabIndex, lead }: 
         </div>
       )}
     </div>
+  );
+}
+
+interface MessageActionsProps {
+  email: string;
+  message: string;
+  tabIndex: number;
+}
+
+function MessageActions({ email, message, tabIndex }: MessageActionsProps) {
+  const { t } = useTranslation();
+  const { copied, copyToClipboard } = useCopyToClipboard();
+  const subject = `Re: ${foldMessage(message).firstLine.slice(0, maxSubjectLength)}`;
+
+  return (
+    <div className="mt-4 flex flex-wrap gap-2">
+      <Button variant="outline" size="xs" tabIndex={tabIndex} render={<a href={`mailto:${email}?subject=${encodeURIComponent(subject)}`} />}>
+        <ReplyIcon className="size-4" />
+        {t('c:reply_by_email')}
+      </Button>
+      <Button variant="outline" size="xs" tabIndex={tabIndex} onClick={(event) => void copyToClipboard(message, event.currentTarget)}>
+        <CopiedIcon copied={copied} icon={CopyIcon} />
+        {t('c:copy_text')}
+      </Button>
+    </div>
+  );
+}
+
+/** The first line, and the lines below it folded into one. */
+function foldMessage(message: string) {
+  const [firstLine, ...lines] = message.trim().split('\n');
+  return { firstLine, rest: lines.join(' ').replace(/\s+/g, ' ').trim() };
+}
+
+function MessagePreview({ message }: { message: string }) {
+  const { firstLine, rest } = foldMessage(message);
+  if (!rest) return <span className="line-clamp-2">{firstLine}</span>;
+  return (
+    <>
+      <span className="truncate">{firstLine}</span>
+      <span className="text-muted-foreground truncate">{rest}</span>
+    </>
   );
 }

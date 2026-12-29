@@ -9,7 +9,7 @@ export const naturalShapeLimit = { width: 640, height: 480 };
  * Gives a lone picture's tile the shape of the picture it shows, once that loads.
  * A block stores the size of the file it was made for, and a replaced file may have another shape.
  */
-export const fitTileToPicture = (image: HTMLImageElement) => {
+export function fitTileToPicture(image: HTMLImageElement) {
   const tile = image.closest<HTMLElement>('.bn-file-tile[data-natural-shape][data-type="image"]');
   if (!tile || !image.naturalWidth || !image.naturalHeight) return;
   // The browser serializes a ratio as `width / height`, also one given as a single number.
@@ -24,7 +24,7 @@ export const fitTileToPicture = (image: HTMLImageElement) => {
   // A resized picture keeps the width it was dragged to.
   if (tile.dataset.resized !== undefined) return;
   tile.style.width = `${Math.round(Math.min(image.naturalWidth, naturalShapeLimit.width, naturalShapeLimit.height * ratio))}px`;
-};
+}
 
 /** The static render's twin of the tile's `onLoad`: fits each lone picture as it loads, and those that loaded before. */
 export function useFittedPictures(containerRef: RefObject<HTMLDivElement | null>, html: string) {

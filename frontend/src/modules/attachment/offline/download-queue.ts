@@ -5,21 +5,10 @@ import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
 import { attachmentsDb, type DownloadQueueEntry, type DownloadStatus } from '~/modules/attachment/offline/attachments-db';
 
-/**
- * Counts an attempt only when the row was `pending`: two tabs that claim it together count one.
- * @param fileReplacedAt The stamp of the file a download ended for: an entry queued again for a later file stays as it is.
- */
-async function transition(id: string, to: DownloadStatus, fileReplacedAt?: string | null): Promise<void> {
-  try {
-    await attachmentsDb.downloadQueue.update(id, (entry) => {
-      if (fileReplacedAt !== undefined && (entry.fileReplacedAt ?? null) !== fileReplacedAt) return;
-      if (to === 'downloading' && entry.status === 'pending') entry.attempts += 1;
-      entry.status = to;
-    });
-  } catch (error) {
-    console.error(`[DownloadQueue] Failed to transition ${id} to ${to}:`, error);
-  }
-}
+/** Newest first: the offline budget keeps the newest attachments. */
+const calculatePriority = (attachment: Attachment): number => -Date.parse(attachment.createdAt);
+
+export const downloadQueue = { enqueue, transition, remove, reviveDownloaded };
 
 /** Adds each attachment once per file: the table keeps finished rows as the dedupe registry, and a replaced file is queued again. */
 async function enqueue(attachments: Attachment[], organizationId: string): Promise<void> {
@@ -83,6 +72,22 @@ async function addNew(entries: DownloadQueueEntry[]): Promise<void> {
   }
 }
 
+/**
+ * Counts an attempt only when the row was `pending`: two tabs that claim it together count one.
+ * @param fileReplacedAt The stamp of the file a download ended for: an entry queued again for a later file stays as it is.
+ */
+async function transition(id: string, to: DownloadStatus, fileReplacedAt?: string | null): Promise<void> {
+  try {
+    await attachmentsDb.downloadQueue.update(id, (entry) => {
+      if (fileReplacedAt !== undefined && (entry.fileReplacedAt ?? null) !== fileReplacedAt) return;
+      if (to === 'downloading' && entry.status === 'pending') entry.attempts += 1;
+      entry.status = to;
+    });
+  } catch (error) {
+    console.error(`[DownloadQueue] Failed to transition ${id} to ${to}:`, error);
+  }
+}
+
 async function remove(ids: string[]): Promise<void> {
   if (!ids.length) return;
   try {
@@ -92,9 +97,6 @@ async function remove(ids: string[]): Promise<void> {
   }
 }
 
-/** Newest first: the offline budget keeps the newest attachments. */
-const calculatePriority = (attachment: Attachment): number => -Date.parse(attachment.createdAt);
-
 /** Sends finished entries back to `pending` when the offline tier grows: they lack the variants it adds. */
 async function reviveDownloaded(): Promise<void> {
   try {
@@ -103,5 +105,3 @@ async function reviveDownloaded(): Promise<void> {
     console.error('[DownloadQueue] Failed to revive downloaded entries:', error);
   }
 }
-
-export const downloadQueue = { enqueue, transition, remove, reviveDownloaded };

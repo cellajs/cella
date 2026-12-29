@@ -6,12 +6,6 @@ import { Tooltip, TooltipContent, tooltipDelayMs, tooltipTimeoutMs } from '~/mod
 /** True inside a `DataTable`, whose `GridTooltip` shows a `data-tooltip-content` in place of a tooltip of its own. */
 export const GridTooltipContext = createContext(false);
 
-// A header that `useStickyHeader` fixed to the top has a sticky bar above it: its tooltip opens below.
-const sideOf = (cell: HTMLElement) => {
-  if (cell.getAttribute('role') !== 'columnheader') return 'right';
-  return cell.style.position === 'fixed' ? 'bottom' : 'top';
-};
-
 /** Shows a cell's or header's `data-tooltip-content` from listeners on the grid: a hover renders this tooltip alone, never the grid. */
 export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
   const [shown, setShown] = useState<{ cell: HTMLElement; text: string } | null>(null);
@@ -106,4 +100,10 @@ export function GridTooltip({ grid }: { grid: HTMLElement | null }) {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+// A header that `useStickyHeader` fixed to the top has a sticky bar above it: its tooltip opens below.
+function sideOf(cell: HTMLElement) {
+  if (cell.getAttribute('role') !== 'columnheader') return 'right';
+  return cell.style.position === 'fixed' ? 'bottom' : 'top';
 }

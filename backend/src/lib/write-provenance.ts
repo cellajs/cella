@@ -25,34 +25,11 @@ export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 /** One GeoIP lookup per request, however many transactions it writes. */
 const ipLookups = new WeakMap<Context<Env>, Promise<IpLookup>>();
 
-const activeSpanContext = () => {
-  const spanContext = trace.getActiveSpan()?.spanContext();
-  return spanContext && isSpanContextValid(spanContext) ? spanContext : undefined;
-};
-
-/** A request's source details in the shape its session stores: the IP only hashed, and only with an actor. */
-const requestSourceDetails = async (ctx: RequestContext, actorId: string | null): Promise<SourceDetails> => {
-  const rawIp = getIp(ctx);
-  const lookup = ipLookups.get(ctx) ?? lookupIp(rawIp);
-  ipLookups.set(ctx, lookup);
-  const { regionCode, asn } = await lookup;
-  const subnet = rawIp ? toSubnet(rawIp) : null;
-  const { browser, os } = requestDevice(ctx);
-  return {
-    ipHash: rawIp && actorId ? hashIpForUser(rawIp, actorId) : undefined,
-    ipSubnetHash: subnet ? hashSubnet(subnet) : undefined,
-    country: regionCode ?? undefined,
-    asn: asn ?? undefined,
-    browser: browser ?? undefined,
-    os: os ?? undefined,
-  };
-};
-
 /**
  * The provenance of the ambient request or job, null outside both.
  * @param actorOverride - Actor id to record when the request has not authenticated one yet (e.g. sign-in).
  */
-export const currentWriteProvenance = async (actorOverride?: string): Promise<WriteProvenance | null> => {
+export async function currentWriteProvenance(actorOverride?: string): Promise<WriteProvenance | null> {
   const ctx = ambientRequest();
   if (ctx) {
     const { actor, requestId } = ctx.var;
@@ -84,13 +61,36 @@ export const currentWriteProvenance = async (actorOverride?: string): Promise<Wr
     traceId: span?.traceId ?? null,
     sourceDetails: { job, spanId: span?.spanId },
   };
-};
+}
+
+function activeSpanContext() {
+  const spanContext = trace.getActiveSpan()?.spanContext();
+  return spanContext && isSpanContextValid(spanContext) ? spanContext : undefined;
+}
+
+/** A request's source details in the shape its session stores: the IP only hashed, and only with an actor. */
+async function requestSourceDetails(ctx: RequestContext, actorId: string | null): Promise<SourceDetails> {
+  const rawIp = getIp(ctx);
+  const lookup = ipLookups.get(ctx) ?? lookupIp(rawIp);
+  ipLookups.set(ctx, lookup);
+  const { regionCode, asn } = await lookup;
+  const subnet = rawIp ? toSubnet(rawIp) : null;
+  const { browser, os } = requestDevice(ctx);
+  return {
+    ipHash: rawIp && actorId ? hashIpForUser(rawIp, actorId) : undefined,
+    ipSubnetHash: subnet ? hashSubnet(subnet) : undefined,
+    country: regionCode ?? undefined,
+    asn: asn ?? undefined,
+    browser: browser ?? undefined,
+    os: os ?? undefined,
+  };
+}
 
 /**
  * The JSON text of the provenance a write transaction emits.
  * @returns Null outside a request and a job: the transaction emits nothing and CDC records `source: 'none'`.
  */
-export const writeProvenanceMessage = async (): Promise<string | null> => {
+export async function writeProvenanceMessage(): Promise<string | null> {
   const provenance = await currentWriteProvenance();
   return provenance && JSON.stringify(provenance);
-};
+}

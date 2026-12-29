@@ -36,11 +36,11 @@ export const mockActorRef = (key = 'actor-ref:default', id?: string) =>
   });
 
 /** Resolves the stored writer ids of a row to the references its response carries. */
-export const mockActorRefs = (row: { createdBy: string | null; updatedBy: string | null }, key: string) => {
+export function mockActorRefs(row: { createdBy: string | null; updatedBy: string | null }, key: string) {
   const createdBy = row.createdBy ? mockActorRef(`${key}:created-by`, row.createdBy) : null;
   const updatedBy = row.updatedBy === row.createdBy ? createdBy : row.updatedBy ? mockActorRef(`${key}:updated-by`, row.updatedBy) : null;
   return { createdBy, updatedBy };
-};
+}
 
 /** Must be called within withFakerSeed(). */
 const mockMinimalBase = <T extends string>(entityType: T, naming: () => { name: string; slug: string }, id?: string) => ({

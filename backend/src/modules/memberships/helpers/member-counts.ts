@@ -45,24 +45,13 @@ export type MemberCountReads = Record<MemberCountProductType, SQL>;
 export const memberCountReads = (ctx: OrganizationIdContext & AccessContext): MemberCountReads =>
   recordFromKeys(appConfig.memberCountProductTypes, (type) => listedProductsWhere(ctx, getEntityTable(type)));
 
-const existingAuthoredWhere = (productType: MemberCountProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) => {
-  const t = memberCountTable(productType);
-  return and(
-    eq(t.createdBy, usersTable.id),
-    // Names the organization: a `(created_by, organization_id)` index serves the count at every channel level.
-    readable,
-    ...(channelType === 'organization' ? [] : [rowsBelowWhere(t, productType, channelId)]),
-    isNull(t.deletedAt),
-  );
-};
-
 const newestActivityAt = (t: MemberCountTable): PgColumn => t.publishedAt ?? t.createdAt;
 
 /**
  * Select fragment, to run under `tenantRead`; a product count takes only rows the caller may list (`reads`).
  * A membership count shows only if the caller reads all channels of its type and every person below the viewed channel.
  */
-export const memberCountsSelect = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, reads: MemberCountReads) => {
+export function memberCountsSelect(access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, reads: MemberCountReads) {
   const channelId = channel.id;
   // Membership rows carry the viewed channel's id column: `insertMemberships` fills it at every level.
   const scopeColumn = getColumns(membershipsTable)[entityIdColumnKey(channelType)].name;
@@ -95,19 +84,30 @@ export const memberCountsSelect = (access: Access<ActorBinding>, channelType: Ch
     products: sql<Record<MemberCountProductType, number>>`json_build_object(${sql.join(productPairs, sql`, `)})`,
     activity: sql<Record<MemberCountProductType, number | null>>`json_build_object(${sql.join(activityPairs, sql`, `)})`,
   };
-};
+}
+
+function existingAuthoredWhere(productType: MemberCountProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) {
+  const t = memberCountTable(productType);
+  return and(
+    eq(t.createdBy, usersTable.id),
+    // Names the organization: a `(created_by, organization_id)` index serves the count at every channel level.
+    readable,
+    ...(channelType === 'organization' ? [] : [rowsBelowWhere(t, productType, channelId)]),
+    isNull(t.deletedAt),
+  );
+}
 
 /**
  * ORDER BY for `orderBy=lastPostedAt` over the rows the caller may list (`reads`), to run under `tenantRead`.
  * A member who never posted sorts as -infinity, last under the default DESC: a plain DESC puts NULLS FIRST in Postgres.
  */
-export const lastPostedAtOrder = (channelType: ChannelEntityType, channelId: string, reads: MemberCountReads) => {
+export function lastPostedAtOrder(channelType: ChannelEntityType, channelId: string, reads: MemberCountReads) {
   const primary = appConfig.memberCountProductTypes[0];
   if (!primary) return sql`'-infinity'`;
   const table = memberCountTable(primary);
   return sql`coalesce((SELECT max(${newestActivityAt(table)}) FROM ${table}
     WHERE ${existingAuthoredWhere(primary, channelType, channelId, reads[primary])}), '-infinity')`;
-};
+}
 
 /** Response shape of `member.counts`; a membership key is absent unless the caller reads that channel type whole. */
 export const memberCountsSchema = z.object({

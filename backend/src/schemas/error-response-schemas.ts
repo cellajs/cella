@@ -160,7 +160,7 @@ export const sharedErrorResponses = Object.fromEntries(
 export const errorResponseComponents: ReadonlyMap<string, string> = new Map(errorResponseOptions.map(({ name, description }) => [name, description]));
 
 /** Registers each error body under `components/schemas` and its response with headers under `components/responses`. */
-export const registerAllErrorResponses = (registry: OpenAPIRegistry) => {
+export function registerAllErrorResponses(registry: OpenAPIRegistry) {
   for (const option of [...errorResponseOptions, serviceUnavailableOption]) {
     registry.register(option.name, option.code === 503 ? errorBodySchema(option) : sharedErrorResponses[option.code].content[problemJsonType].schema);
     registry.registerComponent('responses', option.name, {
@@ -169,4 +169,4 @@ export const registerAllErrorResponses = (registry: OpenAPIRegistry) => {
       content: { [problemJsonType]: { schema: { $ref: `#/components/schemas/${option.name}` } } },
     });
   }
-};
+}

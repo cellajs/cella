@@ -20,25 +20,6 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-crash'), 'DebugCrash') : () => null;
 
-function AppContent() {
-  return (
-    <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
-      <div
-        id="app-content"
-        className="relative flex min-h-svh min-w-0 flex-1 flex-col max-sm:not-in-[.floating-nav]:min-h-[calc(100svh-4rem-var(--bottom-inset))]"
-      >
-        <main id={focusTargets.content} tabIndex={-1} className="focus-view-scope flex flex-1 flex-col focus:outline-hidden">
-          <Alerter slot="app.alerts" />
-          <Outlet />
-          <Suspense fallback={null}>
-            <DebugCrash site="content" />
-          </Suspense>
-        </main>
-      </div>
-    </ErrorBoundary>
-  );
-}
-
 export function AppLayout() {
   // Blank once the session ends, until the next page loads: every page below reads the user.
   const signedIn = useUserStore((state) => state.user !== null);
@@ -70,5 +51,24 @@ export function AppLayout() {
       </ErrorBoundary>
       {appConfig.navigation.navBar && <BackToStart />}
     </div>
+  );
+}
+
+function AppContent() {
+  return (
+    <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
+      <div
+        id="app-content"
+        className="relative flex min-h-svh min-w-0 flex-1 flex-col max-sm:not-in-[.floating-nav]:min-h-[calc(100svh-4rem-var(--bottom-inset))]"
+      >
+        <main id={focusTargets.content} tabIndex={-1} className="focus-view-scope flex flex-1 flex-col focus:outline-hidden">
+          <Alerter slot="app.alerts" />
+          <Outlet />
+          <Suspense fallback={null}>
+            <DebugCrash site="content" />
+          </Suspense>
+        </main>
+      </div>
+    </ErrorBoundary>
   );
 }

@@ -4,7 +4,7 @@ import { parseBlocks, textFromBlock } from 'shared/documents/text-from-block';
 import { maxLength } from '#/db/utils/constraints';
 
 /** Lowercased, deduplicated words with hyphen and apostrophe forms, cut at a word to fit the `keywords` column. */
-export const extractKeywords = (...inputs: (string | null | undefined)[]): string => {
+export function extractKeywords(...inputs: (string | null | undefined)[]): string {
   const combined = inputs.filter(Boolean).join(' ');
 
   const regex = /[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)?/gu;
@@ -36,9 +36,9 @@ export const extractKeywords = (...inputs: (string | null | undefined)[]): strin
     length += 1 + word.length;
   }
   return kept.join(' ');
-};
+}
 
 /** The keywords of a stored BlockNote JSON document and of `extras`; a body that is no block document adds none. */
-export const extractKeywordsFromBlocks = (blocksJson: string, ...extras: (string | null | undefined)[]): string => {
+export function extractKeywordsFromBlocks(blocksJson: string, ...extras: (string | null | undefined)[]): string {
   return extractKeywords((parseBlocks(blocksJson) ?? []).map(textFromBlock).join(' ').trim(), ...extras);
-};
+}

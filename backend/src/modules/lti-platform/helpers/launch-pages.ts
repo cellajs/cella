@@ -10,15 +10,15 @@ const submitScript = 'document.forms[0].submit();';
 const launchFrameAncestors = "'self'";
 
 /** A page that posts `fields` to `action` on load; the post and any redirect after it go to `formOrigins` alone. */
-export const autoPostPage = (
+export function autoPostPage(
   ctx: RequestContext,
   { action, fields, formOrigins }: { action: string; fields: Record<string, string>; formOrigins: string[] },
-) => {
+) {
   const body = html`<form method="post" action="${action}">
       ${Object.entries(fields).map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`)}
     </form>`;
   return protocolPage(ctx, { body, script: submitScript, frameAncestors: launchFrameAncestors, formAction: formOrigins.join(' ') });
-};
+}
 
 /** Shows a rejected launch's error title and text in the frame, for a rejection no URL of the LTI tool may receive. */
 export const launchRejectionPage = (ctx: RequestContext, err: unknown) => rejectionPage(ctx, err, launchFrameAncestors);

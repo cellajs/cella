@@ -22,7 +22,7 @@ type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Ex
 export const jsonLines = (rows: readonly unknown[]): string => rows.map((row) => `${JSON.stringify(row)}\n`).join('');
 
 /** JSON Lines in parts of at most `maxPartBytes` UTF-8 bytes, a longer line alone in its part; none for no rows. */
-export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): string[] => {
+export function jsonLinesParts(rows: readonly unknown[], maxPartBytes: number): string[] {
   const parts: string[] = [];
   let lines: string[] = [];
   let bytes = 0;
@@ -39,7 +39,7 @@ export const jsonLinesParts = (rows: readonly unknown[], maxPartBytes: number): 
   }
   if (lines.length) parts.push(lines.join(''));
   return parts;
-};
+}
 
 /** A bundle's entries and the manifest content its source returned once done. */
 export async function collectBundle(

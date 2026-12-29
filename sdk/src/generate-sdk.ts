@@ -21,113 +21,8 @@ const finalOutputPath = resolve(sdkDir, 'gen');
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Prevents concurrent runs: waits out a lock held by a live process, up to `maxWaitMs`. */
-const acquireLock = async (maxWaitMs = 30000): Promise<boolean> => {
-  const startTime = Date.now();
-  const pid = process.pid.toString();
-
-  while (Date.now() - startTime < maxWaitMs) {
-    if (!existsSync(lockFilePath)) {
-      try {
-        writeFileSync(lockFilePath, pid, { flag: 'wx' });
-        return true;
-      } catch {
-        // Another process created the lock between the check and the write: wait and retry.
-        await delay(100);
-        continue;
-      }
-    }
-
-    try {
-      const lockPid = readFileSync(lockFilePath, 'utf-8').trim();
-      const lockPidNum = Number.parseInt(lockPid, 10);
-
-      try {
-        process.kill(lockPidNum, 0); // Signal 0 just checks if process exists
-        await delay(200);
-      } catch {
-        // Process is dead, remove stale lock
-        rmSync(lockFilePath, { force: true });
-      }
-    } catch {
-      rmSync(lockFilePath, { force: true });
-    }
-  }
-
-  return false;
-};
-
-const releaseLock = () => {
-  try {
-    rmSync(lockFilePath, { force: true });
-  } catch {
-    // Ignore errors during cleanup
-  }
-};
-
-const getFilesRecursively = (dir: string): string[] => {
-  const files: string[] = [];
-  const entries = readdirSync(dir, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const fullPath = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...getFilesRecursively(fullPath));
-    } else {
-      files.push(fullPath);
-    }
-  }
-
-  return files;
-};
-
-const hashDirectory = (dir: string): string => {
-  if (!existsSync(dir)) return '';
-
-  const hash = createHash('sha256');
-  const files = getFilesRecursively(dir);
-
-  for (const file of files.sort()) {
-    const relativePath = file.slice(dir.length);
-    const content = readFileSync(file, 'utf-8');
-    hash.update(`${relativePath}:${content}`);
-  }
-
-  return hash.digest('hex');
-};
-
-const hashSpec = (): string => {
-  try {
-    const content = readFileSync(specPath, 'utf-8');
-    return createHash('sha256').update(content).digest('hex');
-  } catch {
-    return '';
-  }
-};
-
-const readStoredHash = (): string => {
-  try {
-    return readFileSync(specHashFile, 'utf-8').trim();
-  } catch {
-    return '';
-  }
-};
-
-const saveSpecHash = () => {
-  try {
-    const hash = hashSpec();
-    if (hash) writeFileSync(specHashFile, hash, 'utf-8');
-  } catch {}
-};
-
-const specChanged = (): boolean => {
-  const current = hashSpec();
-  if (!current) return true;
-  return current !== readStoredHash();
-};
-
 /** Generates into a temp folder and writes `sdk/gen` only when the output differs: an unchanged run triggers no HMR. */
-export const generateSdk = async () => {
+export async function generateSdk() {
   const lockAcquired = await acquireLock();
   if (!lockAcquired) throw new Error('Another process is generating the SDK: waited too long for its lock');
 
@@ -210,7 +105,98 @@ export const generateSdk = async () => {
     if (existsSync(tempOutputPath)) rmSync(tempOutputPath, { recursive: true });
     releaseLock();
   }
-};
+}
+
+/** Prevents concurrent runs: waits out a lock held by a live process, up to `maxWaitMs`. */
+async function acquireLock(maxWaitMs = 30000): Promise<boolean> {
+  const startTime = Date.now();
+  const pid = process.pid.toString();
+
+  while (Date.now() - startTime < maxWaitMs) {
+    if (!existsSync(lockFilePath)) {
+      try {
+        writeFileSync(lockFilePath, pid, { flag: 'wx' });
+        return true;
+      } catch {
+        // Another process created the lock between the check and the write: wait and retry.
+        await delay(100);
+        continue;
+      }
+    }
+
+    try {
+      const lockPid = readFileSync(lockFilePath, 'utf-8').trim();
+      const lockPidNum = Number.parseInt(lockPid, 10);
+
+      try {
+        process.kill(lockPidNum, 0); // Signal 0 just checks if process exists
+        await delay(200);
+      } catch {
+        // Process is dead, remove stale lock
+        rmSync(lockFilePath, { force: true });
+      }
+    } catch {
+      rmSync(lockFilePath, { force: true });
+    }
+  }
+
+  return false;
+}
+
+function hashDirectory(dir: string): string {
+  if (!existsSync(dir)) return '';
+
+  const hash = createHash('sha256');
+  const files = getFilesRecursively(dir);
+
+  for (const file of files.sort()) {
+    const relativePath = file.slice(dir.length);
+    const content = readFileSync(file, 'utf-8');
+    hash.update(`${relativePath}:${content}`);
+  }
+
+  return hash.digest('hex');
+}
+
+function getFilesRecursively(dir: string): string[] {
+  const files: string[] = [];
+  const entries = readdirSync(dir, { withFileTypes: true });
+
+  for (const entry of entries) {
+    const fullPath = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...getFilesRecursively(fullPath));
+    } else {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
+function saveSpecHash() {
+  try {
+    const hash = hashSpec();
+    if (hash) writeFileSync(specHashFile, hash, 'utf-8');
+  } catch {}
+}
+
+function hashSpec(): string {
+  try {
+    const content = readFileSync(specPath, 'utf-8');
+    return createHash('sha256').update(content).digest('hex');
+  } catch {
+    return '';
+  }
+}
+
+function releaseLock() {
+  try {
+    rmSync(lockFilePath, { force: true });
+  } catch {
+    // Ignore errors during cleanup
+  }
+}
 
 if (process.argv.includes('--watch')) {
   let running = false;
@@ -272,4 +258,18 @@ if (process.argv.includes('--watch')) {
 
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+}
+
+function specChanged(): boolean {
+  const current = hashSpec();
+  if (!current) return true;
+  return current !== readStoredHash();
+}
+
+function readStoredHash(): string {
+  try {
+    return readFileSync(specHashFile, 'utf-8').trim();
+  } catch {
+    return '';
+  }
 }

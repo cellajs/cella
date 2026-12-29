@@ -16,12 +16,7 @@ import type { OperationSearch } from '~/modules/docs/types';
 import { usePrerenderTrigger } from '~/modules/docs/use-prerender';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 
-/** Reads the router state: the sidebar sits in the docs layout, outside the operations route. */
-function useOperationSearch(): OperationSearch {
-  const q = useRouterState({ select: (state) => state.location.search.q });
-  const filter = useRouterState({ select: (state) => state.location.search.filter });
-  return { q, filter };
-}
+export const OperationItem = memo(OperationItemBase);
 
 function OperationItemBase({ operation, isActive }: { operation: GenOperationSummary; isActive: boolean }) {
   const search = useOperationSearch();
@@ -37,7 +32,12 @@ function OperationItemBase({ operation, isActive }: { operation: GenOperationSum
   );
 }
 
-export const OperationItem = memo(OperationItemBase);
+/** Reads the router state: the sidebar sits in the docs layout, outside the operations route. */
+function useOperationSearch(): OperationSearch {
+  const q = useRouterState({ select: (state) => state.location.search.q });
+  const filter = useRouterState({ select: (state) => state.location.search.filter });
+  return { q, filter };
+}
 
 const itemKey = (op: GenOperationSummary) => op.hash;
 const renderItem = (op: GenOperationSummary, isActive: boolean) => <OperationItem operation={op} isActive={isActive} />;

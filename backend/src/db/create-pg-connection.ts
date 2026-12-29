@@ -78,7 +78,7 @@ const queryLoggers = new WeakMap<DB, Logger>();
  * @param url - Its libpq TLS parameters are dropped: `sslCa` alone decides TLS.
  * @returns The client; its pool opens a connection on the first query.
  */
-export const createPgConnection = (url: string, { max, sslCa, debug = false, sessionTimeouts, name = 'database' }: CreatePgConnectionOpts): DB => {
+export function createPgConnection(url: string, { max, sslCa, debug = false, sessionTimeouts, name = 'database' }: CreatePgConnectionOpts): DB {
   const logger = debug && appConfig.mode === 'development' ? new DefaultLogger() : undefined;
   const db = pgDrizzle({
     connection: {
@@ -105,7 +105,7 @@ export const createPgConnection = (url: string, { max, sslCa, debug = false, ses
   // An idle connection the server ends (restart, failover) errors here; unhandled, the error ends the process.
   db.$client.on('error', (error: Error) => console.warn(`Pool ${name} dropped an idle connection: ${error.message}`));
   return db;
-};
+}
 
 const transactionTracer = trace.getTracer('app-db');
 
@@ -127,21 +127,6 @@ export async function transactionOpenedWith<T>(db: DB, opening: string, fn: (tx:
     return await runTransaction(db, pool, span, opening, fn);
   } finally {
     span?.end();
-  }
-}
-
-/**
- * Runs one of a transaction's own calls outside the active span, where the pg instrumentation records no span, and
- * writes its duration in ms on the transaction's span. Without that span the call runs as it is.
- */
-async function timedOnSpan<T>(span: Span | undefined, attribute: string, call: () => Promise<T>): Promise<T> {
-  if (!span) return call();
-  const start = performance.now();
-  try {
-    return await context.with(trace.deleteSpan(context.active()), call);
-  } finally {
-    // Whole microseconds: a monitor's scrub can take the 17 digits of a raw double for a card number.
-    span.setAttribute(attribute, Math.round((performance.now() - start) * 1000) / 1000);
   }
 }
 
@@ -181,6 +166,21 @@ async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, ope
   } finally {
     if (!broken) client.off('error', onError);
     client.release(broken);
+  }
+}
+
+/**
+ * Runs one of a transaction's own calls outside the active span, where the pg instrumentation records no span, and
+ * writes its duration in ms on the transaction's span. Without that span the call runs as it is.
+ */
+async function timedOnSpan<T>(span: Span | undefined, attribute: string, call: () => Promise<T>): Promise<T> {
+  if (!span) return call();
+  const start = performance.now();
+  try {
+    return await context.with(trace.deleteSpan(context.active()), call);
+  } finally {
+    // Whole microseconds: a monitor's scrub can take the 17 digits of a raw double for a card number.
+    span.setAttribute(attribute, Math.round((performance.now() - start) * 1000) / 1000);
   }
 }
 

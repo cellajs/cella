@@ -13,7 +13,7 @@ const throttleMs = 5 * 60 * 1000;
 const lastStamped = new TTLCache<number>({ maxEntries: 50_000, defaultTtlMs: throttleMs });
 
 /** Writes `lastSeenAt` at most once per `throttleMs`; a failed write is not retried within the window. */
-export const updateLastSeenAt = (actorId: string): void => {
+export function updateLastSeenAt(actorId: string): void {
   const now = Date.now();
   const last = lastStamped.get(actorId);
   if (last !== undefined && now - last < throttleMs) return;
@@ -25,4 +25,4 @@ export const updateLastSeenAt = (actorId: string): void => {
     .set({ lastSeenAt: getIsoDate() })
     .where(eq(actorsTable.id, actorId))
     .catch((err) => log.warn('Last seen stamp failed', { actorId, err }));
-};
+}

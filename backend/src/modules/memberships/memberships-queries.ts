@@ -27,13 +27,13 @@ import { getOrderColumns } from '#/utils/order-column';
 import { searchWhere } from '#/utils/text-search-where';
 
 /** The number of memberships of one channel. */
-export const countMembershipsByChannel = async (ctx: DbContext, { channelType, channelId }: Pick<MembershipModel, 'channelType' | 'channelId'>) => {
+export async function countMembershipsByChannel(ctx: DbContext, { channelType, channelId }: Pick<MembershipModel, 'channelType' | 'channelId'>) {
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
     .from(membershipsTable)
     .where(and(eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, channelId)));
   return total;
-};
+}
 
 interface FindInviteeAccountsOpts {
   emails: string[];
@@ -44,7 +44,7 @@ interface FindInviteeAccountsOpts {
 }
 
 /** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
-export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) => {
+export async function findInviteeAccounts(ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) {
   const { emails, channelType, channelId, access } = opts;
   const { db, organizationId } = ctx.var;
   const orgMemberships = alias(membershipsTable, 'org_memberships');
@@ -77,20 +77,20 @@ export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'd
       and(eq(orgMemberships.userId, usersTable.id), eq(orgMemberships.channelType, 'organization'), eq(orgMemberships.channelId, organizationId)),
     )
     .where(inArray(emailsTable.email, emails));
-};
+}
 
 /** Each account's name and language code, keyed by user id. */
-export const findAccountNamesAndLanguages = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
+export async function findAccountNamesAndLanguages(ctx: DbContext, { userIds }: { userIds: string[] }) {
   if (!userIds.length) return new Map<string, { name: string; languageCode: string }>();
   const rows = await ctx.var.db
     .select({ id: usersTable.id, name: usersTable.name, languageCode: usersTable.languageCode })
     .from(usersTable)
     .where(inArray(usersTable.id, userIds));
   return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
-};
+}
 
 /** A membership of the request's organization by id; one of another organization counts as missing. */
-export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }: { membershipId: string }) => {
+export async function findMembershipByIdInOrg(ctx: OrgContext, { membershipId }: { membershipId: string }) {
   const { db, organizationId } = ctx.var;
   const rows = await db
     .select(membershipBaseSelect)
@@ -98,7 +98,7 @@ export const findMembershipByIdInOrg = async (ctx: OrgContext, { membershipId }:
     .where(and(eq(membershipsTable.id, membershipId), eq(membershipsTable.organizationId, organizationId)))
     .limit(1);
   return rows.at(0);
-};
+}
 
 /** The channel's memberships of these users, as `MembershipBase`; a user without one has no row. */
 export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userIds, channelId }: { userIds: string[]; channelId: string }) =>
@@ -117,24 +117,24 @@ export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organiza
     .for('no key update');
 
 /** Sets the role, with no organization filter: the caller has read the row. */
-export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) => {
+export async function updateMembershipRole(ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) {
   await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(membershipsTable)
       .set({ role, ...updateStamps(by) })
       .where(eq(membershipsTable.id, id)),
   );
-};
+}
 
 /**
  * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
  * @returns Every membership it deleted.
  * @throws AppError 409 `write_conflict` when a row listed with its role has gone or holds another: nothing is deleted.
  */
-export const deleteMembershipsByIds = async (
+export async function deleteMembershipsByIds(
   ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
   { rows }: { rows: { id: string; checkedRole?: EntityRole }[] },
-) => {
+) {
   // Without this return, the conditions below would match every membership of the organization.
   if (!rows.length) return [];
   const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
@@ -165,14 +165,14 @@ export const deleteMembershipsByIds = async (
     await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
     return deleted;
   });
-};
+}
 
 /**
  * Deletes an organization membership still at `role` whose user holds no other membership in the organization.
  * Checked in the delete itself: a membership or role committed since the caller's read keeps the row.
  * @returns The membership it deleted, undefined when the row stays.
  */
-export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, role }: { id: string; role: EntityRole }) => {
+export async function deleteLoneOrganizationMembership(ctx: DbContext, { id, role }: { id: string; role: EntityRole }) {
   const others = alias(membershipsTable, 'others');
   const gone = await writeTransaction(ctx, ({ var: { db } }) => {
     const otherMembership = db
@@ -198,13 +198,13 @@ export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, rol
       .returning();
   });
   return gone.at(0);
-};
+}
 
 /** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
-export const updateMembership = async (
+export async function updateMembership(
   ctx: OrgContext,
   { id, values, checkedRole }: { id: string; values: Partial<InsertMembershipModel>; checkedRole?: EntityRole },
-) => {
+) {
   const rows = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
     db
       .update(membershipsTable)
@@ -219,7 +219,7 @@ export const updateMembership = async (
       .returning(),
   );
   return rows.at(0) ?? null;
-};
+}
 
 interface FindMembersPageOpts extends OrderBy<typeof memberListQuerySchema> {
   organizationId: string;
@@ -241,7 +241,7 @@ interface FindMembersPageOpts extends OrderBy<typeof memberListQuerySchema> {
 }
 
 /** A page of a channel's members, each user with its membership, and the total. */
-export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts) => {
+export async function findMembersPage(ctx: DbContext, opts: FindMembersPageOpts) {
   const { db } = ctx.var;
   const { organizationId, channel, channelType, access, countReads, q, field, direction, offset, limit, role, userIds, includeCounts, includeMfa } =
     opts;
@@ -297,7 +297,7 @@ export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts)
     .where(and(...membersFilters, search));
 
   return resolveListTotal(itemsQuery, cappedTotal(db, rows), { limit, offset });
-};
+}
 
 interface FindMemberPreviewsByChannelsOpts {
   channelType: ChannelEntityType;
@@ -307,7 +307,7 @@ interface FindMemberPreviewsByChannelsOpts {
 }
 
 /** The first `limit` members at `role` per channel, oldest first; overflow counts come from `m:c:{role}` counters. */
-export const findMemberPreviewsByChannels = async (ctx: DbContext, { channelType, channelIds, role, limit }: FindMemberPreviewsByChannelsOpts) => {
+export async function findMemberPreviewsByChannels(ctx: DbContext, { channelType, channelIds, role, limit }: FindMemberPreviewsByChannelsOpts) {
   const { db } = ctx.var;
   const previews = new Map<string, UserMinimalBase[]>();
   if (!channelIds.length) return previews;
@@ -336,17 +336,17 @@ export const findMemberPreviewsByChannels = async (ctx: DbContext, { channelType
   for (const { channelId, ...user } of rows) previews.getOrInsertComputed(channelId, () => []).push(toMinimalBase('user', user));
 
   return previews;
-};
+}
 
 /** Each user's highest membership `displayOrder`, the baseline for the next; a user without memberships has no row. */
-export const findMaxDisplayOrders = async (ctx: DbContext, { userIds }: { userIds: string[] }) => {
+export async function findMaxDisplayOrders(ctx: DbContext, { userIds }: { userIds: string[] }) {
   // Grouped by user, so max() covers at least one notNull displayOrder: drizzle's max() would type it nullable.
   return ctx.var.db
     .select({ userId: membershipsTable.userId, maxOrder: sql<number>`max(${membershipsTable.displayOrder})`.mapWith(Number) })
     .from(membershipsTable)
     .where(inArray(membershipsTable.userId, userIds))
     .groupBy(membershipsTable.userId);
-};
+}
 
 interface InsertMembershipRowsOpts {
   values: InsertMembershipModel[];
@@ -395,32 +395,29 @@ interface TenantMembersOpts {
 }
 
 /** Whether the user holds a membership in the tenant, whether or not the tenant admits their sign-in. */
-export const holdsMembershipInTenant = async (
-  ctx: DbContext,
-  { userId, organizationId }: TenantMembersOpts & { userId: string },
-): Promise<boolean> => {
+export async function holdsMembershipInTenant(ctx: DbContext, { userId, organizationId }: TenantMembersOpts & { userId: string }): Promise<boolean> {
   const [row] = await ctx.var.db
     .select({ id: membershipsTable.id })
     .from(membershipsTable)
     .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, organizationId)))
     .limit(1);
   return !!row;
-};
+}
 
 /** The ids of the users who hold a membership in the tenant, each once. */
-export const findMemberUserIdsByTenant = async (ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> => {
+export async function findMemberUserIdsByTenant(ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> {
   const rows = await ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId })
     .from(membershipsTable)
     .where(eq(membershipsTable.organizationId, organizationId));
   return rows.map(({ userId }) => userId);
-};
+}
 
 /**
  * Gives each tenant member a new `actors.bindings_version`: no membership trigger sees a tenant status change.
  * @returns The members' user ids.
  */
-export const bumpTenantBindingsVersions = async (ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> => {
+export async function bumpTenantBindingsVersions(ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> {
   const bumped = await ctx.var.db
     .update(actorsTable)
     .set({ bindingsVersion: sql`gen_random_uuid()` })
@@ -432,13 +429,13 @@ export const bumpTenantBindingsVersions = async (ctx: DbContext, { organizationI
     )
     .returning({ id: actorsTable.id });
   return bumped.map(({ id }) => id);
-};
+}
 
 /** The organizations in which the caller sees the user: where it may read one of the user's membership rows. */
-export const findOrganizationIdsWhereSeen = async (ctx: DbContext, { userId, access }: { userId: string; access: Access<ActorBinding> }) => {
+export async function findOrganizationIdsWhereSeen(ctx: DbContext, { userId, access }: { userId: string; access: Access<ActorBinding> }) {
   const rows = await ctx.var.db
     .selectDistinct({ organizationId: membershipsTable.organizationId })
     .from(membershipsTable)
     .where(and(eq(membershipsTable.userId, userId), readableMembershipsWhere(access)));
   return rows.map(({ organizationId }) => organizationId);
-};
+}

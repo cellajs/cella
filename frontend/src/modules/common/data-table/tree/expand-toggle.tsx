@@ -36,22 +36,6 @@ const strokeThin = 1;
 /** Half the `size-5` chevron's height; elbows stop this far from the row center to clear the chevron. */
 const chevronHalf = 10;
 
-/** Draw a vertical-tangent elbow from the previous row's track to the chevron's unclipped top edge. */
-function elbowAbovePath(xStart: number, xEnd: number, rowHeight: number): string {
-  const yEnd = rowHeight / 2 - chevronHalf;
-  const yStem = yEnd / 2;
-  const midY = (yStem + yEnd) / 2;
-  return `M ${xStart} 0 V ${yStem} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yEnd}`;
-}
-
-/** Mirror of `elbowAbovePath` for the bottom half. */
-function elbowBelowPath(xStart: number, xEnd: number, rowHeight: number): string {
-  const yStart = rowHeight / 2 + chevronHalf;
-  const yStem = (yStart + rowHeight) / 2;
-  const midY = (yStem + yStart) / 2;
-  return `M ${xStart} ${yStart} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yStem} V ${rowHeight}`;
-}
-
 /** Root rows show only a chevron; deeper rows add solid or thin connector tracks and leaf bullets. */
 export function ExpandToggle({
   isExpanded,
@@ -157,4 +141,20 @@ export function ExpandToggle({
       ) : null}
     </span>
   );
+}
+
+/** Draw a vertical-tangent elbow from the previous row's track to the chevron's unclipped top edge. */
+function elbowAbovePath(xStart: number, xEnd: number, rowHeight: number): string {
+  const yEnd = rowHeight / 2 - chevronHalf;
+  const yStem = yEnd / 2;
+  const midY = (yStem + yEnd) / 2;
+  return `M ${xStart} 0 V ${yStem} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yEnd}`;
+}
+
+/** Mirror of `elbowAbovePath` for the bottom half. */
+function elbowBelowPath(xStart: number, xEnd: number, rowHeight: number): string {
+  const yStart = rowHeight / 2 + chevronHalf;
+  const yStem = (yStart + rowHeight) / 2;
+  const midY = (yStem + yStart) / 2;
+  return `M ${xStart} ${yStart} C ${xStart} ${midY}, ${xEnd} ${midY}, ${xEnd} ${yStem} V ${rowHeight}`;
 }

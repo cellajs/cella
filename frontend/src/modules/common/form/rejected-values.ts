@@ -27,14 +27,14 @@ unsavedStore.persist.onFinishHydration(() => {
 export const unsavedFormMeta = (formId: string): MutationMeta => ({ unsavedFormId: formId });
 
 /** The stored meta of a create an older client paused holds its form id under `draftFormId`. */
-export const unsavedFormIdOf = (meta: MutationMeta | undefined) => {
+export function unsavedFormIdOf(meta: MutationMeta | undefined) {
   if (!meta) return null;
   const { draftFormId } = asRecord(meta);
   return meta.unsavedFormId ?? (typeof draftFormId === 'string' ? draftFormId : null);
-};
+}
 
 /** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
-export const landRejectedValues = (formId: string) => {
+export function landRejectedValues(formId: string) {
   if (closingCopies.has(formId)) return;
   const { forms, resetForm, setForm } = unsavedStore.getState();
   const keys = Object.keys(forms).filter((key) => key.startsWith(waitingPrefix(formId)));
@@ -49,10 +49,10 @@ export const landRejectedValues = (formId: string) => {
     settleByUnsavedKey.delete(key);
     settle?.(key === landing);
   }
-};
+}
 
 /** Counts a submitted copy of a form as closing until the returned release, which lets its waiting creates land. */
-export const holdRejectedValues = (formId: string) => {
+export function holdRejectedValues(formId: string) {
   closingCopies.set(formId, (closingCopies.get(formId) ?? 0) + 1);
   let isReleased = false;
   return () => {
@@ -63,10 +63,10 @@ export const holdRejectedValues = (formId: string) => {
     else closingCopies.delete(formId);
     landRejectedValues(formId);
   };
-};
+}
 
 /** Keeps a rejected create's values for its form; `settle` hears whether they landed or wait behind unsaved values. */
-export const restoreRejectedValues = (formId: string, values: { id: string } & Record<string, unknown>, settle: (landed: boolean) => void) => {
+export function restoreRejectedValues(formId: string, values: { id: string } & Record<string, unknown>, settle: (landed: boolean) => void) {
   const store = () => {
     const key = `${waitingPrefix(formId)}${values.id}`;
     unsavedStore.getState().setForm(key, values);
@@ -84,4 +84,4 @@ export const restoreRejectedValues = (formId: string, values: { id: string } & R
   };
   const unsubscribe = unsavedStore.persist.onFinishHydration(storeOnce);
   const timer = setTimeout(storeOnce, longWaitMs);
-};
+}

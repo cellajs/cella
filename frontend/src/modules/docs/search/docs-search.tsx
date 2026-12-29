@@ -30,10 +30,6 @@ import { cn } from '~/utils/cn';
 export const docsSearchDialogId = 'docs-search';
 
 const methodOrder = ['get', 'post', 'put', 'patch', 'delete'];
-const methodRank = (method: string) => {
-  const index = methodOrder.indexOf(method);
-  return index === -1 ? methodOrder.length : index;
-};
 
 /** The filters with a value, as a recent search keeps them. */
 const chosenFilters = (filters: DocsSearchFilters): DocsSearchFilters =>
@@ -207,6 +203,11 @@ export function DocsSearch() {
       className="[--search-icon-size:1.25rem] [--search-icon-start:1rem]"
     />
   );
+}
+
+function methodRank(method: string) {
+  const index = methodOrder.indexOf(method);
+  return index === -1 ? methodOrder.length : index;
 }
 
 // Centered under the page row's icon column

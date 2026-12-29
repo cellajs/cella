@@ -22,28 +22,11 @@ const iconMaxPixels = 512;
 
 const charsetIn = (text: string) => /charset=["']?([\w-]+)/i.exec(text)?.[1];
 
-const decodePage = (bytes: Buffer, contentType: string): string => {
-  const label = charsetIn(contentType) ?? charsetIn(bytes.toString('latin1', 0, 2048)) ?? 'utf-8';
-  try {
-    return new TextDecoder(label).decode(bytes);
-  } catch {
-    return new TextDecoder().decode(bytes);
-  }
-};
-
-const iconSize = ({ rel = '', sizes = '' }: Record<string, string>): number | null => {
-  const rels = rel.toLowerCase().split(/\s+/);
-  const touch = rels.some((token) => token.startsWith('apple-touch-icon'));
-  if (!touch && !rels.includes('icon')) return null;
-  const declared = Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/gi)].map(([, side]) => Number(side)));
-  return declared || (touch ? 180 : 0);
-};
-
 /**
  * Reads a card from a page's head, OpenGraph first, then Twitter Cards; parsing stops at `</head>` or `<body>`.
  * @param pageUrl The URL that responded, which relative URLs resolve against.
  */
-export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string): PageHead => {
+export function extractHead(bytes: Buffer, contentType: string, pageUrl: string): PageHead {
   const meta = new Map<string, string>();
   const icons: { href: string; size: number }[] = [];
   let title = '';
@@ -82,4 +65,21 @@ export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string)
     icon: icon ? absolute(icon.href) : null,
     player: absolute(ogPlayer || first('twitter:player')),
   };
-};
+}
+
+function iconSize({ rel = '', sizes = '' }: Record<string, string>): number | null {
+  const rels = rel.toLowerCase().split(/\s+/);
+  const touch = rels.some((token) => token.startsWith('apple-touch-icon'));
+  if (!touch && !rels.includes('icon')) return null;
+  const declared = Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/gi)].map(([, side]) => Number(side)));
+  return declared || (touch ? 180 : 0);
+}
+
+function decodePage(bytes: Buffer, contentType: string): string {
+  const label = charsetIn(contentType) ?? charsetIn(bytes.toString('latin1', 0, 2048)) ?? 'utf-8';
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
+  }
+}

@@ -11,30 +11,6 @@ const storageLowUsedRatio = 0.9;
 const warnedKey = `${appConfig.slug}:storage-low-warned`;
 let warnedHere = false;
 
-// Deduplicates the warning across reloads within one browser tab session.
-function hasWarned(): boolean {
-  if (warnedHere) return true;
-  try {
-    return sessionStorage.getItem(warnedKey) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function rememberWarned() {
-  warnedHere = true;
-  try {
-    sessionStorage.setItem(warnedKey, '1');
-  } catch {
-    // Fall back to in-memory `warnedHere` when sessionStorage is unavailable.
-  }
-}
-
-function isStorageLow({ usage, quota }: StorageEstimate): boolean {
-  if (usage === undefined || !quota) return false;
-  return quota - usage < storageLowFreeBytes || usage / quota > storageLowUsedRatio;
-}
-
 /** Warns once per browser tab session when device storage is low or eviction limits cannot free space. */
 export async function warnOnStoragePressure({ limitsReached }: { limitsReached: boolean }): Promise<void> {
   if (hasWarned()) return;
@@ -50,4 +26,28 @@ export async function warnOnStoragePressure({ limitsReached }: { limitsReached: 
   if (!low || hasWarned()) return;
   rememberWarned();
   toaster.warning(i18n.t('c:storage_low.text'), { id: 'storage-low' });
+}
+
+// Deduplicates the warning across reloads within one browser tab session.
+function hasWarned(): boolean {
+  if (warnedHere) return true;
+  try {
+    return sessionStorage.getItem(warnedKey) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function isStorageLow({ usage, quota }: StorageEstimate): boolean {
+  if (usage === undefined || !quota) return false;
+  return quota - usage < storageLowFreeBytes || usage / quota > storageLowUsedRatio;
+}
+
+function rememberWarned() {
+  warnedHere = true;
+  try {
+    sessionStorage.setItem(warnedKey, '1');
+  } catch {
+    // Fall back to in-memory `warnedHere` when sessionStorage is unavailable.
+  }
 }

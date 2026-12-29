@@ -18,40 +18,48 @@ const retryWaitsMs = [1000, 3000];
 // Longer 429 delays fall back to email immediately for faster operator notification.
 const maxRetryAfterMs = 10_000;
 
+// Remembered for the process once the room took the bot: a later 403 on a send joins again.
+let connected = false;
+
+/**
+ * Tells the operator in the system room, or emails `company.email` when there is no room, no chat text or a failed post.
+ * @throws What the mailer throws when the email fails too.
+ */
+export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
+  template: EmailTemplateDef<TStatic>,
+  statics: NoInfer<TStatic>,
+  replyTo?: string,
+): Promise<void> {
+  const lng = appConfig.defaultLanguageCode;
+  const sendEmail = (emailStatics: TStatic) => mailer.sendEmails(template, emailStatics, [{ email: appConfig.company.email, lng }], replyTo);
+
+  const room = systemRoom();
+  const { chat } = template;
+  if (!room || !chat) return sendEmail(statics);
+
+  let reason: string | null;
+  try {
+    reason = await post(room, renderChatText(chat(lng, statics, await currentRequestDetails())));
+  } catch (err) {
+    // A fault in a chat text never costs the operator the message.
+    log.error('System room message failed', { err });
+    reason = 'error';
+  }
+  if (!reason) return;
+
+  log.warn('System room send failed', { reason, fallback: 'email' });
+  await sendEmail({ ...statics, deliveryNote: emailI18n.t('backend:email.delivery_note', { reason, lng }) });
+}
+
 interface SystemRoom {
   bot: MatrixBot;
   roomId: string;
 }
 
-const systemRoom = (): SystemRoom | null => {
+function systemRoom(): SystemRoom | null {
   const { matrix } = appConfig;
   const accessToken = env.MATRIX_ACCESS_TOKEN;
   return matrix && accessToken ? { bot: { homeserverUrl: matrix.homeserverUrl, accessToken }, roomId: matrix.systemRoomId } : null;
-};
-
-// Remembered for the process once the room took the bot: a later 403 on a send joins again.
-let connected = false;
-
-/**
- * Joins the bot to the room, accepting its invite, and checks that the room has no encryption.
- * @returns Null when the room takes messages, or the reason it does not: an `errcode` of `lib/matrix`, or `encrypted`.
- */
-async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
-  if (connected) return null;
-
-  const rooms = await joinedRooms(bot);
-  if (!rooms.ok) return rooms.errcode;
-  if (!rooms.data.joined_rooms.includes(roomId)) {
-    const joined = await join(bot, roomId);
-    if (!joined.ok) return joined.errcode;
-  }
-
-  const encryption = await fetchEncryption(bot, roomId);
-  if (!encryption.ok) return encryption.errcode;
-  if (encryption.data) return 'encrypted';
-
-  connected = true;
-  return null;
 }
 
 /**
@@ -85,33 +93,25 @@ async function post(room: SystemRoom, content: MatrixMessageContent): Promise<st
 }
 
 /**
- * Tells the operator in the system room, or emails `company.email` when there is no room, no chat text or a failed post.
- * @throws What the mailer throws when the email fails too.
+ * Joins the bot to the room, accepting its invite, and checks that the room has no encryption.
+ * @returns Null when the room takes messages, or the reason it does not: an `errcode` of `lib/matrix`, or `encrypted`.
  */
-export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
-  template: EmailTemplateDef<TStatic>,
-  statics: NoInfer<TStatic>,
-  replyTo?: string,
-): Promise<void> {
-  const lng = appConfig.defaultLanguageCode;
-  const sendEmail = (emailStatics: TStatic) => mailer.sendEmails(template, emailStatics, [{ email: appConfig.company.email, lng }], replyTo);
+async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
+  if (connected) return null;
 
-  const room = systemRoom();
-  const { chat } = template;
-  if (!room || !chat) return sendEmail(statics);
-
-  let reason: string | null;
-  try {
-    reason = await post(room, renderChatText(chat(lng, statics, await currentRequestDetails())));
-  } catch (err) {
-    // A fault in a chat text never costs the operator the message.
-    log.error('System room message failed', { err });
-    reason = 'error';
+  const rooms = await joinedRooms(bot);
+  if (!rooms.ok) return rooms.errcode;
+  if (!rooms.data.joined_rooms.includes(roomId)) {
+    const joined = await join(bot, roomId);
+    if (!joined.ok) return joined.errcode;
   }
-  if (!reason) return;
 
-  log.warn('System room send failed', { reason, fallback: 'email' });
-  await sendEmail({ ...statics, deliveryNote: emailI18n.t('backend:email.delivery_note', { reason, lng }) });
+  const encryption = await fetchEncryption(bot, roomId);
+  if (!encryption.ok) return encryption.errcode;
+  if (encryption.data) return 'encrypted';
+
+  connected = true;
+  return null;
 }
 
 /** Connects at boot, logging early whether the room takes messages; never throws. */

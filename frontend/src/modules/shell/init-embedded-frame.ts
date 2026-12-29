@@ -7,12 +7,6 @@ import { queryClient } from '~/query/query-client';
 import { router } from '~/routes/router';
 import { settleWithin, shortWaitMs } from '~/utils/waits';
 
-/** A page out of view on another site gets no animation frames. */
-const nextFrame = (callback: () => void) => {
-  if (isPageVisible()) requestAnimationFrame(callback);
-  else setTimeout(callback, 1000 / 60);
-};
-
 /** Resolves once a page has rendered and two frames in a row saw no route load and no fetch: its content is painted. */
 const firstContentShown = () =>
   new Promise<void>((resolve) => {
@@ -30,12 +24,6 @@ const firstContentShown = () =>
     nextFrame(check);
   });
 
-/** Media stops with the page out of view, as a tab that unmounts stops it; in a hidden browser tab it plays on. */
-const pauseMedia = () => {
-  if (isPageVisible() || document.hidden) return;
-  for (const media of document.querySelectorAll<HTMLMediaElement>('audio, video')) media.pause();
-};
-
 /** Pins an embedded page in the platform's page; under a platform that does not pin, the page scrolls in its own frame. */
 export async function initEmbeddedFrame() {
   if (!isEmbedded) return;
@@ -49,4 +37,16 @@ export async function initEmbeddedFrame() {
   // A page that keeps fetching shows anyway
   await settleWithin(shortWaitMs, shown);
   showInFrame();
+}
+
+/** A page out of view on another site gets no animation frames. */
+function nextFrame(callback: () => void) {
+  if (isPageVisible()) requestAnimationFrame(callback);
+  else setTimeout(callback, 1000 / 60);
+}
+
+/** Media stops with the page out of view, as a tab that unmounts stops it; in a hidden browser tab it plays on. */
+function pauseMedia() {
+  if (isPageVisible() || document.hidden) return;
+  for (const media of document.querySelectorAll<HTMLMediaElement>('audio, video')) media.pause();
 }

@@ -19,36 +19,6 @@ import { Drawer, DrawerContent, DrawerTitle } from '~/modules/ui/drawer';
 
 const hasDrawer = marketingNavConfig.length > 0 || !!appConfig.repositoryUrl;
 
-interface MarketingNavLinksProps {
-  onNavigate: () => void;
-}
-
-/** The config's page links; a hash link on the about page scrolls to its section in place. */
-function MarketingNavLinks({ onNavigate }: MarketingNavLinksProps) {
-  const { t } = useTranslation();
-  const isAboutPage = useIsAboutPage();
-
-  return marketingNavConfig.map(({ url, hash, id }) => (
-    <Button
-      key={id}
-      variant="ghost"
-      size="lg"
-      render={
-        <Link
-          to={url}
-          hash={hash}
-          onClick={(e) => {
-            if (hash && isAboutPage) scrollToSectionOnClick(e, hash);
-            onNavigate();
-          }}
-        />
-      }
-    >
-      {t(id)}
-    </Button>
-  ));
-}
-
 export function MarketingNav() {
   const { t } = useTranslation();
 
@@ -135,4 +105,34 @@ export function MarketingNav() {
       )}
     </>
   );
+}
+
+interface MarketingNavLinksProps {
+  onNavigate: () => void;
+}
+
+/** The config's page links; a hash link on the about page scrolls to its section in place. */
+function MarketingNavLinks({ onNavigate }: MarketingNavLinksProps) {
+  const { t } = useTranslation();
+  const isAboutPage = useIsAboutPage();
+
+  return marketingNavConfig.map(({ url, hash, id }) => (
+    <Button
+      key={id}
+      variant="ghost"
+      size="lg"
+      render={
+        <Link
+          to={url}
+          hash={hash}
+          onClick={(e) => {
+            if (hash && isAboutPage) scrollToSectionOnClick(e, hash);
+            onNavigate();
+          }}
+        />
+      }
+    >
+      {t(id)}
+    </Button>
+  ));
 }

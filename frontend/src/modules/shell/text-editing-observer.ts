@@ -1,16 +1,10 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 1694cbab)
 
-const isTextEditor = (element: Element | null) => {
-  if (!(element instanceof HTMLElement)) return false;
-  if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;
-  return element.isContentEditable;
-};
-
 /**
  * Unpins sticky and fixed UI: a keyboard shrinks only the visual viewport, and panning brings pinned UI over the text.
  * Follows focus, not the keyboard: Android's back gesture closes the keyboard while the editor keeps focus.
  */
-export const initTextEditingObserver = () => {
+export function initTextEditingObserver() {
   let rafId = 0;
 
   const update = () => {
@@ -25,4 +19,10 @@ export const initTextEditingObserver = () => {
     if (!rafId) rafId = requestAnimationFrame(update);
   });
   update();
-};
+}
+
+function isTextEditor(element: Element | null) {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;
+  return element.isContentEditable;
+}

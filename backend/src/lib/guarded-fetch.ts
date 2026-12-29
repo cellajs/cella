@@ -83,12 +83,12 @@ const requestRejected = (reason: string) => new AppError(400, 'outbound_request_
 const failed = (reason: string) => new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason } });
 
 /** Whether the backend may fetch a URL by its scheme: HTTPS, or plain HTTP in development and test. */
-export const isFetchableUrl = (url: string): boolean => {
+export function isFetchableUrl(url: string): boolean {
   if (!URL.canParse(url)) return false;
   const { protocol, username, password } = new URL(url);
   if (username || password) return false;
   return protocol === 'https:' || (protocol === 'http:' && allowsLocalHosts());
-};
+}
 
 /** A URL another party gives that the backend may fetch. */
 export const fetchableUrlSchema = z.string().max(maxLength.url).refine(isFetchableUrl);
@@ -142,20 +142,11 @@ const nodeTransport: GuardedTransport = ({ url, targets, method, headers, body, 
     request.end(body);
   });
 
-const addressesOf = async (url: URL, resolve: HostResolver): Promise<ResolvedAddress[]> => {
-  const hostname = url.hostname.replace(/^\[(.*)\]$/, '$1');
-  const family = isIP(hostname);
-  if (family) return [{ address: hostname, family }];
-  return resolve(hostname).catch(() => {
-    throw failed('unresolved');
-  });
-};
-
 /**
  * Reads the body up to the cap; past it, or at `readUntil`, the stream is cancelled, which closes the connection.
  * @throws AppError 400 `outbound_request_failed` past `maxBytes`, unless `readUntil` is given.
  */
-export const readCapped = async (response: Response, maxBytes: number, readUntil?: string): Promise<Buffer> => {
+export async function readCapped(response: Response, maxBytes: number, readUntil?: string): Promise<Buffer> {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -183,14 +174,14 @@ export const readCapped = async (response: Response, maxBytes: number, readUntil
     tail = window.slice(-marker.length);
   }
   return Buffer.concat(chunks);
-};
+}
 
 /**
  * Validates URL scheme and verifies every resolved address is public before sending a request.
  * @returns Parsed URL and non-empty list of vetted target addresses.
  * @throws AppError 400 `outbound_request_rejected` on rejected scheme/address, `outbound_request_failed` on DNS failure.
  */
-export const requirePublicHost = async (url: string, resolve: HostResolver = systemResolver) => {
+export async function requirePublicHost(url: string, resolve: HostResolver = systemResolver) {
   if (!isFetchableUrl(url)) throw requestRejected('scheme');
   const parsed = new URL(url);
 
@@ -198,14 +189,23 @@ export const requirePublicHost = async (url: string, resolve: HostResolver = sys
   const allowed = (address: string) => isPublicDestination(address) || (allowsLocalHosts() && isLoopback(address));
   if (!addresses.length || !addresses.every(({ address }) => allowed(address))) throw requestRejected('address');
   return { parsed, targets: addresses };
-};
+}
+
+async function addressesOf(url: URL, resolve: HostResolver): Promise<ResolvedAddress[]> {
+  const hostname = url.hostname.replace(/^\[(.*)\]$/, '$1');
+  const family = isIP(hostname);
+  if (family) return [{ address: hostname, family }];
+  return resolve(hostname).catch(() => {
+    throw failed('unresolved');
+  });
+}
 
 /**
  * Fetches an untrusted URL using only the vetted addresses (preventing DNS rebinding).
  * @throws AppError 400 `outbound_request_rejected` on rejected scheme/address/redirect, `outbound_request_failed` on DNS, timeout, or size failure.
  * @throws Reason of `init.signal` when aborted.
  */
-export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> => {
+export async function guardedFetch(url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> {
   const { method = 'GET', headers = {}, body, maxBytes = defaultMaxBytes, maxRedirects = 0, readUntil } = init;
   const { resolve = systemResolver, transport = nodeTransport } = init;
 
@@ -238,4 +238,4 @@ export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Pr
     init.signal?.throwIfAborted();
     throw failed(timeout.aborted ? 'timeout' : 'network');
   }
-};
+}

@@ -30,61 +30,8 @@ interface CreateLoggerOptions {
 /** Database error fields that quote row or statement data (e.g. unique violation `detail`). */
 const valueQuotingFields = ['detail', 'where', 'internalQuery'] as const;
 
-/** Rewrites, in place, the error nodes the serializer built: a failed query states the database's reason, and no node keeps a field that quotes row data. */
-const withoutRowData = (error: unknown): void => {
-  if (!isRecord(error)) return;
-  const { message, stack } = error;
-  if (typeof message !== 'string') return;
-
-  if (isFailedQueryMessage(message)) {
-    const reason = failedQueryReason(error.cause);
-    error.message = reason;
-    if (typeof stack === 'string') error.stack = replaceInStack(stack, message, reason);
-    delete error.query;
-    delete error.params;
-  }
-  for (const field of valueQuotingFields) delete error[field];
-
-  withoutRowData(error.cause);
-  if (Array.isArray(error.aggregateErrors)) error.aggregateErrors.forEach(withoutRowData);
-};
-
-/** Pino's `errWithCause` output, without row data. */
-const serializeError = (err: unknown): unknown => {
-  const serialized: unknown = pino.stdSerializers.errWithCause(err as Error);
-  // Include `name` beside class (`type`) for consistent OTLP exception typing.
-  if (err instanceof Error && serialized && typeof serialized === 'object' && !('name' in serialized)) Object.assign(serialized, { name: err.name });
-  withoutRowData(serialized);
-  return serialized;
-};
-
-/**
- * The fields of a line as pino wrote it, with every string redacted and every secret key's value replaced.
- * @throws When the line is no JSON object: an unredacted line must not reach a destination.
- */
-const redactedFields = (line: string, secretKeys: ReadonlySet<string>): Record<string, unknown> => {
-  const parsed = parseJson(line);
-  if (!isRecord(parsed)) throw new Error('A log line is no JSON object');
-  return redactValues(parsed, secretKeys);
-};
-
-const resolvable = (name: string) => {
-  try {
-    createRequire(import.meta.url).resolve(name);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** A service's pino logger: every line it writes is redacted, whatever built it. */
-export const createLogger = ({
-  level,
-  secretKeys,
-  transportOptions,
-  service,
-  destination: injectedDestination,
-}: CreateLoggerOptions): pino.Logger => {
+export function createLogger({ level, secretKeys, transportOptions, service, destination: injectedDestination }: CreateLoggerOptions): pino.Logger {
   const isTest = appConfig.mode === 'test';
   // pino-pretty is a devDependency: an image started in a local mode logs JSON too.
   const jsonConsole = appConfig.isDeployed || !resolvable('pino-pretty');
@@ -121,17 +68,54 @@ export const createLogger = ({
     },
     destination,
   );
-};
+}
 
-/** Wrap non-Error throwables so the `err` serializer always yields { type, message, stack }. */
-const toError = (err: unknown): Error => {
-  if (err instanceof Error) return err;
+function resolvable(name: string) {
   try {
-    return new Error(typeof err === 'string' ? err : JSON.stringify(err));
+    createRequire(import.meta.url).resolve(name);
+    return true;
   } catch {
-    return new Error(String(err));
+    return false;
   }
-};
+}
+
+/** Pino's `errWithCause` output, without row data. */
+function serializeError(err: unknown): unknown {
+  const serialized: unknown = pino.stdSerializers.errWithCause(err as Error);
+  // Include `name` beside class (`type`) for consistent OTLP exception typing.
+  if (err instanceof Error && serialized && typeof serialized === 'object' && !('name' in serialized)) Object.assign(serialized, { name: err.name });
+  withoutRowData(serialized);
+  return serialized;
+}
+
+/** Rewrites, in place, the error nodes the serializer built: a failed query states the database's reason, and no node keeps a field that quotes row data. */
+function withoutRowData(error: unknown): void {
+  if (!isRecord(error)) return;
+  const { message, stack } = error;
+  if (typeof message !== 'string') return;
+
+  if (isFailedQueryMessage(message)) {
+    const reason = failedQueryReason(error.cause);
+    error.message = reason;
+    if (typeof stack === 'string') error.stack = replaceInStack(stack, message, reason);
+    delete error.query;
+    delete error.params;
+  }
+  for (const field of valueQuotingFields) delete error[field];
+
+  withoutRowData(error.cause);
+  if (Array.isArray(error.aggregateErrors)) error.aggregateErrors.forEach(withoutRowData);
+}
+
+/**
+ * The fields of a line as pino wrote it, with every string redacted and every secret key's value replaced.
+ * @throws When the line is no JSON object: an unredacted line must not reach a destination.
+ */
+function redactedFields(line: string, secretKeys: ReadonlySet<string>): Record<string, unknown> {
+  const parsed = parseJson(line);
+  if (!isRecord(parsed)) throw new Error('A log line is no JSON object');
+  return redactValues(parsed, secretKeys);
+}
 
 export type LogMeta = {
   err?: unknown;
@@ -143,7 +127,7 @@ export type LogFn = (msg: string, meta?: LogMeta) => void;
 export type Log = Record<Severity, LogFn>;
 
 /** Level methods over a pino logger; an `err` in the meta may be any throwable. */
-export const createLog = (logger: pino.Logger): Log => {
+export function createLog(logger: pino.Logger): Log {
   const emitAt =
     (severity: Severity): LogFn =>
     (msg, meta) => {
@@ -159,7 +143,17 @@ export const createLog = (logger: pino.Logger): Log => {
     error: emitAt('error'),
     fatal: emitAt('fatal'),
   };
-};
+}
+
+/** Wrap non-Error throwables so the `err` serializer always yields { type, message, stack }. */
+function toError(err: unknown): Error {
+  if (err instanceof Error) return err;
+  try {
+    return new Error(typeof err === 'string' ? err : JSON.stringify(err));
+  } catch {
+    return new Error(String(err));
+  }
+}
 
 type ServiceLogEnv = Pick<z.infer<typeof serviceEnvBase>, 'PINO_LOG_LEVEL'>;
 

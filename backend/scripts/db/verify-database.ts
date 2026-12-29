@@ -69,28 +69,7 @@ const textArray = (items: readonly string[]) => sql`${sql.param(items)}::text[]`
 const extensionMember = (catalog: 'pg_proc' | 'pg_class', oid: string) =>
   sql`EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = ${catalog}::regclass AND d.objid = ${sql.raw(oid)} AND d.deptype = 'e')`;
 
-/** The `name` column of each row. */
-async function namesOf(db: DbOrTx, query: SQL): Promise<string[]> {
-  return (await db.execute<{ name: string }>(query, 'objects')).map(({ name }) => name);
-}
-
-/** The `held` column of the one row. */
-async function holds(db: DbOrTx, query: SQL): Promise<boolean> {
-  const [row] = await db.execute<{ held: boolean }>(query, 'objects');
-  return row.held;
-}
-
 const missingFrom = (expected: readonly string[], present: readonly string[]) => expected.filter((item) => !present.includes(item));
-
-/**
- * The functions and triggers the side effects of `migrationsFolder` create.
- * @throws When the folder holds no side effects.
- */
-function sideEffectObjects(migrationsFolder: string): SideEffectObjects {
-  const sideEffects = readSideEffects(migrationsFolder);
-  if (!sideEffects) throw new Error(`${migrationsFolder} holds no side effects: the verify reads the functions and triggers they create`);
-  return createdObjects(sideEffects.sql.join('\n'));
-}
 
 /**
  * Reads the catalog against the end state the side-effect blocks, the job store install and the release's GRANT statements leave.
@@ -117,6 +96,16 @@ export async function verifyDatabase(db: DbOrTx, migrationsFolder: string): Prom
     await publicationFindings(db),
   ];
   return groups.flat();
+}
+
+/**
+ * The functions and triggers the side effects of `migrationsFolder` create.
+ * @throws When the folder holds no side effects.
+ */
+function sideEffectObjects(migrationsFolder: string): SideEffectObjects {
+  const sideEffects = readSideEffects(migrationsFolder);
+  if (!sideEffects) throw new Error(`${migrationsFolder} holds no side effects: the verify reads the functions and triggers they create`);
+  return createdObjects(sideEffects.sql.join('\n'));
 }
 
 /**
@@ -171,6 +160,17 @@ async function loginFindings(db: DbOrTx, login: string, definers: readonly strin
     ...tablePrivileges.map((privilege) => `table-privilege:${login}:${privilege}`),
     ...callableDefiners.map((fn) => `definer-execute:${login}:${fn}`),
   ];
+}
+
+/** The `name` column of each row. */
+async function namesOf(db: DbOrTx, query: SQL): Promise<string[]> {
+  return (await db.execute<{ name: string }>(query, 'objects')).map(({ name }) => name);
+}
+
+/** The `held` column of the one row. */
+async function holds(db: DbOrTx, query: SQL): Promise<boolean> {
+  const [row] = await db.execute<{ held: boolean }>(query, 'objects');
+  return row.held;
 }
 
 /**
@@ -302,34 +302,11 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, rela
   ];
 }
 
-/** Tables of `tables` in public with a unique key on `column` alone, and whether that key covers only some rows. */
-function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[]) {
-  return db.execute<{ relname: string; partial: boolean }>(
-    sql`SELECT c.relname::text, i.indpred IS NOT NULL AS partial
-    FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
-    WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (${textArray(tables)})
-      AND i.indisunique AND i.indnkeyatts = 1 AND a.attname = ${column}`,
-    'objects',
-  );
-}
-
 /** A foreign key in public as its column pairs, `<column>=<referenced column>`. */
 interface ForeignKey {
   relname: string;
   target: string;
   pairs: string[];
-}
-
-function foreignKeys(db: DbOrTx) {
-  return db.execute<ForeignKey>(
-    sql`SELECT c.relname::text, f.relname::text AS target,
-      ARRAY(SELECT l.attname::text || '=' || r.attname::text FROM unnest(con.conkey, con.confkey) AS k(own, referenced)
-        JOIN pg_attribute l ON l.attrelid = con.conrelid AND l.attnum = k.own
-        JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attnum = k.referenced) AS pairs
-    FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class f ON f.oid = con.confrelid
-    WHERE con.contype = 'f' AND c.relnamespace = 'public'::regnamespace AND f.relnamespace = 'public'::regnamespace`,
-    'objects',
-  );
 }
 
 /** Whether `keys` holds a key of `table` to `target` with exactly these column pairs. */
@@ -400,6 +377,29 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
       .filter((table) => table !== organizationsTable)
       .map((table) => `unique-slug-excess:${table}`),
   ];
+}
+
+function foreignKeys(db: DbOrTx) {
+  return db.execute<ForeignKey>(
+    sql`SELECT c.relname::text, f.relname::text AS target,
+      ARRAY(SELECT l.attname::text || '=' || r.attname::text FROM unnest(con.conkey, con.confkey) AS k(own, referenced)
+        JOIN pg_attribute l ON l.attrelid = con.conrelid AND l.attnum = k.own
+        JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attnum = k.referenced) AS pairs
+    FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class f ON f.oid = con.confrelid
+    WHERE con.contype = 'f' AND c.relnamespace = 'public'::regnamespace AND f.relnamespace = 'public'::regnamespace`,
+    'objects',
+  );
+}
+
+/** Tables of `tables` in public with a unique key on `column` alone, and whether that key covers only some rows. */
+function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[]) {
+  return db.execute<{ relname: string; partial: boolean }>(
+    sql`SELECT c.relname::text, i.indpred IS NOT NULL AS partial
+    FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (${textArray(tables)})
+      AND i.indisunique AND i.indnkeyatts = 1 AND a.attname = ${column}`,
+    'objects',
+  );
 }
 
 /**

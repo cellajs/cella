@@ -55,27 +55,6 @@ interface ImportTarget {
   by: ServiceAccountId;
 }
 
-/**
- * Writes one listed person under the lock a launch of them takes; any outcome but `imported` writes nothing.
- * @returns `member_limit` when the person needs a seat and the tenant has reached its member limit.
- */
-const importPerson = async (ctx: DbContext, { connection, context, channel, organization, memberQuota, by }: ImportTarget, person: LtiMember) => {
-  if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
-  const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
-  if (!role) return 'no_role';
-  const provisioning = { via: 'import', by } as const;
-  const provisioned = await provisionLtiPerson(ctx, {
-    connection,
-    organization,
-    memberQuota,
-    person: ltiPersonOf(person.user_id, person),
-    provisioning,
-  });
-  if (!provisioned) return 'member_limit';
-  await applyLtiRole(ctx, { organization, contextId: context.id, channel, userId: provisioned.userId, seat: provisioned.seat, role, provisioning });
-  return 'imported';
-};
-
 interface ImportLtiMembersOpts extends ReadLtiMembersOpts {
   /** False when the job will try a failed import again: the failure records `retrying`. */
   isLastAttempt?: boolean;
@@ -138,6 +117,27 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
   }
 }
 
+/**
+ * Writes one listed person under the lock a launch of them takes; any outcome but `imported` writes nothing.
+ * @returns `member_limit` when the person needs a seat and the tenant has reached its member limit.
+ */
+async function importPerson(ctx: DbContext, { connection, context, channel, organization, memberQuota, by }: ImportTarget, person: LtiMember) {
+  if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
+  const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
+  if (!role) return 'no_role';
+  const provisioning = { via: 'import', by } as const;
+  const provisioned = await provisionLtiPerson(ctx, {
+    connection,
+    organization,
+    memberQuota,
+    person: ltiPersonOf(person.user_id, person),
+    provisioning,
+  });
+  if (!provisioned) return 'member_limit';
+  await applyLtiRole(ctx, { organization, contextId: context.id, channel, userId: provisioned.userId, seat: provisioned.seat, role, provisioning });
+  return 'imported';
+}
+
 /** A job carries only the context id: the handler reads everything else again. */
 const importJobSchema = z.object({ contextId: z.uuid() });
 
@@ -165,7 +165,7 @@ export const ltiMemberImportQueue = {
 } satisfies BackendQueue;
 
 /** Queues a member import of the context; a job store rejection is logged, never thrown. */
-export const requestLtiMemberImport = async (context: LtiContextModel) => {
+export async function requestLtiMemberImport(context: LtiContextModel) {
   const { connectionId } = context;
   if (!context.membershipsUrl || !connectionId || importedLately(context)) return;
   try {
@@ -174,4 +174,4 @@ export const requestLtiMemberImport = async (context: LtiContextModel) => {
   } catch (err) {
     log.warn('LTI member import not queued', { contextId: context.id, err });
   }
-};
+}

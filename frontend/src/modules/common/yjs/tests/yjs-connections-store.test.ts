@@ -95,9 +95,9 @@ const tokens = new Map<string, string>();
 /** While pending, `loadYDoc` waits for it: a slow disk. */
 let loadGate: Promise<void> | null = null;
 const cacheWatches = new Set<(event: { type: string; query: { queryHash: string; state: unknown } }) => void>();
-const settleTokenQuery = (entityId: string, state: { data?: string; error: unknown }) => {
+function settleTokenQuery(entityId: string, state: { data?: string; error: unknown }) {
   for (const watch of cacheWatches) watch({ type: 'updated', query: { queryHash: JSON.stringify(['attachment', entityId]), state } });
-};
+}
 /** The mutation queue the connection layer reads: a pending create's variables hold its rows. */
 let queuedMutations: { state: { status: string; variables: unknown } }[] = [];
 
@@ -271,17 +271,17 @@ const editLocally = (provider: MockProvider, text: string) =>
     if (provider.wsconnected) provider.sendSync(2);
     provider.doc.getText('t').insert(provider.doc.getText('t').length, text);
   });
-const unloadAsks = () => {
+function unloadAsks() {
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
-};
+}
 const rows = (entityId: string) => db.yDocUpdates.where('[entityType+entityId]').equals(keyPath(entityId)).toArray();
-const settled = async () => {
+async function settled() {
   await act(async () => {
     await flushYjsStore();
   });
-};
+}
 
 describe('yjs connection with the store: loading before connect', () => {
   it("must not merge a late load of another seed id: its unsynced edits are parked, and the document keeps the relay's", async () => {

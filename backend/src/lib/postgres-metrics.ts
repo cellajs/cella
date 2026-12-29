@@ -79,46 +79,6 @@ class SkippedRead extends Error {}
 /** True while a timed-out connection request is still pending; no second request queues behind it. */
 let lateConnectPending = false;
 
-/**
- * A pool connection within `ms`; a connection that arrives later goes back to the pool at once.
- * @throws SkippedRead when none comes in time, or while an earlier late one is still awaited.
- */
-async function connectWithin(pool: Pool, ms: number): Promise<PoolClient> {
-  if (lateConnectPending) throw new SkippedRead('an earlier read still waits for a connection of the runtime pool');
-  const connecting = pool.connect();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeUp = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms);
-  });
-  const client = await Promise.race([connecting, timeUp]).finally(() => clearTimeout(timer));
-  if (client) return client;
-  lateConnectPending = true;
-  connecting
-    .then((lateClient) => lateClient.release())
-    .catch(() => {})
-    .finally(() => {
-      lateConnectPending = false;
-    });
-  throw new SkippedRead(`no connection of the runtime pool came within ${ms}ms`);
-}
-
-async function readStatistics(pool: Pool, connectMs: number, statementMs: number): Promise<StatisticsRow> {
-  const client = await connectWithin(pool, connectMs);
-  let failed = false;
-  try {
-    await client.query(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${statementMs}`);
-    const { rows } = await client.query<StatisticsRow>(statisticsQuery);
-    await client.query('COMMIT');
-    return rows[0];
-  } catch (error) {
-    failed = true;
-    throw error;
-  } finally {
-    // Destroy failed connections to prevent aborted transactions from returning to the pool.
-    client.release(failed);
-  }
-}
-
 /** Reports the database's statistics at every metric collection; a read that runs out of time reports nothing. */
 export function registerPostgresMetrics(): void {
   const pool = baseDb.$client;
@@ -185,4 +145,44 @@ export function registerPostgresMetrics(): void {
     },
     [backends, connectionMax, size, commits, rollbacks, deadlocks, tempFiles, slotRetained, slotActive, keepLimit, oldestAge, lockWaiting, xidAge],
   );
+}
+
+async function readStatistics(pool: Pool, connectMs: number, statementMs: number): Promise<StatisticsRow> {
+  const client = await connectWithin(pool, connectMs);
+  let failed = false;
+  try {
+    await client.query(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${statementMs}`);
+    const { rows } = await client.query<StatisticsRow>(statisticsQuery);
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    // Destroy failed connections to prevent aborted transactions from returning to the pool.
+    client.release(failed);
+  }
+}
+
+/**
+ * A pool connection within `ms`; a connection that arrives later goes back to the pool at once.
+ * @throws SkippedRead when none comes in time, or while an earlier late one is still awaited.
+ */
+async function connectWithin(pool: Pool, ms: number): Promise<PoolClient> {
+  if (lateConnectPending) throw new SkippedRead('an earlier read still waits for a connection of the runtime pool');
+  const connecting = pool.connect();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeUp = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  const client = await Promise.race([connecting, timeUp]).finally(() => clearTimeout(timer));
+  if (client) return client;
+  lateConnectPending = true;
+  connecting
+    .then((lateClient) => lateClient.release())
+    .catch(() => {})
+    .finally(() => {
+      lateConnectPending = false;
+    });
+  throw new SkippedRead(`no connection of the runtime pool came within ${ms}ms`);
 }

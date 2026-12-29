@@ -10,7 +10,7 @@ import { failSubmissionInserts } from './helpers';
 const testMode = appConfig.mode;
 
 /** Sends a submission whose insert Postgres rejects (see `failSubmissionInserts`), in the given app mode. */
-const failQueryIn = async (mode: typeof appConfig.mode) => {
+async function failQueryIn(mode: typeof appConfig.mode) {
   Reflect.set(appConfig, 'mode', mode);
   const { apiApp } = await import('#/routes');
   // Built at run time: the test proves this value never reaches the client.
@@ -22,7 +22,7 @@ const failQueryIn = async (mode: typeof appConfig.mode) => {
   });
   const text = await response.text();
   return { status: response.status, text, marker, body: zApiError.parse(JSON.parse(text)) };
-};
+}
 
 /** A server error's message, with a failed query's SQL and values, reaches a client only in development and tests. */
 describe('Server error messages', () => {

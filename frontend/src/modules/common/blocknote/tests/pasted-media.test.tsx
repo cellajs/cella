@@ -80,7 +80,7 @@ afterEach(async () => {
 });
 
 const contentApiRef = createRef<BlockNoteContentApi>();
-const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof BlockNote>[0]['collaboration']) => {
+async function renderEditor(maxLines = 2, collaboration?: Parameters<typeof BlockNote>[0]['collaboration']) {
   pasteLimit.lines = maxLines;
   await act(async () =>
     root.render(createElement(BlockNote, { id: 'doc', onCommit: () => {}, files: media, upload: media.upload, collaboration, contentApiRef })),
@@ -88,7 +88,7 @@ const renderEditor = async (maxLines = 2, collaboration?: Parameters<typeof Bloc
   const editor = editorIn(container);
   await act(async () => editor.setTextCursorPosition(editor.document[editor.document.length - 1], 'end'));
   return editor;
-};
+}
 
 const paste = (editor: Editor, data: Record<string, string>, files: File[] = []) => act(async () => pasteEvent(editor, data, files));
 
@@ -128,16 +128,16 @@ const inline = (block: { content?: unknown }) =>
     .join('');
 
 /** The document's lines, less the empty paragraph a paste leaves the caret in. */
-const documentLines = (editor: Editor) => {
+function documentLines(editor: Editor) {
   const all = lines(editor.document);
   while (all[all.length - 1] === 'paragraph') all.pop();
   return all;
-};
+}
 
-const uploadedFile = async (name: RegExp) => {
+async function uploadedFile(name: RegExp) {
   const file = uploadAttachmentFiles.mock.calls.flat(2).find((candidate: File) => name.test(candidate.name)) as File | undefined;
   return file && { name: file.name, text: await file.text() };
-};
+}
 
 const png = (bytes: number) => Buffer.from(Uint8Array.from({ length: bytes }, (_, index) => index % 251)).toString('base64');
 

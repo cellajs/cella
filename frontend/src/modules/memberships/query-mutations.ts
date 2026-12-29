@@ -34,42 +34,31 @@ import { deleteInBatches } from '~/query/writes/delete-in-batches';
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'organizationId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.organizationId, membership.userId, membership.channelType, membership.channelId].join(':');
 
+const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { id: string }) =>
+  writeMyMemberships((items) => items.map((item) => (item.id === updatedMembership.id ? { ...item, ...updatedMembership } : item)), true);
+
+/** The membership's stream echo refetches nothing: the create puts its channel in the lists. */
+export function addMyMembershipCache(newMembership: MembershipBase) {
+  noteReturnedMembership(newMembership.id);
+  writeMyMemberships((items) => [...items, newMembership]);
+}
+
 /** An uncached list starts empty, or stays uncached with `onlyIfCached`. */
-const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
+function writeMyMemberships(write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) {
   queryClient.setQueryData<ListPage<MembershipBase>>(meKeys.memberships, (oldData) => {
     const results = write(oldData?.results ?? []);
     if (!oldData) return onlyIfCached ? oldData : { results, totalSize: results.length };
     return { ...oldData, results, totalSize: results.length };
   });
-};
-
-const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { id: string }) =>
-  writeMyMemberships((items) => items.map((item) => (item.id === updatedMembership.id ? { ...item, ...updatedMembership } : item)), true);
-
-/** The membership's stream echo refetches nothing: the create puts its channel in the lists. */
-export const addMyMembershipCache = (newMembership: MembershipBase) => {
-  noteReturnedMembership(newMembership.id);
-  writeMyMemberships((items) => [...items, newMembership]);
-};
+}
 
 /** @public Matches on channel identity, not on membership id. */
-export const upsertMyMembershipCache = (membership: MembershipBase) => {
+export function upsertMyMembershipCache(membership: MembershipBase) {
   const isSameChannel = (item: MembershipBase) => getMembershipChannelKey(item) === getMembershipChannelKey(membership);
   writeMyMemberships((items) =>
     items.some(isSameChannel) ? items.map((item) => (isSameChannel(item) ? membership : item)) : [...items, membership],
   );
-};
-
-const patchMemberLists = (key: QueryKey, mapItems: (members: Member[]) => Member[]) => {
-  forEachListQuery<Member>(key, (queryKey, data) => {
-    // A list's total moves only by the rows the write drops from that list.
-    const items = listRows(data);
-    const next = mapListRows(data, mapItems, mapItems(items).length - items.length);
-    const emptied = isPagedList(next) && !listRows(next).length;
-    const emptyPage = { pages: [{ results: [], totalSize: 0 }], pageParams: [''] };
-    queryClient.setQueryData(queryKey, emptied ? emptyPage : next);
-  });
-};
+}
 
 type ChannelRef = Pick<UpdateMembershipVariables, 'channelId' | 'channelType'>;
 
@@ -79,12 +68,6 @@ const similarMembersKey = ({ channelId, channelType }: ChannelRef, { organizatio
 /** The lists show a rejected change until this fetch: lists kept from before it may be older than the server's. */
 const refetchMemberLists = (channel: ChannelRef, org: QueryOrgContext) =>
   void queryClient.invalidateQueries({ queryKey: similarMembersKey(channel, org) });
-
-const invalidateInvites = ({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) => {
-  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
-  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
-  invalidateOnMembershipChange(channelType, channelId, organizationId);
-};
 
 export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
@@ -109,6 +92,12 @@ export const useInviteMemberMutation = () =>
     },
   });
 
+function invalidateInvites({ id: channelId, entityType: channelType, organizationId }: EnrichedChannel) {
+  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.list.similarPending({ channelId, channelType }), refetchType: 'all' });
+  void queryClient.invalidateQueries({ queryKey: memberQueryKeys.check(channelId) });
+  invalidateOnMembershipChange(channelType, channelId, organizationId);
+}
+
 /** Withdraws a pending invitation: its row and links go. */
 export const useWithdrawInvitationMutation = () =>
   useMutation<void, ApiError, { channel: EnrichedChannel; id: string }>({
@@ -120,11 +109,11 @@ export const useWithdrawInvitationMutation = () =>
   });
 
 /** Showing a hidden channel needs to be online: its content is not kept for offline use. */
-export const canShowNow = () => {
+export function canShowNow() {
   if (onlineManager.isOnline()) return true;
   toastOffline('c:offline.show_hidden');
   return false;
-};
+}
 
 export const useMemberUpdateMutation = () =>
   useMutation<UpdateMembershipResponse, ApiError, UpdateMembershipVariables, MemberUpdateContext>({
@@ -192,6 +181,17 @@ export const useMemberUpdateMutation = () =>
       refetchMemberLists(variables, variables.path);
     },
   });
+
+function patchMemberLists(key: QueryKey, mapItems: (members: Member[]) => Member[]) {
+  forEachListQuery<Member>(key, (queryKey, data) => {
+    // A list's total moves only by the rows the write drops from that list.
+    const items = listRows(data);
+    const next = mapListRows(data, mapItems, mapItems(items).length - items.length);
+    const emptied = isPagedList(next) && !listRows(next).length;
+    const emptyPage = { pages: [{ results: [], totalSize: 0 }], pageParams: [''] };
+    queryClient.setQueryData(queryKey, emptied ? emptyPage : next);
+  });
+}
 
 export const useMembershipsDeleteMutation = () =>
   useMutation<void, ApiError, DeleteMembershipsVariables>({

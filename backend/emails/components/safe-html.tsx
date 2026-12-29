@@ -75,8 +75,8 @@ interface SafeHtmlProps {
 }
 
 /** Sanitizes `html` by `policy` and renders it; `Raw`, `EmailButton` and `Container` also set `dangerouslySetInnerHTML`. */
-export const SafeHtml = ({ html, policy, as: Tag = 'span', className }: SafeHtmlProps) => {
+export function SafeHtml({ html, policy, as: Tag = 'span', className }: SafeHtmlProps) {
   const clean = sanitizeEmailHtml(html, policy);
   // biome-ignore lint/security/noDangerouslySetInnerHtml: input is sanitized via sanitize-html allowlist policy
   return <Tag className={className} dangerouslySetInnerHTML={{ __html: clean }} />;
-};
+}

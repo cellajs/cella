@@ -46,57 +46,6 @@ interface Unit {
 const maxUnits = 100;
 const maxChildRows = 5;
 
-/**
- * Orama keeps `-` inside a word and matches prefixes: without this split, "tenancy" misses "multi-tenancy".
- * Only the parts are kept: with the whole word too, "multi" matches two words and the all-terms check drops the page.
- */
-function createHyphenSplittingTokenizer(): Tokenizer {
-  const base = components.tokenizer.createTokenizer();
-  return {
-    ...base,
-    tokenize: (raw, language, prop, withCache) => {
-      const tokens = base.tokenize(raw, language, prop, withCache);
-      if (!tokens.some((token) => token.includes('-'))) return tokens;
-      return [...new Set(tokens.flatMap((token) => token.split('-')).filter(Boolean))];
-    },
-  };
-}
-
-function pageDocs(page: EnginePage): SearchDoc[] {
-  const base = { pageId: page.slug, path: '', tags: [], breadcrumbs: [], to: '/docs/page/$', params: { _splat: page.slug } };
-  return [
-    {
-      ...base,
-      id: `page:${page.slug}`,
-      kind: 'page',
-      title: page.title,
-      content: `${page.description ?? ''} ${page.keywords ?? ''}`.trim(),
-      breadcrumbs: page.breadcrumbs,
-      section: page.breadcrumbs.at(0) ?? page.title,
-    },
-    ...page.headings.map(
-      (heading): SearchDoc => ({
-        ...base,
-        id: `heading:${page.slug}#${heading.id}`,
-        kind: 'heading',
-        title: heading.text,
-        content: '',
-        hash: heading.id,
-      }),
-    ),
-    ...page.sections.map(
-      (section, index): SearchDoc => ({
-        ...base,
-        id: `text:${page.slug}#${section.headingId ?? ''}:${index}`,
-        kind: 'text',
-        title: '',
-        content: section.text,
-        hash: section.headingId ?? undefined,
-      }),
-    ),
-  ];
-}
-
 /** Tier-1 breadcrumb labels: bare tag names ("base") are ambiguous on their own. */
 interface EngineLabels {
   operations: string;
@@ -229,4 +178,55 @@ export function createEngine(
       return { rows: kept.slice(0, maxUnits).flatMap((unit) => unit.rows), total: kept.length, counts };
     },
   };
+}
+
+/**
+ * Orama keeps `-` inside a word and matches prefixes: without this split, "tenancy" misses "multi-tenancy".
+ * Only the parts are kept: with the whole word too, "multi" matches two words and the all-terms check drops the page.
+ */
+function createHyphenSplittingTokenizer(): Tokenizer {
+  const base = components.tokenizer.createTokenizer();
+  return {
+    ...base,
+    tokenize: (raw, language, prop, withCache) => {
+      const tokens = base.tokenize(raw, language, prop, withCache);
+      if (!tokens.some((token) => token.includes('-'))) return tokens;
+      return [...new Set(tokens.flatMap((token) => token.split('-')).filter(Boolean))];
+    },
+  };
+}
+
+function pageDocs(page: EnginePage): SearchDoc[] {
+  const base = { pageId: page.slug, path: '', tags: [], breadcrumbs: [], to: '/docs/page/$', params: { _splat: page.slug } };
+  return [
+    {
+      ...base,
+      id: `page:${page.slug}`,
+      kind: 'page',
+      title: page.title,
+      content: `${page.description ?? ''} ${page.keywords ?? ''}`.trim(),
+      breadcrumbs: page.breadcrumbs,
+      section: page.breadcrumbs.at(0) ?? page.title,
+    },
+    ...page.headings.map(
+      (heading): SearchDoc => ({
+        ...base,
+        id: `heading:${page.slug}#${heading.id}`,
+        kind: 'heading',
+        title: heading.text,
+        content: '',
+        hash: heading.id,
+      }),
+    ),
+    ...page.sections.map(
+      (section, index): SearchDoc => ({
+        ...base,
+        id: `text:${page.slug}#${section.headingId ?? ''}:${index}`,
+        kind: 'text',
+        title: '',
+        content: section.text,
+        hash: section.headingId ?? undefined,
+      }),
+    ),
+  ];
 }

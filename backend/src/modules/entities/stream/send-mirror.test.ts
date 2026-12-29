@@ -22,7 +22,7 @@ const orgB = 'org-dispatch-b';
 const membership = (organizationId: string, role: EntityRole, userId: string): MembershipBase =>
   mockMembershipBase(`mem-organization-${organizationId}-${role}-${userId}`, { channelId: organizationId, userId, role });
 
-const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizationIds: string[], topicOrg: string) => {
+function fakeSubscriber(memberships: MembershipBase[], userId: string, organizationIds: string[], topicOrg: string) {
   const received: StreamChange[] = [];
   const stream = {
     writeSSE: async ({ data }: { data: string }) => {
@@ -31,7 +31,7 @@ const fakeSubscriber = (memberships: MembershipBase[], userId: string, organizat
   } as unknown as SSEStreamingApi;
 
   return { subscriber: streamSubscriber(userId, stream, memberships, topicOrg, organizationIds), received };
-};
+}
 
 /** Every ancestor id must be set, `null` where the row has none, or `rowToCheckFrom` throws `MissingAncestorError`. */
 const nullAncestorScopes = Object.fromEntries(hierarchy.channelTypesBelowOrganization.map((channelType) => [entityIdColumnKey(channelType), null]));

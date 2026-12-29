@@ -12,13 +12,13 @@ interface ListQuery<E extends z.ZodEnum> {
 export const listSearchDefaults = <E extends z.ZodEnum>({ shape }: ListQuery<E>) => ({ q: '', orderBy: shape.orderBy.parse(undefined) });
 
 /** An absent or unknown `orderBy` falls back to `defaults.orderBy`; a `q` too long for the API is truncated. */
-export const listSearchSchema = <E extends z.ZodEnum>(query: ListQuery<E>, defaults = listSearchDefaults(query)) => {
+export function listSearchSchema<E extends z.ZodEnum>(query: ListQuery<E>, defaults = listSearchDefaults(query)) {
   const maxLength = query.shape.q.unwrap().maxLength ?? undefined;
   return z.object({
     q: query.shape.q.catch(({ value }) => String(value).slice(0, maxLength)),
     orderBy: query.shape.orderBy.unwrap().default(defaults.orderBy).catch(defaults.orderBy),
   });
-};
+}
 
 /** `true` or `false` in the URL, absent when unset; a navigate may pass a boolean. */
 export const booleanSearchParam = z

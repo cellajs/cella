@@ -41,45 +41,6 @@ export interface UpdateSenders<TOps, TRow> {
   batchable?: (ops: Row) => boolean;
 }
 
-// Collects consecutive compatible pending updates without reordering across creates or deletes.
-function collectRun(
-  variables: UpdateVariables<unknown>,
-  { client, mutationKey }: MutationFunctionContext,
-  batchable: (ops: Row) => boolean,
-): RunEntry[] {
-  const mutations = client.getMutationCache().getAll();
-  const start = mutations.findIndex((mutation) => mutation.state.variables === variables);
-  const scope = mutations[start]?.options.scope?.id;
-  if (scope === undefined || !mutationKey) return [];
-
-  const key = hashKey(mutationKey);
-  const run = new Map<string, RunEntry>();
-  let allBatchable = true;
-  for (const mutation of mutations.slice(start)) {
-    if (mutation.options.scope?.id !== scope || mutation.state.status !== 'pending') continue;
-    const queued = mutation.state.variables;
-    const update = queuedUpdateOf(queued);
-    const sameKey = mutation.options.mutationKey !== undefined && hashKey(mutation.options.mutationKey) === key;
-    if (!sameKey || !isRecord(queued) || !update || sendAlone.has(queued)) break;
-    if (update.organizationId !== variables.organizationId) break;
-
-    const entry = run.get(update.id);
-    if (!entry) {
-      if (run.size > 0 && (run.size === batchUpdateMax || !allBatchable || !batchable(update.ops))) break;
-      allBatchable = batchable(update.ops);
-      run.set(update.id, { id: update.id, ops: update.ops, fieldTimestamps: update.fieldTimestamps, members: [queued] });
-      continue;
-    }
-
-    const folded = foldUpdates(entry, update);
-    const fits = !exceedsDeltaBound(folded.ops) && (run.size === 1 || batchable(folded.ops));
-    if (!fits) break;
-    allBatchable = allBatchable && batchable(folded.ops);
-    run.set(update.id, { id: update.id, ...folded, members: [...entry.members, queued] });
-  }
-  return [...run.values()];
-}
-
 const rejection = () => new ApiError({ status: 403, type: 'forbidden' });
 
 /** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
@@ -147,4 +108,43 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   if (row) return row;
   if (rejected.has(variables.id)) throw rejection();
   return sendSingle();
+}
+
+// Collects consecutive compatible pending updates without reordering across creates or deletes.
+function collectRun(
+  variables: UpdateVariables<unknown>,
+  { client, mutationKey }: MutationFunctionContext,
+  batchable: (ops: Row) => boolean,
+): RunEntry[] {
+  const mutations = client.getMutationCache().getAll();
+  const start = mutations.findIndex((mutation) => mutation.state.variables === variables);
+  const scope = mutations[start]?.options.scope?.id;
+  if (scope === undefined || !mutationKey) return [];
+
+  const key = hashKey(mutationKey);
+  const run = new Map<string, RunEntry>();
+  let allBatchable = true;
+  for (const mutation of mutations.slice(start)) {
+    if (mutation.options.scope?.id !== scope || mutation.state.status !== 'pending') continue;
+    const queued = mutation.state.variables;
+    const update = queuedUpdateOf(queued);
+    const sameKey = mutation.options.mutationKey !== undefined && hashKey(mutation.options.mutationKey) === key;
+    if (!sameKey || !isRecord(queued) || !update || sendAlone.has(queued)) break;
+    if (update.organizationId !== variables.organizationId) break;
+
+    const entry = run.get(update.id);
+    if (!entry) {
+      if (run.size > 0 && (run.size === batchUpdateMax || !allBatchable || !batchable(update.ops))) break;
+      allBatchable = batchable(update.ops);
+      run.set(update.id, { id: update.id, ops: update.ops, fieldTimestamps: update.fieldTimestamps, members: [queued] });
+      continue;
+    }
+
+    const folded = foldUpdates(entry, update);
+    const fits = !exceedsDeltaBound(folded.ops) && (run.size === 1 || batchable(folded.ops));
+    if (!fits) break;
+    allBatchable = allBatchable && batchable(folded.ops);
+    run.set(update.id, { id: update.id, ...folded, members: [...entry.members, queued] });
+  }
+  return [...run.values()];
 }

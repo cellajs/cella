@@ -50,10 +50,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const openMenu = async (canvasElement: HTMLElement) => {
+async function openMenu(canvasElement: HTMLElement) {
   await userEvent.click(within(canvasElement).getByRole('button', { name: /View/ }));
   return within(await within(document.body).findByRole('menu'));
-};
+}
 
 export const ExportGroup: Story = {
   play: async ({ canvasElement, step }) => {

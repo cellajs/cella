@@ -24,6 +24,27 @@ import { log } from '#/utils/logger';
 
 type UpdateAttachmentInput = z.infer<typeof attachmentUpdateBodySchema>;
 
+/** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
+export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput): Promise<AttachmentResponse> {
+  const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
+    const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
+
+    const updated = await writeAttachmentUpdate(txCtx, entity, input);
+    if (!updated) {
+      requirePreconditionsChecked(txCtx, 'attachment');
+      return { attachment: entity, written: false };
+    }
+
+    await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
+    return { attachment: updated, written: true };
+  });
+
+  if (written) log.info('Attachment updated', { attachmentId: attachment.id });
+
+  // Writers resolved by id: the context carries an actor id, not a user row to stub from.
+  return withActorRef(ctx, servedRow(attachmentsTable, attachment));
+}
+
 /**
  * Writes one attachment's update in the enclosing transaction, to a row it read locked and checked.
  * @throws AppError 400 for a description with media outside the organization.
@@ -48,27 +69,6 @@ async function writeAttachmentUpdate(
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
   if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
   return updated;
-}
-
-/** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
-export async function updateAttachmentOp(ctx: ActorContext, id: string, input: UpdateAttachmentInput): Promise<AttachmentResponse> {
-  const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
-    const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
-
-    const updated = await writeAttachmentUpdate(txCtx, entity, input);
-    if (!updated) {
-      requirePreconditionsChecked(txCtx, 'attachment');
-      return { attachment: entity, written: false };
-    }
-
-    await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
-    return { attachment: updated, written: true };
-  });
-
-  if (written) log.info('Attachment updated', { attachmentId: attachment.id });
-
-  // Writers resolved by id: the context carries an actor id, not a user row to stub from.
-  return withActorRef(ctx, servedRow(attachmentsTable, attachment));
 }
 
 /** Updates the attachments of a batch the caller may update, each as {@link updateAttachmentOp} writes it. */

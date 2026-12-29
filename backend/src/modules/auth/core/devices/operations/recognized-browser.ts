@@ -13,7 +13,7 @@ const dbCtx = { var: { db: baseDb } };
  * Whether this browser signed in to the account of `email` before; only such a browser learns the account exists.
  * @param email - The normalized address.
  */
-export const isRecognizedBrowser = async (ctx: RequestContext, email: string): Promise<boolean> => {
+export async function isRecognizedBrowser(ctx: RequestContext, email: string): Promise<boolean> {
   const deviceId = getAuthCookie(ctx, 'device-id');
   if (!deviceId) return false;
 
@@ -21,4 +21,4 @@ export const isRecognizedBrowser = async (ctx: RequestContext, email: string): P
   const devices = await findDevicesByEmail(dbCtx, { email });
 
   return devices.some(({ userId, deviceIdHash }) => deviceIdHash === hashDeviceIdForUser(deviceId, userId));
-};
+}

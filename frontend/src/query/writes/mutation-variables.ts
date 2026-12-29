@@ -67,15 +67,6 @@ export function registerVariablesUpgrade(mutationKey: readonly unknown[], upgrad
   upgrades.set(JSON.stringify(mutationKey), upgrade);
 }
 
-/** An older release queued every write with ids and `millis:counter:source` strings in its `stx`; an update alone sends one, in milliseconds. */
-function withCurrentStx(variables: unknown): unknown {
-  if (!isRecord(variables)) return variables;
-  const { stx, ...rest } = variables;
-  if (!isRecord(stx) || !('ops' in rest)) return rest;
-  const times = isRecord(stx.fieldTimestamps) ? Object.entries(stx.fieldTimestamps) : [];
-  return { ...rest, stx: { fieldTimestamps: Object.fromEntries(times.map(([field, time]) => [field, Number.parseInt(String(time), 10)])) } };
-}
-
 /** Rewrites a stored mutation's variables into the shape this release sends; null when the upgrade of its key cannot read them. */
 export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
   const upgrade = upgrades.get(JSON.stringify(mutation.mutationKey));
@@ -92,4 +83,13 @@ export function upgradePersistedMutation(mutation: DehydratedMutation): Dehydrat
     }
   }
   return { ...mutation, state: { ...mutation.state, variables } };
+}
+
+/** An older release queued every write with ids and `millis:counter:source` strings in its `stx`; an update alone sends one, in milliseconds. */
+function withCurrentStx(variables: unknown): unknown {
+  if (!isRecord(variables)) return variables;
+  const { stx, ...rest } = variables;
+  if (!isRecord(stx) || !('ops' in rest)) return rest;
+  const times = isRecord(stx.fieldTimestamps) ? Object.entries(stx.fieldTimestamps) : [];
+  return { ...rest, stx: { fieldTimestamps: Object.fromEntries(times.map(([field, time]) => [field, Number.parseInt(String(time), 10)])) } };
 }

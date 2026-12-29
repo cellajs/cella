@@ -24,7 +24,7 @@ interface CreateAccountOpts {
  * No path creates an account without a proof: an unproven account would hold its address hostage for good.
  * @throws AppError 409 `email_exists` when the address is taken.
  */
-export const createAccount = async (ctx: DbContext, { newUser, via }: CreateAccountOpts): Promise<UserModel> => {
+export async function createAccount(ctx: DbContext, { newUser, via }: CreateAccountOpts): Promise<UserModel> {
   const [slug] = await generateUniqueSlugs(ctx, [newUser.slug], { entityType: 'user' });
 
   try {
@@ -55,4 +55,4 @@ export const createAccount = async (ctx: DbContext, { newUser, via }: CreateAcco
     if (addressTaken) throw new AppError(409, 'email_exists', 'warn');
     throw error;
   }
-};
+}

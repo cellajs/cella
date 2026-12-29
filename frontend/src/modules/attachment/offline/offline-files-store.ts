@@ -28,10 +28,10 @@ const tierRules: Record<OfflineFilesTier, OfflineFilesRules> = {
   all: { previews: true, files: true, budgetBytes: Number.POSITIVE_INFINITY },
 };
 
-export const offlineFilesRules = (tier: OfflineFilesTier): OfflineFilesRules => {
+export function offlineFilesRules(tier: OfflineFilesTier): OfflineFilesRules {
   const rules = tierRules[tier];
   return { ...rules, budgetBytes: Math.min(rules.budgetBytes, appConfig.localBlobStorage.maxTotalBytes) };
-};
+}
 
 /** A touch device keeps previews only until its user picks more: phones have less room and often pay for data. */
 export const defaultOfflineFilesTier = (): OfflineFilesTier => (globalThis.matchMedia('(pointer: coarse)').matches ? 'previews' : 'recent');

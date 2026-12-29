@@ -27,10 +27,10 @@ setTestConfig({ enabledAuthMethods: ['magic', 'passkey'] });
 afterEach(async () => await clearSecurityTestData());
 
 /** An unopened magic link for `user`, and the `magic-requested` cookie of the browser that asked for it. */
-const requestedMagicLink = async (user: { id: string; email: string }) => {
+async function requestedMagicLink(user: { id: string; email: string }) {
   const { raw, row } = await insertTestToken('magic', user);
   return { raw, row, requestedHere: authCookie('magic-requested', row.id) };
-};
+}
 
 /** A magic link signs in once: after the session it opened ends, reopening the link from the history opens nothing. */
 describe('Sign-out after a magic-link sign-in', async () => {

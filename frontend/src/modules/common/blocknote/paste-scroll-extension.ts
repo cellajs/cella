@@ -36,32 +36,6 @@ interface PendingPaste {
   observer: ResizeObserver;
 }
 
-const scrollerOf = (element: Element): Element | null => {
-  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-    if (/auto|scroll|overlay/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
-  }
-  return null;
-};
-
-// Bars pinned over the scroller are not subtracted: a sticky dialog header's shadow covers more than its own box
-const scrollerView = (anchor: Element): ScrollView => {
-  const scroller = scrollerOf(anchor);
-  if (!scroller) return { top: 0, bottom: window.innerHeight };
-  const { top, bottom } = scroller.getBoundingClientRect();
-  return { top: Math.max(top, 0), bottom: Math.min(bottom, window.innerHeight) };
-};
-
-// Applies the editor's scroll threshold and margin as ProseMirror does.
-const revealDistance = (editorView: EditorView, caret: ScrollView, view: ScrollView) => {
-  const side = (prop: 'scrollThreshold' | 'scrollMargin', edge: 'top' | 'bottom', fallback: number) => {
-    const value = editorView.someProp(prop) || fallback;
-    return typeof value === 'number' ? value : value[edge];
-  };
-  if (caret.bottom > view.bottom - side('scrollThreshold', 'bottom', 0)) return caret.bottom - view.bottom + side('scrollMargin', 'bottom', 5);
-  if (caret.top < view.top + side('scrollThreshold', 'top', 0)) return caret.top - view.top - side('scrollMargin', 'top', 5);
-  return 0;
-};
-
 /** Reveals the caret after a paste and keeps the anchor's start in view; a start above the view pins the caret line. */
 export const pasteScrollExtension = createExtension(({ editor, options }: ExtensionOptions<PasteScrollOptions | undefined>) => {
   let pending: PendingPaste | undefined;
@@ -139,3 +113,29 @@ export const pasteScrollExtension = createExtension(({ editor, options }: Extens
     prosemirrorPlugins: [new Plugin({ key: pluginKey, props: { handleScrollToSelection: () => !!pending } })],
   };
 });
+
+// Bars pinned over the scroller are not subtracted: a sticky dialog header's shadow covers more than its own box
+function scrollerView(anchor: Element): ScrollView {
+  const scroller = scrollerOf(anchor);
+  if (!scroller) return { top: 0, bottom: window.innerHeight };
+  const { top, bottom } = scroller.getBoundingClientRect();
+  return { top: Math.max(top, 0), bottom: Math.min(bottom, window.innerHeight) };
+}
+
+function scrollerOf(element: Element): Element | null {
+  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    if (/auto|scroll|overlay/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
+  }
+  return null;
+}
+
+// Applies the editor's scroll threshold and margin as ProseMirror does.
+function revealDistance(editorView: EditorView, caret: ScrollView, view: ScrollView) {
+  const side = (prop: 'scrollThreshold' | 'scrollMargin', edge: 'top' | 'bottom', fallback: number) => {
+    const value = editorView.someProp(prop) || fallback;
+    return typeof value === 'number' ? value : value[edge];
+  };
+  if (caret.bottom > view.bottom - side('scrollThreshold', 'bottom', 0)) return caret.bottom - view.bottom + side('scrollMargin', 'bottom', 5);
+  if (caret.top < view.top + side('scrollThreshold', 'top', 0)) return caret.top - view.top - side('scrollMargin', 'top', 5);
+  return 0;
+}

@@ -7,58 +7,6 @@ import { PageBranch, type PageNode } from '~/modules/docs/sidebar/page-branch';
 import { type DocPage, useVisibleDocPages } from '~/modules/page/docs-pages';
 import { SidebarMenu, SidebarMenuItem } from '~/modules/ui/sidebar';
 
-/** Every level keeps the order of `pages`, which `docPages` sorts by display order. */
-function buildPageNodeTree(pages: DocPage[]): PageNode[] {
-  const parentById = effectiveParents(pages);
-  const byParent = new Map<string | null, DocPage[]>();
-  for (const page of pages) {
-    const key = parentById.get(page.id) ?? null;
-    const siblings = byParent.get(key);
-    if (siblings) siblings.push(page);
-    else byParent.set(key, [page]);
-  }
-
-  const build = (parentId: string | null): PageNode[] => (byParent.get(parentId) ?? []).map((page) => ({ page, children: build(page.id) }));
-
-  return build(null);
-}
-
-function computeAncestorIds(pages: DocPage[], pageId: string | undefined): Set<string> {
-  const ancestors = new Set<string>();
-  if (!pageId) return ancestors;
-  const byId = new Map(pages.map((page) => [page.id, page]));
-  let current = byId.get(pageId);
-  while (current?.parentId && !ancestors.has(current.parentId)) {
-    ancestors.add(current.parentId);
-    current = byId.get(current.parentId);
-  }
-  return ancestors;
-}
-
-type ParentById = Map<string, string | null>;
-
-/** An orphan, whose parent is outside the visible set, counts as a root. */
-function effectiveParents(pages: DocPage[]): ParentById {
-  const pageIds = new Set(pages.map((page) => page.id));
-  return new Map(pages.map((page) => [page.id, page.parentId && pageIds.has(page.parentId) ? page.parentId : null]));
-}
-
-/** Accordion: expanding an id collapses its siblings, the ids with the same effective parent. */
-function expandExclusive(next: Set<string>, id: string, parentById: ParentById) {
-  const parent = parentById.get(id) ?? null;
-  for (const other of [...next]) if (parentById.get(other) === parent) next.delete(other);
-  next.add(id);
-}
-
-/** Opens the page's ancestors; returns the same set when nothing changes. */
-function expandAncestors(expandedIds: Set<string>, pageId: string | undefined, pages: DocPage[]) {
-  const parentById = effectiveParents(pages);
-  const next = new Set(expandedIds);
-  for (const id of computeAncestorIds(pages, pageId)) expandExclusive(next, id, parentById);
-  const changed = next.size !== expandedIds.size || [...next].some((id) => !expandedIds.has(id));
-  return changed ? next : expandedIds;
-}
-
 export function PagesSidebar() {
   const { t } = useTranslation();
   const pages = useVisibleDocPages();
@@ -96,4 +44,56 @@ export function PagesSidebar() {
       )}
     </SidebarMenu>
   );
+}
+
+/** Every level keeps the order of `pages`, which `docPages` sorts by display order. */
+function buildPageNodeTree(pages: DocPage[]): PageNode[] {
+  const parentById = effectiveParents(pages);
+  const byParent = new Map<string | null, DocPage[]>();
+  for (const page of pages) {
+    const key = parentById.get(page.id) ?? null;
+    const siblings = byParent.get(key);
+    if (siblings) siblings.push(page);
+    else byParent.set(key, [page]);
+  }
+
+  const build = (parentId: string | null): PageNode[] => (byParent.get(parentId) ?? []).map((page) => ({ page, children: build(page.id) }));
+
+  return build(null);
+}
+
+type ParentById = Map<string, string | null>;
+
+/** An orphan, whose parent is outside the visible set, counts as a root. */
+function effectiveParents(pages: DocPage[]): ParentById {
+  const pageIds = new Set(pages.map((page) => page.id));
+  return new Map(pages.map((page) => [page.id, page.parentId && pageIds.has(page.parentId) ? page.parentId : null]));
+}
+
+/** Opens the page's ancestors; returns the same set when nothing changes. */
+function expandAncestors(expandedIds: Set<string>, pageId: string | undefined, pages: DocPage[]) {
+  const parentById = effectiveParents(pages);
+  const next = new Set(expandedIds);
+  for (const id of computeAncestorIds(pages, pageId)) expandExclusive(next, id, parentById);
+  const changed = next.size !== expandedIds.size || [...next].some((id) => !expandedIds.has(id));
+  return changed ? next : expandedIds;
+}
+
+function computeAncestorIds(pages: DocPage[], pageId: string | undefined): Set<string> {
+  const ancestors = new Set<string>();
+  if (!pageId) return ancestors;
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  let current = byId.get(pageId);
+  while (current?.parentId && !ancestors.has(current.parentId)) {
+    ancestors.add(current.parentId);
+    current = byId.get(current.parentId);
+  }
+  return ancestors;
+}
+
+/** Accordion: expanding an id collapses its siblings, the ids with the same effective parent. */
+function expandExclusive(next: Set<string>, id: string, parentById: ParentById) {
+  const parent = parentById.get(id) ?? null;
+  for (const other of [...next]) if (parentById.get(other) === parent) next.delete(other);
+  next.add(id);
 }

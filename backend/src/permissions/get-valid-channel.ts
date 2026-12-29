@@ -26,17 +26,17 @@ interface ChannelLookup {
  * Looks a channel entity up in the context's organization; throws 404 when it is missing or belongs to another organization.
  * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
  */
-export const resolveChannelInOrganization = async <T extends ChannelEntityType>(
+export async function resolveChannelInOrganization<T extends ChannelEntityType>(
   ctx: TenantDbContext,
   entityId: string,
   entityType: T,
   { bySlug = false, forUpdate = false }: ChannelLookup = {},
-): Promise<EntityModel<T>> => {
+): Promise<EntityModel<T>> {
   const { organizationId } = ctx.var;
   const entity = await resolveEntity(ctx, { entityType, identifier: entityId, organizationId, bySlug, forUpdate });
   if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
   return entity;
-};
+}
 
 /**
  * Checks `action` on a channel entity; `membership` may be null while allowed, for an admin above it.
@@ -50,13 +50,13 @@ export const resolveChannelInOrganization = async <T extends ChannelEntityType>(
  * @throws AppError 403 `forbidden` when the caller reads the channel but may not perform `action`.
  * @throws `forUpdate` outside a transaction: the lock would end with the read.
  */
-export const getValidChannel = async <T extends ChannelEntityType>(
+export async function getValidChannel<T extends ChannelEntityType>(
   ctx: TenantDbContext & AccessContext & PreconditionContext & ArchiveContext,
   entityId: string,
   entityType: T,
   action: Exclude<EntityActionType, 'create'>,
   { ignoreArchive = false, ...lookup }: ChannelLookup & { ignoreArchive?: boolean } = {},
-): Promise<ValidChannelResult<T>> => {
+): Promise<ValidChannelResult<T>> {
   const locked = lookup.forUpdate === true;
   if (locked && '$client' in ctx.var.db) throw new Error('getValidChannel: forUpdate needs the transaction of the write it guards');
   const entity = await resolveChannelInOrganization(ctx, entityId, entityType, lookup);
@@ -73,4 +73,4 @@ export const getValidChannel = async <T extends ChannelEntityType>(
   requirePreconditions(ctx, entityType, entity, { action, locked });
 
   return { entity, membership };
-};
+}

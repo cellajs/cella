@@ -12,42 +12,8 @@ import { cn } from '~/utils/cn';
 const rowDragType = 'dg-row';
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which pragmatic-drag-and-drop's data records ask for
 type RowDragData = { type: typeof rowDragType; rowIdx: number };
-type DropZone = 'top' | 'bottom' | 'center';
 
 const isRowDragData = (data: Record<string, unknown>): data is RowDragData => data.type === rowDragType;
-
-function resolveDropZone(rectTop: number, rectHeight: number, clientY: number, isZoneAllowed: (zone: DropZone) => boolean): DropZone | null {
-  const ratio = (clientY - rectTop) / rectHeight;
-  // The zone under the cursor first, then the closer of the other two.
-  let preference: DropZone[];
-  if (ratio < 0.25) preference = ['top', 'center', 'bottom'];
-  else if (ratio > 0.75) preference = ['bottom', 'center', 'top'];
-  else if (ratio < 0.5) preference = ['center', 'top', 'bottom'];
-  else preference = ['center', 'bottom', 'top'];
-  for (const zone of preference) if (isZoneAllowed(zone)) return zone;
-  return null;
-}
-
-/** A bottom edge may paint on the next row's top; the drop keeps the original zone. */
-function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef: { current: HTMLElement | null }, allowRedirect = true) {
-  let target: { el: HTMLElement; edge: DropZone } | null = null;
-  if (zone !== null) {
-    const next = zone === 'bottom' ? rowEl.nextElementSibling : null;
-    // Redirect only to a next grid row that accepts the drop, never to a measurement node.
-    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('dg-row')) target = { el: next, edge: 'top' };
-    else target = { el: rowEl, edge: zone };
-  }
-
-  const prev = prevRowElRef.current;
-  if (prev && prev !== target?.el) prev.removeAttribute('data-drop-edge');
-  if (!target) {
-    prevRowElRef.current = null;
-    return;
-  }
-  const { el, edge } = target;
-  if (el.getAttribute('data-drop-edge') !== edge) el.setAttribute('data-drop-edge', edge);
-  prevRowElRef.current = el;
-}
 
 interface RowDragConfig<TRow> {
   onRowReorder: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
@@ -57,11 +23,53 @@ interface RowDragConfig<TRow> {
   renderRowDragPreview?: (row: TRow) => ReactNode;
 }
 
+interface RowDragArgs<TRow> extends Partial<RowDragConfig<TRow>> {
+  renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
+  enableVirtualization: boolean;
+}
+
+/** Turns on row drag while `onRowReorder` is set: each row becomes a drop target and each `rowDragHandle` cell a drag source. */
+export function useRowDrag<TRow>({
+  onRowReorder,
+  onRowReparent,
+  canDropRow,
+  renderRowDragPreview,
+  renderRow,
+  enableVirtualization,
+}: RowDragArgs<TRow>) {
+  // Stable callbacks keep the drag config, and with it every row and cell, unchanged when a caller passes new callbacks.
+  const onRowReorderLatest = useLatestCallback(onRowReorder);
+  const onRowReparentLatest = useLatestCallback(onRowReparent);
+  const canDropRowLatest = useLatestCallback(canDropRow);
+  const renderRowDragPreviewLatest = useLatestCallback(renderRowDragPreview);
+
+  if (!onRowReorderLatest) return { renderRow, renderCell: defaultRenderCell, animateReorder: false };
+
+  const config: RowDragConfig<TRow> = {
+    onRowReorder: onRowReorderLatest,
+    onRowReparent: onRowReparentLatest,
+    canDropRow: canDropRowLatest,
+    renderRowDragPreview: renderRowDragPreviewLatest,
+  };
+
+  return {
+    renderRow: (key: Key, props: RenderRowProps<TRow>) => (
+      <RowDropTarget<TRow> key={key} rowKey={key} {...props} config={config} renderRow={renderRow} />
+    ),
+    renderCell: (key: Key, props: CellRendererProps<TRow>) =>
+      props.column.rowDragHandle === true ? <RowDragCell<TRow> key={key} {...props} config={config} /> : defaultRenderCell(key, props),
+    // Motion-animated reorder needs every row mounted: virtualized rows unmount mid-scroll and break FLIP.
+    animateReorder: !enableVirtualization,
+  };
+}
+
 interface RowDropTargetProps<TRow> extends RenderRowProps<TRow> {
   rowKey: Key;
   config: RowDragConfig<TRow>;
   renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
 }
+
+type DropZone = 'top' | 'bottom' | 'center';
 
 /** Drop indicators update a data attribute on the row, not React state. */
 function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTargetProps<TRow>) {
@@ -146,44 +154,37 @@ function RowDropTarget<TRow>({ rowKey, config, renderRow, ...props }: RowDropTar
   return renderRow(rowKey, { ...props, ref: setEl });
 }
 
-interface RowDragArgs<TRow> extends Partial<RowDragConfig<TRow>> {
-  renderRow: (key: Key, props: RenderRowProps<TRow>) => ReactNode;
-  enableVirtualization: boolean;
+function resolveDropZone(rectTop: number, rectHeight: number, clientY: number, isZoneAllowed: (zone: DropZone) => boolean): DropZone | null {
+  const ratio = (clientY - rectTop) / rectHeight;
+  // The zone under the cursor first, then the closer of the other two.
+  let preference: DropZone[];
+  if (ratio < 0.25) preference = ['top', 'center', 'bottom'];
+  else if (ratio > 0.75) preference = ['bottom', 'center', 'top'];
+  else if (ratio < 0.5) preference = ['center', 'top', 'bottom'];
+  else preference = ['center', 'bottom', 'top'];
+  for (const zone of preference) if (isZoneAllowed(zone)) return zone;
+  return null;
 }
 
-/** Turns on row drag while `onRowReorder` is set: each row becomes a drop target and each `rowDragHandle` cell a drag source. */
-export function useRowDrag<TRow>({
-  onRowReorder,
-  onRowReparent,
-  canDropRow,
-  renderRowDragPreview,
-  renderRow,
-  enableVirtualization,
-}: RowDragArgs<TRow>) {
-  // Stable callbacks keep the drag config, and with it every row and cell, unchanged when a caller passes new callbacks.
-  const onRowReorderLatest = useLatestCallback(onRowReorder);
-  const onRowReparentLatest = useLatestCallback(onRowReparent);
-  const canDropRowLatest = useLatestCallback(canDropRow);
-  const renderRowDragPreviewLatest = useLatestCallback(renderRowDragPreview);
+/** A bottom edge may paint on the next row's top; the drop keeps the original zone. */
+function setRowDropEdge(rowEl: HTMLElement, zone: DropZone | null, prevRowElRef: { current: HTMLElement | null }, allowRedirect = true) {
+  let target: { el: HTMLElement; edge: DropZone } | null = null;
+  if (zone !== null) {
+    const next = zone === 'bottom' ? rowEl.nextElementSibling : null;
+    // Redirect only to a next grid row that accepts the drop, never to a measurement node.
+    if (allowRedirect && next instanceof HTMLElement && next.classList.contains('dg-row')) target = { el: next, edge: 'top' };
+    else target = { el: rowEl, edge: zone };
+  }
 
-  if (!onRowReorderLatest) return { renderRow, renderCell: defaultRenderCell, animateReorder: false };
-
-  const config: RowDragConfig<TRow> = {
-    onRowReorder: onRowReorderLatest,
-    onRowReparent: onRowReparentLatest,
-    canDropRow: canDropRowLatest,
-    renderRowDragPreview: renderRowDragPreviewLatest,
-  };
-
-  return {
-    renderRow: (key: Key, props: RenderRowProps<TRow>) => (
-      <RowDropTarget<TRow> key={key} rowKey={key} {...props} config={config} renderRow={renderRow} />
-    ),
-    renderCell: (key: Key, props: CellRendererProps<TRow>) =>
-      props.column.rowDragHandle === true ? <RowDragCell<TRow> key={key} {...props} config={config} /> : defaultRenderCell(key, props),
-    // Motion-animated reorder needs every row mounted: virtualized rows unmount mid-scroll and break FLIP.
-    animateReorder: !enableVirtualization,
-  };
+  const prev = prevRowElRef.current;
+  if (prev && prev !== target?.el) prev.removeAttribute('data-drop-edge');
+  if (!target) {
+    prevRowElRef.current = null;
+    return;
+  }
+  const { el, edge } = target;
+  if (el.getAttribute('data-drop-edge') !== edge) el.setAttribute('data-drop-edge', edge);
+  prevRowElRef.current = el;
 }
 
 /** A control inside a handle cell registers here to become the row's only drag source. */

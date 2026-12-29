@@ -28,15 +28,15 @@ export interface VisitorView<TRow = Record<string, unknown>, S extends z.ZodType
 export const mountedVisitorViews = new Map<ProductEntityType, VisitorView>();
 
 /** Stores the visitor's link code on context, sets anti-indexing/no-referrer headers, and returns updated access. */
-export const presentLinkCode = (ctx: Context<Env>, linkCode: string) => {
+export function presentLinkCode(ctx: Context<Env>, linkCode: string) {
   ctx.header('Referrer-Policy', 'no-referrer');
   ctx.header('X-Robots-Tag', 'noindex, nofollow');
   ctx.set('linkCode', linkCode);
   return accessFrom(ctx);
-};
+}
 
 /** Returns a constant 404 Problem Details body for every rejected share read to avoid leaking existence or timing details. */
-export const shareNotFound = (ctx: Context) => {
+export function shareNotFound(ctx: Context) {
   const body = { type: 'not_found', title: errorTitle('not_found', 404), status: 404, detail: 'This link opens nothing.', severity: 'warn' } as const;
   return ctx.json(body, 404, { 'Content-Type': problemJsonType });
-};
+}

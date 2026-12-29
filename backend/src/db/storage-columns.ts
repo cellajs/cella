@@ -18,20 +18,20 @@ const fileColumns = ['bucket_name', 'keys'] as const;
  * Storage columns of an entity table copied into `deleted_storage` by delete triggers.
  * Returns `imageColumns` for users/channels, `fileColumns` for file-bearing products, or `[]`.
  */
-export const storageColumnsOf = (tableName: string): readonly string[] => {
+export function storageColumnsOf(tableName: string): readonly string[] {
   if (tableName === 'users' || Object.values(channelTables).some((table) => getTableName(table()) === tableName)) return imageColumns;
   const product = Object.values(productTables)
     .map((table) => table())
     .find((table) => getTableName(table) === tableName);
   const columns = product ? Object.values(getColumns(product)).map((column) => column.name) : [];
   return fileColumns.every((column) => columns.includes(column)) ? fileColumns : [];
-};
+}
 
 /** Timestamp column advanced on file replacement, allowing a file table row to reference a new file. */
 export const replaceStampColumn = 'file_replaced_at';
 
 /** Whether rows of a file table may reference a new file after replacement. */
-export const holdsReplaceableFiles = (tableName: string): boolean => {
+export function holdsReplaceableFiles(tableName: string): boolean {
   const product = Object.values(productTables)
     .map((table) => table())
     .find((table) => getTableName(table) === tableName);
@@ -40,7 +40,7 @@ export const holdsReplaceableFiles = (tableName: string): boolean => {
     storageColumnsOf(tableName) === fileColumns &&
     Object.values(getColumns(product)).some((column) => column.name === replaceStampColumn)
   );
-};
+}
 
 /** Product tables whose rows reference stored files. */
 export const fileTables = (): string[] =>

@@ -50,7 +50,7 @@ export interface SsoSignInFacts {
  * Completes a verified SSO sign-in, first checking that its connection serves and accepts the asserted institution.
  * @throws AppError 403 `sso_wrong_institution` when no serving connection of this federation accepts the institution.
  */
-export const completeSsoSignIn = async (ctx: RequestContext, { federation, claims, roundTrip }: SsoSignIn) => {
+export async function completeSsoSignIn(ctx: RequestContext, { federation, claims, roundTrip }: SsoSignIn) {
   const { kind, redirectPath, connectionId } = roundTrip;
 
   const claimed = assertedInstitution(federation, claims);
@@ -89,25 +89,25 @@ export const completeSsoSignIn = async (ctx: RequestContext, { federation, claim
     connectionId: connection.id,
     ...(mfaAt && { steppedUpVia: 'sso' as const, steppedUpAt: mfaAt }),
   });
-};
+}
 
 /** When the asserted MFA happened; undefined outside the step-up window: an IdP session may be hours old. */
-const assertedMfaAt = (federation: Federation, { acr, auth_time: authTime }: SsoClaims): string | undefined => {
+function assertedMfaAt(federation: Federation, { acr, auth_time: authTime }: SsoClaims): string | undefined {
   if (typeof acr !== 'string' || !federation.mfaAcr?.includes(acr) || typeof authTime !== 'number') return undefined;
   const authenticatedAt = new Date(Math.min(authTime * 1000, Date.now())).toISOString();
   return authenticatedAt > isoDateAgo(stepUpWindow) ? authenticatedAt : undefined;
-};
+}
 
-const signInSsoIdentity = async (identity: IdentityModel, { federation, connection, profile, provenEmail, snapshot }: SsoSignInFacts) => {
+async function signInSsoIdentity(identity: IdentityModel, { federation, connection, profile, provenEmail, snapshot }: SsoSignInFacts) {
   const user = await requireUser(dbCtx, identity.userId);
 
   await touchSsoIdentity(identity, { profile, snapshot, connection });
   if (provenEmail) await proveAssertedAddress(user.id, provenEmail, federation.key);
   return user;
-};
+}
 
 /** An address another account holds is logged, never a sign-in failure. */
-const proveAssertedAddress = async (userId: string, email: string, via: EmailProof) => {
+async function proveAssertedAddress(userId: string, email: string, via: EmailProof) {
   try {
     await addProvenEmail(dbCtx, { userId, email, via });
   } catch (error) {
@@ -117,4 +117,4 @@ const proveAssertedAddress = async (userId: string, email: string, via: EmailPro
     }
     throw error;
   }
-};
+}

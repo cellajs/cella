@@ -27,12 +27,6 @@ export function storedUserIds(value?: string | null): { userId: string | null; l
   }
 }
 
-/** i18next emits languageChanged even for the current language, which re-renders every useTranslation consumer. */
-const mirrorLanguage = (language?: User['languageCode']) => {
-  const lng = language || appConfig.defaultLanguageCode;
-  if (i18n.language !== lng) i18n.changeLanguage(lng);
-};
-
 /** The UI store applies the contrast and keeps it after sign-out and on the public pages. */
 const mirrorContrast = (contrast?: User['contrast']) => uiStore.getState().setContrast(contrast ?? 'system');
 
@@ -99,6 +93,12 @@ export const useUserStore = create<UserStoreState>()(
   ),
 );
 
+/** i18next emits languageChanged even for the current language, which re-renders every useTranslation consumer. */
+function mirrorLanguage(language?: User['languageCode']) {
+  const lng = language || appConfig.defaultLanguageCode;
+  if (i18n.language !== lng) i18n.changeLanguage(lng);
+}
+
 export { useUserStore as userStore };
 
 const signedOutMessage =
@@ -106,14 +106,14 @@ const signedOutMessage =
   'read `useUserStore((state) => state.user)` and handle null elsewhere.';
 
 /** Throws while signed out: only components under the route guard may call it. */
-export const useCurrentUser = (): User => {
+export function useCurrentUser(): User {
   const user = useUserStore((state) => state.user);
   if (!user) throw new Error(signedOutMessage);
   return user;
-};
+}
 
-export const getCurrentUser = (): User => {
+export function getCurrentUser(): User {
   const { user } = useUserStore.getState();
   if (!user) throw new Error(signedOutMessage);
   return user;
-};
+}

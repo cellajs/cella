@@ -30,25 +30,6 @@ const crashFlushMs = 2000;
 /** OTel SeverityNumber FATAL, inlined like INFO in `otel.ts`. */
 const fatalSeverity = 21;
 
-type CrashEvent = 'uncaughtException' | 'unhandledRejection';
-
-async function reportCrash(name: string, event: CrashEvent, thrown: unknown, flush: () => Promise<void>) {
-  const error = withoutFailedQuery(thrown);
-  const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
-  process.stderr.write(`[${name}] ${label}: ${redactText(String(error instanceof Error ? error.stack : error))}\n`);
-  try {
-    logs.getLogger(name).emit({
-      severityNumber: fatalSeverity,
-      severityText: 'fatal',
-      body: label,
-      attributes: error instanceof Error ? exceptionAttributes({ err: error }) : { 'exception.type': event, 'exception.message': String(error) },
-    });
-    await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, crashFlushMs).unref())]);
-  } catch {
-    // The stderr line is already written when the report fails
-  }
-}
-
 /**
  * Runs cleanup, then the telemetry shutdown, on SIGINT or SIGTERM and reports crashes; an uncaught exception also ends the process.
  * The process force-exits when cleanup hangs or a second signal arrives.
@@ -95,6 +76,25 @@ export function setupGracefulShutdown({ name, log: logFn, otel, cleanup }: Grace
     crashing = true;
     void reportCrash(name, 'uncaughtException', err, otel.forceFlush).finally(() => process.exit(1));
   });
+}
+
+type CrashEvent = 'uncaughtException' | 'unhandledRejection';
+
+async function reportCrash(name: string, event: CrashEvent, thrown: unknown, flush: () => Promise<void>) {
+  const error = withoutFailedQuery(thrown);
+  const label = event === 'uncaughtException' ? 'Uncaught exception' : 'Unhandled rejection';
+  process.stderr.write(`[${name}] ${label}: ${redactText(String(error instanceof Error ? error.stack : error))}\n`);
+  try {
+    logs.getLogger(name).emit({
+      severityNumber: fatalSeverity,
+      severityText: 'fatal',
+      body: label,
+      attributes: error instanceof Error ? exceptionAttributes({ err: error }) : { 'exception.type': event, 'exception.message': String(error) },
+    });
+    await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, crashFlushMs).unref())]);
+  } catch {
+    // The stderr line is already written when the report fails
+  }
 }
 
 /**

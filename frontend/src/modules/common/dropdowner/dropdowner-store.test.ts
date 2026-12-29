@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { type DropdownData, dropdowner } from './dropdowner-store';
 
-const trigger = (): RefObject<HTMLButtonElement | null> => {
+function trigger(): RefObject<HTMLButtonElement | null> {
   const ref = createRef<HTMLButtonElement>() as { current: HTMLButtonElement | null };
   ref.current = document.body.appendChild(document.createElement('button'));
   return ref;
-};
+}
 
 const dropdown = (id: string): DropdownData => ({ id, triggerRef: trigger() });
 

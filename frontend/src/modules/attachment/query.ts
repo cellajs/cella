@@ -108,15 +108,15 @@ export const useCachedAttachmentKey = (attachmentId: string | undefined, variant
 
 export const useCachedAttachment = (attachmentId: string) => useSyncExternalStore(subscribeToAttachments, () => findAttachmentInCache(attachmentId));
 
-/** Empty for a row this browser tab does not hold and for a stored file nobody replaced: a row that arrives later changes nothing. */
-const fileVersionOf = (attachmentId: string) => {
-  const row = findAttachmentInCache(attachmentId);
-  return row ? `${row.fileReplacedAt ?? ''}${isPendingUpload(row) ? '*' : ''}` : '';
-};
-
 /** One string for the files of `attachmentIds`: it changes when one is replaced, here or elsewhere, or reaches storage. */
 export const useCachedFileVersions = (attachmentIds: readonly string[]) =>
   useSyncExternalStore(subscribeToAttachments, () => attachmentIds.map(fileVersionOf).join('|'));
+
+/** Empty for a row this browser tab does not hold and for a stored file nobody replaced: a row that arrives later changes nothing. */
+function fileVersionOf(attachmentId: string) {
+  const row = findAttachmentInCache(attachmentId);
+  return row ? `${row.fileReplacedAt ?? ''}${isPendingUpload(row) ? '*' : ''}` : '';
+}
 
 /** Enough for a bar a tenth of a second over a minute, and for any width a waveform draws. */
 const waveformLevelCount = 600;
@@ -154,7 +154,7 @@ export const fetchAttachment = (organizationId: string, id: string) =>
       throw error;
     });
 
-export const useGroupAttachments = (organizationId: string | undefined, groupId: string | undefined) => {
+export function useGroupAttachments(organizationId: string | undefined, groupId: string | undefined) {
   const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '' });
   const { data } = useQuery({
     ...canonical,
@@ -167,7 +167,7 @@ export const useGroupAttachments = (organizationId: string | undefined, groupId:
   });
 
   return data ?? null;
-};
+}
 
 type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
@@ -209,18 +209,18 @@ export const resolveLinkCardOptions = mutationOptions<ResolveLinkCardResponse, A
   meta: { suppressGlobalErrorToast: true },
 });
 
-export const useAttachmentCreateMutation = (organizationId: string) => {
+export function useAttachmentCreateMutation(organizationId: string) {
   const mutation = useMutation(attachmentCreateOptions);
 
   const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ organizationId, data });
   return withVariablesFrom(mutation, toVariables);
-};
+}
 
-export const useAttachmentUpdateMutation = (organizationId: string) => {
+export function useAttachmentUpdateMutation(organizationId: string) {
   const mutation = useMutation(attachmentUpdateOptions);
 
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ organizationId }, id, ops));
-};
+}
 
 /** The link in the response is the caller's to keep. */
 export const useAttachmentShareMutation = () =>
@@ -266,17 +266,17 @@ export const useSharedAttachmentUrls = (
   });
 
 /** A row whose create never left the device leaves the cache without a request, its stored file with it. */
-export const prepareAttachmentDelete = (context: QueryOrgContext, attachments: Attachment[]): DeleteAttachmentVars | null => {
+export function prepareAttachmentDelete(context: QueryOrgContext, attachments: Attachment[]): DeleteAttachmentVars | null {
   const variables = productDeleteVariables(context, attachments);
   const sentIds = new Set(variables?.rows.map(({ id }) => id));
   deleteStoredFiles(attachments.flatMap(({ id }) => (sentIds.has(id) ? [] : [id])));
   return variables;
-};
+}
 
-export const useAttachmentDeleteMutation = (organizationId: string) => {
+export function useAttachmentDeleteMutation(organizationId: string) {
   const mutation = useMutation(attachmentDeleteOptions);
   return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete({ organizationId }, attachments));
-};
+}
 
 // Set when the module loads, before the cache restore hydrates a queued mutation.
 setDetailQueryDefaults('attachment', ({ id, ...path }) => getAttachment({ path: { ...path, attachmentId: id } }));

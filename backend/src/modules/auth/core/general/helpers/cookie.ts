@@ -39,11 +39,6 @@ export type CookieName =
  * All others but the embedded browser key, sessions included, are same-origin only.
  */
 const laxCookies = new Set<CookieName>(['sso-state', 'device-id', 'magic-requested']);
-const isLaxCookie = (name: CookieName) => {
-  if (!isTokenKind(name)) return laxCookies.has(name);
-  const policy: TokenPolicy = tokenPolicies[name];
-  return (policy.carrier === 'link' || policy.carrier === 'cookie') && policy.sameSite === 'lax';
-};
 
 const versionedCookieName = (name: CookieName) => `${appConfig.slug}-${name}-${appConfig.cookieVersion}`;
 
@@ -58,15 +53,41 @@ const cookieMac = (secret: string, versionedName: string, expiresAtSeconds: numb
   createHmac(cookieMacAlgorithm, secret).update(`${versionedName}\n${expiresAtSeconds}\n${content}`).digest('base64url');
 
 /** `<content>.<expiresAt>.<mac>` in every mode: the value opens only as this cookie and only before its max age. */
-export const sealAuthCookie = (name: CookieName, content: string, maxAgeSeconds: number) => {
+export function sealAuthCookie(name: CookieName, content: string, maxAgeSeconds: number) {
   const versionedName = versionedCookieName(name);
   // Whole seconds: a fraction adds a dot to the sealed value and reads back as another number.
   const expiresAtSeconds = Math.floor(Date.now() / 1000 + maxAgeSeconds);
   return `${content}.${expiresAtSeconds}.${cookieMac(cookieSecrets[0], versionedName, expiresAtSeconds, content)}`;
-};
+}
+
+/** Sets a signed auth cookie. */
+export function setAuthCookie(ctx: RequestContext, name: CookieName, content: string, timeSpan: TimeSpan) {
+  // A lifetime from a stored expiry has milliseconds; the cookie and its seal take whole seconds.
+  const maxAge = Math.floor(timeSpan.seconds());
+  const options = { path: '/', prefix, httpOnly: true, maxAge, ...cookieAttributes(name) } satisfies CookieOptions;
+  setCookie(ctx, versionedCookieName(name), sealAuthCookie(name, content, maxAge), options);
+}
+
+/** The embedded browser key is sent from a frame on another site. */
+function cookieAttributes(name: CookieName) {
+  if (name === 'embedded-browser-key') return { secure: true, sameSite: 'none', partitioned: true } as const;
+  return { secure, sameSite: isLaxCookie(name) ? 'lax' : 'strict' } as const;
+}
+
+function isLaxCookie(name: CookieName) {
+  if (!isTokenKind(name)) return laxCookies.has(name);
+  const policy: TokenPolicy = tokenPolicies[name];
+  return (policy.carrier === 'link' || policy.carrier === 'cookie') && policy.sameSite === 'lax';
+}
+
+/** Reads an auth cookie's content; a missing, forged, transplanted or expired value reads as undefined. */
+export function getAuthCookie(ctx: Context, name: CookieName) {
+  const sealed = getCookie(ctx, versionedCookieName(name), prefix);
+  return sealed ? openAuthCookie(name, sealed) : undefined;
+}
 
 /** The content of a sealed value, or undefined when the MAC fails for every secret or the value is past its expiry. */
-const openAuthCookie = (name: CookieName, sealed: string): string | undefined => {
+function openAuthCookie(name: CookieName, sealed: string): string | undefined {
   const macDotIndex = sealed.lastIndexOf('.');
   const expiryDotIndex = macDotIndex > 0 ? sealed.lastIndexOf('.', macDotIndex - 1) : -1;
   if (expiryDotIndex < 0) return undefined;
@@ -79,27 +100,7 @@ const openAuthCookie = (name: CookieName, sealed: string): string | undefined =>
   const versionedName = versionedCookieName(name);
   const macMatches = cookieSecrets.some((secret) => safeEqual(presented, cookieMac(secret, versionedName, expiresAtSeconds, content)));
   return macMatches ? content : undefined;
-};
-
-/** The embedded browser key is sent from a frame on another site. */
-const cookieAttributes = (name: CookieName) => {
-  if (name === 'embedded-browser-key') return { secure: true, sameSite: 'none', partitioned: true } as const;
-  return { secure, sameSite: isLaxCookie(name) ? 'lax' : 'strict' } as const;
-};
-
-/** Sets a signed auth cookie. */
-export const setAuthCookie = (ctx: RequestContext, name: CookieName, content: string, timeSpan: TimeSpan) => {
-  // A lifetime from a stored expiry has milliseconds; the cookie and its seal take whole seconds.
-  const maxAge = Math.floor(timeSpan.seconds());
-  const options = { path: '/', prefix, httpOnly: true, maxAge, ...cookieAttributes(name) } satisfies CookieOptions;
-  setCookie(ctx, versionedCookieName(name), sealAuthCookie(name, content, maxAge), options);
-};
-
-/** Reads an auth cookie's content; a missing, forged, transplanted or expired value reads as undefined. */
-export const getAuthCookie = (ctx: Context, name: CookieName) => {
-  const sealed = getCookie(ctx, versionedCookieName(name), prefix);
-  return sealed ? openAuthCookie(name, sealed) : undefined;
-};
+}
 
 /** Deletes an auth cookie; the browser keeps it unless the attributes match the ones it was set with. */
 export const deleteAuthCookie = (ctx: Context, name: CookieName) =>

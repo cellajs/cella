@@ -90,14 +90,14 @@ const SidebarWithoutRouter = () => (
   </div>
 );
 
-const Sidebar = ({ withRouter = true }: { withRouter?: boolean }) => {
+function Sidebar({ withRouter = true }: { withRouter?: boolean }) {
   const sectionIds = tabs.map((t) => t.id);
   useScrollSpy(sectionIds);
 
   return withRouter ? <SidebarWithRouter /> : <SidebarWithoutRouter />;
-};
+}
 
-const TestPanel = () => {
+function TestPanel() {
   const [log, setLog] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
   const cycleRef = useRef(false);
@@ -177,7 +177,7 @@ const TestPanel = () => {
       </div>
     </div>
   );
-};
+}
 
 const ScrollSpyPage = ({ withRouter = true, label, showTests }: { withRouter?: boolean; label?: string; showTests?: boolean }) => (
   <div className="bg-background text-foreground min-h-svh">
@@ -211,7 +211,7 @@ const ScrollSpyPage = ({ withRouter = true, label, showTests }: { withRouter?: b
   </div>
 );
 
-const createStoryRouter = (label: string, showTests?: boolean) => {
+function createStoryRouter(label: string, showTests?: boolean) {
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -231,12 +231,12 @@ const createStoryRouter = (label: string, showTests?: boolean) => {
     defaultPreload: false,
     defaultPendingMinMs: 0,
   });
-};
+}
 
-const WithRouterWrapper = ({ label, showTests }: { label: string; showTests?: boolean }) => {
+function WithRouterWrapper({ label, showTests }: { label: string; showTests?: boolean }) {
   const router = useMemo(() => createStoryRouter(label, showTests), [label, showTests]);
   return <RouterProvider router={router} />;
-};
+}
 
 const meta = {
   title: 'common/ScrollSpy',
@@ -280,7 +280,7 @@ export const Interactive: Story = {
 const ruleIds = ['intro', 'first', 'pinned', 'next'];
 
 /** Two short anchors at the top and two near the end, so each pair sits past the trigger line together. */
-const RulesPage = () => {
+function RulesPage() {
   useScrollSpy(ruleIds);
   return (
     <div>
@@ -300,7 +300,7 @@ const RulesPage = () => {
       <div className="h-screen" />
     </div>
   );
-};
+}
 
 /** The scrolled-to section stays current while its neighbour is past the trigger too; at the top, the topmost wins. */
 export const SectionRules: Story = {
@@ -322,7 +322,7 @@ export const SectionRules: Story = {
 const articleIds = ['article', 'first-heading', 'last-heading'];
 
 /** Shaped like a docs page, with a section that wraps the whole article. */
-const ArticlePage = () => {
+function ArticlePage() {
   useScrollSpy(articleIds);
   return (
     <div id="spy-article">
@@ -333,7 +333,7 @@ const ArticlePage = () => {
       <div className="h-[300vh]" />
     </div>
   );
-};
+}
 
 /** After a jump past every heading, the last heading above stays current, even while the article is still in view. */
 export const LongJump: Story = {

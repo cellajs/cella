@@ -17,10 +17,10 @@ export const loadCachedSession = (secretHash: string, read: () => Promise<Resolv
   sessionCache.load(secretHash, read);
 
 /** After a change to the user's sessions, row, memberships or system role. */
-export const dropCachedSessions = (userId: string): void => {
+export function dropCachedSessions(userId: string): void {
   // Also discards every read in flight, whose user is not known yet: a session read before the change is never stored.
   sessionCache.invalidateWhere((entry) => entry.user.id === userId);
-};
+}
 
 /** Drops every entry, standing in for the TTL passing in a test. */
 export const clearSessionCache = (): void => sessionCache.clear();

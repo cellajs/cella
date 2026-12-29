@@ -9,41 +9,6 @@ const highlightName = 'match';
 
 const isHighlightApiSupported = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
 
-const getSharedHighlight = () => {
-  const existing = CSS.highlights.get(highlightName);
-  if (existing) return existing;
-  const highlight = new Highlight();
-  CSS.highlights.set(highlightName, highlight);
-  return highlight;
-};
-
-/** The container's text nodes read as one string: a match may run across inline elements. */
-const rangesIn = (container: HTMLElement, terms: string[], fold: TextFold): StaticRange[] => {
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  const nodes: { node: Text; start: number }[] = [];
-  let text = '';
-  for (let node = walker.nextNode(); node instanceof Text; node = walker.nextNode()) {
-    nodes.push({ node, start: text.length });
-    text += node.data;
-  }
-
-  const boundary = (offset: number, isEnd: boolean): [Text, number] | undefined => {
-    for (const { node, start } of nodes) {
-      const end = start + node.data.length;
-      if (isEnd ? offset > start && offset <= end : offset >= start && offset < end) return [node, offset - start];
-    }
-    return undefined;
-  };
-
-  const ranges: StaticRange[] = [];
-  for (const [start, end] of findMatchRanges(text, terms, fold)) {
-    const from = boundary(start, false);
-    const to = boundary(end, true);
-    if (from && to) ranges.push(new StaticRange({ startContainer: from[0], startOffset: from[1], endContainer: to[0], endOffset: to[1] }));
-  }
-  return ranges;
-};
-
 /** For HTML the app sets itself; the CSS Custom Highlight API paints the terms without adding DOM nodes. */
 export function useMatchHighlight() {
   const terms = useMatchTerms();
@@ -75,4 +40,39 @@ export function useMatchHighlight() {
       for (const range of paintedRanges) highlight.delete(range);
     };
   };
+}
+
+function getSharedHighlight() {
+  const existing = CSS.highlights.get(highlightName);
+  if (existing) return existing;
+  const highlight = new Highlight();
+  CSS.highlights.set(highlightName, highlight);
+  return highlight;
+}
+
+/** The container's text nodes read as one string: a match may run across inline elements. */
+function rangesIn(container: HTMLElement, terms: string[], fold: TextFold): StaticRange[] {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes: { node: Text; start: number }[] = [];
+  let text = '';
+  for (let node = walker.nextNode(); node instanceof Text; node = walker.nextNode()) {
+    nodes.push({ node, start: text.length });
+    text += node.data;
+  }
+
+  const boundary = (offset: number, isEnd: boolean): [Text, number] | undefined => {
+    for (const { node, start } of nodes) {
+      const end = start + node.data.length;
+      if (isEnd ? offset > start && offset <= end : offset >= start && offset < end) return [node, offset - start];
+    }
+    return undefined;
+  };
+
+  const ranges: StaticRange[] = [];
+  for (const [start, end] of findMatchRanges(text, terms, fold)) {
+    const from = boundary(start, false);
+    const to = boundary(end, true);
+    if (from && to) ranges.push(new StaticRange({ startContainer: from[0], startOffset: from[1], endContainer: to[0], endOffset: to[1] }));
+  }
+  return ranges;
 }

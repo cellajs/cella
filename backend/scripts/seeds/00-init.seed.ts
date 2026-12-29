@@ -18,17 +18,11 @@ const isProduction = appConfig.mode === 'production';
 
 const db = getSeedDb();
 
-const isUserSeeded = async () => {
-  const usersInTable = await db.select().from(usersTable).limit(1);
-
-  return usersInTable.length > 0;
-};
-
 /**
  * Seeds an admin user while the users table is empty.
  * In production a missing `ADMIN_EMAIL` fails the migrate companion: production is never left without an admin.
  */
-export const initSeed = async () => {
+export async function initSeed() {
   const startedAt = performance.now();
   if (isProduction && !env.ADMIN_EMAIL) {
     throw new Error('ADMIN_EMAIL is required for production seeding.');
@@ -51,6 +45,12 @@ export const initSeed = async () => {
   console.info(
     ` \n${checkMark} Created admin user with email ${pc.bold(pc.greenBright(adminUser.email))}: use magic link by email to sign in${durationSuffix(startedAt)}\n `,
   );
-};
+}
+
+async function isUserSeeded() {
+  const usersInTable = await db.select().from(usersTable).limit(1);
+
+  return usersInTable.length > 0;
+}
 
 export const seedConfig: SeedScript = { name: 'init', run: initSeed, allowProduction: true };

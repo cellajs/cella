@@ -36,11 +36,11 @@ const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/block
 const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
 
 let counter = 0;
-const media = (type: string, name: string, mimeType: string, more: Record<string, unknown> = {}) => {
+function media(type: string, name: string, mimeType: string, more: Record<string, unknown> = {}) {
   const id = `0199a1b2-c3d4-7e5f-8a6b-${String(++counter).padStart(12, '0')}`;
   rows.set(id, { id, organizationId, contentType: mimeType, keys: { original: `${organizationId}/user-1/${name}` } });
   return { id: `block-${counter}`, type, props: { url: id, attachmentId: id, name, mimeType, size: 1000, ...more }, children: [] };
-};
+}
 const paragraph = (id: string, children: unknown[] = []) => ({
   id,
   type: 'paragraph',
@@ -80,7 +80,7 @@ const hiddenImageId = (JSON.parse(document) as { props: { url: string } }[])[13]
 const tileAttribute = /^data-(file-group|span-|row-end-|natural-shape)/;
 
 /** Each block's tile attributes by id, and each group's footer: the editor's widget or the static placeholder. */
-const groupClasses = (root: Element) => {
+function groupClasses(root: Element) {
   const group = root.querySelector('.bn-editor > .bn-block-group, .bn-static-editor > .bn-block-group');
   return [...(group?.children ?? [])].map((child) =>
     child.hasAttribute('data-file-group-footer')
@@ -90,7 +90,7 @@ const groupClasses = (root: Element) => {
           .map(({ name, value }) => `${name}=${value}`)
           .join(' ')}`.trim(),
   );
-};
+}
 
 describe('file groups', () => {
   const containers: HTMLElement[] = [];

@@ -29,10 +29,10 @@ interface Operation {
   keyScopes: AccessScope[] | null;
 }
 
-const keyScopesOf = (security: Record<string, string[]>[] | undefined): AccessScope[] | null => {
+function keyScopesOf(security: Record<string, string[]>[] | undefined): AccessScope[] | null {
   const requirements = (security ?? []).filter((requirement) => 'apiKey' in requirement);
   return requirements.length ? accessScopes.parse(requirements.flatMap((requirement) => requirement.apiKey).join(' ')) : null;
-};
+}
 
 /** Every operation in the app's OpenAPI document, with its guards, limiters and config switch. */
 const readGuardedOperations = async (): Promise<Operation[]> =>

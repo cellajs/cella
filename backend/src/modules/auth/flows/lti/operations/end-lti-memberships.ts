@@ -24,20 +24,46 @@ interface ListedContext {
   organization: OrganizationModel;
 }
 
+const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
+
+interface EndUnlistedOpts {
+  /** Every person a complete read of the context's members listed as active. */
+  listed: LtiMember[];
+  /** When the read began: memberships a launch or an import gave after that moment stay. */
+  before: string;
+  signal?: AbortSignal;
+}
+
+/**
+ * Ends the memberships an LTI context gave to people whom a complete read of its members no longer lists as active.
+ * A list removes only what a list provisioned: a membership from another context or a launch alone stays.
+ * @returns `connection_gone` once the connection was deleted, before the next person; `done` otherwise.
+ * @throws An abort of `signal` before the next person.
+ */
+export async function endUnlistedLtiMemberships(target: ListedContext, { listed, before, signal }: EndUnlistedOpts) {
+  const subjects = new Set(listed.map(({ user_id }) => user_id));
+  const people = (await findLtiContextPeopleBefore(dbCtx, { context: target.context, before })).filter(({ subject }) => !subjects.has(subject));
+  for (const person of people) {
+    signal?.throwIfAborted();
+    const endedIds = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
+    if (endedIds === 'connection_gone') return endedIds;
+    afterMembershipsRemoved(endedIds.map((id) => ({ id, userId: person.userId })));
+  }
+  return 'done';
+}
+
 /** A person the context gave memberships; `subject` is their platform's `sub`. */
 interface Person {
   userId: string;
   subject: string;
 }
 
-const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
-
 /**
  * Ends what only this context gave one person, under the lock a launch and an import of them take.
  * A seat whose role administers anything stays: only the app gives such a role.
  * @returns The ids of the ended memberships; `connection_gone`, with nothing written, once the connection is deleted.
  */
-const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, organization }: ListedContext, person: Person, before: string) => {
+async function endPersonLtiMemberships(ctx: DbContext, { connection, context, organization }: ListedContext, person: Person, before: string) {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
   await lockIdentityKey(ctx, { kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.subject });
   const ending = await releaseLtiContextMemberships(ctx, { contextId: context.id, userId: person.userId, before });
@@ -57,30 +83,4 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
   const ended = gone.map(({ id }) => id);
   if (ended.length) log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: ended.length });
   return ended;
-};
-
-interface EndUnlistedOpts {
-  /** Every person a complete read of the context's members listed as active. */
-  listed: LtiMember[];
-  /** When the read began: memberships a launch or an import gave after that moment stay. */
-  before: string;
-  signal?: AbortSignal;
 }
-
-/**
- * Ends the memberships an LTI context gave to people whom a complete read of its members no longer lists as active.
- * A list removes only what a list provisioned: a membership from another context or a launch alone stays.
- * @returns `connection_gone` once the connection was deleted, before the next person; `done` otherwise.
- * @throws An abort of `signal` before the next person.
- */
-export const endUnlistedLtiMemberships = async (target: ListedContext, { listed, before, signal }: EndUnlistedOpts) => {
-  const subjects = new Set(listed.map(({ user_id }) => user_id));
-  const people = (await findLtiContextPeopleBefore(dbCtx, { context: target.context, before })).filter(({ subject }) => !subjects.has(subject));
-  for (const person of people) {
-    signal?.throwIfAborted();
-    const endedIds = await baseDb.transaction((tx) => endPersonLtiMemberships({ var: { db: tx } }, target, person, before));
-    if (endedIds === 'connection_gone') return endedIds;
-    afterMembershipsRemoved(endedIds.map((id) => ({ id, userId: person.userId })));
-  }
-  return 'done';
-};

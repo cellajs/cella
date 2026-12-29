@@ -21,18 +21,6 @@ const modeRequests = new Map<string | number, (mode: DisplayMode) => void>();
 // The first message goes to any origin: it asks to pin and says nothing about the page.
 const post = (message: FrameRequest) => window.parent.postMessage(message, platformOrigin ?? '*');
 
-// Measured here: a page out of view on another site gets no resize events.
-const sendHeight = () => {
-  const height = contentNode ? Math.ceil(contentNode.getBoundingClientRect().height) : 0;
-  if (contentShown && height > 0) post({ subject: 'lti.frameResize', height });
-};
-
-function reportOwnScroll() {
-  if (Math.abs(window.scrollY - agreedScrollY) < 1) return;
-  agreedScrollY = window.scrollY;
-  post({ subject: 'embed.scroll_to', scroll_y: agreedScrollY });
-}
-
 /** Resolves once the platform pins the frame, which one that does not know the message never does. */
 export function pinToPlatform(): Promise<void> {
   return new Promise((resolve) => {
@@ -61,10 +49,22 @@ export function pinToPlatform(): Promise<void> {
   });
 }
 
+function reportOwnScroll() {
+  if (Math.abs(window.scrollY - agreedScrollY) < 1) return;
+  agreedScrollY = window.scrollY;
+  post({ subject: 'embed.scroll_to', scroll_y: agreedScrollY });
+}
+
 /** The first height also tells the platform to show the frame. */
 export function showInFrame() {
   contentShown = true;
   sendHeight();
+}
+
+// Measured here: a page out of view on another site gets no resize events.
+function sendHeight() {
+  const height = contentNode ? Math.ceil(contentNode.getBoundingClientRect().height) : 0;
+  if (contentShown && height > 0) post({ subject: 'lti.frameResize', height });
 }
 
 /** Callback ref for the element that holds the page's content. */

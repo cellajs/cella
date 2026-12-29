@@ -38,7 +38,7 @@ export interface AccessScopes {
  * `member:read` gates member lists, profiles, user search and member counts.
  * An API key or access token still holding a renamed type's old scope fails closed (403, like any denied action).
  */
-export const deriveAccessScopes = (policyMatrix: PolicyMatrix): AccessScopes => {
+export function deriveAccessScopes(policyMatrix: PolicyMatrix): AccessScopes {
   const types = objectKeys(policyMatrix).filter((type): type is AccessScopedEntityType => type !== 'user');
   const people: AccessScope[] = Object.hasOwn(policyMatrix, 'user') ? ['member:read'] : [];
   const offered: AccessScopes['offered'] = types.flatMap((type) => scopeVerbs.map((verb): AccessScope => `${type}:${verb}`));
@@ -62,4 +62,4 @@ export const deriveAccessScopes = (policyMatrix: PolicyMatrix): AccessScopes => 
       return covers(scopes, required(type, action));
     },
   };
-};
+}

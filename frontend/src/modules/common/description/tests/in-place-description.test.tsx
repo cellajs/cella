@@ -146,13 +146,13 @@ const hideTab = () =>
   });
 
 /** Returns the event: a test reads whether the default was prevented. */
-const click = (target: Element) => {
+function click(target: Element) {
   const event = new MouseEvent('click', { bubbles: true, cancelable: true });
   act(() => {
     target.dispatchEvent(event);
   });
   return event;
-};
+}
 // The static renders its checkbox disabled, so a click reaches the wrapper.
 const clickCheckbox = (id = 'a') => click(card(id).querySelector('.checklist-checkbox-wrapper') as Element);
 const clickText = (id = 'a') => click(card(id).querySelector('[data-text]') as Element);

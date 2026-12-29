@@ -9,7 +9,7 @@ const playerSandbox = 'allow-scripts allow-same-origin allow-presentation allow-
  * Adds the frame of the video player a link card identifies to `container`, without autoplay: the player shows its own play button.
  * Every attribute is set before the frame joins the page: Chromium loads a `credentialless` frame without the player site's cookies.
  */
-export const mountLinkPlayer = (container: Element, src: string, title: string): HTMLIFrameElement => {
+export function mountLinkPlayer(container: Element, src: string, title: string): HTMLIFrameElement {
   const frame = document.createElement('iframe');
   frame.setAttribute('credentialless', '');
   frame.setAttribute('sandbox', playerSandbox);
@@ -22,7 +22,7 @@ export const mountLinkPlayer = (container: Element, src: string, title: string):
   frame.src = src;
   container.append(frame);
   return frame;
-};
+}
 
 interface LinkPlayerProps {
   src: string;

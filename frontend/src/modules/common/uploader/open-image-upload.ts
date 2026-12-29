@@ -18,7 +18,7 @@ interface ImageUploadOptions {
   onDelete?: () => void;
 }
 
-export const openImageUpload = ({ templateId, organizationId, title, onUploaded, onDelete }: ImageUploadOptions) => {
+export function openImageUpload({ templateId, organizationId, title, onUploaded, onDelete }: ImageUploadOptions) {
   if (!onlineManager.isOnline()) return toastOffline('c:offline.upload');
 
   const [resultStep] = uploadTemplates[templateId].use;
@@ -41,4 +41,4 @@ export const openImageUpload = ({ templateId, organizationId, title, onUploaded,
       }),
     title,
   });
-};
+}

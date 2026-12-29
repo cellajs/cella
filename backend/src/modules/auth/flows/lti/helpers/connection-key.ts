@@ -29,16 +29,16 @@ type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk'>;
 const connectionKeySchema = z.object({ jwk: z.custom<JWK>(isRecord), generatedAt: z.string() });
 type ConnectionKey = z.infer<typeof connectionKeySchema>;
 
-const newKey = async (): Promise<ConnectionKey> => {
-  const { privateKey } = await generateKeyPair(alg, { extractable: true });
-  const jwk = await exportJWK(privateKey);
-  return { jwk: { ...jwk, kid: await calculateJwkThumbprint(jwk), alg, use: 'sig' }, generatedAt: getIsoDate() };
-};
-
 const encryptKeys = (connectionId: string, keys: ConnectionKey[]) => encryptData(JSON.stringify(keys), encryptionPurpose(connectionId));
 
 /** A new RS256 key, encrypted for `connections.privateJwk`; each connection signs with its own key. */
 export const generateConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
+
+async function newKey(): Promise<ConnectionKey> {
+  const { privateKey } = await generateKeyPair(alg, { extractable: true });
+  const jwk = await exportJWK(privateKey);
+  return { jwk: { ...jwk, kid: await calculateJwkThumbprint(jwk), alg, use: 'sig' }, generatedAt: getIsoDate() };
+}
 
 /**
  * Encrypts a connection's stored keys again under the first data key.
@@ -48,17 +48,6 @@ export const generateConnectionKey = async (connectionId: string) => encryptKeys
 export const reencryptConnectionKeys = ({ id, privateJwk }: KeyHolder): string | null =>
   privateJwk ? reencryptData(privateJwk, encryptionPurpose(id)) : null;
 
-/** A connection's keys, oldest first; empty, with an error logged, when they fail to decrypt for its row. */
-const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
-  if (!privateJwk) return [];
-  try {
-    return z.array(connectionKeySchema).parse(JSON.parse(decryptData(privateJwk, encryptionPurpose(id))));
-  } catch (err) {
-    log.error('LTI connection key does not decrypt', { connectionId: id, err });
-    return [];
-  }
-};
-
 const ageMs = ({ generatedAt }: ConnectionKey) => Date.now() - Date.parse(generatedAt);
 
 /** The public halves of a connection's keys, for its key set; empty when no key decrypts. */
@@ -67,13 +56,24 @@ export const connectionPublicJwks = (connection: KeyHolder) =>
     kty === 'RSA' && n && e && kid ? [{ kty: 'RSA' as const, n, e, kid, alg: 'RS256' as const, use: 'sig' as const }] : [],
   );
 
+/** A connection's keys, oldest first; empty, with an error logged, when they fail to decrypt for its row. */
+function keysOf({ id, privateJwk }: KeyHolder): ConnectionKey[] {
+  if (!privateJwk) return [];
+  try {
+    return z.array(connectionKeySchema).parse(JSON.parse(decryptData(privateJwk, encryptionPurpose(id))));
+  } catch (err) {
+    log.error('LTI connection key does not decrypt', { connectionId: id, err });
+    return [];
+  }
+}
+
 /** The key that signs now: the newest once published for `keyOverlap`, else the oldest; null when no key decrypts. */
-export const connectionSigningKey = async (connection: KeyHolder) => {
+export async function connectionSigningKey(connection: KeyHolder) {
   const keys = keysOf(connection);
   const newest = keys.at(-1);
   const jwk = (newest && ageMs(newest) < keyOverlap.milliseconds() ? keys[0] : newest)?.jwk;
   return jwk?.kid ? { kid: jwk.kid, key: await importJWK(jwk, alg) } : null;
-};
+}
 
 /** The key {@link connectionSigningKey} finds, with its `kid`. */
 export type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigningKey>>>;
@@ -82,11 +82,11 @@ export type SigningKey = NonNullable<Awaited<ReturnType<typeof connectionSigning
  * A connection's keys one rotation step on: the replaced key goes once the newest has signed for `keyOverlap`.
  * @returns Null when no step is due, and when no key decrypts.
  */
-export const rotatedConnectionKeys = async (connection: KeyHolder) => {
+export async function rotatedConnectionKeys(connection: KeyHolder) {
   const keys = keysOf(connection);
   const newest = keys.at(-1);
   if (!newest) return null;
   const kept = keys.length > 1 && ageMs(newest) >= 2 * keyOverlap.milliseconds() ? [newest] : keys;
   const rotated = kept.length === 1 && ageMs(newest) >= keyRotationPeriod.milliseconds() ? [...kept, await newKey()] : kept;
   return rotated === keys ? null : encryptKeys(connection.id, rotated);
-};
+}

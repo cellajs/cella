@@ -36,42 +36,6 @@ interface ChannelEmailOpts {
   organization: { defaultLanguageCode: string; name: string };
 }
 
-/** Reads the accounts holding the addresses: an email goes out in its account's language, else in `defaultLanguageCode`. */
-const readRecipients = async (ctx: DbContext, addresses: InvitedAddress[], defaultLanguageCode: string) => {
-  const userIds = addresses.flatMap(({ userId }) => (userId ? [userId] : []));
-  const accounts = await findAccountNamesAndLanguages(ctx, { userIds });
-  const lng = (userId?: string | null) => (userId && accounts.get(userId)?.languageCode) || defaultLanguageCode;
-  return {
-    withToken: addresses.flatMap(({ email, userId, rawToken }) =>
-      rawToken ? [{ email, lng: lng(userId), inviteLink: tokenLinkUrl('invitation', rawToken) }] : [],
-    ),
-    // An account deleted after the invitation was planned is named from its address.
-    accountHolder: ({ email, userId }: InvitedAddress) => ({
-      email,
-      lng: lng(userId),
-      name: (userId && accounts.get(userId)?.name) || displayNameFromEmail(email),
-    }),
-  };
-};
-
-/** Sends one template; a failed send is logged since the rows are stored, and a failed render throws. */
-const sendLogged = async <TStatic, TRecipient extends EmailRecipient>(
-  template: EmailTemplateDef<TStatic, TRecipient>,
-  statics: TStatic,
-  recipients: TRecipient[],
-  sender?: Sender,
-): Promise<boolean> => {
-  if (!recipients.length) return true;
-  try {
-    await mailer.sendEmails(template, statics, recipients, sender?.email);
-    return true;
-  } catch (err) {
-    if (!(err instanceof AggregateError)) throw err;
-    log.error('Failed to send invitation emails', { err });
-    return false;
-  }
-};
-
 const channelStatics = ({ sender, channel, organization }: ChannelEmailOpts) => ({
   senderName: nameInEmail(sender?.name ?? 'System'),
   senderEmail: sender?.email,
@@ -93,6 +57,42 @@ export async function sendChannelInviteEmails(ctx: DbContext, opts: ChannelEmail
   const linksSent = await sendLogged(memberInviteWithTokenEmail, statics, withToken, sender);
   const homesSent = await sendLogged(memberInviteEmail, statics, withoutToken, sender);
   return linksSent && homesSent;
+}
+
+/** Reads the accounts holding the addresses: an email goes out in its account's language, else in `defaultLanguageCode`. */
+async function readRecipients(ctx: DbContext, addresses: InvitedAddress[], defaultLanguageCode: string) {
+  const userIds = addresses.flatMap(({ userId }) => (userId ? [userId] : []));
+  const accounts = await findAccountNamesAndLanguages(ctx, { userIds });
+  const lng = (userId?: string | null) => (userId && accounts.get(userId)?.languageCode) || defaultLanguageCode;
+  return {
+    withToken: addresses.flatMap(({ email, userId, rawToken }) =>
+      rawToken ? [{ email, lng: lng(userId), inviteLink: tokenLinkUrl('invitation', rawToken) }] : [],
+    ),
+    // An account deleted after the invitation was planned is named from its address.
+    accountHolder: ({ email, userId }: InvitedAddress) => ({
+      email,
+      lng: lng(userId),
+      name: (userId && accounts.get(userId)?.name) || displayNameFromEmail(email),
+    }),
+  };
+}
+
+/** Sends one template; a failed send is logged since the rows are stored, and a failed render throws. */
+async function sendLogged<TStatic, TRecipient extends EmailRecipient>(
+  template: EmailTemplateDef<TStatic, TRecipient>,
+  statics: TStatic,
+  recipients: TRecipient[],
+  sender?: Sender,
+): Promise<boolean> {
+  if (!recipients.length) return true;
+  try {
+    await mailer.sendEmails(template, statics, recipients, sender?.email);
+    return true;
+  } catch (err) {
+    if (!(err instanceof AggregateError)) throw err;
+    log.error('Failed to send invitation emails', { err });
+    return false;
+  }
 }
 
 /** Emails each account it was made a member of a channel, with a link to the channel's page; returns whether every email went out. */

@@ -18,7 +18,7 @@ export const isCategoryToken = (userId: string, category: UnsubscribeCategory, t
   safeEqual(token, generateCategoryToken(userId, category));
 
 /** The unsubscribe link for one category: its token is stored nowhere and never expires. */
-export const buildUnsubscribeLink = (userId: string, category: UnsubscribeCategory) => {
+export function buildUnsubscribeLink(userId: string, category: UnsubscribeCategory) {
   const token = generateCategoryToken(userId, category);
   return `${appConfig.apiUrl}/notifications/unsubscribe?user=${userId}&category=${category}&token=${token}`;
-};
+}

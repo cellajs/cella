@@ -41,17 +41,6 @@ export const router = createRouter({
 setRouter(router);
 trackPageViews(router);
 
-const cleanupOnBoundaryChange = (current?: BoundaryType, pending?: BoundaryType) => {
-  if (!current || !pending || current === pending) return;
-  sheeter.getState().removeAll({ isCleanup: true });
-  navigationStore.getState().setNavSheetOpen(null);
-  if (pending === 'public') {
-    // Release leadership so a follower tab is promoted and keeps the SSE alive.
-    streamManager.disconnect();
-    releaseTabLeadership();
-  }
-};
-
 router.history.subscribe(({ action }) => {
   setIsForward(action.type === 'PUSH' || action.type === 'REPLACE');
   // Skips REPLACE, which a page load's redirects and slug rewrites use
@@ -70,6 +59,17 @@ router.subscribe('onBeforeLoad', ({ pathChanged, toLocation }) => {
     boundaryOf(pendingRoutes.map((route) => route.options.staticData)),
   );
 });
+
+function cleanupOnBoundaryChange(current?: BoundaryType, pending?: BoundaryType) {
+  if (!current || !pending || current === pending) return;
+  sheeter.getState().removeAll({ isCleanup: true });
+  navigationStore.getState().setNavSheetOpen(null);
+  if (pending === 'public') {
+    // Release leadership so a follower tab is promoted and keeps the SSE alive.
+    streamManager.disconnect();
+    releaseTabLeadership();
+  }
+}
 
 // An error is not kept across navigations: a route that mounts a failed query again reads again.
 router.subscribe('onBeforeRouteMount', ({ fromLocation }) => {

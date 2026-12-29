@@ -24,15 +24,6 @@ interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
 }
 
-function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
-  const fields = asRecord(row);
-  const written = Object.entries(ops).map(([key, value]) => {
-    const held = fields[key];
-    return [key, isArrayDelta(value) ? applyArrayDelta(Array.isArray(held) ? held : [], value) : value];
-  });
-  return { ...row, ...Object.fromEntries(written) };
-}
-
 /** Reapplies pending queued updates onto a server-returned row (e.g., updates queued behind a settling create). */
 export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
   const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
@@ -40,6 +31,15 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
     const update = queuedUpdateOf(mutation.state.variables);
     return update?.id === row.id ? withOps(edited, update.ops) : edited;
   }, row);
+}
+
+function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
+  const fields = asRecord(row);
+  const written = Object.entries(ops).map(([key, value]) => {
+    const held = fields[key];
+    return [key, isArrayDelta(value) ? applyArrayDelta(Array.isArray(held) ? held : [], value) : value];
+  });
+  return { ...row, ...Object.fromEntries(written) };
 }
 
 /** Applies optimistic edits to the cached row and its embedded copies; a rejection refetches both. */

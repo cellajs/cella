@@ -24,7 +24,7 @@ interface SendCall {
 }
 
 /** A homeserver whose bot is in an unencrypted room and that responds to every send with `sendResponse`. */
-const homeserver = (sendResponse: () => Response) => {
+function homeserver(sendResponse: () => Response) {
   const sends: SendCall[] = [];
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = String(input);
@@ -38,7 +38,7 @@ const homeserver = (sendResponse: () => Response) => {
     return sendResponse();
   });
   return sends;
-};
+}
 
 afterEach(() => {
   if (stubbedFetch) vi.mocked(fetch).mockImplementation(stubbedFetch);

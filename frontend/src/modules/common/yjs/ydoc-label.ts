@@ -26,14 +26,14 @@ export function firstLineOf(node: Y.XmlFragment | Y.XmlElement): string | null {
   return null;
 }
 
-function cachedEntityName(entityId: string, entityType: ProductEntityType): string | null {
-  const name = findInCache<{ id: string; name?: unknown }>(entityType, entityId)?.name;
-  return typeof name === 'string' && name.trim() ? name.trim() : null;
-}
-
 export function yDocLabel({ entityId, entityType, firstLine }: { entityId: string; entityType: ProductEntityType; firstLine?: string | null }) {
   const name = cachedEntityName(entityId, entityType);
   if (name) return name;
   if (firstLine) return `“${firstLine.length > maxLineLength ? `${firstLine.slice(0, maxLineLength).trimEnd()}…` : firstLine}”`;
   return i18n.t(`c:${entityType}`);
+}
+
+function cachedEntityName(entityId: string, entityType: ProductEntityType): string | null {
+  const name = findInCache<{ id: string; name?: unknown }>(entityType, entityId)?.name;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
 }

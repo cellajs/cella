@@ -11,17 +11,6 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
 
-/** Tables in public that carry an organization_id, the tenant column; a partition goes with its parent. */
-async function findTenantTables(db: DbOrTx): Promise<string[]> {
-  const rows = await db.execute<{ name: string }>(
-    sql`SELECT c.relname::text AS name FROM pg_class c
-    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
-    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
-    'objects',
-  );
-  return rows.map(({ name }) => name);
-}
-
 /**
  * Classifies the database's tables for RLS and privileges; the policies live in the Drizzle schema files
  * (`pgPolicy()`). A table with an organization_id is under RLS, with its one tenant policy, unless `tenantTablesOutsideRls` lists it.
@@ -151,6 +140,17 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     definerFedTables,
     tablesWithoutTenant: Object.keys(tablesWithoutTenant),
   };
+}
+
+/** Tables in public that carry an organization_id, the tenant column; a partition goes with its parent. */
+async function findTenantTables(db: DbOrTx): Promise<string[]> {
+  const rows = await db.execute<{ name: string }>(
+    sql`SELECT c.relname::text AS name FROM pg_class c
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
+    'objects',
+  );
+  return rows.map(({ name }) => name);
 }
 
 /**

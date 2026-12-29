@@ -44,11 +44,43 @@ const pairKey = (attachmentId: string, variant: CloudFileVariant) => `${attachme
 const memoKey = (attachmentId: string, variant: CloudFileVariant) =>
   `${pairKey(attachmentId, variant)}:${findInCache<Attachment>('attachment', attachmentId)?.fileReplacedAt ?? ''}`;
 
+/** Batches and memoizes requests; a denied or unknown id rejects with `PresignRejectedError`. */
+export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileVariant, organizationId: string): Promise<string> {
+  subscribeLocalUserOnce();
+
+  const key = memoKey(attachmentId, variant);
+  const cached = memo.get(key);
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.url);
+
+  const existing = inflight.get(key);
+  if (existing) return existing;
+
+  if (!onlineManager.isOnline()) return Promise.reject(new Error('Offline: presigned URL unavailable'));
+
+  const promise = new Promise<string>((resolve, reject) => {
+    pending.push({ key, attachmentId, variant, organizationId, resolve, reject });
+    if (!flushTimer) flushTimer = setTimeout(flush, flushWindowMs);
+  }).finally(() => inflight.delete(key));
+
+  inflight.set(key, promise);
+  return promise;
+}
+
 /** Signed URLs are per-user: drop them when the signed-in account changes. */
 function subscribeLocalUserOnce() {
   if (localUserSubscribed) return;
   localUserSubscribed = true;
   subscribeLocalUserChange(() => memo.clear());
+}
+
+function flush() {
+  flushTimer = null;
+  const batch = pending;
+  pending = [];
+
+  for (const requests of groupBy(batch, (request) => request.organizationId).values()) {
+    for (const chunk of chunks(requests, presignBatchMax)) void sendChunk(chunk);
+  }
 }
 
 /** All requests share one organization: the path comes from the first. */
@@ -77,38 +109,6 @@ async function sendChunk(requests: PendingRequest[]) {
     // Transport failure (offline, 401, rate limit): transient, unlike PresignRejectedError.
     for (const request of requests) request.reject(error);
   }
-}
-
-function flush() {
-  flushTimer = null;
-  const batch = pending;
-  pending = [];
-
-  for (const requests of groupBy(batch, (request) => request.organizationId).values()) {
-    for (const chunk of chunks(requests, presignBatchMax)) void sendChunk(chunk);
-  }
-}
-
-/** Batches and memoizes requests; a denied or unknown id rejects with `PresignRejectedError`. */
-export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileVariant, organizationId: string): Promise<string> {
-  subscribeLocalUserOnce();
-
-  const key = memoKey(attachmentId, variant);
-  const cached = memo.get(key);
-  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.url);
-
-  const existing = inflight.get(key);
-  if (existing) return existing;
-
-  if (!onlineManager.isOnline()) return Promise.reject(new Error('Offline: presigned URL unavailable'));
-
-  const promise = new Promise<string>((resolve, reject) => {
-    pending.push({ key, attachmentId, variant, organizationId, resolve, reject });
-    if (!flushTimer) flushTimer = setTimeout(flush, flushWindowMs);
-  }).finally(() => inflight.delete(key));
-
-  inflight.set(key, promise);
-  return promise;
 }
 
 /** For tests only. */

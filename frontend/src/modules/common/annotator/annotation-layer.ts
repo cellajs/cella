@@ -78,7 +78,7 @@ export const rounded = <TRect extends Rect>(rect: TRect): TRect => ({
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The part of `rect` inside `bounds`, in whole pixels. */
-export const clampRect = (rect: Rect, bounds: Rect): Rect => {
+export function clampRect(rect: Rect, bounds: Rect): Rect {
   const area = normalize(rect);
   const x = clamp(Math.round(area.x), bounds.x, bounds.x + bounds.width);
   const y = clamp(Math.round(area.y), bounds.y, bounds.y + bounds.height);
@@ -88,7 +88,7 @@ export const clampRect = (rect: Rect, bounds: Rect): Rect => {
     width: clamp(Math.round(area.x + area.width), x, bounds.x + bounds.width) - x,
     height: clamp(Math.round(area.y + area.height), y, bounds.y + bounds.height) - y,
   };
-};
+}
 
 /** `rect` moved, at its own size, to where it fits inside `bounds`. */
 export const keepInside = <TRect extends Rect>(rect: TRect, bounds: Rect): TRect => ({
@@ -101,13 +101,13 @@ export const keepInside = <TRect extends Rect>(rect: TRect, bounds: Rect): TRect
 const turnPoint = ({ x, y }: Point, height: number): Point => ({ x: height - y, y: x });
 
 /** An upright rectangle of a picture `height` tall, after a quarter turn clockwise. */
-export const turnRect = (rect: Rect, height: number): Rect => {
+export function turnRect(rect: Rect, height: number): Rect {
   const area = normalize(rect);
   return { x: height - area.y - area.height, y: area.x, width: area.height, height: area.width };
-};
+}
 
 /** A shape of a picture `height` tall, after a quarter turn clockwise: a label keeps its middle and stays upright. */
-export const turnShape = (shape: AnnotationShape, height: number): AnnotationShape => {
+export function turnShape(shape: AnnotationShape, height: number): AnnotationShape {
   if (shape.type === 'arrow') return { ...shape, ...turnPoint(shape, height), width: -shape.height, height: shape.width };
   if (shape.type === 'text') {
     const middle = turnPoint({ x: shape.x + shape.width / 2, y: shape.y + shape.height / 2 }, height);
@@ -117,4 +117,4 @@ export const turnShape = (shape: AnnotationShape, height: number): AnnotationSha
   if (shape.type !== 'pen') return { ...shape, ...area };
   // A point's offset from the old corner, turned, counts from the new corner: the old bottom left
   return { ...shape, ...area, points: shape.points.map(({ x, y }) => ({ x: shape.height - y, y: x })) };
-};
+}

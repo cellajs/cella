@@ -14,6 +14,15 @@ const table = (title: string, header: readonly string[], rows: readonly string[]
   '',
 ];
 
+if (import.meta.main) {
+  const path = join(import.meta.dirname, '..', 'config', 'permissions.gen.md');
+  const rendered = renderPermissionsTable();
+  if (!existsSync(path) || readFileSync(path, 'utf8') !== rendered) {
+    writeFileSync(path, rendered);
+    console.info('Wrote shared/config/permissions.gen.md from the permissions config.');
+  }
+}
+
 /** Renders `permissions.gen.md` one fact per line: a widened cell shows as one changed line. */
 function renderPermissionsTable(): string {
   const cells = hierarchy.allTypes.flatMap((entityType) => {
@@ -72,13 +81,4 @@ function renderPermissionsTable(): string {
         ]),
     ),
   ].join('\n');
-}
-
-if (import.meta.main) {
-  const path = join(import.meta.dirname, '..', 'config', 'permissions.gen.md');
-  const rendered = renderPermissionsTable();
-  if (!existsSync(path) || readFileSync(path, 'utf8') !== rendered) {
-    writeFileSync(path, rendered);
-    console.info('Wrote shared/config/permissions.gen.md from the permissions config.');
-  }
 }

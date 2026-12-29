@@ -73,38 +73,8 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
   );
 }
 
-const packingVolume = (bundle: Bundle) => {
-  const index = bundle.volumes.findIndex(({ status }) => status !== 'stored');
-  const volume = index === -1 ? bundle.volumes.length : index + 1;
-  return { volume, startedAt: bundle.volumes[volume - 1]?.startedAt ?? null };
-};
-
 // Long enough for the download to begin; the frame holds an error page, if any, out of view
 const downloadFrameMs = 60_000;
-
-/** Saves in a hidden frame: a bucket error never replaces the app, and fetch works only from the deployed origin. */
-const saveFromLink = (url: string) => {
-  const frame = document.createElement('iframe');
-  frame.hidden = true;
-  frame.src = url;
-  document.body.append(frame);
-  window.setTimeout(() => frame.remove(), downloadFrameMs);
-};
-
-function TileMeta({ bundle }: { bundle: Bundle }) {
-  const { t } = useTranslation();
-  const packing = packingVolume(bundle);
-  const since = useRelativeDate(packing.startedAt ?? bundle.createdAt, { ago: true });
-  const volumes = bundle.volumes.length;
-  const part = { volume: packing.volume, volumes };
-
-  if (bundle.status === 'ready') return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
-  if (bundle.status === 'failed') return t(`c:export.failure.${bundle.volumes.find(({ failure }) => failure)?.failure ?? 'packing_failed'}`);
-  if (bundle.status === 'building' && packing.startedAt)
-    return volumes > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });
-  if (bundle.status === 'building' && volumes > 1) return t('c:export.waiting_part', part);
-  return since;
-}
 
 function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgContext }) {
   const { t, i18n } = useTranslation();
@@ -200,4 +170,34 @@ function BundleTile({ bundle, context }: { bundle: Bundle; context: QueryOrgCont
       }
     />
   );
+}
+
+/** Saves in a hidden frame: a bucket error never replaces the app, and fetch works only from the deployed origin. */
+function saveFromLink(url: string) {
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  frame.src = url;
+  document.body.append(frame);
+  window.setTimeout(() => frame.remove(), downloadFrameMs);
+}
+
+function TileMeta({ bundle }: { bundle: Bundle }) {
+  const { t } = useTranslation();
+  const packing = packingVolume(bundle);
+  const since = useRelativeDate(packing.startedAt ?? bundle.createdAt, { ago: true });
+  const volumes = bundle.volumes.length;
+  const part = { volume: packing.volume, volumes };
+
+  if (bundle.status === 'ready') return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
+  if (bundle.status === 'failed') return t(`c:export.failure.${bundle.volumes.find(({ failure }) => failure)?.failure ?? 'packing_failed'}`);
+  if (bundle.status === 'building' && packing.startedAt)
+    return volumes > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });
+  if (bundle.status === 'building' && volumes > 1) return t('c:export.waiting_part', part);
+  return since;
+}
+
+function packingVolume(bundle: Bundle) {
+  const index = bundle.volumes.findIndex(({ status }) => status !== 'stored');
+  const volume = index === -1 ? bundle.volumes.length : index + 1;
+  return { volume, startedAt: bundle.volumes[volume - 1]?.startedAt ?? null };
 }

@@ -17,7 +17,7 @@ export function organizationRole({ bindings }: Pick<ServiceAccountModel, 'bindin
 }
 
 /** Whether `access` may manage a service account bound at `role` in the organization, and so issue its API keys. */
-export const mayManageServiceAccount = (access: Access<ActorBinding>, organization: CheckableRow, role: string): boolean => {
+export function mayManageServiceAccount(access: Access<ActorBinding>, organization: CheckableRow, role: string): boolean {
   const row = rowToCheck('organization', organization);
   return checkAccess(access, 'update', row).allowed && checkRoleAssignment(access, { channel: row, role, action: 'update' });
-};
+}

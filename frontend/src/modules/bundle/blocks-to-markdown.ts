@@ -18,7 +18,6 @@ interface Styles {
   strike: boolean;
   code: boolean;
 }
-type Segment = { kind: 'text'; text: string; styles: Styles } | { kind: 'other'; item: DescriptionInline };
 
 const alertNames: Record<string, string> = { info: 'NOTE', success: 'TIP', warning: 'WARNING', error: 'CAUTION' };
 
@@ -37,67 +36,13 @@ export const escapeMarkdownText = (text: string): string => escapeLineStart(esca
 
 const allowedSchemes = new Set(['http', 'https', 'mailto']);
 
-/** The href a link may carry: http, https, mailto or a relative one, escaped; null for any other. */
-const linkHref = (href: string): string | null => {
-  // A browser drops tabs and line breaks anywhere in a URL and controls before it, which could spell a scheme
-  const joined = href.replace(/[\t\n\r]/g, '');
-  let start = 0;
-  while (start < joined.length && joined.charCodeAt(start) <= 0x20) start++;
-  const cleaned = joined.slice(start);
-
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(cleaned)?.[1];
-  if (scheme) return allowedSchemes.has(scheme.toLowerCase()) ? escapeHref(cleaned) : null;
-  // `//host` reaches another host, and `\\host` a file share on Windows
-  if (/^[\\/]{2}/.test(cleaned)) return null;
-  // Markdown decodes entities and backslash escapes in a link, which could spell a scheme
-  return escapeHref(cleaned.replace(/[&\\]/g, (char) => (char === '&' ? '%26' : '%5C')));
-};
-
 const childrenOf = (block: DescriptionBlock): DescriptionBlock[] => (Array.isArray(block.children) ? block.children : []);
 
 const asInlines = (content: unknown): DescriptionInline[] => (Array.isArray(content) ? content.filter(isRecord) : []);
 
 const longestBacktickRun = (text: string): number => Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
 
-const codeSpan = (text: string): string => {
-  const flat = text.replace(/\n/g, ' ');
-  const fence = '`'.repeat(longestBacktickRun(flat) + 1);
-  const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
-  return `${fence}${pad}${flat}${pad}${fence}`;
-};
-
-const renderText = (text: string, styles: Styles): string => {
-  if (styles.code) return codeSpan(text);
-  const [, lead = '', core = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
-  if (!core) return text;
-  let out = escapeText(core);
-  if (styles.italic) out = `*${out}*`;
-  if (styles.bold) out = `**${out}**`;
-  if (styles.strike) out = `~~${out}~~`;
-  return lead + out + trail;
-};
-
-const stylesOf = (inline: DescriptionInline): Styles => {
-  const styles = isRecord(inline.styles) ? inline.styles : {};
-  return { bold: !!styles.bold, italic: !!styles.italic, strike: !!styles.strike, code: !!styles.code };
-};
-
 const sameStyles = (a: Styles, b: Styles): boolean => a.bold === b.bold && a.italic === b.italic && a.strike === b.strike && a.code === b.code;
-
-const toSegments = (items: DescriptionInline[]): Segment[] => {
-  const segments: Segment[] = [];
-  for (const item of items) {
-    if (item.type !== 'text' || typeof item.text !== 'string') {
-      segments.push({ kind: 'other', item });
-      continue;
-    }
-    const styles = stylesOf(item);
-    const last = segments[segments.length - 1];
-    if (last?.kind === 'text' && sameStyles(last.styles, styles)) last.text += item.text;
-    else segments.push({ kind: 'text', text: item.text, styles });
-  }
-  return segments;
-};
 
 /** Inline markup with a raw `\n` where the text broke a line. */
 const renderInline = (items: DescriptionInline[], depth = 0): string =>
@@ -157,11 +102,6 @@ const join = (chunks: Chunk[]): string =>
 const quoteText = (lines: string[], header?: string): string =>
   [header ? `> ${header}` : '', lines.length ? withHardBreaks(lines, '> ', '> ') : ''].filter(Boolean).join('\n') || '>';
 
-const fenced = (code: string, language: string): string => {
-  const fence = '`'.repeat(Math.max(3, longestBacktickRun(code) + 1));
-  return `${fence}${language}\n${code}\n${fence}`;
-};
-
 // remark-gfm ends a cell at a pipe after an even run of backslashes, also in code text and link targets.
 const escapeCellPipes = (text: string): string => text.replace(/(\\*)\|/g, (_, run: string) => `${run}${run.length % 2 ? '\\' : ''}\\|`);
 
@@ -179,46 +119,34 @@ const cellText = (blocks: DescriptionBlock[], resolveFile: ResolveFile, depth: n
       .join('<br>'),
   );
 
-const renderTable = (grid: string[][]): string => {
-  const width = Math.max(0, ...grid.map((row) => row.length));
-  if (!width) return '';
-  const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? '').join(' | ')} |`;
-  const [header = [], ...body] = grid;
-  return [line(header), line(Array.from({ length: width }, () => '---')), ...body.map(line)].join('\n');
-};
-
-const renderMedia = (block: DescriptionBlock, resolveFile: ResolveFile): string => {
-  const props = block.props ?? {};
-  // One line each: a blank line would end the link text and start a block of its own
-  const name = (typeof props.name === 'string' && props.name.replace(/\s+/g, ' ').trim()) || 'file';
-  const caption = typeof props.caption === 'string' ? props.caption.replace(/\s+/g, ' ').trim() : '';
-  const attachmentId = attachmentIdOf(props);
-  const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
-  const resolved = attachmentId ? resolveFile(attachmentId) : url;
-  const href = resolved && linkHref(resolved);
-
-  let text: string;
-  if (!href) text = `_${escapeText(name)}_`;
-  else if (block.type === 'image') text = `![${escapeText(caption || name)}](${href})`;
-  else text = `[${escapeText(name)}](${href})`;
-  // A linked image shows its caption as the alt text already
-  const captionFollows = caption && !(href && block.type === 'image');
-  return captionFollows ? `${text}\n\n${flatInline([{ type: 'text', text: caption }])}` : text;
-};
-
-const renderLinkCard = (block: DescriptionBlock): string => {
-  const props = block.props ?? {};
-  const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
-  const href = url && linkHref(url);
-  const title = typeof props.title === 'string' ? props.title.replace(/\s+/g, ' ').trim() : '';
-  if (href && url) return `[${escapeText(title || url)}](${href})`;
-  return title ? escapeMarkdownText(title) : '';
-};
-
 /** The largest number a list marker holds: CommonMark reads no more than nine digits as one. */
 const maxListNumber = 999_999_999;
 
-const runLength = (blocks: DescriptionBlock[], from: number): number => {
+/** GitHub flavored Markdown of a stored description; it links only to http, https, mailto or a relative href. */
+export const blocksToMarkdown = (blocks: DescriptionBlock[], resolveFile: ResolveFile): string =>
+  join(renderBlocks(blocks, resolveFile)).replace(/^\n+/, '').replace(/\s+$/, '');
+
+function renderBlocks(blocks: DescriptionBlock[], resolveFile: ResolveFile, depth = 0): Chunk[] {
+  const chunks: Chunk[] = [];
+  if (depth > maxWalkedBlockLevels) return chunks;
+  let run = 0;
+  for (const [index, block] of blocks.entries()) {
+    // A stored description is parsed JSON: an entry may be anything
+    if (!isRecord(block)) continue;
+    if (block.type !== 'numberedListItem') run = 0;
+    else run = run > 0 ? run + 1 : listStart(block, runLength(blocks, index));
+    chunks.push(...renderBlock(block, run, resolveFile, depth));
+  }
+  return chunks;
+}
+
+// BlockNote numbers a run from its first item's `start`; a later item's is ignored
+function listStart(block: DescriptionBlock, items: number): number {
+  const start = Number(block.props?.start);
+  return Number.isInteger(start) && start > 0 ? Math.max(1, Math.min(start, maxListNumber - items + 1)) : 1;
+}
+
+function runLength(blocks: DescriptionBlock[], from: number): number {
   let items = 0;
   for (const block of blocks.slice(from)) {
     if (!isRecord(block)) continue;
@@ -226,27 +154,9 @@ const runLength = (blocks: DescriptionBlock[], from: number): number => {
     items++;
   }
   return items;
-};
+}
 
-// BlockNote numbers a run from its first item's `start`; a later item's is ignored
-const listStart = (block: DescriptionBlock, items: number): number => {
-  const start = Number(block.props?.start);
-  return Number.isInteger(start) && start > 0 ? Math.max(1, Math.min(start, maxListNumber - items + 1)) : 1;
-};
-
-const renderListItem = (marker: string, list: ListKind, block: DescriptionBlock, resolveFile: ResolveFile, depth: number): Chunk => {
-  const pad = ' '.repeat(list === 'check' ? 2 : marker.length);
-  const lines = textLines(asInlines(block.content));
-  const head = lines.length ? withHardBreaks(lines, marker, pad) : marker.trimEnd();
-  const kids = renderBlocks(childrenOf(block), resolveFile, depth + 1);
-  if (!kids.length) return { text: head, list };
-  // A numbered list from another number than 1 folds into the item's text, and into a checklist item's box
-  const folds = (lines.length > 0 || list === 'check') && kids[0].list === 'numbered' && !kids[0].text.startsWith('1.');
-  const tight = kids[0].list !== null && !folds;
-  return { text: head + (tight ? '\n' : '\n\n') + indent(join(kids), pad), list };
-};
-
-const renderBlock = (block: DescriptionBlock, run: number, resolveFile: ResolveFile, depth: number): Chunk[] => {
+function renderBlock(block: DescriptionBlock, run: number, resolveFile: ResolveFile, depth: number): Chunk[] {
   const content = asInlines(block.content);
   const single = (text: string): Chunk => ({ text, list: null });
   const rest = () => renderBlocks(childrenOf(block), resolveFile, depth + 1);
@@ -307,22 +217,113 @@ const renderBlock = (block: DescriptionBlock, run: number, resolveFile: ResolveF
       return [...(lines.length ? [single(withHardBreaks(lines, '', ''))] : []), ...rest()];
     }
   }
-};
+}
 
-const renderBlocks = (blocks: DescriptionBlock[], resolveFile: ResolveFile, depth = 0): Chunk[] => {
-  const chunks: Chunk[] = [];
-  if (depth > maxWalkedBlockLevels) return chunks;
-  let run = 0;
-  for (const [index, block] of blocks.entries()) {
-    // A stored description is parsed JSON: an entry may be anything
-    if (!isRecord(block)) continue;
-    if (block.type !== 'numberedListItem') run = 0;
-    else run = run > 0 ? run + 1 : listStart(block, runLength(blocks, index));
-    chunks.push(...renderBlock(block, run, resolveFile, depth));
+function renderListItem(marker: string, list: ListKind, block: DescriptionBlock, resolveFile: ResolveFile, depth: number): Chunk {
+  const pad = ' '.repeat(list === 'check' ? 2 : marker.length);
+  const lines = textLines(asInlines(block.content));
+  const head = lines.length ? withHardBreaks(lines, marker, pad) : marker.trimEnd();
+  const kids = renderBlocks(childrenOf(block), resolveFile, depth + 1);
+  if (!kids.length) return { text: head, list };
+  // A numbered list from another number than 1 folds into the item's text, and into a checklist item's box
+  const folds = (lines.length > 0 || list === 'check') && kids[0].list === 'numbered' && !kids[0].text.startsWith('1.');
+  const tight = kids[0].list !== null && !folds;
+  return { text: head + (tight ? '\n' : '\n\n') + indent(join(kids), pad), list };
+}
+
+type Segment = { kind: 'text'; text: string; styles: Styles } | { kind: 'other'; item: DescriptionInline };
+
+function toSegments(items: DescriptionInline[]): Segment[] {
+  const segments: Segment[] = [];
+  for (const item of items) {
+    if (item.type !== 'text' || typeof item.text !== 'string') {
+      segments.push({ kind: 'other', item });
+      continue;
+    }
+    const styles = stylesOf(item);
+    const last = segments[segments.length - 1];
+    if (last?.kind === 'text' && sameStyles(last.styles, styles)) last.text += item.text;
+    else segments.push({ kind: 'text', text: item.text, styles });
   }
-  return chunks;
-};
+  return segments;
+}
 
-/** GitHub flavored Markdown of a stored description; it links only to http, https, mailto or a relative href. */
-export const blocksToMarkdown = (blocks: DescriptionBlock[], resolveFile: ResolveFile): string =>
-  join(renderBlocks(blocks, resolveFile)).replace(/^\n+/, '').replace(/\s+$/, '');
+function stylesOf(inline: DescriptionInline): Styles {
+  const styles = isRecord(inline.styles) ? inline.styles : {};
+  return { bold: !!styles.bold, italic: !!styles.italic, strike: !!styles.strike, code: !!styles.code };
+}
+
+function renderText(text: string, styles: Styles): string {
+  if (styles.code) return codeSpan(text);
+  const [, lead = '', core = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
+  if (!core) return text;
+  let out = escapeText(core);
+  if (styles.italic) out = `*${out}*`;
+  if (styles.bold) out = `**${out}**`;
+  if (styles.strike) out = `~~${out}~~`;
+  return lead + out + trail;
+}
+
+function codeSpan(text: string): string {
+  const flat = text.replace(/\n/g, ' ');
+  const fence = '`'.repeat(longestBacktickRun(flat) + 1);
+  const pad = flat.startsWith('`') || flat.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${flat}${pad}${fence}`;
+}
+
+/** The href a link may carry: http, https, mailto or a relative one, escaped; null for any other. */
+function linkHref(href: string): string | null {
+  // A browser drops tabs and line breaks anywhere in a URL and controls before it, which could spell a scheme
+  const joined = href.replace(/[\t\n\r]/g, '');
+  let start = 0;
+  while (start < joined.length && joined.charCodeAt(start) <= 0x20) start++;
+  const cleaned = joined.slice(start);
+
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(cleaned)?.[1];
+  if (scheme) return allowedSchemes.has(scheme.toLowerCase()) ? escapeHref(cleaned) : null;
+  // `//host` reaches another host, and `\\host` a file share on Windows
+  if (/^[\\/]{2}/.test(cleaned)) return null;
+  // Markdown decodes entities and backslash escapes in a link, which could spell a scheme
+  return escapeHref(cleaned.replace(/[&\\]/g, (char) => (char === '&' ? '%26' : '%5C')));
+}
+
+function fenced(code: string, language: string): string {
+  const fence = '`'.repeat(Math.max(3, longestBacktickRun(code) + 1));
+  return `${fence}${language}\n${code}\n${fence}`;
+}
+
+function renderMedia(block: DescriptionBlock, resolveFile: ResolveFile): string {
+  const props = block.props ?? {};
+  // One line each: a blank line would end the link text and start a block of its own
+  const name = (typeof props.name === 'string' && props.name.replace(/\s+/g, ' ').trim()) || 'file';
+  const caption = typeof props.caption === 'string' ? props.caption.replace(/\s+/g, ' ').trim() : '';
+  const attachmentId = attachmentIdOf(props);
+  const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
+  const resolved = attachmentId ? resolveFile(attachmentId) : url;
+  const href = resolved && linkHref(resolved);
+
+  let text: string;
+  if (!href) text = `_${escapeText(name)}_`;
+  else if (block.type === 'image') text = `![${escapeText(caption || name)}](${href})`;
+  else text = `[${escapeText(name)}](${href})`;
+  // A linked image shows its caption as the alt text already
+  const captionFollows = caption && !(href && block.type === 'image');
+  return captionFollows ? `${text}\n\n${flatInline([{ type: 'text', text: caption }])}` : text;
+}
+
+function renderLinkCard(block: DescriptionBlock): string {
+  const props = block.props ?? {};
+  const url = typeof props.url === 'string' && /^https?:\/\//i.test(props.url) ? props.url : null;
+  const href = url && linkHref(url);
+  const title = typeof props.title === 'string' ? props.title.replace(/\s+/g, ' ').trim() : '';
+  if (href && url) return `[${escapeText(title || url)}](${href})`;
+  return title ? escapeMarkdownText(title) : '';
+}
+
+function renderTable(grid: string[][]): string {
+  const width = Math.max(0, ...grid.map((row) => row.length));
+  if (!width) return '';
+  const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? '').join(' | ')} |`;
+  const [header = [], ...body] = grid;
+  return [line(header), line(Array.from({ length: width }, () => '---')), ...body.map(line)].join('\n');
+}

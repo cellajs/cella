@@ -31,15 +31,6 @@ const idsIn = (value: unknown): string[] =>
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-const firstBlockText = (blocks: DescriptionBlock[]) => {
-  // A malformed first block has no title to match
-  try {
-    return oneLine(inlineTextFromBlock(blocks[0]));
-  } catch {
-    return '';
-  }
-};
-
 const descriptionBlocks = (fields: Record<string, unknown>) => (typeof fields.description === 'string' ? parseBlocks(fields.description) : null);
 
 const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Record<string, unknown>, blocks: DescriptionBlock[] | null) =>
@@ -48,12 +39,18 @@ const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Rec
     ...attachmentColumns(entityType).flatMap((column) => idsIn(fields[column])),
   ]);
 
-export const fileIdsOf = (entityType: ProductEntityType, row: RowBase): string[] => {
+export function fileIdsOf(entityType: ProductEntityType, row: RowBase): string[] {
   const fields = asRecord(row);
   return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
+}
+
+export const defaultBundleSection: BundleSection = {
+  version: 1,
+  record: (row) => withoutKeys(row, syncFields),
+  documents,
 };
 
-const documents = (row: RowBase, { folder, entityType, file }: BundleSectionContext): BundleEntry[] => {
+function documents(row: RowBase, { folder, entityType, file }: BundleSectionContext): BundleEntry[] {
   const fields = asRecord(row);
   const blocks = descriptionBlocks(fields);
   const files = [...heldFileIds(entityType, fields, blocks)].flatMap((attachmentId) => file(attachmentId) ?? []);
@@ -71,13 +68,16 @@ const documents = (row: RowBase, { folder, entityType, file }: BundleSectionCont
   });
   const text = [`---\nid: ${JSON.stringify(row.id)}\n---`, `# ${escapeMarkdownText(name)}`, markdown].filter(Boolean).join('\n\n');
   return [{ path, text: `${text}\n` }, ...files];
-};
+}
 
-export const defaultBundleSection: BundleSection = {
-  version: 1,
-  record: (row) => withoutKeys(row, syncFields),
-  documents,
-};
+function firstBlockText(blocks: DescriptionBlock[]) {
+  // A malformed first block has no title to match
+  try {
+    return oneLine(inlineTextFromBlock(blocks[0]));
+  } catch {
+    return '';
+  }
+}
 
 export const getBundleSection = (entityType: ProductEntityType): BundleSection => getProductModule(entityType)?.bundleSection ?? defaultBundleSection;
 

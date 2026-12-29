@@ -13,18 +13,18 @@ const createSeedEditor = () => BlockNoteEditor.create({ schema: serverBlockNoteS
 
 let seedEditor: ReturnType<typeof createSeedEditor> | undefined;
 
-/** One headless editor, built on first use: building the schema is expensive and conversions keep no state. */
-const editor = () => {
-  seedEditor ??= createSeedEditor();
-  return seedEditor;
-};
-
 type SeedSchema = ReturnType<typeof createSeedEditor>['schema'];
 type FullBlock = Block<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 
 /** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills defaults and throws for an unknown type. */
 export const partialBlocksToFragment = (blocks: DescriptionBlock[], fragment: Y.XmlFragment) =>
   blocksToYXmlFragment(editor(), blocks as FullBlock[], fragment);
+
+/** One headless editor, built on first use: building the schema is expensive and conversions keep no state. */
+function editor() {
+  seedEditor ??= createSeedEditor();
+  return seedEditor;
+}
 
 /** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
 const emptyDocument = (): DescriptionBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
@@ -42,27 +42,6 @@ export function parseDescription(description: string | null): DescriptionBlock[]
 
 /** Bump when seeds are built differently: a new value changes every seed and seed id. */
 const seedFormat = 'yjs-seed-1';
-
-function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
-  const doc = new Y.Doc();
-  doc.clientID = clientID;
-  try {
-    doc.transact(() => partialBlocksToFragment(blocks, doc.getXmlFragment(yjsFragmentName)));
-    return Y.encodeStateAsUpdate(doc);
-  } finally {
-    doc.destroy();
-  }
-}
-
-/** A version 8 UUID of 16 hash bytes: the seed id column and its schemas take a UUID. */
-function uuidFromBytes(bytes: Uint8Array): string {
-  const b = Uint8Array.from(bytes.subarray(0, 16));
-  const view = new DataView(b.buffer);
-  view.setUint8(6, (view.getUint8(6) & 0x0f) | 0x80);
-  view.setUint8(8, (view.getUint8(8) & 0x3f) | 0x80);
-  const hex = Array.from(b, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 /** A document's initial state and the seed id that identifies it. */
 export interface YjsSeed {
@@ -86,6 +65,27 @@ export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityTy
   // Never 0: the content hash was taken under client id 0.
   const clientID = new DataView(hash.buffer, hash.byteOffset).getUint32(0) || 1;
   return { state: encodeSeed(blocks, clientID), seedId: uuidFromBytes(hash.subarray(16)) };
+}
+
+function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
+  const doc = new Y.Doc();
+  doc.clientID = clientID;
+  try {
+    doc.transact(() => partialBlocksToFragment(blocks, doc.getXmlFragment(yjsFragmentName)));
+    return Y.encodeStateAsUpdate(doc);
+  } finally {
+    doc.destroy();
+  }
+}
+
+/** A version 8 UUID of 16 hash bytes: the seed id column and its schemas take a UUID. */
+function uuidFromBytes(bytes: Uint8Array): string {
+  const b = Uint8Array.from(bytes.subarray(0, 16));
+  const view = new DataView(b.buffer);
+  view.setUint8(6, (view.getUint8(6) & 0x0f) | 0x80);
+  view.setUint8(8, (view.getUint8(8) & 0x3f) | 0x80);
+  const hex = Array.from(b, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** A document's description in its stored form, blocks as JSON; throws when the document does not convert. */

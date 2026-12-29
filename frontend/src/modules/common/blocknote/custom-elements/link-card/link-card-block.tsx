@@ -15,7 +15,37 @@ import { DropdownCopyItem } from '~/modules/common/dropdowner/dropdown-copy-item
 import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { LinkPlayer } from '~/modules/common/link-player';
 
+/** A card in the text takes a video's shape at its widest. */
+const naturalShapeStyle = { width: `${naturalShapeLimit.width}px`, aspectRatio: '16 / 9' };
+
+/** A link attachment in a document: a tile of a file group, drawn from its own props, which a reader without the row still shows. */
+export const linkCardBlock = createReactBlockSpec(linkCardConfig, {
+  render: LinkCardBlock,
+  toExternalHTML: ({ block }) => {
+    const { url, title } = safeLinkCardProps(block.props);
+    return <p>{url && <a href={url}>{title}</a>}</p>;
+  },
+});
+
 type LinkCardRenderProps = ReactCustomBlockRenderProps<typeof linkCardConfig>;
+
+function LinkCardBlock({ block, editor }: LinkCardRenderProps) {
+  if (!editor.headless) return <LiveLinkCard block={block} editor={editor} />;
+  const { members, hidden } = fileGroupStore(editor).state;
+  return <LinkTile props={block.props} layout={members.get(block.id)} hidden={hidden.has(block.id)} />;
+}
+
+function LiveLinkCard({ block, editor }: LinkCardRenderProps) {
+  const layout = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.get(block.id) });
+  const editable = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.editable });
+  const hidden = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.hidden.has(block.id) }) && !editable;
+  const [playing, setPlaying] = useState(false);
+  return (
+    <LinkTile props={block.props} layout={layout} hidden={hidden} playing={playing} onPlay={() => setPlaying(true)}>
+      <LinkActions block={block} editor={editor} />
+    </LinkTile>
+  );
+}
 
 interface LinkTileProps {
   props: LinkCardRenderProps['block']['props'];
@@ -28,9 +58,6 @@ interface LinkTileProps {
   onPlay?: () => void;
   children?: ReactNode;
 }
-
-/** A card in the text takes a video's shape at its widest. */
-const naturalShapeStyle = { width: `${naturalShapeLimit.width}px`, aspectRatio: '16 / 9' };
 
 /**
  * A link's tile among the file tiles, or in the text: the page's picture, its site and its title. A click opens the page in a
@@ -152,30 +179,3 @@ function LinkActions({ block, editor }: LinkCardRenderProps) {
     </div>
   );
 }
-
-function LiveLinkCard({ block, editor }: LinkCardRenderProps) {
-  const layout = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.members.get(block.id) });
-  const editable = useExtensionState(editorPropsExtension, { editor, selector: (state) => state.editable });
-  const hidden = useExtensionState(fileGroupExtension, { editor, selector: (state) => state.hidden.has(block.id) }) && !editable;
-  const [playing, setPlaying] = useState(false);
-  return (
-    <LinkTile props={block.props} layout={layout} hidden={hidden} playing={playing} onPlay={() => setPlaying(true)}>
-      <LinkActions block={block} editor={editor} />
-    </LinkTile>
-  );
-}
-
-function LinkCardBlock({ block, editor }: LinkCardRenderProps) {
-  if (!editor.headless) return <LiveLinkCard block={block} editor={editor} />;
-  const { members, hidden } = fileGroupStore(editor).state;
-  return <LinkTile props={block.props} layout={members.get(block.id)} hidden={hidden.has(block.id)} />;
-}
-
-/** A link attachment in a document: a tile of a file group, drawn from its own props, which a reader without the row still shows. */
-export const linkCardBlock = createReactBlockSpec(linkCardConfig, {
-  render: LinkCardBlock,
-  toExternalHTML: ({ block }) => {
-    const { url, title } = safeLinkCardProps(block.props);
-    return <p>{url && <a href={url}>{title}</a>}</p>;
-  },
-});

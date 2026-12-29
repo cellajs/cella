@@ -35,7 +35,7 @@ interface OutcomeViewOptions {
 }
 
 /** View of a checked address. */
-export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView => {
+export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView {
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale
     const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
@@ -55,15 +55,7 @@ export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { 
   const word = t('c:invite_state_invited', { date: day(outcome.invitedAt) }).trim();
   const note = lowercaseLabel(t(draft ? 'c:invite_state_no_email_before_publish' : 'c:invite_state_gets_email_again'));
   return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
-};
-
-const unparsedView = (text: string, t: TFunction): InviteView => {
-  if (!text.includes('@')) {
-    const word = t('c:invite_state_no_address');
-    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
-  }
-  return { group: 'fix', variant: 'destructive', word: t('c:invite_state_not_address'), note: lowercaseLabel(t('c:invite_state_edit_or_remove')) };
-};
+}
 
 /** What an invite would do with each address. */
 export function useInviteCheck(
@@ -107,6 +99,14 @@ export function useInviteCheck(
   }
 
   return { groups, viewOf: (address: string) => views.get(address) ?? unparsedView(address, t) };
+}
+
+function unparsedView(text: string, t: TFunction): InviteView {
+  if (!text.includes('@')) {
+    const word = t('c:invite_state_no_address');
+    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
+  }
+  return { group: 'fix', variant: 'destructive', word: t('c:invite_state_not_address'), note: lowercaseLabel(t('c:invite_state_edit_or_remove')) };
 }
 
 export type InviteCheck = ReturnType<typeof useInviteCheck>;

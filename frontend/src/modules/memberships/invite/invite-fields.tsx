@@ -29,53 +29,6 @@ export interface InviteFieldProps {
 // Outlasts the press that took focus: a list growing mid-press moves the element under the pointer.
 const blurDelayMs = 200;
 
-const afterFocusLeaves = (field: HTMLElement | null, run: () => void) => {
-  setTimeout(() => {
-    if (document.activeElement !== field) run();
-  }, blurDelayMs);
-};
-
-/** Newlines around the paste keep an address typed before it whole. */
-const withPasted = (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-  const { value, selectionStart, selectionEnd } = event.currentTarget;
-  const before = value.slice(0, selectionStart ?? value.length);
-  const after = value.slice(selectionEnd ?? value.length);
-  return `${before}\n${event.clipboardData.getData('text')}\n${after}`;
-};
-
-/** Stays mounted for screen readers to hear each change; visible only for text that is no address. */
-function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck }) {
-  const { t } = useTranslation();
-  const { last, typedInvalid, people, emails, unparsed } = list;
-  const listed = last && !last.repeat && (emails.includes(last.address) || unparsed.includes(last.address)) ? last.address : null;
-
-  const content = () => {
-    if (typedInvalid) {
-      return (
-        <>
-          <StatusDot variant="destructive" pulse={false} />
-          <span className="min-w-0">
-            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite_state_not_address')}</span>
-            {` · ${lowercaseLabel(t('c:invite_state_check_spelling'))}`}
-          </span>
-        </>
-      );
-    }
-    if (last?.repeat) return t('c:invite_already_listed', { address: last.address });
-    if (listed) {
-      const { word, note } = check.viewOf(listed);
-      return [word, people.get(listed)?.name ?? listed, note].filter(Boolean).join(' · ');
-    }
-    return null;
-  };
-
-  return (
-    <div role="status" className={cn('text-muted-foreground flex items-baseline gap-1.5 text-sm', !typedInvalid && 'sr-only')}>
-      {content()}
-    </div>
-  );
-}
-
 /** One address at a time: Enter, a separator or leaving the field moves it below. */
 export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
   const { t } = useTranslation();
@@ -127,6 +80,53 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
       </FormControl>
       <InviteFieldLine list={list} check={check} />
     </FormItem>
+  );
+}
+
+/** Newlines around the paste keep an address typed before it whole. */
+function withPasted(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
+  const { value, selectionStart, selectionEnd } = event.currentTarget;
+  const before = value.slice(0, selectionStart ?? value.length);
+  const after = value.slice(selectionEnd ?? value.length);
+  return `${before}\n${event.clipboardData.getData('text')}\n${after}`;
+}
+
+function afterFocusLeaves(field: HTMLElement | null, run: () => void) {
+  setTimeout(() => {
+    if (document.activeElement !== field) run();
+  }, blurDelayMs);
+}
+
+/** Stays mounted for screen readers to hear each change; visible only for text that is no address. */
+function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck }) {
+  const { t } = useTranslation();
+  const { last, typedInvalid, people, emails, unparsed } = list;
+  const listed = last && !last.repeat && (emails.includes(last.address) || unparsed.includes(last.address)) ? last.address : null;
+
+  const content = () => {
+    if (typedInvalid) {
+      return (
+        <>
+          <StatusDot variant="destructive" pulse={false} />
+          <span className="min-w-0">
+            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite_state_not_address')}</span>
+            {` · ${lowercaseLabel(t('c:invite_state_check_spelling'))}`}
+          </span>
+        </>
+      );
+    }
+    if (last?.repeat) return t('c:invite_already_listed', { address: last.address });
+    if (listed) {
+      const { word, note } = check.viewOf(listed);
+      return [word, people.get(listed)?.name ?? listed, note].filter(Boolean).join(' · ');
+    }
+    return null;
+  };
+
+  return (
+    <div role="status" className={cn('text-muted-foreground flex items-baseline gap-1.5 text-sm', !typedInvalid && 'sr-only')}>
+      {content()}
+    </div>
   );
 }
 

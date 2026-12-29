@@ -17,6 +17,29 @@ const loadingBreakerMs = 15_000;
 
 const popTransition = { opacity: { duration: 0.15 }, scale: { type: 'spring', stiffness: 300, damping: 17 } } as const;
 
+/** Hover or keyboard focus swaps the logo mark for a home icon: the button only goes home. */
+export function AppIcon({ className }: { className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const showHome = useControlHint(ref);
+
+  return (
+    <span ref={ref} className={cn(className, 'relative flex size-7 items-center justify-center sm:size-7')}>
+      <AnimatePresence initial={false}>
+        <motion.span
+          key={showHome ? 'home' : 'logo'}
+          initial={{ opacity: 0, scale: 0 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0 }}
+          transition={popTransition}
+          className="absolute flex"
+        >
+          {showHome ? <HomeIcon className="size-5" /> : <LogoMark className="size-7" />}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
 /** Whether the link or button around `ref` has a mouse over it or keyboard focus. */
 function useControlHint(ref: RefObject<HTMLElement | null>) {
   const [isHinted, setIsHinted] = useState(false);
@@ -59,29 +82,6 @@ function useControlHint(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 
   return isHinted;
-}
-
-/** Hover or keyboard focus swaps the logo mark for a home icon: the button only goes home. */
-export function AppIcon({ className }: { className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const showHome = useControlHint(ref);
-
-  return (
-    <span ref={ref} className={cn(className, 'relative flex size-7 items-center justify-center sm:size-7')}>
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={showHome ? 'home' : 'logo'}
-          initial={{ opacity: 0, scale: 0 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0 }}
-          transition={popTransition}
-          className="absolute flex"
-        >
-          {showHome ? <HomeIcon className="size-5" /> : <LogoMark className="size-7" />}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
 }
 
 /** Brand intro on first load, then the item's icon, or a spinner while queries or navigation are in flight. */

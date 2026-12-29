@@ -16,13 +16,13 @@ interface DeleteMembershipsInput extends z.infer<typeof channelRefSchema> {
 }
 
 /** Call after a removal commits: holders' streams in this process stop reading these memberships ahead of CDC. */
-export const afterMembershipsRemoved = (removed: { id: string; userId: string }[]) => {
+export function afterMembershipsRemoved(removed: { id: string; userId: string }[]) {
   const removedIds = removed.map(({ id }) => id);
   for (const userId of new Set(removed.map((row) => row.userId))) {
     updateStreamMemberships(userId, removedIds);
     invalidateCache.user(userId);
   }
-};
+}
 
 /**
  * Deletes the channel's memberships of these users; a user id without a membership comes back rejected.

@@ -49,6 +49,6 @@ export const kindOf = (block: MediaBlockShape) =>
   fileKindOf(block.props.mimeType || (block.type === 'file' ? undefined : block.type), block.props.name);
 
 // Another client may have removed the block meanwhile.
-export const updateProps = (editor: AnyBlockNoteEditor, blockId: string, props: Partial<MediaBlockProps>) => {
+export function updateProps(editor: AnyBlockNoteEditor, blockId: string, props: Partial<MediaBlockProps>) {
   if (editor.getBlock(blockId)) editor.updateBlock(blockId, { props });
-};
+}

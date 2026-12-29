@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 /** Returns a callback ref to follow an element that mounts late or remounts. */
-export const useMeasure = <T extends Element = Element>() => {
+export function useMeasure<T extends Element = Element>() {
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
 
   const ref = (node: T | null) => {
@@ -17,4 +17,4 @@ export const useMeasure = <T extends Element = Element>() => {
   };
 
   return { ref, bounds };
-};
+}

@@ -10,10 +10,10 @@ const frontendOrigin = new URL(appConfig.frontendUrl).origin;
  * Row short link: the link code alone resolves the row; the optional `/{letter}{number}` tail is a human-readable label.
  * @param number - Row number in its home channel; 0 or absent when unnumbered.
  */
-export const productShortLink = (code: string, entityType: ProductEntityType, number = 0): string => {
+export function productShortLink(code: string, entityType: ProductEntityType, number = 0): string {
   const letter = productLinkLetter(entityType);
   return `${frontendOrigin}/+${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
-};
+}
 
 /** The app page of a shared row's visitor view: the link code is in the fragment, which no `Referer` carries. */
 export const sharedRowUrl = (entityType: ProductEntityType, code: string): string => `${frontendOrigin}/share/${entityType}#code=${code}`;

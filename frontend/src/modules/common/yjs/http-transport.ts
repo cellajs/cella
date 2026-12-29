@@ -42,53 +42,7 @@ export interface HttpLinkPort {
   onEnd: (reason: ParkReason) => void;
 }
 
-// A 409 `seedId` is the server's current seed id, or null when no document exists yet.
-type Failure = { type: 'end'; reason: ServerEndReason } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
-
-function classify(error: unknown): Failure {
-  if (!(error instanceof ApiError)) return { type: 'retry' };
-  if (error.status === 403) return { type: 'end', reason: 'denied' };
-  if (error.status === 404) return { type: 'end', reason: 'deleted' };
-  // Release mismatch: wait for the page update.
-  if (isUpdateRequired(error)) return { type: 'retry' };
-  if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'rejected' };
-  if (error.status === 409) {
-    const seedId = error.seedId;
-    return { type: 'conflict', seedId: typeof seedId === 'string' ? seedId : null };
-  }
-  // 401, 429, and 5xx retry with backoff.
-  return { type: 'retry' };
-}
-
 const retryDelay = (attempt: number) => Math.min(httpRetryMs * 2 ** attempt, httpRetryMaxMs);
-
-// Groups updates into chunks up to `cap` bytes; larger updates wait for the 2 MB WebSocket limit.
-function batchUpdates(updates: Uint8Array[], cap = yjsHttpChunkBytes): { batches: Uint8Array[]; oversize: number } {
-  const batches: Uint8Array[] = [];
-  let oversize = 0;
-  let group: Uint8Array[] = [];
-  let size = 0;
-  const close = () => {
-    if (group.length === 0) return;
-    const merged = group.length === 1 ? group[0] : Y.mergeUpdates(group);
-    // Send updates individually if merging expanded past `cap`.
-    if (merged.length <= cap) batches.push(merged);
-    else batches.push(...group);
-    group = [];
-    size = 0;
-  };
-  for (const update of updates) {
-    if (update.length > cap) {
-      oversize++;
-      continue;
-    }
-    if (size + update.length > cap) close();
-    group.push(update);
-    size += update.length;
-  }
-  close();
-  return { batches, oversize };
-}
 
 /**
  * HTTP fallback transport when the Yjs relay is unreachable.
@@ -358,4 +312,50 @@ export class HttpLink {
   private readonly handleVisibilityChange = () => {
     if (isPageVisible()) this.handleFocus();
   };
+}
+
+// A 409 `seedId` is the server's current seed id, or null when no document exists yet.
+type Failure = { type: 'end'; reason: ServerEndReason } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
+
+function classify(error: unknown): Failure {
+  if (!(error instanceof ApiError)) return { type: 'retry' };
+  if (error.status === 403) return { type: 'end', reason: 'denied' };
+  if (error.status === 404) return { type: 'end', reason: 'deleted' };
+  // Release mismatch: wait for the page update.
+  if (isUpdateRequired(error)) return { type: 'retry' };
+  if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'rejected' };
+  if (error.status === 409) {
+    const seedId = error.seedId;
+    return { type: 'conflict', seedId: typeof seedId === 'string' ? seedId : null };
+  }
+  // 401, 429, and 5xx retry with backoff.
+  return { type: 'retry' };
+}
+
+// Groups updates into chunks up to `cap` bytes; larger updates wait for the 2 MB WebSocket limit.
+function batchUpdates(updates: Uint8Array[], cap = yjsHttpChunkBytes): { batches: Uint8Array[]; oversize: number } {
+  const batches: Uint8Array[] = [];
+  let oversize = 0;
+  let group: Uint8Array[] = [];
+  let size = 0;
+  const close = () => {
+    if (group.length === 0) return;
+    const merged = group.length === 1 ? group[0] : Y.mergeUpdates(group);
+    // Send updates individually if merging expanded past `cap`.
+    if (merged.length <= cap) batches.push(merged);
+    else batches.push(...group);
+    group = [];
+    size = 0;
+  };
+  for (const update of updates) {
+    if (update.length > cap) {
+      oversize++;
+      continue;
+    }
+    if (size + update.length > cap) close();
+    group.push(update);
+    size += update.length;
+  }
+  close();
+  return { batches, oversize };
 }

@@ -11,11 +11,41 @@ const writeDebounceMs = 250;
 const flushers = new Set<() => void>();
 
 /** Flushes debounced KV writes immediately; call directly for writes that must commit before a reload. */
-export const flushKvWrites = () => {
+export function flushKvWrites() {
   for (const flush of flushers) flush();
-};
+}
 
 onPageHide(flushKvWrites);
+
+/** A per-user store: rehydrated when a user binds, reset when the user signs out. */
+export interface LocalUserStore {
+  persist: { rehydrate: () => void | Promise<void> };
+  getState: () => { reset: () => void };
+}
+
+interface LocalUserStoreEntry {
+  store: () => LocalUserStore;
+  keepInFrame: boolean;
+}
+
+/** Every store `localUserPersist` set up, in module load order; `local-user-storage` rehydrates and resets them. */
+export const localUserStores: LocalUserStoreEntry[] = [];
+
+/**
+ * Persist options of a per-user store, kept as `base` in the bound user's `kv` table, and registers the store.
+ * Its `<name>-module` file imports the store: registered before the first bind, it is rehydrated before the page renders.
+ * Annotate the getter, `(): LocalUserStore => useXStore`: TypeScript cannot infer a store's type inside its own initializer.
+ * `keepInFrame` marks unsent work, which an embedded frame keeps in its session storage; there every other store lives in memory.
+ */
+export function localUserPersist(base: string, store: () => LocalUserStore, { keepInFrame = false } = {}) {
+  localUserStores.push({ store, keepInFrame });
+  return {
+    name: base,
+    // A store created after the bind hydrates at once; frame storage reads nothing before its user binds.
+    skipHydration: isEmbedded ? !keepInFrame : !getLocalUserDb(),
+    storage: createJSONStorage(() => (isEmbedded && keepInFrame ? frameKvStorage(base) : idbKvStorage(base))),
+  };
+}
 
 interface PendingWrite {
   value: string;
@@ -58,35 +88,5 @@ function idbKvStorage(key: string): StateStorage {
       pending = null;
       await getLocalUserDb()?.kv.delete(key);
     },
-  };
-}
-
-/** A per-user store: rehydrated when a user binds, reset when the user signs out. */
-export interface LocalUserStore {
-  persist: { rehydrate: () => void | Promise<void> };
-  getState: () => { reset: () => void };
-}
-
-interface LocalUserStoreEntry {
-  store: () => LocalUserStore;
-  keepInFrame: boolean;
-}
-
-/** Every store `localUserPersist` set up, in module load order; `local-user-storage` rehydrates and resets them. */
-export const localUserStores: LocalUserStoreEntry[] = [];
-
-/**
- * Persist options of a per-user store, kept as `base` in the bound user's `kv` table, and registers the store.
- * Its `<name>-module` file imports the store: registered before the first bind, it is rehydrated before the page renders.
- * Annotate the getter, `(): LocalUserStore => useXStore`: TypeScript cannot infer a store's type inside its own initializer.
- * `keepInFrame` marks unsent work, which an embedded frame keeps in its session storage; there every other store lives in memory.
- */
-export function localUserPersist(base: string, store: () => LocalUserStore, { keepInFrame = false } = {}) {
-  localUserStores.push({ store, keepInFrame });
-  return {
-    name: base,
-    // A store created after the bind hydrates at once; frame storage reads nothing before its user binds.
-    skipHydration: isEmbedded ? !keepInFrame : !getLocalUserDb(),
-    storage: createJSONStorage(() => (isEmbedded && keepInFrame ? frameKvStorage(base) : idbKvStorage(base))),
   };
 }

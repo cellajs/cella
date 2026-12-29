@@ -19,6 +19,10 @@ import { Button } from '~/modules/ui/button';
 import { SidebarContent } from '~/modules/ui/sidebar';
 import { useUserStore } from '~/modules/user/user-store';
 
+const pagesSectionShown = docsConfig.sections.some((section) => section.id === 'pages' && section.visible);
+
+const sectionComponents = { apiReference: ApiReferenceSection, pages: PagesSection, links: LinksSection };
+
 function PagesSection({ label }: { label: string }) {
   const { t } = useTranslation();
   const isSystemAdmin = useUserStore((state) => state.isSystemAdmin);
@@ -40,8 +44,6 @@ function PagesSection({ label }: { label: string }) {
     </DocsSidebarSection>
   );
 }
-
-const pagesSectionShown = docsConfig.sections.some((section) => section.id === 'pages' && section.visible);
 
 function LinksSection({ label }: { label: string }) {
   const { t } = useTranslation();
@@ -82,8 +84,6 @@ function LinksSection({ label }: { label: string }) {
     </DocsSidebarSection>
   );
 }
-
-const sectionComponents = { apiReference: ApiReferenceSection, pages: PagesSection, links: LinksSection };
 
 export function DocsSidebar() {
   const { t } = useTranslation();

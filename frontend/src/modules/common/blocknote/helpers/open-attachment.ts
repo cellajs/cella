@@ -29,14 +29,6 @@ interface OpenAt {
   shown?: ReadonlyMap<string, string>;
 }
 
-const openMediaCarousel = (attachments: CarouselItemData[], blockId?: string, triggerRef?: TriggerRef) => {
-  const attachmentIndex = Math.max(
-    0,
-    attachments.findIndex(({ id }) => id === blockId),
-  );
-  return openAttachmentDialog({ attachmentIndex, attachments, triggerRef });
-};
-
 /** A slide per media block with a reference, in document order; `url` is set once resolved. */
 const mediaSlides = (blocks: CustomBlock[], context: RefContext): MediaSlide[] =>
   blocks.flatMap((block) => {
@@ -55,9 +47,34 @@ const mediaSlides = (blocks: CustomBlock[], context: RefContext): MediaSlide[] =
     return [slide, ...below];
   });
 
+// Any other file's shown URL may serve its converted PDF: its slide loads until `fullSizeSlide` brings the type
+const opensAsShown: ReadonlySet<FileKindName> = new Set(['image', 'video', 'audio', 'pdf']);
+
+/** Opens the media of `blocks` in a carousel at full size, at once with `at.shown`, else once their files resolve. */
+export async function openMediaBlocks(blocks: CustomBlock[], context: RefContext, at: OpenAt) {
+  const slides = mediaSlides(blocks, context);
+  const shown = slides.flatMap((slide) => {
+    const url = at.shown?.get(slide.id);
+    return url ? [{ ...slide, url: opensAsShown.has(fileKindOf(slide.contentType)) ? url : '' }] : [];
+  });
+  const viewer = shown.length ? openMediaCarousel(shown, at.blockId, at.triggerRef) : undefined;
+  // A slide with neither a file nor a pending upload to explain would spin forever.
+  const full = (await Promise.all(slides.map(fullSizeSlide))).filter(({ url, pendingUpload }) => url || pendingUpload);
+  if (viewer) updateAttachmentDialog(viewer, full);
+  else if (full.length) openMediaCarousel(full, at.blockId, at.triggerRef);
+}
+
+function openMediaCarousel(attachments: CarouselItemData[], blockId?: string, triggerRef?: TriggerRef) {
+  const attachmentIndex = Math.max(
+    0,
+    attachments.findIndex(({ id }) => id === blockId),
+  );
+  return openAttachmentDialog({ attachmentIndex, attachments, triggerRef });
+}
+
 // A block may show a thumbnail: the converted variant by attachment id, else the stored reference.
 // A text file opens as uploaded: its converted variant is a PDF.
-const fullSizeSlide = async (slide: MediaSlide): Promise<CarouselItemData> => {
+async function fullSizeSlide(slide: MediaSlide): Promise<CarouselItemData> {
   const { original } = slide;
   const isText = isTextFile(slide.contentType);
   try {
@@ -71,24 +88,7 @@ const fullSizeSlide = async (slide: MediaSlide): Promise<CarouselItemData> => {
     if (error instanceof PendingUploadError) return { ...slide, pendingUpload: getPendingUpload(error.attachmentId) };
     return slide;
   }
-};
-
-// Any other file's shown URL may serve its converted PDF: its slide loads until `fullSizeSlide` brings the type
-const opensAsShown: ReadonlySet<FileKindName> = new Set(['image', 'video', 'audio', 'pdf']);
-
-/** Opens the media of `blocks` in a carousel at full size, at once with `at.shown`, else once their files resolve. */
-export const openMediaBlocks = async (blocks: CustomBlock[], context: RefContext, at: OpenAt) => {
-  const slides = mediaSlides(blocks, context);
-  const shown = slides.flatMap((slide) => {
-    const url = at.shown?.get(slide.id);
-    return url ? [{ ...slide, url: opensAsShown.has(fileKindOf(slide.contentType)) ? url : '' }] : [];
-  });
-  const viewer = shown.length ? openMediaCarousel(shown, at.blockId, at.triggerRef) : undefined;
-  // A slide with neither a file nor a pending upload to explain would spin forever.
-  const full = (await Promise.all(slides.map(fullSizeSlide))).filter(({ url, pendingUpload }) => url || pendingUpload);
-  if (viewer) updateAttachmentDialog(viewer, full);
-  else if (full.length) openMediaCarousel(full, at.blockId, at.triggerRef);
-};
+}
 
 /** Opens the editor's media in a carousel, starting at the media of block `blockId`. */
 export const openAttachment = (editor: CustomBlockNoteEditor, blockId?: string, triggerRef?: TriggerRef) =>

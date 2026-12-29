@@ -57,8 +57,29 @@ const excerptHtml = (html: string) =>
 
 const layoutAttributes = ['type', 'checked', 'start', 'colspan', 'rowspan'];
 
+interface FormattedTextProps {
+  /** `markdown` as written, or the HTML a formatted paste was saved as. */
+  source: string;
+  parseMarkdown: boolean;
+  /** True once a reader opened the file: links work and task boxes show. */
+  opened?: boolean;
+  className?: string;
+}
+
+/** Synchronous: the static render's first pass draws a preview too. */
+export function FormattedText({ source, parseMarkdown, opened = false, className }: FormattedTextProps) {
+  const html = parseMarkdown ? markdownToHTML(source) : withoutObjectCharacters(source);
+  return (
+    <div
+      className={cn('bn-file-text bn-file-markdown', className)}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized to text structure, and to plain links in an opened file
+      dangerouslySetInnerHTML={{ __html: opened ? openedHtml(html) : excerptHtml(html) }}
+    />
+  );
+}
+
 /** HTML of a file a reader opened: its links open in a new tab, a picture becomes a link to it, and nothing loads. */
-const openedHtml = (html: string) => {
+function openedHtml(html: string) {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const image of body.querySelectorAll('img')) {
     const source = image.getAttribute('src') ?? '';
@@ -88,27 +109,6 @@ const openedHtml = (html: string) => {
     else input.remove();
   }
   return clean.innerHTML;
-};
-
-interface FormattedTextProps {
-  /** `markdown` as written, or the HTML a formatted paste was saved as. */
-  source: string;
-  parseMarkdown: boolean;
-  /** True once a reader opened the file: links work and task boxes show. */
-  opened?: boolean;
-  className?: string;
-}
-
-/** Synchronous: the static render's first pass draws a preview too. */
-export function FormattedText({ source, parseMarkdown, opened = false, className }: FormattedTextProps) {
-  const html = parseMarkdown ? markdownToHTML(source) : withoutObjectCharacters(source);
-  return (
-    <div
-      className={cn('bn-file-text bn-file-markdown', className)}
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized to text structure, and to plain links in an opened file
-      dangerouslySetInnerHTML={{ __html: opened ? openedHtml(html) : excerptHtml(html) }}
-    />
-  );
 }
 
 interface FileTableProps {
@@ -151,28 +151,9 @@ export function FileTable({ rows, className }: FileTableProps) {
 const isHighlightedLanguage = (language: string): language is HighlightedLanguage =>
   language !== 'text' && Object.hasOwn(codeBlockConfig.supportedLanguages, language);
 
-type Tokens = Awaited<ReturnType<typeof import('~/modules/common/blocknote/syntax-highlighter').highlightCode>>;
-
 // The highlighter loads with the first code that needs it: the static render's previews never do.
 const highlight = (code: string, language: HighlightedLanguage) =>
   import('~/modules/common/blocknote/syntax-highlighter').then(({ highlightCode }) => highlightCode(code, language));
-
-function useHighlightedCode(code: string, language: HighlightedLanguage | null, live: boolean) {
-  const [highlighted, setHighlighted] = useState<{ code: string; tokens: Tokens } | null>(null);
-  useEffect(() => {
-    if (!live || !language || code.length > maxHighlightedChars) return;
-    let cancelled = false;
-    highlight(code, language)
-      .then((tokens) => {
-        if (!cancelled) setHighlighted({ code, tokens });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [code, language, live]);
-  return highlighted?.code === code ? highlighted.tokens : null;
-}
 
 const italic = 1;
 
@@ -207,6 +188,25 @@ export function FileCode({ text, language, live, className }: FileCodeProps) {
       </code>
     </pre>
   );
+}
+
+type Tokens = Awaited<ReturnType<typeof import('~/modules/common/blocknote/syntax-highlighter').highlightCode>>;
+
+function useHighlightedCode(code: string, language: HighlightedLanguage | null, live: boolean) {
+  const [highlighted, setHighlighted] = useState<{ code: string; tokens: Tokens } | null>(null);
+  useEffect(() => {
+    if (!live || !language || code.length > maxHighlightedChars) return;
+    let cancelled = false;
+    highlight(code, language)
+      .then((tokens) => {
+        if (!cancelled) setHighlighted({ code, tokens });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [code, language, live]);
+  return highlighted?.code === code ? highlighted.tokens : null;
 }
 
 interface FileContentProps {

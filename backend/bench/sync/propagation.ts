@@ -31,28 +31,6 @@ interface Probe {
   visibleAt?: number;
 }
 
-/** Edits other rows at `perSecond` until `stop` aborts, spread over the background writers. */
-async function backgroundLoad(vu: PropagationVu, product: BenchProduct, perSecond: number, stop: AbortSignal): Promise<void> {
-  const intervalMs = (backgroundWriters * 1000) / perSecond;
-  await Promise.all(
-    Array.from({ length: backgroundWriters }, async (_, w) => {
-      const { http } = vu.client();
-      const cookie = benchCookie(writerUser + 2 + w);
-      for (let i = 0; !stop.aborted; i++) {
-        const row = probeRow + 1 + ((w + i * backgroundWriters) % (product.total - 1));
-        const edit = product.edit(row, `bench-load-${nanoid(8)}`);
-        const started = performance.now();
-        const res = await http
-          .patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` })
-          .catch(() => null);
-        if (res?.status === 200) vu.counter('bench.rows_written');
-        const wait = intervalMs - (performance.now() - started);
-        if (wait > 0 && !stop.aborted) await vu.think(wait).catch(() => {});
-      }
-    }),
-  );
-}
-
 /** Times one row's edits from the writer's call to its response, the reader's change frame and the reader's read. */
 export async function runPropagation(
   vu: PropagationVu,
@@ -115,4 +93,26 @@ export async function runPropagation(
   const { count, findings } = await rowDivergence(product, [probeId], [reader.rows]);
   if (count > 0) vu.counter('bench.rows_diverged', count);
   for (const finding of findings) vu.log(finding);
+}
+
+/** Edits other rows at `perSecond` until `stop` aborts, spread over the background writers. */
+async function backgroundLoad(vu: PropagationVu, product: BenchProduct, perSecond: number, stop: AbortSignal): Promise<void> {
+  const intervalMs = (backgroundWriters * 1000) / perSecond;
+  await Promise.all(
+    Array.from({ length: backgroundWriters }, async (_, w) => {
+      const { http } = vu.client();
+      const cookie = benchCookie(writerUser + 2 + w);
+      for (let i = 0; !stop.aborted; i++) {
+        const row = probeRow + 1 + ((w + i * backgroundWriters) % (product.total - 1));
+        const edit = product.edit(row, `bench-load-${nanoid(8)}`);
+        const started = performance.now();
+        const res = await http
+          .patch(edit.path, { json: edit.json, headers: { cookie }, name: `PATCH ${product.listPath('')}/:id` })
+          .catch(() => null);
+        if (res?.status === 200) vu.counter('bench.rows_written');
+        const wait = intervalMs - (performance.now() - started);
+        if (wait > 0 && !stop.aborted) await vu.think(wait).catch(() => {});
+      }
+    }),
+  );
 }

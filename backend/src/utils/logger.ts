@@ -22,17 +22,6 @@ export const runWithLogContext = <T>(ctx: RequestContext, fn: () => T): T => req
 /** The request this code runs in; null in a job, a CDC listener or a detached callback. */
 export const ambientRequest = (): Context<Env> | null => requestStorage.getStore() ?? null;
 
-/** The request's ids for a line, and the tenant's kind unless the line's own fields name another organization. */
-const extractBase = (ctx: RequestContext | null, meta?: LogMeta) => {
-  if (!ctx) return {};
-  // Pino leaves undefined values out of the line, so unset ids need no guard.
-  const { tenant, user, organizationId, requestId, session } = ctx.var;
-  // Either spelling: the export writes a line's `organizationId` as `organization.id`.
-  const namesOtherOrganization = (key: string) => !!meta && key in meta && meta[key] !== organizationId;
-  const namesNoOtherOrganization = !namesOtherOrganization('organizationId') && !namesOtherOrganization('organization.id');
-  return { organizationId, ...(namesNoOtherOrganization && { tenantKind: tenant?.kind }), userId: user?.id, requestId, sessionId: session?.id };
-};
-
 const logAt =
   (severity: Severity) =>
   (msg: string, meta?: LogMeta): void => {
@@ -54,3 +43,14 @@ export const log = {
   error: logAt('error'),
   fatal: logAt('fatal'),
 };
+
+/** The request's ids for a line, and the tenant's kind unless the line's own fields name another organization. */
+function extractBase(ctx: RequestContext | null, meta?: LogMeta) {
+  if (!ctx) return {};
+  // Pino leaves undefined values out of the line, so unset ids need no guard.
+  const { tenant, user, organizationId, requestId, session } = ctx.var;
+  // Either spelling: the export writes a line's `organizationId` as `organization.id`.
+  const namesOtherOrganization = (key: string) => !!meta && key in meta && meta[key] !== organizationId;
+  const namesNoOtherOrganization = !namesOtherOrganization('organizationId') && !namesOtherOrganization('organization.id');
+  return { organizationId, ...(namesNoOtherOrganization && { tenantKind: tenant?.kind }), userId: user?.id, requestId, sessionId: session?.id };
+}

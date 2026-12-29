@@ -21,10 +21,10 @@ const spanText = (lng: string, { value, unit }: TimeSpan) =>
   new Intl.NumberFormat(lng, { style: 'unit', unit: unitNames[unit], unitDisplay: 'long' }).format(value);
 
 /** A number of seconds in words in `lng`, in the longest unit that holds it whole: "30 minutes", "3 weeks". */
-export const durationText = (lng: string, seconds: number) => {
+export function durationText(lng: string, seconds: number) {
   const spans = (['w', 'd', 'h', 'm'] as const).map((unit) => new TimeSpan(seconds / new TimeSpan(1, unit).seconds(), unit));
   return spanText(lng, spans.find(({ value }) => Number.isInteger(value)) ?? new TimeSpan(seconds, 's'));
-};
+}
 
 /** "This link expires in 15 minutes.", from the link kind's token policy: the email and the token cannot disagree. */
 export const linkExpiresText = (lng: string, kind: LinkTokenKind) =>
@@ -47,11 +47,11 @@ const maxNameLength = 60;
  * A name a person typed, for an email to someone who may not know them: it reads the same and is cut at 60 characters.
  * Mail apps link `evil.com` in plain text; the joiners around each dot, colon and slash keep the name text.
  */
-export const nameInEmail = (name: string) => {
+export function nameInEmail(name: string) {
   const characters = [...name];
   const short = characters.length > maxNameLength ? `${characters.slice(0, maxNameLength - 1).join('')}…` : name;
   return short.replace(/[.:/]/g, '\u200D$&\u200D');
-};
+}
 
 /** The clause that replies reach the person who caused the email; empty without their address. */
 export const replyToSenderText = (lng: string, { senderName, senderEmail }: { senderName: string; senderEmail?: string }) =>

@@ -32,7 +32,12 @@ const canListenOnStudioPort = () =>
     server.listen(studioPort, '127.0.0.1');
   });
 
-const startDrizzleStudio = async () => {
+startDrizzleStudio().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+
+async function startDrizzleStudio() {
   if (!(await canListenOnStudioPort())) {
     console.info(' ');
     console.info(`${checkMark} Drizzle Studio already running on https://local.drizzle.studio?port=${studioPort}`);
@@ -65,9 +70,4 @@ const startDrizzleStudio = async () => {
   process.on('SIGTERM', () => {
     studioProcess.kill('SIGTERM');
   });
-};
-
-startDrizzleStudio().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+}

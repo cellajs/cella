@@ -61,6 +61,12 @@ export function reportReachable(): void {
   onlineManager.setOnline(true);
 }
 
+export async function recheckNow(): Promise<void> {
+  clearRecheck();
+  if (await isReachable()) onlineManager.setOnline(true);
+  else scheduleRecheck();
+}
+
 function clearRecheck() {
   if (recheckTimer) clearTimeout(recheckTimer);
   recheckTimer = null;
@@ -73,12 +79,6 @@ function scheduleRecheck() {
   const delay = recheckDelaysMs[Math.min(recheckCount, recheckDelaysMs.length - 1)];
   recheckCount++;
   recheckTimer = setTimeout(recheckNow, delay);
-}
-
-export async function recheckNow(): Promise<void> {
-  clearRecheck();
-  if (await isReachable()) onlineManager.setOnline(true);
-  else scheduleRecheck();
 }
 
 /** Re-checks while the app is offline, and at once when the browser tab becomes visible. */

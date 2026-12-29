@@ -71,8 +71,11 @@ if (!isConfigMode(mode)) {
   throw new Error(`Invalid config mode "${mode}": must be one of ${Object.keys(configModes).join(', ')} (set APP_MODE or NODE_ENV).`);
 }
 
+// Checked for every mode: a rule only production breaks fails in development and in CI too.
+for (const [name, overrides] of objectEntries(configModes)) validateConfig(mergeDeep(structuredClone(defaultConfig), overrides), name);
+
 /** Throws on the first rule the config of mode `name` breaks. */
-const validateConfig = (config: BaseConfig, name: ConfigMode) => {
+function validateConfig(config: BaseConfig, name: ConfigMode) {
   const rejectConfig = (rule: string) => {
     throw new Error(`Invalid config in ${name} mode: ${rule}`);
   };
@@ -117,10 +120,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
   if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters).size !== linkLetters.length) {
     rejectConfig('numberedProducts: each letter must be one distinct lowercase letter.');
   }
-};
-
-// Checked for every mode: a rule only production breaks fails in development and in CI too.
-for (const [name, overrides] of objectEntries(configModes)) validateConfig(mergeDeep(structuredClone(defaultConfig), overrides), name);
+}
 
 // The type comes from the default config so literal types survive for Drizzle v1 strict enum typing.
 const merged: BaseConfig = mergeDeep(structuredClone(defaultConfig), configModes[mode]);

@@ -70,13 +70,13 @@ const hooks = () => ({
 });
 
 /** The server stores what a create sends and responds to an update with the changed row. */
-const serverStores = () => {
+function serverStores() {
   batchCreateAttachments.mockImplementation(async ({ body }) => ({
     results: (body as Attachment[]).map((row) => attachment(row.id, row)),
     rejectedIds: [],
   }));
   updateAttachment.mockImplementation(async ({ path, body }) => attachment(String(path.attachmentId), (body as { ops: Partial<Attachment> }).ops));
-};
+}
 
 afterEach(resetMutationHooks);
 

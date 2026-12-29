@@ -24,12 +24,6 @@ const statuses = {
   signed_out: { variant: 'muted', endLabel: 'c:signed_out' },
 } as const satisfies Record<string, { variant: StatusDotVariant; endLabel: string }>;
 
-const sessionStatus = (session: Session): keyof typeof statuses => {
-  if (session.revokedAt !== null) return 'signed_out';
-  if (!isActiveSession(session)) return 'expired';
-  return session.current ? 'current' : 'active';
-};
-
 interface SessionTileProps {
   session: Session;
   isCurrentDevice?: boolean;
@@ -113,4 +107,10 @@ export function SessionTile({ session, isCurrentDevice, showNewDevice, onRevoke,
       }
     />
   );
+}
+
+function sessionStatus(session: Session): keyof typeof statuses {
+  if (session.revokedAt !== null) return 'signed_out';
+  if (!isActiveSession(session)) return 'expired';
+  return session.current ? 'current' : 'active';
 }

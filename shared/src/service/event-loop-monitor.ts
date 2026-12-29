@@ -16,6 +16,12 @@ let histogram: ELDHistogram | null = null;
 /** Mean of the last ended window; null until the first window ends. */
 let lastWindowMeanNs: number | null = null;
 
+/** Mean event-loop delay: the worse of the last ended window and the running one; the first call starts sampling. */
+export function getEventLoopDelayMs(): number {
+  const runningWindowMeanNs = startedHistogram().mean;
+  return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(runningWindowMeanNs));
+}
+
 function startedHistogram(): ELDHistogram {
   if (histogram) return histogram;
   const started = monitorEventLoopDelay({ resolution: resolutionMs });
@@ -32,10 +38,4 @@ function startedHistogram(): ELDHistogram {
 function toDelayMs(meanNs: number | null): number {
   if (meanNs === null || !Number.isFinite(meanNs)) return 0;
   return Math.max(0, Math.round((meanNs / 1e6 - resolutionMs) * 10) / 10);
-}
-
-/** Mean event-loop delay: the worse of the last ended window and the running one; the first call starts sampling. */
-export function getEventLoopDelayMs(): number {
-  const runningWindowMeanNs = startedHistogram().mean;
-  return Math.max(toDelayMs(lastWindowMeanNs), toDelayMs(runningWindowMeanNs));
 }

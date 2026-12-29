@@ -9,7 +9,7 @@ interface MockUniqueEnforcer {
 const usedValueSets = new Set<Set<string>>();
 
 /** An enforcer of unique mock values; `resetMockEnforcers` resets every enforcer made here. */
-export const mockUniqueEnforcer = (): MockUniqueEnforcer => {
+export function mockUniqueEnforcer(): MockUniqueEnforcer {
   const used = new Set<string>();
   usedValueSets.add(used);
   return {
@@ -25,9 +25,9 @@ export const mockUniqueEnforcer = (): MockUniqueEnforcer => {
       throw new Error(`No unused mock value after ${maxRetries} retries or ${maxTime} ms`);
     },
   };
-};
+}
 
 /** Forgets the values every mock enforcer gave out. */
-export const resetMockEnforcers = () => {
+export function resetMockEnforcers() {
   for (const used of usedValueSets) used.clear();
-};
+}

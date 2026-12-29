@@ -99,10 +99,10 @@ const discardOptions: typeof deleteOptions = {
   onSuccess: (_response, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
 };
 
-export const useBundleDeleteMutation = (context: QueryOrgContext) => {
+export function useBundleDeleteMutation(context: QueryOrgContext) {
   const mutation = useMutation(deleteOptions);
   return withVariablesFrom(mutation, (bundles: Bundle[]) => productDeleteVariables(context, bundles));
-};
+}
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {

@@ -17,13 +17,7 @@ const isStepUpRequired = (error: unknown): error is ApiError => error instanceof
 
 const stepUpMethod = zGetStepUpResponse.shape.methods.element;
 
-/** The error's methods this build knows; one a newer server adds is dropped. */
-const methodsOf = (error: ApiError): StepUpMethod[] => {
-  const methods = error.methods;
-  return Array.isArray(methods) ? methods.filter((method): method is StepUpMethod => stepUpMethod.safeParse(method).success) : [];
-};
-
-export const retryAfterStepUp = async <T>(request: () => Promise<T>, stepUp: (methods: StepUpMethod[]) => Promise<void>): Promise<T> => {
+export async function retryAfterStepUp<T>(request: () => Promise<T>, stepUp: (methods: StepUpMethod[]) => Promise<void>): Promise<T> {
   try {
     return await request();
   } catch (error) {
@@ -31,4 +25,10 @@ export const retryAfterStepUp = async <T>(request: () => Promise<T>, stepUp: (me
     await stepUp(methodsOf(error));
     return request();
   }
-};
+}
+
+/** The error's methods this build knows; one a newer server adds is dropped. */
+function methodsOf(error: ApiError): StepUpMethod[] {
+  const methods = error.methods;
+  return Array.isArray(methods) ? methods.filter((method): method is StepUpMethod => stepUpMethod.safeParse(method).success) : [];
+}

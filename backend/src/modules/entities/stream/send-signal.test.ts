@@ -26,7 +26,7 @@ defineBackendModule({
   signals: [{ type: testSignalType, audiences: ['user', 'readers'] }],
 });
 
-const openStream = (userId: string, memberships: MembershipBase[] = []) => {
+function openStream(userId: string, memberships: MembershipBase[] = []) {
   const frames: { event?: string; data: string }[] = [];
   const stream = {
     writeSSE: async (frame: { event?: string; data: string }) => {
@@ -35,7 +35,7 @@ const openStream = (userId: string, memberships: MembershipBase[] = []) => {
   } as unknown as SSEStreamingApi;
   streamSubscriberManager.register(streamSubscriber(userId, stream, memberships, org), [`user:${userId}`]);
   return frames;
-};
+}
 
 afterEach(() => {
   for (const subscriber of streamSubscriberManager.all()) streamSubscriberManager.unregister(subscriber.id);

@@ -140,10 +140,10 @@ export const isCurrent = (conn: YjsConnection, parts: DocParts) => connections.g
 
 export const isOpen = (conn: YjsConnection) => connections.get(conn.docRef.entityId) === conn && stateOf(conn).phase !== 'ended';
 
-export const transportOf = (conn: YjsConnection): Transport => {
+export function transportOf(conn: YjsConnection): Transport {
   const state = stateOf(conn);
   return state.phase === 'ready' ? state.transport : 'none';
-};
+}
 
 export function setTransport(conn: YjsConnection, transport: Transport) {
   const state = stateOf(conn);
@@ -179,18 +179,18 @@ export function startConnection(conn: YjsConnection) {
 
 let releaseUnload: (() => void) | undefined;
 
-// True when unsaved edits exist only in memory or in a pending IndexedDB commit.
-const holdsUnstoredEdits = (conn: YjsConnection) => {
-  const { writer } = conn.parts;
-  return stateOf(conn).unsaved && (!writer || writer.failed || writer.pending);
-};
-
 export function guardUnload() {
   if ([...connections.values()].some(holdsUnstoredEdits)) releaseUnload ??= holdUnload();
   else {
     releaseUnload?.();
     releaseUnload = undefined;
   }
+}
+
+// True when unsaved edits exist only in memory or in a pending IndexedDB commit.
+function holdsUnstoredEdits(conn: YjsConnection) {
+  const { writer } = conn.parts;
+  return stateOf(conn).unsaved && (!writer || writer.failed || writer.pending);
 }
 
 export function setUnsaved(conn: YjsConnection, unsaved: boolean) {

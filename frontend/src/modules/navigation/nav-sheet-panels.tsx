@@ -18,54 +18,33 @@ import { cn } from '~/utils/cn';
 import { isHoverContentOpen } from '~/utils/is-hover-content-open';
 import { wrapTab } from '~/utils/wrap-tab';
 
+/** Matches the panel collapse: the bar and the panel under it arrive together. */
+const pinGlideTiming: KeyframeAnimationOptions = { duration: collapseMotion.transition.duration * 1000, easing: 'ease-in-out' };
+
+export function NavSheetPanels() {
+  const isMobile = useBreakpointBelow('sm', false);
+
+  if (!isMobile) return <NavSheetPanelBar />;
+
+  return (
+    <div className="relative mt-auto flex flex-col gap-1 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+      <NavSheetDivider className="absolute inset-x-0 top-0" />
+      <NavSheetPanelRow id="preferences" label="c:preferences" indicator={<PreferencesIndicators />}>
+        <PreferencesContent />
+      </NavSheetPanelRow>
+      <NavSheetPanelRow id="info" label="c:info" indicator={<InfoIndicator />}>
+        <InfoContent />
+      </NavSheetPanelRow>
+    </div>
+  );
+}
+
 interface NavSheetPanelProps {
   id: string;
   label: TKey;
   /** Shown after the label while the panel is closed. */
   indicator?: ReactNode;
   children: ReactNode;
-}
-
-/** The closed body renders hidden: a lazy tool loads before the panel opens, and the hidden body polls nothing. */
-function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
-  const { t } = useTranslation();
-  const navSheetPanel = useNavigationStore((state) => state.navSheetPanel);
-
-  const isOpen = navSheetPanel === id;
-
-  // Stays true until the collapse ends: the body shows during the collapse and the indicator only after the collapse
-  const [isBodyVisible, setIsBodyVisible] = useState(isOpen);
-  if (isOpen && !isBodyVisible) setIsBodyVisible(true);
-
-  return (
-    <div>
-      <Button
-        onClick={() => navigationStore.getState().toggleNavSheetPanel(id)}
-        aria-expanded={isOpen}
-        className="w-full justify-between border-0"
-        variant={isOpen ? 'secondary' : 'quiet'}
-      >
-        <span className="flex items-center gap-2">
-          {t(label)}
-          {!isBodyVisible && <span className="mount-fade flex items-center gap-2 duration-200">{indicator}</span>}
-        </span>
-        <ChevronDownIcon className={cn('text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
-      </Button>
-
-      <motion.div
-        initial={false}
-        animate={isOpen ? collapseMotion.animate : collapseMotion.exit}
-        transition={collapseMotion.transition}
-        onAnimationComplete={() => {
-          if (!isOpen) setIsBodyVisible(false);
-        }}
-        // The 4px either side holds the focus ring of full-width rows, which the clip would cut
-        className="-mx-1 overflow-hidden px-1"
-      >
-        <Activity mode={isBodyVisible ? 'visible' : 'hidden'}>{children}</Activity>
-      </motion.div>
-    </div>
-  );
 }
 
 /** On a phone, opens the panel's content in a bottom drawer and leaves the menu under it as it was. */
@@ -89,27 +68,6 @@ function NavSheetPanelRow({ id, label, indicator, children }: NavSheetPanelProps
       </span>
       <ChevronRightIcon className="text-muted-foreground" />
     </Button>
-  );
-}
-
-/** Matches the panel collapse: the bar and the panel under it arrive together. */
-const pinGlideTiming: KeyframeAnimationOptions = { duration: collapseMotion.transition.duration * 1000, easing: 'ease-in-out' };
-
-export function NavSheetPanels() {
-  const isMobile = useBreakpointBelow('sm', false);
-
-  if (!isMobile) return <NavSheetPanelBar />;
-
-  return (
-    <div className="relative mt-auto flex flex-col gap-1 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
-      <NavSheetDivider className="absolute inset-x-0 top-0" />
-      <NavSheetPanelRow id="preferences" label="c:preferences" indicator={<PreferencesIndicators />}>
-        <PreferencesContent />
-      </NavSheetPanelRow>
-      <NavSheetPanelRow id="info" label="c:info" indicator={<InfoIndicator />}>
-        <InfoContent />
-      </NavSheetPanelRow>
-    </div>
   );
 }
 
@@ -185,6 +143,48 @@ function NavSheetPanelBar() {
           <InfoContent />
         </NavSheetPanel>
       </div>
+    </div>
+  );
+}
+
+/** The closed body renders hidden: a lazy tool loads before the panel opens, and the hidden body polls nothing. */
+function NavSheetPanel({ id, label, indicator, children }: NavSheetPanelProps) {
+  const { t } = useTranslation();
+  const navSheetPanel = useNavigationStore((state) => state.navSheetPanel);
+
+  const isOpen = navSheetPanel === id;
+
+  // Stays true until the collapse ends: the body shows during the collapse and the indicator only after the collapse
+  const [isBodyVisible, setIsBodyVisible] = useState(isOpen);
+  if (isOpen && !isBodyVisible) setIsBodyVisible(true);
+
+  return (
+    <div>
+      <Button
+        onClick={() => navigationStore.getState().toggleNavSheetPanel(id)}
+        aria-expanded={isOpen}
+        className="w-full justify-between border-0"
+        variant={isOpen ? 'secondary' : 'quiet'}
+      >
+        <span className="flex items-center gap-2">
+          {t(label)}
+          {!isBodyVisible && <span className="mount-fade flex items-center gap-2 duration-200">{indicator}</span>}
+        </span>
+        <ChevronDownIcon className={cn('text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
+      </Button>
+
+      <motion.div
+        initial={false}
+        animate={isOpen ? collapseMotion.animate : collapseMotion.exit}
+        transition={collapseMotion.transition}
+        onAnimationComplete={() => {
+          if (!isOpen) setIsBodyVisible(false);
+        }}
+        // The 4px either side holds the focus ring of full-width rows, which the clip would cut
+        className="-mx-1 overflow-hidden px-1"
+      >
+        <Activity mode={isBodyVisible ? 'visible' : 'hidden'}>{children}</Activity>
+      </motion.div>
     </div>
   );
 }

@@ -5,8 +5,6 @@ import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 
 const pluginKey = new PluginKey('heading-levels');
 
-type PMNode = EditorState['doc'];
-
 interface HeadingLevelsOptions {
   levels: number[];
 }
@@ -17,18 +15,6 @@ const nearestLevel = (levels: number[], level: number) =>
     const distance = Math.abs(next - level) - Math.abs(best - level);
     return distance < 0 || (distance === 0 && next > best) ? next : best;
   });
-
-/** Headings outside `levels`, keyed by block id and level. */
-const headingsOutside = (doc: PMNode, levels: number[]) => {
-  const found: { pos: number; key: string; level: number }[] = [];
-  doc.descendants((node, pos, parent) => {
-    if (node.type.name === 'heading' && !levels.includes(node.attrs.level)) {
-      found.push({ pos, key: `${parent?.attrs.id}:${node.attrs.level}`, level: node.attrs.level });
-    }
-    return !node.isTextblock;
-  });
-  return found;
-};
 
 /** Moves a heading a local edit makes to the nearest allowed level; the shared schema keeps every level. */
 export const headingLevelsExtension = createExtension(({ options }: ExtensionOptions<HeadingLevelsOptions>) => ({
@@ -51,3 +37,17 @@ export const headingLevelsExtension = createExtension(({ options }: ExtensionOpt
     }),
   ],
 }));
+
+type PMNode = EditorState['doc'];
+
+/** Headings outside `levels`, keyed by block id and level. */
+function headingsOutside(doc: PMNode, levels: number[]) {
+  const found: { pos: number; key: string; level: number }[] = [];
+  doc.descendants((node, pos, parent) => {
+    if (node.type.name === 'heading' && !levels.includes(node.attrs.level)) {
+      found.push({ pos, key: `${parent?.attrs.id}:${node.attrs.level}`, level: node.attrs.level });
+    }
+    return !node.isTextblock;
+  });
+  return found;
+}

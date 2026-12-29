@@ -16,6 +16,30 @@ const statusKeys: Partial<Record<number, TKey>> = {
   429: 'error:too_many_requests',
 };
 
+/** An `ApiError`'s `detail`; empty when it repeats the title, as the API sends for a type without a text. */
+export function getErrorMessage(error?: ErrorNoticeError): string {
+  if (!error) return '';
+  if (!(error instanceof ApiError)) return error.message;
+
+  return error.detail && error.detail !== error.title ? error.detail : '';
+}
+
+/** `errorFromQuery` is the error type a redirect put in the `error` search param. */
+export function getErrorInfo({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) {
+  const key = getErrorLocaleKeys(error, errorFromQuery)
+    .map((type) => `error:${type}`)
+    .find(isTKey);
+  const textKey = key && `${key}.text`;
+
+  // Without an entity type, `{{resource}}` fills with nothing, like in `AppError`: no braces reach a reader.
+  const options = { resource: error instanceof ApiError && error.entityType ? i18n.t(error.entityType) : '' };
+
+  const title = key ? i18n.t(key, options) : getFallbackTitle(error);
+  const text = textKey && isTKey(textKey) ? i18n.t(textKey, options) : getErrorMessage(error);
+
+  return { title, message: text === title ? '' : text };
+}
+
 /** Keys of the `error` namespace that may describe the error, most specific first. */
 function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): string[] {
   if (!error) return [errorFromQuery || 'error'];
@@ -33,30 +57,6 @@ function getFallbackTitle(error?: ErrorNoticeError): string {
 
   return error.title ?? i18n.t(statusKeys[error.status] ?? 'error:error');
 }
-
-/** An `ApiError`'s `detail`; empty when it repeats the title, as the API sends for a type without a text. */
-export function getErrorMessage(error?: ErrorNoticeError): string {
-  if (!error) return '';
-  if (!(error instanceof ApiError)) return error.message;
-
-  return error.detail && error.detail !== error.title ? error.detail : '';
-}
-
-/** `errorFromQuery` is the error type a redirect put in the `error` search param. */
-export const getErrorInfo = ({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) => {
-  const key = getErrorLocaleKeys(error, errorFromQuery)
-    .map((type) => `error:${type}`)
-    .find(isTKey);
-  const textKey = key && `${key}.text`;
-
-  // Without an entity type, `{{resource}}` fills with nothing, like in `AppError`: no braces reach a reader.
-  const options = { resource: error instanceof ApiError && error.entityType ? i18n.t(error.entityType) : '' };
-
-  const title = key ? i18n.t(key, options) : getFallbackTitle(error);
-  const text = textKey && isTKey(textKey) ? i18n.t(textKey, options) : getErrorMessage(error);
-
-  return { title, message: text === title ? '' : text };
-};
 
 export const errorDetailRows = (error: ApiError) =>
   [

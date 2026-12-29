@@ -9,15 +9,15 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
  * The tenant's connection when the person holds an identity through it and signed in another way, else undefined.
  * Another way is a method the tenant does not allow, or a federation sign-in through another connection.
  */
-export const rejectingConnection = async (
+export async function rejectingConnection(
   ctx: DbContext,
   actor: Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>,
   tenant: TenantModel,
-): Promise<{ id: string } | undefined> => {
+): Promise<{ id: string } | undefined> {
   if (tenant.authMethods.length === 0) return undefined;
   const method = actor.authMethod;
   const allowed = !!method && tenant.authMethods.includes(method);
   if (allowed && !isFederationKey(method)) return undefined;
   const connection = await findUserSsoConnection(ctx, { userId: actor.id, organizationId: tenant.id });
   return connection && (!allowed || actor.connectionId !== connection.id) ? connection : undefined;
-};
+}

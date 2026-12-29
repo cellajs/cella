@@ -3,7 +3,7 @@
 /** A smaller occlusion is toolbar animation lag: fixed UI follows the browser's toolbars by itself. */
 const minKeyboardPx = 100;
 
-export const initViewportObserver = () => {
+export function initViewportObserver() {
   const viewport = window.visualViewport;
   if (!viewport) return;
 
@@ -35,4 +35,4 @@ export const initViewportObserver = () => {
   window.addEventListener('pageshow', schedule);
   document.addEventListener('visibilitychange', schedule);
   schedule();
-};
+}

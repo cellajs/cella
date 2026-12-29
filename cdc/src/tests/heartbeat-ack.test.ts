@@ -31,11 +31,11 @@ const nextStatus = () => vi.advanceTimersByTimeAsync(resourceLimits.replication.
 const acknowledged = () => acknowledge.mock.calls.map(([lsn]) => lsn);
 
 /** A replication client that holds the subscription, as the loop sets it. */
-const subscribe = () => {
+function subscribe() {
   const client = createReplicationClient();
   replicationState.client = client;
   return client;
-};
+}
 
 const begin = () => collectMessage('0/100', { tag: 'begin', xid: 7, commitLsn: '0/1E0', commitTime: BigInt(0) });
 const commit = () => collectMessage('0/1E0', { tag: 'commit', flags: 0, commitLsn: '0/1D8', commitEndLsn: '0/1E0', commitTime: BigInt(0) });

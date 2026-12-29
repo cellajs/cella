@@ -32,7 +32,7 @@ export type SsoTarget = { connectionId: string } | { federation: string };
  *   that does not serve (`connectionServes`), 401 `sso-add-identity_not_found` for an identity add whose token this browser's
  *   session does not hold, and errors thrown by `getFederation`.
  */
-export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
+export async function startSso(ctx: SsoStartContext, target: SsoTarget) {
   const { kind, redirectPath } = ctx.req.valid('query');
 
   let federation: Federation;
@@ -84,4 +84,4 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
 
   // The URL is the authorization endpoint of a federation in `appConfig.federations`.
   return ctx.redirect(url.toString(), 302); // nosec
-};
+}

@@ -45,6 +45,31 @@ const headings: Record<View, (holdsFactor: boolean) => { title: string; descript
   'totp-setup': () => ({ title: i18n.t('c:totp_qr'), description: i18n.t('c:totp_qr.text') }),
 };
 
+/** Resolves once this session is stepped up; rejects with `StepUpDismissedError` when the dialog closes. */
+export const openStepUpDialog = (methods: StepUpMethod[]) =>
+  new Promise<void>((resolve, reject) => {
+    let steppedUp = false;
+    dialoger.getState().create(
+      <StepUpDialog
+        methods={methods}
+        onStepUp={() => {
+          steppedUp = true;
+          dialoger.getState().remove(dialogId);
+          resolve();
+        }}
+      />,
+      {
+        id: dialogId,
+        triggerRef: lastTriggerRef,
+        className: 'sm:max-w-md',
+        ...headings[firstView(methods)](methods.some(isFactor)),
+        onClose: () => {
+          if (!steppedUp) reject(new StepUpDismissedError());
+        },
+      },
+    );
+  });
+
 /** Asks the user to prove it's them; setting up a missing or lost factor here also steps the session up. */
 function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp: () => void }) {
   const { t } = useTranslation();
@@ -195,28 +220,3 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
     </div>
   );
 }
-
-/** Resolves once this session is stepped up; rejects with `StepUpDismissedError` when the dialog closes. */
-export const openStepUpDialog = (methods: StepUpMethod[]) =>
-  new Promise<void>((resolve, reject) => {
-    let steppedUp = false;
-    dialoger.getState().create(
-      <StepUpDialog
-        methods={methods}
-        onStepUp={() => {
-          steppedUp = true;
-          dialoger.getState().remove(dialogId);
-          resolve();
-        }}
-      />,
-      {
-        id: dialogId,
-        triggerRef: lastTriggerRef,
-        className: 'sm:max-w-md',
-        ...headings[firstView(methods)](methods.some(isFactor)),
-        onClose: () => {
-          if (!steppedUp) reject(new StepUpDismissedError());
-        },
-      },
-    );
-  });

@@ -2,6 +2,11 @@
 
 import { appConfig } from 'shared';
 
+export function placeholderColorClass(id?: string) {
+  if (!id) return 'bg-gray-300';
+  return appConfig.placeholderColors[toColorIndex(id) ?? 0];
+}
+
 function toColorIndex(id: string) {
   for (let i = id.length - 1; i >= 0; i--) {
     const char = id[i].toLowerCase();
@@ -10,8 +15,3 @@ function toColorIndex(id: string) {
   }
   return null;
 }
-
-export const placeholderColorClass = (id?: string) => {
-  if (!id) return 'bg-gray-300';
-  return appConfig.placeholderColors[toColorIndex(id) ?? 0];
-};

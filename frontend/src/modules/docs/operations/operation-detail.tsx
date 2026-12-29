@@ -35,28 +35,6 @@ export const openOperationSheet = (operation: GenOperationSummary, trigger: HTML
     content: <OperationDetail operation={operation} />,
   });
 
-function OperationRequest({ detail }: { detail?: GenOperationDetail }) {
-  const { t } = useTranslation();
-  const { zodIndex, typesIndex } = useDefinitionIndexes();
-
-  if (!detail?.request) return null;
-
-  const { example, ...format } = detail.request;
-
-  return (
-    <OperationSection title={t('c:docs.request')}>
-      <div className="mt-2">
-        <ViewerGroup
-          schema={format}
-          zodCode={getZodCodeForRequest(zodIndex, detail.operationId)}
-          typeCode={getTypeCodeForRequest(typesIndex, detail.operationId)}
-          example={example}
-        />
-      </div>
-    </OperationSection>
-  );
-}
-
 interface OperationDetailProps {
   operation: GenOperationSummary;
   detail?: GenOperationDetail;
@@ -127,6 +105,28 @@ function OperationDetail({ operation, detail: detailProp, className }: Operation
         <OperationResponses detail={detail} />
       </CardContent>
     </Card>
+  );
+}
+
+function OperationRequest({ detail }: { detail?: GenOperationDetail }) {
+  const { t } = useTranslation();
+  const { zodIndex, typesIndex } = useDefinitionIndexes();
+
+  if (!detail?.request) return null;
+
+  const { example, ...format } = detail.request;
+
+  return (
+    <OperationSection title={t('c:docs.request')}>
+      <div className="mt-2">
+        <ViewerGroup
+          schema={format}
+          zodCode={getZodCodeForRequest(zodIndex, detail.operationId)}
+          typeCode={getTypeCodeForRequest(typesIndex, detail.operationId)}
+          example={example}
+        />
+      </div>
+    </OperationSection>
   );
 }
 

@@ -20,13 +20,13 @@ export interface ValidProductResult<K extends ProductEntityType> {
  * Pass `forUpdate` inside a write transaction to lock the row for preconditions and field clocks; `ignoreArchive` is only for ending shares.
  * @throws AppError 404 (missing, out-of-organization, or unreadable), 403 `channel_archived`, or 403 `forbidden`.
  */
-export const getValidProduct = async <K extends ProductEntityType>(
+export async function getValidProduct<K extends ProductEntityType>(
   ctx: TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<GuardVariables, 'actor'> },
   id: string,
   entityType: K,
   action: Exclude<EntityActionType, 'create'>,
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
-): Promise<ValidProductResult<K>> => {
+): Promise<ValidProductResult<K>> {
   const organizationId = requestOrganizationId(ctx, entityType);
 
   // Row locks require an active write transaction; `tenantRead` would otherwise open a short-lived read transaction.
@@ -51,4 +51,4 @@ export const getValidProduct = async <K extends ProductEntityType>(
   requirePreconditions(ctx, entityType, entity, { action, locked: forUpdate });
 
   return { entity };
-};
+}

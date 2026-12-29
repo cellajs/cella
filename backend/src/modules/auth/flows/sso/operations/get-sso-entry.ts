@@ -12,7 +12,7 @@ const dbCtx = { var: { db: baseDb } };
  * A connection's public entry page: it shows only what the sign-in itself would reveal.
  * @throws AppError 404 `not_found` unless the id identifies an SSO connection of a known federation.
  */
-export const getSsoEntryOp = async (connectionId: string) => {
+export async function getSsoEntryOp(connectionId: string) {
   const entry = await findConnectionWithOrganization(dbCtx, { id: connectionId });
   const federation = entry?.connection.federation ?? null;
   if (entry?.connection.kind !== 'sso' || !isFederationKey(federation)) {
@@ -29,4 +29,4 @@ export const getSsoEntryOp = async (connectionId: string) => {
     institution: { name: connection.name },
     organization,
   };
-};
+}

@@ -25,6 +25,8 @@ export interface MissedRows {
   productTypes: ProductEntityType[];
 }
 
+const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
+
 type Handler<T> = (event: T) => void;
 
 function createEmitter<T>(name: string) {
@@ -51,7 +53,6 @@ function createEmitter<T>(name: string) {
   return { emit, subscribe };
 }
 
-const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
 const rowsMissed = createEmitter<MissedRows>('MissedRows');
 

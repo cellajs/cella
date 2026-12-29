@@ -47,18 +47,6 @@ const operationMiddleware =
     if (checksAuthoringRules) await requireDeclaredResponse(ctx, operationId);
   };
 
-/**
- * Checks a 2xx JSON response against its response schema.
- * @throws AppError 500 `server_error` listing undeclared response members.
- */
-const requireDeclaredResponse = async (ctx: RequestContext, operationId: string) => {
-  const { res } = ctx;
-  if (res.status < 200 || res.status >= 300) return;
-  if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
-  const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
-  if (message) throw new AppError(500, 'server_error', 'error', { message });
-};
-
 type RouteOpts = Parameters<typeof createRoute>[0] & XRouteProps & { operationId: string };
 
 /** A session is never narrowed: only the API key and the access token schemes carry a route's scope. */
@@ -86,31 +74,6 @@ type XRoute<R extends Definition> = Omit<R, ExtensionPropId | 'middleware'> & {
 type GuardChainEnv<G extends readonly XMiddlewareHandler[]> = GuardEnv<ProvidedBy<G[number]>>;
 type ProvidedBy<H> = H extends { __provides?: infer P extends readonly GuardContext[] } ? P[number] : never;
 
-/** Rejects at boot any route where middleware reads `requires` context not provided earlier. */
-const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
-  const provided = new Set<GuardContext>();
-  for (const mw of chain) {
-    const missing = mw.__requires?.filter((key) => !provided.has(key)) ?? [];
-    if (missing.length) {
-      throw new Error(
-        `[routes] ${route}: ${mw.name} reads the ${missing.join(' and ')} that an earlier guard sets. Put that guard before it in xGuard.`,
-      );
-    }
-    for (const key of mw.__provides ?? []) provided.add(key);
-  }
-};
-
-/** An anonymous session reaches tenant routes by membership, other authenticated routes only with `xAnonymous`. */
-const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: boolean): boolean => {
-  const actsOutsideTenant = provided.has('actor') && !provided.has('tenant');
-  if (admits && !actsOutsideTenant) {
-    throw new Error(
-      `[routes] ${route}: xAnonymous on a route an anonymous session reaches anyway (no actor guard, or a tenant guard binds it). Drop it.`,
-    );
-  }
-  return actsOutsideTenant && !admits;
-};
-
 const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 /** Splits camelCase to kebab-case matching Drizzle column naming (`serviceAccount` -> `service-account`). */
@@ -118,58 +81,13 @@ const toKebabCase = (text: string) => toSnakeCase(text).replaceAll('_', '-');
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** Whether `operationId` leads with the verb's first word and holds its other words after it, in order. */
-const holdsVerb = (operationId: string, verb: string) => {
-  const [first, ...rest] = verb.split('-');
-  let from = first.length;
-  return (
-    operationId.startsWith(first) &&
-    rest.every((word) => {
-      const at = operationId.indexOf(capitalize(word), from);
-      from = at + word.length;
-      return at >= 0;
-    })
-  );
-};
-
-/** Rejects at boot any route violating aep.dev resource conventions. */
-const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
-  const rejectRoute = (problem: string): never => {
-    throw new Error(`[routes] ${route}: ${problem}`);
-  };
-  if (method === 'put')
-    rejectRoute('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
-  if ((method === 'get' || method === 'delete') && request?.body)
-    rejectRoute(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
-  const segments = path.split('/').filter(Boolean);
-  for (const [index, segment] of segments.entries()) {
-    if (/^\{\w+\}$/.test(segment) || segment === '-' || segment === '.well-known') continue;
-    if (segment.startsWith('~')) {
-      const verb = segment.slice(1);
-      if (index < segments.length - 1) rejectRoute(`the custom method ${segment} is not the last segment. End the path with it.`);
-      if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
-      if (method !== 'post' && method !== 'get')
-        rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
-      if (!holdsVerb(operationId, verb)) {
-        rejectRoute(
-          `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
-        );
-      }
-      continue;
-    }
-    if (segment.includes(':'))
-      rejectRoute(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
-    if (!kebabCase.test(segment)) rejectRoute(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
-  }
-};
-
 const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
 
 /**
  * Rejects at boot a mount with a leading param (which shadows later modules) or non-kebab-case segments.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
-export const validateMountPath = (path: string, routePaths: string[]) => {
+export function validateMountPath(path: string, routePaths: string[]) {
   const rejectMount = (problem: string): never => {
     throw new Error(`[routes] The mount path ${path}: ${problem}`);
   };
@@ -190,25 +108,10 @@ export const validateMountPath = (path: string, routePaths: string[]) => {
     if (segment.startsWith(':') || segment === '-' || kebabCase.test(segment)) continue;
     rejectMount(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
   }
-};
+}
 
 const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof sharedErrorResponses, C> =>
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
-
-/** Error statuses returned by a route's middleware chain before the handler, mapped to their source. */
-const chainErrors = (config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
-  const owners = new Map<ErrorCode, string>();
-  const claim = (code: ErrorCode, owner: string) => {
-    owners.getOrInsert(code, owner);
-  };
-  if (config.request) claim(400, 'request validation');
-  if (config.request?.body) {
-    claim(413, 'the body limit');
-    claim(415, 'request validation');
-  }
-  for (const mw of chain) for (const code of mw.__errors ?? []) claim(code, mw.name);
-  return owners;
-};
 
 /**
  * Wraps `createRoute` with the extension middleware, documented in OpenAPI as `x-*` properties.
@@ -216,7 +119,7 @@ const chainErrors = (config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorC
  * The route's own `middleware` runs after the guards and the preconditions: it may read the actor.
  * @link https://github.com/honojs/middleware/tree/main/packages/zod-openapi#configure-middleware-for-each-endpoint
  */
-export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'> & { path: P }>(config: R): XRoute<R> => {
+export function createXRoute<P extends string, R extends Omit<RouteOpts, 'path'> & { path: P }>(config: R): XRoute<R> {
   const route = `${config.operationId} (${config.method} ${config.path})`;
   validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
@@ -319,7 +222,104 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const cleanConfig = { ...routeConfig, ...parameters, ...createMetadataExtensions(config) };
 
   return createRoute({ security, ...cleanConfig, responses, middleware, ...specificationExtensions });
-};
+}
+
+/** Rejects at boot any route violating aep.dev resource conventions. */
+function validateRouteShape(route: string, { method, path, operationId, request }: RouteOpts) {
+  const rejectRoute = (problem: string): never => {
+    throw new Error(`[routes] ${route}: ${problem}`);
+  };
+  if (method === 'put')
+    rejectRoute('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
+  if ((method === 'get' || method === 'delete') && request?.body)
+    rejectRoute(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
+  const segments = path.split('/').filter(Boolean);
+  for (const [index, segment] of segments.entries()) {
+    if (/^\{\w+\}$/.test(segment) || segment === '-' || segment === '.well-known') continue;
+    if (segment.startsWith('~')) {
+      const verb = segment.slice(1);
+      if (index < segments.length - 1) rejectRoute(`the custom method ${segment} is not the last segment. End the path with it.`);
+      if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
+      if (method !== 'post' && method !== 'get')
+        rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
+      if (!holdsVerb(operationId, verb)) {
+        rejectRoute(
+          `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
+        );
+      }
+      continue;
+    }
+    if (segment.includes(':'))
+      rejectRoute(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
+    if (!kebabCase.test(segment)) rejectRoute(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+  }
+}
+
+/** Whether `operationId` leads with the verb's first word and holds its other words after it, in order. */
+function holdsVerb(operationId: string, verb: string) {
+  const [first, ...rest] = verb.split('-');
+  let from = first.length;
+  return (
+    operationId.startsWith(first) &&
+    rest.every((word) => {
+      const at = operationId.indexOf(capitalize(word), from);
+      from = at + word.length;
+      return at >= 0;
+    })
+  );
+}
+
+/** An anonymous session reaches tenant routes by membership, other authenticated routes only with `xAnonymous`. */
+function keepsAnonymousOut(route: string, provided: Set<GuardContext>, admits: boolean): boolean {
+  const actsOutsideTenant = provided.has('actor') && !provided.has('tenant');
+  if (admits && !actsOutsideTenant) {
+    throw new Error(
+      `[routes] ${route}: xAnonymous on a route an anonymous session reaches anyway (no actor guard, or a tenant guard binds it). Drop it.`,
+    );
+  }
+  return actsOutsideTenant && !admits;
+}
+
+/** Rejects at boot any route where middleware reads `requires` context not provided earlier. */
+function validateGuardOrder(route: string, chain: XMiddlewareHandler[]) {
+  const provided = new Set<GuardContext>();
+  for (const mw of chain) {
+    const missing = mw.__requires?.filter((key) => !provided.has(key)) ?? [];
+    if (missing.length) {
+      throw new Error(
+        `[routes] ${route}: ${mw.name} reads the ${missing.join(' and ')} that an earlier guard sets. Put that guard before it in xGuard.`,
+      );
+    }
+    for (const key of mw.__provides ?? []) provided.add(key);
+  }
+}
+
+/**
+ * Checks a 2xx JSON response against its response schema.
+ * @throws AppError 500 `server_error` listing undeclared response members.
+ */
+async function requireDeclaredResponse(ctx: RequestContext, operationId: string) {
+  const { res } = ctx;
+  if (res.status < 200 || res.status >= 300) return;
+  if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
+  const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
+  if (message) throw new AppError(500, 'server_error', 'error', { message });
+}
+
+/** Error statuses returned by a route's middleware chain before the handler, mapped to their source. */
+function chainErrors(config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorCode, string> {
+  const owners = new Map<ErrorCode, string>();
+  const claim = (code: ErrorCode, owner: string) => {
+    owners.getOrInsert(code, owner);
+  };
+  if (config.request) claim(400, 'request validation');
+  if (config.request?.body) {
+    claim(413, 'the body limit');
+    claim(415, 'request validation');
+  }
+  for (const mw of chain) for (const code of mw.__errors ?? []) claim(code, mw.name);
+  return owners;
+}
 
 interface JsonResponse<S extends z.ZodType> {
   description: string;
@@ -348,12 +348,12 @@ interface JsonBody<S extends z.ZodType> {
 }
 
 /** A required JSON request body; an `example` that does not parse with `schema` throws when the module loads. */
-export const jsonBody = <S extends z.ZodType>(schema: S, example?: z.input<S>): JsonBody<S> => {
+export function jsonBody<S extends z.ZodType>(schema: S, example?: z.input<S>): JsonBody<S> {
   if (example === undefined) return { required: true, content: { 'application/json': { schema } } };
   const parsed = schema.safeParse(example);
   if (!parsed.success) throw new Error(`A request body example does not match its schema: ${parsed.error.message}`);
   return { required: true, content: { 'application/json': { schema, example } } };
-};
+}
 
 /** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route name. */
 interface DefinitionOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {

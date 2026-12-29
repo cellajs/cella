@@ -25,17 +25,28 @@ import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { Switch } from '~/modules/ui/switch';
 import { formResolver } from '~/utils/form-resolver';
 
+// The body takes one item: a tenant holds one organization.
+const formSchema = zBatchCreateOrganizationsBody.def.items[0].omit({ id: true });
+
+// The dialog's id too.
+const formId = 'create-organization';
+
+export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated: (organization: Organization) => void) {
+  const title = i18n.t('c:create_resource', { resource: i18n.t('c:organization') });
+  dialoger.getState().create(<CreateOrganizationForm onCreated={onCreated} />, {
+    id: formId,
+    triggerRef,
+    className: 'sm:max-w-2xl',
+    title: <UnsavedBadge title={title} formId={formId} />,
+    description: i18n.t('c:create_organization.text'),
+  });
+}
+
 interface CreateOrganizationFormProps {
   onCreated: (organization: Organization) => void;
 }
 
-// The body takes one item: a tenant holds one organization.
-const formSchema = zBatchCreateOrganizationsBody.def.items[0].omit({ id: true });
-
 type FormValues = z.infer<typeof formSchema>;
-
-// The dialog's id too.
-const formId = 'create-organization';
 
 function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
   const { t } = useTranslation();
@@ -99,15 +110,4 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
       </form>
     </FormProvider>
   );
-}
-
-export function openCreateOrganizationDialog(triggerRef: TriggerRef, onCreated: (organization: Organization) => void) {
-  const title = i18n.t('c:create_resource', { resource: i18n.t('c:organization') });
-  dialoger.getState().create(<CreateOrganizationForm onCreated={onCreated} />, {
-    id: formId,
-    triggerRef,
-    className: 'sm:max-w-2xl',
-    title: <UnsavedBadge title={title} formId={formId} />,
-    description: i18n.t('c:create_organization.text'),
-  });
 }

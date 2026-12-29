@@ -12,10 +12,10 @@ import { writeTransaction } from '#/db/write-transaction';
 const ctxWith = (db: DbOrTx, organizationId: string) => ({ var: { db, organizationId } }) as unknown as ActorContext;
 
 /** The connection's server process: equal pids mean one connection and one transaction. */
-const backendPid = async (db: DbOrTx) => {
+async function backendPid(db: DbOrTx) {
   const { rows } = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
   return rows[0].pid;
-};
+}
 
 /**
  * A tenant helper inside a tenant transaction runs on the transaction's connection and sees its uncommitted rows.

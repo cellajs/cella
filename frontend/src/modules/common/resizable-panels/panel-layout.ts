@@ -37,12 +37,6 @@ export interface DragState {
 // G2: a shrinking victim holds `minWidth` until its width drops below this point, then collapses
 const collapseSnapPoint = (panel: PanelConfig) => (panel.collapsedWidth + panel.minWidth) / 2.2;
 
-function collapseProgress(panel: PanelConfig, rawWidth: number): number {
-  const snapPoint = collapseSnapPoint(panel);
-  if (rawWidth >= panel.minWidth || rawWidth <= snapPoint) return 0;
-  return (panel.minWidth - rawWidth) / (panel.minWidth - snapPoint);
-}
-
 /** Shares `available` by `weights`; a panel whose share falls below `minWidth` gets `minWidth`. */
 export function distributeWidths(panels: PanelConfig[], weights: Record<string, number>, available: number): Record<string, number> {
   const widths: Record<string, number> = {};
@@ -184,6 +178,12 @@ export function resolveLayout(panels: PanelConfig[], drag: DragState, dx: number
   }
 
   return { widths, hints };
+}
+
+function collapseProgress(panel: PanelConfig, rawWidth: number): number {
+  const snapPoint = collapseSnapPoint(panel);
+  if (rawWidth >= panel.minWidth || rawWidth <= snapPoint) return 0;
+  return (panel.minWidth - rawWidth) / (panel.minWidth - snapPoint);
 }
 
 /** The ideal width of an expanded panel, as a factor of its `minWidth` (G6). */

@@ -20,21 +20,6 @@ const proofs: Record<string, { label: TKey; text: TKey }> = {
 
 const codeChip = (text: string) => <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs break-all">{text}</code>;
 
-function WrittenOut({ open, values }: { open: boolean; values: AccessValue[] }) {
-  return (
-    <HelpCollapse open={open}>
-      {values.map(
-        ({ value, name, description }) =>
-          description && (
-            <span key={value} className="block pt-1">
-              {name}: {description}
-            </span>
-          ),
-      )}
-    </HelpCollapse>
-  );
-}
-
 export function OperationAccess({ operation }: { operation: GenOperationSummary }) {
   const { t, i18n } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
@@ -113,6 +98,21 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
         )}
       </dl>
     </div>
+  );
+}
+
+function WrittenOut({ open, values }: { open: boolean; values: AccessValue[] }) {
+  return (
+    <HelpCollapse open={open}>
+      {values.map(
+        ({ value, name, description }) =>
+          description && (
+            <span key={value} className="block pt-1">
+              {name}: {description}
+            </span>
+          ),
+      )}
+    </HelpCollapse>
   );
 }
 

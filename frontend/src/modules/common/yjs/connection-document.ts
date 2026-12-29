@@ -119,6 +119,8 @@ export function startStoring(conn: YjsConnection, unsaved: boolean) {
 // Empty Yjs updates are two zero bytes.
 const holdsChanges = (update: Uint8Array) => update.byteLength > 2;
 
+onTabMessage(receiveTabMessage);
+
 // Applies cross-tab updates only for a matching seed id; relayed updates are not rebroadcast or duplicated.
 function receiveTabMessage(message: TabMessage) {
   const conn = findConnection(message.key);
@@ -131,8 +133,6 @@ function receiveTabMessage(message: TabMessage) {
   if (message.rowId !== null) conn.parts.applied.ids.add(message.rowId);
   applyRemoteUpdate(conn, message.update, { type: 'tab', rowId: message.rowId });
 }
-
-onTabMessage(receiveTabMessage);
 
 /** Merges parked offline edits into the reseeded document, or shows the parked notice on conflict. */
 export function rebase(conn: YjsConnection, { base, state, parked }: PendingRebase) {

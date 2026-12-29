@@ -27,15 +27,67 @@ const stallCheckMs = 5_000;
 
 class StalledError extends Error {}
 
+/** @throws TextUploadError for an entry that failed every attempt or a target outside Transloadit. */
+export async function uploadVolumeTexts(
+  target: VolumeUploadTarget,
+  entries: readonly BundleTextEntry[],
+  { signal, onUploaded }: { signal: AbortSignal; onUploaded?: (done: number) => void },
+): Promise<void> {
+  if (!isPackerUrl(target.tusUrl) || !isPackerUrl(target.assemblyUrl)) {
+    throw new TextUploadError(entries[0]?.path ?? '', new Error('The upload target is not a Transloadit address'));
+  }
+  const stop = new AbortController();
+  const stopOnAbort = () => stop.abort(signal.reason);
+  signal.addEventListener('abort', stopOnAbort, { once: true });
+
+  let next = 0;
+  let done = 0;
+  const uploadInTurn = async () => {
+    while (next < entries.length) {
+      const entry = entries[next++];
+      await uploadEntry(target, entry, stop.signal);
+      onUploaded?.(++done);
+    }
+  };
+
+  try {
+    await Promise.all(
+      Array.from({ length: Math.min(parallelUploads, entries.length) }, () =>
+        uploadInTurn().catch((error) => {
+          stop.abort(error);
+          throw error;
+        }),
+      ),
+    );
+  } finally {
+    signal.removeEventListener('abort', stopOnAbort);
+  }
+}
+
 /** Whether a URL the server returned is Transloadit's, the only place the organization's text may go. */
-const isPackerUrl = (value: string) => {
+function isPackerUrl(value: string) {
   try {
     const { protocol, hostname } = new URL(value);
     return protocol === 'https:' && (hostname === 'transloadit.com' || hostname.endsWith('.transloadit.com'));
   } catch {
     return false;
   }
-};
+}
+
+async function uploadEntry(target: VolumeUploadTarget, entry: BundleTextEntry, signal: AbortSignal) {
+  const upload: { url: string | null } = { url: null };
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attemptsPerEntry; attempt++) {
+    signal.throwIfAborted();
+    try {
+      return await uploadOnce(target, entry, signal, upload);
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      lastError = error;
+    }
+  }
+  throw new TextUploadError(entry.path, lastError);
+}
 
 /** A later attempt resumes `upload.url`: a fully sent upload completes and never joins the packing job twice. */
 function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: AbortSignal, upload: { url: string | null }) {
@@ -86,56 +138,4 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
     signal.addEventListener('abort', onAbort, { once: true });
     tus.start();
   });
-}
-
-async function uploadEntry(target: VolumeUploadTarget, entry: BundleTextEntry, signal: AbortSignal) {
-  const upload: { url: string | null } = { url: null };
-  let lastError: unknown;
-  for (let attempt = 0; attempt < attemptsPerEntry; attempt++) {
-    signal.throwIfAborted();
-    try {
-      return await uploadOnce(target, entry, signal, upload);
-    } catch (error) {
-      if (signal.aborted) throw signal.reason;
-      lastError = error;
-    }
-  }
-  throw new TextUploadError(entry.path, lastError);
-}
-
-/** @throws TextUploadError for an entry that failed every attempt or a target outside Transloadit. */
-export async function uploadVolumeTexts(
-  target: VolumeUploadTarget,
-  entries: readonly BundleTextEntry[],
-  { signal, onUploaded }: { signal: AbortSignal; onUploaded?: (done: number) => void },
-): Promise<void> {
-  if (!isPackerUrl(target.tusUrl) || !isPackerUrl(target.assemblyUrl)) {
-    throw new TextUploadError(entries[0]?.path ?? '', new Error('The upload target is not a Transloadit address'));
-  }
-  const stop = new AbortController();
-  const stopOnAbort = () => stop.abort(signal.reason);
-  signal.addEventListener('abort', stopOnAbort, { once: true });
-
-  let next = 0;
-  let done = 0;
-  const uploadInTurn = async () => {
-    while (next < entries.length) {
-      const entry = entries[next++];
-      await uploadEntry(target, entry, stop.signal);
-      onUploaded?.(++done);
-    }
-  };
-
-  try {
-    await Promise.all(
-      Array.from({ length: Math.min(parallelUploads, entries.length) }, () =>
-        uploadInTurn().catch((error) => {
-          stop.abort(error);
-          throw error;
-        }),
-      ),
-    );
-  } finally {
-    signal.removeEventListener('abort', stopOnAbort);
-  }
 }

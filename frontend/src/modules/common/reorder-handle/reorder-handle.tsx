@@ -19,16 +19,16 @@ export interface ReorderPosition {
 let followedId: string | null = null;
 let isListening = false;
 
-const stopFollowing = (id: string | null) => {
-  if (id === null || followedId === id) followedId = null;
-};
-
 /** Keeps focus on the handle of `id` through the render its move causes, e.g. after a pointer drop. */
 export function followReorderFocus(id: string) {
   followedId = id;
   if (isListening) return;
   isListening = true;
   document.addEventListener('pointerdown', () => stopFollowing(null), { capture: true });
+}
+
+function stopFollowing(id: string | null) {
+  if (id === null || followedId === id) followedId = null;
 }
 
 const stepKeys: Record<'vertical' | 'horizontal', Partial<Record<string, Step>>> = {

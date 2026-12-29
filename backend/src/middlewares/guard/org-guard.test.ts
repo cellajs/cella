@@ -37,11 +37,11 @@ const mockCtx = (opts: { memberships: unknown[]; organizationId?: string; db?: u
   set: vi.fn(),
 });
 
-const run = async (ctx: ReturnType<typeof mockCtx>) => {
+async function run(ctx: ReturnType<typeof mockCtx>) {
   const next = vi.fn();
   await orgGuard(ctx as never, next);
   return next;
-};
+}
 
 const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => run(ctx), 'orgGuard');
 

@@ -20,12 +20,12 @@ interface Step {
 }
 
 /** The format an exported step writes, or null when its output can be the upload as sent. */
-const reencodedFormat = (steps: Record<string, Step>, name: string): string | null => {
+function reencodedFormat(steps: Record<string, Step>, name: string): string | null {
   const step = steps[name];
   if (name === ':original' || !step || step.robot !== '/image/resize') return null;
   if (step.format) return step.format;
   return typeof step.use === 'string' ? reencodedFormat(steps, step.use) : null;
-};
+}
 
 const rasterFormat = /^(?:webp|png|jpg)$/;
 

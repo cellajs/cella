@@ -17,20 +17,6 @@ import { dateShort } from '~/utils/format-date';
 
 const reloadToastId = 'reload-prompt';
 
-/** Opens the changelog in a new tab that takes over first: the old worker would serve the old changelog. */
-function ChangelogLink({ children }: { children?: ReactNode }) {
-  const { t } = useTranslation();
-  const { href } = getRouter().buildLocation({ to: '/docs/page/$', params: { _splat: 'changelog' } });
-
-  return (
-    <a href={`${href}?${takeOverSearchParam}`} target="_blank" rel="noopener" className="link-inline whitespace-nowrap">
-      {children}
-      <ExternalLinkIcon className="ml-0.5 inline size-3" />
-      <span className="sr-only"> {t('c:changelog')}</span>
-    </a>
-  );
-}
-
 /** Shows a reload toast while a new version waits to take over. */
 export function ReloadPrompt() {
   const { t } = useTranslation();
@@ -96,4 +82,18 @@ export function ReloadPrompt() {
   }, [update, t, isOnline, isHeld]);
 
   return null;
+}
+
+/** Opens the changelog in a new tab that takes over first: the old worker would serve the old changelog. */
+function ChangelogLink({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation();
+  const { href } = getRouter().buildLocation({ to: '/docs/page/$', params: { _splat: 'changelog' } });
+
+  return (
+    <a href={`${href}?${takeOverSearchParam}`} target="_blank" rel="noopener" className="link-inline whitespace-nowrap">
+      {children}
+      <ExternalLinkIcon className="ml-0.5 inline size-3" />
+      <span className="sr-only"> {t('c:changelog')}</span>
+    </a>
+  );
 }

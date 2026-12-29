@@ -18,14 +18,6 @@ export const maxStreamChangeRows = 62;
 
 const pendingStreamBytes = new WeakMap<SSEStreamingApi, number>();
 
-/** Unregisters and aborts a stalled stream, releasing pending writes and running `onAbort` cleanup. */
-function closeStalledStream(subscriberId: string, stream: SSEStreamingApi, pendingBytes: number): void {
-  if (stream.aborted) return;
-  log.warn('Closed a stream whose client stopped reading', { subscriberId, pendingBytes });
-  streamSubscriberManager.unregister(subscriberId);
-  stream.abort();
-}
-
 /** Broadcasts a frame to all subscribers concurrently, closing any stalled subscriber without blocking others. */
 export async function sendToSubscribers(subscribers: readonly StreamSubscriber[], frame: StreamFrame): Promise<void> {
   const data = JSON.stringify(frame.data);
@@ -43,6 +35,14 @@ export async function sendToSubscribers(subscribers: readonly StreamSubscriber[]
       }
     }),
   );
+}
+
+/** Unregisters and aborts a stalled stream, releasing pending writes and running `onAbort` cleanup. */
+function closeStalledStream(subscriberId: string, stream: SSEStreamingApi, pendingBytes: number): void {
+  if (stream.aborted) return;
+  log.warn('Closed a stream whose client stopped reading', { subscriberId, pendingBytes });
+  streamSubscriberManager.unregister(subscriberId);
+  stream.abort();
 }
 
 /** Sends the initial empty `offset` frame signaling the client to start catchup. */

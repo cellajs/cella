@@ -64,109 +64,11 @@ const fileGroupsIn = (blocks: CustomBlock[]) =>
 /** Which media a document may show depends on its organization: the cache keys on both. */
 const firstPassKey = (document: string, organizationId?: string) => `${organizationId ?? ''}:${document}`;
 
-interface StoredDocument {
-  /** The document and the organization its media may come from. */
-  key: string;
-  /** None for an empty or unparsable document. */
-  blocks: CustomBlock[];
-  groups: FileGroup[];
-  /** The attachments its media blocks name, at any depth. */
-  attachmentIds: string[];
-}
-
 const mediaAttachmentIds = (blocks: CustomBlock[]): string[] =>
   blocks.flatMap((block) => {
     const attachmentId = isMediaBlock(block) ? attachmentIdOf(block.props) : undefined;
     return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(editorInnerBlocks(block))];
   });
-
-const storedDocument = (document: string, organizationId?: string): StoredDocument => {
-  const blocks = renderableBlocks(getParsedContent(document), { organizationId });
-  return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks), attachmentIds: mediaAttachmentIds(blocks) };
-};
-
-/** A file block as stored, at any depth: its props are another client's, and the render replaced its reference with a URL. */
-const storedFile = (blocks: CustomBlock[], blockId: string): MediaBlockShape | undefined => {
-  for (const block of blocks) {
-    if (block.id === blockId && block.type === 'file') return { id: block.id, type: 'file', props: { ...fileDefaults, ...block.props } };
-    const below = storedFile(block.children, blockId);
-    if (below) return below;
-  }
-  return undefined;
-};
-
-/** Null when BlockNote cannot render the blocks: that document shows nothing, and no other document fails with it. */
-const toFullHtml = (blocks: CustomBlock[], groups: FileGroup[], previews: ReadonlyMap<string, string> = new Map()): string | null => {
-  try {
-    const editor = getHeadlessEditor();
-    return decorateFileGroups(
-      renderWithFileGroups(editor, groups, previews, () => editor.blocksToFullHTML(blocks)),
-      groups,
-    );
-  } catch {
-    return null;
-  }
-};
-
-const resolveTilePreviews = async (blocks: CustomBlock[], groups: FileGroup[], ctx: RefContext): Promise<ReadonlyMap<string, string>> => {
-  const hidden = hiddenFileGroupMembers(groups);
-  const shown = new Set(groups.flatMap(({ blockIds }) => blockIds).filter((id) => !hidden.has(id)));
-  const previews = await Promise.all(
-    blocks.map(async (block): Promise<[string, string] | null> => {
-      if (!shown.has(block.id) || !isMediaBlock(block) || block.type === 'image') return null;
-      const attachmentId = attachmentIdOf(block.props);
-      const src = attachmentId ? await resolvePreviewImageUrl(attachmentId, ctx) : null;
-      return src ? [block.id, src] : null;
-    }),
-  );
-  return new Map(previews.filter((entry) => entry !== null));
-};
-
-async function resolveMediaBlocks(
-  blocks: CustomBlock[],
-  context: RefContext,
-  deferred: ReadonlySet<string>,
-): Promise<{ resolved: CustomBlock[]; resolvedUrls: ReadonlyMap<string, string>; dropped: ReadonlySet<string> }> {
-  const resolvedUrls = new Map<string, string>();
-  const dropped = new Set<string>();
-
-  async function walk(blocks: CustomBlock[]): Promise<CustomBlock[]> {
-    const walked = await Promise.all(
-      blocks.map(async (block): Promise<CustomBlock[]> => {
-        let props = block.props;
-        const children = await walk(block.children);
-        if (block.type === 'blockTable') {
-          const rows = await Promise.all(
-            block.content.rows.map(async (row) => ({
-              ...row,
-              cells: await Promise.all(row.cells.map(async (cell) => ({ ...cell, content: await walk(cell.content) }))),
-            })),
-          );
-          return [{ ...block, content: { ...block.content, rows }, children }];
-        }
-
-        // renderableBlocks ran first: a media block here holds a props object.
-        if (isMediaBlock(block) && block.props.url && !deferred.has(block.id)) {
-          const resolvedUrl = await resolveBlockNoteFileRef(block.props.url, context).catch(() => '');
-
-          if (resolvedUrl) {
-            props = { ...props, url: resolvedUrl };
-            resolvedUrls.set(block.id, resolvedUrl);
-          } else if (!getBlockPendingUpload(block.props)) {
-            // A gone or denied file renders nothing; a pending upload keeps its ref for the placeholder.
-            dropped.add(block.id);
-            return children;
-          }
-        }
-
-        return [{ ...block, props, children } as CustomBlock];
-      }),
-    );
-    return walked.flat();
-  }
-
-  return { resolved: await walk(blocks), resolvedUrls, dropped };
-}
 
 // `blocksToFullHTML` renders through flushSync, which React rejects inside a render or a commit. A first pass is
 // computed ahead of render (`precomputeDocumentHtml`) or in a microtask a layout effect queues, which runs before paint.
@@ -177,16 +79,6 @@ const firstPassHtmlCache = new Map<string, string>();
 const firstPassCacheMaxChars = 8_000_000;
 let firstPassCacheChars = 0;
 
-const cacheFirstPass = (key: string, html: string) => {
-  firstPassHtmlCache.set(key, html);
-  firstPassCacheChars += key.length + html.length;
-  for (const [oldKey, oldHtml] of firstPassHtmlCache) {
-    if (firstPassCacheChars <= firstPassCacheMaxChars) break;
-    firstPassHtmlCache.delete(oldKey);
-    firstPassCacheChars -= oldKey.length + oldHtml.length;
-  }
-};
-
 /** Caches a document's first-pass HTML ahead of render. */
 export function precomputeDocumentHtml(document: string, organizationId?: string): void {
   if (firstPassHtmlCache.has(firstPassKey(document, organizationId))) return;
@@ -194,18 +86,45 @@ export function precomputeDocumentHtml(document: string, organizationId?: string
   if (blocks.length) cacheFirstPass(key, toFullHtml(blocks, groups) ?? '');
 }
 
-const queuedFirstPasses: (() => (() => void) | undefined)[] = [];
+interface StoredDocument {
+  /** The document and the organization its media may come from. */
+  key: string;
+  /** None for an empty or unparsable document. */
+  blocks: CustomBlock[];
+  groups: FileGroup[];
+  /** The attachments its media blocks name, at any depth. */
+  attachmentIds: string[];
+}
 
-const queueFirstPass = (compute: () => (() => void) | undefined) => {
-  queuedFirstPasses.push(compute);
-  if (queuedFirstPasses.length > 1) return;
-  queueMicrotask(() => {
-    const applies = queuedFirstPasses.splice(0).map((run) => run());
-    flushSync(() => {
-      for (const apply of applies) apply?.();
-    });
-  });
-};
+function storedDocument(document: string, organizationId?: string): StoredDocument {
+  const blocks = renderableBlocks(getParsedContent(document), { organizationId });
+  return { key: firstPassKey(document, organizationId), blocks, groups: fileGroupsIn(blocks), attachmentIds: mediaAttachmentIds(blocks) };
+}
+
+function cacheFirstPass(key: string, html: string) {
+  firstPassHtmlCache.set(key, html);
+  firstPassCacheChars += key.length + html.length;
+  for (const [oldKey, oldHtml] of firstPassHtmlCache) {
+    if (firstPassCacheChars <= firstPassCacheMaxChars) break;
+    firstPassHtmlCache.delete(oldKey);
+    firstPassCacheChars -= oldKey.length + oldHtml.length;
+  }
+}
+
+/** Null when BlockNote cannot render the blocks: that document shows nothing, and no other document fails with it. */
+function toFullHtml(blocks: CustomBlock[], groups: FileGroup[], previews: ReadonlyMap<string, string> = new Map()): string | null {
+  try {
+    const editor = getHeadlessEditor();
+    return decorateFileGroups(
+      renderWithFileGroups(editor, groups, previews, () => editor.blocksToFullHTML(blocks)),
+      groups,
+    );
+  } catch {
+    return null;
+  }
+}
+
+const queuedFirstPasses: (() => (() => void) | undefined)[] = [];
 
 interface RenderState {
   /** The document `html` shows; null before its first pass. */
@@ -219,79 +138,6 @@ interface RenderState {
 
 const noUrls: ReadonlyMap<string, string> = new Map();
 const unrendered: RenderState = { key: null, html: '', groups: [], urls: noUrls };
-
-/** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives or a file is replaced. */
-function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderState {
-  const { organizationId } = context;
-  const [renderState, setRenderState] = useState<RenderState>(() => {
-    const html = firstPassHtmlCache.get(stored.key);
-    return html === undefined ? unrendered : { key: stored.key, html, groups: stored.groups, urls: noUrls };
-  });
-
-  // Bumped when a pending upload's file arrives, so the resolved pass swaps its placeholder for the file.
-  const [uploadsArrived, setUploadsArrived] = useState(0);
-  useEffect(() => subscribePendingUploads(() => setUploadsArrived((count) => count + 1)), []);
-  const fileVersions = useCachedFileVersions(stored.attachmentIds);
-
-  useLayoutEffect(() => {
-    const { key, blocks, groups } = stored;
-    if (!blocks.length) return;
-    let cancelled = false;
-
-    // A first pass never replaces HTML this document already shows: its resolved pass may be on screen.
-    const showFirstPass = (html: string) => setRenderState((prev) => (prev.key === key ? prev : { key, html, groups, urls: noUrls }));
-    const cached = firstPassHtmlCache.get(key);
-    if (cached !== undefined) showFirstPass(cached);
-    else
-      queueFirstPass(() => {
-        if (cancelled) return;
-        let html = firstPassHtmlCache.get(key);
-        if (html === undefined) {
-          html = toFullHtml(blocks, groups) ?? '';
-          cacheFirstPass(key, html);
-        }
-        return () => showFirstPass(html);
-      });
-
-    async function resolveUrls() {
-      const context = { organizationId };
-
-      // Alongside the files: the tiles shown are known from the first pass
-      let previews: ReadonlyMap<string, string> | undefined;
-      const resolvingPreviews = resolveTilePreviews(blocks, groups, context).then((resolved) => {
-        previews = resolved;
-        return resolved;
-      });
-      const hidden = hiddenFileGroupMembers(groups);
-      let pass = await resolveMediaBlocks(blocks, context, hidden);
-      // A gone file among the shown tiles brings a hidden tile into view: the second pass resolves every file
-      if (hidden.size > 0 && groups.some(({ blockIds }) => blockIds.some((blockId) => pass.dropped.has(blockId)))) {
-        pass = await resolveMediaBlocks(blocks, context, new Set());
-      }
-      if (cancelled) return;
-      // Regrouped: a gone file renders nothing, and its neighbours may then group differently.
-      const { resolved, resolvedUrls } = pass;
-      const resolvedGroups = fileGroupsIn(resolved);
-      const showResolved = (previews?: ReadonlyMap<string, string>) =>
-        setRenderState({ key, html: toFullHtml(resolved, resolvedGroups, previews) ?? '', groups: resolvedGroups, urls: resolvedUrls });
-      const shownPreviews = previews;
-      showResolved(shownPreviews);
-
-      // First pages and posters render once they arrive; without any, nothing renders again
-      const arrived = await resolvingPreviews;
-      if (cancelled || shownPreviews || arrived.size === 0) return;
-      showResolved(arrived);
-    }
-
-    void resolveUrls();
-    return () => {
-      cancelled = true;
-    };
-  }, [stored, organizationId, uploadsArrived, fileVersions]);
-
-  // An empty document is ready as it renders: it has nothing to wait for.
-  return stored.blocks.length ? renderState : { ...unrendered, key: stored.key };
-}
 
 interface BlockNoteFullHtmlProps extends Pick<EditorProps, 'id' | 'className' | 'dense' | 'files'> {
   defaultValue: string;
@@ -389,6 +235,160 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
         })}
     </div>
   );
+}
+
+/** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives or a file is replaced. */
+function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderState {
+  const { organizationId } = context;
+  const [renderState, setRenderState] = useState<RenderState>(() => {
+    const html = firstPassHtmlCache.get(stored.key);
+    return html === undefined ? unrendered : { key: stored.key, html, groups: stored.groups, urls: noUrls };
+  });
+
+  // Bumped when a pending upload's file arrives: the resolved pass then swaps its placeholder for the file.
+  const [uploadsArrived, setUploadsArrived] = useState(0);
+  useEffect(() => subscribePendingUploads(() => setUploadsArrived((count) => count + 1)), []);
+  const fileVersions = useCachedFileVersions(stored.attachmentIds);
+
+  useLayoutEffect(() => {
+    const { key, blocks, groups } = stored;
+    if (!blocks.length) return;
+    let cancelled = false;
+
+    // A first pass never replaces HTML this document already shows: its resolved pass may be on screen.
+    const showFirstPass = (html: string) => setRenderState((prev) => (prev.key === key ? prev : { key, html, groups, urls: noUrls }));
+    const cached = firstPassHtmlCache.get(key);
+    if (cached !== undefined) showFirstPass(cached);
+    else
+      queueFirstPass(() => {
+        if (cancelled) return;
+        let html = firstPassHtmlCache.get(key);
+        if (html === undefined) {
+          html = toFullHtml(blocks, groups) ?? '';
+          cacheFirstPass(key, html);
+        }
+        return () => showFirstPass(html);
+      });
+
+    async function resolveUrls() {
+      const context = { organizationId };
+
+      // Alongside the files: the tiles shown are known from the first pass
+      let previews: ReadonlyMap<string, string> | undefined;
+      const resolvingPreviews = resolveTilePreviews(blocks, groups, context).then((resolved) => {
+        previews = resolved;
+        return resolved;
+      });
+      const hidden = hiddenFileGroupMembers(groups);
+      let pass = await resolveMediaBlocks(blocks, context, hidden);
+      // A gone file among the shown tiles brings a hidden tile into view: the second pass resolves every file
+      if (hidden.size > 0 && groups.some(({ blockIds }) => blockIds.some((blockId) => pass.dropped.has(blockId)))) {
+        pass = await resolveMediaBlocks(blocks, context, new Set());
+      }
+      if (cancelled) return;
+      // Regrouped: a gone file renders nothing, and its neighbours may then group differently.
+      const { resolved, resolvedUrls } = pass;
+      const resolvedGroups = fileGroupsIn(resolved);
+      const showResolved = (previews?: ReadonlyMap<string, string>) =>
+        setRenderState({ key, html: toFullHtml(resolved, resolvedGroups, previews) ?? '', groups: resolvedGroups, urls: resolvedUrls });
+      const shownPreviews = previews;
+      showResolved(shownPreviews);
+
+      // First pages and posters render once they arrive; without any, nothing renders again
+      const arrived = await resolvingPreviews;
+      if (cancelled || shownPreviews || arrived.size === 0) return;
+      showResolved(arrived);
+    }
+
+    void resolveUrls();
+    return () => {
+      cancelled = true;
+    };
+  }, [stored, organizationId, uploadsArrived, fileVersions]);
+
+  // An empty document is ready as it renders: it has nothing to wait for.
+  return stored.blocks.length ? renderState : { ...unrendered, key: stored.key };
+}
+
+function queueFirstPass(compute: () => (() => void) | undefined) {
+  queuedFirstPasses.push(compute);
+  if (queuedFirstPasses.length > 1) return;
+  queueMicrotask(() => {
+    const applies = queuedFirstPasses.splice(0).map((run) => run());
+    flushSync(() => {
+      for (const apply of applies) apply?.();
+    });
+  });
+}
+
+async function resolveTilePreviews(blocks: CustomBlock[], groups: FileGroup[], ctx: RefContext): Promise<ReadonlyMap<string, string>> {
+  const hidden = hiddenFileGroupMembers(groups);
+  const shown = new Set(groups.flatMap(({ blockIds }) => blockIds).filter((id) => !hidden.has(id)));
+  const previews = await Promise.all(
+    blocks.map(async (block): Promise<[string, string] | null> => {
+      if (!shown.has(block.id) || !isMediaBlock(block) || block.type === 'image') return null;
+      const attachmentId = attachmentIdOf(block.props);
+      const src = attachmentId ? await resolvePreviewImageUrl(attachmentId, ctx) : null;
+      return src ? [block.id, src] : null;
+    }),
+  );
+  return new Map(previews.filter((entry) => entry !== null));
+}
+
+async function resolveMediaBlocks(
+  blocks: CustomBlock[],
+  context: RefContext,
+  deferred: ReadonlySet<string>,
+): Promise<{ resolved: CustomBlock[]; resolvedUrls: ReadonlyMap<string, string>; dropped: ReadonlySet<string> }> {
+  const resolvedUrls = new Map<string, string>();
+  const dropped = new Set<string>();
+
+  async function walk(blocks: CustomBlock[]): Promise<CustomBlock[]> {
+    const walked = await Promise.all(
+      blocks.map(async (block): Promise<CustomBlock[]> => {
+        let props = block.props;
+        const children = await walk(block.children);
+        if (block.type === 'blockTable') {
+          const rows = await Promise.all(
+            block.content.rows.map(async (row) => ({
+              ...row,
+              cells: await Promise.all(row.cells.map(async (cell) => ({ ...cell, content: await walk(cell.content) }))),
+            })),
+          );
+          return [{ ...block, content: { ...block.content, rows }, children }];
+        }
+
+        // renderableBlocks ran first: a media block here holds a props object.
+        if (isMediaBlock(block) && block.props.url && !deferred.has(block.id)) {
+          const resolvedUrl = await resolveBlockNoteFileRef(block.props.url, context).catch(() => '');
+
+          if (resolvedUrl) {
+            props = { ...props, url: resolvedUrl };
+            resolvedUrls.set(block.id, resolvedUrl);
+          } else if (!getBlockPendingUpload(block.props)) {
+            // A gone or denied file renders nothing; a pending upload keeps its ref for the placeholder.
+            dropped.add(block.id);
+            return children;
+          }
+        }
+
+        return [{ ...block, props, children } as CustomBlock];
+      }),
+    );
+    return walked.flat();
+  }
+
+  return { resolved: await walk(blocks), resolvedUrls, dropped };
+}
+
+/** A file block as stored, at any depth: its props are another client's, and the render replaced its reference with a URL. */
+function storedFile(blocks: CustomBlock[], blockId: string): MediaBlockShape | undefined {
+  for (const block of blocks) {
+    if (block.id === blockId && block.type === 'file') return { id: block.id, type: 'file', props: { ...fileDefaults, ...block.props } };
+    const below = storedFile(block.children, blockId);
+    if (below) return below;
+  }
+  return undefined;
 }
 
 /** The elements `html` drew with `attribute`, by its value: React draws a group's footer and a text file's row into them. */

@@ -14,12 +14,12 @@ const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
 
-const failWith = async (response: Response) => {
+async function failWith(response: Response) {
   vi.stubGlobal('fetch', () => Promise.resolve(response));
   const thrown = await clientFetch?.('https://api.example/organizations').catch((error: unknown) => error);
   expect(thrown).toBeInstanceOf(ApiError);
   return thrown as InstanceType<typeof ApiError>;
-};
+}
 
 describe('API client error responses', () => {
   afterEach(() => vi.unstubAllGlobals());

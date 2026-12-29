@@ -27,7 +27,7 @@ type LaunchedLink = Pick<LtiResourceLinkModel, 'organizationId' | 'channelType' 
  * @throws AppError 404 when the link's tenant serves no one, the person may not read the channel, or is outside the
  *   tab's audience.
  */
-export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
+export async function readAsLauncher(personId: string, link: LaunchedLink) {
   const tenant = await loadTenant(link.organizationId);
   if (!tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const { memberships } = await findMemberships(personId);
@@ -42,7 +42,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
   if (!opensFor(link.audience, { personId, memberships }, link.channelType, entity))
     throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   return { channel: entity, memberships };
-};
+}
 
 /** The frame that replies to platform storage messages: the frame host. */
 const storageTarget = '_parent';

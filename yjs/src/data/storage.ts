@@ -16,14 +16,14 @@ import { docWhere, findYjsDocument, findYjsDocumentSeedId, findYjsLog, logWhere 
 import { db, withRlsTx } from './db';
 import { logNotifier } from './log-notifier';
 
-/** Runs `fn` in a tenant-scoped RLS transaction; queries also filter by organization id as defense in depth. */
-function asSystem<T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return withRlsTx(organizationId, fn);
-}
-
 /** Atomically reads the document base and log rows (oldest first), or null if absent. */
 export async function findDocument(doc: YjsDocKey): Promise<YjsDocumentRead | null> {
   return asSystem(doc.organizationId, (tx) => findYjsDocument({ var: { db: tx } }, { doc }));
+}
+
+/** Runs `fn` in a tenant-scoped RLS transaction; queries also filter by organization id as defense in depth. */
+function asSystem<T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return withRlsTx(organizationId, fn);
 }
 
 /** Idempotently seeds the document from its entity row; returns null without inserting if the entity is deleted. */
@@ -132,6 +132,18 @@ export async function stampDocumentActive(doc: YjsDocKey): Promise<ActiveStamp> 
 /** Max tenants queried in parallel during an orphan sweep. */
 const sweepTenantConcurrency = 4;
 
+/** Returns documents across all tenants with uncompacted logs and no stamp or log row newer than `olderThanMs`. */
+export async function findOrphanedLogs(olderThanMs: number): Promise<YjsDocKey[]> {
+  // `tenants` has no RLS policy, allowing cross-tenant listing without a tenant transaction; a tenant's id is its organization's.
+  const organizationIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
+  const orphaned: YjsDocKey[] = [];
+  for (const batch of chunks(organizationIds, sweepTenantConcurrency)) {
+    const perTenant = await Promise.all(batch.map((organizationId) => findOrphanedLogsOfTenant(organizationId, olderThanMs)));
+    for (const rows of perTenant) orphaned.push(...rows);
+  }
+  return orphaned;
+}
+
 async function findOrphanedLogsOfTenant(organizationId: string, olderThanMs: number): Promise<YjsDocKey[]> {
   const cutoff = sql`now() - (${olderThanMs}::bigint * interval '1 millisecond')`;
   const sameDocument = sql`${yjsUpdatesTable.entityType} = ${yjsDocumentsTable.entityType}
@@ -161,16 +173,4 @@ async function findOrphanedLogsOfTenant(organizationId: string, olderThanMs: num
         ),
       ),
   );
-}
-
-/** Returns documents across all tenants with uncompacted logs and no stamp or log row newer than `olderThanMs`. */
-export async function findOrphanedLogs(olderThanMs: number): Promise<YjsDocKey[]> {
-  // `tenants` has no RLS policy, allowing cross-tenant listing without a tenant transaction; a tenant's id is its organization's.
-  const organizationIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
-  const orphaned: YjsDocKey[] = [];
-  for (const batch of chunks(organizationIds, sweepTenantConcurrency)) {
-    const perTenant = await Promise.all(batch.map((organizationId) => findOrphanedLogsOfTenant(organizationId, olderThanMs)));
-    for (const rows of perTenant) orphaned.push(...rows);
-  }
-  return orphaned;
 }

@@ -39,12 +39,6 @@ const fieldTimestampsOf = (row: object) => zStxBase.safeParse(asRecord(row).stx)
 /** Falls back to the description's edit time, which derived columns follow. */
 const yjsFieldTimestamp = (timestamps: Record<string, number> | undefined, field: string) => timestamps?.[field] ?? timestamps?.description;
 
-/** In a row with `stx`, a field without an edit time is unwritten since the create. */
-function hasStx(row: object): boolean {
-  const { stx } = asRecord(row);
-  return typeof stx === 'object' && stx !== null;
-}
-
 /**
  * Keeps a Yjs-owned field's cached value while its edit time is unchanged: a read lagging the relay cannot undo a patch.
  * A server backfill that gives no field an edit time reaches clients through a `clientCacheVersion` bump.
@@ -61,4 +55,10 @@ export function guardYjsOwnedFields<T extends object>(entityType: string, incomi
     if (unwritten && field in cached) asRecord(guarded)[field] = asRecord(cached)[field];
   }
   return guarded;
+}
+
+/** In a row with `stx`, a field without an edit time is unwritten since the create. */
+function hasStx(row: object): boolean {
+  const { stx } = asRecord(row);
+  return typeof stx === 'object' && stx !== null;
 }

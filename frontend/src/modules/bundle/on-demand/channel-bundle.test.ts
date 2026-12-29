@@ -61,11 +61,11 @@ const row = (id: string, name: string, description: string) => ({ id, name, desc
 const sectionOf = (content: BundleManifestContent, entityType: string) => content.sections.find((section) => section.entityType === entityType);
 const pathsIn = (entries: { path: string }[], folder: string) => entries.map(({ path }) => path).filter((path) => path.startsWith(folder));
 
-const deep = () => {
+function deep() {
   let blocks: unknown[] = [paragraph('bottom')];
   for (let level = 0; level < 20_000; level++) blocks = [{ type: 'paragraph', children: blocks }];
   return JSON.stringify(blocks);
-};
+}
 
 const options = (level: ExportLevel = 'files') => ({ level, signal: new AbortController().signal, onProgress: () => {} });
 

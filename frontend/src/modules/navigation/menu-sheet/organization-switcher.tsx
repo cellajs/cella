@@ -25,6 +25,45 @@ import { Button } from '~/modules/ui/button';
 import { useUserStore } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 
+/** Heads the menu sheet wherever no desktop nav bar holds organization buttons. */
+export function OrganizationSwitcher({ organization }: { organization: UserMenuItem }) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { active, unseenCounts } = useSwitcherOrganizations();
+  // This sheet shows its own organization's counts; nothing else tells of new content in the others
+  const hasUnseenElsewhere = active.some(({ id }) => id !== organization.id && unseenCounts.has(id));
+
+  const openMenu = () => {
+    dropdowner.getState().create(<OrganizationSwitcherMenu organization={organization} triggerRef={triggerRef} />, {
+      id: 'organization-switcher',
+      triggerRef,
+      kind: 'menu',
+      popupClassName: 'max-w-80',
+    });
+  };
+
+  // The menu sheet header above draws the line on top
+  return (
+    <>
+      <div className="px-3 py-1.5">
+        <Button
+          ref={triggerRef}
+          variant="ghost"
+          onClick={openMenu}
+          aria-label={t(hasUnseenElsewhere ? 'c:switch_organization_unseen' : 'c:switch_organization', { name: organization.name })}
+          className="text-md data-dropdowner-active:bg-muted menu-columns h-12 w-full justify-start border-0"
+        >
+          <EntityAvatar className="size-8 shrink-0" entity={organization} />
+          <span className="min-w-0 grow truncate text-left">{organization.name}</span>
+          {hasUnseenElsewhere && <StatusDot variant="brand" pulse={false} className="-mr-2" />}
+          <ChevronsUpDownIcon className="text-muted-foreground size-4 shrink-0" />
+        </Button>
+      </div>
+      <NavSheetDivider />
+    </>
+  );
+}
+
 function useSwitcherOrganizations() {
   const user = useUserStore((state) => state.user);
   const { menu } = useMenu(user?.id);
@@ -106,45 +145,6 @@ function OrganizationSwitcherMenu({ organization, triggerRef }: OrganizationSwit
           </DropdownActionItem>
         </>
       )}
-    </>
-  );
-}
-
-/** Heads the menu sheet wherever no desktop nav bar holds organization buttons. */
-export function OrganizationSwitcher({ organization }: { organization: UserMenuItem }) {
-  const { t } = useTranslation();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const { active, unseenCounts } = useSwitcherOrganizations();
-  // This sheet shows its own organization's counts; nothing else tells of new content in the others
-  const hasUnseenElsewhere = active.some(({ id }) => id !== organization.id && unseenCounts.has(id));
-
-  const openMenu = () => {
-    dropdowner.getState().create(<OrganizationSwitcherMenu organization={organization} triggerRef={triggerRef} />, {
-      id: 'organization-switcher',
-      triggerRef,
-      kind: 'menu',
-      popupClassName: 'max-w-80',
-    });
-  };
-
-  // The menu sheet header above draws the line on top
-  return (
-    <>
-      <div className="px-3 py-1.5">
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          onClick={openMenu}
-          aria-label={t(hasUnseenElsewhere ? 'c:switch_organization_unseen' : 'c:switch_organization', { name: organization.name })}
-          className="text-md data-dropdowner-active:bg-muted menu-columns h-12 w-full justify-start border-0"
-        >
-          <EntityAvatar className="size-8 shrink-0" entity={organization} />
-          <span className="min-w-0 grow truncate text-left">{organization.name}</span>
-          {hasUnseenElsewhere && <StatusDot variant="brand" pulse={false} className="-mr-2" />}
-          <ChevronsUpDownIcon className="text-muted-foreground size-4 shrink-0" />
-        </Button>
-      </div>
-      <NavSheetDivider />
     </>
   );
 }

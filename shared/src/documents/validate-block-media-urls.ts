@@ -12,11 +12,11 @@ const isAcceptedMediaUrl = (url: unknown, ctx: MediaRefContext): boolean =>
 export const linkCardTextMax = { title: 255, description: 1000 } as const;
 
 /** True for an http or https `url` without sign-in details; a link card renders any other URL as plain text. */
-export const isLinkCardUrl = (url: unknown): url is string => {
+export function isLinkCardUrl(url: unknown): url is string {
   if (typeof url !== 'string' || !URL.canParse(url)) return false;
   const { protocol, username, password } = new URL(url);
   return (protocol === 'https:' || protocol === 'http:') && !username && !password;
-};
+}
 
 /** The site a card identifies: the hostname of `url` without `www.`, never the page's own name for its site, which may claim any site. */
 export const linkHostname = (url: string) => new URL(url).hostname.replace(/^www\./, '');
@@ -25,13 +25,13 @@ export const linkHostname = (url: string) => new URL(url).hostname.replace(/^www
  * True for an https player on the default port at the page's host or below it (`player.vimeo.com` for `vimeo.com`).
  * The frame then shows the site the card identifies, never one a page points to.
  */
-export const isPlayerOfPage = (playerUrl: unknown, pageUrl: string): playerUrl is string => {
+export function isPlayerOfPage(playerUrl: unknown, pageUrl: string): playerUrl is string {
   if (typeof playerUrl !== 'string' || !URL.canParse(playerUrl) || !URL.canParse(pageUrl)) return false;
   const player = new URL(playerUrl);
   const site = linkHostname(pageUrl);
   const onSite = player.hostname === site || player.hostname.endsWith(`.${site}`);
   return player.protocol === 'https:' && !player.username && !player.password && !player.port && onSite;
-};
+}
 
 /** True when a card's `playerUrl` is the player of a video page, on that page's site: the one player a card may load. */
 export const isCardPlayer = (card: { kind?: unknown; url?: unknown; playerUrl?: unknown }): boolean =>
@@ -52,24 +52,11 @@ const isBlank = (value: unknown) => value === undefined || value === '';
 
 const asReported = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
-/** The first link card prop value a render may not show, for reports; a blank `url` passes: the card shows nothing. */
-const rejectedLinkCardValue = (props: unknown): string | undefined => {
-  if (!isRecord(props)) return '[invalid props]';
-  if (!isBlank(props.url) && !isLinkCardUrl(props.url)) return asReported(props.url);
-  const external = [props.image, props.icon].find((ref) => !isBlank(ref) && !isAssetRef(ref));
-  if (external !== undefined) return asReported(external);
-  if (!isBlank(props.playerUrl) && !isCardPlayer(props)) return asReported(props.playerUrl);
-  const { title } = props;
-  if (!isBlank(title) && (typeof title !== 'string' || title.length > linkCardTextMax.title))
-    return `[title over ${linkCardTextMax.title} characters]`;
-  return undefined;
-};
-
 /**
  * A link card's props, safe to store and render: blank unless `url` is a link; a title, else the site; `image` and `icon`
  * only as assets; `playerUrl` only for a video card, on the page's site.
  */
-export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Record<(typeof linkCardRefKeys)[number], string> => {
+export function safeLinkCardProps(props: unknown): Record<string, unknown> & Record<(typeof linkCardRefKeys)[number], string> {
   const input = isRecord(props) ? props : {};
   const url = typeof input.url === 'string' ? input.url : '';
   if (!isLinkCardUrl(url)) return { url: '', title: '', image: '', icon: '', playerUrl: '' };
@@ -82,7 +69,7 @@ export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Rec
     icon: isAssetRef(input.icon) ? input.icon : '',
     playerUrl: isCardPlayer(input) && typeof input.playerUrl === 'string' ? input.playerUrl : '',
   };
-};
+}
 
 /** A node of a stored description, which is client input: any object. */
 export interface DocumentNode {
@@ -111,14 +98,8 @@ interface RejectedMediaBlock {
   url: string;
 }
 
-const reportedReference = (node: DocumentNode): string => {
-  if (!isRecord(node.props)) return '[invalid props]';
-  const { url } = node.props;
-  return typeof url === 'string' ? url : JSON.stringify(url);
-};
-
 /** Rejected media blocks and link cards, depth-first; inline link hrefs are ignored because they require a click. */
-export const findRejectedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext): RejectedMediaBlock[] => {
+export function findRejectedMediaBlocks(blocks: unknown[], ctx: MediaRefContext): RejectedMediaBlock[] {
   const rejected: RejectedMediaBlock[] = [];
 
   for (const node of blocks) {
@@ -130,12 +111,31 @@ export const findRejectedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext)
   }
 
   return rejected;
-};
+}
+
+function reportedReference(node: DocumentNode): string {
+  if (!isRecord(node.props)) return '[invalid props]';
+  const { url } = node.props;
+  return typeof url === 'string' ? url : JSON.stringify(url);
+}
+
+/** The first link card prop value a render may not show, for reports; a blank `url` passes: the card shows nothing. */
+function rejectedLinkCardValue(props: unknown): string | undefined {
+  if (!isRecord(props)) return '[invalid props]';
+  if (!isBlank(props.url) && !isLinkCardUrl(props.url)) return asReported(props.url);
+  const external = [props.image, props.icon].find((ref) => !isBlank(ref) && !isAssetRef(ref));
+  if (external !== undefined) return asReported(external);
+  if (!isBlank(props.playerUrl) && !isCardPlayer(props)) return asReported(props.playerUrl);
+  const { title } = props;
+  if (!isBlank(title) && (typeof title !== 'string' || title.length > linkCardTextMax.title))
+    return `[title over ${linkCardTextMax.title} characters]`;
+  return undefined;
+}
 
 /** Blanks a rejected block's references in place. */
-export const blankMediaReference = ({ block }: RejectedMediaBlock): void => {
+export function blankMediaReference({ block }: RejectedMediaBlock): void {
   block.props = block.type === linkCardBlockType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
-};
+}
 
 /** Whether a description contains a rejected media block or link card. */
 export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRejectedMediaBlocks(blocks, ctx).length > 0;

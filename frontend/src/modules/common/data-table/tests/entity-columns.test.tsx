@@ -37,11 +37,11 @@ function columnsOf(useHook: () => { columns: unknown[] }): Column[] {
   return result.columns as Column[];
 }
 
-const column = (columns: Column[], key: string) => {
+function column(columns: Column[], key: string) {
   const found = columns.find((col) => col.key === key);
   if (!found) throw new Error(`no ${key} column`);
   return found;
-};
+}
 
 const headerMarkup = (col: Column) => renderToStaticMarkup(createElement(Fragment, null, col.renderHeaderCell?.()));
 

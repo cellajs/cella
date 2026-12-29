@@ -22,7 +22,7 @@ const actorWith = (bindings: Binding[], actorId = 'user-actor'): Access => ({ ac
 
 const organizationRow = (id: string): RowToCheck => wideRow({ entityType: 'organization', id, channelIds: {} });
 
-const attachmentRow = (id: string, organizationId: string, overrides: { createdBy?: string | null; project?: string } = {}): RowToCheck => {
+function attachmentRow(id: string, organizationId: string, overrides: { createdBy?: string | null; project?: string } = {}): RowToCheck {
   const { project, ...rest } = overrides;
   return wideRow({
     entityType: 'attachment',
@@ -30,7 +30,7 @@ const attachmentRow = (id: string, organizationId: string, overrides: { createdB
     channelIds: { organization: organizationId, ...(project !== undefined && { project }) },
     ...rest,
   });
-};
+}
 
 describe('configureWidePermissions', () => {
   it('configures policies for all entity types', () => {

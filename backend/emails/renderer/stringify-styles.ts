@@ -36,14 +36,6 @@ const UNITLESS_PROPS = new Set([
 
 const CACHE: Record<string, string> = {};
 
-function hyphenateChar(char: string) {
-  return `-${char.toLowerCase()}`;
-}
-
-function hyphenateString(prop: string) {
-  return prop.replace(UPPERCASE, hyphenateChar).replace(MS, '-ms-');
-}
-
 /**
  * The caller escapes the result as an attribute value.
  * Based on Hyperon's [`stringifyStyles`](https://github.com/i-like-robots/hyperons/blob/main/src/stringify-styles.js).
@@ -60,4 +52,12 @@ export function stringifyStyles(styles: CSSProperties) {
   }
 
   return parts.join(';');
+}
+
+function hyphenateString(prop: string) {
+  return prop.replace(UPPERCASE, hyphenateChar).replace(MS, '-ms-');
+}
+
+function hyphenateChar(char: string) {
+  return `-${char.toLowerCase()}`;
 }

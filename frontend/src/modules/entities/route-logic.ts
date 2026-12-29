@@ -21,17 +21,17 @@ export async function redirectToLocation(location: ProductLocation): Promise<nev
   throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true }); // nosec
 }
 
+/** Opens the row of a link code from a cached list, which needs no network, or else asks the API where it sits. */
+export async function linkCodeBeforeLoad(code: string): Promise<never> {
+  await localUserStorageReady();
+  return redirectToLocation(findCachedLocation(code) ?? (await locateLink({ path: { code } })));
+}
+
 /** The location of the cached row that holds `code`; a row made on this device holds no code until the server responds. */
-const findCachedLocation = (code: string): ProductRowLocation | undefined => {
+function findCachedLocation(code: string): ProductRowLocation | undefined {
   for (const productType of hierarchy.productTypes) {
     const row = findInCache<LinkedRow>(productType, (item) => item.linkCode === code);
     if (row) return productLocationOf(productType, row);
   }
   return undefined;
-};
-
-/** Opens the row of a link code from a cached list, which needs no network, or else asks the API where it sits. */
-export async function linkCodeBeforeLoad(code: string): Promise<never> {
-  await localUserStorageReady();
-  return redirectToLocation(findCachedLocation(code) ?? (await locateLink({ path: { code } })));
 }

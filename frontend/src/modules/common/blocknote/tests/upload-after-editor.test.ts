@@ -72,7 +72,7 @@ const label = '“Login fails on Safari”';
 
 let rowCounter = 0;
 /** Uploads that wait until the test makes them fail or releases them. */
-const heldUploads = () => {
+function heldUploads() {
   const held: { failUpload: () => void; release: () => Attachment[] }[] = [];
   uploadAttachmentFiles.mockImplementation(
     (files: File[]) =>
@@ -99,7 +99,7 @@ const heldUploads = () => {
       }),
   );
   return held;
-};
+}
 
 /** Holds an upload took on its document, shaped like the connection's; `fragment` reads the document when called. */
 const holds: { blockIds: string[]; released: boolean }[] = [];
@@ -130,13 +130,13 @@ const mediaIn = (blocks: AnyBlock[]): AnyBlock[] =>
   blocks.flatMap((block) => [...(isMediaBlock(block as never) ? [block] : []), ...mediaIn(block.children)]);
 const references = (blocks: AnyBlock[]) => mediaIn(blocks).map((block) => [block.props?.name, block.props?.attachmentId || '']);
 
-const syncedDocs = () => {
+function syncedDocs() {
   const mine = new Doc();
   const theirs = new Doc();
   mine.on('update', (update: Uint8Array, origin: unknown) => origin !== 'remote' && applyUpdate(theirs, update, 'remote'));
   theirs.on('update', (update: Uint8Array, origin: unknown) => origin !== 'remote' && applyUpdate(mine, update, 'remote'));
   return { mine, theirs };
-};
+}
 
 const roots: Root[] = [];
 interface MountOptions {
@@ -146,7 +146,7 @@ interface MountOptions {
   presenceLive?: boolean;
 }
 /** Mounts the app's editor of a collaborative description the way its host does. */
-const mount = async (doc: Doc, options: MountOptions = {}) => {
+async function mount(doc: Doc, options: MountOptions = {}) {
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
   roots.push(root);
@@ -167,15 +167,15 @@ const mount = async (doc: Doc, options: MountOptions = {}) => {
   await render(options);
   const editor = editorIn(container);
   return { editor, root, container, fragment, rerender: render, unmount: () => act(async () => root.unmount()) };
-};
+}
 
-const mountWithCaret = async (...args: Parameters<typeof mount>) => {
+async function mountWithCaret(...args: Parameters<typeof mount>) {
   const mounted = await mount(...args);
   const { editor } = mounted;
   await act(async () => editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'intro' }, { type: 'paragraph' }]));
   await act(async () => editor.setTextCursorPosition(editor.document[1], 'start'));
   return mounted;
-};
+}
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 

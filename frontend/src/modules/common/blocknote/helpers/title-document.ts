@@ -24,20 +24,20 @@ export const emptyTitleDocument = (level: TitleLevel = 1) => JSON.stringify([tit
 export const seededTitleDocument = (name: string, level: TitleLevel = 1) => JSON.stringify([titleBlock(name, level)]);
 
 /** @public A block 0 without inline content, e.g. an image moved to the top, holds no title and stays in the body. */
-export const splitTitleBlocks = (blocks: DescriptionBlock[]): { name: string; body: DescriptionBlock[] } => {
+export function splitTitleBlocks(blocks: DescriptionBlock[]): { name: string; body: DescriptionBlock[] } {
   const [first, ...rest] = blocks;
   const body = first && !Array.isArray(first.content) ? [first, ...rest] : rest;
   while (body.length && isEmptyTextBlock(body[body.length - 1])) body.pop();
   return { name: inlineTextFromBlock(first), body };
-};
+}
 
 /** @public Keeps block 0 even when empty: an untitled entity still needs a title block to edit into. */
-export const trimTitleDocument = (strBlocks: string): string => {
+export function trimTitleDocument(strBlocks: string): string {
   const blocks = parseBlocks(strBlocks);
   if (!blocks) throw new Error('A title document is a JSON array of blocks');
   const [first, ...rest] = blocks;
   while (rest.length && isEmptyTextBlock(rest[rest.length - 1])) rest.pop();
   return JSON.stringify([first, ...rest]);
-};
+}
 
 export const titleDocumentHasBody = (strBlocks: string): boolean => splitTitleBlocks(parseBlocks(strBlocks) ?? []).body.length > 0;

@@ -13,19 +13,6 @@ import { type LeaveChannelProps, useLeaveChannel } from '~/modules/memberships/u
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-function LeaveChannelForm({ channel, redirectPath, onLeft }: LeaveChannelProps) {
-  const overlay = useOverlayClose();
-  const { leave, isPending } = useLeaveChannel(channel, {
-    redirectPath,
-    onLeft: () => {
-      overlay?.close();
-      onLeft?.();
-    },
-  });
-
-  return <DeleteForm label="c:leave" icon={UserRoundXIcon} onConfirm={leave} loading={isPending} />;
-}
-
 interface JoinedButtonProps extends LeaveChannelProps {
   /** Shown after the check; without a role the button reads "Joined". */
   role?: MembershipBase['role'] | null;
@@ -53,6 +40,19 @@ export function JoinedButton({ role, iconOnlyOnPhone = false, className, ...prop
       <span className="sr-only">{t('c:leave')}</span>
     </Button>
   );
+}
+
+function LeaveChannelForm({ channel, redirectPath, onLeft }: LeaveChannelProps) {
+  const overlay = useOverlayClose();
+  const { leave, isPending } = useLeaveChannel(channel, {
+    redirectPath,
+    onLeft: () => {
+      overlay?.close();
+      onLeft?.();
+    },
+  });
+
+  return <DeleteForm label="c:leave" icon={UserRoundXIcon} onConfirm={leave} loading={isPending} />;
 }
 
 interface MembershipRowsProps extends LeaveChannelProps {

@@ -20,16 +20,6 @@ import { formResolver } from '~/utils/form-resolver';
 
 const magicLinkEnabled = isAuthMethodEnabled('magic');
 
-/** A browser past its lookup budget (a 429) counts as unrecognized, and no toast follows. */
-const isRecognizedBrowser = async (body: CheckEmailData['body']) => {
-  try {
-    return (await checkEmail({ body })).recognized;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 429) return false;
-    throw error;
-  }
-};
-
 export function CheckEmailStep() {
   const { t } = useTranslation();
   const invitation = useOtherAccountInvitation();
@@ -88,4 +78,14 @@ export function CheckEmailStep() {
       )}
     </FormProvider>
   );
+}
+
+/** A browser past its lookup budget (a 429) counts as unrecognized, and no toast follows. */
+async function isRecognizedBrowser(body: CheckEmailData['body']) {
+  try {
+    return (await checkEmail({ body })).recognized;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) return false;
+    throw error;
+  }
 }

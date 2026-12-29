@@ -7,8 +7,6 @@ import { renderHeaderCell } from '~/modules/common/data-grid/render-header-cell'
 import type { ActiveModes, CalculatedColumn, Column, ColumnMergeRule, ColumnWidth } from '~/modules/common/data-grid/types';
 import { resolveMergeRule, resolveModeOverrides, warnInvalidMergeRule } from '~/modules/common/data-grid/utils/merge-utils';
 
-type MutableCalculatedColumn<TRow> = { -readonly [P in keyof CalculatedColumn<TRow>]: CalculatedColumn<TRow>[P] };
-
 const defaultColumnWidth = 'auto';
 const defaultColumnMinWidth = 50;
 /** Fits a slim sortable header's icon and sort chevrons side by side (size-4, gap-2) inside the cell's px-2. */
@@ -20,6 +18,13 @@ interface CalculatedColumnsArgs<TRow> {
   currentBreakpoint: BreakpointKey;
   activeModes: ActiveModes;
 }
+
+export function useCalculatedColumns<TRow>({ rawColumns, getColumnWidth, currentBreakpoint, activeModes }: CalculatedColumnsArgs<TRow>) {
+  const columns = calculateColumns(rawColumns, currentBreakpoint, activeModes);
+  return { columns, templateColumns: getTemplateColumns(columns, getColumnWidth) };
+}
+
+type MutableCalculatedColumn<TRow> = { -readonly [P in keyof CalculatedColumn<TRow>]: CalculatedColumn<TRow>[P] };
 
 function calculateColumns<TRow>(
   rawColumns: readonly Column<TRow>[],
@@ -149,9 +154,4 @@ function getTemplateColumns<TRow>(
   }
 
   return templateColumns;
-}
-
-export function useCalculatedColumns<TRow>({ rawColumns, getColumnWidth, currentBreakpoint, activeModes }: CalculatedColumnsArgs<TRow>) {
-  const columns = calculateColumns(rawColumns, currentBreakpoint, activeModes);
-  return { columns, templateColumns: getTemplateColumns(columns, getColumnWidth) };
 }

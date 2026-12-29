@@ -41,7 +41,7 @@ interface Actor {
 }
 
 /** The context the actor's guard leaves behind, with its bindings admitted per tenant. */
-const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; organizationId?: string | undefined }) => {
+async function mockCtx(opts: { actor?: Actor; isSystemAdmin?: boolean; organizationId?: string | undefined }) {
   const vars: Record<string, unknown> = { isSystemAdmin: opts.isSystemAdmin ?? false };
   const ctx = {
     req: { param: (name: string) => (name === 'organizationId' ? opts.organizationId : undefined) },
@@ -57,13 +57,13 @@ const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; organizat
     await setServiceActor(ctx as never, actor as never, [], { type: 'api_key', id: 'key1' });
   }
   return ctx;
-};
+}
 
-const run = async (ctx: Awaited<ReturnType<typeof mockCtx>>) => {
+async function run(ctx: Awaited<ReturnType<typeof mockCtx>>) {
   const next = vi.fn();
   await tenantGuard(ctx as never, next);
   return next;
-};
+}
 
 const runExpectingError = (ctx: Awaited<ReturnType<typeof mockCtx>>) => thrownBy(() => run(ctx), 'tenantGuard');
 

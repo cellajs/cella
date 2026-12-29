@@ -15,19 +15,6 @@ const maxGrownHeight = 20_000;
 /** Launch steps follow each other: a page that stays this long is the LTI tool's own. */
 const settledLoadMs = 300;
 
-/** Some LTI tools send their message as JSON text. */
-function parseFrameRequest(data: unknown): FrameRequest | undefined {
-  return frameRequestSchema.safeParse(typeof data === 'string' ? parseJson(data) : data).data;
-}
-
-/** Scrolls the page until the pinned frame shows its content at `scrollY`; at 0 a header still in view stays. */
-function scrollContentTo(room: HTMLElement, frame: HTMLElement, scrollY: number) {
-  const scroller = getScrollParent(room);
-  const pinLine = viewportTopOf(scroller) + (Number.parseFloat(getComputedStyle(frame).top) || 0);
-  const passed = pinLine - room.getBoundingClientRect().top;
-  if (scrollY > 0 || passed > 0) scroller.scrollBy({ top: scrollY - passed, behavior: 'instant' });
-}
-
 interface LaunchFrameOptions {
   resourceLinkId: string;
   launchUrl: string | undefined;
@@ -171,4 +158,17 @@ export function useLaunchFrame({ resourceLinkId, launchUrl, open, onPinned }: La
     /** A page that stayed without asking to be pinned: another maker's, or the notice of a launch that stopped. */
     stayedUnpinned: loaded && toolOrigin === null,
   };
+}
+
+/** Some LTI tools send their message as JSON text. */
+function parseFrameRequest(data: unknown): FrameRequest | undefined {
+  return frameRequestSchema.safeParse(typeof data === 'string' ? parseJson(data) : data).data;
+}
+
+/** Scrolls the page until the pinned frame shows its content at `scrollY`; at 0 a header still in view stays. */
+function scrollContentTo(room: HTMLElement, frame: HTMLElement, scrollY: number) {
+  const scroller = getScrollParent(room);
+  const pinLine = viewportTopOf(scroller) + (Number.parseFloat(getComputedStyle(frame).top) || 0);
+  const passed = pinLine - room.getBoundingClientRect().top;
+  if (scrollY > 0 || passed > 0) scroller.scrollBy({ top: scrollY - passed, behavior: 'instant' });
 }

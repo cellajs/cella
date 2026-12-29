@@ -47,12 +47,12 @@ const eventOf = (rows: { id: string; createdBy: string; publishedAt?: null }[]) 
   });
 
 /** The row ids each subscriber learns of, in the subscribers' order. */
-const idsPerSubscriber = (subscribers: SubscriberAccess[], event: ReturnType<typeof eventOf>) => {
+function idsPerSubscriber(subscribers: SubscriberAccess[], event: ReturnType<typeof eventOf>) {
   const frames = readerFrames(subscribers, event);
   return subscribers.map((subscriber) =>
     frames.filter(({ readers }) => readers.includes(subscriber)).map(({ rows }) => rows.map(({ rowData }) => rowData.id)),
   );
-};
+}
 
 const subscriberOf = (userId: string, ...memberships: SubscriberAccess['memberships']): SubscriberAccess => ({ userId, memberships });
 

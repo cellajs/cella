@@ -23,7 +23,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
 
 /** Sets whether `role` reads the organization's people for one suite, overriding the app's configured matrix. */
-const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
+function assumePeopleRead(role: EntityRole, read: 0 | 1) {
   let configured: typeof policyMatrix.user;
   beforeAll(() => {
     configured = policyMatrix.user;
@@ -35,7 +35,7 @@ const assumePeopleRead = (role: EntityRole, read: 0 | 1) => {
     if (configured) policyMatrix.user = configured;
     else delete policyMatrix.user;
   });
-};
+}
 
 interface Session {
   id: string;
@@ -56,7 +56,7 @@ const operationsIdentifyingAPerson = async () =>
   });
 
 /** Each channel type's list that takes `memberUserId`: a get at the collection that the type's id follows in a path. */
-const channelListsNamingAPerson = async () => {
+async function channelListsNamingAPerson() {
   const { paths } = await readOpenApiDocument();
   return hierarchy.channelTypes.flatMap((channelType) =>
     Object.entries(paths).flatMap(([path, { get }]) => {
@@ -65,7 +65,7 @@ const channelListsNamingAPerson = async () => {
       return get && takesMember && Object.keys(paths).some((other) => other.endsWith(byId)) ? [{ operationId: String(get.operationId), path }] : [];
     }),
   );
-};
+}
 
 /** A member whose role reads no one gets an outsider's response on every route that identifies a person. */
 describe('who sees whom', async () => {

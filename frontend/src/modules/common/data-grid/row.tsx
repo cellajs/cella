@@ -9,6 +9,9 @@ import { cn } from '~/utils/cn';
 // A subgrid row keeps the root grid's column tracks and gives drag and drop a hit-test box.
 const rowClassname = 'dg-row group/row col-span-full grid grid-cols-subgrid aria-selected:bg-accent aria-selected:hover:bg-accent';
 
+// The grid builds rows in a loop, which the compiler cannot cache per row: memo skips a row whose props stay the same.
+const RowComponent = memo(Row) as typeof Row;
+
 function Row<TRow>({
   className,
   rowIdx,
@@ -82,6 +85,4 @@ function Row<TRow>({
   );
 }
 
-// The grid builds rows in a loop, which the compiler cannot cache per row: memo skips a row whose props stay the same.
-const RowComponent = memo(Row) as typeof Row;
 export const defaultRenderRow = <TRow,>(key: Key, props: RenderRowProps<TRow>) => <RowComponent key={key} {...props} />;

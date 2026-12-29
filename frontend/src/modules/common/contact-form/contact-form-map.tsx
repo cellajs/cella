@@ -21,43 +21,21 @@ import { regionName } from '~/utils/region-name';
 // Bundling breaks MapLibre's lookup of its worker next to its module: Vite builds the worker and passes its URL.
 setWorkerUrl(mapWorkerUrl);
 
-function CompanyMarker({ address }: { address: CompanyAddress }) {
-  const { t, i18n } = useTranslation();
-  const [cardOpen, setCardOpen] = useState(true);
+export function ContactFormMap() {
+  const styleUrl = useUIStore((state) => appConfig.mapStyleUrls[state.mode]);
+  const hasStarted = useDelayedFlag(true, settledAfterMountMs);
+  const { address } = appConfig.company;
+
+  if (!styleUrl || !address?.coordinates) return null;
 
   return (
-    <div className="relative">
-      {cardOpen && (
-        <div className="bg-popover text-popover-foreground absolute bottom-full left-1/2 mb-3 w-max max-w-60 min-w-36 -translate-x-1/2 rounded-md border p-2 text-xs shadow-md">
-          <div className="flex items-center justify-between gap-2">
-            <strong className="text-[0.8125rem] leading-tight">{appConfig.company.name}</strong>
-            <CloseButton onClick={() => setCardOpen(false)} size="icon-micro" />
-          </div>
-          <span className="block">{address.streetAddress}</span>
-          <span className="block">
-            {address.city}, {address.postalCode}
-          </span>
-          <span className="block">{regionName(address.regionCode, i18n.language)}</span>
-          {address.directionsUrl && (
-            <a
-              href={address.directionsUrl}
-              target="_blank"
-              className="focus-effect mt-1 flex items-center gap-1 rounded-md p-1 font-semibold"
-              rel="noreferrer"
-            >
-              <MilestoneIcon strokeWidth={2.5} className="size-3" />
-              {t('c:get_directions')}
-              <ArrowUpRightIcon className="size-3 opacity-50" />
-            </a>
-          )}
-          <span className="bg-popover absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b" />
+    <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
+      {hasStarted && (
+        <div className="mount-fade size-full delay-1000 duration-500">
+          <CompanyMap styleUrl={styleUrl} address={address} center={address.coordinates} />
         </div>
       )}
-      {/* The padding keeps the press area at 24px around the smaller mark */}
-      <button type="button" onClick={() => setCardOpen(true)} className="block cursor-pointer p-0.5" title={appConfig.company.name}>
-        <LogoMark className="bg-background size-5 rounded-md" />
-      </button>
-    </div>
+    </ErrorBoundary>
   );
 }
 
@@ -114,20 +92,42 @@ function CompanyMap({ styleUrl, address, center }: CompanyMapProps) {
   );
 }
 
-export function ContactFormMap() {
-  const styleUrl = useUIStore((state) => appConfig.mapStyleUrls[state.mode]);
-  const hasStarted = useDelayedFlag(true, settledAfterMountMs);
-  const { address } = appConfig.company;
-
-  if (!styleUrl || !address?.coordinates) return null;
+function CompanyMarker({ address }: { address: CompanyAddress }) {
+  const { t, i18n } = useTranslation();
+  const [cardOpen, setCardOpen] = useState(true);
 
   return (
-    <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
-      {hasStarted && (
-        <div className="mount-fade size-full delay-1000 duration-500">
-          <CompanyMap styleUrl={styleUrl} address={address} center={address.coordinates} />
+    <div className="relative">
+      {cardOpen && (
+        <div className="bg-popover text-popover-foreground absolute bottom-full left-1/2 mb-3 w-max max-w-60 min-w-36 -translate-x-1/2 rounded-md border p-2 text-xs shadow-md">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-[0.8125rem] leading-tight">{appConfig.company.name}</strong>
+            <CloseButton onClick={() => setCardOpen(false)} size="icon-micro" />
+          </div>
+          <span className="block">{address.streetAddress}</span>
+          <span className="block">
+            {address.city}, {address.postalCode}
+          </span>
+          <span className="block">{regionName(address.regionCode, i18n.language)}</span>
+          {address.directionsUrl && (
+            <a
+              href={address.directionsUrl}
+              target="_blank"
+              className="focus-effect mt-1 flex items-center gap-1 rounded-md p-1 font-semibold"
+              rel="noreferrer"
+            >
+              <MilestoneIcon strokeWidth={2.5} className="size-3" />
+              {t('c:get_directions')}
+              <ArrowUpRightIcon className="size-3 opacity-50" />
+            </a>
+          )}
+          <span className="bg-popover absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b" />
         </div>
       )}
-    </ErrorBoundary>
+      {/* The padding keeps the press area at 24px around the smaller mark */}
+      <button type="button" onClick={() => setCardOpen(true)} className="block cursor-pointer p-0.5" title={appConfig.company.name}>
+        <LogoMark className="bg-background size-5 rounded-md" />
+      </button>
+    </div>
   );
 }

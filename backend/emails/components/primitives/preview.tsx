@@ -6,13 +6,6 @@ export interface PreviewProps extends BaseProps<'div'> {}
 
 const maxLength = 150;
 
-const renderWhiteSpace = (text: string) => {
-  if (text.length >= maxLength) return null;
-
-  const whiteSpaceCodes = '\xa0\u200C\u200B\u200D\u200E\u200F\uFEFF';
-  return <div>{whiteSpaceCodes.repeat(maxLength - text.length)}</div>;
-};
-
 export const Preview: JsxEmailComponent<PreviewProps> = ({ children = '', ...props }) => {
   const childText = Array.isArray(children) ? children.join('') : children;
   const text = String(childText ?? '').substring(0, maxLength);
@@ -34,5 +27,12 @@ export const Preview: JsxEmailComponent<PreviewProps> = ({ children = '', ...pro
     </div>
   );
 };
+
+function renderWhiteSpace(text: string) {
+  if (text.length >= maxLength) return null;
+
+  const whiteSpaceCodes = '\xa0\u200C\u200B\u200D\u200E\u200F\uFEFF';
+  return <div>{whiteSpaceCodes.repeat(maxLength - text.length)}</div>;
+}
 
 Preview.displayName = 'Preview';

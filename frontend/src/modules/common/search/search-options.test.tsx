@@ -28,7 +28,7 @@ const labels = {
 
 const withoutJoiners = (text: string) => foldText(text).replace(/[-’]/g, '');
 
-const renderList = async (typingWord: string, groups: (typeof labels)[], fold?: (text: string) => string) => {
+async function renderList(typingWord: string, groups: (typeof labels)[], fold?: (text: string) => string) {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -42,7 +42,7 @@ const renderList = async (typingWord: string, groups: (typeof labels)[], fold?: 
     ),
   );
   return container;
-};
+}
 
 const suggestions = async (typingWord: string, fold?: (text: string) => string) =>
   [...(await renderList(typingWord, [labels], fold)).querySelectorAll('[role="option"]')].map((option) => option.textContent);

@@ -27,6 +27,25 @@ const activityChunkSize = 1000;
 /** Row ids per `seq` read-back query on redelivery (one parameter each). */
 const readBackChunkSize = 5000;
 
+/**
+ * Persists each change idempotently and sends wire messages to the API.
+ * Failures abort the flush without acknowledging the LSN, triggering replay.
+ */
+export async function recordFlush(transactions: PendingEntry[][]): Promise<void> {
+  // Acts are persisted to activities only and not forwarded to the API.
+  const prepared: PreparedChange[] = [];
+  const acts: ActivityModel[] = [];
+  const entries = transactions.flat();
+  for (const entry of entries) {
+    if ('result' in entry) prepared.push({ change: entry, activity: { ...entry.result.activity, id: generateActivityId(entry) } });
+    else acts.push({ ...entry.activity, id: actId(entry.lsn) });
+  }
+
+  const attributes = { 'cdc.lsn': entries[0].lsn, 'cdc.changes': prepared.length, 'cdc.acts': acts.length };
+  const links = linksOf([...prepared.map(({ activity }) => activity), ...acts]);
+  await withSpan('cdc.flush', { attributes, links }, () => persistAndSend(prepared, acts));
+}
+
 /** One link per trace among the writes; an activity without its trace or its span gets none. The SDK keeps 128 and counts the rest. */
 function linksOf(activities: Act[]): Link[] {
   const linkByTraceId = new Map<string, Link>();
@@ -37,8 +56,39 @@ function linksOf(activities: Act[]): Link[] {
   return [...linkByTraceId.values()];
 }
 
-function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
-  return tableMeta.kind === 'entity' && hierarchy.isProduct(tableMeta.type) ? tableMeta.type : null;
+async function persistAndSend(prepared: PreparedChange[], acts: ActivityModel[]): Promise<void> {
+  const { fresh, freshActs } = await persistFlush(prepared, acts);
+  // Started before the hand-over: after a failed one these changes are no longer new, and no replay sends their events.
+  void sendNamedEvents(fresh, freshActs);
+
+  // Send non-product rows individually in commit order.
+  for (const { change, activity } of prepared) {
+    if (!productTypeOf(change)) sendMessageToApi(activity, change.result.rowData);
+  }
+
+  // Batch product rows by type and action, one message per place in the hierarchy.
+  const products = prepared.flatMap((item) => {
+    const productType = productTypeOf(item.change);
+    return productType ? [{ ...item, productType }] : [];
+  });
+  for (const group of Map.groupBy(products, ({ productType, activity }) => `${productType}:${activity.action}`).values()) {
+    const changes = group.map((item) => item.change);
+    const { productType, activity } = group[0];
+    const { action } = activity;
+
+    // Read `seq` after persistence (assigned now or read back on redelivery).
+    const rows = group.map((item) => ({
+      activity: item.activity,
+      rowData: item.change.result.rowData,
+      seq: item.change.seq,
+      movedFrom: item.change.result.movedFrom,
+    }));
+    sendProductMessagesToApi(productType, rows);
+    // Runs outside the flush transaction; failures abort the flush.
+    if (action === 'delete') await stripEmbeddingReferences(productType, changes);
+
+    log.trace('Group processed', { groupSize: group.length, entityType: activity.entityType, action });
+  }
 }
 
 /**
@@ -94,56 +144,6 @@ async function persistFlush(prepared: PreparedChange[], acts: ActivityModel[]): 
   return { fresh, freshActs };
 }
 
-/**
- * Persists each change idempotently and sends wire messages to the API.
- * Failures abort the flush without acknowledging the LSN, triggering replay.
- */
-export async function recordFlush(transactions: PendingEntry[][]): Promise<void> {
-  // Acts are persisted to activities only and not forwarded to the API.
-  const prepared: PreparedChange[] = [];
-  const acts: ActivityModel[] = [];
-  const entries = transactions.flat();
-  for (const entry of entries) {
-    if ('result' in entry) prepared.push({ change: entry, activity: { ...entry.result.activity, id: generateActivityId(entry) } });
-    else acts.push({ ...entry.activity, id: actId(entry.lsn) });
-  }
-
-  const attributes = { 'cdc.lsn': entries[0].lsn, 'cdc.changes': prepared.length, 'cdc.acts': acts.length };
-  const links = linksOf([...prepared.map(({ activity }) => activity), ...acts]);
-  await withSpan('cdc.flush', { attributes, links }, () => persistAndSend(prepared, acts));
-}
-
-async function persistAndSend(prepared: PreparedChange[], acts: ActivityModel[]): Promise<void> {
-  const { fresh, freshActs } = await persistFlush(prepared, acts);
-  // Started before the hand-over: after a failed one these changes are no longer new, and no replay sends their events.
-  void sendNamedEvents(fresh, freshActs);
-
-  // Send non-product rows individually in commit order.
-  for (const { change, activity } of prepared) {
-    if (!productTypeOf(change)) sendMessageToApi(activity, change.result.rowData);
-  }
-
-  // Batch product rows by type and action, one message per place in the hierarchy.
-  const products = prepared.flatMap((item) => {
-    const productType = productTypeOf(item.change);
-    return productType ? [{ ...item, productType }] : [];
-  });
-  for (const group of Map.groupBy(products, ({ productType, activity }) => `${productType}:${activity.action}`).values()) {
-    const changes = group.map((item) => item.change);
-    const { productType, activity } = group[0];
-    const { action } = activity;
-
-    // Read `seq` after persistence (assigned now or read back on redelivery).
-    const rows = group.map((item) => ({
-      activity: item.activity,
-      rowData: item.change.result.rowData,
-      seq: item.change.seq,
-      movedFrom: item.change.result.movedFrom,
-    }));
-    sendProductMessagesToApi(productType, rows);
-    // Runs outside the flush transaction; failures abort the flush.
-    if (action === 'delete') await stripEmbeddingReferences(productType, changes);
-
-    log.trace('Group processed', { groupSize: group.length, entityType: activity.entityType, action });
-  }
+function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityType | null {
+  return tableMeta.kind === 'entity' && hierarchy.isProduct(tableMeta.type) ? tableMeta.type : null;
 }

@@ -21,6 +21,13 @@ export function bindFrameUser(userId: string | null): void {
   for (const key of storedKeys(`${sharedNamePrefix}:`)) if (!own.has(key)) sessionStorage.removeItem(key);
 }
 
+/** Zustand sessionStorage adapter for unsent work in embedded frames. */
+export const frameKvStorage = (name: string): StateStorage => ({
+  getItem: () => userPrefix && sessionStorage.getItem(userPrefix + name),
+  setItem: (_name, value) => write(name, value),
+  removeItem: () => write(name, null),
+});
+
 function write(name: string, value: string | null): void {
   if (!userPrefix) return;
   try {
@@ -31,13 +38,6 @@ function write(name: string, value: string | null): void {
     console.warn(`[FrameStorage] Could not store ${name}:`, error);
   }
 }
-
-/** Zustand sessionStorage adapter for unsent work in embedded frames. */
-export const frameKvStorage = (name: string): StateStorage => ({
-  getItem: () => userPrefix && sessionStorage.getItem(userPrefix + name),
-  setItem: (_name, value) => write(name, value),
-  removeItem: () => write(name, null),
-});
 
 /** Drains all frame mutation queues for the bound user in this browser tab; the server recognizes a write that two frames replay. */
 export function takeFrameQueues(): DehydratedMutation[] {

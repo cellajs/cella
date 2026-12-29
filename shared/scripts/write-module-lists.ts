@@ -22,20 +22,6 @@ const moduleFiles = (pattern: string) =>
     .sort(compare)
     .map((file) => ({ source: `#/${file.replace(/\.ts$/, '')}`, text: readFileSync(join(srcDir, file), 'utf8') }));
 
-/** The tables whose definition spreads `<helper>('<type>')`, by type. */
-function entityTables(files: ReturnType<typeof moduleFiles>, helper: 'channelColumns' | 'productColumns'): EntityTable[] {
-  const spread = new RegExp(`\\.\\.\\.${helper}\\('(\\w+)'\\)`);
-  return files
-    .flatMap(({ source, text }) =>
-      text.split(/^export const /m).flatMap((declaration) => {
-        const table = /^(\w+) = defineTable\(/.exec(declaration)?.[1];
-        const type = spread.exec(declaration)?.[1];
-        return table && type ? [{ type, table, source }] : [];
-      }),
-    )
-    .sort((a, b) => compare(a.type, b.type));
-}
-
 const importLine = (name: string, source: string) => `import { ${name} } from '${source}';`;
 
 const importLines = (tables: EntityTable[]) => tables.map(({ table, source }) => importLine(table, source));
@@ -94,6 +80,20 @@ export function renderModuleLists(): Map<string, string> {
   };
   const header = '// Written by `pnpm modules:write` from the files in `backend/src/modules`: never edit it.';
   return new Map(Object.entries(lists).map(([file, lines]) => [file, [header, '', ...lines, ''].join('\n')]));
+}
+
+/** The tables whose definition spreads `<helper>('<type>')`, by type. */
+function entityTables(files: ReturnType<typeof moduleFiles>, helper: 'channelColumns' | 'productColumns'): EntityTable[] {
+  const spread = new RegExp(`\\.\\.\\.${helper}\\('(\\w+)'\\)`);
+  return files
+    .flatMap(({ source, text }) =>
+      text.split(/^export const /m).flatMap((declaration) => {
+        const table = /^(\w+) = defineTable\(/.exec(declaration)?.[1];
+        const type = spread.exec(declaration)?.[1];
+        return table && type ? [{ type, table, source }] : [];
+      }),
+    )
+    .sort((a, b) => compare(a.type, b.type));
 }
 
 if (import.meta.main) {

@@ -54,7 +54,7 @@ interface CreateLtiAccountOpts {
  * Creates an account without a proven address, and its `lti` identity; the caller holds `lockIdentityKey`.
  * The identity's email is a display snapshot and never links an account.
  */
-export const createLtiAccount = async (ctx: DbContext, { connection, person, signedInAt }: CreateLtiAccountOpts): Promise<UserId> => {
+export async function createLtiAccount(ctx: DbContext, { connection, person, signedInAt }: CreateLtiAccountOpts): Promise<UserId> {
   const { sub, givenName, familyName } = person;
   const user = await insertAnonymousUser(ctx, {
     id: generateId(),
@@ -78,13 +78,13 @@ export const createLtiAccount = async (ctx: DbContext, { connection, person, sig
   });
   log.info('User provisioned through LTI', { userId: user.id, connectionId: connection.id, launched: !!signedInAt });
   return user.id;
-};
+}
 
 /**
  * Gives an LTI-made account the name the platform releases later, while the account still holds the placeholder.
  * An account with a proven address, a passkey or an identity besides its `lti` one keeps its name.
  */
-export const nameLtiAccount = async (ctx: DbContext, { userId, person, by }: { userId: UserId; person: LtiPerson; by: ActorId }) => {
+export async function nameLtiAccount(ctx: DbContext, { userId, person, by }: { userId: UserId; person: LtiPerson; by: ActorId }) {
   const name = releasedName(person);
   const placeholder = placeholderName();
   if (!name || (await findUserById(ctx, { id: userId }))?.name !== placeholder) return;
@@ -94,4 +94,4 @@ export const nameLtiAccount = async (ctx: DbContext, { userId, person, by }: { u
   const values = { name, givenName: person.givenName, familyName: person.familyName, ...updateStamps(by) };
   const named = await updateUser(ctx, { id: userId, values, where: eq(usersTable.name, placeholder) });
   if (named) log.info('LTI account named', { userId });
-};
+}

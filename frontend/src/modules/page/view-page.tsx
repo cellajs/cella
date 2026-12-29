@@ -14,14 +14,6 @@ import { TocAside } from '~/modules/page/toc-aside';
 import { cn } from '~/utils/cn';
 import { dateShort } from '~/utils/format-date';
 
-/** Who reviewed the page and when, or that no person has yet. */
-function ReviewNote({ review }: { review: DocReview }) {
-  const { t } = useTranslation();
-  if (review.status === 'unreviewed') return t('c:not_reviewed_yet');
-  const values = { names: review.reviewers.join(', '), date: dateShort(review.date, 'day') };
-  return review.status === 'reviewed' ? t('c:reviewed_by_on', values) : t('c:partly_reviewed_by_on', values);
-}
-
 export function ViewPage({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const page = useDocPage(slug);
@@ -72,6 +64,14 @@ export function ViewPage({ slug }: { slug: string }) {
       </div>
     </div>
   );
+}
+
+/** Who reviewed the page and when, or that no person has yet. */
+function ReviewNote({ review }: { review: DocReview }) {
+  const { t } = useTranslation();
+  if (review.status === 'unreviewed') return t('c:not_reviewed_yet');
+  const values = { names: review.reviewers.join(', '), date: dateShort(review.date, 'day') };
+  return review.status === 'reviewed' ? t('c:reviewed_by_on', values) : t('c:partly_reviewed_by_on', values);
 }
 
 function ChildPagesList({ parentSlug }: { parentSlug: string }) {

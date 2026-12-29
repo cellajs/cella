@@ -8,9 +8,9 @@ import { findActiveSsoFederations } from '#/modules/connections/connections-quer
 const dbCtx = { var: { db: baseDb } };
 
 /** Federations the generic entrance offers: configured in this deployment, with an institution connected. */
-export const listSignInFederations = async () => {
+export async function listSignInFederations() {
   if (!isAuthMethodEnabled('sso')) return [];
   return (await findActiveSsoFederations(dbCtx))
     .filter((key): key is FederationKey => isFederationKey(key) && isFederationConfigured(key))
     .map((key) => ({ key, name: appConfig.federations[key].name }));
-};
+}

@@ -56,13 +56,13 @@ export const createEntityKeys = <TFilters extends object>(
 });
 
 /** A product's filtered lists sit below `list.org`, where the organization's writes and invalidations reach them. */
-export const createProductKeys = <TFilters extends object>(
+export function createProductKeys<TFilters extends object>(
   productType: ProductEntityType,
-): EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> & { all: [ProductEntityType] } => {
+): EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> & { all: [ProductEntityType] } {
   const keys = createEntityKeys<TFilters>(productType);
   return {
     ...keys,
     all: [productType],
     list: { ...keys.list, filtered: (organizationId: string, filters: TFilters) => [productType, 'list', organizationId, filters] },
   };
-};
+}

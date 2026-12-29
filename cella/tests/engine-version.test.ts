@@ -14,10 +14,10 @@ const readManifest = (manifest: string) =>
     devDependencies?: Record<string, string>;
   };
 
-const cliRange = (manifest: string): string | undefined => {
+function cliRange(manifest: string): string | undefined {
   const pkg = readManifest(manifest);
   return pkg.dependencies?.['@cellajs/cli'] ?? pkg.devDependencies?.['@cellajs/cli'];
-};
+}
 
 describe('the engine version', () => {
   // The menu and CI run the root's copy; the engine image and the Pulumi program run the cella package's.

@@ -17,12 +17,6 @@ import { scrollBehavior } from '~/utils/reduced-motion';
 type ButtonRef = RefObject<HTMLButtonElement | null>;
 type MenuOrganization = Pick<UserMenuItem, 'id' | 'name' | 'slug'>;
 
-function phoneMenuOrganization() {
-  if (appConfig.navigation.menu !== 'perOrganization') return undefined;
-  const organizations = menuOrganizations(buildMenuFromCache(getCurrentUser().id));
-  return pickMenuOrganization(organizations, false, [getRouteOrganizationId(), navigationStore.getState().lastOrganizationId]);
-}
-
 /** Opens a nav item's sheet; the menu's shows `organization` alone. */
 export function openNavItemSheet(id: NavItemId, triggerRef: ButtonRef, organization?: MenuOrganization) {
   const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
@@ -66,4 +60,10 @@ export function useTriggerNavItem() {
     // Only a phone's menu opens on an organization: a wider screen keeps the organization beside its rail button
     openNavItemSheet(id, triggerRef, id === 'menu' && isMobile ? phoneMenuOrganization() : undefined);
   };
+}
+
+function phoneMenuOrganization() {
+  if (appConfig.navigation.menu !== 'perOrganization') return undefined;
+  const organizations = menuOrganizations(buildMenuFromCache(getCurrentUser().id));
+  return pickMenuOrganization(organizations, false, [getRouteOrganizationId(), navigationStore.getState().lastOrganizationId]);
 }

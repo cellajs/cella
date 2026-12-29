@@ -14,13 +14,13 @@ import { requirePeopleRead } from '#/permissions/readable-people';
  * Rejects assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
  * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
  */
-export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssignment): void => {
+export function requireRoleAssignment(ctx: AccessContext, assignment: RoleAssignment): void {
   if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
   throw new AppError(403, 'forbidden', 'warn', {
     entityType: assignment.channel.entityType,
     meta: { reason: 'role_exceeds_actor', role: assignment.role },
   });
-};
+}
 
 /** The context `requireMemberManagement` reads. */
 export type ManageMembersContext = TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<OrgContext['var'], 'actor'> };
@@ -34,13 +34,13 @@ export type ManageMembersContext = TenantDbContext & AccessContext & Preconditio
  * @throws AppError 400 `invalid_role` for a role the channel does not declare.
  * @throws AppError 403 `forbidden` from `requirePeopleRead` and `requireRoleAssignment`.
  */
-export const requireMemberManagement = async <T extends ChannelEntityType>(
+export async function requireMemberManagement<T extends ChannelEntityType>(
   ctx: ManageMembersContext,
   { channelId, channelType }: { channelId: string; channelType: T },
   roles: readonly string[],
   action: RoleAssignment['action'],
   { ignoreArchive = false, userIds = [] }: { ignoreArchive?: boolean; userIds?: string[] } = {},
-) => {
+) {
   const { organizationId, actor } = ctx.var;
   const locked = await lockMembershipsOfUsers(ctx, { userIds: [actor.id, ...userIds], organizationId });
   const stored = { var: { ...ctx.var, actor: { ...actor, bindings: locked.filter(({ userId }) => userId === actor.id) } } };
@@ -53,4 +53,4 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
   const row = rowToCheck<ChannelEntityType>(channelType, entity);
   for (const role of roles) requireRoleAssignment(stored, { channel: row, role, action });
   return { entity, stored };
-};
+}
