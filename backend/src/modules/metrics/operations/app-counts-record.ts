@@ -97,6 +97,12 @@ const cutName = (name: string) => (name.length <= cutNameLength ? name : [...nam
 
 const sizeOf = ([, , members, entities]: OrganizationCounts) => [...members, ...entities].reduce((sum, count) => sum + count, 0);
 
+/** Counts the app and emits one `app.counts` log record within budget; the processor exports it immediately. */
+export async function sendAppCounts(logger: Logger) {
+  const text = await budgetedText(await countApp());
+  logger.emit({ eventName: 'app.counts', body: text, severityNumber: SeverityNumber.INFO, severityText: 'info' });
+}
+
 /** Serializes the body within budget, truncating names to 64 chars then dropping the smallest organizations while keeping totals intact. */
 export async function budgetedText(body: AppCountsBody): Promise<string> {
   let measured = await measure(body);
@@ -133,10 +139,4 @@ export function requireNoRecentCount() {
   const waitMs = lastCountAt + countWindowMs - now;
   if (waitMs > 0) throw new AppError(429, 'too_many_requests', 'info', { meta: { retryAfter: Math.ceil(waitMs / 1000) } });
   lastCountAt = now;
-}
-
-/** Counts the app and emits one `app.counts` log record within budget; the processor exports it immediately. */
-export async function sendAppCounts(logger: Logger) {
-  const text = await budgetedText(await countApp());
-  logger.emit({ eventName: 'app.counts', body: text, severityNumber: SeverityNumber.INFO, severityText: 'info' });
 }

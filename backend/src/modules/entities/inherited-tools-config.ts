@@ -13,6 +13,28 @@ type ArrangedRow = { id: string; toolsConfig?: ToolsConfig } & Record<string, un
 // Reuses `ctx.var.organization` when `orgGuard` ran to avoid re-querying it.
 type InheritedLayerContext = DbContext & { var: Pick<ActorContext['var'], 'organization'> };
 
+/** Computes each row's inherited tools config layer (aligned with `rows`), excluding ancestors' own-page slots. */
+export async function getInheritedToolsConfigs(
+  ctx: InheritedLayerContext,
+  entityType: ChannelEntityType,
+  rows: readonly ArrangedRow[],
+): Promise<ToolsConfig[]> {
+  const known = new Map<string, ToolsConfig>();
+  const { organization } = ctx.var;
+  if (organization) known.set(organization.id, organization.toolsConfig);
+
+  const selects = [...ancestorIdsToRead(entityType, rows, known)].map(([type, ids]) => {
+    const table = channelTables[type]();
+    return sql`SELECT ${table.id} AS id, ${table.toolsConfig} AS "toolsConfig" FROM ${table} WHERE ${inArray(table.id, ids)}`;
+  });
+  if (selects.length) {
+    const { rows: ancestors } = await ctx.var.db.execute<{ id: string; toolsConfig: ToolsConfig }>(sql.join(selects, sql` UNION ALL `));
+    for (const { id, toolsConfig } of ancestors) known.set(id, toolsConfig);
+  }
+
+  return rows.map((row) => inheritedLayer(entityType, row, known));
+}
+
 /** Collects ancestor ids referenced by `rows` that are missing from `known`, grouped by ancestor type. */
 export function ancestorIdsToRead(
   entityType: string,
@@ -55,28 +77,6 @@ export function inheritedLayer(
     if (stacked) layer[slot] = stacked;
   }
   return layer;
-}
-
-/** Computes each row's inherited tools config layer (aligned with `rows`), excluding ancestors' own-page slots. */
-export async function getInheritedToolsConfigs(
-  ctx: InheritedLayerContext,
-  entityType: ChannelEntityType,
-  rows: readonly ArrangedRow[],
-): Promise<ToolsConfig[]> {
-  const known = new Map<string, ToolsConfig>();
-  const { organization } = ctx.var;
-  if (organization) known.set(organization.id, organization.toolsConfig);
-
-  const selects = [...ancestorIdsToRead(entityType, rows, known)].map(([type, ids]) => {
-    const table = channelTables[type]();
-    return sql`SELECT ${table.id} AS id, ${table.toolsConfig} AS "toolsConfig" FROM ${table} WHERE ${inArray(table.id, ids)}`;
-  });
-  if (selects.length) {
-    const { rows: ancestors } = await ctx.var.db.execute<{ id: string; toolsConfig: ToolsConfig }>(sql.join(selects, sql` UNION ALL `));
-    for (const { id, toolsConfig } of ancestors) known.set(id, toolsConfig);
-  }
-
-  return rows.map((row) => inheritedLayer(entityType, row, known));
 }
 
 /**

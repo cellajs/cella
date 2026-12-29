@@ -21,29 +21,6 @@ import { log } from '#/utils/logger';
 
 type LaunchedLink = Pick<LtiResourceLinkModel, 'organizationId' | 'channelType' | 'channelId' | 'audience'>;
 
-/**
- * Checks who may launch a link by the person's own memberships, since the ID token carries the person's own access.
- * @returns The channel, and the person's memberships, which decide the launch's roles.
- * @throws AppError 404 when the link's tenant serves no one, the person may not read the channel, or is outside the
- *   tab's audience.
- */
-export async function readAsLauncher(personId: string, link: LaunchedLink) {
-  const tenant = await loadTenant(link.organizationId);
-  if (!tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  const { memberships } = await findMemberships(personId);
-  const launcherCtx = {
-    var: {
-      db: baseDb,
-      organizationId: link.organizationId,
-      ...membershipActorVars(personId, memberships),
-    },
-  };
-  const { entity } = await getValidChannel(launcherCtx, link.channelId, link.channelType, 'read');
-  if (!opensFor(link.audience, { personId, memberships }, link.channelType, entity))
-    throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  return { channel: entity, memberships };
-}
-
 /** The frame that replies to platform storage messages: the frame host. */
 const storageTarget = '_parent';
 
@@ -87,4 +64,27 @@ export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string
 
   log.info('LTI launch started', { resourceLinkId: link.id, installationId: link.installationId, organizationId, preload });
   return { url: url.href, expiresAt };
+}
+
+/**
+ * Checks who may launch a link by the person's own memberships, since the ID token carries the person's own access.
+ * @returns The channel, and the person's memberships, which decide the launch's roles.
+ * @throws AppError 404 when the link's tenant serves no one, the person may not read the channel, or is outside the
+ *   tab's audience.
+ */
+export async function readAsLauncher(personId: string, link: LaunchedLink) {
+  const tenant = await loadTenant(link.organizationId);
+  if (!tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
+  const { memberships } = await findMemberships(personId);
+  const launcherCtx = {
+    var: {
+      db: baseDb,
+      organizationId: link.organizationId,
+      ...membershipActorVars(personId, memberships),
+    },
+  };
+  const { entity } = await getValidChannel(launcherCtx, link.channelId, link.channelType, 'read');
+  if (!opensFor(link.audience, { personId, memberships }, link.channelType, entity))
+    throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
+  return { channel: entity, memberships };
 }

@@ -9,6 +9,14 @@ import { finishOrphan } from './sessions';
 /** In-flight sweep promise; concurrent callers reuse it. */
 let running: Promise<void> | null = null;
 
+/** Starts periodic orphan log sweeps every `session.finishDelayMs`; returns a stop function. */
+export function startOrphanedLogsTimer(): () => void {
+  const timer = setInterval(() => {
+    materializeOrphanedLogs().catch((err) => log.warn('Sweep failed', { err }));
+  }, resourceLimits.session.finishDelayMs).unref();
+  return () => clearInterval(timer);
+}
+
 /** Compacts and materializes logs whose documents have no active session stamp within `finishDelayMs`. */
 export function materializeOrphanedLogs(): Promise<void> {
   running ??= sweepOnce().finally(() => {
@@ -32,12 +40,4 @@ async function sweepOnce(): Promise<void> {
   for (const doc of orphaned) {
     if ((await finishOrphan(doc)) === 'retry') log.error(`Orphaned logs: log not materialized for ${docKey(doc)}, keeping it`);
   }
-}
-
-/** Starts periodic orphan log sweeps every `session.finishDelayMs`; returns a stop function. */
-export function startOrphanedLogsTimer(): () => void {
-  const timer = setInterval(() => {
-    materializeOrphanedLogs().catch((err) => log.warn('Sweep failed', { err }));
-  }, resourceLimits.session.finishDelayMs).unref();
-  return () => clearInterval(timer);
 }

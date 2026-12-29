@@ -25,33 +25,6 @@ import { openAttachment } from '~/modules/common/blocknote/helpers/open-attachme
 const boxStyle = ({ width, height }: MediaBlockProps): CSSProperties | undefined =>
   width && height ? { aspectRatio: `auto ${width} / ${height}`, width: '100%', maxWidth: '100%', height: 'auto' } : undefined;
 
-/** The box of a file not showing yet: its stored ratio, at its stored width or the full width. */
-export const reservedBoxStyle = ({ width, height, previewWidth }: MediaBlockProps): CSSProperties => ({
-  aspectRatio: width && height ? `${width} / ${height}` : undefined,
-  width: previewWidth ? `${previewWidth}px` : '100%',
-  maxWidth: '100%',
-  height: 'auto',
-});
-
-export function MediaElement({ block, src }: { block: MediaBlockShape; src: string | undefined }) {
-  const { name } = block.props;
-  if (block.type === 'image') return <img className="bn-visual-media" src={src} alt={name} style={boxStyle(block.props)} draggable={false} />;
-  if (block.type === 'video') {
-    return <video className="bn-visual-media" src={src} style={boxStyle(block.props)} controls draggable={false} />;
-  }
-  return <audio className="bn-audio" src={src} controls draggable={false} />;
-}
-
-export function PendingPlaceholder({ pending, props }: { pending: PendingUpload; props: MediaBlockProps }) {
-  const { t } = useTranslation();
-  return (
-    <div className="bn-pending-upload" title={t('c:appears_once_uploaded')} style={reservedBoxStyle(props)}>
-      <CloudOffIcon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
-      <span>{pendingText(pending)}</span>
-    </div>
-  );
-}
-
 export const previewWidthStyle = (block: MediaBlockShape): CSSProperties | undefined =>
   block.type === 'audio' ? undefined : { width: block.props.previewWidth ? `${block.props.previewWidth}px` : 'fit-content' };
 
@@ -93,4 +66,31 @@ export function FilledMedia({ block, editor }: MediaRenderProps) {
       {(file.status === 'pending' || previewed) && actions}
     </div>
   );
+}
+
+/** The box of a file not showing yet: its stored ratio, at its stored width or the full width. */
+export const reservedBoxStyle = ({ width, height, previewWidth }: MediaBlockProps): CSSProperties => ({
+  aspectRatio: width && height ? `${width} / ${height}` : undefined,
+  width: previewWidth ? `${previewWidth}px` : '100%',
+  maxWidth: '100%',
+  height: 'auto',
+});
+
+export function PendingPlaceholder({ pending, props }: { pending: PendingUpload; props: MediaBlockProps }) {
+  const { t } = useTranslation();
+  return (
+    <div className="bn-pending-upload" title={t('c:appears_once_uploaded')} style={reservedBoxStyle(props)}>
+      <CloudOffIcon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
+      <span>{pendingText(pending)}</span>
+    </div>
+  );
+}
+
+export function MediaElement({ block, src }: { block: MediaBlockShape; src: string | undefined }) {
+  const { name } = block.props;
+  if (block.type === 'image') return <img className="bn-visual-media" src={src} alt={name} style={boxStyle(block.props)} draggable={false} />;
+  if (block.type === 'video') {
+    return <video className="bn-visual-media" src={src} style={boxStyle(block.props)} controls draggable={false} />;
+  }
+  return <audio className="bn-audio" src={src} controls draggable={false} />;
 }

@@ -5,14 +5,6 @@ import { flushSync } from 'react-dom';
 import { measureColumnWidth } from '~/modules/common/data-grid/measuring-cells';
 import type { CalculatedColumn, ColumnWidths, ResizedWidth } from '~/modules/common/data-grid/types';
 
-export function clampColumnWidth<TRow>(width: number, { minWidth, maxWidth }: CalculatedColumn<TRow>): number {
-  const clampedWidth = Math.max(width, minWidth);
-
-  if (typeof maxWidth === 'number' && maxWidth >= minWidth) return Math.min(clampedWidth, maxWidth);
-
-  return clampedWidth;
-}
-
 /** A resize pins the column it moves to a pixel width; every other column keeps its own track. */
 export function useColumnWidths<TRow>(
   columns: readonly CalculatedColumn<TRow>[],
@@ -67,4 +59,12 @@ export function useColumnWidths<TRow>(
   }
 
   return { gridTemplateColumns, handleColumnResize } as const;
+}
+
+export function clampColumnWidth<TRow>(width: number, { minWidth, maxWidth }: CalculatedColumn<TRow>): number {
+  const clampedWidth = Math.max(width, minWidth);
+
+  if (typeof maxWidth === 'number' && maxWidth >= minWidth) return Math.min(clampedWidth, maxWidth);
+
+  return clampedWidth;
 }

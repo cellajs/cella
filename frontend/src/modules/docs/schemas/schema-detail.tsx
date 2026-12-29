@@ -20,30 +20,22 @@ import { isModifiedClick } from '~/utils/is-modified-click';
 const openSchemaSheet = (schema: GenComponentSchema, trigger: HTMLAnchorElement) =>
   openDocsSheet({ id: `schema-${schema.name}`, title: i18n.t('c:schema'), trigger, content: <SchemaDetail schema={schema} /> });
 
-export function SchemaLink({ schema, className }: { schema: GenComponentSchema; className?: string }) {
-  return (
-    <Link
-      {...schemaLinkOptions(schema)}
-      className={cn('link-inline', className)}
-      onClick={(event) => {
-        // A viewer row around the link toggles on click
-        event.stopPropagation();
-        if (isModifiedClick(event)) return;
-        event.preventDefault();
-        openSchemaSheet(schema, event.currentTarget);
-      }}
-    >
-      {schema.name}
-    </Link>
-  );
-}
+export function TagSchemasList({ schemas }: { schemas: GenComponentSchema[] }) {
+  const sectionIds = schemas.map(schemaAnchor);
+  useScrollSpy(sectionIds);
 
-export function useSchemaRefLink() {
-  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
-  return (ref: string) => {
-    const schema = schemas.find((entry) => entry.ref === ref);
-    return schema ? <SchemaLink schema={schema} /> : ref.split('/').pop();
-  };
+  return (
+    <div>
+      {schemas.map((schema) => (
+        <SchemaDetail
+          key={schema.name}
+          schema={schema}
+          id={spyAnchorId(schemaAnchor(schema))}
+          className="rounded-none border-t border-dashed last:rounded-b-lg"
+        />
+      ))}
+    </div>
+  );
 }
 
 interface SchemaDetailProps {
@@ -85,20 +77,28 @@ function SchemaDetail({ schema, id, className }: SchemaDetailProps) {
   );
 }
 
-export function TagSchemasList({ schemas }: { schemas: GenComponentSchema[] }) {
-  const sectionIds = schemas.map(schemaAnchor);
-  useScrollSpy(sectionIds);
+export function useSchemaRefLink() {
+  const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
+  return (ref: string) => {
+    const schema = schemas.find((entry) => entry.ref === ref);
+    return schema ? <SchemaLink schema={schema} /> : ref.split('/').pop();
+  };
+}
 
+export function SchemaLink({ schema, className }: { schema: GenComponentSchema; className?: string }) {
   return (
-    <div>
-      {schemas.map((schema) => (
-        <SchemaDetail
-          key={schema.name}
-          schema={schema}
-          id={spyAnchorId(schemaAnchor(schema))}
-          className="rounded-none border-t border-dashed last:rounded-b-lg"
-        />
-      ))}
-    </div>
+    <Link
+      {...schemaLinkOptions(schema)}
+      className={cn('link-inline', className)}
+      onClick={(event) => {
+        // A viewer row around the link toggles on click
+        event.stopPropagation();
+        if (isModifiedClick(event)) return;
+        event.preventDefault();
+        openSchemaSheet(schema, event.currentTarget);
+      }}
+    >
+      {schema.name}
+    </Link>
   );
 }

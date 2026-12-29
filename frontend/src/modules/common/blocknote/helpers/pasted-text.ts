@@ -29,25 +29,119 @@ type ClipboardData = Pick<DataTransfer, 'types' | 'getData'>;
 
 const maxNameLength = 60;
 
-/** Makes a pasted name a file's base name: no reserved characters or bidi controls, cut at a word. */
-export function fileBaseName(name: string | undefined) {
-  const clean = (name ?? '')
-    .slice(0, 300)
-    // A bidi control shows a name's end as something else (`invoice<RLO>gnp.exe` as `invoiceexe.png`)
-    .replace(/\p{Cf}+/gu, '')
-    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cut = clean.length > maxNameLength ? clean.slice(0, maxNameLength).replace(/\s+\S*$/, '') : clean;
-  return cut.replace(/^[.\s]+|[.\s]+$/g, '') || undefined;
-}
-
 export const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
 
-const holdsData = (value: unknown) => typeof value === 'object' && value !== null && Object.keys(value).length > 0;
+export function classifyPaste(data: ClipboardData): PastedContent {
+  if (data.types.includes('blocknote/html')) return { type: 'internal' };
+
+  const text = unixLines(data.getData('text/plain'));
+  const mode = data.types.includes('vscode-editor-data') ? readVscodeMode(data.getData('vscode-editor-data')) : undefined;
+  if (mode && text) {
+    if (supportedLanguage(mode) === 'markdown') return { type: 'markdown', text };
+    return { type: 'code', text, language: codeBlockLanguage(mode) };
+  }
+
+  const json = jsonLanguage(text);
+  if (json) return { type: 'code', text, language: json };
+
+  const html = data.getData('text/html');
+  if (html.trim()) {
+    const sole = soleElement(html);
+    if (sole?.type === 'code' && text.trim()) return { ...sole, text };
+    return sole ?? { type: 'html', html, text };
+  }
+
+  const markdown = unixLines(data.getData('text/markdown'));
+  if (markdown.trim()) return { type: 'markdown', text: markdown };
+  return text.trim() ? classifyText(text) : { type: 'none' };
+}
+
+function readVscodeMode(raw: string): string | undefined {
+  const data = raw ? parseJson(raw) : undefined;
+  const mode = typeof data === 'object' && data !== null && 'mode' in data ? data.mode : undefined;
+  return typeof mode === 'string' && mode ? mode : undefined;
+}
 
 // One line of JSON shorter than this is text: in a sentence it is a value, `[1, 2]`, not a block of data.
 const minOneLineJson = 200;
+
+const holdsData = (value: unknown) => typeof value === 'object' && value !== null && Object.keys(value).length > 0;
+
+function jsonLanguage(text: string): 'json' | 'jsonc' | undefined {
+  const trimmed = text.trim();
+  if (trimmed.length < minOneLineJson && !trimmed.includes('\n')) return undefined;
+  const [first, last] = [trimmed[0], trimmed[trimmed.length - 1]];
+  if (!((first === '{' && last === '}') || (first === '[' && last === ']'))) return undefined;
+  if (holdsData(parseJson(trimmed))) return 'json';
+  const plain = withoutComments(trimmed);
+  return plain !== undefined && holdsData(parseJson(plain)) ? 'jsonc' : undefined;
+}
+
+// Strips comments and trailing commas outside strings; undefined when there are none or a string stays open.
+function withoutComments(text: string) {
+  const out: string[] = [];
+  let changed = false;
+  let comma = -1;
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === '"') {
+      let end = index + 1;
+      while (end < text.length && text[end] !== '"' && text[end] !== '\n') end += text[end] === '\\' ? 2 : 1;
+      if (text[end] !== '"') return undefined;
+      out.push(text.slice(index, end + 1));
+      comma = -1;
+      index = end + 1;
+    } else if (char === '/' && (text[index + 1] === '/' || text[index + 1] === '*')) {
+      const close = text[index + 1] === '/' ? text.indexOf('\n', index) : text.indexOf('*/', index + 2);
+      index = close === -1 ? text.length : text[index + 1] === '/' ? close : close + 2;
+      changed = true;
+    } else {
+      // A comma is trailing when the next character that is not white space closes a bracket
+      if ((char === ']' || char === '}') && comma >= 0) {
+        out[comma] = '';
+        changed = true;
+      }
+      if (char === ',') comma = out.length;
+      else if (!/\s/.test(char)) comma = -1;
+      out.push(char);
+      index += 1;
+    }
+  }
+  return changed ? out.join('') : undefined;
+}
+
+const visibleText = (node: Node) => (node.textContent ?? '').replace(/\s+/g, '');
+
+// A code editor copies code as formatted text that shows one preformatted block alone (JetBrains).
+function soleElement(html: string): Extract<PastedContent, { type: 'table' | 'code' }> | undefined {
+  if (!/<(table|pre)[\s>]/i.test(html)) return undefined;
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  for (const element of body.querySelectorAll('style, script, template, title, meta, link')) element.remove();
+  const sole = (selector: string) => {
+    const found = body.querySelectorAll(selector);
+    return found.length === 1 && visibleText(body) === visibleText(found[0]) ? found[0] : undefined;
+  };
+  const table = sole('table');
+  // A layout table goes in as its cells' content, which is formatted text
+  if (table instanceof HTMLTableElement && !isLayoutTable(table)) {
+    // A merged cell's other slots stay empty: its text shows once, in the row and column it starts in
+    const rows =
+      tableLayout(table)?.map((row) => row.map((cell) => (cell ? cellText(cell) : ''))) ?? [...table.rows].map((row) => [...row.cells].map(cellText));
+    return rows.length > 0 ? { type: 'table', html, rows, listedRows: table.rows.length } : undefined;
+  }
+  const pre = sole('pre');
+  if (!pre) return undefined;
+  const named = pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] ?? pre.getAttribute('data-language');
+  const text = unixLines(pre.textContent ?? '');
+  return { type: 'code', text, language: named ? codeBlockLanguage(named) : guessLanguage(sampleLines(text).filter((line) => line.trim())) };
+}
+
+// Keeps a cell's line breaks; any other run of white space becomes one space.
+function cellText(cell: HTMLTableCellElement) {
+  for (const lineBreak of cell.querySelectorAll('br')) lineBreak.replaceWith('\u2028');
+  return (cell.textContent ?? '').replace(/\s+/g, (space) => (space.includes('\u2028') ? '\n' : ' ')).trim();
+}
 
 // How much of a long paste the line rules read: its first lines decide for all of it.
 const sampleLimits = { lines: 200, chars: 64 * 1024, lineChars: 300 };
@@ -102,6 +196,26 @@ const languageSigns: [string, RegExp][] = [
   ],
 ];
 
+function guessLanguage(lines: string[]) {
+  if (/^<(!doctype|[a-z][\w-]*)[\s>/]/i.test(lines[0]?.trim() ?? '')) return 'html';
+  for (const [language, sign] of languageSigns) if (lines.some((line) => sign.test(line.trim()))) return language;
+  return 'text';
+}
+
+// Lines are cut to `lineChars`: the line rules below stay linear.
+function sampleLines(text: string) {
+  const lines: string[] = [];
+  let start = 0;
+  while (lines.length < sampleLimits.lines && start < Math.min(text.length, sampleLimits.chars)) {
+    const end = text.indexOf('\n', start);
+    const lineEnd = end === -1 ? text.length : end;
+    const line = text.slice(start, Math.min(lineEnd, start + sampleLimits.lineChars)).trimEnd();
+    lines.push(line);
+    start = lineEnd + 1;
+  }
+  return lines;
+}
+
 /** Plain text by what its first lines read as; a single line, or text that fits no rule, stays text. */
 export function classifyText(text: string): Extract<PastedContent, { type: 'code' | 'markdown' | 'text' }> {
   const unix = unixLines(text);
@@ -120,74 +234,10 @@ export function classifyText(text: string): Extract<PastedContent, { type: 'code
   return { type: 'text', text: unix };
 }
 
-function jsonLanguage(text: string): 'json' | 'jsonc' | undefined {
-  const trimmed = text.trim();
-  if (trimmed.length < minOneLineJson && !trimmed.includes('\n')) return undefined;
-  const [first, last] = [trimmed[0], trimmed[trimmed.length - 1]];
-  if (!((first === '{' && last === '}') || (first === '[' && last === ']'))) return undefined;
-  if (holdsData(parseJson(trimmed))) return 'json';
-  const plain = withoutComments(trimmed);
-  return plain !== undefined && holdsData(parseJson(plain)) ? 'jsonc' : undefined;
-}
-
-// Strips comments and trailing commas outside strings; undefined when there are none or a string stays open.
-function withoutComments(text: string) {
-  const out: string[] = [];
-  let changed = false;
-  let comma = -1;
-  let index = 0;
-  while (index < text.length) {
-    const char = text[index];
-    if (char === '"') {
-      let end = index + 1;
-      while (end < text.length && text[end] !== '"' && text[end] !== '\n') end += text[end] === '\\' ? 2 : 1;
-      if (text[end] !== '"') return undefined;
-      out.push(text.slice(index, end + 1));
-      comma = -1;
-      index = end + 1;
-    } else if (char === '/' && (text[index + 1] === '/' || text[index + 1] === '*')) {
-      const close = text[index + 1] === '/' ? text.indexOf('\n', index) : text.indexOf('*/', index + 2);
-      index = close === -1 ? text.length : text[index + 1] === '/' ? close : close + 2;
-      changed = true;
-    } else {
-      // A comma is trailing when the next character that is not white space closes a bracket
-      if ((char === ']' || char === '}') && comma >= 0) {
-        out[comma] = '';
-        changed = true;
-      }
-      if (char === ',') comma = out.length;
-      else if (!/\s/.test(char)) comma = -1;
-      out.push(char);
-      index += 1;
-    }
-  }
-  return changed ? out.join('') : undefined;
-}
-
-// Lines are cut to `lineChars`: the line rules below stay linear.
-function sampleLines(text: string) {
-  const lines: string[] = [];
-  let start = 0;
-  while (lines.length < sampleLimits.lines && start < Math.min(text.length, sampleLimits.chars)) {
-    const end = text.indexOf('\n', start);
-    const lineEnd = end === -1 ? text.length : end;
-    const line = text.slice(start, Math.min(lineEnd, start + sampleLimits.lineChars)).trimEnd();
-    lines.push(line);
-    start = lineEnd + 1;
-  }
-  return lines;
-}
-
 function shebangLanguage(line: string) {
   const interpreter = line.replace(/^#!\s*/, '').split(/\s+/);
   const command = interpreter[0].endsWith('/env') ? (interpreter.find((part, index) => index > 0 && !part.startsWith('-')) ?? '') : interpreter[0];
   return shebangLanguages.find(([pattern]) => pattern.test(command))?.[1] ?? 'text';
-}
-
-function guessLanguage(lines: string[]) {
-  if (/^<(!doctype|[a-z][\w-]*)[\s>/]/i.test(lines[0]?.trim() ?? '')) return 'html';
-  for (const [language, sign] of languageSigns) if (lines.some((line) => sign.test(line.trim()))) return language;
-  return 'text';
 }
 
 // A `#` line straight above more text is a comment as often as a heading: a heading needs a blank line after it.
@@ -201,69 +251,6 @@ function readsAsMarkdown(lines: string[]) {
     inlines += line.match(markdownInline)?.length ?? 0;
   }
   return lists >= 2 || inlines >= 2;
-}
-
-const visibleText = (node: Node) => (node.textContent ?? '').replace(/\s+/g, '');
-
-export function classifyPaste(data: ClipboardData): PastedContent {
-  if (data.types.includes('blocknote/html')) return { type: 'internal' };
-
-  const text = unixLines(data.getData('text/plain'));
-  const mode = data.types.includes('vscode-editor-data') ? readVscodeMode(data.getData('vscode-editor-data')) : undefined;
-  if (mode && text) {
-    if (supportedLanguage(mode) === 'markdown') return { type: 'markdown', text };
-    return { type: 'code', text, language: codeBlockLanguage(mode) };
-  }
-
-  const json = jsonLanguage(text);
-  if (json) return { type: 'code', text, language: json };
-
-  const html = data.getData('text/html');
-  if (html.trim()) {
-    const sole = soleElement(html);
-    if (sole?.type === 'code' && text.trim()) return { ...sole, text };
-    return sole ?? { type: 'html', html, text };
-  }
-
-  const markdown = unixLines(data.getData('text/markdown'));
-  if (markdown.trim()) return { type: 'markdown', text: markdown };
-  return text.trim() ? classifyText(text) : { type: 'none' };
-}
-
-function readVscodeMode(raw: string): string | undefined {
-  const data = raw ? parseJson(raw) : undefined;
-  const mode = typeof data === 'object' && data !== null && 'mode' in data ? data.mode : undefined;
-  return typeof mode === 'string' && mode ? mode : undefined;
-}
-
-// A code editor copies code as formatted text that shows one preformatted block alone (JetBrains).
-function soleElement(html: string): Extract<PastedContent, { type: 'table' | 'code' }> | undefined {
-  if (!/<(table|pre)[\s>]/i.test(html)) return undefined;
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  for (const element of body.querySelectorAll('style, script, template, title, meta, link')) element.remove();
-  const sole = (selector: string) => {
-    const found = body.querySelectorAll(selector);
-    return found.length === 1 && visibleText(body) === visibleText(found[0]) ? found[0] : undefined;
-  };
-  const table = sole('table');
-  // A layout table goes in as its cells' content, which is formatted text
-  if (table instanceof HTMLTableElement && !isLayoutTable(table)) {
-    // A merged cell's other slots stay empty: its text shows once, in the row and column it starts in
-    const rows =
-      tableLayout(table)?.map((row) => row.map((cell) => (cell ? cellText(cell) : ''))) ?? [...table.rows].map((row) => [...row.cells].map(cellText));
-    return rows.length > 0 ? { type: 'table', html, rows, listedRows: table.rows.length } : undefined;
-  }
-  const pre = sole('pre');
-  if (!pre) return undefined;
-  const named = pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] ?? pre.getAttribute('data-language');
-  const text = unixLines(pre.textContent ?? '');
-  return { type: 'code', text, language: named ? codeBlockLanguage(named) : guessLanguage(sampleLines(text).filter((line) => line.trim())) };
-}
-
-// Keeps a cell's line breaks; any other run of white space becomes one space.
-function cellText(cell: HTMLTableCellElement) {
-  for (const lineBreak of cell.querySelectorAll('br')) lineBreak.replaceWith('\u2028');
-  return (cell.textContent ?? '').replace(/\s+/g, (space) => (space.includes('\u2028') ? '\n' : ' ')).trim();
 }
 
 /** Rows `text` wraps into at `blockElement`'s width, counted until past `stopAfter`; one per line without a canvas. */
@@ -285,4 +272,17 @@ export function countRenderedLines(text: string, blockElement: HTMLElement | nul
     start = end + 1;
   }
   return count;
+}
+
+/** Makes a pasted name a file's base name: no reserved characters or bidi controls, cut at a word. */
+export function fileBaseName(name: string | undefined) {
+  const clean = (name ?? '')
+    .slice(0, 300)
+    // A bidi control shows a name's end as something else (`invoice<RLO>gnp.exe` as `invoiceexe.png`)
+    .replace(/\p{Cf}+/gu, '')
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const cut = clean.length > maxNameLength ? clean.slice(0, maxNameLength).replace(/\s+\S*$/, '') : clean;
+  return cut.replace(/^[.\s]+|[.\s]+$/g, '') || undefined;
 }

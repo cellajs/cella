@@ -25,17 +25,6 @@ interface ProductDeleteConfig<TVars> {
   send: (variables: TVars) => Promise<BatchRejections>;
 }
 
-/** @public */
-export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: RowBase[]): void {
-  if (rows.length === 0) return;
-  const keys = getEntityQueryKeys(entityType);
-  const ids = rows.map(({ id }) => id);
-  removeQueuedUpdates(keys.update, ids);
-  cacheRemove(keys.list.org(organizationId), rows);
-  removeDetailQueriesById(keys.detail.base, ids);
-  patchEmbeddingHostsOf(entityType, ids, 'remove');
-}
-
 /** A product's delete mutation for its hook and its offline-replay defaults. */
 export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>({
   keys,
@@ -117,4 +106,15 @@ function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[
     mutationCache.remove(mutation);
   }
   return cancelled;
+}
+
+/** @public */
+export function removeDeletedRows(entityType: ProductEntityType, organizationId: string, rows: RowBase[]): void {
+  if (rows.length === 0) return;
+  const keys = getEntityQueryKeys(entityType);
+  const ids = rows.map(({ id }) => id);
+  removeQueuedUpdates(keys.update, ids);
+  cacheRemove(keys.list.org(organizationId), rows);
+  removeDetailQueriesById(keys.detail.base, ids);
+  patchEmbeddingHostsOf(entityType, ids, 'remove');
 }

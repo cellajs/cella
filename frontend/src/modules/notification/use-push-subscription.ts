@@ -10,17 +10,6 @@ import { fetchPushVapid, registerPushSubscription, unregisterPushSubscription } 
 const isPushSupported = () =>
   appConfig.has.push && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-/**
- * Ends this browser's subscription, whoever it was made for: no push arrives after it, whatever the server still holds.
- * `ready` never resolves without a registered worker (dev), hence `getRegistration`.
- */
-export async function dropPushSubscription(): Promise<void> {
-  if (!isPushSupported()) return;
-  const registration = await navigator.serviceWorker.getRegistration();
-  const subscription = await registration?.pushManager.getSubscription();
-  await subscription?.unsubscribe();
-}
-
 /** Call `enable` from a user gesture only: it runs the permission prompt. */
 export function usePushSubscription() {
   // Compiler gap: try/finally in the enable and disable handlers.
@@ -95,4 +84,15 @@ function urlBase64ToUint8Array(base64: string) {
   const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
   const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+/**
+ * Ends this browser's subscription, whoever it was made for: no push arrives after it, whatever the server still holds.
+ * `ready` never resolves without a registered worker (dev), hence `getRegistration`.
+ */
+export async function dropPushSubscription(): Promise<void> {
+  if (!isPushSupported()) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  await subscription?.unsubscribe();
 }

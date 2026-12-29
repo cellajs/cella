@@ -25,6 +25,35 @@ export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, ro
 type RowOutcome<M> =
   { outcome: 'written'; id: string; before: M; row: M } | { outcome: 'unchanged'; id: string; row: M } | { outcome: 'rejected'; id: string };
 
+interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
+  entityType: K;
+  items: I[];
+  writeRow: RowWriter<K, I>;
+}
+
+/**
+ * Updates a batch of products in one transaction, returning saved rows and rejected ids in request order.
+ * @throws AppError 403 when every row is rejected.
+ */
+export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(
+  ctx: ActorContext,
+  { entityType, items, writeRow }: UpdateProductsInput<K, I>,
+): Promise<{ results: EntityModel<K>[]; rejectedIds: string[] }> {
+  const ids = items.map(({ id }) => id);
+  const { response, outcomes } = await tenantWrite(ctx, async (txCtx) => {
+    const rows = await lockUpdatableRows(txCtx, entityType, ids);
+    const outcomes = await writeEachRow(txCtx, items, rows, writeRow);
+    const response = batchUpdateResponse(entityType, outcomes);
+    await dispatchUpdated(txCtx, entityType, outcomes);
+    return { response, outcomes };
+  });
+
+  const writtenIds = outcomes.flatMap((outcome) => (outcome.outcome === 'written' ? [outcome.row.id] : []));
+  if (writtenIds.length) log.info('Products updated', { entityType, ids: writtenIds });
+
+  return response;
+}
+
 /**
  * Locks updatable rows for `ids` in id order until the transaction ends; missing or unauthorized ids are omitted.
  * @public
@@ -64,18 +93,6 @@ export async function writeEachRow<K extends ProductEntityType, I extends { id: 
 }
 
 /**
- * Dispatches `<entityType>.updated` for written rows; the mutation bus requires `before` and `after` index-aligned.
- * @public
- */
-export async function dispatchUpdated<K extends ProductEntityType>(txCtx: ActorContext, entityType: K, outcomes: RowOutcome<EntityModel<K>>[]) {
-  const written = outcomes.filter((outcome) => outcome.outcome === 'written');
-  if (!written.length) return;
-
-  const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
-  await dispatchMutation(txCtx, event, { before: written.map(({ before }) => before), after: written.map(({ row }) => row) });
-}
-
-/**
  * Returns batch update results and rejected ids in request order.
  * @throws AppError 403 when every row is rejected.
  * @public
@@ -91,33 +108,16 @@ export function batchUpdateResponse<M>(entityType: ProductEntityType, outcomes: 
   return { results, rejectedIds };
 }
 
-interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
-  entityType: K;
-  items: I[];
-  writeRow: RowWriter<K, I>;
-}
-
 /**
- * Updates a batch of products in one transaction, returning saved rows and rejected ids in request order.
- * @throws AppError 403 when every row is rejected.
+ * Dispatches `<entityType>.updated` for written rows; the mutation bus requires `before` and `after` index-aligned.
+ * @public
  */
-export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(
-  ctx: ActorContext,
-  { entityType, items, writeRow }: UpdateProductsInput<K, I>,
-): Promise<{ results: EntityModel<K>[]; rejectedIds: string[] }> {
-  const ids = items.map(({ id }) => id);
-  const { response, outcomes } = await tenantWrite(ctx, async (txCtx) => {
-    const rows = await lockUpdatableRows(txCtx, entityType, ids);
-    const outcomes = await writeEachRow(txCtx, items, rows, writeRow);
-    const response = batchUpdateResponse(entityType, outcomes);
-    await dispatchUpdated(txCtx, entityType, outcomes);
-    return { response, outcomes };
-  });
+export async function dispatchUpdated<K extends ProductEntityType>(txCtx: ActorContext, entityType: K, outcomes: RowOutcome<EntityModel<K>>[]) {
+  const written = outcomes.filter((outcome) => outcome.outcome === 'written');
+  if (!written.length) return;
 
-  const writtenIds = outcomes.flatMap((outcome) => (outcome.outcome === 'written' ? [outcome.row.id] : []));
-  if (writtenIds.length) log.info('Products updated', { entityType, ids: writtenIds });
-
-  return response;
+  const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
+  await dispatchMutation(txCtx, event, { before: written.map(({ before }) => before), after: written.map(({ row }) => row) });
 }
 
 /** Product table columns required for server-driven updates. */

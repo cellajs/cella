@@ -45,9 +45,6 @@ export function setPageSessionBaggage(headers: Headers) {
   if (sessionId) headers.set('baggage', `session.id=${sessionId}`);
 }
 
-/** The API and the authorization server, whose requests carry the page's trace: the consent page's requests go to the second. */
-const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
-
 /** Attributes the SDK quotes for a clicked or typed-in element; a label can show a member's name or an address. */
 const labelAttributes = /\[(?:aria-label|title|alt)="[\s\S]*?"\](?=\[| > |$)/g;
 
@@ -55,6 +52,9 @@ const plainHost = /^[A-Za-z0-9.-]{1,253}$/;
 
 // Restrict to short safe characters to keep emails and free text out of telemetry.
 const plainCampaign = /^[A-Za-z0-9._~+-]{1,100}$/;
+
+/** Read before the router rewrites the address; undefined once the first page view is sent. */
+let arrival: Record<string, string> | undefined;
 
 /** Referring host and campaign of a page load. A referrer on the page's own host is a reload or an in-app link. */
 export function arrivalOf(referrer: string, page: Pick<Location, 'hostname' | 'search'>): Record<string, string> {
@@ -77,8 +77,8 @@ function hostOf(url: string) {
   }
 }
 
-/** Read before the router rewrites the address; undefined once the first page view is sent. */
-let arrival: Record<string, string> | undefined;
+/** The API and the authorization server, whose requests carry the page's trace: the consent page's requests go to the second. */
+const traceTargets = () => [appConfig.apiUrl, appConfig.oauthUrl].map((url) => new RegExp(`^${escapeRegExp(url)}(/|$)`));
 
 if (monitoringEnabled) {
   // Set user before `init` so the initial session update includes the signed-in user id.
@@ -123,6 +123,79 @@ if (monitoringEnabled) {
   trackVisibleTime();
 }
 
+/** The record's body and its `event.name`; a monitor finds page views by the attribute. */
+const pageViewEvent = 'page.viewed';
+
+/** Sends a `page.viewed` record per new path with the route pattern, never the address; a not-found page sends none, and a page loaded ahead waits until it is opened. */
+export function trackPageViews(router: AnyRouter) {
+  if (!monitoringEnabled) return;
+  router.subscribe('onResolved', ({ pathChanged }) => {
+    if (!pathChanged) return;
+    const { matches } = router.state;
+    const route = matches.at(-1);
+    const notFound = !route || matches.some((match) => match.status === 'notFound' || match._notFound);
+    // An error carries the route pattern of the page shown, by which an issue counts pages.
+    setTag('url.template', notFound ? undefined : route.fullPath);
+    if (notFound) return;
+    addBreadcrumb({ category: 'navigation', data: { to: route.fullPath } });
+    const boundary = boundaryOf(matches.map((match) => match.staticData));
+    void whenPageOpened().then(() => {
+      logger.info(pageViewEvent, {
+        'event.name': pageViewEvent,
+        'url.template': route.fullPath,
+        ...(boundary && { 'page.boundary': boundary }),
+        ...arrival,
+      });
+      arrival = undefined;
+    });
+  });
+}
+
+/** For a failure the app caught and continued from; it counts as handled and the page's session stays stable. */
+export function captureHandledError(name: string, error: unknown, attributes: CleanSpanAttributes = {}) {
+  if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
+}
+
+/** Never rejects: resolves true only when the step succeeds within `ms`. */
+export async function settleOrReport(step: string, ms: number, promise: Promise<unknown>): Promise<boolean> {
+  const succeeded = promise.then(
+    () => true,
+    (error) => {
+      console.error(`[${step}]`, error);
+      return false;
+    },
+  );
+  if (await settleWithin(ms, succeeded)) return succeeded;
+  reportNoResponse(step, ms);
+  return false;
+}
+
+export function reportNoResponse(step: string, ms: number): void {
+  console.warn(`[${step}] No response within ${ms} ms`);
+  captureHandledError('no_response', new Error(`${step} did not respond within ${ms} ms`), { step });
+}
+
+/** The `main.tsx` root hook behind each scope. */
+const reactHooks = { boundary: 'onCaughtError', uncaught: 'onUncaughtError' } as const;
+
+/** Reports a root hook's error as unhandled in either scope, which ends the page's session unstable. */
+export function reportReactError(scope: keyof typeof reactHooks, error: unknown, componentStack?: string | null) {
+  if (isNotFound(error) || isRedirect(error)) return;
+  const hook = reactHooks[scope];
+  console.error(`[react:${hook}]`, error, componentStack ? `\n${componentStack}` : '');
+  if (!monitoringEnabled) return;
+  captureException(error, {
+    mechanism: { type: 'auto.function.react.error_handler', handled: false, data: { hook } },
+    captureContext: { contexts: { react: { componentStack } } },
+  });
+}
+
+/** Reports an ok response that fails the spec check, with the SDK's issues the user's report leaves out. */
+export function reportRejectedResponse(error: unknown, path: string, status: number) {
+  console.error('[api] response does not match the spec', { path, status }, error);
+  if (monitoringEnabled) captureException(error, { contexts: { api: { path, status } } });
+}
+
 /** An address holds an organization's handle and row ids: a report carries the route pattern. */
 function withRoutePattern(event: ErrorEvent): ErrorEvent {
   const pattern = event.tags?.['url.template']?.toString();
@@ -159,77 +232,4 @@ function trackVisibleTime() {
     session.timestamp = Date.now() / 1000;
     captureSession();
   });
-}
-
-/** The record's body and its `event.name`; a monitor finds page views by the attribute. */
-const pageViewEvent = 'page.viewed';
-
-/** Sends a `page.viewed` record per new path with the route pattern, never the address; a not-found page sends none, and a page loaded ahead waits until it is opened. */
-export function trackPageViews(router: AnyRouter) {
-  if (!monitoringEnabled) return;
-  router.subscribe('onResolved', ({ pathChanged }) => {
-    if (!pathChanged) return;
-    const { matches } = router.state;
-    const route = matches.at(-1);
-    const notFound = !route || matches.some((match) => match.status === 'notFound' || match._notFound);
-    // An error carries the route pattern of the page shown, by which an issue counts pages.
-    setTag('url.template', notFound ? undefined : route.fullPath);
-    if (notFound) return;
-    addBreadcrumb({ category: 'navigation', data: { to: route.fullPath } });
-    const boundary = boundaryOf(matches.map((match) => match.staticData));
-    void whenPageOpened().then(() => {
-      logger.info(pageViewEvent, {
-        'event.name': pageViewEvent,
-        'url.template': route.fullPath,
-        ...(boundary && { 'page.boundary': boundary }),
-        ...arrival,
-      });
-      arrival = undefined;
-    });
-  });
-}
-
-/** Reports an ok response that fails the spec check, with the SDK's issues the user's report leaves out. */
-export function reportRejectedResponse(error: unknown, path: string, status: number) {
-  console.error('[api] response does not match the spec', { path, status }, error);
-  if (monitoringEnabled) captureException(error, { contexts: { api: { path, status } } });
-}
-
-/** The `main.tsx` root hook behind each scope. */
-const reactHooks = { boundary: 'onCaughtError', uncaught: 'onUncaughtError' } as const;
-
-/** Reports a root hook's error as unhandled in either scope, which ends the page's session unstable. */
-export function reportReactError(scope: keyof typeof reactHooks, error: unknown, componentStack?: string | null) {
-  if (isNotFound(error) || isRedirect(error)) return;
-  const hook = reactHooks[scope];
-  console.error(`[react:${hook}]`, error, componentStack ? `\n${componentStack}` : '');
-  if (!monitoringEnabled) return;
-  captureException(error, {
-    mechanism: { type: 'auto.function.react.error_handler', handled: false, data: { hook } },
-    captureContext: { contexts: { react: { componentStack } } },
-  });
-}
-
-/** For a failure the app caught and continued from; it counts as handled and the page's session stays stable. */
-export function captureHandledError(name: string, error: unknown, attributes: CleanSpanAttributes = {}) {
-  if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
-}
-
-export function reportNoResponse(step: string, ms: number): void {
-  console.warn(`[${step}] No response within ${ms} ms`);
-  captureHandledError('no_response', new Error(`${step} did not respond within ${ms} ms`), { step });
-}
-
-/** Never rejects: resolves true only when the step succeeds within `ms`. */
-export async function settleOrReport(step: string, ms: number, promise: Promise<unknown>): Promise<boolean> {
-  const succeeded = promise.then(
-    () => true,
-    (error) => {
-      console.error(`[${step}]`, error);
-      return false;
-    },
-  );
-  if (await settleWithin(ms, succeeded)) return succeeded;
-  reportNoResponse(step, ms);
-  return false;
 }

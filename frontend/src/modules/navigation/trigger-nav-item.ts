@@ -17,21 +17,6 @@ import { scrollBehavior } from '~/utils/reduced-motion';
 type ButtonRef = RefObject<HTMLButtonElement | null>;
 type MenuOrganization = Pick<UserMenuItem, 'id' | 'name' | 'slug'>;
 
-/** Opens a nav item's sheet; the menu's shows `organization` alone. */
-export function openNavItemSheet(id: NavItemId, triggerRef: ButtonRef, organization?: MenuOrganization) {
-  const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
-  if (navItem?.sheet) openNavSheet(id, navItem.sheet(), triggerRef, { organization });
-}
-
-/** Opens the organization's menu sheet, over its lobby when the page is another organization's; a second press closes it. */
-export function openOrganizationMenu(organization: MenuOrganization, triggerRef: ButtonRef) {
-  const { navSheetOpen, navSheetOrganizationId } = navigationStore.getState();
-  if (navSheetOpen === 'menu' && navSheetOrganizationId === organization.id) return closeNavSheet();
-
-  openNavItemSheet('menu', triggerRef, organization);
-  openOrganizationLobby(organization);
-}
-
 /** A nav item press: runs its action, follows its link or toggles its sheet. */
 export function useTriggerNavItem() {
   const navigate = useNavigate();
@@ -66,4 +51,19 @@ function phoneMenuOrganization() {
   if (appConfig.navigation.menu !== 'perOrganization') return undefined;
   const organizations = menuOrganizations(buildMenuFromCache(getCurrentUser().id));
   return pickMenuOrganization(organizations, false, [getRouteOrganizationId(), navigationStore.getState().lastOrganizationId]);
+}
+
+/** Opens a nav item's sheet; the menu's shows `organization` alone. */
+export function openNavItemSheet(id: NavItemId, triggerRef: ButtonRef, organization?: MenuOrganization) {
+  const navItem: NavItem | undefined = navItems.find((item) => item.id === id);
+  if (navItem?.sheet) openNavSheet(id, navItem.sheet(), triggerRef, { organization });
+}
+
+/** Opens the organization's menu sheet, over its lobby when the page is another organization's; a second press closes it. */
+export function openOrganizationMenu(organization: MenuOrganization, triggerRef: ButtonRef) {
+  const { navSheetOpen, navSheetOrganizationId } = navigationStore.getState();
+  if (navSheetOpen === 'menu' && navSheetOrganizationId === organization.id) return closeNavSheet();
+
+  openNavItemSheet('menu', triggerRef, organization);
+  openOrganizationLobby(organization);
 }

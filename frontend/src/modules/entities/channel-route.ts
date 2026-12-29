@@ -19,24 +19,6 @@ type ChannelPath<T extends ChannelEntityType> = T extends 'organization'
   ? '/@{$organizationSlug}/organization'
   : `/@{$organizationSlug}/${Kebab<T>}/$slug`;
 
-/**
- * A channel type's page: the tabbed layout route, whose `beforeLoad` picks the tab from the channel's stored arrangement.
- * A channel type without its route file is a type error in `buildChannelRoute`: the router's `to` takes only paths it has.
- * @public
- */
-export function getChannelPath<T extends ChannelEntityType>(channelType: T): ChannelPath<T> {
-  const kebabType = channelType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  const path = channelType === 'organization' ? '/@{$organizationSlug}/organization' : `/@{$organizationSlug}/${kebabType}/$slug`;
-  // Cast: the type spells the same path from the literal, which a string built at runtime loses.
-  return path as ChannelPath<T>;
-}
-
-/** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
-export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewOptions } = {
-  hash: 'pt',
-  hashScrollIntoView: { block: 'start', behavior: 'instant' },
-};
-
 /** What a `Link` takes: a `ChannelRoute` whose params and search can no longer be read. */
 export interface EntityRoute {
   to: LinkComponentProps['to'];
@@ -45,15 +27,6 @@ export interface EntityRoute {
 }
 
 export const getChannelRoute = (item: EnrichedChannel): EntityRoute => resolveChannelRoute(item);
-
-/** The params of the entity's page, typed for links to its tabs; `EntityRoute` widens them. */
-export const getChannelRouteParams = (item: EnrichedChannel): Record<string, string> => resolveChannelRoute(item).params;
-
-/** A route `head` reads the name from the query cache, which a rename updates. */
-export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
-  findInCache<EnrichedChannel>(entityType, id)?.name;
-
-type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 'channelId'>;
 
 /** A row the cache has not enriched links by its organization's id; an organization row is its own organization. */
 function resolveChannelRoute({ entityType, slug, organizationId, organizationSlug }: EnrichedChannel): ChannelRoute {
@@ -69,11 +42,30 @@ function buildChannelRoute(entityType: ChannelEntityType, organizationSlug: stri
   };
 }
 
-/** @public */
-export function getNearestAncestorRoute(channel: EnrichedChannel & { organizationId: string }): EntityRoute {
-  const { entityType, organizationId } = channel;
-  const [nearest] = hierarchy.resolveNonNullAncestors(entityType, channel);
-  return getChannelPageRoute({ organizationId, channelType: nearest.type, channelId: nearest.id });
+/** The params of the entity's page, typed for links to its tabs; `EntityRoute` widens them. */
+export const getChannelRouteParams = (item: EnrichedChannel): Record<string, string> => resolveChannelRoute(item).params;
+
+type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 'channelId'>;
+
+const isRoutePath = (path: string): path is NonNullable<EntityRoute['to']> => path in getRouter().routesByPath;
+
+/** The channel's page under `/embed`, which an LTI platform shows in its frame; the organization's for a channel type without one. */
+export function getEmbeddedChannelRoute({ organizationId, channelType, channelId }: ChannelLocation): EntityRoute {
+  const ownPath = `/embed${getChannelPath(channelType)}`;
+  if (isRoutePath(ownPath)) return { ...buildChannelRoute(channelType, organizationId, channelId), to: ownPath };
+  return { ...buildChannelRoute('organization', organizationId, organizationId), to: '/embed/@{$organizationSlug}/organization' };
+}
+
+/**
+ * A channel type's page: the tabbed layout route, whose `beforeLoad` picks the tab from the channel's stored arrangement.
+ * A channel type without its route file is a type error in `buildChannelRoute`: the router's `to` takes only paths it has.
+ * @public
+ */
+export function getChannelPath<T extends ChannelEntityType>(channelType: T): ChannelPath<T> {
+  const kebabType = channelType.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  const path = channelType === 'organization' ? '/@{$organizationSlug}/organization' : `/@{$organizationSlug}/${kebabType}/$slug`;
+  // Cast: the type spells the same path from the literal, which a string built at runtime loses.
+  return path as ChannelPath<T>;
 }
 
 /** Only a route from the product's own `pageRoute` has a `hash`. */
@@ -95,17 +87,25 @@ function getSubjectSearch({ productType, subjectId, threadId }: ProductLocation)
   return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && threadToOpen ? { [hostParam]: threadToOpen } : {}) };
 }
 
+/** @public */
+export function getNearestAncestorRoute(channel: EnrichedChannel & { organizationId: string }): EntityRoute {
+  const { entityType, organizationId } = channel;
+  const [nearest] = hierarchy.resolveNonNullAncestors(entityType, channel);
+  return getChannelPageRoute({ organizationId, channelType: nearest.type, channelId: nearest.id });
+}
+
 export function getChannelPageRoute({ organizationId, channelType, channelId }: ChannelLocation): ChannelRoute {
   const channel = findInCache<EnrichedChannel>(channelType, channelId);
   if (channel) return resolveChannelRoute(channel);
   return buildChannelRoute(channelType, organizationId, channelId);
 }
 
-const isRoutePath = (path: string): path is NonNullable<EntityRoute['to']> => path in getRouter().routesByPath;
+/** A route `head` reads the name from the query cache, which a rename updates. */
+export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
+  findInCache<EnrichedChannel>(entityType, id)?.name;
 
-/** The channel's page under `/embed`, which an LTI platform shows in its frame; the organization's for a channel type without one. */
-export function getEmbeddedChannelRoute({ organizationId, channelType, channelId }: ChannelLocation): EntityRoute {
-  const ownPath = `/embed${getChannelPath(channelType)}`;
-  if (isRoutePath(ownPath)) return { ...buildChannelRoute(channelType, organizationId, channelId), to: ownPath };
-  return { ...buildChannelRoute('organization', organizationId, organizationId), to: '/embed/@{$organizationSlug}/organization' };
-}
+/** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
+export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewOptions } = {
+  hash: 'pt',
+  hashScrollIntoView: { block: 'start', behavior: 'instant' },
+};

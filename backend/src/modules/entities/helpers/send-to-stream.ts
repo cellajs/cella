@@ -35,37 +35,17 @@ export interface StreamSubscriber {
 /** Minimal subscriber fields needed for permission checks. */
 export type SubscriberAccess = Pick<StreamSubscriber, 'userId' | 'memberships'>;
 
-/**
- * Evaluates `action` permission on `row` for each subscriber; invalid memberships deny only that subscriber, and errors deny all.
- * @returns Decisions aligned with `subscribers`.
- */
-export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
-  const accesses = accessesOf(subscribers);
-  try {
-    return checkAccessPerActor(accesses, action, row);
-  } catch {
-    log.error('Stream access decision failed; denying all', { entityType: row.entityType, subjectId: row.id, action });
-    return accesses.map(() => false);
-  }
-}
+/** Broadcasts readable rows from a product event to subscribers in its organization. */
+export async function sendChange(event: ProductActivityEvent): Promise<void> {
+  const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
+  if (subscribers.length === 0) return;
 
-// SSE subscribers always use sessions (never API keys or access tokens).
-function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
-}
-
-/** Returns true if a single subscriber can read `row` from `event`. */
-export function canReceiveProductEvent(subscriber: SubscriberAccess, event: ProductActivityEvent, row: PermissionRowData): boolean {
-  return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
-}
-
-/**
- * Whether each access may read a product row; an unpublished draft reaches no stream, its author's included.
- * @throws When the row cannot be checked: the caller's send fails, and the organization's streams close.
- */
-function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row: PermissionRowData): boolean[] {
-  if (isUnpublishedDraft(row)) return accesses.map(() => false);
-  return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row }));
+  await Promise.all(
+    readerFrames(subscribers, event).map(({ rows, readers }) => {
+      log.trace('Sending stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
+      return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows, readers.length) });
+    }),
+  );
 }
 
 /**
@@ -92,17 +72,18 @@ export function readerFrames<S extends SubscriberAccess>(
   return frames;
 }
 
-/** Broadcasts readable rows from a product event to subscribers in its organization. */
-export async function sendChange(event: ProductActivityEvent): Promise<void> {
-  const subscribers = streamSubscriberManager.getByTopic(organizationTopic(event.organizationId));
-  if (subscribers.length === 0) return;
+// SSE subscribers always use sessions (never API keys or access tokens).
+function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
+  return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
+}
 
-  await Promise.all(
-    readerFrames(subscribers, event).map(({ rows, readers }) => {
-      log.trace('Sending stream change', { action: event.action, rowCount: rows.length, subscriberCount: readers.length });
-      return sendToSubscribers(readers, { event: 'change', data: buildStreamChange(event, rows, readers.length) });
-    }),
-  );
+/**
+ * Whether each access may read a product row; an unpublished draft reaches no stream, its author's included.
+ * @throws When the row cannot be checked: the caller's send fails, and the organization's streams close.
+ */
+function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row: PermissionRowData): boolean[] {
+  if (isUnpublishedDraft(row)) return accesses.map(() => false);
+  return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row }));
 }
 
 /**
@@ -133,4 +114,23 @@ export async function sendMoveOuts(event: ProductActivityEvent): Promise<void> {
       return sendToSubscribers(recipients, { event: 'change', data: buildMoveOut(event, rows, recipients.length) });
     }),
   );
+}
+
+/** Returns true if a single subscriber can read `row` from `event`. */
+export function canReceiveProductEvent(subscriber: SubscriberAccess, event: ProductActivityEvent, row: PermissionRowData): boolean {
+  return rowReadDecisions(accessesOf([subscriber]), event.entityType, row)[0];
+}
+
+/**
+ * Evaluates `action` permission on `row` for each subscriber; invalid memberships deny only that subscriber, and errors deny all.
+ * @returns Decisions aligned with `subscribers`.
+ */
+export function accessDecisions(subscribers: readonly SubscriberAccess[], action: EntityActionType, row: RowToCheck): boolean[] {
+  const accesses = accessesOf(subscribers);
+  try {
+    return checkAccessPerActor(accesses, action, row);
+  } catch {
+    log.error('Stream access decision failed; denying all', { entityType: row.entityType, subjectId: row.id, action });
+    return accesses.map(() => false);
+  }
 }

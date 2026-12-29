@@ -33,24 +33,6 @@ export function unsavedFormIdOf(meta: MutationMeta | undefined) {
   return meta.unsavedFormId ?? (typeof draftFormId === 'string' ? draftFormId : null);
 }
 
-/** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
-export function landRejectedValues(formId: string) {
-  if (closingCopies.has(formId)) return;
-  const { forms, resetForm, setForm } = unsavedStore.getState();
-  const keys = Object.keys(forms).filter((key) => key.startsWith(waitingPrefix(formId)));
-  const landing = forms[formId] ? undefined : keys[0];
-  if (landing) {
-    const values = forms[landing];
-    resetForm(landing);
-    setForm(formId, values);
-  }
-  for (const key of keys) {
-    const settle = settleByUnsavedKey.get(key);
-    settleByUnsavedKey.delete(key);
-    settle?.(key === landing);
-  }
-}
-
 /** Counts a submitted copy of a form as closing until the returned release, which lets its waiting creates land. */
 export function holdRejectedValues(formId: string) {
   closingCopies.set(formId, (closingCopies.get(formId) ?? 0) + 1);
@@ -84,4 +66,22 @@ export function restoreRejectedValues(formId: string, values: { id: string } & R
   };
   const unsubscribe = unsavedStore.persist.onFinishHydration(storeOnce);
   const timer = setTimeout(storeOnce, longWaitMs);
+}
+
+/** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
+export function landRejectedValues(formId: string) {
+  if (closingCopies.has(formId)) return;
+  const { forms, resetForm, setForm } = unsavedStore.getState();
+  const keys = Object.keys(forms).filter((key) => key.startsWith(waitingPrefix(formId)));
+  const landing = forms[formId] ? undefined : keys[0];
+  if (landing) {
+    const values = forms[landing];
+    resetForm(landing);
+    setForm(formId, values);
+  }
+  for (const key of keys) {
+    const settle = settleByUnsavedKey.get(key);
+    settleByUnsavedKey.delete(key);
+    settle?.(key === landing);
+  }
 }

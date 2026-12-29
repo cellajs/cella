@@ -34,10 +34,6 @@ interface PagesTableBarProps {
   columnState: ColumnState<PageTreeRow>;
 }
 
-export function PagesTableBar({ total, searchVars, filters, columnState }: PagesTableBarProps) {
-  return <TableBarShell {...{ filters, searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
-}
-
 /** Edits persist to frontmatter in development; production content is read-only. */
 export function PagesTable() {
   const { t } = useTranslation();
@@ -123,4 +119,8 @@ export function PagesTable() {
       </SearchScope>
     </FocusViewContainer>
   );
+}
+
+export function PagesTableBar({ total, searchVars, filters, columnState }: PagesTableBarProps) {
+  return <TableBarShell {...{ filters, searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
 }

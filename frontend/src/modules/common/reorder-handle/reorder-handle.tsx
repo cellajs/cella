@@ -19,24 +19,6 @@ export interface ReorderPosition {
 let followedId: string | null = null;
 let isListening = false;
 
-/** Keeps focus on the handle of `id` through the render its move causes, e.g. after a pointer drop. */
-export function followReorderFocus(id: string) {
-  followedId = id;
-  if (isListening) return;
-  isListening = true;
-  document.addEventListener('pointerdown', () => stopFollowing(null), { capture: true });
-}
-
-function stopFollowing(id: string | null) {
-  if (id === null || followedId === id) followedId = null;
-}
-
-const stepKeys: Record<'vertical' | 'horizontal', Partial<Record<string, Step>>> = {
-  vertical: { ArrowUp: -1, ArrowDown: 1 },
-  horizontal: { ArrowLeft: -1, ArrowRight: 1 },
-};
-const shiftKeys: Partial<Record<string, Step>> = { ArrowLeft: -1, ArrowRight: 1 };
-
 interface ReorderHandleProps {
   /** Must stay stable across renders for focus to follow the item to its new place. */
   id: string;
@@ -62,6 +44,12 @@ interface ReorderHandleProps {
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
+
+const stepKeys: Record<'vertical' | 'horizontal', Partial<Record<string, Step>>> = {
+  vertical: { ArrowUp: -1, ArrowDown: 1 },
+  horizontal: { ArrowLeft: -1, ArrowRight: 1 },
+};
+const shiftKeys: Partial<Record<string, Step>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 /** The caller registers the pointer drag; with increased contrast, a click opens a menu of moves (WCAG 2.5.7). */
 export function ReorderHandle({
@@ -245,4 +233,16 @@ export function ReorderHandle({
       {description}
     </>
   );
+}
+
+function stopFollowing(id: string | null) {
+  if (id === null || followedId === id) followedId = null;
+}
+
+/** Keeps focus on the handle of `id` through the render its move causes, e.g. after a pointer drop. */
+export function followReorderFocus(id: string) {
+  followedId = id;
+  if (isListening) return;
+  isListening = true;
+  document.addEventListener('pointerdown', () => stopFollowing(null), { capture: true });
 }

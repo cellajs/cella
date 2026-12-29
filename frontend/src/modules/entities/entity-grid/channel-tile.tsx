@@ -33,6 +33,26 @@ interface ChannelTileCardProps {
   children: ReactNode;
 }
 
+interface ChannelTileProps {
+  entity: ChannelTileEntity;
+  /** Default: `<ChannelTileMembership />`; a grid of another user's channels passes `null`. */
+  membership?: ReactNode;
+}
+
+/** The default tile, composed from the parts. */
+export function ChannelTile({ entity, membership }: ChannelTileProps) {
+  return (
+    <ChannelTileCard entity={entity}>
+      <ChannelTileBanner overlay={<ChannelTileMembers />} />
+      <ChannelTileFooter>
+        <ChannelTileDescription />
+        {membership === undefined ? <ChannelTileMembership /> : membership}
+        <ChannelTileMemberCount />
+      </ChannelTileFooter>
+    </ChannelTileCard>
+  );
+}
+
 /** Hands the entity to its parts, and draws the tile link's focus ring and press state. */
 export function ChannelTileCard({ entity, className, children }: ChannelTileCardProps) {
   return (
@@ -91,13 +111,6 @@ function TileLink({ className, children }: { className?: string; children: React
     >
       {children}
     </Link>
-  );
-}
-
-/** A banner-less tile: one linked row holding `children`. */
-export function ChannelTileRow({ children }: { children?: ReactNode }) {
-  return (
-    <TileLink className="hover:bg-hover flex w-full items-center gap-3 p-3 transition-colors sm:p-6">{children ?? <ChannelTileHeading />}</TileLink>
   );
 }
 
@@ -169,34 +182,6 @@ function TileCount({ icon: Icon, count, resource }: TileCountProps) {
   );
 }
 
-interface ChannelTileMemberCountProps {
-  /** Counts only this role's members (default: all members). */
-  countRole?: EntityRole;
-}
-
-export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProps) {
-  const { t } = useTranslation();
-  const entity = useTileEntity();
-  const membership = entity.included?.counts?.membership;
-  if (!membership) return null;
-  const memberCount = countRole ? (membership[countRole] ?? 0) : membership.total;
-
-  return (
-    // As tall as the joined button beside it: a tile without that button keeps its height
-    <span className="text-muted-foreground ms-auto inline-flex min-h-9 items-center gap-2 text-xs whitespace-nowrap sm:text-sm">
-      <TileCount icon={UsersIcon} count={memberCount} resource={t(`c:${countRole ?? 'member'}`, { count: memberCount })} />
-      {isUnpublishedDraft(entity) && !!membership.pending && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>
-            {formatCount(membership.pending)} {t('c:pending').toLowerCase()}
-          </span>
-        </>
-      )}
-    </span>
-  );
-}
-
 /** Banner overlay of the member previews a row read with `include=members` carries. */
 export function ChannelTileMembers() {
   const entity = useTileEntity();
@@ -210,22 +195,6 @@ export function ChannelTileMembers() {
     <div className="pointer-events-none absolute inset-x-0 top-0 bottom-14 flex items-center justify-center [&_button]:pointer-events-auto">
       <MemberAvatarGroup members={members} total={total} itemClassName="size-8 sm:size-10" />
     </div>
-  );
-}
-
-/** Banner overlay linking to the parent channel. */
-export function ChannelTileParentChip({ parent }: { parent: EnrichedChannel | null | undefined }) {
-  const { t } = useTranslation();
-  if (!parent) return null;
-  return (
-    <Link
-      {...getChannelRoute(parent)}
-      {...pageTopHashNav}
-      draggable={false}
-      className="focus-effect bg-background/60 link-reveal absolute top-2 right-2 max-w-40 truncate rounded px-1.5 py-0.5 text-xs backdrop-blur-xs"
-    >
-      {t('c:in_channel', { name: parent.name })}
-    </Link>
   );
 }
 
@@ -268,22 +237,53 @@ export function ChannelTileMembership({ fallback = null }: { fallback?: ReactNod
   return fallback;
 }
 
-interface ChannelTileProps {
-  entity: ChannelTileEntity;
-  /** Default: `<ChannelTileMembership />`; a grid of another user's channels passes `null`. */
-  membership?: ReactNode;
+interface ChannelTileMemberCountProps {
+  /** Counts only this role's members (default: all members). */
+  countRole?: EntityRole;
 }
 
-/** The default tile, composed from the parts. */
-export function ChannelTile({ entity, membership }: ChannelTileProps) {
+export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProps) {
+  const { t } = useTranslation();
+  const entity = useTileEntity();
+  const membership = entity.included?.counts?.membership;
+  if (!membership) return null;
+  const memberCount = countRole ? (membership[countRole] ?? 0) : membership.total;
+
   return (
-    <ChannelTileCard entity={entity}>
-      <ChannelTileBanner overlay={<ChannelTileMembers />} />
-      <ChannelTileFooter>
-        <ChannelTileDescription />
-        {membership === undefined ? <ChannelTileMembership /> : membership}
-        <ChannelTileMemberCount />
-      </ChannelTileFooter>
-    </ChannelTileCard>
+    // As tall as the joined button beside it: a tile without that button keeps its height
+    <span className="text-muted-foreground ms-auto inline-flex min-h-9 items-center gap-2 text-xs whitespace-nowrap sm:text-sm">
+      <TileCount icon={UsersIcon} count={memberCount} resource={t(`c:${countRole ?? 'member'}`, { count: memberCount })} />
+      {isUnpublishedDraft(entity) && !!membership.pending && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>
+            {formatCount(membership.pending)} {t('c:pending').toLowerCase()}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** A banner-less tile: one linked row holding `children`. */
+export function ChannelTileRow({ children }: { children?: ReactNode }) {
+  return (
+    <TileLink className="hover:bg-hover flex w-full items-center gap-3 p-3 transition-colors sm:p-6">{children ?? <ChannelTileHeading />}</TileLink>
+  );
+}
+
+/** Banner overlay linking to the parent channel. */
+export function ChannelTileParentChip({ parent }: { parent: EnrichedChannel | null | undefined }) {
+  const { t } = useTranslation();
+  if (!parent) return null;
+  return (
+    <Link
+      {...getChannelRoute(parent)}
+      {...pageTopHashNav}
+      draggable={false}
+      className="focus-effect bg-background/60 link-reveal absolute top-2 right-2 max-w-40 truncate rounded px-1.5 py-0.5 text-xs backdrop-blur-xs"
+    >
+      {t('c:in_channel', { name: parent.name })}
+    </Link>
   );
 }

@@ -35,6 +35,41 @@ export interface CanRow {
 // A new row's id matches no membership: one fixed id spares generating an id per call.
 const newRowId = 'new';
 
+/** The check {@link useCan} returns. */
+export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
+
+/** Asks the permission engine what the user may do; the backend decides. */
+export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}): CanCheck {
+  const access = useUserAccess();
+
+  /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */
+  return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
+    if (!access || !canAccess(access, action, entityType, row)) return false;
+    if (ignoreArchive) return true;
+    const toCheck = toCheckFor(entityType, row);
+    return !!toCheck && !isBlockedByArchive(action, toCheck, archivedChannelIds(row));
+  };
+}
+
+/** The signed-in user's access over their memberships; no user is a visitor. */
+export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
+  user ? sessionAccess(user.id, memberships) : { visitor: true };
+
+/** The signed-in user's access, null while their memberships load. */
+function useUserAccess(): Access | null {
+  const user = useUserStore((state) => state.user);
+  const { data: myMemberships } = useQuery({ ...myMembershipsQueryOptions(), enabled: !!user });
+
+  if (user && !myMemberships) return null;
+  return userAccess(user, myMemberships?.results ?? []);
+}
+
+/** The engine's decision without the archive rule, for code outside React. */
+export function canAccess(access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean {
+  const toCheck = toCheckFor(entityType, row);
+  return !!toCheck && checkAccess(access, action, toCheck).allowed;
+}
+
 /**
  * `row` itself, or a new `entityType` row homed at `row`; null when `entityType` has no place under `row`.
  * @throws MissingAncestorError when the row lacks an ancestor id column
@@ -63,32 +98,6 @@ export function archivedChannelIds(row: CanRow): ReadonlySet<string> {
   return new Set([...own, ...above]);
 }
 
-/** The engine's decision without the archive rule, for code outside React. */
-export function canAccess(access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean {
-  const toCheck = toCheckFor(entityType, row);
-  return !!toCheck && checkAccess(access, action, toCheck).allowed;
-}
-
-/** The signed-in user's access over their memberships; no user is a visitor. */
-export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
-  user ? sessionAccess(user.id, memberships) : { visitor: true };
-
-/** The check {@link useCan} returns. */
-export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
-
-/** Asks the permission engine what the user may do; the backend decides. */
-export function useCan({ ignoreArchive }: { ignoreArchive?: boolean } = {}): CanCheck {
-  const access = useUserAccess();
-
-  /** Whether the user may take `action` on `row` or on a new `entityType` row homed at it; `user` means its people. */
-  return (action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
-    if (!access || !canAccess(access, action, entityType, row)) return false;
-    if (ignoreArchive) return true;
-    const toCheck = toCheckFor(entityType, row);
-    return !!toCheck && !isBlockedByArchive(action, toCheck, archivedChannelIds(row));
-  };
-}
-
 /** Whether the user may assign `role` on the channel `row`; mirrors the backend's `requireRoleAssignment`. */
 export function useCanAssignRole() {
   const access = useUserAccess();
@@ -97,15 +106,6 @@ export function useCanAssignRole() {
     const toCheck = toCheckFor(row.entityType, row);
     return !!access && !!toCheck && checkRoleAssignment(access, { channel: toCheck, role, action: 'update' });
   };
-}
-
-/** The signed-in user's access, null while their memberships load. */
-function useUserAccess(): Access | null {
-  const user = useUserStore((state) => state.user);
-  const { data: myMemberships } = useQuery({ ...myMembershipsQueryOptions(), enabled: !!user });
-
-  if (user && !myMemberships) return null;
-  return userAccess(user, myMemberships?.results ?? []);
 }
 
 /** Null when the memberships cannot be read, e.g. offline with none cached: the caller lets the user through. */

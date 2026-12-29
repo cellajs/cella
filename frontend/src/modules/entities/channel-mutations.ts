@@ -18,18 +18,6 @@ interface CreateResponse<TRow> extends Pick<BatchRejections, 'rejectionReasons'>
   results: TRow[];
 }
 
-/** @public */
-export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: CreateResponse<TRow>, entityType: ChannelEntityType): TRow {
-  const [created] = results;
-  if (created) return created;
-  if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
-  throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
-}
-
-const channelIdColumns = hierarchy.channelTypes.map((type) => entityIdColumnKey(type));
-
-const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
-
 export function channelCreateOptions<TRow extends { id: string; included: ChannelIncluded }, TVariables>(
   entityType: ChannelEntityType,
   send: (variables: TVariables) => Promise<CreateResponse<TRow>>,
@@ -55,6 +43,10 @@ export function channelCreateOptions<TRow extends { id: string; included: Channe
   };
 }
 
+const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+const channelIdColumns = hierarchy.channelTypes.map((type) => entityIdColumnKey(type));
+
 /**
  * Whether a cached channel list with these filters shows a channel its user just created.
  * A list of another channel, another member or another role does not, and a list that searches waits for its refetch.
@@ -64,6 +56,14 @@ function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<s
   if (isSet(filters.memberUserId) && filters.memberUserId !== membership?.userId) return false;
   if (isSet(filters.role) && filters.role !== membership?.role) return false;
   return channelIdColumns.every((column) => !isSet(filters[column]) || filters[column] === row[column]);
+}
+
+/** @public */
+export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: CreateResponse<TRow>, entityType: ChannelEntityType): TRow {
+  const [created] = results;
+  if (created) return created;
+  if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
+  throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 
 /** The `channel.updated` signal refetches the row's other caches, in the writer's browser tab too. */

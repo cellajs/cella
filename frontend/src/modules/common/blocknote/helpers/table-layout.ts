@@ -3,29 +3,17 @@
 // Slots a layout visits at most: spans of hundreds of columns over thousands of rows would take the paste minutes.
 const maxSlots = 1_000_000;
 
-/** Row groups as CSS draws them: the first head, the rest in markup order (loose rows too), the first foot. */
-export function rowGroups(table: HTMLTableElement) {
-  let head: HTMLTableRowElement[] | undefined;
-  let foot: HTMLTableRowElement[] | undefined;
-  const groups: HTMLTableRowElement[][] = [];
-  let outside: HTMLTableRowElement[] | undefined;
-  for (const child of table.children) {
-    if (child instanceof HTMLTableRowElement) {
-      if (!outside) {
-        outside = [];
-        groups.push(outside);
-      }
-      outside.push(child);
-      continue;
-    }
-    if (!(child instanceof HTMLTableSectionElement)) continue;
-    outside = undefined;
-    const rows = [...child.rows];
-    if (child.tagName === 'THEAD' && !head) head = rows;
-    else if (child.tagName === 'TFOOT' && !foot) foot = rows;
-    else groups.push(rows);
-  }
-  return [...(head ? [head] : []), ...groups, ...(foot ? [foot] : [])];
+/** Each cell at the slot a browser starts it in, undefined elsewhere; undefined past `maxSlots`. */
+export function tableLayout(table: HTMLTableElement): (HTMLTableCellElement | undefined)[][] | undefined {
+  // A cell starts at the first slot it covers, read row by row
+  const started = new Set<HTMLTableCellElement>();
+  return tableSlots(table)?.slots.map((row) =>
+    row.map((cell) => {
+      if (!cell || started.has(cell)) return undefined;
+      started.add(cell);
+      return cell;
+    }),
+  );
 }
 
 /** The cell covering each slot in a browser's layout of the table; undefined past `maxSlots`. */
@@ -70,15 +58,27 @@ export function tableSlots(table: HTMLTableElement) {
   return { rows: keptRows.map((y) => rows[y]), slots: keptRows.map((y) => keptColumns.map((x) => owners[y][x])) };
 }
 
-/** Each cell at the slot a browser starts it in, undefined elsewhere; undefined past `maxSlots`. */
-export function tableLayout(table: HTMLTableElement): (HTMLTableCellElement | undefined)[][] | undefined {
-  // A cell starts at the first slot it covers, read row by row
-  const started = new Set<HTMLTableCellElement>();
-  return tableSlots(table)?.slots.map((row) =>
-    row.map((cell) => {
-      if (!cell || started.has(cell)) return undefined;
-      started.add(cell);
-      return cell;
-    }),
-  );
+/** Row groups as CSS draws them: the first head, the rest in markup order (loose rows too), the first foot. */
+export function rowGroups(table: HTMLTableElement) {
+  let head: HTMLTableRowElement[] | undefined;
+  let foot: HTMLTableRowElement[] | undefined;
+  const groups: HTMLTableRowElement[][] = [];
+  let outside: HTMLTableRowElement[] | undefined;
+  for (const child of table.children) {
+    if (child instanceof HTMLTableRowElement) {
+      if (!outside) {
+        outside = [];
+        groups.push(outside);
+      }
+      outside.push(child);
+      continue;
+    }
+    if (!(child instanceof HTMLTableSectionElement)) continue;
+    outside = undefined;
+    const rows = [...child.rows];
+    if (child.tagName === 'THEAD' && !head) head = rows;
+    else if (child.tagName === 'TFOOT' && !foot) foot = rows;
+    else groups.push(rows);
+  }
+  return [...(head ? [head] : []), ...groups, ...(foot ? [foot] : [])];
 }

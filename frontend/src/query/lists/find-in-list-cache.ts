@@ -7,6 +7,10 @@ import { queryClient } from '~/query/query-client';
 
 type Matcher<T> = string | ((item: T) => boolean);
 
+export function findInCache<T extends { id: string }>(entityType: EntityType, matcher: Matcher<T>): T | undefined {
+  return findCachedEntry(entityType, matcher)?.item;
+}
+
 /** Also returns the holding query's `dataUpdatedAt`, to prime a detail query as old as its source. */
 export function findCachedEntry<T extends { id: string }>(
   entityType: EntityType,
@@ -33,10 +37,6 @@ export function findCachedEntry<T extends { id: string }>(
   }
 
   return undefined;
-}
-
-export function findInCache<T extends { id: string }>(entityType: EntityType, matcher: Matcher<T>): T | undefined {
-  return findCachedEntry(entityType, matcher)?.item;
 }
 
 /** Primes a detail query as old as the query holding the row: primed data without its age counts as fresh when it mounts. */

@@ -12,26 +12,10 @@ export interface RepoLinkOptions {
   docRoutes?: Readonly<Record<string, string>>;
 }
 
-/**
- * Maps a repo doc's relative link to the target's docs route, else to its GitHub blob URL.
- * @returns null when the target is outside the repo or missing, or has no docs route and no repo URL.
- */
-export function relativeRepoLink(
-  { repoRoot, repoUrl, docRoutes = {} }: RepoLinkOptions,
-  docDir: string,
-  url: string,
-  routeUrl = (route: string) => route,
-): string | null {
-  const [target, hash] = url.split('#');
-  const abs = path.resolve(docDir, target);
-  const rel = path.relative(repoRoot, abs).replaceAll(path.sep, '/');
-  if (rel.startsWith('..') || !existsSync(abs)) return null;
-  const suffix = hash ? `#${hash}` : '';
-  const docsRoute = docRoutes[rel];
-  if (docsRoute) return `${routeUrl(docsRoute)}${suffix}`;
-  if (!repoUrl) return null;
-  return `${repoUrl.replace(/\/+$/, '')}/blob/main/${rel}${suffix}`;
-}
+// `dir/file.ext` with a known source extension, optionally `:12` or `:12-20`.
+const repoPathPattern = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml))(?::(\d+)(?:-(\d+))?)?$/;
+// The trailing slash in `dir/` marks an explicit directory reference.
+const repoDirPattern = /^([\w.][\w./-]*)\/$/;
 
 interface MdNode {
   type: string;
@@ -39,11 +23,6 @@ interface MdNode {
   url?: string;
   children?: MdNode[];
 }
-
-// `dir/file.ext` with a known source extension, optionally `:12` or `:12-20`.
-const repoPathPattern = /^([\w.][\w./-]*\.(?:tsx?|jsx?|mjs|cjs|json|ya?ml|css|md|sh|toml))(?::(\d+)(?:-(\d+))?)?$/;
-// The trailing slash in `dir/` marks an explicit directory reference.
-const repoDirPattern = /^([\w.][\w./-]*)\/$/;
 
 /** Links existing repo paths in inline code and rewrites relative links in imported repo docs. */
 export function remarkLinkRepoPaths(options: RepoLinkOptions) {
@@ -102,6 +81,27 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
     };
     walk(tree, false);
   };
+}
+
+/**
+ * Maps a repo doc's relative link to the target's docs route, else to its GitHub blob URL.
+ * @returns null when the target is outside the repo or missing, or has no docs route and no repo URL.
+ */
+export function relativeRepoLink(
+  { repoRoot, repoUrl, docRoutes = {} }: RepoLinkOptions,
+  docDir: string,
+  url: string,
+  routeUrl = (route: string) => route,
+): string | null {
+  const [target, hash] = url.split('#');
+  const abs = path.resolve(docDir, target);
+  const rel = path.relative(repoRoot, abs).replaceAll(path.sep, '/');
+  if (rel.startsWith('..') || !existsSync(abs)) return null;
+  const suffix = hash ? `#${hash}` : '';
+  const docsRoute = docRoutes[rel];
+  if (docsRoute) return `${routeUrl(docsRoute)}${suffix}`;
+  if (!repoUrl) return null;
+  return `${repoUrl.replace(/\/+$/, '')}/blob/main/${rel}${suffix}`;
 }
 
 interface IntroNode {

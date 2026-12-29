@@ -47,40 +47,6 @@ const txBuffer = new TransactionBuffer((changes) => flushBuffer.enqueue(changes)
 /** Count of in-flight data message handlers. */
 let inFlightMessages = 0;
 
-/** Per-transaction change counter (kept and suppressed) used as deterministic change index. */
-let changesInTransaction = 0;
-
-/** Monotonic subscription counter to detect stale handlers after reconnect. */
-let subscriptionCount = 0;
-
-/**
- * Acknowledges the latest keepalive LSN when idle and ahead, otherwise repeats the last acknowledged one (0/0 before the first).
- * Call from a timer: queued messages reach their handlers in microtasks, so none waits unseen while CDC looks idle.
- */
-export async function acknowledgeStatus(): Promise<void> {
-  const { lastKeepaliveLsn } = replicationState;
-  const lastAckedLsn = replicationState.lastAckedLsn ?? '0/00000000';
-  const idle = inFlightMessages === 0 && !txBuffer.isBuffering && flushBuffer.isIdle;
-
-  // Keepalive LSN marks the end of streamed WAL, never inside an unstreamed commit.
-  if (idle && lastKeepaliveLsn && lsnToBigInt(lastKeepaliveLsn) > lsnToBigInt(lastAckedLsn)) {
-    if (await acknowledgePosition(lastKeepaliveLsn)) replicationState.clearFailure();
-    return;
-  }
-  await replicationState.client?.acknowledge(lastAckedLsn);
-}
-
-/** Parses a Postgres LSN (e.g. `16/B374D848`) into a 64-bit byte offset. */
-function lsnToBigInt(lsn: string): bigint {
-  const [high = '0', low = '0'] = lsn.split('/');
-  return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
-}
-
-/** Returns true if the current subscription ended due to a flush or handler failure. */
-export function flushHasFailed(): boolean {
-  return flushBuffer.failed;
-}
-
 /** Collects pgoutput messages for the active subscription and hands committed transactions to the flush buffer. */
 export async function collectMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
   // Ignore remaining queued messages after failure; the next subscription replays them.
@@ -95,6 +61,12 @@ export async function collectMessage(lsn: string, msg: Pgoutput.Message): Promis
     inFlightMessages -= 1;
   }
 }
+
+/** Per-transaction change counter (kept and suppressed) used as deterministic change index. */
+let changesInTransaction = 0;
+
+/** Monotonic subscription counter to detect stale handlers after reconnect. */
+let subscriptionCount = 0;
 
 async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
   switch (msg.tag) {
@@ -182,6 +154,34 @@ async function replaceDiscardedTransaction(discarded: DiscardedTransaction, comm
 
 function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
+}
+
+/**
+ * Acknowledges the latest keepalive LSN when idle and ahead, otherwise repeats the last acknowledged one (0/0 before the first).
+ * Call from a timer: queued messages reach their handlers in microtasks, so none waits unseen while CDC looks idle.
+ */
+export async function acknowledgeStatus(): Promise<void> {
+  const { lastKeepaliveLsn } = replicationState;
+  const lastAckedLsn = replicationState.lastAckedLsn ?? '0/00000000';
+  const idle = inFlightMessages === 0 && !txBuffer.isBuffering && flushBuffer.isIdle;
+
+  // Keepalive LSN marks the end of streamed WAL, never inside an unstreamed commit.
+  if (idle && lastKeepaliveLsn && lsnToBigInt(lastKeepaliveLsn) > lsnToBigInt(lastAckedLsn)) {
+    if (await acknowledgePosition(lastKeepaliveLsn)) replicationState.clearFailure();
+    return;
+  }
+  await replicationState.client?.acknowledge(lastAckedLsn);
+}
+
+/** Parses a Postgres LSN (e.g. `16/B374D848`) into a 64-bit byte offset. */
+function lsnToBigInt(lsn: string): bigint {
+  const [high = '0', low = '0'] = lsn.split('/');
+  return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
+}
+
+/** Returns true if the current subscription ended due to a flush or handler failure. */
+export function flushHasFailed(): boolean {
+  return flushBuffer.failed;
 }
 
 /** Runs `fn` exclusively between flushes. */

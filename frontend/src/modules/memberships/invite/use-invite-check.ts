@@ -34,29 +34,6 @@ interface OutcomeViewOptions {
   draft?: boolean;
 }
 
-/** View of a checked address. */
-export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView {
-  if (outcome?.outcome === 'member') {
-    // A role's own wording is the key's `context` entry in the locale
-    const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
-    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
-  }
-  if (outcome?.outcome === 'declined') {
-    const { declinedAt } = outcome;
-    const word = t('c:invite_state_declined', { date: day(declinedAt) });
-    const note = lowercaseLabel(t('c:invite_state_no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
-    return { group: 'out', variant: 'warning', word, note, fact: note };
-  }
-  if (outcome?.outcome !== 'resend') {
-    const note = lowercaseLabel(t(draft ? 'c:invite_state_on_publish' : 'c:invite_state_gets_invitation'));
-    return { group: 'new', variant: 'success', word: t('c:invite_state_new'), note };
-  }
-
-  const word = t('c:invite_state_invited', { date: day(outcome.invitedAt) }).trim();
-  const note = lowercaseLabel(t(draft ? 'c:invite_state_no_email_before_publish' : 'c:invite_state_gets_email_again'));
-  return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
-}
-
 /** What an invite would do with each address. */
 export function useInviteCheck(
   channel: EnrichedChannel,
@@ -107,6 +84,29 @@ function unparsedView(text: string, t: TFunction): InviteView {
     return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
   }
   return { group: 'fix', variant: 'destructive', word: t('c:invite_state_not_address'), note: lowercaseLabel(t('c:invite_state_edit_or_remove')) };
+}
+
+/** View of a checked address. */
+export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView {
+  if (outcome?.outcome === 'member') {
+    // A role's own wording is the key's `context` entry in the locale
+    const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
+    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
+  }
+  if (outcome?.outcome === 'declined') {
+    const { declinedAt } = outcome;
+    const word = t('c:invite_state_declined', { date: day(declinedAt) });
+    const note = lowercaseLabel(t('c:invite_state_no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
+    return { group: 'out', variant: 'warning', word, note, fact: note };
+  }
+  if (outcome?.outcome !== 'resend') {
+    const note = lowercaseLabel(t(draft ? 'c:invite_state_on_publish' : 'c:invite_state_gets_invitation'));
+    return { group: 'new', variant: 'success', word: t('c:invite_state_new'), note };
+  }
+
+  const word = t('c:invite_state_invited', { date: day(outcome.invitedAt) }).trim();
+  const note = lowercaseLabel(t(draft ? 'c:invite_state_no_email_before_publish' : 'c:invite_state_gets_email_again'));
+  return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
 }
 
 export type InviteCheck = ReturnType<typeof useInviteCheck>;

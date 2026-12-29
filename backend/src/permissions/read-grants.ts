@@ -18,18 +18,6 @@ import { publishedWhere } from '#/db/utils/draft-rows';
 export type ChannelRow = { id: string } & Partial<ChannelIdColumns>;
 
 /**
- * A channel's id and the ids of the channels above it, keyed by channel type.
- * @throws Error for a row that identifies no organization: a narrowed select must not read as a channel in no organization.
- */
-export function channelIdsAt(channelType: ChannelEntityType, channel: ChannelRow) {
-  const organization = channelType === 'organization' ? channel.id : channel.organizationId;
-  if (!organization) throw new Error(`[Permission] A ${channelType} row without its organization id: every read of its counts selects it.`);
-  const idAt: Partial<Record<string, string | null>> = { [channelType]: channel.id };
-  for (const above of hierarchy.getOrderedAncestors(channelType)) idAt[above] = channel[entityIdColumnKey(above)];
-  return { ...idAt, organization };
-}
-
-/**
  * Grants as SQL over a table of `entityType` rows, the same match the engine makes for one row.
  * An empty list matches no row: a missing grant never becomes a missing filter.
  * @param actorId - The actor a row condition identifies, absent for a visitor.
@@ -83,4 +71,16 @@ export function channelGrantsWhere({ read, drafts }: ChannelReadGrants, table: A
   const granted = grantsWhere(read, table, channelType, actorId);
   const shown = drafts && or(isNotNull(columnOf(table, 'publishedAt', 'draft rule')), grantsWhere(drafts, table, channelType, actorId));
   return and(granted, shown) ?? granted;
+}
+
+/**
+ * A channel's id and the ids of the channels above it, keyed by channel type.
+ * @throws Error for a row that identifies no organization: a narrowed select must not read as a channel in no organization.
+ */
+export function channelIdsAt(channelType: ChannelEntityType, channel: ChannelRow) {
+  const organization = channelType === 'organization' ? channel.id : channel.organizationId;
+  if (!organization) throw new Error(`[Permission] A ${channelType} row without its organization id: every read of its counts selects it.`);
+  const idAt: Partial<Record<string, string | null>> = { [channelType]: channel.id };
+  for (const above of hierarchy.getOrderedAncestors(channelType)) idAt[above] = channel[entityIdColumnKey(above)];
+  return { ...idAt, organization };
 }

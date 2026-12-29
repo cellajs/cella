@@ -18,63 +18,6 @@ interface StickyBoxProps extends Omit<ComponentProps<'div'>, 'ref'> {
 const stackVars = ['--sticky-stack-nav', '--sticky-stack-top'] as const;
 const stackPinVar = '--sticky-stack-pin';
 
-export function stackOffset(bar: HTMLElement, publishVar?: string) {
-  const barStyles = getComputedStyle(bar);
-  const read = (stackVar: string) => Number.parseFloat(barStyles.getPropertyValue(stackVar)) || 0;
-  return Math.max(...stackVars.filter((stackVar) => stackVar !== publishVar).map(read)) + read(stackPinVar);
-}
-
-/** `stackOffset` as a CSS length: an element that pins with it follows the variables without a rerender. */
-export function stackOffsetCss(publishVar?: string) {
-  const consumedVars = stackVars.filter((stackVar) => stackVar !== publishVar).map((stackVar) => `var(${stackVar}, 0px)`);
-  const stack = consumedVars.length > 1 ? `max(${consumedVars.join(', ')})` : (consumedVars[0] ?? '0px');
-  return publishVar === stackPinVar ? stack : `calc(${stack} + var(${stackPinVar}, 0px))`;
-}
-
-export function scrollToPinLine(node: HTMLElement) {
-  const scrollParent = getScrollParent(node);
-  const pinLine = viewportTopOf(scrollParent) + (Number.parseFloat(getComputedStyle(node).top) || 0);
-  const distance = node.getBoundingClientRect().top - pinLine;
-  if (distance > 0) scrollParent.scrollBy({ top: distance });
-}
-
-/** Pins the element in `ref` below the sticky stack; its parent keeps a viewport of height, or a narrowing list would pull it down. */
-export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boolean): CSSProperties | undefined {
-  useEffect(() => {
-    const bar = ref.current;
-    let host = bar?.parentElement;
-    while (host && getComputedStyle(host).display === 'contents') host = host.parentElement;
-    if (!enabled || !bar || !host) return;
-
-    const previous = {
-      pin: host.style.getPropertyValue(stackPinVar),
-      minHeight: host.style.getPropertyValue('min-height'),
-      overflowAnchor: host.style.getPropertyValue('overflow-anchor'),
-    };
-    host.style.setProperty('min-height', '100dvh');
-    // Scroll anchoring would slide the list under the pinned element when rows above it leave.
-    host.style.setProperty('overflow-anchor', 'none');
-
-    const stopPublishing = publishHeight(bar, host, stackPinVar);
-    return () => {
-      stopPublishing();
-      host.style.setProperty(stackPinVar, previous.pin);
-      host.style.setProperty('min-height', previous.minHeight);
-      host.style.setProperty('overflow-anchor', previous.overflowAnchor);
-    };
-  }, [ref, enabled]);
-
-  return enabled ? { position: 'sticky', top: stackOffsetCss(stackPinVar) } : undefined;
-}
-
-function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
-  const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
-  publish();
-  const observer = new ResizeObserver(publish);
-  observer.observe(bar);
-  return () => observer.disconnect();
-}
-
 /** `parked` hides the bar just above the pin line without a slide: the slide in starts there. */
 type HidePhase = 'flow' | 'parked' | 'pinned' | 'hidden';
 
@@ -171,6 +114,63 @@ export function StickyBox({ offsetTop = 0, hideWhenOutOfView, publishVar, childr
       </div>
     </>
   );
+}
+
+function publishHeight(bar: HTMLElement, host: HTMLElement, name: string) {
+  const publish = () => host.style.setProperty(name, `${bar.offsetHeight}px`);
+  publish();
+  const observer = new ResizeObserver(publish);
+  observer.observe(bar);
+  return () => observer.disconnect();
+}
+
+export function stackOffset(bar: HTMLElement, publishVar?: string) {
+  const barStyles = getComputedStyle(bar);
+  const read = (stackVar: string) => Number.parseFloat(barStyles.getPropertyValue(stackVar)) || 0;
+  return Math.max(...stackVars.filter((stackVar) => stackVar !== publishVar).map(read)) + read(stackPinVar);
+}
+
+/** `stackOffset` as a CSS length: an element that pins with it follows the variables without a rerender. */
+export function stackOffsetCss(publishVar?: string) {
+  const consumedVars = stackVars.filter((stackVar) => stackVar !== publishVar).map((stackVar) => `var(${stackVar}, 0px)`);
+  const stack = consumedVars.length > 1 ? `max(${consumedVars.join(', ')})` : (consumedVars[0] ?? '0px');
+  return publishVar === stackPinVar ? stack : `calc(${stack} + var(${stackPinVar}, 0px))`;
+}
+
+/** Pins the element in `ref` below the sticky stack; its parent keeps a viewport of height, or a narrowing list would pull it down. */
+export function useStackedPin(ref: RefObject<HTMLElement | null>, enabled: boolean): CSSProperties | undefined {
+  useEffect(() => {
+    const bar = ref.current;
+    let host = bar?.parentElement;
+    while (host && getComputedStyle(host).display === 'contents') host = host.parentElement;
+    if (!enabled || !bar || !host) return;
+
+    const previous = {
+      pin: host.style.getPropertyValue(stackPinVar),
+      minHeight: host.style.getPropertyValue('min-height'),
+      overflowAnchor: host.style.getPropertyValue('overflow-anchor'),
+    };
+    host.style.setProperty('min-height', '100dvh');
+    // Scroll anchoring would slide the list under the pinned element when rows above it leave.
+    host.style.setProperty('overflow-anchor', 'none');
+
+    const stopPublishing = publishHeight(bar, host, stackPinVar);
+    return () => {
+      stopPublishing();
+      host.style.setProperty(stackPinVar, previous.pin);
+      host.style.setProperty('min-height', previous.minHeight);
+      host.style.setProperty('overflow-anchor', previous.overflowAnchor);
+    };
+  }, [ref, enabled]);
+
+  return enabled ? { position: 'sticky', top: stackOffsetCss(stackPinVar) } : undefined;
+}
+
+export function scrollToPinLine(node: HTMLElement) {
+  const scrollParent = getScrollParent(node);
+  const pinLine = viewportTopOf(scrollParent) + (Number.parseFloat(getComputedStyle(node).top) || 0);
+  const distance = node.getBoundingClientRect().top - pinLine;
+  if (distance > 0) scrollParent.scrollBy({ top: distance });
 }
 // ISC License
 

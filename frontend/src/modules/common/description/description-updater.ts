@@ -16,6 +16,18 @@ interface DescribedEntity {
 /** The update mutation's `mutate`: the editor awaits no save, and a failed save reports itself. */
 type DescriptionMutation = (ops: { description: string }) => unknown;
 
+/** Called from `CollaborativeBlockNote`'s `onCommit`; an editor with derived fields or debounce composes the halves itself. */
+export function saveDescription(
+  entityType: ProductEntityType,
+  entity: DescribedEntity,
+  description: string,
+  collaborative: boolean,
+  update: DescriptionMutation,
+): Promise<void> | void {
+  if (collaborative) return patchCollaborativeDescription(entityType, entity, description);
+  return persistStandaloneDescription(entityType, entity, description, update);
+}
+
 /** Views render the query cache, not the Y.Doc: this patch shows the edit until the relay's row arrives over SSE. */
 export function patchCollaborativeDescription(entityType: ProductEntityType, entity: DescribedEntity, description: string): void {
   const keys = getEntityQueryKeys(entityType);
@@ -38,16 +50,4 @@ export async function persistStandaloneDescription(
   if (description === entity.description) return;
   if (!findInCache(entityType, entity.id)) return;
   await update({ description });
-}
-
-/** Called from `CollaborativeBlockNote`'s `onCommit`; an editor with derived fields or debounce composes the halves itself. */
-export function saveDescription(
-  entityType: ProductEntityType,
-  entity: DescribedEntity,
-  description: string,
-  collaborative: boolean,
-  update: DescriptionMutation,
-): Promise<void> | void {
-  if (collaborative) return patchCollaborativeDescription(entityType, entity, description);
-  return persistStandaloneDescription(entityType, entity, description, update);
 }

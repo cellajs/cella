@@ -15,22 +15,6 @@ const userAgentMaxLength = 512;
 
 const readMethods = new Set(['GET', 'HEAD']);
 
-/**
- * A read for an organization other than its page's, by the `/@<slug>` path in its `Referer`.
- * A `Referer` that is missing or cut to its origin counts as the person's read: retention ends an organization nobody was active in.
- */
-export function isBackgroundRead(
-  method: string,
-  referer: string | undefined,
-  { id, slug }: Pick<GuardVariables['organization'], 'id' | 'slug'>,
-): boolean {
-  const firstSegment = URL.parse(referer ?? '')
-    ?.pathname.toLowerCase()
-    .split('/')[1];
-  if (!firstSegment || !readMethods.has(method)) return false;
-  return firstSegment !== `@${slug}` && firstSegment !== `@${id}`;
-}
-
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
   organizationId?: string;
@@ -161,4 +145,20 @@ function isAppAccessToken(jwt: string) {
   } catch {
     return false;
   }
+}
+
+/**
+ * A read for an organization other than its page's, by the `/@<slug>` path in its `Referer`.
+ * A `Referer` that is missing or cut to its origin counts as the person's read: retention ends an organization nobody was active in.
+ */
+export function isBackgroundRead(
+  method: string,
+  referer: string | undefined,
+  { id, slug }: Pick<GuardVariables['organization'], 'id' | 'slug'>,
+): boolean {
+  const firstSegment = URL.parse(referer ?? '')
+    ?.pathname.toLowerCase()
+    .split('/')[1];
+  if (!firstSegment || !readMethods.has(method)) return false;
+  return firstSegment !== `@${slug}` && firstSegment !== `@${id}`;
 }

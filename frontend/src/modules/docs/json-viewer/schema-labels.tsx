@@ -4,15 +4,6 @@ import type { ComponentProps } from 'react';
 import { useJsonViewerContext } from '~/modules/docs/json-viewer/context';
 import { cn } from '~/utils/cn';
 
-/** A schema type word, as `code-theme.ts` colors a type. */
-export function SchemaType({ className, ...props }: ComponentProps<'span'>) {
-  return <span className={cn('text-code-type italic', className)} {...props} />;
-}
-
-export function SchemaBadge({ className, ...props }: ComponentProps<'span'>) {
-  return <span className={cn('rounded px-1 py-0.5 text-xs', className)} {...props} />;
-}
-
 export interface SchemaConstraints {
   maxLength?: number;
   minLength?: number;
@@ -70,4 +61,13 @@ export function SchemaLabels({ typeValue, refValue, contentTypeValue, hasAnyOf, 
       )}
     </>
   );
+}
+
+/** A schema type word, as `code-theme.ts` colors a type. */
+export function SchemaType({ className, ...props }: ComponentProps<'span'>) {
+  return <span className={cn('text-code-type italic', className)} {...props} />;
+}
+
+export function SchemaBadge({ className, ...props }: ComponentProps<'span'>) {
+  return <span className={cn('rounded px-1 py-0.5 text-xs', className)} {...props} />;
 }

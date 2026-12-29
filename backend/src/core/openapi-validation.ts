@@ -20,50 +20,11 @@ export function requireNoAncestorColumns(entityType: string, body: string, field
   }
 }
 
-/** The parts of a generated OpenAPI document these checks read. */
-export interface OpenApiDocument {
-  components?: { schemas?: Record<string, unknown> };
-  paths?: Record<string, unknown>;
-}
-
-/** Rewrites the generated document into its published form. */
-export function normalizeOpenApiDocument(doc: OpenApiDocument) {
-  stripRegexFlagsFromPatterns(doc);
-  foldErrorResponses(doc);
-  documentCustomMethods(doc);
-  documentMergePatch(doc);
-}
-
 /** The router matches no literal after a path param: a custom method `:verb` routes at `/~verb`. */
 const customVerbs = new Set<string>();
 
-export function noteCustomVerb(verb: string) {
-  customVerbs.add(verb);
-}
-
 /** A last segment `<resource>:<verb>`, the colon sent as is or percent-encoded. */
 const customMethodSuffix = /(?::|%3[aA])([a-z][a-z0-9-]*)$/;
-
-/**
- * The routable path `<x>/~<verb>` of a request path `<x>:<verb>` whose verb a route declares.
- * @returns Undefined for any other path: a param value holding a colon reaches its route as sent.
- */
-export function routablePath(path: string): string | undefined {
-  const match = customMethodSuffix.exec(path);
-  return match && customVerbs.has(match[1]) ? `${path.slice(0, match.index)}/~${match[1]}` : undefined;
-}
-
-/** A path as clients send it: a custom method's routable `/~verb` as `:verb`. */
-export const clientPath = (path: string) => path.replace(/\/~([a-z][a-z0-9-]*)$/, ':$1');
-
-function documentCustomMethods(doc: OpenApiDocument) {
-  if (!doc.paths) return;
-  doc.paths = Object.fromEntries(Object.entries(doc.paths).map(([path, item]) => [clientPath(path), item]));
-}
-
-interface RequestBodyNode {
-  content?: Record<string, unknown>;
-}
 
 const fieldOperationBodies = new WeakSet<object>();
 
@@ -80,18 +41,21 @@ export function notePatchBody(operationId: string, body: unknown) {
   if (typeof body === 'object' && body !== null && fieldOperationBodies.has(body)) fieldOperationUpdates.add(operationId);
 }
 
-/**
- * Documents each patch body as a merge patch too (RFC 7396): the JSON validator accepts every `+json` media type.
- * A body of field operations (`registerFieldOperations`) is left as it is.
- */
-function documentMergePatch(doc: OpenApiDocument) {
-  const paths = (doc.paths ?? {}) as Record<string, { patch?: { operationId?: string; requestBody?: RequestBodyNode } }>;
-  for (const { patch } of Object.values(paths)) {
-    const content = patch?.requestBody?.content;
-    if (patch?.operationId && fieldOperationUpdates.has(patch.operationId)) continue;
-    if (content?.['application/json']) content['application/merge-patch+json'] = content['application/json'];
-  }
+export function noteCustomVerb(verb: string) {
+  customVerbs.add(verb);
 }
+
+/**
+ * The routable path `<x>/~<verb>` of a request path `<x>:<verb>` whose verb a route declares.
+ * @returns Undefined for any other path: a param value holding a colon reaches its route as sent.
+ */
+export function routablePath(path: string): string | undefined {
+  const match = customMethodSuffix.exec(path);
+  return match && customVerbs.has(match[1]) ? `${path.slice(0, match.index)}/~${match[1]}` : undefined;
+}
+
+/** A path as clients send it: a custom method's routable `/~verb` as `:verb`. */
+export const clientPath = (path: string) => path.replace(/\/~([a-z][a-z0-9-]*)$/, ':$1');
 
 /** Per `operationId`, the error statuses its route documents. */
 const documentedErrorStatuses = new Map<string, ReadonlySet<number>>();
@@ -111,10 +75,10 @@ export function undocumentedErrorStatus(operationId: string | undefined, status:
   return `${operationId} returned ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that rejects with it declare it in errors.`;
 }
 
+type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
+
 /** Per `operationId`, declared schemas for 2xx JSON responses. */
 const responseSchemas = new Map<string, Map<number, z.core.$ZodType>>();
-
-type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
 
 export function noteResponseSchemas(operationId: string, responses: ResponseDocs) {
   if (!checksAuthoringRules) return;
@@ -163,6 +127,30 @@ function undeclaredMembers(schema: z.core.$ZodType, value: unknown, at: string):
   // Optional, nullable, default, readonly and the other wrappers hold one schema.
   const { innerType } = schema._zod.def as { innerType?: z.core.$ZodType };
   return innerType ? undeclaredMembers(innerType, value, at) : [];
+}
+
+/**
+ * Boot check of every registered route. For a repeated method and path, the router runs the first and the document describes the last.
+ * @throws Error listing each repeated `operationId`, and each repeated method and path that differ at most in param names.
+ */
+export function validateRoutes(definitions: OpenAPIHono['openAPIRegistry']['definitions']) {
+  const routesByClaim = new Map<string, string[]>();
+  for (const definition of definitions) {
+    if (definition.type !== 'route') continue;
+    const { method, path, operationId } = definition.route;
+    const verb = method.toUpperCase();
+    for (const claim of [`operationId ${operationId}`, `${verb} ${path.replace(/\{[^}]+\}/g, '{}')}`]) {
+      routesByClaim.set(claim, [...(routesByClaim.get(claim) ?? []), `${operationId} (${verb} ${path})`]);
+    }
+  }
+  const repeated = [...routesByClaim].filter(([, routes]) => routes.length > 1).map(([claim, routes]) => `${claim}: ${routes.join(', ')}`);
+  if (repeated.length) throw new Error(`[routes] Declared more than once:\n${repeated.join('\n')}`);
+}
+
+/** The parts of a generated OpenAPI document these checks read. */
+export interface OpenApiDocument {
+  components?: { schemas?: Record<string, unknown> };
+  paths?: Record<string, unknown>;
 }
 
 interface SchemaNode {
@@ -220,22 +208,24 @@ function declaredFields(node: SchemaNode | undefined, schemas: Record<string, Sc
   return fields;
 }
 
-/**
- * Boot check of every registered route. For a repeated method and path, the router runs the first and the document describes the last.
- * @throws Error listing each repeated `operationId`, and each repeated method and path that differ at most in param names.
- */
-export function validateRoutes(definitions: OpenAPIHono['openAPIRegistry']['definitions']) {
-  const routesByClaim = new Map<string, string[]>();
-  for (const definition of definitions) {
-    if (definition.type !== 'route') continue;
-    const { method, path, operationId } = definition.route;
-    const verb = method.toUpperCase();
-    for (const claim of [`operationId ${operationId}`, `${verb} ${path.replace(/\{[^}]+\}/g, '{}')}`]) {
-      routesByClaim.set(claim, [...(routesByClaim.get(claim) ?? []), `${operationId} (${verb} ${path})`]);
-    }
+/** Rewrites the generated document into its published form. */
+export function normalizeOpenApiDocument(doc: OpenApiDocument) {
+  stripRegexFlagsFromPatterns(doc);
+  foldErrorResponses(doc);
+  documentCustomMethods(doc);
+  documentMergePatch(doc);
+}
+
+/** zod-openapi serializes RegExp via `String(re)`, yielding `^foo$/u`; JSON Schema patterns are source-only. */
+const flagSuffix = /\/[gimsuy]+$/;
+function stripRegexFlagsFromPatterns(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) stripRegexFlagsFromPatterns(item);
+    return;
   }
-  const repeated = [...routesByClaim].filter(([, routes]) => routes.length > 1).map(([claim, routes]) => `${claim}: ${routes.join(', ')}`);
-  if (repeated.length) throw new Error(`[routes] Declared more than once:\n${repeated.join('\n')}`);
+  if (!isRecord(node)) return;
+  if (typeof node.pattern === 'string') node.pattern = node.pattern.replace(flagSuffix, '');
+  for (const v of Object.values(node)) stripRegexFlagsFromPatterns(v);
 }
 
 interface ResponseNode {
@@ -258,14 +248,24 @@ function foldErrorResponses(doc: OpenApiDocument) {
   }
 }
 
-/** zod-openapi serializes RegExp via `String(re)`, yielding `^foo$/u`; JSON Schema patterns are source-only. */
-const flagSuffix = /\/[gimsuy]+$/;
-function stripRegexFlagsFromPatterns(node: unknown): void {
-  if (Array.isArray(node)) {
-    for (const item of node) stripRegexFlagsFromPatterns(item);
-    return;
+function documentCustomMethods(doc: OpenApiDocument) {
+  if (!doc.paths) return;
+  doc.paths = Object.fromEntries(Object.entries(doc.paths).map(([path, item]) => [clientPath(path), item]));
+}
+
+interface RequestBodyNode {
+  content?: Record<string, unknown>;
+}
+
+/**
+ * Documents each patch body as a merge patch too (RFC 7396): the JSON validator accepts every `+json` media type.
+ * A body of field operations (`registerFieldOperations`) is left as it is.
+ */
+function documentMergePatch(doc: OpenApiDocument) {
+  const paths = (doc.paths ?? {}) as Record<string, { patch?: { operationId?: string; requestBody?: RequestBodyNode } }>;
+  for (const { patch } of Object.values(paths)) {
+    const content = patch?.requestBody?.content;
+    if (patch?.operationId && fieldOperationUpdates.has(patch.operationId)) continue;
+    if (content?.['application/json']) content['application/merge-patch+json'] = content['application/json'];
   }
-  if (!isRecord(node)) return;
-  if (typeof node.pattern === 'string') node.pattern = node.pattern.replace(flagSuffix, '');
-  for (const v of Object.values(node)) stripRegexFlagsFromPatterns(v);
 }

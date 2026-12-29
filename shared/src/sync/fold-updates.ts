@@ -11,15 +11,6 @@ export interface FieldOps {
   fieldTimestamps: Record<string, number>;
 }
 
-/** Merges two set deltas; when both include an id, the later delta wins. */
-export function mergeArrayDeltas(older: ArrayDelta, newer: ArrayDelta): ArrayDelta {
-  const newerIds = new Set([...newer.add, ...newer.remove]);
-  return {
-    add: [...older.add.filter((id) => !newerIds.has(id)), ...newer.add],
-    remove: [...older.remove.filter((id) => !newerIds.has(id)), ...newer.remove],
-  };
-}
-
 /**
  * Folds two queued updates for one row into a single request: newer scalar values and their times win,
  * fields present only in `older` keep their times, and overlapping set deltas merge.
@@ -31,6 +22,15 @@ export function foldUpdates(older: FieldOps, newer: FieldOps): FieldOps {
     if (isArrayDelta(value) && isArrayDelta(earlier)) ops[key] = mergeArrayDeltas(earlier, value);
   }
   return { ops, fieldTimestamps: { ...older.fieldTimestamps, ...newer.fieldTimestamps } };
+}
+
+/** Merges two set deltas; when both include an id, the later delta wins. */
+export function mergeArrayDeltas(older: ArrayDelta, newer: ArrayDelta): ArrayDelta {
+  const newerIds = new Set([...newer.add, ...newer.remove]);
+  return {
+    add: [...older.add.filter((id) => !newerIds.has(id)), ...newer.add],
+    remove: [...older.remove.filter((id) => !newerIds.has(id)), ...newer.remove],
+  };
 }
 
 /** Whether a set delta in `ops` holds more ids than a request may carry. */

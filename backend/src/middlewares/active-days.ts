@@ -38,19 +38,47 @@ export interface UsageDays extends DaysBefore {
 /** The proofs a person acts with: an API key acts for a service account. */
 const personProofs = new Set<ProofType>(['session', 'access_token']);
 
-/**
- * Applies `day` to the stored pair; a stamp relies on the written pair yielding the same `previousDay`.
- * @returns `previousDay`: a day, `noDayBefore` or absent when unknown; `write`: the pair to store, absent if unchanged.
- */
-export function nextActiveDays(stored: ActiveDays | undefined, day: string): { previousDay?: string; write?: ActiveDays } {
-  if (!stored) return { previousDay: noDayBefore, write: { last: day, previous: null } };
-  if (stored.last < day) return { previousDay: stored.last, write: { last: day, previous: stored.last } };
-  if (stored.last === day) return { previousDay: stored.previous ?? noDayBefore };
-  return {};
+interface UsageRequest {
+  tenant: Pick<TenantModel, 'kind'>;
+  organization: { id: string; timeZone: string | null };
+  user?: { id: string };
+  proof?: { type: ProofType };
+  /** The status a request counts by: the response's, or behind a redirect the rejection's. */
+  status: number;
+  /** A read the browser made on its own (`isBackgroundRead`). */
+  background?: boolean;
 }
 
 /** One formatter per zone: building one costs far more than formatting with it. */
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Caches null after a failed stamp: a database fault adds no statement per request. */
+const stampCache = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
+
+/**
+ * Returns active days for a request at `at`. The first request of a day starts stamping asynchronously and returns only `day`.
+ * Requests of a status >= 400 and background reads do not stamp.
+ */
+export function usageDays({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays {
+  const day = calendarDay(at, organization.timeZone);
+  if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
+    return { day };
+  }
+
+  const opts = { userId: user.id, organizationId: organization.id, day };
+  const key = `${opts.userId}:${opts.organizationId}:${day}`;
+  const before = stampCache.get(key);
+  if (before !== undefined) return { day, ...before };
+
+  void stampCache.load(key, () =>
+    stampActiveDays({ var: { db: baseDb } }, opts).catch((err) => {
+      log.warn('Active days stamp failed', { userId: opts.userId, organizationId: opts.organizationId, err });
+      stampCache.set(key, null, retryMs);
+      return undefined;
+    }),
+  );
+  return { day };
+}
 
 const dayFormat = (timeZone: string): Intl.DateTimeFormat =>
   dayFormats.getOrInsertComputed(timeZone, () => {
@@ -114,41 +142,13 @@ export async function stampActiveDays(ctx: DbContext, { userId, organizationId, 
   };
 }
 
-/** Caches null after a failed stamp: a database fault adds no statement per request. */
-const stampCache = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
-
-interface UsageRequest {
-  tenant: Pick<TenantModel, 'kind'>;
-  organization: { id: string; timeZone: string | null };
-  user?: { id: string };
-  proof?: { type: ProofType };
-  /** The status a request counts by: the response's, or behind a redirect the rejection's. */
-  status: number;
-  /** A read the browser made on its own (`isBackgroundRead`). */
-  background?: boolean;
-}
-
 /**
- * Returns active days for a request at `at`. The first request of a day starts stamping asynchronously and returns only `day`.
- * Requests of a status >= 400 and background reads do not stamp.
+ * Applies `day` to the stored pair; a stamp relies on the written pair yielding the same `previousDay`.
+ * @returns `previousDay`: a day, `noDayBefore` or absent when unknown; `write`: the pair to store, absent if unchanged.
  */
-export function usageDays({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays {
-  const day = calendarDay(at, organization.timeZone);
-  if (background || status >= 400 || !user || !proof || !personProofs.has(proof.type) || !appConfig.tenantKinds[tenant.kind].counted) {
-    return { day };
-  }
-
-  const opts = { userId: user.id, organizationId: organization.id, day };
-  const key = `${opts.userId}:${opts.organizationId}:${day}`;
-  const before = stampCache.get(key);
-  if (before !== undefined) return { day, ...before };
-
-  void stampCache.load(key, () =>
-    stampActiveDays({ var: { db: baseDb } }, opts).catch((err) => {
-      log.warn('Active days stamp failed', { userId: opts.userId, organizationId: opts.organizationId, err });
-      stampCache.set(key, null, retryMs);
-      return undefined;
-    }),
-  );
-  return { day };
+export function nextActiveDays(stored: ActiveDays | undefined, day: string): { previousDay?: string; write?: ActiveDays } {
+  if (!stored) return { previousDay: noDayBefore, write: { last: day, previous: null } };
+  if (stored.last < day) return { previousDay: stored.last, write: { last: day, previous: stored.last } };
+  if (stored.last === day) return { previousDay: stored.previous ?? noDayBefore };
+  return {};
 }

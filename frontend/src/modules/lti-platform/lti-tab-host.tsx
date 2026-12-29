@@ -16,15 +16,6 @@ import { Button } from '~/modules/ui/button';
 /** A bar tab has the page to itself, a More menu tab its sheet. */
 export type LtiTabPlace = 'page' | 'sheet';
 
-/** The LTI tab each place shows; the page's stays open under a sheet. */
-export function useOpenLtiTabs(): Record<LtiTabPlace, string | undefined> {
-  const { dataTabId } = useTabLocation();
-  return { page: dataTabId, sheet: useTabSheetId() };
-}
-
-/** How long a tab the person left stays loaded: a return within it shows the page as it was. */
-const hiddenTabMs = 10 * 60 * 1000;
-
 interface LtiTabHostProps {
   channel: EnrichedChannel;
   tabId: string;
@@ -32,6 +23,9 @@ interface LtiTabHostProps {
   onPinned: () => void;
   onExpire: () => void;
 }
+
+/** How long a tab the person left stays loaded: a return within it shows the page as it was. */
+const hiddenTabMs = 10 * 60 * 1000;
 
 /** One loaded LTI tab, open or not. A tab gone or switched off sends the person to the channel's landing tab, or closes its sheet. */
 export function LtiTabHost({ channel, tabId, place, onPinned, onExpire }: LtiTabHostProps) {
@@ -107,4 +101,10 @@ export function LtiTabHost({ channel, tabId, place, onPinned, onExpire }: LtiTab
     );
   }
   return <PageSpinner />;
+}
+
+/** The LTI tab each place shows; the page's stays open under a sheet. */
+export function useOpenLtiTabs(): Record<LtiTabPlace, string | undefined> {
+  const { dataTabId } = useTabLocation();
+  return { page: dataTabId, sheet: useTabSheetId() };
 }

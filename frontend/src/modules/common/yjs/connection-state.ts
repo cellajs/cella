@@ -116,15 +116,6 @@ export const useConnectionStore = create<Record<string, ConnectionState>>(() => 
 export const stateOf = (conn: YjsConnection): ConnectionState =>
   (connections.get(conn.docRef.entityId) === conn && useConnectionStore.getState()[conn.docRef.entityId]) || initialState;
 
-/** Ignores updates from a destroyed connection whose writer is still flushing. */
-export function writeState(conn: YjsConnection, next: (state: ConnectionState) => ConnectionState) {
-  const { entityId } = conn.docRef;
-  if (connections.get(entityId) !== conn) return;
-  useConnectionStore.setState((states) => ({ [entityId]: next(states[entityId] ?? initialState) }));
-}
-
-export const patchFlags = (conn: YjsConnection, flags: Partial<ConnectionFlags>) => writeState(conn, (state) => ({ ...state, ...flags }));
-
 export const setPhase = (conn: YjsConnection, phase: ConnectionPhase) =>
   writeState(conn, ({ unsaved, rebuilds, storageFailed, rejection, presenceLive }) => ({
     unsaved,
@@ -134,6 +125,15 @@ export const setPhase = (conn: YjsConnection, phase: ConnectionPhase) =>
     presenceLive,
     ...phase,
   }));
+
+export const patchFlags = (conn: YjsConnection, flags: Partial<ConnectionFlags>) => writeState(conn, (state) => ({ ...state, ...flags }));
+
+/** Ignores updates from a destroyed connection whose writer is still flushing. */
+export function writeState(conn: YjsConnection, next: (state: ConnectionState) => ConnectionState) {
+  const { entityId } = conn.docRef;
+  if (connections.get(entityId) !== conn) return;
+  useConnectionStore.setState((states) => ({ [entityId]: next(states[entityId] ?? initialState) }));
+}
 
 /** True while `parts` belongs to the currently registered connection. */
 export const isCurrent = (conn: YjsConnection, parts: DocParts) => connections.get(conn.docRef.entityId) === conn && conn.parts === parts;
@@ -150,18 +150,22 @@ export function setTransport(conn: YjsConnection, transport: Transport) {
   if (state.phase === 'ready' && state.transport !== transport) setPhase(conn, { phase: 'ready', transport });
 }
 
-/** Transitions `loading` or `syncing` to `ready`; returns false if already ready or ended. */
-export function setReady(conn: YjsConnection, transport: Transport): boolean {
-  const { phase } = stateOf(conn);
-  if (phase !== 'loading' && phase !== 'syncing') return false;
-  setPhase(conn, { phase: 'ready', transport });
-  return true;
+export function findConnection(key: string): YjsConnection | undefined {
+  const conn = connections.get(key.slice(key.indexOf(':') + 1));
+  return conn && yDocKeyString(conn.docRef) === key ? conn : undefined;
 }
 
-/** Records the first seed id and returns true if `seedId` matches, false on a reseed. */
-export function adoptSeedId(conn: YjsConnection, seedId: string): boolean {
-  conn.seedId ??= seedId;
-  return conn.seedId === seedId;
+export const createOf = (entityId: string) => ({
+  predicate: ({ state }: Mutation) => createRowsOf(state.variables).some((row) => row.id === entityId),
+});
+
+/** True while the entity's create mutation is queued (avoids treating a 404 token response as deletion). */
+export const createPending = (entityId: string) => queryClient.isMutating(createOf(entityId)) > 0;
+
+/** Advances past `loading` and initiates the WebSocket connection if ready. */
+export function startConnection(conn: YjsConnection) {
+  if (stateOf(conn).phase === 'loading') setPhase(conn, { phase: 'syncing' });
+  connectIfReady(conn);
 }
 
 export function connectIfReady(conn: YjsConnection) {
@@ -171,13 +175,45 @@ export function connectIfReady(conn: YjsConnection) {
   return true;
 }
 
-/** Advances past `loading` and initiates the WebSocket connection if ready. */
-export function startConnection(conn: YjsConnection) {
-  if (stateOf(conn).phase === 'loading') setPhase(conn, { phase: 'syncing' });
-  connectIfReady(conn);
+/** Records the first seed id and returns true if `seedId` matches, false on a reseed. */
+export function adoptSeedId(conn: YjsConnection, seedId: string): boolean {
+  conn.seedId ??= seedId;
+  return conn.seedId === seedId;
 }
 
+/** Transitions `loading` or `syncing` to `ready`; returns false if already ready or ended. */
+export function setReady(conn: YjsConnection, transport: Transport): boolean {
+  const { phase } = stateOf(conn);
+  if (phase !== 'loading' && phase !== 'syncing') return false;
+  setPhase(conn, { phase: 'ready', transport });
+  return true;
+}
+
+// Distinguishes non-relay updates applied with `provider` as their Yjs origin.
+type RemoteSource = { type: 'relay' } | { type: 'http' } | { type: 'tab'; rowId: number | null };
+
 let releaseUnload: (() => void) | undefined;
+
+const relaySource: RemoteSource = { type: 'relay' };
+let remoteSource: RemoteSource = relaySource;
+
+/** Applies a non-relay update using `provider` as origin so y-websocket does not rebroadcast it. */
+export function applyRemoteUpdate(conn: YjsConnection, update: Uint8Array, source: Exclude<RemoteSource, { type: 'relay' }>) {
+  remoteSource = source;
+  try {
+    Y.applyUpdate(conn.parts.yDoc, update, conn.parts.provider);
+  } finally {
+    remoteSource = relaySource;
+  }
+}
+
+export const remoteSourceNow = () => remoteSource;
+
+export function setUnsaved(conn: YjsConnection, unsaved: boolean) {
+  if (stateOf(conn).unsaved === unsaved) return;
+  patchFlags(conn, { unsaved });
+  guardUnload();
+}
 
 export function guardUnload() {
   if ([...connections.values()].some(holdsUnstoredEdits)) releaseUnload ??= holdUnload();
@@ -193,20 +229,8 @@ function holdsUnstoredEdits(conn: YjsConnection) {
   return stateOf(conn).unsaved && (!writer || writer.failed || writer.pending);
 }
 
-export function setUnsaved(conn: YjsConnection, unsaved: boolean) {
-  if (stateOf(conn).unsaved === unsaved) return;
-  patchFlags(conn, { unsaved });
-  guardUnload();
-}
-
 // True once the active transport confirms the server holds every edit.
 const isClean = (conn: YjsConnection) => (transportOf(conn) === 'http' ? conn.parts.link.clean : conn.parts.socketClean());
-
-/** Snapshots the stored row ids covered by a handshake proof. */
-export const handshakeProof = ({ applied }: DocParts): StoreProof => ({
-  type: 'handshake',
-  applied: { upTo: applied.upTo, ids: new Set(applied.ids) },
-});
 
 /** Marks a clean connection saved, proves its stored rows, and reaps it if unreferenced. */
 export function settleConnection(conn: YjsConnection, parts: DocParts) {
@@ -216,6 +240,12 @@ export function settleConnection(conn: YjsConnection, parts: DocParts) {
   reapConnection(conn);
 }
 
+/** Snapshots the stored row ids covered by a handshake proof. */
+export const handshakeProof = ({ applied }: DocParts): StoreProof => ({
+  type: 'handshake',
+  applied: { upTo: applied.upTo, ids: new Set(applied.ids) },
+});
+
 /** Syncs writer failure state and proves rows committed after the transport was already clean. */
 export function handleWriterChange(conn: YjsConnection, writer: YDocWriter | null) {
   if (!writer || conn.parts.writer !== writer) return;
@@ -223,88 +253,6 @@ export function handleWriterChange(conn: YjsConnection, writer: YDocWriter | nul
   if (writer.failed !== state.storageFailed) patchFlags(conn, { storageFailed: writer.failed });
   guardUnload();
   if (!state.unsaved && !writer.pending && isClean(conn)) void writer.prove({ type: 'clean' });
-}
-
-// Distinguishes non-relay updates applied with `provider` as their Yjs origin.
-type RemoteSource = { type: 'relay' } | { type: 'http' } | { type: 'tab'; rowId: number | null };
-
-const relaySource: RemoteSource = { type: 'relay' };
-let remoteSource: RemoteSource = relaySource;
-
-export const remoteSourceNow = () => remoteSource;
-
-/** Applies a non-relay update using `provider` as origin so y-websocket does not rebroadcast it. */
-export function applyRemoteUpdate(conn: YjsConnection, update: Uint8Array, source: Exclude<RemoteSource, { type: 'relay' }>) {
-  remoteSource = source;
-  try {
-    Y.applyUpdate(conn.parts.yDoc, update, conn.parts.provider);
-  } finally {
-    remoteSource = relaySource;
-  }
-}
-
-export function findConnection(key: string): YjsConnection | undefined {
-  const conn = connections.get(key.slice(key.indexOf(':') + 1));
-  return conn && yDocKeyString(conn.docRef) === key ? conn : undefined;
-}
-
-export const createOf = (entityId: string) => ({
-  predicate: ({ state }: Mutation) => createRowsOf(state.variables).some((row) => row.id === entityId),
-});
-
-/** True while the entity's create mutation is queued (avoids treating a 404 token response as deletion). */
-export const createPending = (entityId: string) => queryClient.isMutating(createOf(entityId)) > 0;
-
-export function retainConnection(conn: YjsConnection) {
-  clearTimeout(conn.graceTimer);
-  conn.graceTimer = undefined;
-  conn.refCount++;
-}
-
-export function startGrace(conn: YjsConnection) {
-  conn.graceTimer = setTimeout(() => {
-    conn.graceTimer = undefined;
-    reapConnection(conn);
-  }, gracePeriodMs);
-}
-
-/** Releases listeners and destroys the document, provider, and awareness instances. */
-export function closeParts(conn: YjsConnection) {
-  const { parts } = conn;
-  parts.release();
-  clearTimeout(conn.wsDeadline);
-  conn.wsDeadline = undefined;
-  parts.link.leave();
-  parts.provider.destroy();
-  parts.awareness.destroy();
-  parts.yDoc.destroy();
-}
-
-export function destroyConnection(conn: YjsConnection) {
-  const { entityId } = conn.docRef;
-  if (connections.get(entityId) !== conn) return;
-  conn.unsubscribeUser();
-  closeParts(conn);
-  connections.delete(entityId);
-  guardUnload();
-  useConnectionStore.setState(({ [entityId]: _destroyed, ...rest }) => rest, true);
-}
-
-/** Destroys an unreferenced connection once its grace timer expires and no unsaved edits remain. */
-export function reapConnection(conn: YjsConnection) {
-  if (conn.refCount > 0 || conn.graceTimer || stateOf(conn).unsaved) return;
-  destroyConnection(conn);
-}
-
-export function releaseConnection(entityId: string) {
-  const conn = connections.get(entityId);
-  if (!conn) return;
-
-  conn.refCount--;
-  if (conn.refCount > 0) return;
-  // Ended connections skip the grace period and stay only if holding unsaved edits.
-  if (stateOf(conn).phase === 'ended') return reapConnection(conn);
-  startGrace(conn);
 }
 
 /** Subscribes to entity ids whose unsaved edits exist only in memory or failed storage. */
@@ -318,4 +266,56 @@ export function watchUnstoredYDocs(onChange: (entityIds: string[]) => void): () 
   };
   emit();
   return useConnectionStore.subscribe(emit);
+}
+
+export function retainConnection(conn: YjsConnection) {
+  clearTimeout(conn.graceTimer);
+  conn.graceTimer = undefined;
+  conn.refCount++;
+}
+
+export function releaseConnection(entityId: string) {
+  const conn = connections.get(entityId);
+  if (!conn) return;
+
+  conn.refCount--;
+  if (conn.refCount > 0) return;
+  // Ended connections skip the grace period and stay only if holding unsaved edits.
+  if (stateOf(conn).phase === 'ended') return reapConnection(conn);
+  startGrace(conn);
+}
+
+export function startGrace(conn: YjsConnection) {
+  conn.graceTimer = setTimeout(() => {
+    conn.graceTimer = undefined;
+    reapConnection(conn);
+  }, gracePeriodMs);
+}
+
+/** Destroys an unreferenced connection once its grace timer expires and no unsaved edits remain. */
+export function reapConnection(conn: YjsConnection) {
+  if (conn.refCount > 0 || conn.graceTimer || stateOf(conn).unsaved) return;
+  destroyConnection(conn);
+}
+
+export function destroyConnection(conn: YjsConnection) {
+  const { entityId } = conn.docRef;
+  if (connections.get(entityId) !== conn) return;
+  conn.unsubscribeUser();
+  closeParts(conn);
+  connections.delete(entityId);
+  guardUnload();
+  useConnectionStore.setState(({ [entityId]: _destroyed, ...rest }) => rest, true);
+}
+
+/** Releases listeners and destroys the document, provider, and awareness instances. */
+export function closeParts(conn: YjsConnection) {
+  const { parts } = conn;
+  parts.release();
+  clearTimeout(conn.wsDeadline);
+  conn.wsDeadline = undefined;
+  parts.link.leave();
+  parts.provider.destroy();
+  parts.awareness.destroy();
+  parts.yDoc.destroy();
 }

@@ -21,32 +21,6 @@ interface CanDropArgs {
 // Keyed by the rows array, which each render rebuilds: places are computed once per array.
 const siblingPlaces = new WeakMap<readonly TreeItem[], Map<string, ReorderPosition>>();
 
-/** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
-export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
-  const row = rows[rowIdx];
-  const { index, total } = siblingPosition(rows, rowIdx);
-  return {
-    'aria-level': (row?._depth ?? 0) + 1,
-    'aria-expanded': row?._hasChildren ? row._isExpanded : undefined,
-    'aria-posinset': index + 1,
-    'aria-setsize': total,
-  };
-}
-
-/** The place of the row at `rowIdx` among its visible siblings. */
-function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosition {
-  let places = siblingPlaces.get(rows);
-  if (!places) {
-    places = new Map();
-    const byParent = Map.groupBy(rows, (row) => row.parentId);
-    for (const siblings of byParent.values()) {
-      for (const [index, row] of siblings.entries()) places.set(row.id, { index, total: siblings.length });
-    }
-    siblingPlaces.set(rows, places);
-  }
-  return places.get(rows[rowIdx]?.id) ?? { index: 0, total: 1 };
-}
-
 const sortedChildren = <T extends TreeItem>(items: readonly T[], parentId: string | null) =>
   items.filter((item) => item.parentId === parentId).toSorted((a, b) => a.displayOrder - b.displayOrder);
 
@@ -191,4 +165,30 @@ function isSelfOrDescendantOf(rootId: string, candidateId: string, byId: Map<str
     current = byId.get(parentId);
   }
   return false;
+}
+
+/** The place of the row at `rowIdx` among its visible siblings. */
+function siblingPosition(rows: readonly TreeItem[], rowIdx: number): ReorderPosition {
+  let places = siblingPlaces.get(rows);
+  if (!places) {
+    places = new Map();
+    const byParent = Map.groupBy(rows, (row) => row.parentId);
+    for (const siblings of byParent.values()) {
+      for (const [index, row] of siblings.entries()) places.set(row.id, { index, total: siblings.length });
+    }
+    siblingPlaces.set(rows, places);
+  }
+  return places.get(rows[rowIdx]?.id) ?? { index: 0, total: 1 };
+}
+
+/** ARIA treegrid attributes of the row at `rowIdx`, for the table's `treeRow`. */
+export function treeRowAttributes(rows: readonly TreeRow<TreeItem>[], rowIdx: number): TreeRowAttributes {
+  const row = rows[rowIdx];
+  const { index, total } = siblingPosition(rows, rowIdx);
+  return {
+    'aria-level': (row?._depth ?? 0) + 1,
+    'aria-expanded': row?._hasChildren ? row._isExpanded : undefined,
+    'aria-posinset': index + 1,
+    'aria-setsize': total,
+  };
 }

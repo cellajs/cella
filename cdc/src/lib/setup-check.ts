@@ -9,21 +9,6 @@ import { cdcDb, type Executor } from './db';
 import { log } from './pino';
 
 /**
- * Checks whether `wal_level` supports logical replication (Postgres 19+ also accepts `replica`).
- * @returns Problem description, or null when valid.
- */
-export async function walLevelProblem(db: Executor = cdcDb): Promise<string | null> {
-  const [settings] = (
-    await db.execute<{ wal_level: string; effective_wal_level: string | null }>(
-      sql`SELECT current_setting('wal_level') AS wal_level, current_setting('effective_wal_level', true) AS effective_wal_level`,
-    )
-  ).rows;
-  const accepted = settings.effective_wal_level === null ? ['logical'] : ['replica', 'logical'];
-  if (accepted.includes(settings.wal_level)) return null;
-  return `wal_level is '${settings.wal_level}': logical replication needs ${accepted.map((level) => `'${level}'`).join(' or ')}`;
-}
-
-/**
  * Validates publication tables, row filters, REPLICA IDENTITY FULL, and database login privileges before subscribing.
  * @returns List of problem descriptions; empty when setup is valid.
  */
@@ -99,4 +84,19 @@ function expectedRowFilter(table: string): string | null {
   const filter = meta?.kind === 'entity' ? publicationRowFilter(meta.type, meta.table) : undefined;
   // Postgres wraps stored publication filters in parentheses.
   return filter ? `(${filter})` : null;
+}
+
+/**
+ * Checks whether `wal_level` supports logical replication (Postgres 19+ also accepts `replica`).
+ * @returns Problem description, or null when valid.
+ */
+export async function walLevelProblem(db: Executor = cdcDb): Promise<string | null> {
+  const [settings] = (
+    await db.execute<{ wal_level: string; effective_wal_level: string | null }>(
+      sql`SELECT current_setting('wal_level') AS wal_level, current_setting('effective_wal_level', true) AS effective_wal_level`,
+    )
+  ).rows;
+  const accepted = settings.effective_wal_level === null ? ['logical'] : ['replica', 'logical'];
+  if (accepted.includes(settings.wal_level)) return null;
+  return `wal_level is '${settings.wal_level}': logical replication needs ${accepted.map((level) => `'${level}'`).join(' or ')}`;
 }

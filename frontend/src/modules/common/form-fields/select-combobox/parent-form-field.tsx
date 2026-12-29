@@ -19,16 +19,6 @@ type ParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps
   clearable?: boolean;
 };
 
-export function useParentChannels(parentType: ChannelEntityType, organizationId?: string, enabled = true) {
-  // No `memberUserId`: the endpoint returns the caller's channels, and that filter narrows them to memberships.
-  const listQuery = getChannelListQuery(parentType);
-  if (!listQuery) throw new Error(`Channel '${parentType}' declares no list query to pick a parent from`);
-  const query = useInfiniteQuery({ ...listQuery({ organizationId }), enabled });
-  const items = query.data ? listRows(query.data) : [];
-
-  return { items, isLoaded: query.isSuccess };
-}
-
 export function ParentFormField<TFieldValues extends FieldValues>({
   parentType,
   organizationId,
@@ -57,4 +47,14 @@ export function ParentFormField<TFieldValues extends FieldValues>({
       placeholders={{ trigger: 'c:select_resource', resource: `c:${parentType}` }}
     />
   );
+}
+
+export function useParentChannels(parentType: ChannelEntityType, organizationId?: string, enabled = true) {
+  // No `memberUserId`: the endpoint returns the caller's channels, and that filter narrows them to memberships.
+  const listQuery = getChannelListQuery(parentType);
+  if (!listQuery) throw new Error(`Channel '${parentType}' declares no list query to pick a parent from`);
+  const query = useInfiniteQuery({ ...listQuery({ organizationId }), enabled });
+  const items = query.data ? listRows(query.data) : [];
+
+  return { items, isLoaded: query.isSuccess };
 }

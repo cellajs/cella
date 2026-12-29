@@ -50,6 +50,19 @@ const isUnroutable = (value: string) => value === '' || value === '.' || value =
 /** Problem members left out of an outcome's detail: every fixed one but `entityType`, and `field`, which leads the text. */
 const omittedMembers = new Set([...Object.keys(apiErrorSchema.omit({ entityType: true }).shape), 'field']);
 
+let appTools: Promise<readonly McpTool[]> | undefined;
+
+/** The tools of every module route, built once; `#/routes` is imported on first use because it imports this module. */
+export function getMcpTools(): Promise<readonly McpTool[]> {
+  appTools ??= import('#/routes')
+    .then(({ apiApp }) => buildMcpTools(apiApp))
+    .catch((error) => {
+      appTools = undefined;
+      throw error;
+    });
+  return appTools;
+}
+
 /** Builds one MCP tool per route with `xMcpTool` on the given mounted app. */
 export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
@@ -217,17 +230,4 @@ async function toOutcome(response: Response): Promise<McpToolOutcome> {
   if (failed) return { ok: false, type: type ?? 'server_error', detail: `Internal server error${suffix}` };
   const detail = `${typeof problem.detail === 'string' ? problem.detail : response.statusText}${suffix}`;
   return { ok: false, type: type ?? 'error', detail: typeof problem.field === 'string' ? `${problem.field}: ${detail}` : detail };
-}
-
-let appTools: Promise<readonly McpTool[]> | undefined;
-
-/** The tools of every module route, built once; `#/routes` is imported on first use because it imports this module. */
-export function getMcpTools(): Promise<readonly McpTool[]> {
-  appTools ??= import('#/routes')
-    .then(({ apiApp }) => buildMcpTools(apiApp))
-    .catch((error) => {
-      appTools = undefined;
-      throw error;
-    });
-  return appTools;
 }

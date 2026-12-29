@@ -14,29 +14,6 @@ const toggleSlot = '.bn-toggle-slot > .bn-block-group';
 export const toggleButtonSelector = `${toggleFrame} > ${toggleArrow}`;
 const toggleChildrenSelector = `${toggleFrame} > ${toggleSlot}`;
 
-/** Undefined for a block stored without an id, which the static render writes as `null`. */
-export function toggleBlockId(button: Element): string | undefined {
-  const id = button.parentElement?.closest<HTMLElement>('[data-id]')?.dataset.id;
-  return id && id !== 'null' ? id : undefined;
-}
-
-const listeners = new Set<() => void>();
-
-/** Whether a toggle block is stored open, in BlockNote's per-browser state that its editor reads. */
-export function isToggleStoredOpen(blockId: string): boolean {
-  try {
-    return defaultToggledState.get({ id: blockId });
-  } catch {
-    // Storage can reject access (blocked site data, a full quota): the toggle shows closed and no render fails
-    return false;
-  }
-}
-
-/** Tells the static renders in this tab that a stored toggle state changed: a write here fires no `storage` event. */
-export function notifyToggleStates() {
-  for (const listener of listeners) listener();
-}
-
 /**
  * The static render's twin of BlockNote's toggle arrow: its toggles show their stored state, or open for a match.
  * With `enabled` false, every toggle stays as the HTML draws it: open.
@@ -94,6 +71,8 @@ function hidesMatch(button: Element, terms: string[], fold: TextFold) {
   return terms.some((term) => text.includes(term));
 }
 
+const listeners = new Set<() => void>();
+
 /** Calls `listener` when a stored toggle state may have changed, in this tab or another. */
 function subscribeToggleStates(listener: () => void) {
   listeners.add(listener);
@@ -121,4 +100,25 @@ function storeToggleOpen(blockId: string, open: boolean) {
     defaultToggledState.set({ id: blockId }, open);
   } catch {}
   notifyToggleStates();
+}
+
+/** Undefined for a block stored without an id, which the static render writes as `null`. */
+export function toggleBlockId(button: Element): string | undefined {
+  const id = button.parentElement?.closest<HTMLElement>('[data-id]')?.dataset.id;
+  return id && id !== 'null' ? id : undefined;
+}
+
+/** Whether a toggle block is stored open, in BlockNote's per-browser state that its editor reads. */
+export function isToggleStoredOpen(blockId: string): boolean {
+  try {
+    return defaultToggledState.get({ id: blockId });
+  } catch {
+    // Storage can reject access (blocked site data, a full quota): the toggle shows closed and no render fails
+    return false;
+  }
+}
+
+/** Tells the static renders in this tab that a stored toggle state changed: a write here fires no `storage` event. */
+export function notifyToggleStates() {
+  for (const listener of listeners) listener();
 }

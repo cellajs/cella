@@ -54,10 +54,6 @@ export function getRateLimiterInstance(options: LimiterStoreOpts): LimiterStore 
   return instance;
 }
 
-const insuranceOf = (store: LimiterStore) => (store instanceof RateLimiterDrizzle ? insurances.get(store) : undefined);
-
-const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - Date.now(), 0) : -1);
-
 /** How this process's limiters count in their database store. */
 interface LimiterDatabaseGate {
   /** Whether to count in process memory without asking the database. */
@@ -78,6 +74,8 @@ export function setLimiterDatabaseGate(gate: LimiterDatabaseGate) {
 
 /** Attempt reserved in `store`, or rejected. */
 export type AttemptReservation = { allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes };
+
+const insuranceOf = (store: LimiterStore) => (store instanceof RateLimiterDrizzle ? insurances.get(store) : undefined);
 
 /**
  * Counts an attempt before running the guarded work; an exhausted budget rejects without counting or blocking.
@@ -110,6 +108,8 @@ export async function reserveAttempt(
   const spent = state !== null && state.consumedPoints + cost > limits.points;
   return { allowed: false, state: spent ? state : new RateLimiterRes(0, 1000, limits.points) };
 }
+
+const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - Date.now(), 0) : -1);
 
 /**
  * Consumes `cost` points while within budget; a rejection adds `debt` only.
@@ -196,6 +196,22 @@ export async function blockSpentBucket(store: LimiterStore, rateLimitKey: string
 }
 
 /**
+ * Charges `limiter` for the ambient request (for library hooks lacking a request context).
+ * @throws AppError 400 `invalid_request` when a required limiter identifier is missing.
+ * @throws AppError 429 (`rejectionType`) once the budget is spent, with wait time in `meta.retryAfter`.
+ * @returns False outside a request to let the caller reject the work.
+ */
+export async function chargeLimiter(limiter: RateLimiterHandler): Promise<boolean> {
+  const ctx = ambientRequest();
+  if (!ctx) return false;
+  await limiter(ctx, async () => {});
+  return true;
+}
+
+/** Seconds to wait, at least 1: clients read `Retry-After: 0` as "retry immediately". */
+export const getRetryAfter = (ms: number) => Math.max(1, Math.round(ms / 1000));
+
+/**
  * Throws 429 with `retryAfter` only (omits the limiter key identifier from responses and logs).
  * @param type - Custom error key for a more specific client message than `too_many_requests`.
  * @param rejectionReason - The limiter's name for the request span, which no client reads.
@@ -205,8 +221,19 @@ export function rejectRateLimited(limitState: RateLimiterRes, type: ErrorKey = '
   throw new AppError(429, type, 'warn', { meta: { retryAfter }, rejectionReason });
 }
 
-/** Seconds to wait, at least 1: clients read `Retry-After: 0` as "retry immediately". */
-export const getRetryAfter = (ms: number) => Math.max(1, Math.round(ms / 1000));
+/** Reports whether the limiter would reject the next request for `rateLimitKey` without consuming points. */
+export async function checkRateLimitStatus(
+  { buckets }: RateLimiterHandler,
+  rateLimitKey: string,
+): Promise<{ isLimited: boolean; retryAfter?: number }> {
+  for (const { store, limits } of buckets) {
+    const state = await store.get(rateLimitKey);
+    if (state && state.consumedPoints >= limits.points) {
+      return { isLimited: true, retryAfter: getRetryAfter(state.msBeforeNext) };
+    }
+  }
+  return { isLimited: false };
+}
 
 /** Appends the IETF httpapi draft's `RateLimit-Policy` and `RateLimit` fields: each reporting limiter adds its own. */
 export function reportRateLimit(ctx: RequestContext, policy: string, quota: number, windowSeconds: number, remaining: number, msLeft: number) {
@@ -243,20 +270,6 @@ export async function extractIdentifiers(ctx: RequestContext, identifiersToExtra
   return results;
 }
 
-/** Reports whether the limiter would reject the next request for `rateLimitKey` without consuming points. */
-export async function checkRateLimitStatus(
-  { buckets }: RateLimiterHandler,
-  rateLimitKey: string,
-): Promise<{ isLimited: boolean; retryAfter?: number }> {
-  for (const { store, limits } of buckets) {
-    const state = await store.get(rateLimitKey);
-    if (state && state.consumedPoints >= limits.points) {
-      return { isLimited: true, retryAfter: getRetryAfter(state.msBeforeNext) };
-    }
-  }
-  return { isLimited: false };
-}
-
 /** Length of a `{ ids: [...] }` or top-level array body, falling back to 1 so every request costs a point. */
 export async function bulkBodyLength(ctx: RequestContext): Promise<number> {
   try {
@@ -270,17 +283,4 @@ export async function bulkBodyLength(ctx: RequestContext): Promise<number> {
   } catch {}
 
   return 1;
-}
-
-/**
- * Charges `limiter` for the ambient request (for library hooks lacking a request context).
- * @throws AppError 400 `invalid_request` when a required limiter identifier is missing.
- * @throws AppError 429 (`rejectionType`) once the budget is spent, with wait time in `meta.retryAfter`.
- * @returns False outside a request to let the caller reject the work.
- */
-export async function chargeLimiter(limiter: RateLimiterHandler): Promise<boolean> {
-  const ctx = ambientRequest();
-  if (!ctx) return false;
-  await limiter(ctx, async () => {});
-  return true;
 }

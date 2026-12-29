@@ -31,6 +31,15 @@ interface CountInvitationSeatsOpts {
   exceptEmails?: string[];
 }
 
+/** The channel's invitations addressed to exactly these addresses, in any status. */
+export async function findInvitationsByEmails(ctx: DbContext, { emails, channelId }: { emails: string[]; channelId: string }) {
+  if (!emails.length) return [];
+  return ctx.var.db
+    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'declinedAt', 'createdAt']))
+    .from(invitationsTable)
+    .where(and(eq(invitationsTable.channelId, channelId), inArray(invitationsTable.email, emails)));
+}
+
 /** Counts a seat per invited address in the organization; a declined invitation or one bound to a member holds none. */
 export async function countInvitationSeats(ctx: DbContext, { organizationId, exceptEmails = [] }: CountInvitationSeatsOpts) {
   const { db } = ctx.var;
@@ -58,17 +67,38 @@ export async function countInvitationSeats(ctx: DbContext, { organizationId, exc
   return seats;
 }
 
-/** The channel's invitations addressed to exactly these addresses, in any status. */
-export async function findInvitationsByEmails(ctx: DbContext, { emails, channelId }: { emails: string[]; channelId: string }) {
-  if (!emails.length) return [];
-  return ctx.var.db
-    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'declinedAt', 'createdAt']))
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.channelId, channelId), inArray(invitationsTable.email, emails)));
+/** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
+export async function insertInvitations(ctx: DbContext, { invitations }: { invitations: InsertInvitationModel[] }) {
+  if (!invitations.length) return [];
+  return writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(invitationsTable).values(invitations).onConflictDoNothing().returning());
 }
 
-/** One invitation as {@link findInvitationsByEmails} reads it. */
-export type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];
+interface ReissueInvitationsOpts {
+  /** Each with the role the caller read it at. */
+  invitations: { id: string; role: EntityRole }[];
+  /** The role and status a fresh invite by `by` would give: `draft` while the channel is a draft and the role waits for its publish. */
+  role: EntityRole;
+  status: 'draft' | 'pending';
+  by: UserId;
+}
+
+/**
+ * Gives open invitations the role, status and sender of a new invite to their addresses; a sent link keeps working.
+ * @throws AppError 409 `write_conflict` when one is gone, declined or holds another role than read: nothing is written.
+ */
+export async function reissueInvitations(ctx: DbContext, { invitations, role, status, by }: ReissueInvitationsOpts) {
+  if (!invitations.length) return;
+  const at = getIsoDate();
+  const named = or(...invitations.map((invitation) => and(eq(invitationsTable.id, invitation.id), eq(invitationsTable.role, invitation.role))));
+  await writeTransaction(ctx, async (txCtx) => {
+    const reissued = await txCtx.var.db
+      .update(invitationsTable)
+      .set({ role, ...statusValues(status, at), ...updateStamps(by, at) })
+      .where(and(named, ne(invitationsTable.status, 'declined')))
+      .returning({ id: invitationsTable.id });
+    if (reissued.length < invitations.length) throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
+}
 
 /** Moves these channels' draft invitations to pending and returns them; each keeps its sender and `updatedAt`. */
 export async function releaseDraftInvitations(ctx: DbContext, { channelIds }: { channelIds: string[] }) {
@@ -82,34 +112,6 @@ export async function releaseDraftInvitations(ctx: DbContext, { channelIds }: { 
   );
 }
 
-/** Stamps `emailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
-export async function stampInvitationsEmailed(ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) {
-  if (!ids.length) return;
-  const at = getIsoDate();
-  await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .update(invitationsTable)
-      .set({ emailedAt: at, ...(by && updateStamps(by, at)) })
-      .where(inArray(invitationsTable.id, ids)),
-  );
-}
-
-interface FindPendingInvitationOpts {
-  id: string;
-  /** Locks the row until the enclosing transaction ends: a concurrent acceptance, decline or resend waits. */
-  forUpdate?: boolean;
-}
-
-/** A pending invitation by id that meets `where`, when given. */
-export async function findPendingInvitation(ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts, where?: SQL) {
-  const query = ctx.var.db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), where));
-  const rows = forUpdate ? await query.for('update') : await query;
-  return rows.at(0);
-}
-
 /** Locks the pending invitations among `ids` in id order: two batches over the same rows never deadlock. */
 export async function lockPendingInvitations(ctx: DbContext, { ids }: { ids: string[] }) {
   if (!ids.length) return [];
@@ -121,100 +123,16 @@ export async function lockPendingInvitations(ctx: DbContext, { ids }: { ids: str
     .for('update');
 }
 
-/** A draft or pending invitation to the address; undefined when none stands. */
-export async function findOpenInvitationByEmail(ctx: DbContext, { email }: { email: string }) {
-  const rows = await ctx.var.db
-    .select({ id: invitationsTable.id })
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.email, email), ne(invitationsTable.status, 'declined')))
-    .limit(1);
-  return rows.at(0);
-}
-
-/** A draft or pending invitation to the address into the organization itself: a sign-in must not pre-empt its role. */
-export async function findOpenOrganizationInvitation(ctx: DbContext, { email, organizationId }: { email: string; organizationId: string }) {
-  const rows = await ctx.var.db
-    .select({ id: invitationsTable.id })
-    .from(invitationsTable)
-    .where(
-      and(
-        eq(invitationsTable.email, email),
-        eq(invitationsTable.channelType, 'organization'),
-        eq(invitationsTable.channelId, organizationId),
-        ne(invitationsTable.status, 'declined'),
-      ),
-    )
-    .limit(1);
-  return rows.at(0);
-}
-
-/** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
-export async function insertInvitations(ctx: DbContext, { invitations }: { invitations: InsertInvitationModel[] }) {
-  if (!invitations.length) return [];
-  return writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(invitationsTable).values(invitations).onConflictDoNothing().returning());
-}
-
-/** An invitation by id, of any organization, in any status. */
-export async function findInvitationById(ctx: DbContext, { id }: { id: string }) {
-  const rows = await ctx.var.db.select().from(invitationsTable).where(eq(invitationsTable.id, id));
-  return rows.at(0);
-}
-
-/** An invitation of the request's organization by id, in any status; one of another organization counts as missing. */
-export async function findInvitationInOrg(ctx: OrgContext, { id }: { id: string }) {
-  const { db, organizationId } = ctx.var;
-  const rows = await db
-    .select()
-    .from(invitationsTable)
-    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.organizationId, organizationId)));
-  return rows.at(0);
-}
-
-interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
-  userId: string;
-}
-
-/** Id path: a pending invitation bound to this user; a draft one waits for its publish, a declined one is decided. */
-export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
-  findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
-
-/**
- * Every invitation collect goes through this: a row bound to another user is never re-bound (GHSA-fmh4-wcc4-5jm3),
- * and a declined one is never revived.
- */
-const collectableBy = (userId: string) =>
-  and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
-
-/** Token path: a pending invitation this user may collect. */
-export const findCollectableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
-  findPendingInvitation(ctx, opts, collectableBy(userId));
-
-/** Collects the invitations the user may collect and returns their ids; each keeps its sender. */
-export async function collectInvitations(ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) {
-  if (!ids.length) return [];
-  const bound = await writeTransaction(ctx, (txCtx) =>
+/** Stamps `emailedAt` on invitations just emailed; `by` becomes their sender, and without `by` the sender stays. */
+export async function stampInvitationsEmailed(ctx: DbContext, { ids, by }: { ids: string[]; by?: UserId }) {
+  if (!ids.length) return;
+  const at = getIsoDate();
+  await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ userId })
-      .where(and(inArray(invitationsTable.id, ids), collectableBy(userId)))
-      .returning({ id: invitationsTable.id }),
+      .set({ emailedAt: at, ...(by && updateStamps(by, at)) })
+      .where(inArray(invitationsTable.id, ids)),
   );
-  return bound.map((row) => row.id);
-}
-
-/**
- * Collects the unbound, collectable invitations addressed to `email` for the user, each keeping its sender.
- * The caller must have proven that inbox; one already bound to the user is left out, and its link flow keeps its token.
- */
-export async function collectInvitationsByEmail(ctx: DbContext, { email, userId }: { email: string; userId: UserId }) {
-  const bound = await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .update(invitationsTable)
-      .set({ userId })
-      .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), collectableBy(userId)))
-      .returning({ id: invitationsTable.id }),
-  );
-  return bound.map((row) => row.id);
 }
 
 interface FindInvitationsPageOpts extends OrderBy<typeof invitationListQuerySchema> {
@@ -245,76 +163,47 @@ export async function findInvitationsPage(ctx: DbContext, opts: FindInvitationsP
   return resolveListTotal(itemsQuery, cappedTotal(db, db.select({ id: table.id }).from(table).where(where)), { limit, offset });
 }
 
-interface ReissueInvitationsOpts {
-  /** Each with the role the caller read it at. */
-  invitations: { id: string; role: EntityRole }[];
-  /** The role and status a fresh invite by `by` would give: `draft` while the channel is a draft and the role waits for its publish. */
-  role: EntityRole;
-  status: 'draft' | 'pending';
-  by: UserId;
+/** An invitation of the request's organization by id, in any status; one of another organization counts as missing. */
+export async function findInvitationInOrg(ctx: OrgContext, { id }: { id: string }) {
+  const { db, organizationId } = ctx.var;
+  const rows = await db
+    .select()
+    .from(invitationsTable)
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.organizationId, organizationId)));
+  return rows.at(0);
 }
 
-/**
- * Gives open invitations the role, status and sender of a new invite to their addresses; a sent link keeps working.
- * @throws AppError 409 `write_conflict` when one is gone, declined or holds another role than read: nothing is written.
- */
-export async function reissueInvitations(ctx: DbContext, { invitations, role, status, by }: ReissueInvitationsOpts) {
-  if (!invitations.length) return;
-  const at = getIsoDate();
-  const named = or(...invitations.map((invitation) => and(eq(invitationsTable.id, invitation.id), eq(invitationsTable.role, invitation.role))));
-  await writeTransaction(ctx, async (txCtx) => {
-    const reissued = await txCtx.var.db
-      .update(invitationsTable)
-      .set({ role, ...statusValues(status, at), ...updateStamps(by, at) })
-      .where(and(named, ne(invitationsTable.status, 'declined')))
-      .returning({ id: invitationsTable.id });
-    if (reissued.length < invitations.length) throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
-  });
+/** An invitation by id, of any organization, in any status. */
+export async function findInvitationById(ctx: DbContext, { id }: { id: string }) {
+  const rows = await ctx.var.db.select().from(invitationsTable).where(eq(invitationsTable.id, id));
+  return rows.at(0);
 }
 
-/**
- * Deletes invitations by id, their tokens with them; given `checkedRole`, only while each still holds it.
- * @throws AppError 409 `write_conflict` when, given `checkedRole`, one went or holds another: nothing is deleted.
- */
-export async function deleteInvitations(ctx: DbContext, { ids, checkedRole }: { ids: string[]; checkedRole?: EntityRole }) {
-  if (!ids.length) return;
-  await writeTransaction(ctx, async (txCtx) => {
-    const deleted = await txCtx.var.db
-      .delete(invitationsTable)
-      .where(and(inArray(invitationsTable.id, ids), checkedRole === undefined ? undefined : eq(invitationsTable.role, checkedRole)))
-      .returning({ id: invitationsTable.id });
-    if (checkedRole !== undefined && deleted.length < ids.length)
-      throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
-  });
+/** A draft or pending invitation to the address; undefined when none stands. */
+export async function findOpenInvitationByEmail(ctx: DbContext, { email }: { email: string }) {
+  const rows = await ctx.var.db
+    .select({ id: invitationsTable.id })
+    .from(invitationsTable)
+    .where(and(eq(invitationsTable.email, email), ne(invitationsTable.status, 'declined')))
+    .limit(1);
+  return rows.at(0);
 }
 
-/** Deletes the removed members' open invitations in the channel they left and below it: none lets them back in. */
-export async function deleteOpenInvitationsOfRemoved(
-  ctx: DbContext,
-  { removed }: { removed: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
-) {
-  if (!removed.length) return;
-  const columns = getColumns(invitationsTable);
-  const boundBelow = removed.map(({ userId, channelType, channelId }) =>
-    and(eq(invitationsTable.userId, userId), eq(columns[entityIdColumnKey(channelType)], channelId)),
-  );
-  await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
-}
-
-/**
- * Declines a pending invitation as its invitee.
- * @returns False when the invitation is no longer pending: a decision that committed first stays.
- */
-export async function declineInvitation(ctx: DbContext, { id, userId }: { id: string; userId: UserId }): Promise<boolean> {
-  const at = getIsoDate();
-  const rows = await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .update(invitationsTable)
-      .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
-      .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')))
-      .returning({ id: invitationsTable.id }),
-  );
-  return rows.length > 0;
+/** A draft or pending invitation to the address into the organization itself: a sign-in must not pre-empt its role. */
+export async function findOpenOrganizationInvitation(ctx: DbContext, { email, organizationId }: { email: string; organizationId: string }) {
+  const rows = await ctx.var.db
+    .select({ id: invitationsTable.id })
+    .from(invitationsTable)
+    .where(
+      and(
+        eq(invitationsTable.email, email),
+        eq(invitationsTable.channelType, 'organization'),
+        eq(invitationsTable.channelId, organizationId),
+        ne(invitationsTable.status, 'declined'),
+      ),
+    )
+    .limit(1);
+  return rows.at(0);
 }
 
 /** The user's pending invitations in serving tenants, with each channel's row: no response carries that row whole. */
@@ -346,3 +235,114 @@ export async function findPendingInvitationsByUser(ctx: DbContext, { userId }: {
 
   return results.flat();
 }
+
+interface FindPendingInvitationOpts {
+  id: string;
+  /** Locks the row until the enclosing transaction ends: a concurrent acceptance, decline or resend waits. */
+  forUpdate?: boolean;
+}
+
+interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
+  userId: string;
+}
+
+/** Id path: a pending invitation bound to this user; a draft one waits for its publish, a declined one is decided. */
+export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
+
+/**
+ * Every invitation collect goes through this: a row bound to another user is never re-bound (GHSA-fmh4-wcc4-5jm3),
+ * and a declined one is never revived.
+ */
+const collectableBy = (userId: string) =>
+  and(ne(invitationsTable.status, 'declined'), or(isNull(invitationsTable.userId), eq(invitationsTable.userId, userId)));
+
+/** Token path: a pending invitation this user may collect. */
+export const findCollectableInvitation = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
+  findPendingInvitation(ctx, opts, collectableBy(userId));
+
+/** A pending invitation by id that meets `where`, when given. */
+export async function findPendingInvitation(ctx: DbContext, { id, forUpdate = false }: FindPendingInvitationOpts, where?: SQL) {
+  const query = ctx.var.db
+    .select()
+    .from(invitationsTable)
+    .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'), where));
+  const rows = forUpdate ? await query.for('update') : await query;
+  return rows.at(0);
+}
+
+/** Collects the invitations the user may collect and returns their ids; each keeps its sender. */
+export async function collectInvitations(ctx: DbContext, { ids, userId }: { ids: string[]; userId: UserId }) {
+  if (!ids.length) return [];
+  const bound = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ userId })
+      .where(and(inArray(invitationsTable.id, ids), collectableBy(userId)))
+      .returning({ id: invitationsTable.id }),
+  );
+  return bound.map((row) => row.id);
+}
+
+/**
+ * Collects the unbound, collectable invitations addressed to `email` for the user, each keeping its sender.
+ * The caller must have proven that inbox; one already bound to the user is left out, and its link flow keeps its token.
+ */
+export async function collectInvitationsByEmail(ctx: DbContext, { email, userId }: { email: string; userId: UserId }) {
+  const bound = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ userId })
+      .where(and(eq(invitationsTable.email, email), isNull(invitationsTable.userId), collectableBy(userId)))
+      .returning({ id: invitationsTable.id }),
+  );
+  return bound.map((row) => row.id);
+}
+
+/**
+ * Declines a pending invitation as its invitee.
+ * @returns False when the invitation is no longer pending: a decision that committed first stays.
+ */
+export async function declineInvitation(ctx: DbContext, { id, userId }: { id: string; userId: UserId }): Promise<boolean> {
+  const at = getIsoDate();
+  const rows = await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(invitationsTable)
+      .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
+      .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')))
+      .returning({ id: invitationsTable.id }),
+  );
+  return rows.length > 0;
+}
+
+/**
+ * Deletes invitations by id, their tokens with them; given `checkedRole`, only while each still holds it.
+ * @throws AppError 409 `write_conflict` when, given `checkedRole`, one went or holds another: nothing is deleted.
+ */
+export async function deleteInvitations(ctx: DbContext, { ids, checkedRole }: { ids: string[]; checkedRole?: EntityRole }) {
+  if (!ids.length) return;
+  await writeTransaction(ctx, async (txCtx) => {
+    const deleted = await txCtx.var.db
+      .delete(invitationsTable)
+      .where(and(inArray(invitationsTable.id, ids), checkedRole === undefined ? undefined : eq(invitationsTable.role, checkedRole)))
+      .returning({ id: invitationsTable.id });
+    if (checkedRole !== undefined && deleted.length < ids.length)
+      throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+  });
+}
+
+/** Deletes the removed members' open invitations in the channel they left and below it: none lets them back in. */
+export async function deleteOpenInvitationsOfRemoved(
+  ctx: DbContext,
+  { removed }: { removed: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
+) {
+  if (!removed.length) return;
+  const columns = getColumns(invitationsTable);
+  const boundBelow = removed.map(({ userId, channelType, channelId }) =>
+    and(eq(invitationsTable.userId, userId), eq(columns[entityIdColumnKey(channelType)], channelId)),
+  );
+  await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
+}
+
+/** One invitation as {@link findInvitationsByEmails} reads it. */
+export type StoredInvitation = Awaited<ReturnType<typeof findInvitationsByEmails>>[number];

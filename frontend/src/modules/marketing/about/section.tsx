@@ -25,6 +25,18 @@ interface AboutSectionProps extends Omit<AboutSectionHeaderProps, 'className' | 
   alternate?: boolean;
 }
 
+export function AboutSection({ title, text, textComponents, sectionId, children, alternate }: AboutSectionProps) {
+  return (
+    <section
+      id={sectionId ? spyAnchorId(sectionId) : undefined}
+      className={cn('overflow-hidden px-4 py-8 md:py-12 lg:py-20', alternate && 'bg-accent/40 dark:bg-transparent')}
+    >
+      <AboutSectionHeader title={title} text={text} textComponents={textComponents} hash={sectionId} className="mb-12" />
+      {children}
+    </section>
+  );
+}
+
 /** @public */
 export function AboutSectionHeader({ title, text, textComponents, hash, className }: AboutSectionHeaderProps) {
   const { t } = useTranslation();
@@ -68,17 +80,5 @@ export function AboutStatement({ text, className }: AboutStatementProps) {
         components={{ strong: <strong className="text-foreground font-semibold" />, em: <em className="text-foreground not-italic" /> }}
       />
     </p>
-  );
-}
-
-export function AboutSection({ title, text, textComponents, sectionId, children, alternate }: AboutSectionProps) {
-  return (
-    <section
-      id={sectionId ? spyAnchorId(sectionId) : undefined}
-      className={cn('overflow-hidden px-4 py-8 md:py-12 lg:py-20', alternate && 'bg-accent/40 dark:bg-transparent')}
-    >
-      <AboutSectionHeader title={title} text={text} textComponents={textComponents} hash={sectionId} className="mb-12" />
-      {children}
-    </section>
   );
 }

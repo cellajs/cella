@@ -18,120 +18,10 @@ import { wsClient } from '../network/websocket-client';
 import { acknowledgeStatus, collectMessage, flushHasFailed, resetBuffers } from './collect-message';
 import { findResetState, loadSyncState, rebuildSyncCounters } from './sync-counters';
 
-/** Creates a fresh replication client for one subscription attempt. */
-export function createReplicationClient(): LogicalReplicationService {
-  const client = new LogicalReplicationService(
-    {
-      // Certificate identity is pinned to the dialed host in production.
-      ...replicationConnection(),
-      application_name: `${appConfig.slug}-cdc`,
-      // TCP keepalives detect dropped peers and fail stalled reads.
-      keepAlive: true,
-      keepAliveInitialDelayMillis: 30_000,
-    },
-    { acknowledge: { auto: false, timeoutSeconds: 0 }, flowControl: { enabled: true } },
-  );
-
-  // Flow control pauses delivery on the returned promise; ignore queued messages from replaced clients.
-  client.on('data', (lsn: string, message: Pgoutput.Message) => (replicationState.client === client ? collectMessage(lsn, message) : undefined));
-
-  // Report active status immediately without waiting for the 15s health timer.
-  client.on('start', () => {
-    void cdcMetrics
-      .pollLag()
-      .then(sendHealthReport)
-      .catch(() => {});
-  });
-
-  // Suppress unhandled EventEmitter throws; the reconnect loop logs subscription errors.
-  client.on('error', (error: Error) => {
-    log.debug('Replication connection error', { err: error });
-  });
-
-  client.on('heartbeat', (lsn: string) => {
-    replicationState.lastKeepaliveLsn = lsn;
-  });
-
-  // Keeps the connection inside `wal_sender_timeout` during long flushes, and moves the slot while CDC is idle.
-  const statusTimer = setInterval(() => {
-    if (replicationState.client !== client) return clearInterval(statusTimer);
-    void acknowledgeStatus().catch(() => {});
-  }, resourceLimits.replication.statusIntervalMs);
-  statusTimer.unref?.();
-
-  return client;
-}
-
-/** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
-function replicationConnection() {
-  const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
-  const replicationUrl = new URL(connectionString);
-  if (!replicationUrl.searchParams.has('replication')) {
-    replicationUrl.searchParams.set('replication', 'database');
-  }
-  return { connectionString: replicationUrl.toString(), ssl };
-}
-
-/**
- * Checks the replication slot and drops it if invalidated or over `walLagUnhealthyBytes`.
- * @returns `held` if another process reads the slot, `missing` if creation is needed, or `present`.
- * @throws If querying or dropping the slot fails.
- */
-export async function findReplicationSlot(): Promise<'present' | 'held' | 'missing'> {
-  const { rows } = await cdcDb.execute<{ wal_status: string | null; active: boolean; lag_bytes: string | null }>(
-    sql`SELECT wal_status, active, pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag_bytes
-        FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
-  );
-  const slot = rows.at(0);
-  if (!slot) return 'missing';
-  if (slot.active) return 'held';
-
-  const lagBytes = Number(slot.lag_bytes);
-  const isLost = slot.wal_status === 'lost';
-  if (!isLost && lagBytes < resourceLimits.health.walLagUnhealthyBytes) return 'present';
-  log.error(
-    `Replication slot '${env.CDC_SLOT_NAME}' ${isLost ? 'was invalidated: Postgres removed WAL it still needed' : 'reached the WAL bound: it is dropped'}`,
-    {
-      ...replicationState.failure,
-      lagBytes,
-    },
-  );
-  await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
-  return 'missing';
-}
-
-export async function createReplicationSlot(): Promise<void> {
-  // Record rebuild request before creating the slot; a crash before rebuild completes retries on next start.
-  await requestSyncCounters(cdcDb, 'rebuild');
-  await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
-  // Clear previous slot's LSN and lag before polling the new slot.
-  replicationState.lastAckedLsn = null;
-  cdcMetrics.lagBytes = null;
-  await cdcMetrics.pollLag();
-  log.info(`Replication slot '${env.CDC_SLOT_NAME}' created`);
-}
-
 interface SubscriptionSteps {
   createClient: () => LogicalReplicationService;
   checkSetup: () => Promise<string[]>;
   settle: (slotCreated: boolean) => Promise<void>;
-}
-
-/** Rebuilds sync counters between subscriptions for unrecoverable states the WAL cannot repair. */
-export async function runFullResets(slotCreated: boolean): Promise<void> {
-  const interrupted = await loadSyncState();
-  const { lastActivityAt, countersAreLost } = await findResetState();
-  if (slotCreated) {
-    const { failure } = replicationState;
-    return rebuildSyncCounters('lost_slot', null, {
-      ...(failure && { positionFrom: failure.position, error: failure.error }),
-      ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
-    });
-  }
-  if (countersAreLost) return rebuildSyncCounters('lost_counters', null);
-  // Ahead of an interrupted rebuild, which may cover a list: the request of a lost slot whose rebuild did not commit asks for all.
-  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested', null);
-  if (interrupted) return rebuildSyncCounters('interrupted', interrupted.organizationIds);
 }
 
 /**
@@ -214,4 +104,114 @@ export async function subscribeWithReconnect(
       await new Promise((resolve) => setTimeout(resolve, readAgainDelayMs));
     }
   }
+}
+
+/** Creates a fresh replication client for one subscription attempt. */
+export function createReplicationClient(): LogicalReplicationService {
+  const client = new LogicalReplicationService(
+    {
+      // Certificate identity is pinned to the dialed host in production.
+      ...replicationConnection(),
+      application_name: `${appConfig.slug}-cdc`,
+      // TCP keepalives detect dropped peers and fail stalled reads.
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 30_000,
+    },
+    { acknowledge: { auto: false, timeoutSeconds: 0 }, flowControl: { enabled: true } },
+  );
+
+  // Flow control pauses delivery on the returned promise; ignore queued messages from replaced clients.
+  client.on('data', (lsn: string, message: Pgoutput.Message) => (replicationState.client === client ? collectMessage(lsn, message) : undefined));
+
+  // Report active status immediately without waiting for the 15s health timer.
+  client.on('start', () => {
+    void cdcMetrics
+      .pollLag()
+      .then(sendHealthReport)
+      .catch(() => {});
+  });
+
+  // Suppress unhandled EventEmitter throws; the reconnect loop logs subscription errors.
+  client.on('error', (error: Error) => {
+    log.debug('Replication connection error', { err: error });
+  });
+
+  client.on('heartbeat', (lsn: string) => {
+    replicationState.lastKeepaliveLsn = lsn;
+  });
+
+  // Keeps the connection inside `wal_sender_timeout` during long flushes, and moves the slot while CDC is idle.
+  const statusTimer = setInterval(() => {
+    if (replicationState.client !== client) return clearInterval(statusTimer);
+    void acknowledgeStatus().catch(() => {});
+  }, resourceLimits.replication.statusIntervalMs);
+  statusTimer.unref?.();
+
+  return client;
+}
+
+/** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
+function replicationConnection() {
+  const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
+  const replicationUrl = new URL(connectionString);
+  if (!replicationUrl.searchParams.has('replication')) {
+    replicationUrl.searchParams.set('replication', 'database');
+  }
+  return { connectionString: replicationUrl.toString(), ssl };
+}
+
+/** Rebuilds sync counters between subscriptions for unrecoverable states the WAL cannot repair. */
+export async function runFullResets(slotCreated: boolean): Promise<void> {
+  const interrupted = await loadSyncState();
+  const { lastActivityAt, countersAreLost } = await findResetState();
+  if (slotCreated) {
+    const { failure } = replicationState;
+    return rebuildSyncCounters('lost_slot', null, {
+      ...(failure && { positionFrom: failure.position, error: failure.error }),
+      ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
+    });
+  }
+  if (countersAreLost) return rebuildSyncCounters('lost_counters', null);
+  // Ahead of an interrupted rebuild, which may cover a list: the request of a lost slot whose rebuild did not commit asks for all.
+  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested', null);
+  if (interrupted) return rebuildSyncCounters('interrupted', interrupted.organizationIds);
+}
+
+/**
+ * Checks the replication slot and drops it if invalidated or over `walLagUnhealthyBytes`.
+ * @returns `held` if another process reads the slot, `missing` if creation is needed, or `present`.
+ * @throws If querying or dropping the slot fails.
+ */
+export async function findReplicationSlot(): Promise<'present' | 'held' | 'missing'> {
+  const { rows } = await cdcDb.execute<{ wal_status: string | null; active: boolean; lag_bytes: string | null }>(
+    sql`SELECT wal_status, active, pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::text AS lag_bytes
+        FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`,
+  );
+  const slot = rows.at(0);
+  if (!slot) return 'missing';
+  if (slot.active) return 'held';
+
+  const lagBytes = Number(slot.lag_bytes);
+  const isLost = slot.wal_status === 'lost';
+  if (!isLost && lagBytes < resourceLimits.health.walLagUnhealthyBytes) return 'present';
+  log.error(
+    `Replication slot '${env.CDC_SLOT_NAME}' ${isLost ? 'was invalidated: Postgres removed WAL it still needed' : 'reached the WAL bound: it is dropped'}`,
+    {
+      ...replicationState.failure,
+      lagBytes,
+    },
+  );
+  await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
+  return 'missing';
+}
+
+export async function createReplicationSlot(): Promise<void> {
+  // Record rebuild request before creating the slot; a crash before rebuild completes retries on next start.
+  await requestSyncCounters(cdcDb, 'rebuild');
+  await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
+  // Clear previous slot's LSN and lag before polling the new slot.
+  replicationState.lastAckedLsn = null;
+  cdcMetrics.lagBytes = null;
+  await cdcMetrics.pollLag();
+  log.info(`Replication slot '${env.CDC_SLOT_NAME}' created`);
 }

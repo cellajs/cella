@@ -10,10 +10,6 @@ export const tenantStatuses = zTenant.shape.status.options;
 
 const statusDots: Record<Tenant['status'], StatusDotVariant> = { active: 'success', suspended: 'warning', deleted: 'muted' };
 
-export function TenantStatusDot({ status }: { status: Tenant['status'] }) {
-  return <StatusDot variant={statusDots[status]} pulse={false} />;
-}
-
 export function TenantStatus({ status }: { status: Tenant['status'] }) {
   const { t } = useTranslation();
   return (
@@ -22,4 +18,8 @@ export function TenantStatus({ status }: { status: Tenant['status'] }) {
       {t(`c:${status}`)}
     </span>
   );
+}
+
+export function TenantStatusDot({ status }: { status: Tenant['status'] }) {
+  return <StatusDot variant={statusDots[status]} pulse={false} />;
 }

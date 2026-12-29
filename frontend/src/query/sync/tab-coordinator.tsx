@@ -38,6 +38,14 @@ const untilAborted = (signal: AbortSignal): Promise<void> =>
     signal.addEventListener('abort', () => resolve(), { once: true });
   });
 
+export function TabCoordinator() {
+  useEffect(() => {
+    initTabCoordinator().catch((error) => console.error('[TabCoordinator] Init failed:', error));
+  }, []);
+
+  return null;
+}
+
 /** Idempotent: initializes BroadcastChannel and resolves once leader election completes. */
 export async function initTabCoordinator(): Promise<void> {
   if (initPromise) return initPromise;
@@ -65,16 +73,30 @@ export async function initTabCoordinator(): Promise<void> {
   return initPromise;
 }
 
-/** Releases leader lock when exiting the authenticated app so followers do not starve. */
-export function releaseTabLeadership(): void {
+function handleBroadcastMessage(event: MessageEvent<unknown>): void {
   const store = tabCoordinatorStore.getState();
+  const { data: message, error: parseError } = broadcastMessageSchema.safeParse(event.data);
+  // A tab on a newer release can post a message this one cannot parse, such as an unknown product type.
+  if (!message) {
+    console.debug('[TabCoordinator] Failed to parse message:', parseError);
+    return;
+  }
 
-  lockController?.abort();
-  lockController = null;
-  initPromise = null;
+  if (message.type === 'tab-announcement') {
+    // Reply with current stream health for newly opened tabs.
+    if (store.isLeader && lastSyncHealth) broadcastChannel?.postMessage({ type: 'sync-health', health: lastSyncHealth } satisfies BroadcastMessage);
+    return;
+  }
 
-  store.setIsLeader(false);
-  store.setIsReady(false);
+  // Leaders process their own stream and catchup responses directly.
+  if (store.isLeader) return;
+  if (message.type === 'sync-health') lastSyncHealth = null;
+  // Isolate handler errors from the BroadcastChannel event loop.
+  try {
+    leaderMessageHandler?.(message);
+  } catch (error) {
+    console.error(`[TabCoordinator] ${message.type} handler failed:`, error);
+  }
 }
 
 function attemptLeaderElection(): Promise<void> {
@@ -132,30 +154,16 @@ function waitForLeadership(signal: AbortSignal): void {
     });
 }
 
-function handleBroadcastMessage(event: MessageEvent<unknown>): void {
+/** Releases leader lock when exiting the authenticated app so followers do not starve. */
+export function releaseTabLeadership(): void {
   const store = tabCoordinatorStore.getState();
-  const { data: message, error: parseError } = broadcastMessageSchema.safeParse(event.data);
-  // A tab on a newer release can post a message this one cannot parse, such as an unknown product type.
-  if (!message) {
-    console.debug('[TabCoordinator] Failed to parse message:', parseError);
-    return;
-  }
 
-  if (message.type === 'tab-announcement') {
-    // Reply with current stream health for newly opened tabs.
-    if (store.isLeader && lastSyncHealth) broadcastChannel?.postMessage({ type: 'sync-health', health: lastSyncHealth } satisfies BroadcastMessage);
-    return;
-  }
+  lockController?.abort();
+  lockController = null;
+  initPromise = null;
 
-  // Leaders process their own stream and catchup responses directly.
-  if (store.isLeader) return;
-  if (message.type === 'sync-health') lastSyncHealth = null;
-  // Isolate handler errors from the BroadcastChannel event loop.
-  try {
-    leaderMessageHandler?.(message);
-  } catch (error) {
-    console.error(`[TabCoordinator] ${message.type} handler failed:`, error);
-  }
+  store.setIsLeader(false);
+  store.setIsReady(false);
 }
 
 /** Registers the follower callback for messages broadcast by the leader tab. */
@@ -170,12 +178,4 @@ export function postToFollowers(message: LeaderMessage): void {
     lastSyncHealth = health;
   }
   broadcastChannel?.postMessage(message);
-}
-
-export function TabCoordinator() {
-  useEffect(() => {
-    initTabCoordinator().catch((error) => console.error('[TabCoordinator] Init failed:', error));
-  }, []);
-
-  return null;
 }

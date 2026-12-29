@@ -10,6 +10,11 @@ import type { RejectionState } from '#/utils/rejection-state';
 const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>
   entityType === 'organization' ? { entityType } : { entityType, organizationId };
 
+/** Checks whether a slug is available in the lookup scope. */
+export async function checkSlugOp(ctx: DbContext, slug: string, lookup: SlugLookup): Promise<{ available: boolean }> {
+  return { available: await slugIsFree(ctx, slug, lookup) };
+}
+
 /** Returns true if `slug` is unused within the lookup scope. */
 export async function slugIsFree(ctx: DbContext, slug: string, lookup: SlugLookup) {
   return !(await slugTaken(ctx, { ...lookup, slug }));
@@ -44,9 +49,4 @@ export async function requireSlugFree(ctx: TenantDbContext, row: { entityType: C
   if (await slugTaken(ctx, { ...channelSlugLookup(entityType, ctx.var.organizationId), slug })) {
     throw new AppError(409, 'slug_exists', 'warn', { entityType, meta: { slug } });
   }
-}
-
-/** Checks whether a slug is available in the lookup scope. */
-export async function checkSlugOp(ctx: DbContext, slug: string, lookup: SlugLookup): Promise<{ available: boolean }> {
-  return { available: await slugIsFree(ctx, slug, lookup) };
 }

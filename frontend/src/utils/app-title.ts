@@ -4,16 +4,16 @@ import type { StaticDataRouteOption } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { appConfig } from 'shared';
 
-/** @public */
-export function appTitle(title?: string) {
-  if (!title) return appConfig.name;
-  return `${title} - ${appConfig.name}`;
-}
-
 export function pageHead(title?: string, description?: string) {
   const meta: { title?: string; name?: string; content?: string }[] = [{ title: appTitle(title) }];
   if (description) meta.push({ name: 'description', content: description });
   return { meta };
+}
+
+/** @public */
+export function appTitle(title?: string) {
+  if (!title) return appConfig.name;
+  return `${title} - ${appConfig.name}`;
 }
 
 /** Route `head` of a tab; `within` is the name of the page the tab belongs to. */

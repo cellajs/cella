@@ -35,23 +35,6 @@ export interface DocumentHold {
   release: () => void;
 }
 
-export function announceUploads(conn: YjsConnection) {
-  const blocks = [...conn.uploading];
-  const claim: YjsUploadsClaim | null = blocks.length
-    ? {
-        by: userStore.getState().user?.id ?? null,
-        blocks: blocks.slice(0, yjsMaxClaimedBlocks),
-        ...(blocks.length > yjsMaxClaimedBlocks && { more: true }),
-      }
-    : null;
-  conn.parts.awareness.setLocalStateField(yjsUploadsField, claim);
-  if (claim && !conn.claimTimer) conn.claimTimer = setInterval(() => announceUploads(conn), claimRenewMs);
-  if (!claim) {
-    clearInterval(conn.claimTimer);
-    conn.claimTimer = undefined;
-  }
-}
-
 // Ended connections cannot accept holds because writes will never save.
 export function holdDocumentConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
   const { entityId, entityType } = conn.docRef;
@@ -109,4 +92,21 @@ function whenSaved(conn: YjsConnection, run: () => void) {
     unsubscribe();
     run();
   });
+}
+
+export function announceUploads(conn: YjsConnection) {
+  const blocks = [...conn.uploading];
+  const claim: YjsUploadsClaim | null = blocks.length
+    ? {
+        by: userStore.getState().user?.id ?? null,
+        blocks: blocks.slice(0, yjsMaxClaimedBlocks),
+        ...(blocks.length > yjsMaxClaimedBlocks && { more: true }),
+      }
+    : null;
+  conn.parts.awareness.setLocalStateField(yjsUploadsField, claim);
+  if (claim && !conn.claimTimer) conn.claimTimer = setInterval(() => announceUploads(conn), claimRenewMs);
+  if (!claim) {
+    clearInterval(conn.claimTimer);
+    conn.claimTimer = undefined;
+  }
 }

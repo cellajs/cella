@@ -16,38 +16,14 @@ let seedEditor: ReturnType<typeof createSeedEditor> | undefined;
 type SeedSchema = ReturnType<typeof createSeedEditor>['schema'];
 type FullBlock = Block<SeedSchema['blockSchema'], SeedSchema['inlineContentSchema'], SeedSchema['styleSchema']>;
 
-/** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills defaults and throws for an unknown type. */
-export const partialBlocksToFragment = (blocks: DescriptionBlock[], fragment: Y.XmlFragment) =>
-  blocksToYXmlFragment(editor(), blocks as FullBlock[], fragment);
-
-/** One headless editor, built on first use: building the schema is expensive and conversions keep no state. */
-function editor() {
-  seedEditor ??= createSeedEditor();
-  return seedEditor;
-}
-
-/** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
-const emptyDocument = (): DescriptionBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
-
-/**
- * A description's blocks, one paragraph for none: two first writes onto an empty fragment create two block groups.
- * @throws Error when the description is not a JSON array.
- */
-export function parseDescription(description: string | null): DescriptionBlock[] {
-  if (!description) return emptyDocument();
-  const blocks = parseBlocks(description);
-  if (!blocks) throw new Error('A description is a JSON array of blocks');
-  return blocks.length === 0 ? emptyDocument() : blocks;
-}
-
-/** Bump when seeds are built differently: a new value changes every seed and seed id. */
-const seedFormat = 'yjs-seed-1';
-
 /** A document's initial state and the seed id that identifies it. */
 export interface YjsSeed {
   state: Uint8Array;
   seedId: string;
 }
+
+/** Bump when seeds are built differently: a new value changes every seed and seed id. */
+const seedFormat = 'yjs-seed-1';
 
 /**
  * A document's seed, byte-identical on the server and an offline client: seeds with one seed id merge as one history.
@@ -66,6 +42,10 @@ export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityTy
   const clientID = new DataView(hash.buffer, hash.byteOffset).getUint32(0) || 1;
   return { state: encodeSeed(blocks, clientID), seedId: uuidFromBytes(hash.subarray(16)) };
 }
+
+/** Writes blocks into `fragment`. Cast: the converter types full blocks; it fills defaults and throws for an unknown type. */
+export const partialBlocksToFragment = (blocks: DescriptionBlock[], fragment: Y.XmlFragment) =>
+  blocksToYXmlFragment(editor(), blocks as FullBlock[], fragment);
 
 function encodeSeed(blocks: DescriptionBlock[], clientID: number): Uint8Array {
   const doc = new Y.Doc();
@@ -88,8 +68,48 @@ function uuidFromBytes(bytes: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
+const emptyDocument = (): DescriptionBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
+
+/**
+ * A description's blocks, one paragraph for none: two first writes onto an empty fragment create two block groups.
+ * @throws Error when the description is not a JSON array.
+ */
+export function parseDescription(description: string | null): DescriptionBlock[] {
+  if (!description) return emptyDocument();
+  const blocks = parseBlocks(description);
+  if (!blocks) throw new Error('A description is a JSON array of blocks');
+  return blocks.length === 0 ? emptyDocument() : blocks;
+}
+
 /** A document's description in its stored form, blocks as JSON; throws when the document does not convert. */
 export const descriptionOf = (doc: Y.Doc): string => JSON.stringify(yDocToBlocks(editor(), doc, yjsFragmentName));
+
+/** One headless editor, built on first use: building the schema is expensive and conversions keep no state. */
+function editor() {
+  seedEditor ??= createSeedEditor();
+  return seedEditor;
+}
+
+/**
+ * Carries an offline document's edits on its seed into `target`, the server's document of another seed id.
+ * @param description The text the offline seed was built from.
+ * @returns False, with `target` untouched, when the edits conflict with the server's changes.
+ */
+export function rebaseSeedEdits(description: string | null, local: Y.Doc, target: Y.Doc): boolean {
+  const blocksOf = (doc: Y.Doc) => yDocToBlocks(editor(), doc, yjsFragmentName);
+  const baseDoc = new Y.Doc();
+  try {
+    Y.applyUpdate(baseDoc, encodeSeed(parseDescription(description), 1));
+    const server = blocksOf(target);
+    const merged = mergeBlocks(blocksOf(baseDoc), blocksOf(local), server);
+    if (!merged) return false;
+    if (merged !== server) target.transact(() => blocksToYXmlFragment(editor(), merged, target.getXmlFragment(yjsFragmentName)));
+    return true;
+  } finally {
+    baseDoc.destroy();
+  }
+}
 
 const sameBlock = (a: unknown, b: unknown) => (a === undefined || b === undefined ? a === b : JSON.stringify(a) === JSON.stringify(b));
 const sameBlocks = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((block, i) => sameBlock(block, b[i]));
@@ -136,24 +156,4 @@ export function mergeBlocks<T extends { id?: string }>(base: T[], local: T[], se
     merged.splice(anchor ? indexOf(anchor.id) + 1 : 0, 0, block);
   }
   return merged;
-}
-
-/**
- * Carries an offline document's edits on its seed into `target`, the server's document of another seed id.
- * @param description The text the offline seed was built from.
- * @returns False, with `target` untouched, when the edits conflict with the server's changes.
- */
-export function rebaseSeedEdits(description: string | null, local: Y.Doc, target: Y.Doc): boolean {
-  const blocksOf = (doc: Y.Doc) => yDocToBlocks(editor(), doc, yjsFragmentName);
-  const baseDoc = new Y.Doc();
-  try {
-    Y.applyUpdate(baseDoc, encodeSeed(parseDescription(description), 1));
-    const server = blocksOf(target);
-    const merged = mergeBlocks(blocksOf(baseDoc), blocksOf(local), server);
-    if (!merged) return false;
-    if (merged !== server) target.transact(() => blocksToYXmlFragment(editor(), merged, target.getXmlFragment(yjsFragmentName)));
-    return true;
-  } finally {
-    baseDoc.destroy();
-  }
 }

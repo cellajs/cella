@@ -32,21 +32,8 @@ const jpegQuality = 0.92;
 const paper = '#ffffff';
 const ink = '#17171a';
 
-/** A label's fill and words: white with black words, or inverted. */
-export const labelColorsOf = (inverted: boolean) => (inverted ? { fill: ink, text: paper } : { fill: paper, text: ink });
 /** A dark halo around each stroke, which keeps it readable on a light picture. */
 const halo = 'rgb(23 23 26 / 0.55)';
-
-type LabelStyle = Pick<AnnotationShape, 'unit' | 'size'>;
-
-const fontSizeOf = ({ unit, size }: LabelStyle) => Math.max(8, Math.round(unit * fontShares[size]));
-const strokeOf = ({ unit, size }: LabelStyle) => Math.max(minStrokes[size], unit * strokeShares[size]);
-
-/** A label's font and box: the height is 1.6 times the font, the padding 0.6 times. */
-export function labelMetrics(style: LabelStyle, fontFamily: string) {
-  const fontSize = fontSizeOf(style);
-  return { fontSize, font: `600 ${fontSize}px ${fontFamily}`, height: Math.round(fontSize * 1.6), padding: Math.round(fontSize * 0.6) };
-}
 
 /** A phone's Safari draws nothing on a canvas above this area, and throws no error for it. */
 const safeCanvasArea = 16_777_216;
@@ -86,17 +73,6 @@ function createSurface(width: number, height: number) {
   return { surface, context };
 }
 
-const measuring = () => createSurface(1, 1).context;
-let measureContext: CanvasRenderingContext2D | null = null;
-
-/** The size of a label that holds `text`, in picture pixels. */
-export function labelSize(text: string, style: LabelStyle, fontFamily: string) {
-  measureContext ??= measuring();
-  const { font, height, padding } = labelMetrics(style, fontFamily);
-  measureContext.font = font;
-  return { width: Math.round(measureContext.measureText(text).width + padding * 2), height };
-}
-
 /** The picture after `turns` quarter turns clockwise: the bitmap itself when it stays upright. */
 export function turnPicture(bitmap: ImageBitmap, turns: Turns): TurnedPicture {
   const sideways = turns % 2 === 1;
@@ -110,7 +86,9 @@ export function turnPicture(bitmap: ImageBitmap, turns: Turns): TurnedPicture {
   return { image: turned.surface, width, height, turns };
 }
 
-const haloWidth = (stroke: number) => Math.max(1.5, stroke * 0.6);
+type LabelStyle = Pick<AnnotationShape, 'unit' | 'size'>;
+
+const strokeOf = ({ unit, size }: LabelStyle) => Math.max(minStrokes[size], unit * strokeShares[size]);
 
 /** Paints the shapes over the picture a context already holds. */
 export function paintShapes(context: CanvasRenderingContext2D, shapes: AnnotationShape[], fontFamily: string) {
@@ -129,6 +107,8 @@ export function paintShapes(context: CanvasRenderingContext2D, shapes: Annotatio
   }
   context.restore();
 }
+
+const haloWidth = (stroke: number) => Math.max(1.5, stroke * 0.6);
 
 function stroked(context: CanvasRenderingContext2D, color: AnnotationColor, width: number, path: () => void) {
   context.lineCap = 'round';
@@ -188,6 +168,9 @@ function paintPen(context: CanvasRenderingContext2D, shape: Extract<AnnotationSh
   });
 }
 
+/** A label's fill and words: white with black words, or inverted. */
+export const labelColorsOf = (inverted: boolean) => (inverted ? { fill: ink, text: paper } : { fill: paper, text: ink });
+
 function paintLabel(context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'text' }>, fontFamily: string) {
   const { fontSize, font, padding } = labelMetrics(shape, fontFamily);
   const colors = labelColorsOf(shape.inverted);
@@ -229,4 +212,24 @@ export async function flattenLayer(bitmap: ImageBitmap, layer: AnnotationLayer, 
 function exportTypeOf(sourceType: string) {
   if (sourceType === 'image/jpeg' || sourceType === 'image/bmp') return 'image/jpeg';
   return sourceType === 'image/webp' ? 'image/webp' : 'image/png';
+}
+
+let measureContext: CanvasRenderingContext2D | null = null;
+
+const measuring = () => createSurface(1, 1).context;
+
+/** The size of a label that holds `text`, in picture pixels. */
+export function labelSize(text: string, style: LabelStyle, fontFamily: string) {
+  measureContext ??= measuring();
+  const { font, height, padding } = labelMetrics(style, fontFamily);
+  measureContext.font = font;
+  return { width: Math.round(measureContext.measureText(text).width + padding * 2), height };
+}
+
+const fontSizeOf = ({ unit, size }: LabelStyle) => Math.max(8, Math.round(unit * fontShares[size]));
+
+/** A label's font and box: the height is 1.6 times the font, the padding 0.6 times. */
+export function labelMetrics(style: LabelStyle, fontFamily: string) {
+  const fontSize = fontSizeOf(style);
+  return { fontSize, font: `600 ${fontSize}px ${fontFamily}`, height: Math.round(fontSize * 1.6), padding: Math.round(fontSize * 0.6) };
 }

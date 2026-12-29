@@ -16,14 +16,6 @@ const statusKeys: Partial<Record<number, TKey>> = {
   429: 'error:too_many_requests',
 };
 
-/** An `ApiError`'s `detail`; empty when it repeats the title, as the API sends for a type without a text. */
-export function getErrorMessage(error?: ErrorNoticeError): string {
-  if (!error) return '';
-  if (!(error instanceof ApiError)) return error.message;
-
-  return error.detail && error.detail !== error.title ? error.detail : '';
-}
-
 /** `errorFromQuery` is the error type a redirect put in the `error` search param. */
 export function getErrorInfo({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) {
   const key = getErrorLocaleKeys(error, errorFromQuery)
@@ -56,6 +48,14 @@ function getFallbackTitle(error?: ErrorNoticeError): string {
   if (!(error instanceof ApiError)) return error?.name || i18n.t('error:error');
 
   return error.title ?? i18n.t(statusKeys[error.status] ?? 'error:error');
+}
+
+/** An `ApiError`'s `detail`; empty when it repeats the title, as the API sends for a type without a text. */
+export function getErrorMessage(error?: ErrorNoticeError): string {
+  if (!error) return '';
+  if (!(error instanceof ApiError)) return error.message;
+
+  return error.detail && error.detail !== error.title ? error.detail : '';
 }
 
 export const errorDetailRows = (error: ApiError) =>

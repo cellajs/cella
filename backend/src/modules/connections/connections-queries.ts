@@ -23,23 +23,6 @@ import { pick } from '#/utils/pick';
 /** Every column but the private key. */
 const connectionColumns = servedColumns(connectionsTable);
 
-/** The tenant's connections of one kind, oldest first, without private keys; a `pending` LTI connection is left out. */
-export const findConnectionsByTenant = async (
-  ctx: DbContext,
-  { organizationId, kind }: Pick<ConnectionModel, 'organizationId' | 'kind'>,
-): Promise<ServedConnection[]> =>
-  ctx.var.db
-    .select(connectionColumns)
-    .from(connectionsTable)
-    .where(
-      and(
-        eq(connectionsTable.organizationId, organizationId),
-        eq(connectionsTable.kind, kind),
-        kind === 'lti' ? ne(connectionsTable.status, 'pending') : undefined,
-      ),
-    )
-    .orderBy(...creationOrder(connectionsTable, 'asc'));
-
 interface FindConnectionByIdOpts {
   id: string;
   /** Any organization's connection when left out. */
@@ -77,54 +60,22 @@ export async function findConnectionWithOrganization(ctx: DbContext, { id }: { i
   return rows.at(0);
 }
 
-interface FindActiveSsoConnectionByClaimOpts {
-  federation: string;
-  /** The asserted value of the federation's tenant claim, lower case. */
-  claimValue: string;
-}
-
-/** The active SSO connection of a serving tenant that accepts the asserted claim value. */
-export async function findActiveSsoConnectionByClaim(ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) {
-  const rows = await ctx.var.db
-    .select()
+/** The tenant's connections of one kind, oldest first, without private keys; a `pending` LTI connection is left out. */
+export const findConnectionsByTenant = async (
+  ctx: DbContext,
+  { organizationId, kind }: Pick<ConnectionModel, 'organizationId' | 'kind'>,
+): Promise<ServedConnection[]> =>
+  ctx.var.db
+    .select(connectionColumns)
     .from(connectionsTable)
     .where(
       and(
-        eq(connectionsTable.kind, 'sso'),
-        eq(connectionsTable.federation, federation),
-        eq(connectionsTable.status, 'active'),
-        servingTenantWhere(connectionsTable.organizationId),
-        arrayOverlaps(connectionsTable.claimValues, [claimValue]),
+        eq(connectionsTable.organizationId, organizationId),
+        eq(connectionsTable.kind, kind),
+        kind === 'lti' ? ne(connectionsTable.status, 'pending') : undefined,
       ),
     )
-    .limit(1);
-  return rows.at(0);
-}
-
-export interface FindConnectionsClaimingOpts {
-  federation: string;
-  claimValues: string[];
-  /** The connection being updated, whose own values do not collide. */
-  excludeId?: string;
-}
-
-/** SSO connections of any tenant that already accept one of the values. */
-export const findConnectionsClaiming = async (ctx: DbContext, { federation, claimValues, excludeId }: FindConnectionsClaimingOpts) =>
-  ctx.var.db
-    .select({ id: connectionsTable.id, organizationId: connectionsTable.organizationId, claimValues: connectionsTable.claimValues })
-    .from(connectionsTable)
-    .where(
-      and(
-        eq(connectionsTable.kind, 'sso'),
-        eq(connectionsTable.federation, federation),
-        arrayOverlaps(connectionsTable.claimValues, claimValues),
-        excludeId ? ne(connectionsTable.id, excludeId) : undefined,
-      ),
-    );
-
-/** How many LTI connections a tenant holds, pending ones included. */
-export const countLtiConnections = async (ctx: DbContext, { organizationId }: { organizationId: string }): Promise<number> =>
-  ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'lti')));
+    .orderBy(...creationOrder(connectionsTable, 'asc'));
 
 /** Inserts a connection; rejected for a tenant's second SSO connection or a client's second LTI registration. */
 export async function insertConnection(ctx: DbContext, { values }: { values: InsertConnectionModel }): Promise<ServedConnection> {
@@ -150,19 +101,6 @@ export async function holdConnection(ctx: DbContext, { id }: { id: string }) {
   return rows.length > 0;
 }
 
-/**
- * Locks a tenant's connection for delete: writes that reference it finish first, and later ones find it gone.
- * @returns The connection's kind; undefined when the tenant holds no such connection.
- */
-export async function lockConnectionForDelete(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
-  const rows = await ctx.var.db
-    .select({ kind: connectionsTable.kind })
-    .from(connectionsTable)
-    .where(and(eq(connectionsTable.id, id), eq(connectionsTable.organizationId, organizationId)))
-    .for('update');
-  return rows.at(0);
-}
-
 interface UpdateConnectionOpts {
   id: string;
   organizationId: string;
@@ -181,25 +119,17 @@ export async function updateConnection(ctx: DbContext, { id, organizationId, val
   return rows.at(0);
 }
 
-/** The ids of the registered LTI connections across all tenants. */
-export async function findKeyedLtiConnectionIds(ctx: DbContext) {
+/**
+ * Locks a tenant's connection for delete: writes that reference it finish first, and later ones find it gone.
+ * @returns The connection's kind; undefined when the tenant holds no such connection.
+ */
+export async function lockConnectionForDelete(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
-    .select({ id: connectionsTable.id })
+    .select({ kind: connectionsTable.kind })
     .from(connectionsTable)
-    .where(and(eq(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')));
-  return rows.map(({ id }) => id);
-}
-
-/** Every connection that holds keys, with them as stored. */
-export const findConnectionKeys = async (ctx: DbContext) =>
-  ctx.var.db
-    .select({ id: connectionsTable.id, privateJwk: connectionsTable.privateJwk })
-    .from(connectionsTable)
-    .where(isNotNull(connectionsTable.privateJwk));
-
-/** Writes a connection's keys, already encrypted for its row by `connection-key.ts`; no person changed the row, and its stamps stay. */
-export async function updateConnectionKeys(ctx: DbContext, { id, privateJwk }: { id: string; privateJwk: string }): Promise<void> {
-  await ctx.var.db.update(connectionsTable).set({ privateJwk }).where(eq(connectionsTable.id, id));
+    .where(and(eq(connectionsTable.id, id), eq(connectionsTable.organizationId, organizationId)))
+    .for('update');
+  return rows.at(0);
 }
 
 /** Deletes one tenant's connection; a no-op when the tenant holds no such connection. */
@@ -213,6 +143,51 @@ export async function findSsoConnectionByTenant(ctx: DbContext, { organizationId
     .select()
     .from(connectionsTable)
     .where(and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'sso')))
+    .limit(1);
+  return rows.at(0);
+}
+
+export interface FindConnectionsClaimingOpts {
+  federation: string;
+  claimValues: string[];
+  /** The connection being updated, whose own values do not collide. */
+  excludeId?: string;
+}
+
+/** SSO connections of any tenant that already accept one of the values. */
+export const findConnectionsClaiming = async (ctx: DbContext, { federation, claimValues, excludeId }: FindConnectionsClaimingOpts) =>
+  ctx.var.db
+    .select({ id: connectionsTable.id, organizationId: connectionsTable.organizationId, claimValues: connectionsTable.claimValues })
+    .from(connectionsTable)
+    .where(
+      and(
+        eq(connectionsTable.kind, 'sso'),
+        eq(connectionsTable.federation, federation),
+        arrayOverlaps(connectionsTable.claimValues, claimValues),
+        excludeId ? ne(connectionsTable.id, excludeId) : undefined,
+      ),
+    );
+
+interface FindActiveSsoConnectionByClaimOpts {
+  federation: string;
+  /** The asserted value of the federation's tenant claim, lower case. */
+  claimValue: string;
+}
+
+/** The active SSO connection of a serving tenant that accepts the asserted claim value. */
+export async function findActiveSsoConnectionByClaim(ctx: DbContext, { federation, claimValue }: FindActiveSsoConnectionByClaimOpts) {
+  const rows = await ctx.var.db
+    .select()
+    .from(connectionsTable)
+    .where(
+      and(
+        eq(connectionsTable.kind, 'sso'),
+        eq(connectionsTable.federation, federation),
+        eq(connectionsTable.status, 'active'),
+        servingTenantWhere(connectionsTable.organizationId),
+        arrayOverlaps(connectionsTable.claimValues, [claimValue]),
+      ),
+    )
     .limit(1);
   return rows.at(0);
 }
@@ -306,4 +281,29 @@ export async function findLtiConnectionByClient(ctx: DbContext, { issuer, client
     .from(connectionsTable)
     .where(and(eq(connectionsTable.kind, 'lti'), eq(connectionsTable.issuer, issuer), eq(connectionsTable.clientId, clientId)));
   return rows.at(0);
+}
+
+/** How many LTI connections a tenant holds, pending ones included. */
+export const countLtiConnections = async (ctx: DbContext, { organizationId }: { organizationId: string }): Promise<number> =>
+  ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'lti')));
+
+/** Every connection that holds keys, with them as stored. */
+export const findConnectionKeys = async (ctx: DbContext) =>
+  ctx.var.db
+    .select({ id: connectionsTable.id, privateJwk: connectionsTable.privateJwk })
+    .from(connectionsTable)
+    .where(isNotNull(connectionsTable.privateJwk));
+
+/** The ids of the registered LTI connections across all tenants. */
+export async function findKeyedLtiConnectionIds(ctx: DbContext) {
+  const rows = await ctx.var.db
+    .select({ id: connectionsTable.id })
+    .from(connectionsTable)
+    .where(and(eq(connectionsTable.kind, 'lti'), ne(connectionsTable.status, 'pending')));
+  return rows.map(({ id }) => id);
+}
+
+/** Writes a connection's keys, already encrypted for its row by `connection-key.ts`; no person changed the row, and its stamps stay. */
+export async function updateConnectionKeys(ctx: DbContext, { id, privateJwk }: { id: string; privateJwk: string }): Promise<void> {
+  await ctx.var.db.update(connectionsTable).set({ privateJwk }).where(eq(connectionsTable.id, id));
 }

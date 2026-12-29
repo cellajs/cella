@@ -5,6 +5,12 @@ import { sessionSecret, totalUsers } from './seeds/ids';
 
 const cookies = new Map<number, string>();
 
+/** The bench user a VU signs in as: VUs take the seeded users in turn. */
+export function benchUser(vuIndex: number): { userIndex: number; cookie: string } {
+  const userIndex = vuIndex % totalUsers;
+  return { userIndex, cookie: benchCookie(userIndex) };
+}
+
 /** A `cookie` header for bench user `userIndex`, sealed from its seeded session token: no sign-in is measured. */
 export function benchCookie(userIndex: number): string {
   let cookie = cookies.get(userIndex);
@@ -14,10 +20,4 @@ export function benchCookie(userIndex: number): string {
     cookies.set(userIndex, cookie);
   }
   return cookie;
-}
-
-/** The bench user a VU signs in as: VUs take the seeded users in turn. */
-export function benchUser(vuIndex: number): { userIndex: number; cookie: string } {
-  const userIndex = vuIndex % totalUsers;
-  return { userIndex, cookie: benchCookie(userIndex) };
 }

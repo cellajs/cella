@@ -66,6 +66,75 @@ interface FormattedTextProps {
   className?: string;
 }
 
+interface FileContentProps {
+  name: string;
+  mimeType?: string;
+  /** The whole file. */
+  text: string;
+  className?: string;
+}
+
+/** A whole text file in the form "Put in" inserts it: formatted, as a table, as code or as written. */
+export function FileContent({ name, mimeType, text: file, className }: FileContentProps) {
+  const format = textFormatOf(name, mimeType, file);
+  const text = unixLines(withoutBom(file));
+  const asWritten = <pre className={cn('bn-file-text bn-file-plain', className)}>{text}</pre>;
+  switch (format?.type) {
+    case 'table': {
+      const rows = fromCsv(text, { maxCells: maxTableCells });
+      return rows?.length ? <FileTable rows={rows} className={className} /> : asWritten;
+    }
+    case 'markdown':
+      return <FormattedText source={text} parseMarkdown opened className={className} />;
+    case 'formatted':
+      return <FormattedText source={text.slice(formattedTextHeader.length)} parseMarkdown={false} opened className={className} />;
+    case 'code':
+      return <FileCode text={text} language={format.language} live className={className} />;
+    case 'text':
+    case undefined:
+      return asWritten;
+    default:
+      return unhandled(format);
+  }
+}
+
+interface FileTableProps {
+  /** The header row first; a lone row is no header. */
+  rows: string[][];
+  className?: string;
+}
+
+export function FileTable({ rows, className }: FileTableProps) {
+  const [header, ...body] = rows;
+  return (
+    <div className={cn('bn-file-text bn-file-table', className)}>
+      <table>
+        {body.length > 0 && (
+          <thead>
+            <tr>
+              {header.map((cell, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a column has no identity of its own
+                <th key={index}>{cell}</th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {(body.length > 0 ? body : [header]).map((row, rowIndex) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the rows are a file's, which does not change
+            <tr key={rowIndex}>
+              {row.map((cell, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a column has no identity of its own
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Synchronous: the static render's first pass draws a preview too. */
 export function FormattedText({ source, parseMarkdown, opened = false, className }: FormattedTextProps) {
   const html = parseMarkdown ? markdownToHTML(source) : withoutObjectCharacters(source);
@@ -111,52 +180,6 @@ function openedHtml(html: string) {
   return clean.innerHTML;
 }
 
-interface FileTableProps {
-  /** The header row first; a lone row is no header. */
-  rows: string[][];
-  className?: string;
-}
-
-export function FileTable({ rows, className }: FileTableProps) {
-  const [header, ...body] = rows;
-  return (
-    <div className={cn('bn-file-text bn-file-table', className)}>
-      <table>
-        {body.length > 0 && (
-          <thead>
-            <tr>
-              {header.map((cell, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a column has no identity of its own
-                <th key={index}>{cell}</th>
-              ))}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {(body.length > 0 ? body : [header]).map((row, rowIndex) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the rows are a file's, which does not change
-            <tr key={rowIndex}>
-              {row.map((cell, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a column has no identity of its own
-                <td key={index}>{cell}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-const isHighlightedLanguage = (language: string): language is HighlightedLanguage =>
-  language !== 'text' && Object.hasOwn(codeBlockConfig.supportedLanguages, language);
-
-// The highlighter loads with the first code that needs it: the static render's previews never do.
-const highlight = (code: string, language: HighlightedLanguage) =>
-  import('~/modules/common/blocknote/syntax-highlighter').then(({ highlightCode }) => highlightCode(code, language));
-
-const italic = 1;
-
 interface FileCodeProps {
   text: string;
   language: string;
@@ -164,6 +187,11 @@ interface FileCodeProps {
   live: boolean;
   className?: string;
 }
+
+const isHighlightedLanguage = (language: string): language is HighlightedLanguage =>
+  language !== 'text' && Object.hasOwn(codeBlockConfig.supportedLanguages, language);
+
+const italic = 1;
 
 export function FileCode({ text, language, live, className }: FileCodeProps) {
   const tokens = useHighlightedCode(text, isHighlightedLanguage(language) ? language : null, live);
@@ -192,6 +220,10 @@ export function FileCode({ text, language, live, className }: FileCodeProps) {
 
 type Tokens = Awaited<ReturnType<typeof import('~/modules/common/blocknote/syntax-highlighter').highlightCode>>;
 
+// The highlighter loads with the first code that needs it: the static render's previews never do.
+const highlight = (code: string, language: HighlightedLanguage) =>
+  import('~/modules/common/blocknote/syntax-highlighter').then(({ highlightCode }) => highlightCode(code, language));
+
 function useHighlightedCode(code: string, language: HighlightedLanguage | null, live: boolean) {
   const [highlighted, setHighlighted] = useState<{ code: string; tokens: Tokens } | null>(null);
   useEffect(() => {
@@ -207,36 +239,4 @@ function useHighlightedCode(code: string, language: HighlightedLanguage | null, 
     };
   }, [code, language, live]);
   return highlighted?.code === code ? highlighted.tokens : null;
-}
-
-interface FileContentProps {
-  name: string;
-  mimeType?: string;
-  /** The whole file. */
-  text: string;
-  className?: string;
-}
-
-/** A whole text file in the form "Put in" inserts it: formatted, as a table, as code or as written. */
-export function FileContent({ name, mimeType, text: file, className }: FileContentProps) {
-  const format = textFormatOf(name, mimeType, file);
-  const text = unixLines(withoutBom(file));
-  const asWritten = <pre className={cn('bn-file-text bn-file-plain', className)}>{text}</pre>;
-  switch (format?.type) {
-    case 'table': {
-      const rows = fromCsv(text, { maxCells: maxTableCells });
-      return rows?.length ? <FileTable rows={rows} className={className} /> : asWritten;
-    }
-    case 'markdown':
-      return <FormattedText source={text} parseMarkdown opened className={className} />;
-    case 'formatted':
-      return <FormattedText source={text.slice(formattedTextHeader.length)} parseMarkdown={false} opened className={className} />;
-    case 'code':
-      return <FileCode text={text} language={format.language} live className={className} />;
-    case 'text':
-    case undefined:
-      return asWritten;
-    default:
-      return unhandled(format);
-  }
 }

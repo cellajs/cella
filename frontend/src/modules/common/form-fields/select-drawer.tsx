@@ -13,48 +13,10 @@ export interface SelectDrawerOption<TValue extends string> {
   group?: string;
 }
 
-export function groupRuns<TOption extends { group?: string }>(options: readonly TOption[]) {
-  const runs: { group?: string; options: TOption[] }[] = [];
-  for (const option of options) {
-    const run = runs.at(-1);
-    if (run && run.group === option.group) run.options.push(option);
-    else runs.push({ group: option.group, options: [option] });
-  }
-  return runs;
-}
-
 interface SelectDrawerRowsProps<TValue extends string> {
   options: readonly SelectDrawerOption<TValue>[];
   selected: readonly TValue[];
   onSelect: (value: TValue) => void;
-}
-
-export function SelectDrawerRows<TValue extends string>({ options, selected, onSelect }: SelectDrawerRowsProps<TValue>) {
-  const rows = (runOptions: readonly SelectDrawerOption<TValue>[]) =>
-    runOptions.map((option) => {
-      const isSelected = selected.includes(option.value);
-      return (
-        <Button key={option.value} variant="row" aria-pressed={isSelected} className="justify-between" onClick={() => onSelect(option.value)}>
-          {option.label}
-          <CheckIcon className="text-success not-in-aria-pressed:invisible" />
-        </Button>
-      );
-    });
-
-  return (
-    <DrawerRowGroup>
-      {groupRuns(options).map((run) =>
-        run.group === undefined ? (
-          <Fragment key={run.options[0].value}>{rows(run.options)}</Fragment>
-        ) : (
-          <Fragment key={run.group}>
-            <p className="group-label px-4 pt-3 pb-1 text-xs">{run.group}</p>
-            {rows(run.options)}
-          </Fragment>
-        ),
-      )}
-    </DrawerRowGroup>
-  );
 }
 
 interface SelectDrawerProps<TValue extends string> extends SelectDrawerRowsProps<TValue> {
@@ -91,4 +53,42 @@ export function SelectDrawer<TValue extends string>({
       </DrawerContent>
     </Drawer>
   );
+}
+
+export function SelectDrawerRows<TValue extends string>({ options, selected, onSelect }: SelectDrawerRowsProps<TValue>) {
+  const rows = (runOptions: readonly SelectDrawerOption<TValue>[]) =>
+    runOptions.map((option) => {
+      const isSelected = selected.includes(option.value);
+      return (
+        <Button key={option.value} variant="row" aria-pressed={isSelected} className="justify-between" onClick={() => onSelect(option.value)}>
+          {option.label}
+          <CheckIcon className="text-success not-in-aria-pressed:invisible" />
+        </Button>
+      );
+    });
+
+  return (
+    <DrawerRowGroup>
+      {groupRuns(options).map((run) =>
+        run.group === undefined ? (
+          <Fragment key={run.options[0].value}>{rows(run.options)}</Fragment>
+        ) : (
+          <Fragment key={run.group}>
+            <p className="group-label px-4 pt-3 pb-1 text-xs">{run.group}</p>
+            {rows(run.options)}
+          </Fragment>
+        ),
+      )}
+    </DrawerRowGroup>
+  );
+}
+
+export function groupRuns<TOption extends { group?: string }>(options: readonly TOption[]) {
+  const runs: { group?: string; options: TOption[] }[] = [];
+  for (const option of options) {
+    const run = runs.at(-1);
+    if (run && run.group === option.group) run.options.push(option);
+    else runs.push({ group: option.group, options: [option] });
+  }
+  return runs;
 }

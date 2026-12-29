@@ -22,8 +22,14 @@ const serverWrites = new AsyncLocalStorage<true>();
 /** Runs the server's own writes without the request's actor or proof: the activity takes the row's writer column. */
 export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 
-/** One GeoIP lookup per request, however many transactions it writes. */
-const ipLookups = new WeakMap<Context<Env>, Promise<IpLookup>>();
+/**
+ * The JSON text of the provenance a write transaction emits.
+ * @returns Null outside a request and a job: the transaction emits nothing and CDC records `source: 'none'`.
+ */
+export async function writeProvenanceMessage(): Promise<string | null> {
+  const provenance = await currentWriteProvenance();
+  return provenance && JSON.stringify(provenance);
+}
 
 /**
  * The provenance of the ambient request or job, null outside both.
@@ -68,6 +74,9 @@ function activeSpanContext() {
   return spanContext && isSpanContextValid(spanContext) ? spanContext : undefined;
 }
 
+/** One GeoIP lookup per request, however many transactions it writes. */
+const ipLookups = new WeakMap<Context<Env>, Promise<IpLookup>>();
+
 /** A request's source details in the shape its session stores: the IP only hashed, and only with an actor. */
 async function requestSourceDetails(ctx: RequestContext, actorId: string | null): Promise<SourceDetails> {
   const rawIp = getIp(ctx);
@@ -84,13 +93,4 @@ async function requestSourceDetails(ctx: RequestContext, actorId: string | null)
     browser: browser ?? undefined,
     os: os ?? undefined,
   };
-}
-
-/**
- * The JSON text of the provenance a write transaction emits.
- * @returns Null outside a request and a job: the transaction emits nothing and CDC records `source: 'none'`.
- */
-export async function writeProvenanceMessage(): Promise<string | null> {
-  const provenance = await currentWriteProvenance();
-  return provenance && JSON.stringify(provenance);
 }
