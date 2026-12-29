@@ -33,43 +33,36 @@ type IncidentDetails = Pick<
 >;
 
 /**
- * Compares stored sync counters against a snapshot recount; forward-only counters may lead but never trail.
- * @returns Mismatched counter entries; empty when sync counters match.
+ * Loads the last generation given out, which the health report carries.
+ * @returns The stored fence of a rebuild this process does not hold open, or null: its changes were not judged by that fence.
  */
-export function compareSyncCounters(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
-  const differences: SyncCorrection[] = [];
-  for (const [channelId, countedCounts] of counted) {
-    const storedCounts = stored.get(channelId) ?? {};
-    const seenCounts = alreadyCounted.get(channelId) ?? {};
-    for (const key of new Set([...Object.keys(countedCounts), ...Object.keys(storedCounts)])) {
-      const countedValue = Number(countedCounts[key] ?? 0);
-      if (isForwardOnlyCounterKey(key)) {
-        const storedValue = Number(storedCounts[key] ?? 0);
-        if (countedValue > storedValue) differences.push({ channelId, key, stored: storedValue, counted: countedValue });
-      } else if (isPlainCountKey(key)) {
-        const expected = Number(storedCounts[key] ?? 0) + (seenCounts[key] ?? 0);
-        if (expected !== countedValue) differences.push({ channelId, key, stored: expected, counted: countedValue });
-      }
-    }
-  }
-  return differences;
+export async function loadSyncState(): Promise<SyncFence | null> {
+  const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
+  replicationState.generation = state?.generation ?? 1;
+  // Reported ahead of a rebuild: the API takes its first number as held, and ends streams on a higher one.
+  sendHealthReport();
+  if (!state?.fence || state.fence.id === fence.id) return null;
+  const { id, organizationIds } = state.fence;
+  // A fence stored by a release that rebuilt every organization has no list.
+  return { id, organizationIds: Array.isArray(organizationIds) ? organizationIds : null };
+}
+
+/** Finds full-reset preconditions; `lastActivityAt` is null on an empty database. */
+export async function findResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
+  const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
+    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
+               (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
+  );
+  const { has_counters, last_activity_at } = result.rows[0];
+  const lastActivityAt = last_activity_at === null ? null : toIsoTimestamp(last_activity_at);
+  return { lastActivityAt, countersAreLost: lastActivityAt !== null && !has_counters };
 }
 
 /** Minimum generation in epoch minutes to prevent reuse after database restore. */
 const nextGeneration = sql`GREATEST(${syncStateTable.generation} + 1, floor(extract(epoch FROM now()) / 60)::int)`;
 
-/** True for expected rebuilds (explicit request, initial slot, declared bulk write, or one that a CDC stop interrupted). */
-const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): boolean =>
-  reason === 'requested' ||
-  reason === 'interrupted' ||
-  (reason === 'lost_slot' && !details.unrecordedFrom) ||
-  (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
-
 /** Rebuilds running or waiting for a flush to end: no verify and no requested rebuild starts beside one. */
 let rebuilds = 0;
-
-/** True while a verify counts: a rebuild that starts meanwhile replaces its fence, and the verify ends without a result. */
-let verifying = false;
 
 /**
  * Rebuilds the sync counters of the organizations from tables between flushes and gives them a new generation, on which their clients refetch.
@@ -172,6 +165,13 @@ function closeFenceWhenPassed(fenceId: string): void {
     });
 }
 
+/** True for expected rebuilds (explicit request, initial slot, declared bulk write, or one that a CDC stop interrupted). */
+const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): boolean =>
+  reason === 'requested' ||
+  reason === 'interrupted' ||
+  (reason === 'lost_slot' && !details.unrecordedFrom) ||
+  (reason === 'bulk_write' && !details.error?.startsWith('oversized:'));
+
 /** Updates runtime generation, sends an immediate health report and the monitor's events, and logs rebuild details. */
 function reportRebuild(reason: IncidentReason, organizationIds: string[] | null, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
@@ -190,6 +190,9 @@ function reportRebuild(reason: IncidentReason, organizationIds: string[] | null,
     correctionCount: details.corrections?.length ?? 0,
   });
 }
+
+/** True while a verify counts: a rebuild that starts meanwhile replaces its fence, and the verify ends without a result. */
+let verifying = false;
 
 /**
  * Verifies the sync counters of every organization against tables while replication runs; rebuilds the organizations with a mismatch.
@@ -264,41 +267,46 @@ async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
 }
 
 /**
- * Loads the last generation given out, which the health report carries.
- * @returns The stored fence of a rebuild this process does not hold open, or null: its changes were not judged by that fence.
+ * Compares stored sync counters against a snapshot recount; forward-only counters may lead but never trail.
+ * @returns Mismatched counter entries; empty when sync counters match.
  */
-export async function loadSyncState(): Promise<SyncFence | null> {
-  const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
-  replicationState.generation = state?.generation ?? 1;
-  // Reported ahead of a rebuild: the API takes its first number as held, and ends streams on a higher one.
-  sendHealthReport();
-  if (!state?.fence || state.fence.id === fence.id) return null;
-  const { id, organizationIds } = state.fence;
-  // A fence stored by a release that rebuilt every organization has no list.
-  return { id, organizationIds: Array.isArray(organizationIds) ? organizationIds : null };
-}
-
-/** Finds full-reset preconditions; `lastActivityAt` is null on an empty database. */
-export async function findResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
-  const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
-    sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
-               (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
-  );
-  const { has_counters, last_activity_at } = result.rows[0];
-  const lastActivityAt = last_activity_at === null ? null : toIsoTimestamp(last_activity_at);
-  return { lastActivityAt, countersAreLost: lastActivityAt !== null && !has_counters };
+export function compareSyncCounters(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
+  const differences: SyncCorrection[] = [];
+  for (const [channelId, countedCounts] of counted) {
+    const storedCounts = stored.get(channelId) ?? {};
+    const seenCounts = alreadyCounted.get(channelId) ?? {};
+    for (const key of new Set([...Object.keys(countedCounts), ...Object.keys(storedCounts)])) {
+      const countedValue = Number(countedCounts[key] ?? 0);
+      if (isForwardOnlyCounterKey(key)) {
+        const storedValue = Number(storedCounts[key] ?? 0);
+        if (countedValue > storedValue) differences.push({ channelId, key, stored: storedValue, counted: countedValue });
+      } else if (isPlainCountKey(key)) {
+        const expected = Number(storedCounts[key] ?? 0) + (seenCounts[key] ?? 0);
+        if (expected !== countedValue) differences.push({ channelId, key, stored: expected, counted: countedValue });
+      }
+    }
+  }
+  return differences;
 }
 
 let dailyVerifyAt = nextVerifyAt();
 
-function nextVerifyAt(now = Date.now()): number {
-  const next = new Date(now);
-  next.setUTCHours(verifyHourUtc, 0, 0, 0);
-  if (next.getTime() <= now) next.setUTCDate(next.getUTCDate() + 1);
-  return next.getTime();
+let scheduleTimer: NodeJS.Timeout | null = null;
+
+/** Starts polling for sync counter verify/rebuild requests and daily verification. */
+export function startCounterVerifySchedule(): void {
+  if (scheduleTimer) return;
+  scheduleTimer = setInterval(() => {
+    void processSyncCounterRequests().catch((error) => log.warn('Sync counters schedule failed', { err: error }));
+  }, requestPollMs);
+  scheduleTimer.unref?.();
 }
 
-let scheduleTimer: NodeJS.Timeout | null = null;
+/** Stops request polling; any in-flight operation finishes normally. */
+export function stopCounterVerifySchedule(): void {
+  if (scheduleTimer) clearInterval(scheduleTimer);
+  scheduleTimer = null;
+}
 
 /** Polls for daily verify and requested sync counter operations. */
 export async function processSyncCounterRequests(): Promise<void> {
@@ -315,17 +323,9 @@ export async function processSyncCounterRequests(): Promise<void> {
   await verifySyncCounters();
 }
 
-/** Starts polling for sync counter verify/rebuild requests and daily verification. */
-export function startCounterVerifySchedule(): void {
-  if (scheduleTimer) return;
-  scheduleTimer = setInterval(() => {
-    void processSyncCounterRequests().catch((error) => log.warn('Sync counters schedule failed', { err: error }));
-  }, requestPollMs);
-  scheduleTimer.unref?.();
-}
-
-/** Stops request polling; any in-flight operation finishes normally. */
-export function stopCounterVerifySchedule(): void {
-  if (scheduleTimer) clearInterval(scheduleTimer);
-  scheduleTimer = null;
+function nextVerifyAt(now = Date.now()): number {
+  const next = new Date(now);
+  next.setUTCHours(verifyHourUtc, 0, 0, 0);
+  if (next.getTime() <= now) next.setUTCDate(next.getUTCDate() + 1);
+  return next.getTime();
 }

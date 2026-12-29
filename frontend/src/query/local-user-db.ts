@@ -84,38 +84,6 @@ const boundNames = new Set<string>();
 
 const localUserListeners = new Set<(userId: string | null) => void>();
 
-/** Fires after the database is rebound or closed; a long-lived `liveQuery` must subscribe again here. */
-export function subscribeLocalUserChange(listener: (userId: string | null) => void): () => void {
-  localUserListeners.add(listener);
-  return () => localUserListeners.delete(listener);
-}
-
-export function notifyLocalUserChange(userId: string | null): void {
-  for (const listener of localUserListeners) listener(userId);
-}
-
-/** A live query on the bound user's database, resubscribed when another user binds; `empty` while no user is bound. */
-export function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty: T, onChange: (value: T) => void): () => void {
-  let subscription: { unsubscribe: () => void } | null = null;
-  const subscribe = () => {
-    subscription?.unsubscribe();
-    subscription = null;
-    const db = getLocalUserDb();
-    if (!db) return onChange(empty);
-    subscription = liveQuery(() => query(db)).subscribe({
-      next: onChange,
-      error: (error) => console.error('[localUserDb] Live query failed', error),
-    });
-  };
-  subscribe();
-  // liveQuery tracks only the database it first resolved.
-  const stopLocalUserChange = subscribeLocalUserChange(subscribe);
-  return () => {
-    subscription?.unsubscribe();
-    stopLocalUserChange();
-  };
-}
-
 /** All tables share one `version(n)`: concurrent PRs that change it must serialize. */
 export class LocalUserDatabase extends Dexie {
   kv!: Dexie.Table<KvEntry, string>;
@@ -183,4 +151,36 @@ export async function sweepLocalUserDbs(keep: () => (string | null)[]): Promise<
   if (localUserId && !kept.has(dbName(localUserId))) closeLocalUserDb();
   const gone = [...new Set([...listed, ...boundNames])].filter((name) => !kept.has(name));
   await Promise.all(gone.map((name) => Dexie.delete(name)));
+}
+
+/** Fires after the database is rebound or closed; a long-lived `liveQuery` must subscribe again here. */
+export function subscribeLocalUserChange(listener: (userId: string | null) => void): () => void {
+  localUserListeners.add(listener);
+  return () => localUserListeners.delete(listener);
+}
+
+export function notifyLocalUserChange(userId: string | null): void {
+  for (const listener of localUserListeners) listener(userId);
+}
+
+/** A live query on the bound user's database, resubscribed when another user binds; `empty` while no user is bound. */
+export function watchLocalUserDb<T>(query: (db: LocalUserDatabase) => Promise<T>, empty: T, onChange: (value: T) => void): () => void {
+  let subscription: { unsubscribe: () => void } | null = null;
+  const subscribe = () => {
+    subscription?.unsubscribe();
+    subscription = null;
+    const db = getLocalUserDb();
+    if (!db) return onChange(empty);
+    subscription = liveQuery(() => query(db)).subscribe({
+      next: onChange,
+      error: (error) => console.error('[localUserDb] Live query failed', error),
+    });
+  };
+  subscribe();
+  // liveQuery tracks only the database it first resolved.
+  const stopLocalUserChange = subscribeLocalUserChange(subscribe);
+  return () => {
+    subscription?.unsubscribe();
+    stopLocalUserChange();
+  };
 }

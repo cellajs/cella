@@ -9,9 +9,13 @@ import { deleteProviderRowsByUsers } from '#/modules/oauth-server/oauth-server-q
 import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organization-queries';
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 
-/** The delete took the session rows along: the cache drop and the stream close follow its commit. */
-export function closeDeletedSessions(userIds: string[]) {
-  for (const userId of userIds) dropRevokedSessions(userId, 'all', 'user_deleted');
+/**
+ * Deletes the accounts (`deleteAccountRows`) in one transaction, then closes their sessions.
+ * @throws AppError 409 `last_admin`, as `deleteAccountRows` does.
+ */
+export async function deleteAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
+  await writeTransaction(ctx, (txCtx) => deleteAccountRows(txCtx, { userIds }));
+  closeDeletedSessions(userIds);
 }
 
 /**
@@ -40,13 +44,9 @@ async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { user
   });
 }
 
-/**
- * Deletes the accounts (`deleteAccountRows`) in one transaction, then closes their sessions.
- * @throws AppError 409 `last_admin`, as `deleteAccountRows` does.
- */
-export async function deleteAccounts(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
-  await writeTransaction(ctx, (txCtx) => deleteAccountRows(txCtx, { userIds }));
-  closeDeletedSessions(userIds);
+/** The delete took the session rows along: the cache drop and the stream close follow its commit. */
+export function closeDeletedSessions(userIds: string[]) {
+  for (const userId of userIds) dropRevokedSessions(userId, 'all', 'user_deleted');
 }
 
 /** Deletes accounts that credit nothing any more, for the removal sweep: their actor rows go too, and no organization. */

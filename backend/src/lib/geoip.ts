@@ -43,16 +43,6 @@ const asn: GeoipDatabase<AsnResponse> = {
   warned: false,
 };
 
-/**
- * The address to geolocate: development swaps loopback and private ranges, which no database can place, for a sample.
- * The raw address, whose hashes the session stores, stays untouched.
- */
-export function lookupTargetIp(ip: string | null | undefined, { mode, sampleIp }: { mode: string; sampleIp: string }): string | null {
-  if (!ip) return null;
-  if (mode === 'development' && sampleIp && !isPublicPeer(ip)) return sampleIp;
-  return ip;
-}
-
 /** What {@link lookupIp} finds of an IP. */
 export interface IpLookup {
   regionCode: string | null;
@@ -93,6 +83,16 @@ async function loadReader<T extends MmdbResponse>(db: GeoipDatabase<T>): Promise
   return db.reader;
 }
 
+/**
+ * The address to geolocate: development swaps loopback and private ranges, which no database can place, for a sample.
+ * The raw address, whose hashes the session stores, stays untouched.
+ */
+export function lookupTargetIp(ip: string | null | undefined, { mode, sampleIp }: { mode: string; sampleIp: string }): string | null {
+  if (!ip) return null;
+  if (mode === 'development' && sampleIp && !isPublicPeer(ip)) return sampleIp;
+  return ip;
+}
+
 /** The region's name in `language` for the ISO code GeoIP gives; the code itself when the runtime has no name. */
 export function regionName(code: string, language: string) {
   try {
@@ -102,12 +102,13 @@ export function regionName(code: string, language: string) {
   }
 }
 
-/** Fetches both databases from the source when they changed. Never throws. */
-export async function refreshGeoipDatabases(): Promise<Record<GeoipKind, 'updated' | 'unchanged' | 'failed' | 'off'>> {
-  const source = geoipSourceUrl();
-  if (!source) return { country: 'off', asn: 'off' };
-  const [countryResult, asnResult] = await Promise.all([refreshDatabase(country, source), refreshDatabase(asn, source)]);
-  return { country: countryResult, asn: asnResult };
+/** Downloads the databases at boot and re-checks them daily, per process: every API replica keeps its own copy. */
+export function startGeoipRefresh(): () => void {
+  if (!geoipSourceUrl()) return () => {};
+  void refreshGeoipDatabases();
+  const timer = setInterval(() => void refreshGeoipDatabases(), refreshIntervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 /**
@@ -118,6 +119,14 @@ function geoipSourceUrl(): string | null {
   const configured = env.GEOIP_SOURCE_URL;
   if (configured === 'off') return null;
   return (configured || `${appConfig.s3.publicCDNUrl}/geoip`).replace(/\/$/, '');
+}
+
+/** Fetches both databases from the source when they changed. Never throws. */
+export async function refreshGeoipDatabases(): Promise<Record<GeoipKind, 'updated' | 'unchanged' | 'failed' | 'off'>> {
+  const source = geoipSourceUrl();
+  if (!source) return { country: 'off', asn: 'off' };
+  const [countryResult, asnResult] = await Promise.all([refreshDatabase(country, source), refreshDatabase(asn, source)]);
+  return { country: countryResult, asn: asnResult };
 }
 
 /** Conditional download of one database; a 200 replaces the file atomically through a temp file and a rename. */
@@ -156,13 +165,4 @@ async function readEtag(path: string): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-/** Downloads the databases at boot and re-checks them daily, per process: every API replica keeps its own copy. */
-export function startGeoipRefresh(): () => void {
-  if (!geoipSourceUrl()) return () => {};
-  void refreshGeoipDatabases();
-  const timer = setInterval(() => void refreshGeoipDatabases(), refreshIntervalMs);
-  timer.unref();
-  return () => clearInterval(timer);
 }

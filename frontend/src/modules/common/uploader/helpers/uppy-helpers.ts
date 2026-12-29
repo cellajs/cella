@@ -113,6 +113,14 @@ export async function createUppy(restrictions: UploadRestrictions, tokenQuery: U
   return uppy;
 }
 
+function onBeforeFileAdded(file: CustomUppyFile) {
+  // Uppy's own file id only has to be unique within this Uppy instance
+  file.id = nanoid();
+  // Generate the attachment id up front so the local blob is stored under the id its row will get
+  file.meta.attachmentId = generateId();
+  return file;
+}
+
 function cleanFileName(name: string): string {
   const originalName = name || 'na';
   const lastDotIndex = originalName.lastIndexOf('.');
@@ -122,21 +130,7 @@ function cleanFileName(name: string): string {
   return `${slugify(baseName, { lower: true, strict: true, replacement: '-' })}${extension}`;
 }
 
-function onBeforeFileAdded(file: CustomUppyFile) {
-  // Uppy's own file id only has to be unique within this Uppy instance
-  file.id = nanoid();
-  // Generate the attachment id up front so the local blob is stored under the id its row will get
-  file.meta.attachmentId = generateId();
-  return file;
-}
-
 const webmVideo = 'video/webm;codecs=vp9';
-
-/** True when the restrictions let a recorded video in: a capture panel offers recording only then. */
-export function takesVideo(uppy: CustomUppy) {
-  const types = uppy.opts.restrictions.allowedFileTypes;
-  return !types || types.some((type) => type === '*/*' || type.startsWith('video/'));
-}
 
 export function registerUppyPlugins(uppy: CustomUppy, plugins: Plugins) {
   if (plugins.includes('webcam')) {
@@ -146,6 +140,12 @@ export function registerUppyPlugins(uppy: CustomUppy, plugins: Plugins) {
   }
   if (plugins.includes('url')) uppy.use(Url, { companionUrl: COMPANION_URL, companionAllowedHosts: COMPANION_ALLOWED_HOSTS });
   if (plugins.includes('screen-capture')) uppy.use(ScreenCapture, { preferredVideoMimeType: webmVideo });
+}
+
+/** True when the restrictions let a recorded video in: a capture panel offers recording only then. */
+export function takesVideo(uppy: CustomUppy) {
+  const types = uppy.opts.restrictions.allowedFileTypes;
+  return !types || types.some((type) => type === '*/*' || type.startsWith('video/'));
 }
 
 /**

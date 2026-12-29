@@ -30,34 +30,6 @@ import { Button } from '~/modules/ui/button';
 
 const sheetIdPrefix = 'update-tenant-';
 
-/** The tenant whose edit sheet is open, which its table marks as the current row. */
-export const useEditingTenantId = () =>
-  useSheeter((state) => {
-    const sheet = state.sheets.find(({ id, open }) => open && id.startsWith(sheetIdPrefix));
-    return sheet ? sheet.id.slice(sheetIdPrefix.length) : null;
-  });
-
-export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
-  const hasConnections = isAuthMethodEnabled('sso');
-
-  sheeter.getState().create(
-    <div className="container w-full">
-      <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
-        <UpdateTenantForm tenant={tenant} />
-      </ToolCard>
-      {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
-    </div>,
-    {
-      id: `${sheetIdPrefix}${tenant.id}`,
-      triggerRef,
-      side: 'right',
-      title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
-      titleAside: <CopyChip value={tenant.id} />,
-      description: <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />,
-    },
-  );
-}
-
 export function useTenantsColumns() {
   const { t } = useTranslation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
@@ -170,3 +142,31 @@ export function useTenantsColumns() {
 
   return useColumnVisibility(columns);
 }
+
+export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
+  const hasConnections = isAuthMethodEnabled('sso');
+
+  sheeter.getState().create(
+    <div className="container w-full">
+      <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
+        <UpdateTenantForm tenant={tenant} />
+      </ToolCard>
+      {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
+    </div>,
+    {
+      id: `${sheetIdPrefix}${tenant.id}`,
+      triggerRef,
+      side: 'right',
+      title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
+      titleAside: <CopyChip value={tenant.id} />,
+      description: <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />,
+    },
+  );
+}
+
+/** The tenant whose edit sheet is open, which its table marks as the current row. */
+export const useEditingTenantId = () =>
+  useSheeter((state) => {
+    const sheet = state.sheets.find(({ id, open }) => open && id.startsWith(sheetIdPrefix));
+    return sheet ? sheet.id.slice(sheetIdPrefix.length) : null;
+  });

@@ -34,66 +34,6 @@ export interface LoadedYDoc {
 
 type DocKeyPath = [ProductEntityType, string];
 export const keyPath = (key: YDocKey): DocKeyPath => [key.entityType, key.entityId];
-export const rowsOf = (db: LocalUserDatabase, key: YDocKey) => db.yDocUpdates.where('[entityType+entityId]').equals(keyPath(key));
-
-let yjsModule: Promise<typeof Y> | undefined;
-let yjsLoaded: typeof Y | undefined;
-/** Synchronously returns the cached `yjs` module if already loaded. */
-export const loadedYjs = () => yjsLoaded;
-/** Lazy-loads `yjs` so boot-time storage helpers avoid bundling it eagerly. */
-export function loadYjs() {
-  yjsModule ??= import('yjs').then((module) => {
-    yjsLoaded = module;
-    return module;
-  });
-  return yjsModule;
-}
-
-export function noop() {}
-
-interface StoredWriter {
-  readonly key: YDocKey;
-  readonly released: boolean;
-  flush: () => Promise<void>;
-}
-
-/** Active or flushing writers in this browser tab. */
-export const writers = new Set<StoredWriter>();
-// In-flight park, drop, and proof tasks awaited by `flushYjsStore`.
-const tasks = new Set<Promise<void>>();
-
-export function track<T>(task: Promise<T>): Promise<T> {
-  const settled = task.then(noop, noop);
-  tasks.add(settled);
-  void settled.then(() => tasks.delete(settled));
-  return task;
-}
-
-/** Deletes metadata, base state, and updates; caller must hold a rw transaction over all three tables. */
-export async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
-  await db.yDocs.delete(keyPath(key));
-  await db.yDocStates.delete(keyPath(key));
-  await rowsOf(db, key).delete();
-}
-
-/** Moves a stored document to `unsaveableYDocs`; caller must hold a rw transaction over all four tables. */
-export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
-  const { updates } = await readStored(db, entry);
-  const { entityType, entityId, organizationId } = entry;
-  const state = Yjs.mergeUpdates([...updates, ...extra]);
-  const parked = { entityType, entityId, organizationId, reason, state, at: Date.now() };
-  const id = await db.unsaveableYDocs.add(parked);
-  await deleteStored(db, entry);
-  return { ...parked, id };
-}
-
-// Reads base state and ordered update rows inside a transaction over `yDocStates` and `yDocUpdates`.
-async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
-  const base = await db.yDocStates.get(keyPath(key));
-  // Compound index orders matching keys by primary key (insertion order).
-  const rows = await rowsOf(db, key).toArray();
-  return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
-}
 
 /** Loads a stored document from the bound user database; returns null if absent or unbound. */
 export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
@@ -105,6 +45,16 @@ export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
     const { updates, rows } = await readStored(db, key);
     return { entry, updates, appliedUpTo: rows.at(-1)?.id ?? 0 };
   });
+}
+
+export const rowsOf = (db: LocalUserDatabase, key: YDocKey) => db.yDocUpdates.where('[entityType+entityId]').equals(keyPath(key));
+
+// Reads base state and ordered update rows inside a transaction over `yDocStates` and `yDocUpdates`.
+async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
+  const base = await db.yDocStates.get(keyPath(key));
+  // Compound index orders matching keys by primary key (insertion order).
+  const rows = await rowsOf(db, key).toArray();
+  return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
 }
 
 /** Parks or deletes a stored document matching `seedId` directly from storage; returns null if nothing was parked. */
@@ -124,10 +74,37 @@ export function parkStoredYDoc(key: YDocKey, seedId: string, reason: ParkReason)
   );
 }
 
-/** Resolves once all active writers and storage tasks complete. */
-export async function flushYjsStore(): Promise<void> {
-  await Promise.all([...[...writers].map((writer) => writer.flush()), ...tasks]);
+/** Moves a stored document to `unsaveableYDocs`; caller must hold a rw transaction over all four tables. */
+export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
+  const { updates } = await readStored(db, entry);
+  const { entityType, entityId, organizationId } = entry;
+  const state = Yjs.mergeUpdates([...updates, ...extra]);
+  const parked = { entityType, entityId, organizationId, reason, state, at: Date.now() };
+  const id = await db.unsaveableYDocs.add(parked);
+  await deleteStored(db, entry);
+  return { ...parked, id };
 }
+
+/** Deletes metadata, base state, and updates; caller must hold a rw transaction over all three tables. */
+export async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
+  await db.yDocs.delete(keyPath(key));
+  await db.yDocStates.delete(keyPath(key));
+  await rowsOf(db, key).delete();
+}
+
+let yjsModule: Promise<typeof Y> | undefined;
+let yjsLoaded: typeof Y | undefined;
+
+interface StoredWriter {
+  readonly key: YDocKey;
+  readonly released: boolean;
+  flush: () => Promise<void>;
+}
+
+/** Active or flushing writers in this browser tab. */
+export const writers = new Set<StoredWriter>();
+// In-flight park, drop, and proof tasks awaited by `flushYjsStore`.
+const tasks = new Set<Promise<void>>();
 
 const trimTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -228,3 +205,29 @@ export async function evictYDocs(): Promise<void> {
 }
 
 export const listUnsavedYDocs = (db: LocalUserDatabase) => db.yDocs.filter((entry) => entry.unsynced === 1).toArray();
+
+/** Resolves once all active writers and storage tasks complete. */
+export async function flushYjsStore(): Promise<void> {
+  await Promise.all([...[...writers].map((writer) => writer.flush()), ...tasks]);
+}
+
+export function track<T>(task: Promise<T>): Promise<T> {
+  const settled = task.then(noop, noop);
+  tasks.add(settled);
+  void settled.then(() => tasks.delete(settled));
+  return task;
+}
+
+export function noop() {}
+
+/** Lazy-loads `yjs` so boot-time storage helpers avoid bundling it eagerly. */
+export function loadYjs() {
+  yjsModule ??= import('yjs').then((module) => {
+    yjsLoaded = module;
+    return module;
+  });
+  return yjsModule;
+}
+
+/** Synchronously returns the cached `yjs` module if already loaded. */
+export const loadedYjs = () => yjsLoaded;

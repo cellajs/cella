@@ -32,30 +32,6 @@ type TileView =
 
 const shows = (view: TileView) => view.type === 'image' || view.type === 'video' || view.type === 'playing';
 
-/** Marks a video's tile that plays elsewhere, as in the file viewer. */
-export function PlayBadge() {
-  return (
-    <span className="bn-file-tile-play">
-      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-    </span>
-  );
-}
-
-interface PlayButtonProps {
-  onClick?: () => void;
-  /** In the static render, `usePlayingInPlace` plays this in place: a video file, or a link card's player. */
-  src?: string;
-}
-
-export function PlayButton({ onClick, src }: PlayButtonProps) {
-  const { t } = useTranslation();
-  return (
-    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
-      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-    </button>
-  );
-}
-
 interface StaticTileProps {
   block: MediaBlockShape;
   layout: MemberLayout;
@@ -280,4 +256,28 @@ function liveTileView(block: MediaBlockShape, { file, upload, preview, lone }: L
   if (file.status === 'pending') return pendingView(file.pending, lone);
   if (file.status === 'gone') return { type: 'icon' };
   return tileView(block, file.status === 'ready' ? file.src : undefined, preview);
+}
+
+interface PlayButtonProps {
+  onClick?: () => void;
+  /** In the static render, `usePlayingInPlace` plays this in place: a video file, or a link card's player. */
+  src?: string;
+}
+
+export function PlayButton({ onClick, src }: PlayButtonProps) {
+  const { t } = useTranslation();
+  return (
+    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
+      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
+    </button>
+  );
+}
+
+/** Marks a video's tile that plays elsewhere, as in the file viewer. */
+export function PlayBadge() {
+  return (
+    <span className="bn-file-tile-play">
+      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
+    </span>
+  );
 }

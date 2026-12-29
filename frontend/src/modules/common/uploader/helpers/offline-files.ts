@@ -9,34 +9,6 @@ import { attachmentStorage } from '~/modules/attachment/offline/storage-service'
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { CustomUppyFile, UploadTokenQuery } from '~/modules/common/uploader/types';
 
-export async function recordUploadsStored(assembly: AssemblyResponse) {
-  for (const upload of assembly.uploads || []) {
-    const attachmentId = attachmentIdOf(upload);
-    if (attachmentId) await attachmentStorage.recordUploaded(makeBlobKey(attachmentId, 'raw'));
-  }
-}
-
-/** Transloadit returns in `user_meta` the id that `onBeforeFileAdded` generated and the blob is stored under. */
-function attachmentIdOf(upload: { user_meta?: Record<string, unknown> }): string | undefined {
-  const id = upload.user_meta?.attachmentId;
-  return typeof id === 'string' && id.length > 0 ? id : undefined;
-}
-
-export async function recordUploadsFailed(assembly: AssemblyResponse, errorMessage: string) {
-  for (const upload of assembly.uploads || []) {
-    const attachmentId = attachmentIdOf(upload);
-    if (attachmentId) await attachmentStorage.recordUploadFailure(makeBlobKey(attachmentId, 'raw'), errorMessage);
-  }
-}
-
-export async function storeUploadBlobs(files: CustomUppyFile[], organizationId: string, templateId: UploadTemplateId, status: UploadStatus) {
-  for (const file of files) {
-    // `onBeforeFileAdded` generates the id; Uppy's own file id identifies no attachment.
-    if (!file.meta.attachmentId) throw new Error('Upload file carries no attachment id');
-    await attachmentStorage.storeUploadBlob(file, file.meta.attachmentId, organizationId, status, { templateId });
-  }
-}
-
 /** Stores the files on this device for the upload service to send later, and returns a completed assembly. */
 export async function prepareFilesForOffline(
   files: CustomUppyFile[],
@@ -106,4 +78,32 @@ export async function prepareFilesForOffline(
     uploads: localFiles,
     results: { [resultStep]: localFiles },
   };
+}
+
+export async function storeUploadBlobs(files: CustomUppyFile[], organizationId: string, templateId: UploadTemplateId, status: UploadStatus) {
+  for (const file of files) {
+    // `onBeforeFileAdded` generates the id; Uppy's own file id identifies no attachment.
+    if (!file.meta.attachmentId) throw new Error('Upload file carries no attachment id');
+    await attachmentStorage.storeUploadBlob(file, file.meta.attachmentId, organizationId, status, { templateId });
+  }
+}
+
+export async function recordUploadsStored(assembly: AssemblyResponse) {
+  for (const upload of assembly.uploads || []) {
+    const attachmentId = attachmentIdOf(upload);
+    if (attachmentId) await attachmentStorage.recordUploaded(makeBlobKey(attachmentId, 'raw'));
+  }
+}
+
+/** Transloadit returns in `user_meta` the id that `onBeforeFileAdded` generated and the blob is stored under. */
+function attachmentIdOf(upload: { user_meta?: Record<string, unknown> }): string | undefined {
+  const id = upload.user_meta?.attachmentId;
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
+}
+
+export async function recordUploadsFailed(assembly: AssemblyResponse, errorMessage: string) {
+  for (const upload of assembly.uploads || []) {
+    const attachmentId = attachmentIdOf(upload);
+    if (attachmentId) await attachmentStorage.recordUploadFailure(makeBlobKey(attachmentId, 'raw'), errorMessage);
+  }
 }

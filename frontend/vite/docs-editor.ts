@@ -14,31 +14,57 @@ const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;
 
 const markdownExtensions = ['.md', '.mdx'] as const;
 
-/** Resolves a slug to `<slug>.md(x)`, else `<slug>/index.md(x)` (directory page), else null. */
-export function resolveSlugPath(contentDir: string, slug: string): string | null {
-  const rel = slug.split('/').join(path.sep);
-  const candidates = [
-    ...markdownExtensions.map((ext) => path.join(contentDir, rel + ext)),
-    ...markdownExtensions.map((ext) => path.join(contentDir, rel, `index${ext}`)),
-  ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+/** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
+export function docsEditor(): Plugin {
+  let contentDir: string;
+
+  return {
+    name: 'docs-editor',
+    apply: 'serve',
+    configResolved(config) {
+      contentDir = path.resolve(config.root, 'src/content/docs');
+    },
+    configureServer(server) {
+      server.middlewares.use('/__docs-edit', async (req: Connect.IncomingMessage, res: ServerResponse, next) => {
+        if (req.method !== 'POST') return next();
+        try {
+          // The check of every dev endpoint that writes source files, loaded with the first edit
+          const { requireOwnPage } = await import('@cellajs/cli/page-editor');
+          requireOwnPage(req);
+          const { slug, ops } = pageEditSchema.parse(parseJson(await readBody(req)));
+          // Guard against path escapes: slugs are content-root relative.
+          if (slug.includes('..') || (typeof ops.parentId === 'string' && ops.parentId.includes('..'))) {
+            throw new Error('Invalid slug');
+          }
+          const file = editDocPage(contentDir, slug, ops, new Date().toISOString());
+          server.config.logger.info(`[docs-editor] edited ${path.relative(contentDir, file)}`);
+          res.statusCode = 200;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ ok: true }));
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          server.config.logger.error(`[docs-editor] ${message}`);
+          res.statusCode = 400;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: message }));
+        }
+      });
+    },
+  };
 }
 
-/** Merges `patch` into the source's YAML frontmatter, adding a block when missing; `undefined` values are skipped. */
-export function applyFrontmatter(source: string, patch: Record<string, unknown>): string {
-  const match = frontmatterPattern.exec(source);
-  const current: unknown = match ? parse(match[1]) : null;
-  const next: Record<string, unknown> = isRecord(current) ? { ...current } : {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value !== undefined) next[key] = value;
-  }
-  const block = `---\n${stringify(next)}---\n`;
-  if (!match) return `${block}\n${source}`;
-  return block + source.slice(match[0].length).replace(/^\r?\n/, '\n');
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    // A character can span two chunks
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
 }
-
-/** A relative import of an .mdx page, such as `import Content from '../../cella/docs/TESTING.md'`. */
-const relativeImportPattern = /^(import\s[^\n]*?from\s+['"])(\.[^'"]+)(['"])/gm;
 
 /** Moves a page when `ops` changes its parent, writes its frontmatter and `updatedAt`, and returns its file path. */
 export function editDocPage(contentDir: string, slug: string, ops: DocEditOps, now: string): string {
@@ -112,6 +138,9 @@ function isIndexFile(file: string): boolean {
   return /(^|[\\/])index\.mdx?$/.test(file);
 }
 
+/** A relative import of an .mdx page, such as `import Content from '../../cella/docs/TESTING.md'`. */
+const relativeImportPattern = /^(import\s[^\n]*?from\s+['"])(\.[^'"]+)(['"])/gm;
+
 /** Repoints a moved .mdx page's relative imports; `relocate` maps an imported file that moved along to its new path. */
 function rebaseImports(newPath: string, oldPath: string, relocate: (target: string) => string = (target) => target) {
   if (path.extname(newPath) !== '.mdx') return;
@@ -124,54 +153,25 @@ function rebaseImports(newPath: string, oldPath: string, relocate: (target: stri
   if (rebased !== source) writeFileSync(newPath, rebased, 'utf8');
 }
 
-/** Adds the dev-only `/__docs-edit` endpoint for frontmatter updates and page moves. */
-export function docsEditor(): Plugin {
-  let contentDir: string;
-
-  return {
-    name: 'docs-editor',
-    apply: 'serve',
-    configResolved(config) {
-      contentDir = path.resolve(config.root, 'src/content/docs');
-    },
-    configureServer(server) {
-      server.middlewares.use('/__docs-edit', async (req: Connect.IncomingMessage, res: ServerResponse, next) => {
-        if (req.method !== 'POST') return next();
-        try {
-          // The check of every dev endpoint that writes source files, loaded with the first edit
-          const { requireOwnPage } = await import('@cellajs/cli/page-editor');
-          requireOwnPage(req);
-          const { slug, ops } = pageEditSchema.parse(parseJson(await readBody(req)));
-          // Guard against path escapes: slugs are content-root relative.
-          if (slug.includes('..') || (typeof ops.parentId === 'string' && ops.parentId.includes('..'))) {
-            throw new Error('Invalid slug');
-          }
-          const file = editDocPage(contentDir, slug, ops, new Date().toISOString());
-          server.config.logger.info(`[docs-editor] edited ${path.relative(contentDir, file)}`);
-          res.statusCode = 200;
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify({ ok: true }));
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          server.config.logger.error(`[docs-editor] ${message}`);
-          res.statusCode = 400;
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify({ ok: false, error: message }));
-        }
-      });
-    },
-  };
+/** Resolves a slug to `<slug>.md(x)`, else `<slug>/index.md(x)` (directory page), else null. */
+export function resolveSlugPath(contentDir: string, slug: string): string | null {
+  const rel = slug.split('/').join(path.sep);
+  const candidates = [
+    ...markdownExtensions.map((ext) => path.join(contentDir, rel + ext)),
+    ...markdownExtensions.map((ext) => path.join(contentDir, rel, `index${ext}`)),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let body = '';
-    // A character can span two chunks
-    req.setEncoding('utf8');
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => resolve(body));
-    req.on('error', reject);
-  });
+/** Merges `patch` into the source's YAML frontmatter, adding a block when missing; `undefined` values are skipped. */
+export function applyFrontmatter(source: string, patch: Record<string, unknown>): string {
+  const match = frontmatterPattern.exec(source);
+  const current: unknown = match ? parse(match[1]) : null;
+  const next: Record<string, unknown> = isRecord(current) ? { ...current } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value !== undefined) next[key] = value;
+  }
+  const block = `---\n${stringify(next)}---\n`;
+  if (!match) return `${block}\n${source}`;
+  return block + source.slice(match[0].length).replace(/^\r?\n/, '\n');
 }

@@ -19,20 +19,6 @@ import { type EntityModel, getEntityTable } from '#/tables';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
 
-/**
- * The table of a product type with a visitor view.
- * @throws Error for a type without a visitor view or the share columns: its share route is an authoring mistake.
- */
-export function shareTableOf(entityType: ProductEntityType): ShareTable {
-  const table = getEntityTable(entityType);
-  if (!visitorViews[entityType] || !hasShareColumns(table)) {
-    throw new Error(`[share] ${entityType} declares no visitorView() or its table spreads no shareColumns: it takes no share.`);
-  }
-  return table;
-}
-
-const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
 /**
@@ -67,6 +53,8 @@ export async function shareProductOp(
   return { link, [entityType]: await servedShareRow(ctx, table, row) };
 }
 
+const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
 /** The stored share of a row the enclosing transaction holds locked. */
 async function storedShare(txCtx: ActorContext, table: ShareTable, id: string) {
   const [stored] = await txCtx.var.db
@@ -74,6 +62,18 @@ async function storedShare(txCtx: ActorContext, table: ShareTable, id: string) {
     .from(table)
     .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
   return { shared: stored?.shared === true, shareEndsAt: textOrNull(stored?.shareEndsAt) };
+}
+
+/**
+ * The table of a product type with a visitor view.
+ * @throws Error for a type without a visitor view or the share columns: its share route is an authoring mistake.
+ */
+export function shareTableOf(entityType: ProductEntityType): ShareTable {
+  const table = getEntityTable(entityType);
+  if (!visitorViews[entityType] || !hasShareColumns(table)) {
+    throw new Error(`[share] ${entityType} declares no visitorView() or its table spreads no shareColumns: it takes no share.`);
+  }
+  return table;
 }
 
 /**

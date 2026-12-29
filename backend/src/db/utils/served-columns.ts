@@ -11,12 +11,6 @@ export type UnservedColumnsOf<T extends Table> = SecretColumnsIn<T> | Extract<ke
 
 const secretColumnsIn = (table: Table): string[] => [...secretColumnsOf(getTableName(table))];
 
-/** The runtime twin of `UnservedColumnsOf`. */
-export function unservedColumnsOf(table: Table): string[] {
-  const columns = getColumns(table);
-  return [...secretColumnsIn(table), ...serverOnlyColumns.filter((key) => key in columns)];
-}
-
 type ServedColumns<T extends Table> = Omit<T['_']['columns'], UnservedColumnsOf<T>>;
 
 /** A table's columns less those no response carries, for a select or a returning whose rows reach a response. */
@@ -34,6 +28,12 @@ export const servedRow = <T extends Table, R extends object>(table: T, row: R): 
 function omitColumns(row: object, columns: string[]) {
   const omitted = new Set(columns);
   return Object.fromEntries(Object.entries(row).filter(([key]) => !omitted.has(key)));
+}
+
+/** The runtime twin of `UnservedColumnsOf`. */
+export function unservedColumnsOf(table: Table): string[] {
+  const columns = getColumns(table);
+  return [...secretColumnsIn(table), ...serverOnlyColumns.filter((key) => key in columns)];
 }
 
 /** A row of `table` less its secret columns, for server code that has no use for them. */

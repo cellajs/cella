@@ -16,21 +16,10 @@ export function getHeadlessEditor() {
   return headlessEditor;
 }
 
-/** `includeWrapped` also matches media inside the target and file blocks without a preview. A link's tile is no media: its click opens the page. */
-export function findClickedMediaBlockId(target: EventTarget, { includeWrapped = false } = {}): string | null {
-  if (!(target instanceof Element) || target.closest('[data-link-card]')) return null;
-  const media =
-    target.closest('img, video, audio, .bn-file-tile-face') ??
-    (includeWrapped ? (target.querySelector('img, video, audio') ?? target.closest('.bn-file-block-content-wrapper')) : null);
-  return media?.closest('[data-id]')?.getAttribute('data-id') ?? null;
-}
-
 /** The stored blocks, or undefined for an empty or unparsable string: BlockNote's `initialContent` takes no null. */
 export const getParsedContent = (strBlocks: string | null | undefined) => (parseBlocks(strBlocks) as CustomBlock[] | null) ?? undefined;
 
 export const blocksToHTML = (strBlocks: string) => getHeadlessEditor().blocksToHTMLLossy(getParsedContent(strBlocks) ?? []);
-
-type ExportBlock = typeof editorBlockNoteSchema.PartialBlock;
 
 /** A link that opens a document's file by its attachment id, or null to write its name alone. */
 export type ExportFileLink = (attachmentId: string) => string | null;
@@ -40,6 +29,8 @@ interface ExportOptions {
   organizationId?: string;
   fileLink?: ExportFileLink;
 }
+
+type ExportBlock = typeof editorBlockNoteSchema.PartialBlock;
 
 /** Converts blocks for a copy to other apps, keeping todos, files, captions and table headers. */
 export const blocksForExport = (blocks: CustomBlock[], options: ExportOptions = {}): ExportBlock[] =>
@@ -89,4 +80,13 @@ export async function writeBlocksToClipboard(blocks: ExportBlock[]): Promise<boo
   } catch {
     return false;
   }
+}
+
+/** `includeWrapped` also matches media inside the target and file blocks without a preview. A link's tile is no media: its click opens the page. */
+export function findClickedMediaBlockId(target: EventTarget, { includeWrapped = false } = {}): string | null {
+  if (!(target instanceof Element) || target.closest('[data-link-card]')) return null;
+  const media =
+    target.closest('img, video, audio, .bn-file-tile-face') ??
+    (includeWrapped ? (target.querySelector('img, video, audio') ?? target.closest('.bn-file-block-content-wrapper')) : null);
+  return media?.closest('[data-id]')?.getAttribute('data-id') ?? null;
 }

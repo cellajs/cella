@@ -23,22 +23,6 @@ interface ChannelLookup {
 }
 
 /**
- * Looks a channel entity up in the context's organization; throws 404 when it is missing or belongs to another organization.
- * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
- */
-export async function resolveChannelInOrganization<T extends ChannelEntityType>(
-  ctx: TenantDbContext,
-  entityId: string,
-  entityType: T,
-  { bySlug = false, forUpdate = false }: ChannelLookup = {},
-): Promise<EntityModel<T>> {
-  const { organizationId } = ctx.var;
-  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, organizationId, bySlug, forUpdate });
-  if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
-  return entity;
-}
-
-/**
  * Checks `action` on a channel entity; `membership` may be null while allowed, for an admin above it.
  * A write of the row reads it `forUpdate` in its own transaction: no other write commits between this read and the
  * write, which its `before`, a merge into the row and the request's preconditions each rest on.
@@ -73,4 +57,20 @@ export async function getValidChannel<T extends ChannelEntityType>(
   requirePreconditions(ctx, entityType, entity, { action, locked });
 
   return { entity, membership };
+}
+
+/**
+ * Looks a channel entity up in the context's organization; throws 404 when it is missing or belongs to another organization.
+ * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
+ */
+export async function resolveChannelInOrganization<T extends ChannelEntityType>(
+  ctx: TenantDbContext,
+  entityId: string,
+  entityType: T,
+  { bySlug = false, forUpdate = false }: ChannelLookup = {},
+): Promise<EntityModel<T>> {
+  const { organizationId } = ctx.var;
+  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, organizationId, bySlug, forUpdate });
+  if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
+  return entity;
 }

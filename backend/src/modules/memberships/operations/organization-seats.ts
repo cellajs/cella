@@ -12,12 +12,6 @@ interface CountTakenSeatsOpts {
   exceptEmails?: string[];
 }
 
-/** Seats an organization takes from the tenant's member limit: its members plus its invitations' seats. */
-export async function countTakenSeats(ctx: DbContext, { organizationId, exceptEmails }: CountTakenSeatsOpts) {
-  const members = await countMembershipsByChannel(ctx, { channelType: 'organization', channelId: organizationId });
-  return members + (await countInvitationSeats(ctx, { organizationId, exceptEmails }));
-}
-
 interface HasFreeSeatsOpts extends CountTakenSeatsOpts {
   /** The tenant's member limit (`restrictions.quotas.user`). */
   quota: RestrictionCap;
@@ -30,4 +24,10 @@ export async function hasFreeSeats(txCtx: DbContext, { quota, seats = 1, ...take
   if (quota === 'unlimited' || seats === 0) return true;
   await lockTenantQuota(txCtx, { organizationId: taken.organizationId, key: 'user' });
   return (await countTakenSeats(txCtx, taken)) + seats <= quota;
+}
+
+/** Seats an organization takes from the tenant's member limit: its members plus its invitations' seats. */
+export async function countTakenSeats(ctx: DbContext, { organizationId, exceptEmails }: CountTakenSeatsOpts) {
+  const members = await countMembershipsByChannel(ctx, { channelType: 'organization', channelId: organizationId });
+  return members + (await countInvitationSeats(ctx, { organizationId, exceptEmails }));
 }

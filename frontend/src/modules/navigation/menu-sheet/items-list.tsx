@@ -14,16 +14,6 @@ import { MenuSheetHiddenGroup } from '~/modules/navigation/menu-sheet/hidden-gro
 import { MenuSheetItem } from '~/modules/navigation/menu-sheet/item';
 import type { UserMenuItem } from '~/modules/navigation/types';
 
-export function MenuSheetNoItems({ entityType }: { entityType: ChannelEntityType }) {
-  const { t } = useTranslation();
-
-  return (
-    <li>
-      <ContentPlaceholder size="sm" title="c:no_resource_yet" titleOptions={{ resource: t(entityType, { count: 0 }) }} />
-    </li>
-  );
-}
-
 interface MenuSheetItemsListProps {
   items: UserMenuItem[];
   entityType: ChannelEntityType;
@@ -88,5 +78,15 @@ function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
     >
       <MenuSheetItemsList entityType={submenu[0].entityType} items={submenu} group={group} isSubmenu />
     </MenuSheetHiddenGroup>
+  );
+}
+
+export function MenuSheetNoItems({ entityType }: { entityType: ChannelEntityType }) {
+  const { t } = useTranslation();
+
+  return (
+    <li>
+      <ContentPlaceholder size="sm" title="c:no_resource_yet" titleOptions={{ resource: t(entityType, { count: 0 }) }} />
+    </li>
   );
 }

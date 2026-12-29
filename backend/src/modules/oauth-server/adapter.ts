@@ -24,38 +24,11 @@ import { TimeSpan } from '#/utils/time-span';
 
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * Whether these redirect URIs lead to a program on the user's own computer (RFC 8252 §7.3). The provider then treats the client
- * as `native`: any port passes, and every request asks for consent. A mix returns false: the provider rejects a `native` client
- * with another `http` host or an `https` loopback host.
- */
-export function redirectsToLoopback(redirectUris: readonly string[]): boolean {
-  const urls = redirectUris.map((redirectUri) => URL.parse(redirectUri));
-  const hostsOf = (protocol: string) => urls.flatMap((url) => (url?.protocol === protocol ? [url.hostname] : []));
-  const httpHosts = hostsOf('http:');
-  return httpHosts.length > 0 && httpHosts.every((host) => loopbackHosts.has(host)) && !hostsOf('https:').some((host) => loopbackHosts.has(host));
-}
-
 /** LTI installation metadata attached to an LTI token client (`id` is the installation service account id). */
 const ltiInstallationMetadataSchema = z.object({ id: z.string(), organization_id: z.string(), granted_scopes: z.array(z.enum(accessScopes.all)) });
 
-type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
-
 /** Adapter-managed client metadata properties rejected if supplied by a client metadata document. */
 export const appClientProperties = ['client_kind', 'lti_installation'] as const;
-
-/** Returns the adapter-assigned client kind, defaulting to `cimd` for metadata-document clients. */
-export function clientKindOf(client: object): OAuthClientKind {
-  if ('clientIdMetadataDocument' in client) return 'cimd';
-  const kind = 'client_kind' in client ? client.client_kind : undefined;
-  return oauthClientKinds.find((clientKind) => clientKind === kind) ?? 'cimd';
-}
-
-/** Returns the LTI installation metadata for an LTI client, or null for other client kinds. */
-export function ltiInstallationOf(client: object): LtiInstallationMetadata | null {
-  if (clientKindOf(client) !== 'lti' || !('lti_installation' in client)) return null;
-  return ltiInstallationMetadataSchema.safeParse(client.lti_installation).data ?? null;
-}
 
 /** Models stored by SHA-256 hash of their token value with `jti` stripped from the payload. */
 const hashedModels = new Set(['AuthorizationCode', 'RefreshToken']);
@@ -162,6 +135,8 @@ export class DrizzleAdapter implements Adapter {
   }
 }
 
+type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
+
 /** Client metadata read by the provider; `client_kind` identifies the source table. */
 interface ProviderClientMetadata extends AdapterPayload {
   client_kind: Exclude<OAuthClientKind, 'cimd'>;
@@ -259,4 +234,29 @@ function kidOf(assertion: string): string | undefined {
 
 function toPayload(row: typeof oidcPayloadsTable.$inferSelect): AdapterPayload {
   return { ...row.payload, ...(row.consumedAt && { consumed: Math.floor(new Date(row.consumedAt).getTime() / 1000) }) };
+}
+
+/**
+ * Whether these redirect URIs lead to a program on the user's own computer (RFC 8252 §7.3). The provider then treats the client
+ * as `native`: any port passes, and every request asks for consent. A mix returns false: the provider rejects a `native` client
+ * with another `http` host or an `https` loopback host.
+ */
+export function redirectsToLoopback(redirectUris: readonly string[]): boolean {
+  const urls = redirectUris.map((redirectUri) => URL.parse(redirectUri));
+  const hostsOf = (protocol: string) => urls.flatMap((url) => (url?.protocol === protocol ? [url.hostname] : []));
+  const httpHosts = hostsOf('http:');
+  return httpHosts.length > 0 && httpHosts.every((host) => loopbackHosts.has(host)) && !hostsOf('https:').some((host) => loopbackHosts.has(host));
+}
+
+/** Returns the adapter-assigned client kind, defaulting to `cimd` for metadata-document clients. */
+export function clientKindOf(client: object): OAuthClientKind {
+  if ('clientIdMetadataDocument' in client) return 'cimd';
+  const kind = 'client_kind' in client ? client.client_kind : undefined;
+  return oauthClientKinds.find((clientKind) => clientKind === kind) ?? 'cimd';
+}
+
+/** Returns the LTI installation metadata for an LTI client, or null for other client kinds. */
+export function ltiInstallationOf(client: object): LtiInstallationMetadata | null {
+  if (clientKindOf(client) !== 'lti' || !('lti_installation' in client)) return null;
+  return ltiInstallationMetadataSchema.safeParse(client.lti_installation).data ?? null;
 }

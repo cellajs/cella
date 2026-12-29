@@ -11,16 +11,6 @@ import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-da
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { localUserStorageReady } from '~/query/local-user-storage';
 
-/** Forwards to the page of `location`, in place of the history entry of the link that identified it. */
-export async function redirectToLocation(location: ProductLocation): Promise<never> {
-  // `getProductRoute` needs the menu's lists cached: a restored cache holds them, a fresh device loads them here.
-  await localUserStorageReady();
-  await getMenuData();
-  const route = getProductRoute(location);
-  // `route.to` is a literal route template: the link's ids fill only its params.
-  throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true }); // nosec
-}
-
 /** Opens the row of a link code from a cached list, which needs no network, or else asks the API where it sits. */
 export async function linkCodeBeforeLoad(code: string): Promise<never> {
   await localUserStorageReady();
@@ -34,4 +24,14 @@ function findCachedLocation(code: string): ProductRowLocation | undefined {
     if (row) return productLocationOf(productType, row);
   }
   return undefined;
+}
+
+/** Forwards to the page of `location`, in place of the history entry of the link that identified it. */
+export async function redirectToLocation(location: ProductLocation): Promise<never> {
+  // `getProductRoute` needs the menu's lists cached: a restored cache holds them, a fresh device loads them here.
+  await localUserStorageReady();
+  await getMenuData();
+  const route = getProductRoute(location);
+  // `route.to` is a literal route template: the link's ids fill only its params.
+  throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true }); // nosec
 }

@@ -18,22 +18,6 @@ const defaultMaxLines = 10;
 /** Quantize wrapped-row heights to improve grid-track compression and bound scroll jitter. */
 const heightTiers = [1, 2, 3, 4] as const;
 
-/** Max wrapped lines; 0 means no wrapping. */
-export function resolveWrapTextLines(wrapText: number | boolean | undefined): number {
-  if (wrapText === true) return defaultMaxLines;
-  if (typeof wrapText === 'number' && wrapText >= 1) return Math.max(1, Math.floor(wrapText));
-  return 0;
-}
-
-/** @public Estimates wrapped lines from text length and rendered width: the estimate follows a resize. */
-export function estimateWrappedLines(textLength: number, width: number): number {
-  if (textLength <= 0) return 1;
-  const usable = width - wrapTextHorizontalPadding;
-  if (usable <= 0) return 1;
-  const charsPerLine = Math.max(1, Math.floor(usable / avgCharWidth));
-  return Math.max(1, Math.ceil(textLength / charsPerLine));
-}
-
 export function computeWrapTextRowHeight<TRow>(
   baseHeight: number,
   columns: readonly CalculatedColumn<TRow>[],
@@ -80,4 +64,20 @@ function snapToTier(lines: number): number {
   return heightTiers[heightTiers.length - 1];
 }
 
+/** Max wrapped lines; 0 means no wrapping. */
+export function resolveWrapTextLines(wrapText: number | boolean | undefined): number {
+  if (wrapText === true) return defaultMaxLines;
+  if (typeof wrapText === 'number' && wrapText >= 1) return Math.max(1, Math.floor(wrapText));
+  return 0;
+}
+
 export const hasWrapTextColumns = <TRow>(columns: readonly Column<TRow>[]): boolean => columns.some((col) => resolveWrapTextLines(col.wrapText) > 0);
+
+/** @public Estimates wrapped lines from text length and rendered width: the estimate follows a resize. */
+export function estimateWrappedLines(textLength: number, width: number): number {
+  if (textLength <= 0) return 1;
+  const usable = width - wrapTextHorizontalPadding;
+  if (usable <= 0) return 1;
+  const charsPerLine = Math.max(1, Math.floor(usable / avgCharWidth));
+  return Math.max(1, Math.ceil(textLength / charsPerLine));
+}

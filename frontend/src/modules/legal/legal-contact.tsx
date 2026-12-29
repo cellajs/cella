@@ -6,16 +6,6 @@ import { appConfig } from 'shared';
 import { cn } from '~/utils/cn';
 import { regionName } from '~/utils/region-name';
 
-export function SupportEmailLink({ className }: { className?: string }) {
-  const { supportEmail } = appConfig;
-
-  return (
-    <a className={className} href={`mailto:${supportEmail}`} target="_blank" rel="noreferrer">
-      {supportEmail}
-    </a>
-  );
-}
-
 export function LegalContact({ className }: { className?: string }) {
   const { i18n } = useTranslation();
   const { name, address, registration, vatNumber } = appConfig.company;
@@ -46,5 +36,15 @@ export function LegalContact({ className }: { className?: string }) {
         {vatNumber && <li>VAT number: {vatNumber}</li>}
       </ul>
     </div>
+  );
+}
+
+export function SupportEmailLink({ className }: { className?: string }) {
+  const { supportEmail } = appConfig;
+
+  return (
+    <a className={className} href={`mailto:${supportEmail}`} target="_blank" rel="noreferrer">
+      {supportEmail}
+    </a>
   );
 }

@@ -61,138 +61,6 @@ export interface DocSize {
   words: number;
 }
 
-/** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
-export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
-  const routes: Record<string, string> = {};
-  for (const file of collectPages(contentDir)) {
-    const route = docPageRoute(contentDir, file);
-    for (const target of importTargets(file, readFileSync(file, 'utf8'))) {
-      routes[path.relative(repoRoot, target).replaceAll(path.sep, '/')] = route;
-    }
-  }
-  return routes;
-}
-
-/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
-function docPageRoute(contentDir: string, file: string): string {
-  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
-  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
-}
-
-/** The docs route that shows a file, identified by its path from the repository: a page's own, or that of the page that imports it. */
-export function docRouteOf(contentDir: string, repoRoot: string, file: string): string | undefined {
-  const filePath = path.resolve(repoRoot, file);
-  const isPage = filePath.startsWith(contentDir + path.sep) && /\.mdx?$/.test(filePath);
-  return isPage ? docPageRoute(contentDir, filePath) : repoDocRouteMap(contentDir, repoRoot)[file];
-}
-
-function collectPages(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return collectPages(full);
-    return /\.(md|mdx)$/.test(entry.name) ? [full] : [];
-  });
-}
-
-const headingLinePattern = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
-
-/** Lookahead for a list-item start: each bullet indexes as its own section. */
-const listItemBoundaryPattern = /\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t])/;
-
-/** Extracts headings and sections through one slugger, which keeps their anchors and duplicate suffixes in step. */
-export function extractStructure(source: string, { stripLeadingH1 = false } = {}): { headings: DocHeading[]; sections: DocSection[] } {
-  const body = source.replace(frontmatterPattern, '').replace(fencedCodePattern, '');
-  const slugger = new GithubSlugger();
-  const headings: DocHeading[] = [];
-  const sections: DocSection[] = [];
-  let currentHeadingId: string | null = null;
-  let buffer: string[] = [];
-  let firstHeading = true;
-
-  const flush = () => {
-    // Split on blank lines first: `toPlainText` collapses whitespace.
-    for (const paragraph of buffer.join('\n').split(/\n[ \t]*\n+/)) {
-      for (const block of paragraph.split(listItemBoundaryPattern)) {
-        const text = toPlainText(block);
-        if (text) sections.push({ headingId: currentHeadingId, text: text.slice(0, maxSectionChars) });
-      }
-    }
-    buffer = [];
-  };
-
-  for (const line of body.split(/\r?\n/)) {
-    const match = headingLinePattern.exec(line);
-    if (!match) {
-      buffer.push(line);
-      continue;
-    }
-    flush();
-    const depth = match[1].length;
-    const skip = stripLeadingH1 && firstHeading && depth === 1;
-    firstHeading = false;
-    if (skip) {
-      currentHeadingId = null;
-      continue;
-    }
-    const text = toTextContent(match[2]);
-    const id = headingIdPrefix + slugger.slug(text);
-    headings.push({ id, text, depth });
-    currentHeadingId = id;
-  }
-  flush();
-
-  return { headings, sections };
-}
-
-/** Body markdown to the plain text a reader sees. */
-function toPlainText(markdown: string): string {
-  return markdown
-    .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ') // mdx comments
-    .replace(/^(import|export)\s.+$/gm, '') // mdx module lines
-    .replace(/<\/?[A-Za-z][^>\n]*>/g, ' ') // jsx/html tags
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
-    .replace(/`([^`]*)`/g, '$1') // inline code -> content
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
-    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
-    .replace(/^[ \t]*([-*+]|\d+\.)[ \t]+/gm, '') // list markers
-    .replace(/^[ \t]*>[ \t]?/gm, '') // blockquote markers
-    .replace(/^[ \t]*[-:|\s]+$/gm, '') // table separator rows
-    .replace(/\|/g, ' ') // table cell pipes
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** Heading markdown to the text content rehype-slug sees once the markdown compiles. */
-function toTextContent(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
-    .replace(/`([^`]*)`/g, '$1') // inline code -> content
-    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
-    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
-    .trim();
-}
-
-/** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
-const stampedReviewLinePattern =
-  /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
-
-function importTargets(file: string, source: string): string[] {
-  if (!file.endsWith('.mdx')) return [];
-  return [...source.matchAll(relativeMarkdownImportPattern)].map((m) => path.resolve(path.dirname(file), m[1]));
-}
-
-/** Collects page and imported-document structure with a slugger per module, matching rehype-slug. */
-export function pageStructure(file: string, source: string): { headings: DocHeading[]; sections: DocSection[] } {
-  const own = extractStructure(source);
-  const imported = importTargets(file, source)
-    .filter((target) => existsSync(target))
-    .map((target) => extractStructure(readFileSync(target, 'utf8'), { stripLeadingH1: true }));
-  const headings = [...own.headings, ...imported.flatMap((s) => s.headings)];
-  const sections = [...own.sections, ...imported.flatMap((s) => s.sections)];
-  return { headings, sections };
-}
-
 /** Exposes the docs index as virtual modules; with `llms`, it also serves and emits `llms.txt` and page Markdown. */
 export function docsFrontmatter(llms?: LlmsOptions): Plugin {
   let contentDir: string;
@@ -355,6 +223,19 @@ export function docsFrontmatter(llms?: LlmsOptions): Plugin {
   };
 }
 
+function collectPages(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return collectPages(full);
+    return /\.(md|mdx)$/.test(entry.name) ? [full] : [];
+  });
+}
+
+function importTargets(file: string, source: string): string[] {
+  if (!file.endsWith('.mdx')) return [];
+  return [...source.matchAll(relativeMarkdownImportPattern)].map((m) => path.resolve(path.dirname(file), m[1]));
+}
+
 function pageSize(sources: string[]): DocSize {
   const text = sources.map(pageBody).join('\n').trim();
   return { chars: text.length, words: text ? text.split(/\s+/).length : 0 };
@@ -388,10 +269,129 @@ function pageReview(bodies: string[]): DocReview {
   return { status: whole ? 'reviewed' : 'partly', reviewers, date };
 }
 
+const headingLinePattern = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+
+/** Lookahead for a list-item start: each bullet indexes as its own section. */
+const listItemBoundaryPattern = /\n(?=[ \t]*(?:[-*+]|\d+\.)[ \t])/;
+
+/** A review marker in Markdown or MDX comments once the commit hook stamped it; an unstamped one records no review yet. */
+const stampedReviewLinePattern =
+  /^(?:<!--|\{\/\*) review:(?<status>partly|reviewed) by:(?<reviewers>[\w-]+(?:,[\w-]+)*) \((?<date>\d{4}-\d{2}-\d{2}), [0-9a-f]{8}\) (?:-->|\*\/\})$/;
+
 /** The stamped review of one file, whose review marker is its first line or the line under its front matter. */
 function stampedReview(source: string) {
   const lines = source.split('\n');
   const index = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
   const groups = stampedReviewLinePattern.exec(lines[index] ?? '')?.groups;
   return groups && { status: groups.status, reviewers: groups.reviewers.split(','), date: groups.date };
+}
+
+/** Collects page and imported-document structure with a slugger per module, matching rehype-slug. */
+export function pageStructure(file: string, source: string): { headings: DocHeading[]; sections: DocSection[] } {
+  const own = extractStructure(source);
+  const imported = importTargets(file, source)
+    .filter((target) => existsSync(target))
+    .map((target) => extractStructure(readFileSync(target, 'utf8'), { stripLeadingH1: true }));
+  const headings = [...own.headings, ...imported.flatMap((s) => s.headings)];
+  const sections = [...own.sections, ...imported.flatMap((s) => s.sections)];
+  return { headings, sections };
+}
+
+/** Extracts headings and sections through one slugger, which keeps their anchors and duplicate suffixes in step. */
+export function extractStructure(source: string, { stripLeadingH1 = false } = {}): { headings: DocHeading[]; sections: DocSection[] } {
+  const body = source.replace(frontmatterPattern, '').replace(fencedCodePattern, '');
+  const slugger = new GithubSlugger();
+  const headings: DocHeading[] = [];
+  const sections: DocSection[] = [];
+  let currentHeadingId: string | null = null;
+  let buffer: string[] = [];
+  let firstHeading = true;
+
+  const flush = () => {
+    // Split on blank lines first: `toPlainText` collapses whitespace.
+    for (const paragraph of buffer.join('\n').split(/\n[ \t]*\n+/)) {
+      for (const block of paragraph.split(listItemBoundaryPattern)) {
+        const text = toPlainText(block);
+        if (text) sections.push({ headingId: currentHeadingId, text: text.slice(0, maxSectionChars) });
+      }
+    }
+    buffer = [];
+  };
+
+  for (const line of body.split(/\r?\n/)) {
+    const match = headingLinePattern.exec(line);
+    if (!match) {
+      buffer.push(line);
+      continue;
+    }
+    flush();
+    const depth = match[1].length;
+    const skip = stripLeadingH1 && firstHeading && depth === 1;
+    firstHeading = false;
+    if (skip) {
+      currentHeadingId = null;
+      continue;
+    }
+    const text = toTextContent(match[2]);
+    const id = headingIdPrefix + slugger.slug(text);
+    headings.push({ id, text, depth });
+    currentHeadingId = id;
+  }
+  flush();
+
+  return { headings, sections };
+}
+
+/** Body markdown to the plain text a reader sees. */
+function toPlainText(markdown: string): string {
+  return markdown
+    .replace(/<!--[\s\S]*?-->/g, ' ') // html comments
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ') // mdx comments
+    .replace(/^(import|export)\s.+$/gm, '') // mdx module lines
+    .replace(/<\/?[A-Za-z][^>\n]*>/g, ' ') // jsx/html tags
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
+    .replace(/`([^`]*)`/g, '$1') // inline code -> content
+    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
+    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
+    .replace(/^[ \t]*([-*+]|\d+\.)[ \t]+/gm, '') // list markers
+    .replace(/^[ \t]*>[ \t]?/gm, '') // blockquote markers
+    .replace(/^[ \t]*[-:|\s]+$/gm, '') // table separator rows
+    .replace(/\|/g, ' ') // table cell pipes
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Heading markdown to the text content rehype-slug sees once the markdown compiles. */
+function toTextContent(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → label
+    .replace(/`([^`]*)`/g, '$1') // inline code -> content
+    .replace(/(\*\*|__)(.*?)\1/g, '$2') // strong -> content
+    .replace(/(\*|\b_)(.*?)\1/g, '$2') // emphasis -> content
+    .trim();
+}
+
+/** The docs route that shows a file, identified by its path from the repository: a page's own, or that of the page that imports it. */
+export function docRouteOf(contentDir: string, repoRoot: string, file: string): string | undefined {
+  const filePath = path.resolve(repoRoot, file);
+  const isPage = filePath.startsWith(contentDir + path.sep) && /\.mdx?$/.test(filePath);
+  return isPage ? docPageRoute(contentDir, filePath) : repoDocRouteMap(contentDir, repoRoot)[file];
+}
+
+/** The `/docs/page` route of a page file; a section's index page routes at the section path. */
+function docPageRoute(contentDir: string, file: string): string {
+  const page = path.relative(contentDir, file).replaceAll(path.sep, '/');
+  return `/docs/page/${page.replace(/\.mdx?$/, '').replace(/\/index$/, '')}`;
+}
+
+/** Maps each repo document a wrapper page imports, by repo-relative path, to that page's `/docs/page` route. */
+export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<string, string> {
+  const routes: Record<string, string> = {};
+  for (const file of collectPages(contentDir)) {
+    const route = docPageRoute(contentDir, file);
+    for (const target of importTargets(file, readFileSync(file, 'utf8'))) {
+      routes[path.relative(repoRoot, target).replaceAll(path.sep, '/')] = route;
+    }
+  }
+  return routes;
 }

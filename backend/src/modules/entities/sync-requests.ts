@@ -46,14 +46,6 @@ export async function findSyncCounterRequest(db: DbOrTx): Promise<SyncCounterReq
   return state?.requested ?? null;
 }
 
-/** Clears an abandoned request from `sync_state` without overwriting a newer request of the other kind. */
-export async function clearSyncCounterRequest(db: DbOrTx, request: SyncCounterRequest): Promise<void> {
-  await db
-    .update(syncStateTable)
-    .set({ requested: null })
-    .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
-}
-
 /**
  * Marks a CDC request complete by clearing `requested` and stamping `responded_at`.
  * The stamp is the wall clock, as `since` is: the transaction's start can lie before a request made during it.
@@ -101,4 +93,12 @@ export async function awaitSyncCounterResult(
 
   if (request === 'verify') await clearSyncCounterRequest(db, request);
   return { responded: false, differences: [], generation };
+}
+
+/** Clears an abandoned request from `sync_state` without overwriting a newer request of the other kind. */
+export async function clearSyncCounterRequest(db: DbOrTx, request: SyncCounterRequest): Promise<void> {
+  await db
+    .update(syncStateTable)
+    .set({ requested: null })
+    .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 }

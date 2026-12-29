@@ -9,14 +9,17 @@ import { isListPage, isPagedList, listRows } from '~/query/lists/list-data';
 import type { OrgRow, RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 
+/** Splices rows into lists and replaces matching cached detail entries whole. */
+export function writeRows(rows: OrgRow[]): void {
+  for (const row of rows) {
+    spliceRowsIntoLists(row.entityType, row.organizationId, [row]);
+    writeKeepingInvalidated<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
+  }
+}
+
 /** True for the `home` list of the channel and the `all` list; a filtered key's server filters cannot be reproduced locally. */
 export const matchesCanonicalHome = (queryKey: readonly unknown[], organizationId: string, homeChannelId: string): boolean =>
   queryKey.length === 4 && queryKey[2] === organizationId && (queryKey[3] === homeChannelId || queryKey[3] === everyHome);
-
-/** A row the server soft-deleted: its `deletedAt` holds a date. A channel row has no `deletedAt`. */
-export function isTombstone(row: RowBase & { deletedAt?: string | null }): boolean {
-  return !!row.deletedAt;
-}
 
 /** Splices distinct rows into the organization's lists: new rows enter their `home` list and the `all` list, moved rows leave any other list. Returns the ids of rows a list held that did not move. */
 export function spliceRowsIntoLists(
@@ -67,19 +70,16 @@ function hasParentChannelChanged(cached: RowBase, incoming: RowBase): boolean {
   return false;
 }
 
+/** A row the server soft-deleted: its `deletedAt` holds a date. A channel row has no `deletedAt`. */
+export function isTombstone(row: RowBase & { deletedAt?: string | null }): boolean {
+  return !!row.deletedAt;
+}
+
 /** Updates existing cached list and detail entries in place without inserting or moving rows across lists. */
 export function overwriteRows(rows: OrgRow[]): void {
   for (const row of rows) {
     const keys = getEntityQueryKeys(row.entityType);
     cacheUpdate(keys.list.org(row.organizationId), [row]);
     writeKeepingInvalidated<RowBase>(keys.detail.byId(row.id), (cached) => cached && row);
-  }
-}
-
-/** Splices rows into lists and replaces matching cached detail entries whole. */
-export function writeRows(rows: OrgRow[]): void {
-  for (const row of rows) {
-    spliceRowsIntoLists(row.entityType, row.organizationId, [row]);
-    writeKeepingInvalidated<RowBase>(getEntityQueryKeys(row.entityType).detail.byId(row.id), (cached) => cached && row);
   }
 }

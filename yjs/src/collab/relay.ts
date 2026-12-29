@@ -62,10 +62,10 @@ function readMessageType(decoder: decoding.Decoder): number | null {
   }
 }
 
-/** Closes a socket with BadRequest (4400) when a frame is rejected. */
-export function rejectFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
-  log.warn(`${reason} rejected for ${docKey(doc)}`, { userId });
-  ws.close(yjsCloseCodes.BadRequest, reason);
+/** Sends current session presence to a newly joined socket in one awareness frame. */
+export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
+  const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
+  if (entries.length > 0) sendFrame(collab.doc.organizationId, ws, encodeAwarenessMessage(entries));
 }
 
 /** Decoded y-protocols awareness entry; `state` is raw JSON. */
@@ -73,20 +73,6 @@ interface AwarenessEntry {
   clientId: number;
   clock: number;
   state: string;
-}
-
-/** Strict hex color validation prevents CSS injection when peers render `color` in a `style` attribute. */
-const presenceStateSchema = z.union([
-  z.null(),
-  z.object({ user: z.object({ name: z.string().max(maxLength.field), color: z.string().regex(/^#[0-9a-f]{6}$/i) }).optional() }),
-]);
-
-const isRelayablePresence = (state: string): boolean => presenceStateSchema.safeParse(parseJson(state)).success;
-
-/** Sends current session presence to a newly joined socket in one awareness frame. */
-export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
-  const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
-  if (entries.length > 0) sendFrame(collab.doc.organizationId, ws, encodeAwarenessMessage(entries));
 }
 
 function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
@@ -156,78 +142,6 @@ export async function applyFrame(ctx: SocketContext, ws: CollabSocket, data: Uin
     if (waitMs <= 0 && !rate.timer) relayAwareness(ctx, collab, ws, rate, entries);
     else holdAwareness(ctx, collab, ws, rate, entries, Math.max(waitMs, 0));
   }
-}
-
-function sendSaved(collab: CollabSession, ws: CollabSocket): void {
-  sendFrame(collab.doc.organizationId, ws, savedFrame);
-}
-
-/** Leaves out an entry over `maxStateBytes`: none is held for a later relay. */
-function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
-  const decoder = decoding.createDecoder(update);
-  const count = decoding.readVarUint(decoder);
-  if (count > awareness.maxEntries) return null;
-  const entries: AwarenessEntry[] = [];
-  for (let i = 0; i < count; i++) {
-    const entry = {
-      clientId: decoding.readVarUint(decoder),
-      clock: decoding.readVarUint(decoder),
-      state: decoding.readVarString(decoder),
-    };
-    if (Buffer.byteLength(entry.state) <= awareness.maxStateBytes) entries.push(entry);
-  }
-  return entries;
-}
-
-/** Relays authorized awareness entries; frames with no relayable entries do not start a rate-limit interval. */
-function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
-  const relayed: AwarenessEntry[] = [];
-  for (const entry of entries) {
-    if (isRelayablePresence(entry.state) && claimAwarenessClient(collab, ws, ctx.userId, entry) === 'relay') relayed.push(entry);
-  }
-  if (relayed.length === 0) return;
-  rate.relayedAt = Date.now();
-  // Echo to sender to prevent solo editors from hitting y-websocket's 30 s idle timeout.
-  broadcastToCollab(collab, encodeAwarenessMessage(relayed));
-}
-
-/** Buffers the latest entry per client until the rate interval expires to avoid stale peer cursors. */
-function holdAwareness(
-  ctx: SocketContext,
-  collab: CollabSession,
-  ws: CollabSocket,
-  rate: AwarenessWindow,
-  entries: AwarenessEntry[],
-  waitMs: number,
-): void {
-  for (const entry of entries) {
-    const holder = collab.awarenessHolders.get(entry.clientId);
-    if (holder && holder.userId !== ctx.userId) continue;
-    const held = rate.held.get(entry.clientId);
-    if (held ? held.clock <= entry.clock : rate.held.size < awareness.maxEntries) rate.held.set(entry.clientId, entry);
-  }
-  if (rate.held.size === 0) return;
-  rate.timer ??= setTimeout(() => {
-    rate.timer = undefined;
-    const latest = [...rate.held.values()];
-    rate.held.clear();
-    if (ws.readyState !== ws.OPEN || !getCollab(collab.doc)?.sockets.has(ws)) return;
-    relayAwareness(ctx, collab, ws, rate, latest);
-  }, waitMs);
-}
-
-/** Removes a socket from its session and broadcasts null presence (clock + 1) for its released awareness clients. */
-export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
-  const rate = awarenessWindows.get(ws);
-  if (rate) {
-    clearTimeout(rate.timer);
-    rate.timer = undefined;
-    rate.held.clear();
-  }
-  const released = leaveCollab(doc, ws);
-  const collab = getCollab(doc);
-  if (!collab || released.length === 0) return;
-  broadcastToCollab(collab, encodeAwarenessMessage(released.map(({ clientId, clock }) => ({ clientId, clock: clock + 1, state: 'null' }))));
 }
 
 /** Responds to Sync Step1 with seed id, rejection state, Step2 diff, relay Step1, and buffered peer frames. */
@@ -324,6 +238,20 @@ async function seedFromDescription(doc: YjsDocKey): Promise<YjsDocumentRead | nu
   }
 }
 
+/** Debounces compaction while capping delay at `compaction.maxWaitMs` during continuous editing. */
+function scheduleCompaction(collab: CollabSession): void {
+  if (collab.compactTimer) clearTimeout(collab.compactTimer);
+  const now = Date.now();
+  collab.compactDueAt ??= now + compaction.maxWaitMs;
+  collab.compactTimer = setTimeout(
+    () => {
+      collab.compactTimer = undefined;
+      void runCompaction(collab);
+    },
+    Math.max(0, Math.min(compaction.debounceMs, collab.compactDueAt - now)),
+  );
+}
+
 /** Broadcasts unseen log rows to the session and marks them seen; returns the count sent. */
 function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: CollabSocket): number {
   let relayed = 0;
@@ -383,27 +311,90 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSo
   return true;
 }
 
-/** Relays unseen log rows under the document lock, coalescing concurrent callers. */
-export function catchUp(collab: CollabSession): Promise<void> {
-  if (collab.queuedCatchUp) return collab.queuedCatchUp;
-  const run = withDocumentLock(collab, async () => {
-    collab.queuedCatchUp = undefined;
-    const { seedId, doc } = collab;
-    if (seedId === null || getCollab(doc) !== collab) return;
-    const rows = await findLog(doc, seedId);
-    if (getCollab(doc) !== collab) return;
-    if (!rows) endCollab(collab);
-    else if (relayRows(collab, rows) > 0) scheduleCompaction(collab);
-  });
-  collab.queuedCatchUp = run;
-  return run;
+function sendSaved(collab: CollabSession, ws: CollabSocket): void {
+  sendFrame(collab.doc.organizationId, ws, savedFrame);
 }
 
-setCatchUpHandler(startCatchUp);
+/** Leaves out an entry over `maxStateBytes`: none is held for a later relay. */
+function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
+  const decoder = decoding.createDecoder(update);
+  const count = decoding.readVarUint(decoder);
+  if (count > awareness.maxEntries) return null;
+  const entries: AwarenessEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    const entry = {
+      clientId: decoding.readVarUint(decoder),
+      clock: decoding.readVarUint(decoder),
+      state: decoding.readVarString(decoder),
+    };
+    if (Buffer.byteLength(entry.state) <= awareness.maxStateBytes) entries.push(entry);
+  }
+  return entries;
+}
 
-/** Fires a catch-up without awaiting; failures retry on the next notice, stamp, or handshake. */
-function startCatchUp(collab: CollabSession): void {
-  catchUp(collab).catch((err) => log.warn(`Relaying the log of ${docKey(collab.doc)} failed`, { err }));
+/** Strict hex color validation prevents CSS injection when peers render `color` in a `style` attribute. */
+const presenceStateSchema = z.union([
+  z.null(),
+  z.object({ user: z.object({ name: z.string().max(maxLength.field), color: z.string().regex(/^#[0-9a-f]{6}$/i) }).optional() }),
+]);
+
+const isRelayablePresence = (state: string): boolean => presenceStateSchema.safeParse(parseJson(state)).success;
+
+/** Relays authorized awareness entries; frames with no relayable entries do not start a rate-limit interval. */
+function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
+  const relayed: AwarenessEntry[] = [];
+  for (const entry of entries) {
+    if (isRelayablePresence(entry.state) && claimAwarenessClient(collab, ws, ctx.userId, entry) === 'relay') relayed.push(entry);
+  }
+  if (relayed.length === 0) return;
+  rate.relayedAt = Date.now();
+  // Echo to sender to prevent solo editors from hitting y-websocket's 30 s idle timeout.
+  broadcastToCollab(collab, encodeAwarenessMessage(relayed));
+}
+
+/** Buffers the latest entry per client until the rate interval expires to avoid stale peer cursors. */
+function holdAwareness(
+  ctx: SocketContext,
+  collab: CollabSession,
+  ws: CollabSocket,
+  rate: AwarenessWindow,
+  entries: AwarenessEntry[],
+  waitMs: number,
+): void {
+  for (const entry of entries) {
+    const holder = collab.awarenessHolders.get(entry.clientId);
+    if (holder && holder.userId !== ctx.userId) continue;
+    const held = rate.held.get(entry.clientId);
+    if (held ? held.clock <= entry.clock : rate.held.size < awareness.maxEntries) rate.held.set(entry.clientId, entry);
+  }
+  if (rate.held.size === 0) return;
+  rate.timer ??= setTimeout(() => {
+    rate.timer = undefined;
+    const latest = [...rate.held.values()];
+    rate.held.clear();
+    if (ws.readyState !== ws.OPEN || !getCollab(collab.doc)?.sockets.has(ws)) return;
+    relayAwareness(ctx, collab, ws, rate, latest);
+  }, waitMs);
+}
+
+/** Closes a socket with BadRequest (4400) when a frame is rejected. */
+export function rejectFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
+  log.warn(`${reason} rejected for ${docKey(doc)}`, { userId });
+  ws.close(yjsCloseCodes.BadRequest, reason);
+}
+
+/** Removes a socket from its session and broadcasts null presence (clock + 1) for its released awareness clients. */
+export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
+  const rate = awarenessWindows.get(ws);
+  if (rate) {
+    clearTimeout(rate.timer);
+    rate.timer = undefined;
+    rate.held.clear();
+  }
+  const released = leaveCollab(doc, ws);
+  const collab = getCollab(doc);
+  if (!collab || released.length === 0) return;
+  broadcastToCollab(collab, encodeAwarenessMessage(released.map(({ clientId, clock }) => ({ clientId, clock: clock + 1, state: 'null' }))));
 }
 
 /** Handles a log notice; checks all ids because batched commits can arrive out of order. A document no socket here loaded is compacted. */
@@ -419,23 +410,30 @@ export function onLogNotice(notice: LogNotice): void {
   } else if (notice.logIds.some((id) => !collab.seen.has(id))) startCatchUp(collab);
 }
 
+/** Fires a catch-up without awaiting; failures retry on the next notice, stamp, or handshake. */
+function startCatchUp(collab: CollabSession): void {
+  catchUp(collab).catch((err) => log.warn(`Relaying the log of ${docKey(collab.doc)} failed`, { err }));
+}
+
 /** Catches up all active sessions after the log listener connects or reconnects. */
 export function catchUpEverySession(): void {
   for (const collab of getCollabs()) startCatchUp(collab);
 }
 
-/** Debounces compaction while capping delay at `compaction.maxWaitMs` during continuous editing. */
-function scheduleCompaction(collab: CollabSession): void {
-  if (collab.compactTimer) clearTimeout(collab.compactTimer);
-  const now = Date.now();
-  collab.compactDueAt ??= now + compaction.maxWaitMs;
-  collab.compactTimer = setTimeout(
-    () => {
-      collab.compactTimer = undefined;
-      void runCompaction(collab);
-    },
-    Math.max(0, Math.min(compaction.debounceMs, collab.compactDueAt - now)),
-  );
+/** Relays unseen log rows under the document lock, coalescing concurrent callers. */
+export function catchUp(collab: CollabSession): Promise<void> {
+  if (collab.queuedCatchUp) return collab.queuedCatchUp;
+  const run = withDocumentLock(collab, async () => {
+    collab.queuedCatchUp = undefined;
+    const { seedId, doc } = collab;
+    if (seedId === null || getCollab(doc) !== collab) return;
+    const rows = await findLog(doc, seedId);
+    if (getCollab(doc) !== collab) return;
+    if (!rows) endCollab(collab);
+    else if (relayRows(collab, rows) > 0) scheduleCompaction(collab);
+  });
+  collab.queuedCatchUp = run;
+  return run;
 }
 
 /** Runs compaction under the document lock and schedules exponential backoff on retryable errors. */
@@ -479,3 +477,5 @@ function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
     else collab.retryDelayMs = undefined;
   }, collab.retryDelayMs);
 }
+
+setCatchUpHandler(startCatchUp);

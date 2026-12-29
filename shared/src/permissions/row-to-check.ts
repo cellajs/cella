@@ -10,6 +10,16 @@ import { MissingAncestorError } from './missing-ancestor-error.ts';
 /** Ancestor id columns, each one of `TEntityType` required where the call knows the one type. */
 export type AncestorIdColumns<TEntityType extends string> = Partial<ChannelIdColumns> & RequiredAncestorIds<TEntityType>;
 
+/** An entity row as `rowToCheck` reads it: its id, creator and ancestor id columns, and fields for row-derived rules. */
+export type CheckableRow<TEntityType extends string = string> = { id: string; createdBy?: string | null } & AncestorIdColumns<TEntityType> &
+  Record<string, unknown>;
+
+/** Exposes the full row to row-derived rules. */
+export const rowToCheck = <TEntityType extends ChannelEntityType | ProductEntityType>(
+  entityType: TEntityType,
+  entity: CheckableRow<TEntityType>,
+): RowToCheck => rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
+
 /**
  * A row to check from database-shaped ancestor id columns; other properties are ignored.
  * `null` marks an unused ancestor.
@@ -37,16 +47,6 @@ export function rowToCheckFrom<TEntityType extends ChannelEntityType | ProductEn
     ...(options?.fields !== undefined && { fields: options.fields }),
   };
 }
-
-/** An entity row as `rowToCheck` reads it: its id, creator and ancestor id columns, and fields for row-derived rules. */
-export type CheckableRow<TEntityType extends string = string> = { id: string; createdBy?: string | null } & AncestorIdColumns<TEntityType> &
-  Record<string, unknown>;
-
-/** Exposes the full row to row-derived rules. */
-export const rowToCheck = <TEntityType extends ChannelEntityType | ProductEntityType>(
-  entityType: TEntityType,
-  entity: CheckableRow<TEntityType>,
-): RowToCheck => rowToCheckFrom(entityType, entity, { id: entity.id, createdBy: entity.createdBy, fields: entity });
 
 /**
  * A person as seen through a membership row of `channelType`; the `read` cell on `user` decides.

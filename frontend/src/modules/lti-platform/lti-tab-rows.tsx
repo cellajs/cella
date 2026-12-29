@@ -47,10 +47,6 @@ export function useLtiTabRows(channel: EnrichedChannel) {
   return { rows: [...placed, ...rows.filter((row) => !row.tab.resourceLink)], query };
 }
 
-type LtiAudience = LtiResourceLink['audience'];
-
-const audienceIcons = { members: UsersIcon, editors: PencilIcon } as const satisfies Record<LtiAudience, IconComponent>;
-
 interface LtiTabCellProps {
   channel: EnrichedChannel;
   row: LtiTabRow;
@@ -80,6 +76,8 @@ export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
     </>
   );
 }
+
+type LtiAudience = LtiResourceLink['audience'];
 
 function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
   const { t } = useTranslation();
@@ -121,6 +119,8 @@ interface LtiAudienceChoiceProps {
   current?: LtiAudience;
   onChoose: (audience: LtiAudience) => void;
 }
+
+const audienceIcons = { members: UsersIcon, editors: PencilIcon } as const satisfies Record<LtiAudience, IconComponent>;
 
 /** Whom a tab opens for: the channel's members, or those who may change the channel. */
 function LtiAudienceChoice({ current, onChoose }: LtiAudienceChoiceProps) {
@@ -182,6 +182,43 @@ function RemoveLtiTab({ channel, row, tabIndex }: LtiTabCellProps) {
   );
 }
 
+/** Switches an LTI tool's tab on and off, keeping its resource link. */
+export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
+  const { t } = useTranslation();
+  const switchRef = useRef<HTMLElement>(null);
+  const { confirmTabOn, pending: switchingOn } = useLtiTabOn(channel);
+  const { mutate: update, isPending: switchingOff } = useUpdateLtiResourceLinkMutation();
+  const { tab } = row;
+  const link = tab.resourceLink;
+
+  const switchOff = () => {
+    if (!link) return;
+    update({
+      path: { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id },
+      body: { enabled: false },
+    });
+  };
+
+  const onCheckedChange = (checked: boolean) => {
+    if (!checked) return switchOff();
+    if (switchRef.current) openConfirm(switchRef.current, { id: `switch-on-lti-tab-${tab.id}`, ...confirmTabOn(row) });
+  };
+
+  const on = !switchingOff && (switchingOn || !!link?.enabled);
+  const blocked = !on && !!tab.blockReason;
+
+  return (
+    <Switch
+      ref={switchRef}
+      aria-label={`${row.name}: ${t('c:visible')}`}
+      tabIndex={tabIndex}
+      checked={on}
+      disabled={switchingOn || switchingOff || blocked}
+      onCheckedChange={onCheckedChange}
+    />
+  );
+}
+
 /** A members tab does not open for a non-member. */
 export function useLtiTabOn(channel: EnrichedChannel) {
   const { mutateAsync: create, isPending: placing } = useCreateLtiResourceLinkMutation();
@@ -219,41 +256,4 @@ export function useLtiTabOn(channel: EnrichedChannel) {
   });
 
   return { confirmTabOn, pending: placing || switching };
-}
-
-/** Switches an LTI tool's tab on and off, keeping its resource link. */
-export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
-  const { t } = useTranslation();
-  const switchRef = useRef<HTMLElement>(null);
-  const { confirmTabOn, pending: switchingOn } = useLtiTabOn(channel);
-  const { mutate: update, isPending: switchingOff } = useUpdateLtiResourceLinkMutation();
-  const { tab } = row;
-  const link = tab.resourceLink;
-
-  const switchOff = () => {
-    if (!link) return;
-    update({
-      path: { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id },
-      body: { enabled: false },
-    });
-  };
-
-  const onCheckedChange = (checked: boolean) => {
-    if (!checked) return switchOff();
-    if (switchRef.current) openConfirm(switchRef.current, { id: `switch-on-lti-tab-${tab.id}`, ...confirmTabOn(row) });
-  };
-
-  const on = !switchingOff && (switchingOn || !!link?.enabled);
-  const blocked = !on && !!tab.blockReason;
-
-  return (
-    <Switch
-      ref={switchRef}
-      aria-label={`${row.name}: ${t('c:visible')}`}
-      tabIndex={tabIndex}
-      checked={on}
-      disabled={switchingOn || switchingOff || blocked}
-      onCheckedChange={onCheckedChange}
-    />
-  );
 }

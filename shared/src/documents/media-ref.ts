@@ -19,20 +19,6 @@ const isDotSegment = (segment: string) => ['.', '..'].includes(segment.toLowerCa
 /** Some resolvers split on a backslash or an encoded slash; a URL parser drops control characters (`.\t.` is `..`). */
 const separatorLikePattern = /[\\\p{Cc}]|%2f|%5c/iu;
 
-/** Whether `key` lies under the organization's prefix: the upload token signs the path `<organizationId>/<userId>`. */
-export function isOrganizationKey(key: string, organizationId: string): boolean {
-  const path = key.startsWith('/') ? key.slice(1) : key;
-  if (!organizationId || !path.startsWith(`${organizationId}/`) || separatorLikePattern.test(path)) return false;
-  return !path.split('/').some(isDotSegment);
-}
-
-/** An immutable SHA-256-named raster image at the CDN root or in an organization's `link-cards` folder. */
-const assetPathPattern = /^\/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/link-cards\/)?[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
-
-/** The origins the app keeps media on: its storage's public and private addresses and the asset origin. */
-export const mediaStorageOrigins = () =>
-  [appConfig.s3.publicCDNUrl, appConfig.s3.privateCDNUrl, appConfig.mediaAssetOrigin].filter((origin): origin is string => !!origin);
-
 /** Classifies a media block reference for the document described by `ctx`. */
 export function parseMediaRef(ref: string, ctx: MediaRefContext): MediaRef {
   if (isUuid(ref)) return { kind: 'attachment', id: ref };
@@ -41,6 +27,9 @@ export function parseMediaRef(ref: string, ctx: MediaRefContext): MediaRef {
   return { kind: 'invalid' };
 }
 
+/** An immutable SHA-256-named raster image at the CDN root or in an organization's `link-cards` folder. */
+const assetPathPattern = /^\/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/link-cards\/)?[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/;
+
 /** Canonical form only (origin plus path): the string checked is the URL a browser requests. */
 function isAssetUrl(ref: string): boolean {
   const origin = appConfig.mediaAssetOrigin;
@@ -48,3 +37,14 @@ function isAssetUrl(ref: string): boolean {
   const url = new URL(ref);
   return ref === `${url.origin}${url.pathname}` && assetPathPattern.test(url.pathname);
 }
+
+/** Whether `key` lies under the organization's prefix: the upload token signs the path `<organizationId>/<userId>`. */
+export function isOrganizationKey(key: string, organizationId: string): boolean {
+  const path = key.startsWith('/') ? key.slice(1) : key;
+  if (!organizationId || !path.startsWith(`${organizationId}/`) || separatorLikePattern.test(path)) return false;
+  return !path.split('/').some(isDotSegment);
+}
+
+/** The origins the app keeps media on: its storage's public and private addresses and the asset origin. */
+export const mediaStorageOrigins = () =>
+  [appConfig.s3.publicCDNUrl, appConfig.s3.privateCDNUrl, appConfig.mediaAssetOrigin].filter((origin): origin is string => !!origin);

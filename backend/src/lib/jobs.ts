@@ -14,20 +14,6 @@ interface JobDeclarations {
   queues?: readonly BackendQueue[];
 }
 
-/** Every declared queue plus the singleton queue behind each cron job. */
-export function declaredQueues({
-  jobs = getBackendJobs(),
-  queues = getBackendQueues(),
-}: JobDeclarations = {}): Array<{ name: string; options: Omit<Queue, 'name'> }> {
-  const plain = queues.map(({ name, handler: _handler, work: _work, ...options }) => ({ name, options }));
-  const cron = jobs.map((job) => ({ name: job.name, options: cronQueueOptions(job) }));
-  return [...plain, ...cron];
-}
-
-function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
-  return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
-}
-
 /**
  * Throws on a duplicate name or an invalid cron, before anything is created.
  * @param preview - Evaluates one cron expression and throws when it is invalid (pg-boss's `previewSchedule`).
@@ -49,6 +35,20 @@ export function validateJobDeclarations(
       throw new Error(`jobs: "${job.name}" has an invalid cron "${job.cron}": ${reason}`);
     }
   }
+}
+
+/** Every declared queue plus the singleton queue behind each cron job. */
+export function declaredQueues({
+  jobs = getBackendJobs(),
+  queues = getBackendQueues(),
+}: JobDeclarations = {}): Array<{ name: string; options: Omit<Queue, 'name'> }> {
+  const plain = queues.map(({ name, handler: _handler, work: _work, ...options }) => ({ name, options }));
+  const cron = jobs.map((job) => ({ name: job.name, options: cronQueueOptions(job) }));
+  return [...plain, ...cron];
+}
+
+function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
+  return { policy: 'singleton', retryLimit: 0, ...(job.expireInSeconds ? { expireInSeconds: job.expireInSeconds } : {}) };
 }
 
 /**
@@ -101,6 +101,22 @@ const inJobSpan = <T>(name: string, work: () => Promise<T>): Promise<T> =>
     }
   });
 
+const workHandler =
+  (name: string, handler: BackendQueueHandler): BackendQueueHandler =>
+  (jobs) =>
+    inJobSpan(name, async () => {
+      try {
+        return await runAsJob(name, () => handler(jobs));
+      } catch (error) {
+        baseLog.error(`jobs: ${name} handler failed`, {
+          err: error,
+          jobs: jobs.map((job) => job.id),
+          ...(activeSpanRecords() && { spanHoldsException: true }),
+        });
+        throw error;
+      }
+    });
+
 /** Registers a worker for every cron job and every queue; failures are logged and fail the job. */
 export async function workDeclared(boss: PgBoss): Promise<void> {
   for (const job of getBackendJobs()) {
@@ -125,19 +141,3 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
   }
   for (const queue of getBackendQueues()) await boss.work(queue.name, queue.work ?? {}, workHandler(queue.name, queue.handler));
 }
-
-const workHandler =
-  (name: string, handler: BackendQueueHandler): BackendQueueHandler =>
-  (jobs) =>
-    inJobSpan(name, async () => {
-      try {
-        return await runAsJob(name, () => handler(jobs));
-      } catch (error) {
-        baseLog.error(`jobs: ${name} handler failed`, {
-          err: error,
-          jobs: jobs.map((job) => job.id),
-          ...(activeSpanRecords() && { spanHoldsException: true }),
-        });
-        throw error;
-      }
-    });

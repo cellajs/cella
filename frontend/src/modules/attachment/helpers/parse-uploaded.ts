@@ -14,41 +14,6 @@ const uploadIdOf = (originalId: UploadedFile['original_id']) => (Array.isArray(o
 
 const variantSteps = uploadTemplates.attachment.use.filter((step) => step !== ':original');
 
-/** Keys of one uploaded original and of the converted, preview, thumbnail and waveform variants made from it. */
-export function uploadedFileKeys(
-  result: UploadResults<'attachment'>,
-  original: UploadedFile,
-): { keys: Attachment['keys']; convertedContentType: string | null } {
-  const keys: Attachment['keys'] = { original: original.url ?? '' };
-  let convertedContentType: string | null = null;
-
-  // Only the upload id links a variant to its original.
-  const uploadId = uploadIdOf(original.original_id);
-  if (!uploadId) return { keys, convertedContentType };
-
-  for (const step of variantSteps) {
-    for (const { url, mime, original_id } of result[step] ?? []) {
-      if (uploadIdOf(original_id) !== uploadId) continue;
-
-      if (step.startsWith('converted_')) {
-        if (url) keys.converted = url;
-        convertedContentType = mime ?? null;
-      }
-
-      if (step === 'waveform_audio' && url) keys.waveform = url;
-
-      // `thumb_image_tiny` writes `thumbnail`: check it before the generic `thumb_` prefix, which writes `preview`.
-      if (step === 'thumb_image_tiny') {
-        if (url) keys.thumbnail = url;
-      } else if (step.startsWith('thumb_')) {
-        if (url) keys.preview = url;
-      }
-    }
-  }
-
-  return { keys, convertedContentType };
-}
-
 export function parseUploadedAttachments(
   result: UploadResults<'attachment'>,
   organizationId: string,
@@ -83,4 +48,39 @@ export function parseUploadedAttachments(
 
     return attachment;
   });
+}
+
+/** Keys of one uploaded original and of the converted, preview, thumbnail and waveform variants made from it. */
+export function uploadedFileKeys(
+  result: UploadResults<'attachment'>,
+  original: UploadedFile,
+): { keys: Attachment['keys']; convertedContentType: string | null } {
+  const keys: Attachment['keys'] = { original: original.url ?? '' };
+  let convertedContentType: string | null = null;
+
+  // Only the upload id links a variant to its original.
+  const uploadId = uploadIdOf(original.original_id);
+  if (!uploadId) return { keys, convertedContentType };
+
+  for (const step of variantSteps) {
+    for (const { url, mime, original_id } of result[step] ?? []) {
+      if (uploadIdOf(original_id) !== uploadId) continue;
+
+      if (step.startsWith('converted_')) {
+        if (url) keys.converted = url;
+        convertedContentType = mime ?? null;
+      }
+
+      if (step === 'waveform_audio' && url) keys.waveform = url;
+
+      // `thumb_image_tiny` writes `thumbnail`: check it before the generic `thumb_` prefix, which writes `preview`.
+      if (step === 'thumb_image_tiny') {
+        if (url) keys.thumbnail = url;
+      } else if (step.startsWith('thumb_')) {
+        if (url) keys.preview = url;
+      }
+    }
+  }
+
+  return { keys, convertedContentType };
 }

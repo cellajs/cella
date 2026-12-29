@@ -137,18 +137,6 @@ interface Arrangeable extends Pick<PlacementDescriptor, 'id' | 'requires' | 'vis
   order: number;
 }
 
-/** Puts back the `stored` ids that `arranged` lacks, each after every id stored before it; a leading id goes first. */
-export function keepUnshownIds(stored: readonly string[], arranged: readonly string[]): string[] {
-  const result = [...arranged];
-  let after = -1;
-  for (const id of stored) {
-    const at = result.indexOf(id);
-    if (at >= 0) after = Math.max(after, at);
-    else result.splice(++after, 0, id);
-  }
-  return result;
-}
-
 export interface PlacementListOptions {
   /** Actions the viewer may take; placements declaring `requires` hide without a match. */
   allowedActions?: readonly PlacementAction[];
@@ -157,30 +145,17 @@ export interface PlacementListOptions {
   slotConfig?: SlotToolsConfig;
 }
 
-/** A channel row's layer and, below the organization, the layer of the channels above it. */
-export interface ArrangedChannel {
-  toolsConfig?: ToolsConfig;
-  /** Open to other fields: the organization's `included` shares no field with this type. */
-  included?: { inheritedToolsConfig?: ToolsConfig; [field: string]: unknown };
+/** `arrangePlacements` narrowed to what a viewer sees. */
+export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: PlacementListOptions = {}): T[] {
+  const { allowedActions = [], pairs = [], slotConfig } = options;
+
+  const visible = items
+    .filter((item) => !isPlacementHidden(slot, item, { slotConfig }))
+    .filter((item) => !item.requires || allowedActions.includes(item.requires))
+    .filter((item) => !item.visibleTo || item.visibleTo.some((pair) => pairs.includes(pair)));
+
+  return arrangePlacements(slot, visible, slotConfig);
 }
-
-/** The inherited layer with the row's layer on top. */
-export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): SlotToolsConfig | undefined =>
-  mergeSlotArrangements(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
-
-/** Ignores `requires` and `visibleTo`. */
-export function isPlacementHidden(
-  slot: Slot,
-  item: Pick<PlacementDescriptor, 'id' | 'locked'>,
-  options: Pick<PlacementListOptions, 'slotConfig'> = {},
-): boolean {
-  if (appConfig.arrangements[slot]?.hidden?.includes(item.id)) return true;
-  return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
-}
-
-/** The narrowest layer that stores a list decides: the channel's stack, then the app's arrangement. */
-export const moreTabIds = (slot: Slot, slotConfig?: SlotToolsConfig): readonly string[] =>
-  slotConfig?.more ?? appConfig.arrangements[slot]?.more ?? [];
 
 /** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {
@@ -197,14 +172,39 @@ function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[])
   return [...items].sort((a, b) => rankOf(a) - rankOf(b) || a.order - b.order);
 }
 
-/** `arrangePlacements` narrowed to what a viewer sees. */
-export function resolvePlacementList<T extends Arrangeable>(slot: Slot, items: T[], options: PlacementListOptions = {}): T[] {
-  const { allowedActions = [], pairs = [], slotConfig } = options;
+/** Ignores `requires` and `visibleTo`. */
+export function isPlacementHidden(
+  slot: Slot,
+  item: Pick<PlacementDescriptor, 'id' | 'locked'>,
+  options: Pick<PlacementListOptions, 'slotConfig'> = {},
+): boolean {
+  if (appConfig.arrangements[slot]?.hidden?.includes(item.id)) return true;
+  return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
+}
 
-  const visible = items
-    .filter((item) => !isPlacementHidden(slot, item, { slotConfig }))
-    .filter((item) => !item.requires || allowedActions.includes(item.requires))
-    .filter((item) => !item.visibleTo || item.visibleTo.some((pair) => pairs.includes(pair)));
+/** A channel row's layer and, below the organization, the layer of the channels above it. */
+export interface ArrangedChannel {
+  toolsConfig?: ToolsConfig;
+  /** Open to other fields: the organization's `included` shares no field with this type. */
+  included?: { inheritedToolsConfig?: ToolsConfig; [field: string]: unknown };
+}
 
-  return arrangePlacements(slot, visible, slotConfig);
+/** The inherited layer with the row's layer on top. */
+export const channelSlotConfig = (channel: ArrangedChannel, slot: ChannelSlot): SlotToolsConfig | undefined =>
+  mergeSlotArrangements(channel.included?.inheritedToolsConfig?.[slot], channel.toolsConfig?.[slot]);
+
+/** The narrowest layer that stores a list decides: the channel's stack, then the app's arrangement. */
+export const moreTabIds = (slot: Slot, slotConfig?: SlotToolsConfig): readonly string[] =>
+  slotConfig?.more ?? appConfig.arrangements[slot]?.more ?? [];
+
+/** Puts back the `stored` ids that `arranged` lacks, each after every id stored before it; a leading id goes first. */
+export function keepUnshownIds(stored: readonly string[], arranged: readonly string[]): string[] {
+  const result = [...arranged];
+  let after = -1;
+  for (const id of stored) {
+    const at = result.indexOf(id);
+    if (at >= 0) after = Math.max(after, at);
+    else result.splice(++after, 0, id);
+  }
+  return result;
 }

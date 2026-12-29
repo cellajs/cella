@@ -14,16 +14,6 @@ const unknownReason = 'Failed query';
 export const isFailedQueryMessage = (message: string): boolean => message.startsWith(failedQueryPrefix);
 
 /**
- * The database's reason for a failed query, read from the cause Drizzle wraps.
- * @returns `cause.code` when `message` is empty (e.g. a multi-address connection failure).
- */
-export function failedQueryReason(cause: unknown): string {
-  if (!isRecord(cause)) return unknownReason;
-  if (typeof cause.message === 'string' && cause.message) return cause.message;
-  return typeof cause.code === 'string' ? cause.code : unknownReason;
-}
-
-/**
  * Replaces `message` occurrences in `stack` with `replacement`.
  * @param message - Error message; an empty string returns `stack` unchanged.
  */
@@ -41,4 +31,14 @@ export function withoutFailedQuery(err: unknown): unknown {
   safe.name = err.name;
   safe.stack = err.stack && replaceInStack(err.stack, err.message, reason);
   return safe;
+}
+
+/**
+ * The database's reason for a failed query, read from the cause Drizzle wraps.
+ * @returns `cause.code` when `message` is empty (e.g. a multi-address connection failure).
+ */
+export function failedQueryReason(cause: unknown): string {
+  if (!isRecord(cause)) return unknownReason;
+  if (typeof cause.message === 'string' && cause.message) return cause.message;
+  return typeof cause.code === 'string' ? cause.code : unknownReason;
 }

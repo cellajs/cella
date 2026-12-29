@@ -5,15 +5,6 @@ import { excerptLength, excerptOf, textFormatOf } from '~/modules/common/blockno
 import type { CustomBlockMediaTypes } from '~/modules/common/blocknote/types';
 import type { FileBlockProps } from '~/modules/common/blocknote/uploads/file-blocks';
 
-/** A text format's name makes a `file` block even when the content type says otherwise (`.ts` reads as MPEG video). */
-export function mediaTypeOf(name: string | undefined, mimeType: string | undefined): CustomBlockMediaTypes {
-  if (textFileTypeOf(name)) return 'file';
-  if (mimeType?.startsWith('image/')) return 'image';
-  if (mimeType?.startsWith('video/')) return 'video';
-  if (mimeType?.startsWith('audio/')) return 'audio';
-  return 'file';
-}
-
 const measureImageBlobSize = (blob: Blob): Promise<{ width: number; height: number } | null> =>
   new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
@@ -65,4 +56,13 @@ export async function readFileFacts(blob: Blob, mimeType: string | undefined, na
   // A character takes at most four bytes in UTF-8
   const excerpt = excerptOf(await blob.slice(0, excerptLength * 4).text(), format);
   return excerpt.includes('\u0000') || excerpt.includes('\uFFFD') ? {} : { excerpt };
+}
+
+/** A text format's name makes a `file` block even when the content type says otherwise (`.ts` reads as MPEG video). */
+export function mediaTypeOf(name: string | undefined, mimeType: string | undefined): CustomBlockMediaTypes {
+  if (textFileTypeOf(name)) return 'file';
+  if (mimeType?.startsWith('image/')) return 'image';
+  if (mimeType?.startsWith('video/')) return 'video';
+  if (mimeType?.startsWith('audio/')) return 'audio';
+  return 'file';
 }

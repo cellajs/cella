@@ -24,48 +24,6 @@ interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
 }
 
-/** Reapplies pending queued updates onto a server-returned row (e.g., updates queued behind a settling create). */
-export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
-  const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
-  return queued.reduce((edited, mutation) => {
-    const update = queuedUpdateOf(mutation.state.variables);
-    return update?.id === row.id ? withOps(edited, update.ops) : edited;
-  }, row);
-}
-
-function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
-  const fields = asRecord(row);
-  const written = Object.entries(ops).map(([key, value]) => {
-    const held = fields[key];
-    return [key, isArrayDelta(value) ? applyArrayDelta(Array.isArray(held) ? held : [], value) : value];
-  });
-  return { ...row, ...Object.fromEntries(written) };
-}
-
-/** Applies optimistic edits to the cached row and its embedded copies; a rejection refetches both. */
-export function patchRow(entityType: ProductEntityType, id: string, ops: object): void {
-  const cached = findInCache<ProductRow>(entityType, id);
-  if (!cached) return;
-  const derived = 'description' in ops && typeof ops.description === 'string' ? deriveDescriptionFields(entityType, ops.description) : {};
-  const patched = { ...withOps(cached, ops), ...derived, updatedAt: new Date().toISOString() };
-  overwriteRows([patched]);
-  patchEmbeddingHostsOf(entityType, [id], 'update');
-}
-
-/**
- * Writes a server-returned row over the cached copy and its embedded hosts (no-op if uncached).
- * Writes nothing while a later write of the row waits: that write's own response brings the whole row.
- * @param skipKeys - Fields the response omits or holds in another shape; the cached value stays until the next list fetch.
- */
-export function writeReturnedRow(returned: ProductRow, { skipKeys = [] }: { skipKeys?: string[] } = {}): void {
-  const { entityType, id } = returned;
-  const cached = findInCache<ProductRow>(entityType, id);
-  if (!cached || rowIdsOfMutations(queryClient, entityType, { predicate: isQueued }).has(id)) return;
-  const skipped = Object.fromEntries(Object.entries(cached).filter(([key]) => skipKeys.includes(key)));
-  overwriteRows([{ ...cached, ...guardYjsOwnedFields(entityType, returned, cached), ...skipped }]);
-  patchEmbeddingHostsOf(entityType, [id], 'update');
-}
-
 /** Shared product update mutation options for hooks and offline-replay defaults. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
@@ -105,4 +63,46 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
 export function productUpdateVariables<TOps extends object>({ organizationId }: QueryOrgContext, id: string, ops: TOps): UpdateVariables<TOps> {
   const scalarKeys = Object.entries(ops).flatMap(([key, value]) => (isArrayDelta(value) ? [] : [key]));
   return { organizationId, id, ops, stx: createStxForUpdate(scalarKeys) };
+}
+
+/** Applies optimistic edits to the cached row and its embedded copies; a rejection refetches both. */
+export function patchRow(entityType: ProductEntityType, id: string, ops: object): void {
+  const cached = findInCache<ProductRow>(entityType, id);
+  if (!cached) return;
+  const derived = 'description' in ops && typeof ops.description === 'string' ? deriveDescriptionFields(entityType, ops.description) : {};
+  const patched = { ...withOps(cached, ops), ...derived, updatedAt: new Date().toISOString() };
+  overwriteRows([patched]);
+  patchEmbeddingHostsOf(entityType, [id], 'update');
+}
+
+function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
+  const fields = asRecord(row);
+  const written = Object.entries(ops).map(([key, value]) => {
+    const held = fields[key];
+    return [key, isArrayDelta(value) ? applyArrayDelta(Array.isArray(held) ? held : [], value) : value];
+  });
+  return { ...row, ...Object.fromEntries(written) };
+}
+
+/**
+ * Writes a server-returned row over the cached copy and its embedded hosts (no-op if uncached).
+ * Writes nothing while a later write of the row waits: that write's own response brings the whole row.
+ * @param skipKeys - Fields the response omits or holds in another shape; the cached value stays until the next list fetch.
+ */
+export function writeReturnedRow(returned: ProductRow, { skipKeys = [] }: { skipKeys?: string[] } = {}): void {
+  const { entityType, id } = returned;
+  const cached = findInCache<ProductRow>(entityType, id);
+  if (!cached || rowIdsOfMutations(queryClient, entityType, { predicate: isQueued }).has(id)) return;
+  const skipped = Object.fromEntries(Object.entries(cached).filter(([key]) => skipKeys.includes(key)));
+  overwriteRows([{ ...cached, ...guardYjsOwnedFields(entityType, returned, cached), ...skipped }]);
+  patchEmbeddingHostsOf(entityType, [id], 'update');
+}
+
+/** Reapplies pending queued updates onto a server-returned row (e.g., updates queued behind a settling create). */
+export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
+  const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
+  return queued.reduce((edited, mutation) => {
+    const update = queuedUpdateOf(mutation.state.variables);
+    return update?.id === row.id ? withOps(edited, update.ops) : edited;
+  }, row);
 }

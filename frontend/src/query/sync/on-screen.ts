@@ -20,6 +20,12 @@ const tierOnScreen: SyncTier = { min: 0, max: 0 };
 /** How long after a change frame the client reads a lane on its background tier, in ms. */
 export const backgroundTierMs: SyncTier = { min: 2_000, max: 30_000 };
 
+/** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
+export function getSyncTier(organizationId: string, path: string): SyncTier {
+  if (!isPathOnScreen(organizationId, path)) return backgroundTierMs;
+  return !isPageVisible() || rateLimitWaitMs(userReadFraction) > 0 ? backgroundTierMs : tierOnScreen;
+}
+
 /** True when `path` is displayed by the active route or a mounted list query. */
 export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
@@ -52,10 +58,4 @@ function specifiesChannel(filters: Record<string, unknown>): boolean {
     const value = filters[key];
     return typeof value === 'string' && value !== '';
   });
-}
-
-/** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
-export function getSyncTier(organizationId: string, path: string): SyncTier {
-  if (!isPathOnScreen(organizationId, path)) return backgroundTierMs;
-  return !isPageVisible() || rateLimitWaitMs(userReadFraction) > 0 ? backgroundTierMs : tierOnScreen;
 }

@@ -2,25 +2,6 @@
 
 import * as Y from 'yjs';
 
-/** Base state plus log payloads merged once; null when there is nothing at all. */
-export function mergeState(base: Uint8Array | null, payloads: Uint8Array[]): Uint8Array | null {
-  const parts = base && base.length > 0 ? [base, ...payloads] : payloads;
-  if (parts.length === 0) return null;
-  if (parts.length === 1) return parts[0];
-  return Y.mergeUpdates(parts);
-}
-
-/** Drops the content of deleted items, which `Y.mergeUpdates` keeps; structs waiting on a missing dependency stay. */
-export function collectGarbage(state: Uint8Array): Uint8Array {
-  const yDoc = new Y.Doc({ gc: true });
-  try {
-    Y.applyUpdate(yDoc, state);
-    return Y.encodeStateAsUpdate(yDoc);
-  } finally {
-    yDoc.destroy();
-  }
-}
-
 /** Merges trusted `base` and `rows`, skipping any unmergeable row so one bad row never blocks later updates. */
 export function mergeLog<Row extends { payload: Uint8Array }>(
   base: Uint8Array | null,
@@ -44,6 +25,25 @@ export function mergeLog<Row extends { payload: Uint8Array }>(
     }
   }
   return { state, merged, unmergeable };
+}
+
+/** Base state plus log payloads merged once; null when there is nothing at all. */
+export function mergeState(base: Uint8Array | null, payloads: Uint8Array[]): Uint8Array | null {
+  const parts = base && base.length > 0 ? [base, ...payloads] : payloads;
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return parts[0];
+  return Y.mergeUpdates(parts);
+}
+
+/** Drops the content of deleted items, which `Y.mergeUpdates` keeps; structs waiting on a missing dependency stay. */
+export function collectGarbage(state: Uint8Array): Uint8Array {
+  const yDoc = new Y.Doc({ gc: true });
+  try {
+    Y.applyUpdate(yDoc, state);
+    return Y.encodeStateAsUpdate(yDoc);
+  } finally {
+    yDoc.destroy();
+  }
 }
 
 /** Classifies an inbound update; a client's Step2 reply that holds nothing the server lacks is `empty`. */

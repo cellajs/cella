@@ -25,14 +25,6 @@ export const variantTextClasses: Record<StatusDotVariant, string> = {
   muted: 'text-muted-foreground',
 };
 
-export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
-  return (
-    <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
-      <Icon className="size-3" />
-    </span>
-  );
-}
-
 interface TileHeadProps {
   /** Sized by the tile and hidden from assistive technology. */
   icon: ReactNode;
@@ -216,5 +208,13 @@ export function TileListHeading({ title, help, className, children }: TileListHe
       {heading}
       {children}
     </div>
+  );
+}
+
+export function TileIconBadge({ icon: Icon }: { icon: IconComponent }) {
+  return (
+    <span className="bg-card absolute -right-1.25 -bottom-0.25 flex size-4 items-center justify-center rounded-full">
+      <Icon className="size-3" />
+    </span>
   );
 }

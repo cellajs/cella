@@ -13,6 +13,29 @@ interface HelpToggleProps {
   tabIndex?: number;
 }
 
+interface HelpTextProps {
+  children: ReactNode;
+  content: ReactNode;
+  className?: string;
+  action?: ReactNode;
+  tabIndex?: number;
+}
+
+export function HelpText({ content, children, className, action, tabIndex }: HelpTextProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div data-slot="help-text" className={cn('flex flex-col', className)}>
+      <div className="flex items-center gap-2">
+        {children}
+        <HelpToggle open={open} onToggle={() => setOpen((prev) => !prev)} tabIndex={tabIndex} className="-my-1" />
+        {action && <div className="ml-auto">{action}</div>}
+      </div>
+      <HelpCollapse open={open}>{content}</HelpCollapse>
+    </div>
+  );
+}
+
 export function HelpToggle({ open, onToggle, className, tabIndex }: HelpToggleProps) {
   const { t } = useTranslation();
 
@@ -61,29 +84,6 @@ export function HelpCollapse({ open, children }: HelpCollapseProps) {
       <div className="text-muted-foreground overflow-hidden text-sm transition-[opacity,visibility] duration-200 motion-reduce:transition-none">
         {children}
       </div>
-    </div>
-  );
-}
-
-interface HelpTextProps {
-  children: ReactNode;
-  content: ReactNode;
-  className?: string;
-  action?: ReactNode;
-  tabIndex?: number;
-}
-
-export function HelpText({ content, children, className, action, tabIndex }: HelpTextProps) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div data-slot="help-text" className={cn('flex flex-col', className)}>
-      <div className="flex items-center gap-2">
-        {children}
-        <HelpToggle open={open} onToggle={() => setOpen((prev) => !prev)} tabIndex={tabIndex} className="-my-1" />
-        {action && <div className="ml-auto">{action}</div>}
-      </div>
-      <HelpCollapse open={open}>{content}</HelpCollapse>
     </div>
   );
 }

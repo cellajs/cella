@@ -29,33 +29,6 @@ interface ChannelSettingsSection<C extends ChannelEntityType> extends PlacementD
   render: (entity: SlotContexts[`${C}.settings`]) => ReactNode;
 }
 
-/** Gates a channel's settings and More menu placements on what the viewer may do there and the channel roles they hold. */
-export function useChannelPlacementOptions(entity: EnrichedChannel): Pick<PlacementListOptions, 'allowedActions' | 'pairs'> {
-  const channelType = entity.entityType;
-  const can = useCan();
-  const canIgnoringArchive = useCan({ ignoreArchive: true });
-  const allowedActions: PlacementAction[] = [
-    ...appConfig.entityActions.filter((action) => can(action, channelType, entity)),
-    ...(canIgnoringArchive('update', channelType, entity) ? (['archive'] as const) : []),
-    ...hierarchy.productTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
-  ];
-
-  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  return { allowedActions, pairs: heldChannelRoles(entity, myMemberships?.results ?? []) };
-}
-
-/** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
-export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
-  const slot: `${C}.settings` = `${entity.entityType}.settings`;
-  const options = useChannelPlacementOptions(entity);
-  const tools: ChannelSettingsSection<C>[] = getTools(slot);
-
-  return resolvePlacementList(slot, tools, { ...options, slotConfig: channelSlotConfig(entity, slot) });
-}
-
-/** The cards' code, loaded before the page shows. No card arrives above another. */
-const codeBySlot = new Map<string, Promise<unknown>>();
-
 interface ChannelSettingsPageProps<C extends ChannelEntityType> {
   entity: ChannelSettingsHost<C>;
 }
@@ -85,9 +58,36 @@ export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: Cha
   );
 }
 
+/** The cards' code, loaded before the page shows. No card arrives above another. */
+const codeBySlot = new Map<string, Promise<unknown>>();
+
 /** Returns one promise per slot, since `use` needs the same one on every render. */
 function loadCardCode(slot: `${ChannelEntityType}.settings`): Promise<unknown> {
   const loading = codeBySlot.get(slot) ?? Promise.all(getTools(slot).map((tool) => tool.preload?.()));
   codeBySlot.set(slot, loading);
   return loading;
+}
+
+/** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
+export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
+  const slot: `${C}.settings` = `${entity.entityType}.settings`;
+  const options = useChannelPlacementOptions(entity);
+  const tools: ChannelSettingsSection<C>[] = getTools(slot);
+
+  return resolvePlacementList(slot, tools, { ...options, slotConfig: channelSlotConfig(entity, slot) });
+}
+
+/** Gates a channel's settings and More menu placements on what the viewer may do there and the channel roles they hold. */
+export function useChannelPlacementOptions(entity: EnrichedChannel): Pick<PlacementListOptions, 'allowedActions' | 'pairs'> {
+  const channelType = entity.entityType;
+  const can = useCan();
+  const canIgnoringArchive = useCan({ ignoreArchive: true });
+  const allowedActions: PlacementAction[] = [
+    ...appConfig.entityActions.filter((action) => can(action, channelType, entity)),
+    ...(canIgnoringArchive('update', channelType, entity) ? (['archive'] as const) : []),
+    ...hierarchy.productTypes.filter((type) => can('create', type, entity)).map((type) => `create:${type}` as const),
+  ];
+
+  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+  return { allowedActions, pairs: heldChannelRoles(entity, myMemberships?.results ?? []) };
 }

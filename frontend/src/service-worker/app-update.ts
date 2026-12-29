@@ -13,26 +13,35 @@ export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.
 /** Whether this page receives update prompts from an active controlling service worker. */
 export const takesUpdates = (): boolean => registersWorker() && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
 
+/** Activates a waiting service worker before reloading so the page moves off the old release. */
+export async function reloadApp() {
+  if (!(await takeOverAndReload())) window.location.reload();
+}
+
 // Timeout for the waiting worker to take control before aborting takeover.
 const activateTimeoutMs = 5000;
 // Minimum interval between update checks triggered by API release mismatches.
 const updateCheckThrottleMs = 30 * 1000;
 let lastUpdateCheckAt = 0;
 
-const getRegistration = async () => ('serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined);
-
 const takeoverProbeMs = 2000;
-
-/** Takeover requires connectivity: a `clientCacheVersion` bump clears stored queries that offline mode cannot refill. */
-export const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
-
-/** Activates a waiting service worker before reloading so the page moves off the old release. */
-export async function reloadApp() {
-  if (!(await takeOverAndReload())) window.location.reload();
-}
 
 /** Query parameter set by the reload prompt to trigger takeover on boot. */
 export const takeOverSearchParam = 'update';
+
+/** Resolves true when the page is reloading onto the waiting worker's release and should not render. */
+export async function reloadOntoWaitingWorker() {
+  const [navigation] = performance.getEntriesByType('navigation');
+  const reloaded = navigation instanceof PerformanceNavigationTiming && navigation.type === 'reload';
+  if (!reloaded && !new URLSearchParams(window.location.search).has(takeOverSearchParam)) return false;
+  // Skip plain reload on failure: a still-waiting worker would cause a reload loop.
+  return takeOverAndReload();
+}
+
+const getRegistration = async () => ('serviceWorker' in navigator ? navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined);
+
+/** Takeover requires connectivity: a `clientCacheVersion` bump clears stored queries that offline mode cannot refill. */
+export const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
 
 /** Returns false without reloading when no waiting worker takes over. */
 export async function takeOverAndReload() {
@@ -56,25 +65,13 @@ function reloadWithoutTakeOverParam() {
   } else window.location.reload();
 }
 
-/** Resolves true when the page is reloading onto the waiting worker's release and should not render. */
-export async function reloadOntoWaitingWorker() {
-  const [navigation] = performance.getEntriesByType('navigation');
-  const reloaded = navigation instanceof PerformanceNavigationTiming && navigation.type === 'reload';
-  if (!reloaded && !new URLSearchParams(window.location.search).has(takeOverSearchParam)) return false;
-  // Skip plain reload on failure: a still-waiting worker would cause a reload loop.
-  return takeOverAndReload();
-}
-
-const releasesSchema = z.array(z.object({ version: z.string(), releasedAt: z.iso.datetime({ local: true }) }));
-
-/** Changelog releases newest first (`vite/changelog-releases.ts`). */
-export type Releases = z.infer<typeof releasesSchema>;
-
 /** Waiting worker version newer than this page and the release date of the first newer version. */
 export interface WaitingRelease {
   version: string;
   behindSince: Date;
 }
+
+const releasesSchema = z.array(z.object({ version: z.string(), releasedAt: z.iso.datetime({ local: true }) }));
 
 // A rolled-back worker may lack the `swMessage.getReleases` handler and never respond.
 const releasesReplyTimeoutMs = 1000;
@@ -102,6 +99,11 @@ export async function readWaitingRelease(): Promise<WaitingRelease | undefined> 
   return { version: releases[0].version, behindSince: new Date(releases[index - 1].releasedAt) };
 }
 
+/** Triggers an update check when an API response reports a different release version. */
+export function noteApiRelease(release: string | null): void {
+  if (release && release !== __APP_VERSION__) void checkForUpdate();
+}
+
 /** Triggers a throttled service worker update check. */
 export async function checkForUpdate() {
   if (Date.now() - lastUpdateCheckAt < updateCheckThrottleMs) return;
@@ -109,7 +111,5 @@ export async function checkForUpdate() {
   await (await getRegistration())?.update().catch(() => {});
 }
 
-/** Triggers an update check when an API response reports a different release version. */
-export function noteApiRelease(release: string | null): void {
-  if (release && release !== __APP_VERSION__) void checkForUpdate();
-}
+/** Changelog releases newest first (`vite/changelog-releases.ts`). */
+export type Releases = z.infer<typeof releasesSchema>;

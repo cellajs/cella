@@ -83,32 +83,22 @@ const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1
 
 const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
 
-/**
- * Rejects at boot a mount with a leading param (which shadows later modules) or non-kebab-case segments.
- * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
- */
-export function validateMountPath(path: string, routePaths: string[]) {
-  const rejectMount = (problem: string): never => {
-    throw new Error(`[routes] The mount path ${path}: ${problem}`);
-  };
-  if (firstSegment(path).startsWith(':')) {
-    rejectMount(
-      'it starts with a param, which would match the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
-    );
-  }
-  if (firstSegment(path) === '') {
-    const shadowing = routePaths.find((routePath) => firstSegment(routePath).startsWith(':'));
-    if (shadowing) {
-      rejectMount(
-        `its route ${shadowing} starts with a param, which would match the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
-      );
-    }
-  }
-  for (const segment of path.split('/').filter(Boolean)) {
-    if (segment.startsWith(':') || segment === '-' || kebabCase.test(segment)) continue;
-    rejectMount(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
-  }
+/** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route name. */
+interface DefinitionOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {
+  operationId?: string;
 }
+
+interface Definition extends DefinitionOpts {
+  path: string;
+}
+
+type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
+
+/** Applies module `tags` and defaults each route's `operationId` to its key name. */
+export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>
+  Object.fromEntries(
+    Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition })]),
+  ) as XRoutes<T>;
 
 const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof sharedErrorResponses, C> =>
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
@@ -321,26 +311,13 @@ function chainErrors(config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorC
   return owners;
 }
 
-interface JsonResponse<S extends z.ZodType> {
-  description: string;
-  content: { 'application/json': { schema: S; example?: z.output<S> } };
-}
+/** Rejects keys absent from `Shape` when excess property checks are bypassed via type parameters. */
+type OnlyKeysOf<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>;
 
-/**
- * A JSON response; pass `example` only when the schema's own example does not fit, or an inline schema has none.
- * @param description A label of a few words; after a blank line, an optional detail the docs show when the row opens.
- */
-export const json = <S extends z.ZodType>(description: string, schema: S, example?: z.output<S>): JsonResponse<S> => ({
-  description,
-  content: { 'application/json': example === undefined ? { schema } : { schema, example } },
-});
-
-/** The `200` label of a product batch create that inserted no row. */
-export const replayedCreateLabel =
-  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.';
-
-/** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
-export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);
+/** One route of a `createXRoutes` module: keeps its literal types. */
+export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>(
+  config: OnlyKeysOf<R, Definition> & { xMcpTool?: OnlyKeysOf<R['xMcpTool'], XMcpTool> },
+): R => config;
 
 interface JsonBody<S extends z.ZodType> {
   required: true;
@@ -355,27 +332,50 @@ export function jsonBody<S extends z.ZodType>(schema: S, example?: z.input<S>): 
   return { required: true, content: { 'application/json': { schema, example } } };
 }
 
-/** Route options before `createXRoutes` adds the module's `tags`; `operationId` defaults to the route name. */
-interface DefinitionOpts extends Omit<RouteOpts, 'path' | 'operationId' | 'tags'> {
-  operationId?: string;
+interface JsonResponse<S extends z.ZodType> {
+  description: string;
+  content: { 'application/json': { schema: S; example?: z.output<S> } };
 }
 
-interface Definition extends DefinitionOpts {
-  path: string;
+/**
+ * A JSON response; pass `example` only when the schema's own example does not fit, or an inline schema has none.
+ * @param description A label of a few words; after a blank line, an optional detail the docs show when the row opens.
+ */
+export const json = <S extends z.ZodType>(description: string, schema: S, example?: z.output<S>): JsonResponse<S> => ({
+  description,
+  content: { 'application/json': example === undefined ? { schema } : { schema, example } },
+});
+
+/** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
+export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);
+
+/**
+ * Rejects at boot a mount with a leading param (which shadows later modules) or non-kebab-case segments.
+ * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
+ */
+export function validateMountPath(path: string, routePaths: string[]) {
+  const rejectMount = (problem: string): never => {
+    throw new Error(`[routes] The mount path ${path}: ${problem}`);
+  };
+  if (firstSegment(path).startsWith(':')) {
+    rejectMount(
+      'it starts with a param, which would match the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
+    );
+  }
+  if (firstSegment(path) === '') {
+    const shadowing = routePaths.find((routePath) => firstSegment(routePath).startsWith(':'));
+    if (shadowing) {
+      rejectMount(
+        `its route ${shadowing} starts with a param, which would match the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
+      );
+    }
+  }
+  for (const segment of path.split('/').filter(Boolean)) {
+    if (segment.startsWith(':') || segment === '-' || kebabCase.test(segment)) continue;
+    rejectMount(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+  }
 }
 
-type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
-
-/** Rejects keys absent from `Shape` when excess property checks are bypassed via type parameters. */
-type OnlyKeysOf<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>;
-
-/** One route of a `createXRoutes` module: keeps its literal types. */
-export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>(
-  config: OnlyKeysOf<R, Definition> & { xMcpTool?: OnlyKeysOf<R['xMcpTool'], XMcpTool> },
-): R => config;
-
-/** Applies module `tags` and defaults each route's `operationId` to its key name. */
-export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>
-  Object.fromEntries(
-    Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition })]),
-  ) as XRoutes<T>;
+/** The `200` label of a product batch create that inserted no row. */
+export const replayedCreateLabel =
+  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.';

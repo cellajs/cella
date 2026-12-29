@@ -75,17 +75,6 @@ export async function findLtiInstallation(
   return rows.at(0);
 }
 
-/** Locks the installation's service account row: its approval, update and delete run one after the other. */
-export async function lockLtiInstallation(
-  ctx: DbContext,
-  { id, organizationId }: { id: string; organizationId: string },
-): Promise<LtiInstallationRecord | undefined> {
-  const rows = await installationJoin(ctx)
-    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.organizationId, organizationId), isNotNull(ltiToolConfig)))
-    .for('update', { of: serviceAccountsTable });
-  return rows.at(0);
-}
-
 interface InsertLtiToolRegistrationOpts {
   client: typeof oauthClientsTable.$inferInsert & { organizationId: string; ltiToolConfig: LtiToolConfig };
 }
@@ -113,6 +102,17 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client }: Inse
     await tx.insert(ltiInstallationsTable).values({ serviceAccountId: account.id, createdBy: client.createdBy });
     return account;
   });
+}
+
+/** Locks the installation's service account row: its approval, update and delete run one after the other. */
+export async function lockLtiInstallation(
+  ctx: DbContext,
+  { id, organizationId }: { id: string; organizationId: string },
+): Promise<LtiInstallationRecord | undefined> {
+  const rows = await installationJoin(ctx)
+    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.organizationId, organizationId), isNotNull(ltiToolConfig)))
+    .for('update', { of: serviceAccountsTable });
+  return rows.at(0);
 }
 
 /**
@@ -152,6 +152,15 @@ export async function deleteOrganizationLtiRegistration(ctx: DbContext, { id, or
   );
 }
 
+/** An LTI registration by its `client_id`, with the URLs a launch may go to; undefined for any other client. */
+export async function findLtiRegistration(ctx: DbContext, { clientId }: { clientId: string }) {
+  const rows = await ctx.var.db
+    .select(installationSelect.client)
+    .from(oauthClientsTable)
+    .where(and(eq(oauthClientsTable.id, clientId), isNotNull(ltiToolConfig)));
+  return rows.at(0);
+}
+
 /** How many tabs each installation has per channel type, on or off; a type without a tab has no row. */
 export async function countLtiTabs(ctx: DbContext, { installationIds }: { installationIds: string[] }) {
   const { installationId, channelType } = ltiResourceLinksTable;
@@ -160,21 +169,6 @@ export async function countLtiTabs(ctx: DbContext, { installationIds }: { instal
     .from(ltiResourceLinksTable)
     .where(inArray(installationId, installationIds))
     .groupBy(installationId, channelType);
-}
-
-interface FindLtiResourceLinksOpts {
-  organizationId: string;
-  channelId: string;
-  direction: OrderDirection;
-}
-
-/** The resource links in one channel, by creation in `direction`. */
-export async function findLtiResourceLinks(ctx: DbContext, { organizationId, channelId, direction }: FindLtiResourceLinksOpts) {
-  return ctx.var.db
-    .select()
-    .from(ltiResourceLinksTable)
-    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), eq(ltiResourceLinksTable.channelId, channelId)))
-    .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
 /** A channel's resource links, each with the facts `ltiTabBlockReason` reads and its LTI tool's name. */
@@ -197,6 +191,21 @@ export async function findLtiChannelTabs(
     .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
+interface FindLtiResourceLinksOpts {
+  organizationId: string;
+  channelId: string;
+  direction: OrderDirection;
+}
+
+/** The resource links in one channel, by creation in `direction`. */
+export async function findLtiResourceLinks(ctx: DbContext, { organizationId, channelId, direction }: FindLtiResourceLinksOpts) {
+  return ctx.var.db
+    .select()
+    .from(ltiResourceLinksTable)
+    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), eq(ltiResourceLinksTable.channelId, channelId)))
+    .orderBy(...creationOrder(ltiResourceLinksTable, direction));
+}
+
 /** One resource link of the organization; undefined when it has none of that id. */
 export async function findLtiResourceLink(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
@@ -204,42 +213,6 @@ export async function findLtiResourceLink(ctx: DbContext, { id, organizationId }
     .from(ltiResourceLinksTable)
     .where(and(eq(ltiResourceLinksTable.id, id), eq(ltiResourceLinksTable.organizationId, organizationId)));
   return rows.at(0);
-}
-
-interface FindLtiMembersOpts extends ChannelRef {
-  organizationId: string;
-  /** A person shows only when this access reads one of their membership rows (`readableMembershipsWhere`). */
-  access: Access<ActorBinding>;
-  /** The id the people follow; from the first when omitted. */
-  after?: string;
-  limit: number;
-}
-
-/**
- * A channel's people in order of id: an order by name or address would tell an LTI tool what is not released.
- * Each person's address comes only once proven.
- */
-export async function findLtiMembers(ctx: DbContext, { organizationId, channelType, channelId, access, after, limit }: FindLtiMembersOpts) {
-  const { id, name, givenName, familyName, email, thumbnailUrl } = servedUserSelect;
-  const readable = ctx.var.db
-    .select({ userId: membershipsTable.userId })
-    .from(membershipsTable)
-    .where(readableMembershipsWhere(access, [organizationId]));
-  return ctx.var.db
-    .select({ id, name, givenName, familyName, email, thumbnailUrl, role: membershipsTable.role })
-    .from(usersTable)
-    .innerJoin(membershipsTable, eq(membershipsTable.userId, usersTable.id))
-    .where(
-      and(
-        eq(membershipsTable.organizationId, organizationId),
-        eq(membershipsTable.channelType, channelType),
-        eq(membershipsTable.channelId, channelId),
-        inArray(usersTable.id, readable),
-        after ? gt(usersTable.id, after) : undefined,
-      ),
-    )
-    .orderBy(asc(usersTable.id))
-    .limit(limit);
 }
 
 export async function insertLtiResourceLink(ctx: DbContext, { values }: { values: InsertLtiResourceLinkModel }) {
@@ -296,11 +269,38 @@ export async function findLtiLaunchTarget(
   return rows.at(0);
 }
 
-/** An LTI registration by its `client_id`, with the URLs a launch may go to; undefined for any other client. */
-export async function findLtiRegistration(ctx: DbContext, { clientId }: { clientId: string }) {
-  const rows = await ctx.var.db
-    .select(installationSelect.client)
-    .from(oauthClientsTable)
-    .where(and(eq(oauthClientsTable.id, clientId), isNotNull(ltiToolConfig)));
-  return rows.at(0);
+interface FindLtiMembersOpts extends ChannelRef {
+  organizationId: string;
+  /** A person shows only when this access reads one of their membership rows (`readableMembershipsWhere`). */
+  access: Access<ActorBinding>;
+  /** The id the people follow; from the first when omitted. */
+  after?: string;
+  limit: number;
+}
+
+/**
+ * A channel's people in order of id: an order by name or address would tell an LTI tool what is not released.
+ * Each person's address comes only once proven.
+ */
+export async function findLtiMembers(ctx: DbContext, { organizationId, channelType, channelId, access, after, limit }: FindLtiMembersOpts) {
+  const { id, name, givenName, familyName, email, thumbnailUrl } = servedUserSelect;
+  const readable = ctx.var.db
+    .select({ userId: membershipsTable.userId })
+    .from(membershipsTable)
+    .where(readableMembershipsWhere(access, [organizationId]));
+  return ctx.var.db
+    .select({ id, name, givenName, familyName, email, thumbnailUrl, role: membershipsTable.role })
+    .from(usersTable)
+    .innerJoin(membershipsTable, eq(membershipsTable.userId, usersTable.id))
+    .where(
+      and(
+        eq(membershipsTable.organizationId, organizationId),
+        eq(membershipsTable.channelType, channelType),
+        eq(membershipsTable.channelId, channelId),
+        inArray(usersTable.id, readable),
+        after ? gt(usersTable.id, after) : undefined,
+      ),
+    )
+    .orderBy(asc(usersTable.id))
+    .limit(limit);
 }

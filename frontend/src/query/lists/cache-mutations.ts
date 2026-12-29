@@ -8,54 +8,23 @@ import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ListData } from '~/query/types';
 
-/** `setQueryData` wrapper that preserves existing `isInvalidated` state; returning the same reference or undefined is a no-op. */
-export function writeKeepingInvalidated<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
-  const query = queryClient.getQueryCache().get(queryClient.defaultQueryOptions({ queryKey }).queryHash);
-  const wasInvalidated = query?.state.isInvalidated ?? false;
-  const written = queryClient.setQueryData<T>(
-    queryKey,
-    (data) => {
-      const next = update(data);
-      return next === data ? undefined : next;
-    },
-    options,
-  );
-  if (written !== undefined && wasInvalidated) query?.invalidate();
-}
-
-/** Cancels in-flight fetches for populated queries under `queryKey` and re-invalidates those that were invalidated or fetching. */
-export async function cancelKeepingInvalidated(queryKey: QueryKey): Promise<void> {
-  const filters: QueryFilters = { queryKey, predicate: ({ state }) => state.data !== undefined };
-  const owed = queryClient
-    .getQueryCache()
-    .findAll(filters)
-    .filter(({ state }) => state.isInvalidated || state.fetchStatus !== 'idle');
-  await queryClient.cancelQueries(filters);
-  for (const query of owed) query.invalidate();
-}
-
-export interface ListChanges {
-  remove: RowBase[];
-  update: RowBase[];
-  create: RowBase[];
-}
-
-/** Applies removals, updates, and inserts in one write (requires distinct row ids). */
-export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
-  writeKeepingInvalidated<ListData<RowBase>>(queryKey, (data) => {
-    if (!data) return data;
-    const insertOrder = isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined;
-    const kept = changeListItems(changeListItems(data, remove, 'remove'), update, 'update');
-    return changeListItems(kept, insertOrder === 'asc' ? create : create.toReversed(), 'create', insertOrder);
-  });
-}
-
-function getQueryKeySortOrder(queryKey: QueryKey): 'asc' | 'desc' {
-  const orderBy = queryKey.filter(isFilterSegment).find((segment) => 'orderBy' in segment)?.orderBy;
-  return orderBy === 'createdAt' || orderBy === 'createdAt asc' ? 'asc' : 'desc';
+export function cacheCreate(queryKey: QueryKey, items: RowBase[]) {
+  changeMatchingLists(queryKey, items, 'create');
 }
 
 type QueryDataAction = 'create' | 'update' | 'remove';
+
+function changeMatchingLists(queryKey: QueryKey, items: RowBase[], action: QueryDataAction) {
+  forEachListQuery(queryKey, (key) => changeListData(key, items, action));
+}
+
+// Paged lists insert new rows by the key's `createdAt` order; flat lists prepend them.
+function changeListData(queryKey: QueryKey, items: RowBase[], action: QueryDataAction): void {
+  writeKeepingInvalidated<ListData<RowBase>>(
+    queryKey,
+    (data) => data && changeListItems(data, items, action, isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined),
+  );
+}
 
 // Adjust totals only by rows actually added or removed to prevent drift on partial overlap.
 function changeListItems(data: ListData<RowBase>, items: RowBase[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
@@ -97,20 +66,9 @@ function changePageItems<T extends RowBase>(pageItems: T[], changedItems: T[], a
   }
 }
 
-export function cacheCreate(queryKey: QueryKey, items: RowBase[]) {
-  changeMatchingLists(queryKey, items, 'create');
-}
-
-function changeMatchingLists(queryKey: QueryKey, items: RowBase[], action: QueryDataAction) {
-  forEachListQuery(queryKey, (key) => changeListData(key, items, action));
-}
-
-// Paged lists insert new rows by the key's `createdAt` order; flat lists prepend them.
-function changeListData(queryKey: QueryKey, items: RowBase[], action: QueryDataAction): void {
-  writeKeepingInvalidated<ListData<RowBase>>(
-    queryKey,
-    (data) => data && changeListItems(data, items, action, isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined),
-  );
+function getQueryKeySortOrder(queryKey: QueryKey): 'asc' | 'desc' {
+  const orderBy = queryKey.filter(isFilterSegment).find((segment) => 'orderBy' in segment)?.orderBy;
+  return orderBy === 'createdAt' || orderBy === 'createdAt asc' ? 'asc' : 'desc';
 }
 
 export function cacheUpdate(queryKey: QueryKey, items: RowBase[]) {
@@ -119,6 +77,48 @@ export function cacheUpdate(queryKey: QueryKey, items: RowBase[]) {
 
 export function cacheRemove(queryKey: QueryKey, items: RowBase[]) {
   changeMatchingLists(queryKey, items, 'remove');
+}
+
+export interface ListChanges {
+  remove: RowBase[];
+  update: RowBase[];
+  create: RowBase[];
+}
+
+/** Applies removals, updates, and inserts in one write (requires distinct row ids). */
+export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
+  writeKeepingInvalidated<ListData<RowBase>>(queryKey, (data) => {
+    if (!data) return data;
+    const insertOrder = isPagedList(data) ? getQueryKeySortOrder(queryKey) : undefined;
+    const kept = changeListItems(changeListItems(data, remove, 'remove'), update, 'update');
+    return changeListItems(kept, insertOrder === 'asc' ? create : create.toReversed(), 'create', insertOrder);
+  });
+}
+
+/** `setQueryData` wrapper that preserves existing `isInvalidated` state; returning the same reference or undefined is a no-op. */
+export function writeKeepingInvalidated<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
+  const query = queryClient.getQueryCache().get(queryClient.defaultQueryOptions({ queryKey }).queryHash);
+  const wasInvalidated = query?.state.isInvalidated ?? false;
+  const written = queryClient.setQueryData<T>(
+    queryKey,
+    (data) => {
+      const next = update(data);
+      return next === data ? undefined : next;
+    },
+    options,
+  );
+  if (written !== undefined && wasInvalidated) query?.invalidate();
+}
+
+/** Cancels in-flight fetches for populated queries under `queryKey` and re-invalidates those that were invalidated or fetching. */
+export async function cancelKeepingInvalidated(queryKey: QueryKey): Promise<void> {
+  const filters: QueryFilters = { queryKey, predicate: ({ state }) => state.data !== undefined };
+  const owed = queryClient
+    .getQueryCache()
+    .findAll(filters)
+    .filter(({ state }) => state.isInvalidated || state.fetchStatus !== 'idle');
+  await queryClient.cancelQueries(filters);
+  for (const query of owed) query.invalidate();
 }
 
 export function removeDetailQueriesById(detailBase: QueryKey, ids: Iterable<string>) {

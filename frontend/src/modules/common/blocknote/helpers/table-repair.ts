@@ -27,36 +27,6 @@ const hasOneColumn = (table: HTMLTableElement) =>
 const tablesFillARow = (table: HTMLTableElement) =>
   [...table.rows].some((row) => row.cells.length > 0 && [...row.cells].every((cell) => ownElements(cell, 'table').length > 0));
 
-/** True for a table that lays out a page, e.g. in an email or an old site. */
-export function isLayoutTable(table: HTMLTableElement, insideLayout = false) {
-  if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
-  const holdsTable = !!table.querySelector('table');
-  if (!holdsTable && !insideLayout) return hasOneColumn(table) && holdsBlocks(table);
-  return hasOneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
-}
-
-// A data cell holds at most one paragraph of text
-function holdsBlocks(table: HTMLTableElement) {
-  const blocks = table.querySelectorAll(`h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, ${mediaTags}`);
-  if ([...blocks].some((element) => inOwnCell(table, element))) return true;
-  const paragraphs = new Map<Element, number>();
-  for (const block of table.querySelectorAll('p, div')) {
-    const cell = block.closest('td, th');
-    if (!cell || !inOwnCell(table, block) || block.querySelector('p, div') || !hasText(block)) continue;
-    const count = (paragraphs.get(cell) ?? 0) + 1;
-    if (count > 1) return true;
-    paragraphs.set(cell, count);
-  }
-  return false;
-}
-
-const isHeaderRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
-
-const treeOrder = (table: HTMLTableElement) =>
-  [...table.children].flatMap((child) =>
-    child instanceof HTMLTableRowElement ? [child] : child instanceof HTMLTableSectionElement ? [...child.rows] : [],
-  );
-
 /** Rewrites pasted tables as the browser lays them out, and unwraps layout tables into their cells' content. */
 export function repairTables(html: string) {
   if (!/<table[\s>]/i.test(html)) return html;
@@ -99,6 +69,13 @@ function moveCaptionsAbove(table: HTMLTableElement) {
   }
   return captions.length > 0;
 }
+
+const treeOrder = (table: HTMLTableElement) =>
+  [...table.children].flatMap((child) =>
+    child instanceof HTMLTableRowElement ? [child] : child instanceof HTMLTableSectionElement ? [...child.rows] : [],
+  );
+
+const isHeaderRow = (row: HTMLTableRowElement) => row.cells.length > 0 && [...row.cells].every((cell) => cell.tagName === 'TH');
 
 // Makes each cell a rectangle of slots, covers every slot once and puts row groups where CSS draws them
 function repairTable(table: HTMLTableElement) {
@@ -170,4 +147,27 @@ function setSpan(cell: HTMLTableCellElement, name: 'colspan' | 'rowspan', span: 
   // BlockNote reads a width per column the cell spans
   if (name === 'colspan') cell.removeAttribute('colwidth');
   return true;
+}
+
+/** True for a table that lays out a page, e.g. in an email or an old site. */
+export function isLayoutTable(table: HTMLTableElement, insideLayout = false) {
+  if (/^(presentation|none)$/i.test(table.getAttribute('role')?.trim() ?? '')) return true;
+  const holdsTable = !!table.querySelector('table');
+  if (!holdsTable && !insideLayout) return hasOneColumn(table) && holdsBlocks(table);
+  return hasOneColumn(table) || (holdsTable && tablesFillARow(table)) || holdsBlocks(table);
+}
+
+// A data cell holds at most one paragraph of text
+function holdsBlocks(table: HTMLTableElement) {
+  const blocks = table.querySelectorAll(`h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, ${mediaTags}`);
+  if ([...blocks].some((element) => inOwnCell(table, element))) return true;
+  const paragraphs = new Map<Element, number>();
+  for (const block of table.querySelectorAll('p, div')) {
+    const cell = block.closest('td, th');
+    if (!cell || !inOwnCell(table, block) || block.querySelector('p, div') || !hasText(block)) continue;
+    const count = (paragraphs.get(cell) ?? 0) + 1;
+    if (count > 1) return true;
+    paragraphs.set(cell, count);
+  }
+  return false;
 }

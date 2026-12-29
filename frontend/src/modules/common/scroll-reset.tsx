@@ -6,12 +6,6 @@ import { getScrollParent, scrollTopOf, viewportTopOf } from '~/utils/scroll-pare
 
 const ScrollResetContext = createContext<(() => void) | null>(null);
 
-export function scrollBackTo(sentinel: HTMLElement) {
-  const scroller = getScrollParent(sentinel);
-  const passed = viewportTopOf(scroller) - sentinel.getBoundingClientRect().top;
-  if (passed > 0) scroller.scrollTo({ top: Math.floor(scrollTopOf(scroller) - passed), behavior: 'instant' });
-}
-
 /** A sentinel that descendants scroll back to with `useScrollReset()`. */
 export function ScrollReset({ children }: { children: ReactNode }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -29,6 +23,12 @@ export function ScrollReset({ children }: { children: ReactNode }) {
       </div>
     </ScrollResetContext>
   );
+}
+
+export function scrollBackTo(sentinel: HTMLElement) {
+  const scroller = getScrollParent(sentinel);
+  const passed = viewportTopOf(scroller) - sentinel.getBoundingClientRect().top;
+  if (passed > 0) scroller.scrollTo({ top: Math.floor(scrollTopOf(scroller) - passed), behavior: 'instant' });
 }
 
 export const useScrollReset = () => use(ScrollResetContext) ?? (() => {});

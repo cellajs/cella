@@ -72,16 +72,6 @@ export function getJoinedSocketCount(): number {
   return count;
 }
 
-/** Runs `fn` sequentially under the document lock; failures still release the lock. */
-export function withDocumentLock<T>(collab: CollabSession, fn: () => Promise<T>): Promise<T> {
-  const run = collab.chain.then(fn, fn);
-  collab.chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
-
 let onUnseenRow: (collab: CollabSession) => void = () => undefined;
 
 /** Registers the unseen-row catch-up handler from `collab/relay.ts` to avoid a circular import. */
@@ -134,43 +124,80 @@ function stampActive(collab: CollabSession): void {
   );
 }
 
-/** Reason a session ended: document rows deleted (`retired`), seed id changed (`reseeded`), or entity found deleted at a seed (`deleted`). */
-export type EndReason = 'retired' | 'reseeded' | 'deleted';
-
-/** Removes the session immediately and closes its sockets: 4410, which the client ends on, for a deleted entity, else 1013, after which it reconnects. */
-export function endCollab(collab: CollabSession, reason: EndReason = 'retired'): void {
-  const key = docKey(collab.doc);
-  if (collabSessions.get(key) !== collab) return;
-  dropCollab(collab);
-  log.info(`Document ${key} was ${reason}: ending its session`);
-  for (const ws of collab.sockets) {
-    if (reason === 'deleted') ws.close(yjsCloseCodes.EntityDeleted, 'Entity deleted');
-    else ws.close(1013, `Document ${reason}`);
+/**
+ * Authorizes an awareness entry for relay or drop without closing the socket.
+ * Enforces per-user ownership, clock monotonicity on takeover, and the `awareness.maxClients` per-socket cap.
+ */
+export function claimAwarenessClient(
+  collab: CollabSession,
+  ws: CollabSocket,
+  userId: string,
+  entry: { clientId: number; clock: number; state: string },
+): 'relay' | 'drop' {
+  const holder = collab.awarenessHolders.get(entry.clientId);
+  if (holder && holder.userId !== userId) return 'drop';
+  if (entry.state === 'null') {
+    if (holder?.ws === ws) collab.awarenessHolders.delete(entry.clientId);
+    return 'relay';
   }
+  if (holder && holder.ws !== ws && entry.clock <= holder.clock) return 'drop';
+  if (holder?.ws !== ws && heldClientCount(collab, ws) < resourceLimits.awareness.maxClients) {
+    collab.awarenessHolders.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
+    return 'relay';
+  }
+  // Drop unclaimed clients past the cap; existing claims for this user keep their holder.
+  if (!holder) return 'drop';
+  if (entry.clock >= holder.clock) Object.assign(holder, { clock: entry.clock, state: entry.state });
+  return 'relay';
 }
 
-function dropCollab(collab: CollabSession): void {
-  const key = docKey(collab.doc);
+function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
+  let held = 0;
+  for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
+  return held;
+}
+
+/** Awareness client released when a socket disconnects, with its last relayed clock. */
+export interface ReleasedClient {
+  clientId: number;
+  clock: number;
+}
+
+/** Removes a socket, returning its released awareness clients; the last disconnect schedules delayed finalization. */
+export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] {
+  const key = docKey(doc);
+  const collab = collabSessions.get(key);
+  if (!collab?.sockets.delete(ws)) return [];
+  const released: ReleasedClient[] = [];
+  for (const [clientId, holder] of collab.awarenessHolders) {
+    if (holder.ws !== ws) continue;
+    collab.awarenessHolders.delete(clientId);
+    released.push({ clientId, clock: holder.clock });
+  }
+  if (collab.sockets.size === 0) armFinish(collab, resourceLimits.session.finishDelayMs);
+  return released;
+}
+
+/** Finishes a session with no sockets after `delayMs`, then forgets it; a joining socket cancels the timer. */
+function armFinish(collab: CollabSession, delayMs: number): void {
   clearTimeout(collab.finishTimer);
-  clearTimeout(collab.compactTimer);
-  clearInterval(collab.stampTimer);
-  collab.finishTimer = undefined;
-  collab.compactTimer = undefined;
-  collab.compactDueAt = undefined;
-  if (collabSessions.get(key) === collab) collabSessions.delete(key);
+  collab.finishTimer = setTimeout(async () => {
+    collab.finishTimer = undefined;
+    const key = docKey(collab.doc);
+    if (collabSessions.get(key) !== collab || collab.sockets.size > 0) return;
+    clearTimeout(collab.compactTimer);
+    collab.compactTimer = undefined;
+    collab.compactDueAt = undefined;
+
+    const outcome = await finishCollab(collab);
+    if (outcome === 'joined') return;
+    if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
+    dropCollab(collab);
+  }, delayMs);
 }
 
 /** Outcome of finalizing an idle session: re-joined, retryable failure, or done. */
 type FinishResult = 'joined' | 'retry' | 'done';
-
-/** Compacts an orphaned document log in a temporary session; a joining socket adopts it. */
-export async function finishOrphan(doc: YjsDocKey): Promise<FinishResult> {
-  if (getCollab(doc)) return 'joined';
-  const collab = openCollab(doc, []);
-  const outcome = await finishCollab(collab);
-  if (outcome !== 'joined') dropCollab(collab);
-  return outcome;
-}
 
 /** Compacts an empty session under the document lock; deletes rows only when the entity is gone. */
 async function finishCollab(collab: CollabSession): Promise<FinishResult> {
@@ -205,6 +232,17 @@ function joinedSince(collab: CollabSession): boolean {
   return collab.sockets.size > 0 || collab.finishTimer !== undefined;
 }
 
+function dropCollab(collab: CollabSession): void {
+  const key = docKey(collab.doc);
+  clearTimeout(collab.finishTimer);
+  clearTimeout(collab.compactTimer);
+  clearInterval(collab.stampTimer);
+  collab.finishTimer = undefined;
+  collab.compactTimer = undefined;
+  collab.compactDueAt = undefined;
+  if (collabSessions.get(key) === collab) collabSessions.delete(key);
+}
+
 /** Compacts a document logged to while no socket here loaded it, in a socketless session, on the compaction debounce. */
 export function finishNoticed(doc: YjsDocKey): void {
   const collab = getCollab(doc) ?? openCollab(doc, []);
@@ -215,76 +253,46 @@ export function finishNoticed(doc: YjsDocKey): void {
   armFinish(collab, Math.max(0, Math.min(debounceMs, collab.compactDueAt - now)));
 }
 
-/** Finishes a session with no sockets after `delayMs`, then forgets it; a joining socket cancels the timer. */
-function armFinish(collab: CollabSession, delayMs: number): void {
-  clearTimeout(collab.finishTimer);
-  collab.finishTimer = setTimeout(async () => {
-    collab.finishTimer = undefined;
-    const key = docKey(collab.doc);
-    if (collabSessions.get(key) !== collab || collab.sockets.size > 0) return;
-    clearTimeout(collab.compactTimer);
-    collab.compactTimer = undefined;
-    collab.compactDueAt = undefined;
-
-    const outcome = await finishCollab(collab);
-    if (outcome === 'joined') return;
-    if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
-    dropCollab(collab);
-  }, delayMs);
+/** Compacts an orphaned document log in a temporary session; a joining socket adopts it. */
+export async function finishOrphan(doc: YjsDocKey): Promise<FinishResult> {
+  if (getCollab(doc)) return 'joined';
+  const collab = openCollab(doc, []);
+  const outcome = await finishCollab(collab);
+  if (outcome !== 'joined') dropCollab(collab);
+  return outcome;
 }
 
-/** Awareness client released when a socket disconnects, with its last relayed clock. */
-export interface ReleasedClient {
-  clientId: number;
-  clock: number;
-}
+/** Reason a session ended: document rows deleted (`retired`), seed id changed (`reseeded`), or entity found deleted at a seed (`deleted`). */
+export type EndReason = 'retired' | 'reseeded' | 'deleted';
 
-/** Removes a socket, returning its released awareness clients; the last disconnect schedules delayed finalization. */
-export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] {
-  const key = docKey(doc);
-  const collab = collabSessions.get(key);
-  if (!collab?.sockets.delete(ws)) return [];
-  const released: ReleasedClient[] = [];
-  for (const [clientId, holder] of collab.awarenessHolders) {
-    if (holder.ws !== ws) continue;
-    collab.awarenessHolders.delete(clientId);
-    released.push({ clientId, clock: holder.clock });
+/** Removes the session immediately and closes its sockets: 4410, which the client ends on, for a deleted entity, else 1013, after which it reconnects. */
+export function endCollab(collab: CollabSession, reason: EndReason = 'retired'): void {
+  const key = docKey(collab.doc);
+  if (collabSessions.get(key) !== collab) return;
+  dropCollab(collab);
+  log.info(`Document ${key} was ${reason}: ending its session`);
+  for (const ws of collab.sockets) {
+    if (reason === 'deleted') ws.close(yjsCloseCodes.EntityDeleted, 'Entity deleted');
+    else ws.close(1013, `Document ${reason}`);
   }
-  if (collab.sockets.size === 0) armFinish(collab, resourceLimits.session.finishDelayMs);
-  return released;
 }
 
-/**
- * Authorizes an awareness entry for relay or drop without closing the socket.
- * Enforces per-user ownership, clock monotonicity on takeover, and the `awareness.maxClients` per-socket cap.
- */
-export function claimAwarenessClient(
-  collab: CollabSession,
-  ws: CollabSocket,
-  userId: string,
-  entry: { clientId: number; clock: number; state: string },
-): 'relay' | 'drop' {
-  const holder = collab.awarenessHolders.get(entry.clientId);
-  if (holder && holder.userId !== userId) return 'drop';
-  if (entry.state === 'null') {
-    if (holder?.ws === ws) collab.awarenessHolders.delete(entry.clientId);
-    return 'relay';
-  }
-  if (holder && holder.ws !== ws && entry.clock <= holder.clock) return 'drop';
-  if (holder?.ws !== ws && heldClientCount(collab, ws) < resourceLimits.awareness.maxClients) {
-    collab.awarenessHolders.set(entry.clientId, { ws, userId, clock: entry.clock, state: entry.state });
-    return 'relay';
-  }
-  // Drop unclaimed clients past the cap; existing claims for this user keep their holder.
-  if (!holder) return 'drop';
-  if (entry.clock >= holder.clock) Object.assign(holder, { clock: entry.clock, state: entry.state });
-  return 'relay';
+/** Runs `fn` sequentially under the document lock; failures still release the lock. */
+export function withDocumentLock<T>(collab: CollabSession, fn: () => Promise<T>): Promise<T> {
+  const run = collab.chain.then(fn, fn);
+  collab.chain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
-function heldClientCount(collab: CollabSession, ws: CollabSocket): number {
-  let held = 0;
-  for (const holder of collab.awarenessHolders.values()) if (holder.ws === ws) held++;
-  return held;
+/** Updates and broadcasts the session's materialization rejection state on change. */
+export function noteRejection(collab: CollabSession, result: CompactionResult): void {
+  const rejection = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.rejection;
+  if (rejection === collab.rejection) return;
+  collab.rejection = rejection;
+  broadcastToCollab(collab, encodeRejection(rejection));
 }
 
 /** Encodes a `Rejection` protocol frame (0 when null). */
@@ -295,12 +303,15 @@ export function encodeRejection(rejection: YjsRejection | null): Uint8Array {
   });
 }
 
-/** Updates and broadcasts the session's materialization rejection state on change. */
-export function noteRejection(collab: CollabSession, result: CompactionResult): void {
-  const rejection = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.rejection;
-  if (rejection === collab.rejection) return;
-  collab.rejection = rejection;
-  broadcastToCollab(collab, encodeRejection(rejection));
+/** Broadcasts a frame to all open sockets in the session except `exclude`. */
+export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: CollabSocket): void {
+  for (const socket of collab.sockets) {
+    if (socket === exclude || socket.readyState !== socket.OPEN) continue;
+    // Buffer only sync frames during handshake; awareness frames prevent idle timeouts during slow loads.
+    const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(socket) : undefined;
+    if (held) held.push(message);
+    else sendFrame(collab.doc.organizationId, socket, message);
+  }
 }
 
 /** Sends a frame if the socket and relay unsent-byte limits allow, terminating the largest buffered sockets to make room. */
@@ -322,15 +333,4 @@ function endSocket(organizationId: string, ws: CollabSocket, limit: LimitScope, 
   log.warn('Socket ended: unsent frames past a limit', { organizationId, limit, unsentBytes });
   ws.terminate();
   releaseSocket(organizationId, ws);
-}
-
-/** Broadcasts a frame to all open sockets in the session except `exclude`. */
-export function broadcastToCollab(collab: CollabSession, message: Uint8Array, exclude?: CollabSocket): void {
-  for (const socket of collab.sockets) {
-    if (socket === exclude || socket.readyState !== socket.OPEN) continue;
-    // Buffer only sync frames during handshake; awareness frames prevent idle timeouts during slow loads.
-    const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(socket) : undefined;
-    if (held) held.push(message);
-    else sendFrame(collab.doc.organizationId, socket, message);
-  }
 }

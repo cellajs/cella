@@ -33,6 +33,18 @@ interface ResponsesAccordionProps {
   view: 'schema' | 'example';
 }
 
+export function OperationResponses({ detail }: { detail?: GenOperationDetail }) {
+  const { t } = useTranslation();
+
+  return (
+    <OperationSection title={t('c:docs.responses')}>
+      <div className="mt-2">
+        <ResponsesAccordion responses={detail?.responses ?? []} operationId={detail?.operationId ?? ''} view="schema" />
+      </div>
+    </OperationSection>
+  );
+}
+
 export function ResponsesAccordion({ responses, operationId, view }: ResponsesAccordionProps) {
   const { t } = useTranslation();
   const { data: schemas } = useSuspenseQuery(schemasQueryOptions);
@@ -213,17 +225,5 @@ function ErrorsItem({ responses, operationId }: { responses: GenResponseSummary[
         </dl>
       </AccordionContent>
     </AccordionItem>
-  );
-}
-
-export function OperationResponses({ detail }: { detail?: GenOperationDetail }) {
-  const { t } = useTranslation();
-
-  return (
-    <OperationSection title={t('c:docs.responses')}>
-      <div className="mt-2">
-        <ResponsesAccordion responses={detail?.responses ?? []} operationId={detail?.operationId ?? ''} view="schema" />
-      </div>
-    </OperationSection>
   );
 }

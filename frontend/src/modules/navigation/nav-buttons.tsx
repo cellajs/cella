@@ -38,49 +38,6 @@ interface SidebarNavButtonProps {
   badge?: ReactNode;
 }
 
-export function SidebarNavButton({
-  label,
-  isCollapsed,
-  onClick,
-  isActive,
-  isCurrent,
-  ref,
-  className,
-  itemClassName,
-  children,
-  badge,
-}: SidebarNavButtonProps) {
-  const showTooltip = isCollapsed || !sidebarTextLabels;
-
-  return (
-    <SidebarMenuItem className={cn('flex', itemClassName)}>
-      <SidebarMenuButton
-        ref={ref}
-        size="lg"
-        data-collapsed={isCollapsed}
-        tooltip={{ children: label, hidden: !showTooltip, sideOffset: tooltipSideOffset }}
-        onClick={onClick}
-        isActive={isActive}
-        aria-current={isCurrent || undefined}
-        // Hover scales the icon and adds no fill: a fill means only that the button's sheet is open
-        className={cn(
-          'group text-foreground data-[collapsed=true]:w-sidebar-collapsed focus-inset h-14 justify-center transition-[width] duration-200 ease-linear data-[active=false]:hover:bg-transparent [&>svg]:size-5',
-          className,
-        )}
-      >
-        {children}
-        {!sidebarTextLabels && <span className="sr-only">{label}</span>}
-        {badge}
-        {sidebarTextLabels && (
-          <span className="overflow-hidden pl-1.5 font-medium whitespace-nowrap transition-[opacity,width] duration-200 ease-linear group-data-[collapsed=true]:w-0 group-data-[collapsed=true]:opacity-0">
-            {label}
-          </span>
-        )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-}
-
 export function SidebarNavItemButton({
   navItem,
   isActive,
@@ -130,6 +87,49 @@ function NavItemIcon({ navItem }: { navItem: NavItem }) {
 
   const Icon = navItem.icon;
   return <Icon className={navItemIconClass} />;
+}
+
+export function SidebarNavButton({
+  label,
+  isCollapsed,
+  onClick,
+  isActive,
+  isCurrent,
+  ref,
+  className,
+  itemClassName,
+  children,
+  badge,
+}: SidebarNavButtonProps) {
+  const showTooltip = isCollapsed || !sidebarTextLabels;
+
+  return (
+    <SidebarMenuItem className={cn('flex', itemClassName)}>
+      <SidebarMenuButton
+        ref={ref}
+        size="lg"
+        data-collapsed={isCollapsed}
+        tooltip={{ children: label, hidden: !showTooltip, sideOffset: tooltipSideOffset }}
+        onClick={onClick}
+        isActive={isActive}
+        aria-current={isCurrent || undefined}
+        // Hover scales the icon and adds no fill: a fill means only that the button's sheet is open
+        className={cn(
+          'group text-foreground data-[collapsed=true]:w-sidebar-collapsed focus-inset h-14 justify-center transition-[width] duration-200 ease-linear data-[active=false]:hover:bg-transparent [&>svg]:size-5',
+          className,
+        )}
+      >
+        {children}
+        {!sidebarTextLabels && <span className="sr-only">{label}</span>}
+        {badge}
+        {sidebarTextLabels && (
+          <span className="overflow-hidden pl-1.5 font-medium whitespace-nowrap transition-[opacity,width] duration-200 ease-linear group-data-[collapsed=true]:w-0 group-data-[collapsed=true]:opacity-0">
+            {label}
+          </span>
+        )}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 }
 
 export function BottomBarNavItemButton({ navItem, isActive }: Omit<NavItemButtonProps, 'isCollapsed'>) {

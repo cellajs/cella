@@ -60,40 +60,6 @@ const weakMatch = (list: TagList, tag: string) => list === '*' || list.some(({ o
 
 const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, 'precondition_failed', 'info', { entityType });
 
-/**
- * Evaluates write preconditions once during the authorizing read after 404/403 checks (RFC 9110).
- * Row locks prevent concurrent commits before write; read-only actions compare immediately.
- * @throws AppError 412 `precondition_failed` on `If-Match` failure or `If-None-Match` match.
- * @throws When a tag list is evaluated for a write action without a row lock.
- */
-export function requirePreconditions(
-  ctx: PreconditionContext,
-  entityType: string,
-  row: { id: string; updatedAt: string | null },
-  { action, locked }: PreconditionRead,
-) {
-  const conditions = ctx.var.preconditions;
-  if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
-  const { ifMatch, ifNoneMatch } = conditions;
-  if (action !== 'read' && !locked && (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch))) {
-    throw new Error(`Preconditions rejected: the ${action} of one ${entityType} reads its row forUpdate in the write's transaction`);
-  }
-  conditions.evaluated = true;
-  const tag = entityTag(entityType, row.id, row.updatedAt);
-  if ((ifMatch && !strongMatch(ifMatch, tag)) || (ifNoneMatch && weakMatch(ifNoneMatch, tag))) throw preconditionFailed(conditions.entityType);
-}
-
-/**
- * For a single-entity write that writes nothing.
- * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
- */
-export function requirePreconditionsChecked(ctx: PreconditionContext, entityType: SingleEntityType) {
-  const conditions = ctx.var.preconditions;
-  if (!conditions || conditions.entityType !== entityType || conditions.evaluated) return;
-  // `If-Match: *` alone is met by any row.
-  if (Array.isArray(conditions.ifMatch) || conditions.ifNoneMatch !== undefined) throw preconditionFailed(entityType);
-}
-
 const entityTypeOfIdParam = new Map<string, SingleEntityType>(
   [...hierarchy.channelTypes, ...hierarchy.productTypes].map((type) => [entityIdColumnKey(type), type]),
 );
@@ -106,12 +72,12 @@ export function preconditionTarget({ method, path }: { method: string; path: str
   return { entityType, param: match[1], writes: method !== 'get', returnsEntity: !match[2] && (method === 'get' || method === 'patch') };
 }
 
+type ParameterDoc = NonNullable<RouteConfig['parameters']>[number];
+
 const etagDescription =
   "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.";
 
 const etagHeader = { ETag: { description: etagDescription, schema: { type: 'string' as const } } };
-
-type ParameterDoc = NonNullable<RouteConfig['parameters']>[number];
 
 const tagListSchema = { type: 'string' as const, maxLength: maxLength.field };
 
@@ -154,10 +120,10 @@ export function preconditionResponses(target: PreconditionTarget, ok: ResponseDo
   };
 }
 
-const invalidHeader = (name: string, message: string) => new AppError(400, 'invalid_request', 'warn', { meta: { header: name }, message });
-
 /** Date-based validators are unsupported and rejected on ETag routes (AEP-154). */
 const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
+
+const invalidHeader = (name: string, message: string) => new AppError(400, 'invalid_request', 'warn', { meta: { header: name }, message });
 
 /**
  * Conditional requests (RFC 9110 section 13) on one channel or product.
@@ -236,4 +202,38 @@ function versionOf(body: unknown, entityType: string) {
   const { id, updatedAt } = body;
   if (body.entityType !== entityType || typeof id !== 'string' || (typeof updatedAt !== 'string' && updatedAt !== null)) return undefined;
   return { id, updatedAt };
+}
+
+/**
+ * Evaluates write preconditions once during the authorizing read after 404/403 checks (RFC 9110).
+ * Row locks prevent concurrent commits before write; read-only actions compare immediately.
+ * @throws AppError 412 `precondition_failed` on `If-Match` failure or `If-None-Match` match.
+ * @throws When a tag list is evaluated for a write action without a row lock.
+ */
+export function requirePreconditions(
+  ctx: PreconditionContext,
+  entityType: string,
+  row: { id: string; updatedAt: string | null },
+  { action, locked }: PreconditionRead,
+) {
+  const conditions = ctx.var.preconditions;
+  if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
+  const { ifMatch, ifNoneMatch } = conditions;
+  if (action !== 'read' && !locked && (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch))) {
+    throw new Error(`Preconditions rejected: the ${action} of one ${entityType} reads its row forUpdate in the write's transaction`);
+  }
+  conditions.evaluated = true;
+  const tag = entityTag(entityType, row.id, row.updatedAt);
+  if ((ifMatch && !strongMatch(ifMatch, tag)) || (ifNoneMatch && weakMatch(ifNoneMatch, tag))) throw preconditionFailed(conditions.entityType);
+}
+
+/**
+ * For a single-entity write that writes nothing.
+ * @throws AppError 412 `precondition_failed` when no read compared the preconditions.
+ */
+export function requirePreconditionsChecked(ctx: PreconditionContext, entityType: SingleEntityType) {
+  const conditions = ctx.var.preconditions;
+  if (!conditions || conditions.entityType !== entityType || conditions.evaluated) return;
+  // `If-Match: *` alone is met by any row.
+  if (Array.isArray(conditions.ifMatch) || conditions.ifNoneMatch !== undefined) throw preconditionFailed(entityType);
 }

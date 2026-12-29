@@ -21,19 +21,45 @@ let reachableAt = 0;
 let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 let recheckCount = 0;
 
-/** Probes `/health` without updating `onlineManager`. */
-export async function isReachable(timeoutMs = probeTimeoutMs): Promise<boolean> {
-  try {
-    const response = await fetch(healthUrl, {
-      method: 'HEAD',
-      // Skips the browser cache to reach the network; a CDN-cached 204 still proves the path to the edge works.
-      cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+/** Re-checks while the app is offline, and at once when the browser tab becomes visible. */
+export function startConnectivity(): () => void {
+  const unsubscribe = onlineManager.subscribe((online) => {
+    recheckCount = 0;
+    if (online) clearRecheck();
+    else scheduleRecheck();
+  });
+  const stopWatching = onPageVisibilityChange(() => {
+    if (!isPageVisible() || onlineManager.isOnline() || !navigator.onLine) return clearRecheck();
+    recheckCount = 0;
+    void recheckNow();
+  });
+  scheduleRecheck();
+
+  return () => {
+    unsubscribe();
+    stopWatching();
+    clearRecheck();
+  };
+}
+
+function clearRecheck() {
+  if (recheckTimer) clearTimeout(recheckTimer);
+  recheckTimer = null;
+}
+
+// Skip polling while the browser reports offline; its `online` event ends the outage.
+function scheduleRecheck() {
+  clearRecheck();
+  if (onlineManager.isOnline() || !isPageVisible() || !navigator.onLine) return;
+  const delay = recheckDelaysMs[Math.min(recheckCount, recheckDelaysMs.length - 1)];
+  recheckCount++;
+  recheckTimer = setTimeout(recheckNow, delay);
+}
+
+export async function recheckNow(): Promise<void> {
+  clearRecheck();
+  if (await isReachable()) onlineManager.setOnline(true);
+  else scheduleRecheck();
 }
 
 /** Goes offline once every probe attempt fails, unless a response arrived while the probe ran. */
@@ -61,43 +87,17 @@ export function reportReachable(): void {
   onlineManager.setOnline(true);
 }
 
-export async function recheckNow(): Promise<void> {
-  clearRecheck();
-  if (await isReachable()) onlineManager.setOnline(true);
-  else scheduleRecheck();
-}
-
-function clearRecheck() {
-  if (recheckTimer) clearTimeout(recheckTimer);
-  recheckTimer = null;
-}
-
-// Skip polling while the browser reports offline; its `online` event ends the outage.
-function scheduleRecheck() {
-  clearRecheck();
-  if (onlineManager.isOnline() || !isPageVisible() || !navigator.onLine) return;
-  const delay = recheckDelaysMs[Math.min(recheckCount, recheckDelaysMs.length - 1)];
-  recheckCount++;
-  recheckTimer = setTimeout(recheckNow, delay);
-}
-
-/** Re-checks while the app is offline, and at once when the browser tab becomes visible. */
-export function startConnectivity(): () => void {
-  const unsubscribe = onlineManager.subscribe((online) => {
-    recheckCount = 0;
-    if (online) clearRecheck();
-    else scheduleRecheck();
-  });
-  const stopWatching = onPageVisibilityChange(() => {
-    if (!isPageVisible() || onlineManager.isOnline() || !navigator.onLine) return clearRecheck();
-    recheckCount = 0;
-    void recheckNow();
-  });
-  scheduleRecheck();
-
-  return () => {
-    unsubscribe();
-    stopWatching();
-    clearRecheck();
-  };
+/** Probes `/health` without updating `onlineManager`. */
+export async function isReachable(timeoutMs = probeTimeoutMs): Promise<boolean> {
+  try {
+    const response = await fetch(healthUrl, {
+      method: 'HEAD',
+      // Skips the browser cache to reach the network; a CDN-cached 204 still proves the path to the edge works.
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

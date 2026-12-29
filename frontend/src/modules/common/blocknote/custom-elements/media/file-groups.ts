@@ -38,23 +38,8 @@ export type TileShape = 'landscapeVideo' | 'widens' | 'fixed';
 // Rows a read-only render shows of a group; the last shown tile says how many more the group holds.
 const visibleRows = 2;
 
-/** A block's prop as a string, '' for any other value a stored document holds there. */
-export const stringProp = (props: GroupedBlock['props'], name: string) => (typeof props[name] === 'string' ? props[name] : '');
-
-/** A member's shape from its stored pixel size: a video or picture whose size is unknown takes one tile. */
-export function tileShapeOf({ type, props }: Pick<GroupedBlock, 'type' | 'props'>): TileShape {
-  const width = pixelProp(props, 'width');
-  const height = pixelProp(props, 'height');
-  const landscape = height > 0 && width > height;
-  if (type === 'video') return landscape ? 'landscapeVideo' : 'fixed';
-  if (type === 'image') return landscape ? 'widens' : 'fixed';
-  return 'widens';
-}
-
-function pixelProp(props: GroupedBlock['props'], name: string) {
-  const value = props[name];
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-}
+/** Consecutive top-level file blocks shown as tiles and each picture or video in the text, derived from the document: no group is stored. */
+export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => placedFileGroups(blocks).map(({ group }) => group);
 
 /** Each member's span at 2, 3 and 4 columns, for the container query to pick from: a resize runs no script. */
 export const tileSpans = (shapes: readonly TileShape[]): TileSpans => ({
@@ -90,9 +75,6 @@ function tileSpansAt(shapes: readonly TileShape[], columns: number): number[] {
   return spans;
 }
 
-/** Bytes; null unless a positive safe integer: one absurd client size would make the group total no number. */
-export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(props.size) && Number(props.size) > 0 ? Number(props.size) : null);
-
 // A lone tile is two columns wide.
 const tileSpansOf = (members: readonly GroupedBlock[]): TileSpans =>
   members.length > 1 ? tileSpans(members.map(tileShapeOf)) : { 2: [2], 3: [2], 4: [2] };
@@ -114,6 +96,9 @@ export function placedFileGroups(blocks: readonly GroupedBlock[]): { group: File
   return placed;
 }
 
+/** A block's prop as a string, '' for any other value a stored document holds there. */
+export const stringProp = (props: GroupedBlock['props'], name: string) => (typeof props[name] === 'string' ? props[name] : '');
+
 // Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
 function lookOf({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null {
   if (type === linkCardBlockType)
@@ -123,6 +108,9 @@ function lookOf({ type, props, hasChildren, uploading }: GroupedBlock): MediaLoo
   if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';
   return type === 'file' && !textFormatOf(name, stringProp(props, 'mimeType')) ? 'tile' : null;
 }
+
+/** Bytes; null unless a positive safe integer: one absurd client size would make the group total no number. */
+export const sizeOf = (props: GroupedBlock['props']) => (Number.isSafeInteger(props.size) && Number(props.size) > 0 ? Number(props.size) : null);
 
 function groupOf(members: readonly GroupedBlock[], spans: TileSpans | null): FileGroup {
   const files = members.filter(({ type }) => type !== linkCardBlockType);
@@ -134,8 +122,20 @@ function groupOf(members: readonly GroupedBlock[], spans: TileSpans | null): Fil
   return { id: members[0].id, blockIds: members.map(({ id }) => id), fileCount: files.length, size, spans };
 }
 
-/** Consecutive top-level file blocks shown as tiles and each picture or video in the text, derived from the document: no group is stored. */
-export const fileGroupsOf = (blocks: readonly GroupedBlock[]): FileGroup[] => placedFileGroups(blocks).map(({ group }) => group);
+/** A member's shape from its stored pixel size: a video or picture whose size is unknown takes one tile. */
+export function tileShapeOf({ type, props }: Pick<GroupedBlock, 'type' | 'props'>): TileShape {
+  const width = pixelProp(props, 'width');
+  const height = pixelProp(props, 'height');
+  const landscape = height > 0 && width > height;
+  if (type === 'video') return landscape ? 'landscapeVideo' : 'fixed';
+  if (type === 'image') return landscape ? 'widens' : 'fixed';
+  return 'widens';
+}
+
+function pixelProp(props: GroupedBlock['props'], name: string) {
+  const value = props[name];
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
 
 const sameSpans = (a: TileSpans | null, b: TileSpans | null) =>
   a === b || (!!a && !!b && tileColumnCounts.every((columns) => a[columns].join() === b[columns].join()));
@@ -175,6 +175,27 @@ function rowsOf(spans: readonly number[], columns: number) {
   });
 }
 
+/** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group of tiles. */
+export function decorateFileGroups(html: string, groups: readonly FileGroup[]): string {
+  if (groups.length === 0) return html;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const root = template.content.firstElementChild;
+  if (!root) return html;
+  const outers = new Map<string, Element>();
+  for (const child of root.children) {
+    const id = child.getAttribute('data-id');
+    if (id !== null && !outers.has(id)) outers.set(id, child);
+  }
+  for (const group of groups) {
+    for (const [index, id] of group.blockIds.entries()) {
+      for (const [name, value] of Object.entries(fileGroupMemberAttributes(group, index))) outers.get(id)?.setAttribute(name, value);
+    }
+    if (group.spans) outers.get(group.blockIds[group.blockIds.length - 1])?.after(createFileGroupFooter(document, group.id));
+  }
+  return template.innerHTML;
+}
+
 // Each reading of a document makes new groups: their members' attributes are laid out once per group
 const attributesByGroup = new WeakMap<FileGroup, Record<string, string>[]>();
 
@@ -211,25 +232,4 @@ export function createFileGroupFooter(document: Document, groupId: string) {
   footer.setAttribute('contenteditable', 'false');
   footer.setAttribute('data-file-group-footer', groupId);
   return footer;
-}
-
-/** Gives the groups in static HTML the classes of the editor's decorations, with an empty footer after each group of tiles. */
-export function decorateFileGroups(html: string, groups: readonly FileGroup[]): string {
-  if (groups.length === 0) return html;
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const root = template.content.firstElementChild;
-  if (!root) return html;
-  const outers = new Map<string, Element>();
-  for (const child of root.children) {
-    const id = child.getAttribute('data-id');
-    if (id !== null && !outers.has(id)) outers.set(id, child);
-  }
-  for (const group of groups) {
-    for (const [index, id] of group.blockIds.entries()) {
-      for (const [name, value] of Object.entries(fileGroupMemberAttributes(group, index))) outers.get(id)?.setAttribute(name, value);
-    }
-    if (group.spans) outers.get(group.blockIds[group.blockIds.length - 1])?.after(createFileGroupFooter(document, group.id));
-  }
-  return template.innerHTML;
 }

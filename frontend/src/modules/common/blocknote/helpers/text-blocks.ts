@@ -41,40 +41,38 @@ const firstDeclaredName = (text: string) =>
     text.slice(0, nameScanChars),
   )?.[1];
 
-/** File name without extension, from code's first declared name, Markdown's first heading or the first line of any other text. */
-export function nameFromContent(content: { type: InsertedContent['type']; text: string; language?: string }): string | undefined {
-  if (content.type === 'markdown') return fileBaseName(firstMarkdownHeading(content.text) || headingText(firstWords(content.text) ?? ''));
-  if (content.type === 'text') return fileBaseName(firstWords(content.text));
-  if (content.type !== 'code' || content.language === 'json' || content.language === 'jsonc') return undefined;
-  return fileBaseName(content.language === 'html' ? firstHtmlTitle(content.text) : firstDeclaredName(content.text));
-}
-
-function firstMarkdownHeading(text: string) {
-  const lines = text.slice(0, nameScanChars).split('\n');
-  for (const [index, line] of lines.entries()) {
-    const atx = /^ {0,3}#{1,6}[ \t]+/.exec(line);
-    if (atx) return headingText(line.slice(atx[0].length));
-    if (index > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line) && lines[index - 1].trim()) return headingText(lines[index - 1]);
-  }
-  return undefined;
-}
-
-function firstHtmlTitle(text: string) {
-  const title = /<(title|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text.slice(0, nameScanChars))?.[2];
-  // An inert document drops the tags and decodes entities such as `&amp;`
-  return title === undefined ? undefined : (new DOMParser().parseFromString(title, 'text/html').body.textContent ?? undefined);
-}
-
 const textFile = (content: string, name: string, extension: string) =>
   new File([content], `${name}.${extension}`, { type: textFileTypeOf(`file.${extension}`) ?? 'text/plain' });
 
-const withoutIds = (blocks: { id?: string; children?: unknown }[]): unknown[] =>
-  blocks.map(({ id: _id, children, ...block }) => ({ ...block, children: Array.isArray(children) ? withoutIds(children) : [] }));
+/** Pasted content as one file of its own type, named from the content where it holds words, else by its kind. */
+export function pastedFile(content: Exclude<InsertedContent, { type: 'html' }>): File {
+  switch (content.type) {
+    case 'code': {
+      const isData = content.language === 'json' || content.language === 'jsonc';
+      const name = nameFromContent(content) ?? i18n.t(isData ? 'c:pasted_data' : 'c:pasted_code');
+      return textFile(codeText(content.text), name, languageExtension(content.language));
+    }
+    case 'markdown':
+      return textFile(content.text, nameFromContent(content) ?? i18n.t('c:pasted_text'), 'md');
+    case 'table':
+      return textFile(toCsv(content.rows), i18n.t('c:pasted_table'), 'csv');
+    case 'text':
+      return textFile(content.text, nameFromContent(content) ?? i18n.t('c:pasted_text'), 'txt');
+    default:
+      return unhandled(content);
+  }
+}
+
+function codeText(text: string) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === '\n') start += 1;
+  while (end > start && text[end - 1] === '\n') end -= 1;
+  return text.slice(start, end);
+}
 
 // BlockNote throws on some tables as their HTML writes them, and lays others out unlike a browser
 const htmlBlocks = (editor: CustomBlockNoteEditor, html: string): InsertedBlocks => editor.tryParseHTMLToBlocks(repairTables(html));
-
-const mediaContentTypes = [...mediaBlockTypes].map((type) => `[data-content-type="${type}"]`).join(', ');
 
 /** The file a long formatted paste becomes: Markdown when it reads back as the same blocks, else BlockNote's HTML. */
 export function formattedTextFile(editor: CustomBlockNoteEditor, html: string, media: PastedMediaOptions) {
@@ -94,6 +92,9 @@ export function formattedTextFile(editor: CustomBlockNoteEditor, html: string, m
   const text = `${formattedTextHeader}\n${readsBack(blocks, () => htmlBlocks(editor, lossy)) ? lossy : full()}\n`;
   return { file: textFile(text, name, 'html'), format: { type: 'formatted' } as const, text };
 }
+
+const withoutIds = (blocks: { id?: string; children?: unknown }[]): unknown[] =>
+  blocks.map(({ id: _id, children, ...block }) => ({ ...block, children: Array.isArray(children) ? withoutIds(children) : [] }));
 
 function readsBack(blocks: InsertedBlocks, read: () => InsertedBlocks) {
   try {
@@ -136,6 +137,8 @@ function nestedLossyHtml(html: string) {
   return body.innerHTML;
 }
 
+const mediaContentTypes = [...mediaBlockTypes].map((type) => `[data-content-type="${type}"]`).join(', ');
+
 // Strips the editor's controls, ids and classes from BlockNote's full HTML, which keeps a paragraph's nested blocks
 function plainFullHtml(html: string) {
   const { body } = document.implementation.createHTMLDocument('');
@@ -153,35 +156,51 @@ function plainFullHtml(html: string) {
   return body.innerHTML;
 }
 
-/** Pasted content as one file of its own type, named from the content where it holds words, else by its kind. */
-export function pastedFile(content: Exclude<InsertedContent, { type: 'html' }>): File {
-  switch (content.type) {
-    case 'code': {
-      const isData = content.language === 'json' || content.language === 'jsonc';
-      const name = nameFromContent(content) ?? i18n.t(isData ? 'c:pasted_data' : 'c:pasted_code');
-      return textFile(codeText(content.text), name, languageExtension(content.language));
-    }
-    case 'markdown':
-      return textFile(content.text, nameFromContent(content) ?? i18n.t('c:pasted_text'), 'md');
-    case 'table':
-      return textFile(toCsv(content.rows), i18n.t('c:pasted_table'), 'csv');
-    case 'text':
-      return textFile(content.text, nameFromContent(content) ?? i18n.t('c:pasted_text'), 'txt');
-    default:
-      return unhandled(content);
+/** File name without extension, from code's first declared name, Markdown's first heading or the first line of any other text. */
+export function nameFromContent(content: { type: InsertedContent['type']; text: string; language?: string }): string | undefined {
+  if (content.type === 'markdown') return fileBaseName(firstMarkdownHeading(content.text) || headingText(firstWords(content.text) ?? ''));
+  if (content.type === 'text') return fileBaseName(firstWords(content.text));
+  if (content.type !== 'code' || content.language === 'json' || content.language === 'jsonc') return undefined;
+  return fileBaseName(content.language === 'html' ? firstHtmlTitle(content.text) : firstDeclaredName(content.text));
+}
+
+function firstMarkdownHeading(text: string) {
+  const lines = text.slice(0, nameScanChars).split('\n');
+  for (const [index, line] of lines.entries()) {
+    const atx = /^ {0,3}#{1,6}[ \t]+/.exec(line);
+    if (atx) return headingText(line.slice(atx[0].length));
+    if (index > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line) && lines[index - 1].trim()) return headingText(lines[index - 1]);
   }
+  return undefined;
 }
 
-function codeText(text: string) {
-  let start = 0;
-  let end = text.length;
-  while (start < end && text[start] === '\n') start += 1;
-  while (end > start && text[end - 1] === '\n') end -= 1;
-  return text.slice(start, end);
+function firstHtmlTitle(text: string) {
+  const title = /<(title|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text.slice(0, nameScanChars))?.[2];
+  // An inert document drops the tags and decodes entities such as `&amp;`
+  return title === undefined ? undefined : (new DOMParser().parseFromString(title, 'text/html').body.textContent ?? undefined);
 }
 
-export const codeBlockHtml = (text: string, language: string) =>
-  `<pre><code data-language="${escapeHtml(codeBlockLanguage(language))}">${escapeHtml(codeText(text))}</code></pre>`;
+/** Whether the editor can make nodes of every block: BlockNote throws on some tables its own parse makes. */
+const buildable = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks) =>
+  blocks.every((block) => {
+    try {
+      blockToNode(block, editor.pmSchema);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+/** Blocks a paste of `content` makes, outside the editor's paste; parsed per call because they carry fresh ids. */
+export function blocksForPaste(editor: CustomBlockNoteEditor, content: InsertedContent, media: MediaRefContext = {}): InsertedBlocks {
+  let blocks: InsertedBlocks | undefined;
+  try {
+    blocks = parsedPaste(editor, content);
+  } catch {
+    // BlockNote's parse throws on some HTML (a paragraph without its inline content element)
+  }
+  return mediaAsLines(blocks && buildable(editor, blocks) ? blocks : plainBlocks(content), media);
+}
 
 const codeBlock = (text: string, language: string): InsertedBlock => ({
   type: 'codeBlock',
@@ -205,16 +224,21 @@ const paragraphs = (text: string): InsertedBlocks =>
     .filter((line) => line.trim())
     .map((line) => ({ type: 'paragraph', content: line }));
 
-/** Whether the editor can make nodes of every block: BlockNote throws on some tables its own parse makes. */
-const buildable = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks) =>
-  blocks.every((block) => {
-    try {
-      blockToNode(block, editor.pmSchema);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+function parsedPaste(editor: CustomBlockNoteEditor, content: InsertedContent): InsertedBlocks {
+  switch (content.type) {
+    case 'code':
+      return [codeBlock(content.text, content.language)];
+    case 'markdown':
+      return markdownBlocks(editor, content.text);
+    case 'table':
+    case 'html':
+      return htmlBlocks(editor, content.html);
+    case 'text':
+      return paragraphs(content.text);
+    default:
+      return unhandled(content);
+  }
+}
 
 /** Blocks the editor can always build: a table without merges, other content as a paragraph per line. */
 export function plainBlocks(content: InsertedContent): InsertedBlocks {
@@ -242,45 +266,58 @@ function tableBlock(rows: string[][], headerRows = 0): InsertedBlock {
   };
 }
 
-/** Blocks a paste of `content` makes, outside the editor's paste; parsed per call because they carry fresh ids. */
-export function blocksForPaste(editor: CustomBlockNoteEditor, content: InsertedContent, media: MediaRefContext = {}): InsertedBlocks {
-  let blocks: InsertedBlocks | undefined;
-  try {
-    blocks = parsedPaste(editor, content);
-  } catch {
-    // BlockNote's parse throws on some HTML (a paragraph without its inline content element)
-  }
-  return mediaAsLines(blocks && buildable(editor, blocks) ? blocks : plainBlocks(content), media);
-}
-
-function parsedPaste(editor: CustomBlockNoteEditor, content: InsertedContent): InsertedBlocks {
-  switch (content.type) {
-    case 'code':
-      return [codeBlock(content.text, content.language)];
-    case 'markdown':
-      return markdownBlocks(editor, content.text);
-    case 'table':
-    case 'html':
-      return htmlBlocks(editor, content.html);
-    case 'text':
-      return paragraphs(content.text);
-    default:
-      return unhandled(content);
-  }
-}
+export const codeBlockHtml = (text: string, language: string) =>
+  `<pre><code data-language="${escapeHtml(codeBlockLanguage(language))}">${escapeHtml(codeText(text))}</code></pre>`;
 
 /** Caps per file put into a document, `bytes` of the source; a Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`). */
 export const putInLimits = { bytes: 200 * 1024, cells: 1000, blocks: 1000 };
 
+const fallbackLanguages: Record<Exclude<TextFormat['type'], 'code'>, string> = {
+  table: 'text',
+  markdown: 'markdown',
+  formatted: 'html',
+  text: 'text',
+};
+
+/** Blocks a short paste of the text makes, or one code block where the parse throws; undefined past `putInLimits`. */
+export const blocksForText = (
+  editor: CustomBlockNoteEditor,
+  format: TextFormat,
+  text: string,
+  media: MediaRefContext = {},
+): InsertedBlocks | undefined =>
+  withinPutInLimits(text, () => {
+    const unix = unixLines(withoutBom(text));
+    try {
+      const blocks = textBlocks(editor, format, unix);
+      return blocks && (blocks.length > 0 ? mediaAsLines(blocks, media) : [{ type: 'paragraph' }]);
+    } catch {
+      return [codeBlock(unix, format.type === 'code' ? format.language : fallbackLanguages[format.type])];
+    }
+  });
+
+function textBlocks(editor: CustomBlockNoteEditor, format: TextFormat, text: string): InsertedBlocks | undefined {
+  switch (format.type) {
+    case 'table': {
+      const rows = fromCsv(text, { maxCells: putInLimits.cells });
+      return rows && (rows.length > 0 ? [tableBlock(rows, rows.length > 1 ? 1 : 0)] : []);
+    }
+    case 'markdown':
+      return markdownBlocks(editor, text);
+    case 'formatted':
+      return htmlBlocks(editor, nestedLossyHtml(text));
+    case 'code':
+      return [codeBlock(text, format.language)];
+    case 'text':
+      return parsedPaste(editor, classifyText(text));
+    default:
+      return unhandled(format);
+  }
+}
+
 type TableRows = Extract<InsertedBlock['content'], { type: 'blockTableContent' }>['rows'];
 
 const tableRows = (block: InsertedBlock): TableRows => (block.type === 'blockTable' && block.content ? block.content.rows : []);
-
-// The blocks of each cell, then the children
-const innerBlocks = (block: InsertedBlock): InsertedBlocks => [
-  ...tableRows(block).flatMap(({ cells }) => cells.flatMap((cell) => cell.content ?? [])),
-  ...(block.children ?? []),
-];
 
 // A cell's first block comes with the cell, which `countCells` counts
 const blocksPastFirstInCells = (block: InsertedBlock) =>
@@ -290,6 +327,12 @@ const blocksPastFirstInCells = (block: InsertedBlock) =>
 
 const countBlocks = (blocks: InsertedBlocks): number =>
   blocks.reduce((count, block) => count + 1 + blocksPastFirstInCells(block) + countBlocks(block.children ?? []), 0);
+
+// The blocks of each cell, then the children
+const innerBlocks = (block: InsertedBlock): InsertedBlocks => [
+  ...tableRows(block).flatMap(({ cells }) => cells.flatMap((cell) => cell.content ?? [])),
+  ...(block.children ?? []),
+];
 
 const countCells = (blocks: InsertedBlocks): number =>
   blocks.reduce((count, block) => count + tableGrid(tableRows(block)) + countCells(innerBlocks(block)), 0);
@@ -334,47 +377,4 @@ function tableGrid(rows: TableRows) {
 export function putInBlocks(editor: CustomBlockNoteEditor, id: string, blocks: InsertedBlocks | undefined): 'unbuildable' | 'too_large' | undefined {
   if (blocks && !buildable(editor, blocks)) return 'unbuildable';
   return blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]) ? undefined : 'too_large';
-}
-
-const fallbackLanguages: Record<Exclude<TextFormat['type'], 'code'>, string> = {
-  table: 'text',
-  markdown: 'markdown',
-  formatted: 'html',
-  text: 'text',
-};
-
-/** Blocks a short paste of the text makes, or one code block where the parse throws; undefined past `putInLimits`. */
-export const blocksForText = (
-  editor: CustomBlockNoteEditor,
-  format: TextFormat,
-  text: string,
-  media: MediaRefContext = {},
-): InsertedBlocks | undefined =>
-  withinPutInLimits(text, () => {
-    const unix = unixLines(withoutBom(text));
-    try {
-      const blocks = textBlocks(editor, format, unix);
-      return blocks && (blocks.length > 0 ? mediaAsLines(blocks, media) : [{ type: 'paragraph' }]);
-    } catch {
-      return [codeBlock(unix, format.type === 'code' ? format.language : fallbackLanguages[format.type])];
-    }
-  });
-
-function textBlocks(editor: CustomBlockNoteEditor, format: TextFormat, text: string): InsertedBlocks | undefined {
-  switch (format.type) {
-    case 'table': {
-      const rows = fromCsv(text, { maxCells: putInLimits.cells });
-      return rows && (rows.length > 0 ? [tableBlock(rows, rows.length > 1 ? 1 : 0)] : []);
-    }
-    case 'markdown':
-      return markdownBlocks(editor, text);
-    case 'formatted':
-      return htmlBlocks(editor, nestedLossyHtml(text));
-    case 'code':
-      return [codeBlock(text, format.language)];
-    case 'text':
-      return parsedPaste(editor, classifyText(text));
-    default:
-      return unhandled(format);
-  }
 }

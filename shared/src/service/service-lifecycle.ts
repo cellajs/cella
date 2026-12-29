@@ -30,6 +30,23 @@ const crashFlushMs = 2000;
 /** OTel SeverityNumber FATAL, inlined like INFO in `otel.ts`. */
 const fatalSeverity = 21;
 
+interface RunAsServiceOptions extends Omit<GracefulShutdownOptions, 'cleanup'> {
+  start: () => Promise<unknown>;
+  /** The shutdown's cleanup. */
+  stop: () => unknown;
+}
+
+/**
+ * Runs a service in a process of its own: starts and verifies its telemetry, installs the shutdown handler, then awaits `start`.
+ * The handler comes first: a `start` that resolves only once its service stops, as CDC's does, still stops on a signal.
+ */
+export async function runAsService({ name, log, otel, start, stop }: RunAsServiceOptions): Promise<void> {
+  otel.start();
+  void otel.verifyConnection();
+  setupGracefulShutdown({ name, log, otel, cleanup: stop });
+  await start();
+}
+
 /**
  * Runs cleanup, then the telemetry shutdown, on SIGINT or SIGTERM and reports crashes; an uncaught exception also ends the process.
  * The process force-exits when cleanup hangs or a second signal arrives.
@@ -117,21 +134,4 @@ export async function closeServer(server: Server | undefined): Promise<void> {
       resolve();
     });
   });
-}
-
-interface RunAsServiceOptions extends Omit<GracefulShutdownOptions, 'cleanup'> {
-  start: () => Promise<unknown>;
-  /** The shutdown's cleanup. */
-  stop: () => unknown;
-}
-
-/**
- * Runs a service in a process of its own: starts and verifies its telemetry, installs the shutdown handler, then awaits `start`.
- * The handler comes first: a `start` that resolves only once its service stops, as CDC's does, still stops on a signal.
- */
-export async function runAsService({ name, log, otel, start, stop }: RunAsServiceOptions): Promise<void> {
-  otel.start();
-  void otel.verifyConnection();
-  setupGracefulShutdown({ name, log, otel, cleanup: stop });
-  await start();
 }

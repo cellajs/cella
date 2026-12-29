@@ -33,103 +33,6 @@ import { getEntityTable } from '#/tables';
 
 const hasSlug = (table: ResolvableTable): table is TableWithIdAndSlug => 'slug' in table;
 
-/** The `channel_counters` rows of the given channels; a channel without a row is left out. */
-export const findChannelCounters = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) =>
-  ctx.var.db
-    .select({ channelId: channelCountersTable.channelId, counts: channelCountersTable.counts })
-    .from(channelCountersTable)
-    .where(inArray(channelCountersTable.channelId, channelIds));
-
-/**
- * Finds each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
- * @returns Readable counts keyed by channel id.
- */
-export async function findChannelCounts(ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) {
-  const rows = channels.length ? await findChannelCounters(ctx, { channelIds: channels.map(({ id }) => id) }) : [];
-  const stored = new Map(rows.map(({ channelId, counts }) => [channelId, counts]));
-  const access = accessFrom(ctx);
-  return new Map(
-    channels.map((channel) => [
-      channel.id,
-      countsReadableBy(access, channelType, channel, toChannelCounts(channelType, stored.get(channel.id) ?? {})),
-    ]),
-  );
-}
-
-/** Returns the unique viewer count for a product (0 if unviewed). */
-export async function findProductViewCount(ctx: DbContext, { productId }: { productId: string }) {
-  const query = ctx.var.db
-    .select({ viewCount: productCountersTable.viewCount })
-    .from(productCountersTable)
-    .where(eq(productCountersTable.productId, productId))
-    .limit(1);
-  const [counters] = await executeNamed(query);
-  return counters?.viewCount ?? 0;
-}
-
-/** Pair with {@link productViewCountJoin}. */
-export const productViewCountSelect = () => sql<number>`coalesce(${productCountersTable.viewCount}, 0)`.as('view_count');
-
-/** Join condition linking `product_counters` to a product id column. */
-export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
-
-interface ProductListTotalOpts {
-  /** True when no search, channel, or field filters are applied beyond read grants. */
-  unfiltered: boolean;
-  /** The list's rows with one selected column, counted to `totalCap` when the counter cannot be used. */
-  rows: RowsQuery;
-}
-
-/** The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted. */
-export function productListTotal(ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource {
-  const organizationId = ctx.var.organization.id;
-  if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
-    return cappedTotal(ctx.var.db, rows);
-  }
-  return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
-}
-
-interface GetOrganizationPublishedCountOpts {
-  organizationId: string;
-  entityType: EntityType;
-}
-
-// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
-async function getOrganizationPublishedCount(ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) {
-  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
-  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
-}
-
-/** The column holding a row's organization id: on `organizations`, the row's own id. */
-export function organizationColumnOf(entityType: ChannelEntityType | ProductEntityType): PgColumn {
-  if (entityType === 'organization') return getEntityTable('organization').id;
-  const table: AnyPgTable & { organizationId: PgColumn } = getEntityTable(entityType);
-  return table.organizationId;
-}
-
-/** Counts existing `entityType` rows (including drafts) directly on the table; runs in `tenantRead` for RLS-protected products. */
-export async function countTenantEntityRows(ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) {
-  const table: AnyPgTable = getEntityTable(entityType);
-  const countRows = async (readCtx: DbContext) => {
-    const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
-    const [row] = await readCtx.var.db
-      .select({ total: count() })
-      .from(table)
-      .where(and(eq(organizationColumnOf(entityType), ctx.var.organizationId), live));
-    return row.total;
-  };
-  return hierarchy.isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
-}
-
-/** Finds the organizations whose last sync counter rebuild has a number above `generation`. */
-export async function findOrganizationIdsRebuiltAfter(ctx: DbContext, generation: number): Promise<string[]> {
-  const rows = await ctx.var.db
-    .select({ organizationId: channelCountersTable.channelId })
-    .from(channelCountersTable)
-    .where(sql`(${channelCountersTable.counts} ->> ${generationKey})::bigint > ${generation}`);
-  return rows.map((row) => row.organizationId);
-}
-
 interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   entityType: T;
   identifier: string;
@@ -212,6 +115,103 @@ export async function slugTaken(ctx: DbContext, { slug, ...lookup }: SlugLookup 
   const where = 'organizationId' in lookup ? lookupWhere(lookup.entityType, lookup.organizationId, identity) : and(identity, live);
   const [row] = await ctx.var.db.select({ id: table.id }).from(table).where(where).limit(1);
   return !!row;
+}
+
+/** The column holding a row's organization id: on `organizations`, the row's own id. */
+export function organizationColumnOf(entityType: ChannelEntityType | ProductEntityType): PgColumn {
+  if (entityType === 'organization') return getEntityTable('organization').id;
+  const table: AnyPgTable & { organizationId: PgColumn } = getEntityTable(entityType);
+  return table.organizationId;
+}
+
+/** Counts existing `entityType` rows (including drafts) directly on the table; runs in `tenantRead` for RLS-protected products. */
+export async function countTenantEntityRows(ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) {
+  const table: AnyPgTable = getEntityTable(entityType);
+  const countRows = async (readCtx: DbContext) => {
+    const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
+    const [row] = await readCtx.var.db
+      .select({ total: count() })
+      .from(table)
+      .where(and(eq(organizationColumnOf(entityType), ctx.var.organizationId), live));
+    return row.total;
+  };
+  return hierarchy.isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
+}
+
+/** The `channel_counters` rows of the given channels; a channel without a row is left out. */
+export const findChannelCounters = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) =>
+  ctx.var.db
+    .select({ channelId: channelCountersTable.channelId, counts: channelCountersTable.counts })
+    .from(channelCountersTable)
+    .where(inArray(channelCountersTable.channelId, channelIds));
+
+/**
+ * Finds each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
+ * @returns Readable counts keyed by channel id.
+ */
+export async function findChannelCounts(ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) {
+  const rows = channels.length ? await findChannelCounters(ctx, { channelIds: channels.map(({ id }) => id) }) : [];
+  const stored = new Map(rows.map(({ channelId, counts }) => [channelId, counts]));
+  const access = accessFrom(ctx);
+  return new Map(
+    channels.map((channel) => [
+      channel.id,
+      countsReadableBy(access, channelType, channel, toChannelCounts(channelType, stored.get(channel.id) ?? {})),
+    ]),
+  );
+}
+
+interface ProductListTotalOpts {
+  /** True when no search, channel, or field filters are applied beyond read grants. */
+  unfiltered: boolean;
+  /** The list's rows with one selected column, counted to `totalCap` when the counter cannot be used. */
+  rows: RowsQuery;
+}
+
+/** The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted. */
+export function productListTotal(ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource {
+  const organizationId = ctx.var.organization.id;
+  if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {
+    return cappedTotal(ctx.var.db, rows);
+  }
+  return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
+}
+
+interface GetOrganizationPublishedCountOpts {
+  organizationId: string;
+  entityType: EntityType;
+}
+
+// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
+async function getOrganizationPublishedCount(ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) {
+  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
+  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
+}
+
+/** Returns the unique viewer count for a product (0 if unviewed). */
+export async function findProductViewCount(ctx: DbContext, { productId }: { productId: string }) {
+  const query = ctx.var.db
+    .select({ viewCount: productCountersTable.viewCount })
+    .from(productCountersTable)
+    .where(eq(productCountersTable.productId, productId))
+    .limit(1);
+  const [counters] = await executeNamed(query);
+  return counters?.viewCount ?? 0;
+}
+
+/** Pair with {@link productViewCountJoin}. */
+export const productViewCountSelect = () => sql<number>`coalesce(${productCountersTable.viewCount}, 0)`.as('view_count');
+
+/** Join condition linking `product_counters` to a product id column. */
+export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
+
+/** Finds the organizations whose last sync counter rebuild has a number above `generation`. */
+export async function findOrganizationIdsRebuiltAfter(ctx: DbContext, generation: number): Promise<string[]> {
+  const rows = await ctx.var.db
+    .select({ organizationId: channelCountersTable.channelId })
+    .from(channelCountersTable)
+    .where(sql`(${channelCountersTable.counts} ->> ${generationKey})::bigint > ${generation}`);
+  return rows.map((row) => row.organizationId);
 }
 
 interface FindNamedFileKeysOpts {

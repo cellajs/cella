@@ -92,15 +92,6 @@ export function buildTestEntityHierarchyPlan({
   };
 }
 
-/**
- * The channels a row needs when it homes at its deepest strict ancestor: that ancestor and every channel above it.
- * @param ancestors - The row's ancestor types, deepest first.
- */
-export function channelsDownToStrictHome<T extends string>(ancestors: readonly T[], nullable: readonly T[]): T[] {
-  const deepestStrict = ancestors.findIndex((type) => !nullable.includes(type));
-  return deepestStrict === -1 ? [] : ancestors.slice(deepestStrict);
-}
-
 /** `plan` with the row homed at its deepest strict ancestor, which every app's hierarchy allows as a home. */
 export function toStrictHomePlan(plan: TestEntityHierarchyPlan): TestEntityHierarchyPlan {
   const needed = channelsDownToStrictHome<ChannelEntityType>(
@@ -115,4 +106,13 @@ export function toStrictHomePlan(plan: TestEntityHierarchyPlan): TestEntityHiera
     sqlChannelColumns,
     seedChannelRows: plan.seedChannelRows.filter((row) => needed.includes(row.channelType)),
   };
+}
+
+/**
+ * The channels a row needs when it homes at its deepest strict ancestor: that ancestor and every channel above it.
+ * @param ancestors - The row's ancestor types, deepest first.
+ */
+export function channelsDownToStrictHome<T extends string>(ancestors: readonly T[], nullable: readonly T[]): T[] {
+  const deepestStrict = ancestors.findIndex((type) => !nullable.includes(type));
+  return deepestStrict === -1 ? [] : ancestors.slice(deepestStrict);
 }

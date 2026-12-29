@@ -8,6 +8,10 @@ const message = 'You have unsaved changes. Are you sure you want to leave?';
 
 let holds = 0;
 
+export function useBeforeUnload(isChanged: boolean) {
+  useEffect(() => (isChanged ? holdUnload() : undefined), [isChanged]);
+}
+
 /** For work a reload would lose: the browser asks before a reload or tab close, and a waiting release does not take over, until the returned function runs. */
 export function holdUnload(): () => void {
   if (holds++ === 0) window.addEventListener('beforeunload', warnBeforeUnload);
@@ -26,8 +30,4 @@ function warnBeforeUnload(event: BeforeUnloadEvent) {
 
   event.preventDefault();
   event.returnValue = message;
-}
-
-export function useBeforeUnload(isChanged: boolean) {
-  useEffect(() => (isChanged ? holdUnload() : undefined), [isChanged]);
 }

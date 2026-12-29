@@ -40,6 +40,13 @@ const toLtiInstallation = ({ account, installation, client }: LtiInstallationRec
   updatedBy: installation.updatedBy,
 });
 
+/** The LTI installations of the organization, for a caller who may update it. */
+export async function listLtiInstallationsOp(ctx: UserContext & OrgContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
+  await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
+  const records = await findLtiInstallations(ctx, { organizationId: ctx.var.organizationId, direction: orderBy.direction });
+  return toLtiInstallations(ctx, records);
+}
+
 /** Installations as the routes return them, each with how many tabs it has per channel type. */
 export async function toLtiInstallations(ctx: DbContext, records: LtiInstallationRecord[]) {
   const counts = await countLtiTabs(ctx, { installationIds: records.map(({ account }) => account.id) });
@@ -48,11 +55,4 @@ export async function toLtiInstallations(ctx: DbContext, records: LtiInstallatio
     tabCounts: counts.flatMap(({ installationId, channelType, count }) => (installationId === record.account.id ? [{ channelType, count }] : [])),
   }));
   return withActorRefs(ctx, installations);
-}
-
-/** The LTI installations of the organization, for a caller who may update it. */
-export async function listLtiInstallationsOp(ctx: UserContext & OrgContext, { orderBy }: z.infer<typeof listLtiInstallationsQuerySchema>) {
-  await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  const records = await findLtiInstallations(ctx, { organizationId: ctx.var.organizationId, direction: orderBy.direction });
-  return toLtiInstallations(ctx, records);
 }

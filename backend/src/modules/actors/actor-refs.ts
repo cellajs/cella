@@ -20,11 +20,6 @@ const actorRefSelect = {
 /** References by actor id for 10 seconds: a name or picture changed by another process shows that much later. */
 const actorRefCache = new TTLCache<ActorRef>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
-/** After a change to the name, slug or picture of a user or a service account, or its deletion. */
-export function dropCachedActorRef(actorId: string): void {
-  actorRefCache.delete(actorId);
-}
-
 const actorKeys = ['createdBy', 'updatedBy', 'deletedBy', 'fileReplacedBy', 'approvedBy', 'disabledBy', 'revokedBy'] as const;
 type ActorKey = (typeof actorKeys)[number];
 
@@ -82,6 +77,16 @@ async function findActorRefsByIds(ctx: DbContext, ids: string[]): Promise<ActorR
   return executeNamed(query);
 }
 
+/** `withActorRefs` for one row. */
+export async function withActorRef<T extends Partial<Record<ActorKey, string | null>>>(
+  ctx: DbContext,
+  row: T,
+  known: Iterable<ActorRef> = [],
+): Promise<WithActorRefs<T>> {
+  const [resolved] = await withActorRefs(ctx, [row], known);
+  return resolved;
+}
+
 /**
  * `withActorRefs` for rows whose `createdBy` is NOT NULL and cascades with its user.
  * @returns The rows with their creator; a row whose creator was deleted after the read is left out.
@@ -94,17 +99,12 @@ export async function withCreatorRefs<T extends { createdBy: string }>(
   return resolved.flatMap((row) => (row.createdBy ? [{ ...row, createdBy: row.createdBy }] : []));
 }
 
-/** `withActorRefs` for one row. */
-export async function withActorRef<T extends Partial<Record<ActorKey, string | null>>>(
-  ctx: DbContext,
-  row: T,
-  known: Iterable<ActorRef> = [],
-): Promise<WithActorRefs<T>> {
-  const [resolved] = await withActorRefs(ctx, [row], known);
-  return resolved;
-}
-
 /** The reference of a user row, for a writer the caller already holds. */
 export function userActorRef(user: { id: string; name: string; slug: string; thumbnailUrl: string | null }): ActorRef {
   return { id: user.id, kind: 'user', name: user.name, slug: user.slug, thumbnailUrl: user.thumbnailUrl };
+}
+
+/** After a change to the name, slug or picture of a user or a service account, or its deletion. */
+export function dropCachedActorRef(actorId: string): void {
+  actorRefCache.delete(actorId);
 }

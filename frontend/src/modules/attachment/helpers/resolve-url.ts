@@ -25,41 +25,6 @@ interface ResolvedUrl {
 export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId'> &
   Partial<Pick<Attachment, 'createdBy' | 'convertedContentType'>>;
 
-/**
- * Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device.
- * @param preferredVariant Falls back to the original when the file has no such variant.
- */
-export async function resolveAttachmentUrl(
-  attachmentId: string,
-  attachment: AttachmentMeta | null,
-  preferredVariant: BlobVariant,
-): Promise<ResolvedUrl | null> {
-  const localResult = await attachmentStorage.createBlobUrlWithVariant(attachmentId, preferredVariant, true);
-  if (localResult) {
-    const { url, actualVariant, contentType } = localResult;
-    return { url, isLocal: true, variant: actualVariant, convertedContentType: actualVariant === 'converted' ? contentType : null };
-  }
-
-  const meta = attachment ?? findAttachmentInCache(attachmentId);
-  if (!meta) return null;
-
-  if (isPendingUpload(meta)) {
-    addPendingUpload(attachmentId, meta.createdBy ?? findAttachmentInCache(attachmentId)?.createdBy ?? null);
-    throw new PendingUploadError(attachmentId);
-  }
-
-  // Requested variant only when its key exists; private files pass id + variant since client keys are not trusted.
-  const effectiveVariant = preferredVariant !== 'raw' && getVariantKey(meta, preferredVariant) ? preferredVariant : 'original';
-  const fileUrl = await getCloudUrl({ ...meta, id: attachmentId }, effectiveVariant);
-  if (!fileUrl) return null;
-
-  const fullAttachment = findAttachmentInCache(attachmentId);
-  if (fullAttachment) void downloadService.queueForDownload([fullAttachment]);
-
-  const convertedContentType = effectiveVariant === 'converted' ? (meta.convertedContentType ?? null) : null;
-  return { url: fileUrl, isLocal: false, variant: null, convertedContentType };
-}
-
 /** Org context a block reference falls back to when the attachment isn't in cache. */
 export interface RefContext {
   /** The document's media prefix: an organization id, or `systemUploadPrefix`, which identifies no organization. */
@@ -68,27 +33,6 @@ export interface RefContext {
 
 const signingOrganizationId = (cached: AttachmentMeta | undefined, ctx: RefContext) =>
   cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
-
-/** The type a signed URL pins for its file; null for a URL without one, and for a type the server signs as a download only. */
-export function signedTypeOf(url: string): string | null {
-  const type = URL.canParse(url) && new URL(url).searchParams.get('response-content-type');
-  return type && type !== 'application/octet-stream' ? type : null;
-}
-
-/** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
-export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext): Promise<string | null> {
-  const row = findAttachmentInCache(attachmentId);
-  if (row && (!row.keys.preview || isPendingUpload(row))) return null;
-  // No fallback: the stage after `preview` is the file itself, which an image cannot show.
-  const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'preview', false);
-  if (local) return local;
-  if (row) return getCloudUrl(row, 'preview').catch(() => null);
-  // An uncached row is not read: a visitor may not, and a file group would read one row per file.
-  const organizationId = signingOrganizationId(undefined, ctx);
-  const signed = organizationId && (await getPresignedUrlBatched(attachmentId, 'preview', organizationId).catch(() => null));
-  // A row without a preview is signed as its original, with the original's type.
-  return signed && signedTypeOf(signed)?.startsWith('image/') ? signed : null;
-}
 
 /** The URL of the file as uploaded, never a display variant, which holds other bytes; '' when none resolves. */
 export async function resolveOriginalFileUrl(props: { url: string; attachmentId?: string }, ctx: RefContext): Promise<string> {
@@ -142,4 +86,60 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext): Pro
     if (row && isPendingUpload(row)) addPendingUpload(media.id, row.createdBy);
     return '';
   });
+}
+
+/**
+ * Local blob first, then cloud; throws `PendingUploadError` for a file only on its uploader's device.
+ * @param preferredVariant Falls back to the original when the file has no such variant.
+ */
+export async function resolveAttachmentUrl(
+  attachmentId: string,
+  attachment: AttachmentMeta | null,
+  preferredVariant: BlobVariant,
+): Promise<ResolvedUrl | null> {
+  const localResult = await attachmentStorage.createBlobUrlWithVariant(attachmentId, preferredVariant, true);
+  if (localResult) {
+    const { url, actualVariant, contentType } = localResult;
+    return { url, isLocal: true, variant: actualVariant, convertedContentType: actualVariant === 'converted' ? contentType : null };
+  }
+
+  const meta = attachment ?? findAttachmentInCache(attachmentId);
+  if (!meta) return null;
+
+  if (isPendingUpload(meta)) {
+    addPendingUpload(attachmentId, meta.createdBy ?? findAttachmentInCache(attachmentId)?.createdBy ?? null);
+    throw new PendingUploadError(attachmentId);
+  }
+
+  // Requested variant only when its key exists; private files pass id + variant since client keys are not trusted.
+  const effectiveVariant = preferredVariant !== 'raw' && getVariantKey(meta, preferredVariant) ? preferredVariant : 'original';
+  const fileUrl = await getCloudUrl({ ...meta, id: attachmentId }, effectiveVariant);
+  if (!fileUrl) return null;
+
+  const fullAttachment = findAttachmentInCache(attachmentId);
+  if (fullAttachment) void downloadService.queueForDownload([fullAttachment]);
+
+  const convertedContentType = effectiveVariant === 'converted' ? (meta.convertedContentType ?? null) : null;
+  return { url: fileUrl, isLocal: false, variant: null, convertedContentType };
+}
+
+/** Null for a row that is gone, denied, not uploaded yet, or without a preview. */
+export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefContext): Promise<string | null> {
+  const row = findAttachmentInCache(attachmentId);
+  if (row && (!row.keys.preview || isPendingUpload(row))) return null;
+  // No fallback: the stage after `preview` is the file itself, which an image cannot show.
+  const local = await attachmentStorage.getSharedBlobUrl(attachmentId, 'preview', false);
+  if (local) return local;
+  if (row) return getCloudUrl(row, 'preview').catch(() => null);
+  // An uncached row is not read: a visitor may not, and a file group would read one row per file.
+  const organizationId = signingOrganizationId(undefined, ctx);
+  const signed = organizationId && (await getPresignedUrlBatched(attachmentId, 'preview', organizationId).catch(() => null));
+  // A row without a preview is signed as its original, with the original's type.
+  return signed && signedTypeOf(signed)?.startsWith('image/') ? signed : null;
+}
+
+/** The type a signed URL pins for its file; null for a URL without one, and for a type the server signs as a download only. */
+export function signedTypeOf(url: string): string | null {
+  const type = URL.canParse(url) && new URL(url).searchParams.get('response-content-type');
+  return type && type !== 'application/octet-stream' ? type : null;
 }

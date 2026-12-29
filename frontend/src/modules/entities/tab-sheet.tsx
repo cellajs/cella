@@ -20,19 +20,6 @@ import { moreButtonRef } from '~/modules/entities/channel-more-menu';
 import type { TabsChannel } from '~/modules/entities/use-channel-tab-options';
 import { tw } from '~/utils/tw';
 
-/** Returns from an open tab sheet to the tab on screen. */
-export function useCloseTabSheet() {
-  const router = useRouter();
-  const navigate = useNavigate();
-
-  return () => {
-    // Read now: a profile opened from the sheet changed what lies below it
-    if (readTabSheet(router.state.location.state)?.backgroundBelow) return router.history.back();
-    // Without state or mask: the URL shows the tab on screen again
-    void navigate({ href: router.state.location.publicHref, replace: true, resetScroll: false });
-  };
-}
-
 interface TabSheetProps {
   channel: TabsChannel;
   tabId: string;
@@ -92,6 +79,19 @@ export function TabSheet({ channel, tabId, title, open = true, keepMounted, chil
   }, [channel]);
 
   return null;
+}
+
+/** Returns from an open tab sheet to the tab on screen. */
+export function useCloseTabSheet() {
+  const router = useRouter();
+  const navigate = useNavigate();
+
+  return () => {
+    // Read now: a profile opened from the sheet changed what lies below it
+    if (readTabSheet(router.state.location.state)?.backgroundBelow) return router.history.back();
+    // Without state or mask: the URL shows the tab on screen again
+    void navigate({ href: router.state.location.publicHref, replace: true, resetScroll: false });
+  };
 }
 
 interface RouteTabSheetProps {

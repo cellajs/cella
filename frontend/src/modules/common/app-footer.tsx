@@ -25,6 +25,29 @@ const defaultFooterLinks: FooterLink[] = [
   { id: 'legal', href: '/legal' },
 ];
 
+export function AppFooter({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <footer className={cn('flex flex-col gap-2', className)}>
+      <div className="flex items-center gap-4">
+        <UserLanguage />
+        <div className="mr-1 opacity-20 first:hidden">|</div>
+        <Link
+          to="/about"
+          draggable={false}
+          className="focus-effect active:press rounded-md transition-transform hover:scale-105"
+          aria-label={t('c:go_to_about')}
+        >
+          <Logo size="sm" title={t('c:go_to_about')} />
+        </Link>
+        <div className="ml-1 opacity-20">|</div>
+        <UserTheme />
+      </div>
+      <AppFooterLinks />
+    </footer>
+  );
+}
+
 export function AppFooterLinks({ links = defaultFooterLinks, className }: { links?: FooterLink[]; className?: string }) {
   const { t } = useTranslation();
   const contactButtonRef = useRef<HTMLButtonElement>(null);
@@ -46,28 +69,5 @@ export function AppFooterLinks({ links = defaultFooterLinks, className }: { link
         </Button>
       </li>
     </ul>
-  );
-}
-
-export function AppFooter({ className }: { className?: string }) {
-  const { t } = useTranslation();
-  return (
-    <footer className={cn('flex flex-col gap-2', className)}>
-      <div className="flex items-center gap-4">
-        <UserLanguage />
-        <div className="mr-1 opacity-20 first:hidden">|</div>
-        <Link
-          to="/about"
-          draggable={false}
-          className="focus-effect active:press rounded-md transition-transform hover:scale-105"
-          aria-label={t('c:go_to_about')}
-        >
-          <Logo size="sm" title={t('c:go_to_about')} />
-        </Link>
-        <div className="ml-1 opacity-20">|</div>
-        <UserTheme />
-      </div>
-      <AppFooterLinks />
-    </footer>
   );
 }

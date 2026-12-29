@@ -176,13 +176,6 @@ async function saveAttachment(row: Attachment, download: (url: string, filename:
   await download(url, row.filename);
 }
 
-/** A row not in the cache (an unsynced upload) has nothing to edit yet. */
-export function openDescriptionSheet(attachmentId: string, cellRef: RefObject<HTMLElement | null>) {
-  const attachment = findAttachmentInCache(attachmentId);
-  if (!attachment) return;
-  openAttachmentDescriptionSheet(attachment, cellRef);
-}
-
 interface DescriptionCellProps {
   row: Attachment;
   /** Editors reach the sheet through the column's `onActivate`; viewers double-click the text. */
@@ -208,4 +201,11 @@ export function DescriptionCell({ row, editable }: DescriptionCellProps) {
       <span className="truncate">{text}</span>
     </span>
   );
+}
+
+/** A row not in the cache (an unsynced upload) has nothing to edit yet. */
+export function openDescriptionSheet(attachmentId: string, cellRef: RefObject<HTMLElement | null>) {
+  const attachment = findAttachmentInCache(attachmentId);
+  if (!attachment) return;
+  openAttachmentDescriptionSheet(attachment, cellRef);
 }

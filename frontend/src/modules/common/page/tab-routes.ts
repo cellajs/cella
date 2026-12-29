@@ -40,33 +40,20 @@ const getRoutesById = () => getRouter().routesById as unknown as Record<string, 
 
 const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options?.staticData?.tabsSlot;
 
-export function getTabsRouteId(slot: Slot): string | undefined {
-  const routesById = getRoutesById();
-  return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
-}
-
-export function showsChannelTabsInMenu(entityType: ChannelEntityType): boolean {
-  return appConfig.navigation.pageTabs[entityType] === 'menu';
-}
-
-export function showsTabsInMenu(parentRouteId: string): boolean {
-  const slot = getTabsSlot(parentRouteId);
-  if (!slot) return false;
-  const [entityType, surface] = slot.split('.');
-  return surface === 'tabs' && hierarchy.isChannel(entityType) && showsChannelTabsInMenu(entityType);
-}
-
-interface NavCandidate extends PlacementDescriptor {
-  order: number;
-  path: PageTab['path'];
-  params: PageTab['params'];
-}
-
-const dataTabParam = (params: unknown) => (isRecord(params) && typeof params.ltiTab === 'string' ? params.ltiTab : undefined);
-
 const findDataTabRoute = (parentRouteId: string) => getChildRoutes(parentRouteId).find((route) => route.path === '$ltiTab');
 
-export const hostsDataTabs = (parentRouteId: string): boolean => !!findDataTabRoute(parentRouteId);
+/** A channel's page tabs as its page bar shows them, linked with `channelParams` to work from any page. */
+export function resolveChannelTabs(entityType: ChannelEntityType, channelParams: Record<string, string>, options: NavTabOptions = {}): PageTab[] {
+  const routeId = getTabsRouteId(`${entityType}.tabs`);
+  if (!routeId) return [];
+
+  const dataTabRoute = findDataTabRoute(routeId);
+  const dataTabPath = dataTabRoute && tabPath(dataTabRoute);
+  return resolveNavTabs(routeId, options).map((tab) => ({
+    ...tab,
+    params: tab.path === dataTabPath ? { ...channelParams, ltiTab: tab.id } : channelParams,
+  }));
+}
 
 /** The layout's child routes: its tabs, and the `$ltiTab` route that opens data tabs. */
 function getChildRoutes(parentRouteId: string): AnyRoute[] {
@@ -74,65 +61,10 @@ function getChildRoutes(parentRouteId: string): AnyRoute[] {
   return Array.isArray(children) ? children : [];
 }
 
-/** The child route whose `navTab` declares `tabId`; a data tab has none. */
-const findTabRoute = (parentRouteId: string, tabId: string) =>
-  getChildRoutes(parentRouteId).find((route) => route.options?.staticData?.navTab?.id === tabId);
-
-/** A sheet renders a route tab's component outside its match: the route may load or guard nothing, and validate search only with `localSearchInSheet`. */
-export function rendersOutsideRoute(parentRouteId: string, tabId: string): boolean {
-  const options = findTabRoute(parentRouteId, tabId)?.options;
-  if (!options) return true;
-  return (!options.validateSearch || !!options.staticData?.localSearchInSheet) && !options.loader && !options.beforeLoad;
+export function getTabsRouteId(slot: Slot): string | undefined {
+  const routesById = getRoutesById();
+  return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
 }
-
-/** Listed in `more` by the narrowest arrangement layer and able to render outside its route. */
-export function showsInMoreMenu(parentRouteId: string, tabId: string, slotConfig?: SlotToolsConfig): boolean {
-  const slot = getTabsSlot(parentRouteId);
-  return !!slot && moreTabIds(slot, slotConfig).includes(tabId) && rendersOutsideRoute(parentRouteId, tabId);
-}
-
-/** Splits resolved tabs between the tab bar and the More menu. */
-export function splitMoreTabs(parentRouteId: string, tabs: PageTab[], slotConfig?: SlotToolsConfig): { bar: PageTab[]; more: PageTab[] } {
-  const inMore = (tab: PageTab) => showsInMoreMenu(parentRouteId, tab.id, slotConfig);
-  return { bar: tabs.filter((tab) => !inMore(tab)), more: tabs.filter(inMore) };
-}
-
-/** A route tab's component; undefined for a data tab. */
-export const tabRouteComponent = (parentRouteId: string, tabId: string) => findTabRoute(parentRouteId, tabId)?.options.component;
-
-/** History state of an open tab sheet; `backgroundBelow`: the entry below shows the same tab without it, so closing steps back. */
-export interface TabSheetState {
-  id: string;
-  backgroundBelow: boolean;
-}
-
-/** History state outlives a release, so it is narrowed on read. */
-export function readTabSheet(state: unknown): TabSheetState | undefined {
-  if (!isRecord(state) || !isRecord(state.tabSheet)) return undefined;
-  const { id, backgroundBelow } = state.tabSheet;
-  return typeof id === 'string' && typeof backgroundBelow === 'boolean' ? { id, backgroundBelow } : undefined;
-}
-
-export const useTabSheetId = () => useRouterState({ select: (state) => readTabSheet(state.location.state)?.id });
-
-/** Whether a tab's own route renders the component; false in a tab sheet, whose list keeps its search out of the URL. */
-export const useOwnsPage = () => useMatch({ strict: false, select: (match) => !!match.staticData.navTab });
-
-/** History state for a navigation that changes only the search: an open tab sheet stays, and closing it no longer steps back. */
-export function keepTabSheet(state: HistoryState): HistoryState {
-  const tabSheet = readTabSheet(state);
-  return tabSheet ? { tabSheet: { ...tabSheet, backgroundBelow: false } } : {};
-}
-
-/** Every tab the layout's child routes declare, ungated and unordered; `resolveNavTabs` gates and orders them. */
-export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
-  return getChildRoutes(parentRouteId).flatMap((route) => {
-    const navTab = route.options?.staticData?.navTab;
-    return navTab ? [{ ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true }] : [];
-  });
-}
-
-const findRouteTab = (parentRouteId: string, leafPath: string | undefined) => getNavTabCandidates(parentRouteId).find((tab) => tab.path === leafPath);
 
 /** Gates the tabs on `allowedActions` and `pairs` and sorts them on `order`, the channel's stored order first. */
 export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: NavTabOptions = {}): PageTab[] {
@@ -158,21 +90,57 @@ function getDataTabCandidates(parentRouteId: string, dataTabs: readonly DataTab[
   }));
 }
 
-/** Skips More menu tabs, which have no page, and data tabs, which no redirect may choose: an LTI tool's tab sends the person's identity on launch. */
-const resolveLandingTab = (parentRouteId: string, options: NavTabOptions = {}): PageTab | undefined =>
-  resolveNavTabs(parentRouteId, { ...options, dataTabs: [] }).find((tab) => !showsInMoreMenu(parentRouteId, tab.id, options.slotConfig));
+interface NavCandidate extends PlacementDescriptor {
+  order: number;
+  path: PageTab['path'];
+  params: PageTab['params'];
+}
 
-/** A channel's page tabs as its page bar shows them, linked with `channelParams` to work from any page. */
-export function resolveChannelTabs(entityType: ChannelEntityType, channelParams: Record<string, string>, options: NavTabOptions = {}): PageTab[] {
-  const routeId = getTabsRouteId(`${entityType}.tabs`);
-  if (!routeId) return [];
+/** Every tab the layout's child routes declare, ungated and unordered; `resolveNavTabs` gates and orders them. */
+export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
+  return getChildRoutes(parentRouteId).flatMap((route) => {
+    const navTab = route.options?.staticData?.navTab;
+    return navTab ? [{ ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true }] : [];
+  });
+}
 
-  const dataTabRoute = findDataTabRoute(routeId);
-  const dataTabPath = dataTabRoute && tabPath(dataTabRoute);
-  return resolveNavTabs(routeId, options).map((tab) => ({
-    ...tab,
-    params: tab.path === dataTabPath ? { ...channelParams, ltiTab: tab.id } : channelParams,
-  }));
+export const hostsDataTabs = (parentRouteId: string): boolean => !!findDataTabRoute(parentRouteId);
+
+/** Splits resolved tabs between the tab bar and the More menu. */
+export function splitMoreTabs(parentRouteId: string, tabs: PageTab[], slotConfig?: SlotToolsConfig): { bar: PageTab[]; more: PageTab[] } {
+  const inMore = (tab: PageTab) => showsInMoreMenu(parentRouteId, tab.id, slotConfig);
+  return { bar: tabs.filter((tab) => !inMore(tab)), more: tabs.filter(inMore) };
+}
+
+/** Listed in `more` by the narrowest arrangement layer and able to render outside its route. */
+export function showsInMoreMenu(parentRouteId: string, tabId: string, slotConfig?: SlotToolsConfig): boolean {
+  const slot = getTabsSlot(parentRouteId);
+  return !!slot && moreTabIds(slot, slotConfig).includes(tabId) && rendersOutsideRoute(parentRouteId, tabId);
+}
+
+/** The child route whose `navTab` declares `tabId`; a data tab has none. */
+const findTabRoute = (parentRouteId: string, tabId: string) =>
+  getChildRoutes(parentRouteId).find((route) => route.options?.staticData?.navTab?.id === tabId);
+
+/** A sheet renders a route tab's component outside its match: the route may load or guard nothing, and validate search only with `localSearchInSheet`. */
+export function rendersOutsideRoute(parentRouteId: string, tabId: string): boolean {
+  const options = findTabRoute(parentRouteId, tabId)?.options;
+  if (!options) return true;
+  return (!options.validateSearch || !!options.staticData?.localSearchInSheet) && !options.loader && !options.beforeLoad;
+}
+
+/** A route tab's component; undefined for a data tab. */
+export const tabRouteComponent = (parentRouteId: string, tabId: string) => findTabRoute(parentRouteId, tabId)?.options.component;
+
+export function showsTabsInMenu(parentRouteId: string): boolean {
+  const slot = getTabsSlot(parentRouteId);
+  if (!slot) return false;
+  const [entityType, surface] = slot.split('.');
+  return surface === 'tabs' && hierarchy.isChannel(entityType) && showsChannelTabsInMenu(entityType);
+}
+
+export function showsChannelTabsInMenu(entityType: ChannelEntityType): boolean {
+  return appConfig.navigation.pageTabs[entityType] === 'menu';
 }
 
 /** A match as a `beforeLoad` guard reads it. */
@@ -184,8 +152,16 @@ export interface TabGuardMatch {
   params: unknown;
 }
 
+const dataTabParam = (params: unknown) => (isRecord(params) && typeof params.ltiTab === 'string' ? params.ltiTab : undefined);
+
+const findRouteTab = (parentRouteId: string, leafPath: string | undefined) => getNavTabCandidates(parentRouteId).find((tab) => tab.path === leafPath);
+
 const tabIdAt = (parentRouteId: string, leaf: TabGuardMatch): string | undefined =>
   dataTabParam(leaf.params) ?? findRouteTab(parentRouteId, leaf.fullPath)?.id;
+
+/** Skips More menu tabs, which have no page, and data tabs, which no redirect may choose: an LTI tool's tab sends the person's identity on launch. */
+const resolveLandingTab = (parentRouteId: string, options: NavTabOptions = {}): PageTab | undefined =>
+  resolveNavTabs(parentRouteId, { ...options, dataTabs: [] }).find((tab) => !showsInMoreMenu(parentRouteId, tab.id, options.slotConfig));
 
 /** `beforeLoad` guard: sends the bare parent and a hidden or rejected tab to the landing tab and opens a More menu tab over a page tab; reads no role pairs. */
 export function guardNavTabs(
@@ -252,6 +228,19 @@ function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: stri
   return shownTabId && !showsInMoreMenu(parentRouteId, shownTabId, slotConfig) ? resolvedLocation : undefined;
 }
 
+export function useNavTabRedirect(parentRouteId: string, leafPath: string | undefined, options: NavTabOptions = {}): void {
+  const navigate = useNavigate();
+  const target = navTabRedirectTarget(parentRouteId, leafPath, options);
+
+  const targetId = target?.id;
+  const redirect = useEffectEvent(() => {
+    if (target) void navigate({ to: target.path, params: target.params, replace: true });
+  });
+  useEffect(() => {
+    if (targetId) redirect();
+  }, [targetId]);
+}
+
 /** The landing tab while an arrangement hides the current one; allowed actions read empty while memberships load and never count. */
 export function navTabRedirectTarget(parentRouteId: string, leafPath: string | undefined, options: NavTabOptions = {}): PageTab | undefined {
   const active = findRouteTab(parentRouteId, leafPath);
@@ -267,15 +256,26 @@ export function useTabLocation(): { dataTabId: string | undefined; leafPath: str
   return { dataTabId, leafPath };
 }
 
-export function useNavTabRedirect(parentRouteId: string, leafPath: string | undefined, options: NavTabOptions = {}): void {
-  const navigate = useNavigate();
-  const target = navTabRedirectTarget(parentRouteId, leafPath, options);
+/** History state of an open tab sheet; `backgroundBelow`: the entry below shows the same tab without it, so closing steps back. */
+export interface TabSheetState {
+  id: string;
+  backgroundBelow: boolean;
+}
 
-  const targetId = target?.id;
-  const redirect = useEffectEvent(() => {
-    if (target) void navigate({ to: target.path, params: target.params, replace: true });
-  });
-  useEffect(() => {
-    if (targetId) redirect();
-  }, [targetId]);
+/** History state outlives a release, so it is narrowed on read. */
+export function readTabSheet(state: unknown): TabSheetState | undefined {
+  if (!isRecord(state) || !isRecord(state.tabSheet)) return undefined;
+  const { id, backgroundBelow } = state.tabSheet;
+  return typeof id === 'string' && typeof backgroundBelow === 'boolean' ? { id, backgroundBelow } : undefined;
+}
+
+export const useTabSheetId = () => useRouterState({ select: (state) => readTabSheet(state.location.state)?.id });
+
+/** Whether a tab's own route renders the component; false in a tab sheet, whose list keeps its search out of the URL. */
+export const useOwnsPage = () => useMatch({ strict: false, select: (match) => !!match.staticData.navTab });
+
+/** History state for a navigation that changes only the search: an open tab sheet stays, and closing it no longer steps back. */
+export function keepTabSheet(state: HistoryState): HistoryState {
+  const tabSheet = readTabSheet(state);
+  return tabSheet ? { tabSheet: { ...tabSheet, backgroundBelow: false } } : {};
 }

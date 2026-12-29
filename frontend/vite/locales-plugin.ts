@@ -16,6 +16,54 @@ interface LocalesPluginOptions {
 const typesLanguage = 'en';
 const typesFile = 'resources.gen.d.ts';
 
+/** Writes the locale types on each start and build, and in dev the i18n Ally cache of merged runtime namespaces. */
+export function localesPlugin({ srcDir, cacheDir }: LocalesPluginOptions): Plugin {
+  const syncLanguage = async (language: string) => {
+    const namespaces = toRuntimeNamespaces(await readLanguage(srcDir, language));
+    await fsp.mkdir(path.join(cacheDir, language), { recursive: true });
+    await Promise.all(
+      Object.entries(namespaces).map(([namespace, data]) =>
+        fsp.writeFile(path.join(cacheDir, language, `${namespace}.json`), JSON.stringify(data, null, 2), 'utf8'),
+      ),
+    );
+  };
+
+  const buildCache = async () => {
+    await fsp.rm(cacheDir, { recursive: true, force: true });
+    const entries = await fsp.readdir(srcDir, { withFileTypes: true }).catch(() => []);
+    await Promise.all(entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => syncLanguage(entry.name)));
+  };
+
+  return {
+    name: 'locales',
+    buildStart: () => writeLocaleTypes(srcDir),
+    async configureServer(server) {
+      await buildCache();
+      server.watcher.add(srcDir);
+      server.watcher.on('change', (file) => {
+        const [language, name, ...deeper] = path.relative(srcDir, file).split(path.sep);
+        // Only `<lng>/<ns>.json`: the manifest is read once, at start
+        if (language === '..' || !name?.endsWith('.json') || deeper.length > 0) return;
+        const updates = [syncLanguage(language), ...(language === typesLanguage ? [writeLocaleTypes(srcDir)] : [])];
+        Promise.all(updates).catch((error) => console.error('[locales] cache sync failed', error));
+      });
+    },
+  };
+}
+
+type Resources = Record<string, string>;
+
+async function readLanguage(srcDir: string, language: string): Promise<Record<string, Resources>> {
+  const entries = await fsp.readdir(path.join(srcDir, language), { withFileTypes: true }).catch(() => []);
+  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name);
+  const files = await Promise.all(
+    names.map(
+      async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8')) as Resources] as const,
+    ),
+  );
+  return Object.fromEntries(files);
+}
+
 /** Writes `resources.gen.d.ts`, which types each runtime namespace as its English texts. */
 export async function writeLocaleTypes(srcDir: string) {
   const files = await readLanguage(srcDir, typesLanguage);
@@ -51,56 +99,8 @@ export async function writeLocaleTypes(srcDir: string) {
   await writeIfChanged(path.join(srcDir, typesFile), content);
 }
 
-type Resources = Record<string, string>;
-
-async function readLanguage(srcDir: string, language: string): Promise<Record<string, Resources>> {
-  const entries = await fsp.readdir(path.join(srcDir, language), { withFileTypes: true }).catch(() => []);
-  const names = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name);
-  const files = await Promise.all(
-    names.map(
-      async (name) => [path.basename(name, '.json'), JSON.parse(await fsp.readFile(path.join(srcDir, language, name), 'utf8')) as Resources] as const,
-    ),
-  );
-  return Object.fromEntries(files);
-}
-
 /** Keeps watchers and incremental typechecks idle when the content is unchanged. */
 async function writeIfChanged(file: string, content: string) {
   if ((await fsp.readFile(file, 'utf8').catch(() => undefined)) === content) return;
   await fsp.writeFile(file, content, 'utf8');
-}
-
-/** Writes the locale types on each start and build, and in dev the i18n Ally cache of merged runtime namespaces. */
-export function localesPlugin({ srcDir, cacheDir }: LocalesPluginOptions): Plugin {
-  const syncLanguage = async (language: string) => {
-    const namespaces = toRuntimeNamespaces(await readLanguage(srcDir, language));
-    await fsp.mkdir(path.join(cacheDir, language), { recursive: true });
-    await Promise.all(
-      Object.entries(namespaces).map(([namespace, data]) =>
-        fsp.writeFile(path.join(cacheDir, language, `${namespace}.json`), JSON.stringify(data, null, 2), 'utf8'),
-      ),
-    );
-  };
-
-  const buildCache = async () => {
-    await fsp.rm(cacheDir, { recursive: true, force: true });
-    const entries = await fsp.readdir(srcDir, { withFileTypes: true }).catch(() => []);
-    await Promise.all(entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => syncLanguage(entry.name)));
-  };
-
-  return {
-    name: 'locales',
-    buildStart: () => writeLocaleTypes(srcDir),
-    async configureServer(server) {
-      await buildCache();
-      server.watcher.add(srcDir);
-      server.watcher.on('change', (file) => {
-        const [language, name, ...deeper] = path.relative(srcDir, file).split(path.sep);
-        // Only `<lng>/<ns>.json`: the manifest is read once, at start
-        if (language === '..' || !name?.endsWith('.json') || deeper.length > 0) return;
-        const updates = [syncLanguage(language), ...(language === typesLanguage ? [writeLocaleTypes(srcDir)] : [])];
-        Promise.all(updates).catch((error) => console.error('[locales] cache sync failed', error));
-      });
-    },
-  };
 }

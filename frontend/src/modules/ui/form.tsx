@@ -40,10 +40,6 @@ export function FormItem({ className, name, ...props }: Omit<ComponentProps<'div
   );
 }
 
-export function RequiredAsterisk() {
-  return <span className="text-muted-foreground ml-1">*</span>;
-}
-
 interface FormLabelProps extends ComponentProps<'label'> {
   nativeLabel?: boolean;
   help?: ReactNode;
@@ -67,6 +63,10 @@ export function FormLabel({ className, nativeLabel = true, help, required, child
   if (help === undefined || help === null) return label;
 
   return <HelpText content={<Field.Description render={<div />}>{help}</Field.Description>}>{label}</HelpText>;
+}
+
+export function RequiredAsterisk() {
+  return <span className="text-muted-foreground ml-1">*</span>;
 }
 
 /** Makes its one child Base UI's input `Field.Control`; a Base UI Select or Checkbox joins `FormItem` without it. */

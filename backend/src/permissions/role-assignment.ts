@@ -10,18 +10,6 @@ import type { ArchiveContext } from '#/permissions/archive';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requirePeopleRead } from '#/permissions/readable-people';
 
-/**
- * Rejects assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
- * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
- */
-export function requireRoleAssignment(ctx: AccessContext, assignment: RoleAssignment): void {
-  if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
-  throw new AppError(403, 'forbidden', 'warn', {
-    entityType: assignment.channel.entityType,
-    meta: { reason: 'role_exceeds_actor', role: assignment.role },
-  });
-}
-
 /** The context `requireMemberManagement` reads. */
 export type ManageMembersContext = TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<OrgContext['var'], 'actor'> };
 
@@ -53,4 +41,16 @@ export async function requireMemberManagement<T extends ChannelEntityType>(
   const row = rowToCheck<ChannelEntityType>(channelType, entity);
   for (const role of roles) requireRoleAssignment(stored, { channel: row, role, action });
   return { entity, stored };
+}
+
+/**
+ * Rejects assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
+ * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
+ */
+export function requireRoleAssignment(ctx: AccessContext, assignment: RoleAssignment): void {
+  if (checkRoleAssignment(accessFrom(ctx), assignment)) return;
+  throw new AppError(403, 'forbidden', 'warn', {
+    entityType: assignment.channel.entityType,
+    meta: { reason: 'role_exceeds_actor', role: assignment.role },
+  });
 }

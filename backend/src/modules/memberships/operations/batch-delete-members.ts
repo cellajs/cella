@@ -15,15 +15,6 @@ interface DeleteMembershipsInput extends z.infer<typeof channelRefSchema> {
   userIds: string[];
 }
 
-/** Call after a removal commits: holders' streams in this process stop reading these memberships ahead of CDC. */
-export function afterMembershipsRemoved(removed: { id: string; userId: string }[]) {
-  const removedIds = removed.map(({ id }) => id);
-  for (const userId of new Set(removed.map((row) => row.userId))) {
-    updateStreamMemberships(userId, removedIds);
-    invalidateCache.user(userId);
-  }
-}
-
 /**
  * Deletes the channel's memberships of these users; a user id without a membership comes back rejected.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the actor's roles do not read the channel's people.
@@ -54,4 +45,13 @@ export async function batchDeleteMembersOp(ctx: UserContext & OrgContext, { user
   }
 
   return { rejectedIds };
+}
+
+/** Call after a removal commits: holders' streams in this process stop reading these memberships ahead of CDC. */
+export function afterMembershipsRemoved(removed: { id: string; userId: string }[]) {
+  const removedIds = removed.map(({ id }) => id);
+  for (const userId of new Set(removed.map((row) => row.userId))) {
+    updateStreamMemberships(userId, removedIds);
+    invalidateCache.user(userId);
+  }
 }

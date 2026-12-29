@@ -26,201 +26,6 @@ import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schem
 import { getOrderColumns } from '#/utils/order-column';
 import { searchWhere } from '#/utils/text-search-where';
 
-/** The number of memberships of one channel. */
-export async function countMembershipsByChannel(ctx: DbContext, { channelType, channelId }: Pick<MembershipModel, 'channelType' | 'channelId'>) {
-  const [{ total }] = await ctx.var.db
-    .select({ total: count() })
-    .from(membershipsTable)
-    .where(and(eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, channelId)));
-  return total;
-}
-
-interface FindInviteeAccountsOpts {
-  emails: string[];
-  channelType: ChannelEntityType;
-  channelId: string;
-  /** The inviter, whose read of people in this organization decides `visible`. */
-  access: Access<ActorBinding>;
-}
-
-/** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
-export async function findInviteeAccounts(ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) {
-  const { emails, channelType, channelId, access } = opts;
-  const { db, organizationId } = ctx.var;
-  const orgMemberships = alias(membershipsTable, 'org_memberships');
-  // Whether the account holds a membership the inviter reads.
-  const visible = sql<boolean>`${exists(
-    db
-      .select({ id: membershipsTable.id })
-      .from(membershipsTable)
-      .where(and(eq(membershipsTable.userId, usersTable.id), readableMembershipsWhere(access, [organizationId]))),
-  )}`;
-
-  return db
-    .select({
-      email: emailsTable.email,
-      userId: usersTable.id,
-      primaryEmail: usersTable.email,
-      membershipId: membershipsTable.id,
-      membershipRole: membershipsTable.role,
-      orgMembershipId: orgMemberships.id,
-      visible,
-    })
-    .from(emailsTable)
-    .innerJoin(usersTable, eq(usersTable.id, emailsTable.userId))
-    .leftJoin(
-      membershipsTable,
-      and(eq(membershipsTable.userId, usersTable.id), eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, channelId)),
-    )
-    .leftJoin(
-      orgMemberships,
-      and(eq(orgMemberships.userId, usersTable.id), eq(orgMemberships.channelType, 'organization'), eq(orgMemberships.channelId, organizationId)),
-    )
-    .where(inArray(emailsTable.email, emails));
-}
-
-/** Each account's name and language code, keyed by user id. */
-export async function findAccountNamesAndLanguages(ctx: DbContext, { userIds }: { userIds: string[] }) {
-  if (!userIds.length) return new Map<string, { name: string; languageCode: string }>();
-  const rows = await ctx.var.db
-    .select({ id: usersTable.id, name: usersTable.name, languageCode: usersTable.languageCode })
-    .from(usersTable)
-    .where(inArray(usersTable.id, userIds));
-  return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
-}
-
-/** A membership of the request's organization by id; one of another organization counts as missing. */
-export async function findMembershipByIdInOrg(ctx: OrgContext, { membershipId }: { membershipId: string }) {
-  const { db, organizationId } = ctx.var;
-  const rows = await db
-    .select(membershipBaseSelect)
-    .from(membershipsTable)
-    .where(and(eq(membershipsTable.id, membershipId), eq(membershipsTable.organizationId, organizationId)))
-    .limit(1);
-  return rows.at(0);
-}
-
-/** The channel's memberships of these users, as `MembershipBase`; a user without one has no row. */
-export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userIds, channelId }: { userIds: string[]; channelId: string }) =>
-  ctx.var.db
-    .select(membershipBaseSelect)
-    .from(membershipsTable)
-    .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId)));
-
-/** Locks these users' memberships in the organization in id order: two callers wait in turn and never deadlock. */
-export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId: string }) =>
-  ctx.var.db
-    .select(membershipBaseSelect)
-    .from(membershipsTable)
-    .where(and(eq(membershipsTable.organizationId, organizationId), inArray(membershipsTable.userId, userIds)))
-    .orderBy(membershipsTable.id)
-    .for('no key update');
-
-/** Sets the role, with no organization filter: the caller has read the row. */
-export async function updateMembershipRole(ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) {
-  await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .update(membershipsTable)
-      .set({ role, ...updateStamps(by) })
-      .where(eq(membershipsTable.id, id)),
-  );
-}
-
-/**
- * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
- * @returns Every membership it deleted.
- * @throws AppError 409 `write_conflict` when a row listed with its role has gone or holds another: nothing is deleted.
- */
-export async function deleteMembershipsByIds(
-  ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
-  { rows }: { rows: { id: string; checkedRole?: EntityRole }[] },
-) {
-  // Without this return, the conditions below would match every membership of the organization.
-  if (!rows.length) return [];
-  const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
-  const named = or(
-    ...rows.map(({ id, checkedRole }) =>
-      and(eq(membershipsTable.id, id), checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole)),
-    ),
-  );
-  return writeTransaction(ctx, async ({ var: { db, organizationId } }) => {
-    const ids = rows.map(({ id }) => id);
-    // Before the delete, in the order an insert takes its locks: the two never deadlock.
-    const holders = await db
-      .selectDistinct({ userId: membershipsTable.userId })
-      .from(membershipsTable)
-      .where(and(ofOrganization, inArray(membershipsTable.id, ids)));
-    await lockMembershipsOfUsers({ var: { db } }, { userIds: holders.map(({ userId }) => userId), organizationId });
-    const leaving = db
-      .select({ userId: membershipsTable.userId })
-      .from(membershipsTable)
-      .where(and(named, ofOrganization, eq(membershipsTable.channelType, 'organization')));
-    const deleted = await db
-      .delete(membershipsTable)
-      .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
-      .returning();
-    const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
-    if (changed.length)
-      throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
-    await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
-    return deleted;
-  });
-}
-
-/**
- * Deletes an organization membership still at `role` whose user holds no other membership in the organization.
- * Checked in the delete itself: a membership or role committed since the caller's read keeps the row.
- * @returns The membership it deleted, undefined when the row stays.
- */
-export async function deleteLoneOrganizationMembership(ctx: DbContext, { id, role }: { id: string; role: EntityRole }) {
-  const others = alias(membershipsTable, 'others');
-  const gone = await writeTransaction(ctx, ({ var: { db } }) => {
-    const otherMembership = db
-      .select({ id: others.id })
-      .from(others)
-      .where(
-        and(
-          eq(others.userId, membershipsTable.userId),
-          eq(others.organizationId, membershipsTable.organizationId),
-          ne(others.id, membershipsTable.id),
-        ),
-      );
-    return db
-      .delete(membershipsTable)
-      .where(
-        and(
-          eq(membershipsTable.id, id),
-          eq(membershipsTable.channelType, 'organization'),
-          eq(membershipsTable.role, role),
-          notExists(otherMembership),
-        ),
-      )
-      .returning();
-  });
-  return gone.at(0);
-}
-
-/** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
-export async function updateMembership(
-  ctx: OrgContext,
-  { id, values, checkedRole }: { id: string; values: Partial<InsertMembershipModel>; checkedRole?: EntityRole },
-) {
-  const rows = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
-    db
-      .update(membershipsTable)
-      .set(values)
-      .where(
-        and(
-          eq(membershipsTable.id, id),
-          eq(membershipsTable.organizationId, organizationId),
-          checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole),
-        ),
-      )
-      .returning(),
-  );
-  return rows.at(0) ?? null;
-}
-
 interface FindMembersPageOpts extends OrderBy<typeof memberListQuerySchema> {
   organizationId: string;
   channel: ChannelRow;
@@ -338,27 +143,41 @@ export async function findMemberPreviewsByChannels(ctx: DbContext, { channelType
   return previews;
 }
 
-/** Each user's highest membership `displayOrder`, the baseline for the next; a user without memberships has no row. */
-export async function findMaxDisplayOrders(ctx: DbContext, { userIds }: { userIds: string[] }) {
-  // Grouped by user, so max() covers at least one notNull displayOrder: drizzle's max() would type it nullable.
-  return ctx.var.db
-    .select({ userId: membershipsTable.userId, maxOrder: sql<number>`max(${membershipsTable.displayOrder})`.mapWith(Number) })
+/** The organizations in which the caller sees the user: where it may read one of the user's membership rows. */
+export async function findOrganizationIdsWhereSeen(ctx: DbContext, { userId, access }: { userId: string; access: Access<ActorBinding> }) {
+  const rows = await ctx.var.db
+    .selectDistinct({ organizationId: membershipsTable.organizationId })
     .from(membershipsTable)
-    .where(inArray(membershipsTable.userId, userIds))
-    .groupBy(membershipsTable.userId);
+    .where(and(eq(membershipsTable.userId, userId), readableMembershipsWhere(access)));
+  return rows.map(({ organizationId }) => organizationId);
 }
 
-interface InsertMembershipRowsOpts {
-  values: InsertMembershipModel[];
+/** The number of memberships of one channel. */
+export async function countMembershipsByChannel(ctx: DbContext, { channelType, channelId }: Pick<MembershipModel, 'channelType' | 'channelId'>) {
+  const [{ total }] = await ctx.var.db
+    .select({ total: count() })
+    .from(membershipsTable)
+    .where(and(eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, channelId)));
+  return total;
 }
 
-/** Inserts membership rows and returns them. */
-export const insertMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
-  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).returning());
+/** A membership of the request's organization by id; one of another organization counts as missing. */
+export async function findMembershipByIdInOrg(ctx: OrgContext, { membershipId }: { membershipId: string }) {
+  const { db, organizationId } = ctx.var;
+  const rows = await db
+    .select(membershipBaseSelect)
+    .from(membershipsTable)
+    .where(and(eq(membershipsTable.id, membershipId), eq(membershipsTable.organizationId, organizationId)))
+    .limit(1);
+  return rows.at(0);
+}
 
-/** Inserts the membership rows that do not exist yet and returns those; the unique constraint skips the others. */
-export const insertMissingMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
-  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing().returning());
+/** The channel's memberships of these users, as `MembershipBase`; a user without one has no row. */
+export const findMembershipsByUserIdsAndChannel = async (ctx: DbContext, { userIds, channelId }: { userIds: string[]; channelId: string }) =>
+  ctx.var.db
+    .select(membershipBaseSelect)
+    .from(membershipsTable)
+    .where(and(inArray(membershipsTable.userId, userIds), eq(membershipsTable.channelId, channelId)));
 
 /** Admits a row whose tenant is not deleted: an organization its admin deletes leaves every member's list at once. */
 export const undeletedTenantWhere = (organizationId: AnyPgColumn) =>
@@ -389,6 +208,196 @@ export const findGrantsByUserIds = async (ctx: DbContext, { userIds }: { userIds
     .from(membershipsTable)
     .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.organizationId)))
     .groupBy(membershipsTable.userId, membershipsTable.organizationId);
+
+interface FindInviteeAccountsOpts {
+  emails: string[];
+  channelType: ChannelEntityType;
+  channelId: string;
+  /** The inviter, whose read of people in this organization decides `visible`. */
+  access: Access<ActorBinding>;
+}
+
+/** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
+export async function findInviteeAccounts(ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) {
+  const { emails, channelType, channelId, access } = opts;
+  const { db, organizationId } = ctx.var;
+  const orgMemberships = alias(membershipsTable, 'org_memberships');
+  // Whether the account holds a membership the inviter reads.
+  const visible = sql<boolean>`${exists(
+    db
+      .select({ id: membershipsTable.id })
+      .from(membershipsTable)
+      .where(and(eq(membershipsTable.userId, usersTable.id), readableMembershipsWhere(access, [organizationId]))),
+  )}`;
+
+  return db
+    .select({
+      email: emailsTable.email,
+      userId: usersTable.id,
+      primaryEmail: usersTable.email,
+      membershipId: membershipsTable.id,
+      membershipRole: membershipsTable.role,
+      orgMembershipId: orgMemberships.id,
+      visible,
+    })
+    .from(emailsTable)
+    .innerJoin(usersTable, eq(usersTable.id, emailsTable.userId))
+    .leftJoin(
+      membershipsTable,
+      and(eq(membershipsTable.userId, usersTable.id), eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, channelId)),
+    )
+    .leftJoin(
+      orgMemberships,
+      and(eq(orgMemberships.userId, usersTable.id), eq(orgMemberships.channelType, 'organization'), eq(orgMemberships.channelId, organizationId)),
+    )
+    .where(inArray(emailsTable.email, emails));
+}
+
+/** Each account's name and language code, keyed by user id. */
+export async function findAccountNamesAndLanguages(ctx: DbContext, { userIds }: { userIds: string[] }) {
+  if (!userIds.length) return new Map<string, { name: string; languageCode: string }>();
+  const rows = await ctx.var.db
+    .select({ id: usersTable.id, name: usersTable.name, languageCode: usersTable.languageCode })
+    .from(usersTable)
+    .where(inArray(usersTable.id, userIds));
+  return new Map(rows.map(({ id, name, languageCode }) => [id, { name, languageCode }]));
+}
+
+/** Each user's highest membership `displayOrder`, the baseline for the next; a user without memberships has no row. */
+export async function findMaxDisplayOrders(ctx: DbContext, { userIds }: { userIds: string[] }) {
+  // Never null: each group holds a user's row, whose displayOrder is notNull. Drizzle's max() would type it nullable.
+  return ctx.var.db
+    .select({ userId: membershipsTable.userId, maxOrder: sql<number>`max(${membershipsTable.displayOrder})`.mapWith(Number) })
+    .from(membershipsTable)
+    .where(inArray(membershipsTable.userId, userIds))
+    .groupBy(membershipsTable.userId);
+}
+
+interface InsertMembershipRowsOpts {
+  values: InsertMembershipModel[];
+}
+
+/** Inserts membership rows and returns them. */
+export const insertMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).returning());
+
+/** Inserts the membership rows that do not exist yet and returns those; the unique constraint skips the others. */
+export const insertMissingMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing().returning());
+
+/** Locks these users' memberships in the organization in id order: two callers wait in turn and never deadlock. */
+export const lockMembershipsOfUsers = async (ctx: DbContext, { userIds, organizationId }: { userIds: string[]; organizationId: string }) =>
+  ctx.var.db
+    .select(membershipBaseSelect)
+    .from(membershipsTable)
+    .where(and(eq(membershipsTable.organizationId, organizationId), inArray(membershipsTable.userId, userIds)))
+    .orderBy(membershipsTable.id)
+    .for('no key update');
+
+/** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
+export async function updateMembership(
+  ctx: OrgContext,
+  { id, values, checkedRole }: { id: string; values: Partial<InsertMembershipModel>; checkedRole?: EntityRole },
+) {
+  const rows = await writeTransaction(ctx, ({ var: { db, organizationId } }) =>
+    db
+      .update(membershipsTable)
+      .set(values)
+      .where(
+        and(
+          eq(membershipsTable.id, id),
+          eq(membershipsTable.organizationId, organizationId),
+          checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole),
+        ),
+      )
+      .returning(),
+  );
+  return rows.at(0) ?? null;
+}
+
+/** Sets the role, with no organization filter: the caller has read the row. */
+export async function updateMembershipRole(ctx: DbContext, { id, role, by }: { id: string; role: EntityRole; by: ActorId }) {
+  await writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(membershipsTable)
+      .set({ role, ...updateStamps(by) })
+      .where(eq(membershipsTable.id, id)),
+  );
+}
+
+/**
+ * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
+ * @returns Every membership it deleted.
+ * @throws AppError 409 `write_conflict` when a row listed with its role has gone or holds another: nothing is deleted.
+ */
+export async function deleteMembershipsByIds(
+  ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },
+  { rows }: { rows: { id: string; checkedRole?: EntityRole }[] },
+) {
+  // Without this return, the conditions below would match every membership of the organization.
+  if (!rows.length) return [];
+  const ofOrganization = eq(membershipsTable.organizationId, ctx.var.organizationId);
+  const named = or(
+    ...rows.map(({ id, checkedRole }) =>
+      and(eq(membershipsTable.id, id), checkedRole === undefined ? undefined : eq(membershipsTable.role, checkedRole)),
+    ),
+  );
+  return writeTransaction(ctx, async ({ var: { db, organizationId } }) => {
+    const ids = rows.map(({ id }) => id);
+    // Before the delete, in the order an insert takes its locks: the two never deadlock.
+    const holders = await db
+      .selectDistinct({ userId: membershipsTable.userId })
+      .from(membershipsTable)
+      .where(and(ofOrganization, inArray(membershipsTable.id, ids)));
+    await lockMembershipsOfUsers({ var: { db } }, { userIds: holders.map(({ userId }) => userId), organizationId });
+    const leaving = db
+      .select({ userId: membershipsTable.userId })
+      .from(membershipsTable)
+      .where(and(named, ofOrganization, eq(membershipsTable.channelType, 'organization')));
+    const deleted = await db
+      .delete(membershipsTable)
+      .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
+      .returning();
+    const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
+    if (changed.length)
+      throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
+    await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
+    return deleted;
+  });
+}
+
+/**
+ * Deletes an organization membership still at `role` whose user holds no other membership in the organization.
+ * Checked in the delete itself: a membership or role committed since the caller's read keeps the row.
+ * @returns The membership it deleted, undefined when the row stays.
+ */
+export async function deleteLoneOrganizationMembership(ctx: DbContext, { id, role }: { id: string; role: EntityRole }) {
+  const others = alias(membershipsTable, 'others');
+  const gone = await writeTransaction(ctx, ({ var: { db } }) => {
+    const otherMembership = db
+      .select({ id: others.id })
+      .from(others)
+      .where(
+        and(
+          eq(others.userId, membershipsTable.userId),
+          eq(others.organizationId, membershipsTable.organizationId),
+          ne(others.id, membershipsTable.id),
+        ),
+      );
+    return db
+      .delete(membershipsTable)
+      .where(
+        and(
+          eq(membershipsTable.id, id),
+          eq(membershipsTable.channelType, 'organization'),
+          eq(membershipsTable.role, role),
+          notExists(otherMembership),
+        ),
+      )
+      .returning();
+  });
+  return gone.at(0);
+}
 
 interface TenantMembersOpts {
   organizationId: string;
@@ -429,13 +438,4 @@ export async function bumpTenantBindingsVersions(ctx: DbContext, { organizationI
     )
     .returning({ id: actorsTable.id });
   return bumped.map(({ id }) => id);
-}
-
-/** The organizations in which the caller sees the user: where it may read one of the user's membership rows. */
-export async function findOrganizationIdsWhereSeen(ctx: DbContext, { userId, access }: { userId: string; access: Access<ActorBinding> }) {
-  const rows = await ctx.var.db
-    .selectDistinct({ organizationId: membershipsTable.organizationId })
-    .from(membershipsTable)
-    .where(and(eq(membershipsTable.userId, userId), readableMembershipsWhere(access)));
-  return rows.map(({ organizationId }) => organizationId);
 }

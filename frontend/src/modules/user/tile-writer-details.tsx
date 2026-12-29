@@ -12,6 +12,23 @@ interface TileWriterDetailProps {
   newRow?: boolean;
 }
 
+interface TileWriterDetailsProps {
+  byLabel: string;
+  by: ActorRef | null;
+  atLabel: string;
+  at: string | null;
+}
+
+/** Who did something to what the tile shows and when, on a row of their own. */
+export function TileWriterDetails({ byLabel, by, atLabel, at }: TileWriterDetailsProps) {
+  return (
+    <>
+      <TileWriterDetail label={byLabel} writer={by} newRow />
+      {at && <TileDateDetail label={atLabel} date={at} newRow={!by} />}
+    </>
+  );
+}
+
 export function TileWriterDetail({ label, writer, newRow }: TileWriterDetailProps) {
   const openProfile = useOpenUserSheet();
   if (!writer) return null;
@@ -37,22 +54,5 @@ export function TileWriterDetail({ label, writer, newRow }: TileWriterDetailProp
         <span className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap">{content}</span>
       )}
     </ExpandableTileDetail>
-  );
-}
-
-interface TileWriterDetailsProps {
-  byLabel: string;
-  by: ActorRef | null;
-  atLabel: string;
-  at: string | null;
-}
-
-/** Who did something to what the tile shows and when, on a row of their own. */
-export function TileWriterDetails({ byLabel, by, atLabel, at }: TileWriterDetailsProps) {
-  return (
-    <>
-      <TileWriterDetail label={byLabel} writer={by} newRow />
-      {at && <TileDateDetail label={atLabel} date={at} newRow={!by} />}
-    </>
   );
 }

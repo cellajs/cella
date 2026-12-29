@@ -18,25 +18,6 @@ interface ReplayTable extends PgTable {
   organizationId: PgColumn;
 }
 
-/**
- * Finds active rows already created by the caller matching `ids` in the current organization for idempotent create replay.
- * A row the caller no longer reads is left out: a replay returns no more than a read of the row does.
- * @returns Existing rows from an earlier attempt; empty for a fresh create.
- */
-export async function findReplayedRows<T extends ReplayTable & ProductEntityTable>(
-  ctx: ActorContext,
-  table: T,
-  ids: string[],
-): Promise<InferSelectModel<T>[]> {
-  const readable = or(listedProductsWhere(ctx, table), ownDraftsWhere(ctx, table));
-  return tenantRead(ctx, (readCtx) =>
-    readCtx.var.db
-      .select()
-      .from(table)
-      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), readable)),
-  );
-}
-
 interface ReplaySplit<T extends ReplayTable & ProductEntityTable, I extends { id: string }> {
   replayed: InferSelectModel<T>[];
   /** Items not yet created; empty when all items are replays. */
@@ -77,6 +58,25 @@ export async function buildCreateResponse<T extends ReplayTable & ProductEntityT
     rejectedIds: missingIds.filter((id) => !committedIds.has(id)),
     created: inserted.length > 0,
   };
+}
+
+/**
+ * Finds active rows already created by the caller matching `ids` in the current organization for idempotent create replay.
+ * A row the caller no longer reads is left out: a replay returns no more than a read of the row does.
+ * @returns Existing rows from an earlier attempt; empty for a fresh create.
+ */
+export async function findReplayedRows<T extends ReplayTable & ProductEntityTable>(
+  ctx: ActorContext,
+  table: T,
+  ids: string[],
+): Promise<InferSelectModel<T>[]> {
+  const readable = or(listedProductsWhere(ctx, table), ownDraftsWhere(ctx, table));
+  return tenantRead(ctx, (readCtx) =>
+    readCtx.var.db
+      .select()
+      .from(table)
+      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), readable)),
+  );
 }
 
 /**

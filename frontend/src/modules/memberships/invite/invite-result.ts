@@ -21,6 +21,24 @@ export interface InviteResultData {
 // Up to this many left-out addresses are listed; more are counted
 const namedLeftOut = 3;
 
+/** The unsaved-values id of the invite form, one per channel. */
+export const inviteFormId = (channelId: string) => `invite-users-${channelId}`;
+
+/** Toasts a send's result and leaves in the form's unsaved values only what it could not send, whether or not the form is still open. */
+export function reportInviteSend(result: InviteResultData, shownOut: string[], channel: EnrichedChannel) {
+  const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel.name);
+  const { unsent } = result;
+
+  const unsaved = unsavedStore.getState();
+  const formId = inviteFormId(channel.id);
+  // A copy: the store freezes what it keeps, and the open form edits `unsent` next.
+  if (unsent.length) unsaved.setForm(formId, { ...unsaved.getForm(formId), emails: [...unsent], unparsed: [] });
+  else unsaved.resetForm(formId);
+
+  const description = [...notes, ...(unsent.length ? [t('c:invite_result_unsent')] : [])].join(' ');
+  (unsent.length || !anySent ? toaster.warning : toaster.success)(title, description ? { description } : undefined);
+}
+
 /** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not listed again. */
 export function describeInviteResult({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName: string) {
   let invited = 0;
@@ -49,22 +67,4 @@ export function describeInviteResult({ outcomes, rejected, draft }: InviteResult
   if (draft) notes.push(t('c:invite_result_draft', { name: channelName }));
 
   return { title, notes, anySent: invited + resent + added > 0 };
-}
-
-/** The unsaved-values id of the invite form, one per channel. */
-export const inviteFormId = (channelId: string) => `invite-users-${channelId}`;
-
-/** Toasts a send's result and leaves in the form's unsaved values only what it could not send, whether or not the form is still open. */
-export function reportInviteSend(result: InviteResultData, shownOut: string[], channel: EnrichedChannel) {
-  const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel.name);
-  const { unsent } = result;
-
-  const unsaved = unsavedStore.getState();
-  const formId = inviteFormId(channel.id);
-  // A copy: the store freezes what it keeps, and the open form edits `unsent` next.
-  if (unsent.length) unsaved.setForm(formId, { ...unsaved.getForm(formId), emails: [...unsent], unparsed: [] });
-  else unsaved.resetForm(formId);
-
-  const description = [...notes, ...(unsent.length ? [t('c:invite_result_unsent')] : [])].join(' ');
-  (unsent.length || !anySent ? toaster.warning : toaster.success)(title, description ? { description } : undefined);
 }
