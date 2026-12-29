@@ -75,7 +75,7 @@ export function ChannelMoreMenu<C extends ChannelEntityType>({ channel, parentRo
   };
 
   return (
-    <Button ref={moreButtonRef} variant="outline" size="icon-sm" aria-label={t('c:more')} onClick={openMenu}>
+    <Button ref={moreButtonRef} variant="ghost" size="icon-sm" aria-label={t('c:more')} onClick={openMenu}>
       <DropdownerTriggerIcon icon={EllipsisVerticalIcon} />
     </Button>
   );

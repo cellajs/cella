@@ -71,7 +71,14 @@ export interface SlotContexts extends ChannelSlotContexts {
   'public.alerts': undefined;
 }
 
-interface SlotToolFields {
+type SettingsToolFields = {
+  [C in ChannelEntityType as `${C}.settings`]: {
+    /** Loads the card's code. The settings page shows its cards once every one of them has it. */
+    preload?: () => Promise<unknown>;
+  };
+};
+
+interface SlotToolFields extends SettingsToolFields {
   'account.preferences': {
     /** Rendered after the panel toggle's label while the panel is closed. */
     indicator?: () => ReactNode;

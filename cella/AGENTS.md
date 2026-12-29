@@ -47,6 +47,7 @@ Cella is a TypeScript template for collaborative web apps with an offline and re
 
 - **Route files:** Never edit `routeTree.gen.ts`. Keep route files as thin shims (path, `staticData`, glue, static page import); put `beforeLoad`/loader logic, components, and search schemas in module files (`route-logic.ts`, `route-components.tsx` or `route-components/`, `search-params-schemas.ts`) via `getRouteApi`. `_app` is the sign-in gate (`requireSession` elsewhere); use default error, not-found, and pending components.
 - **Route first:** Show the page before loading its content. `beforeLoad` resolves only navigation targets (session, slug to ID, cached entity); never await skeleton-backed content in `beforeLoad` or `loader`. Wrap repeat-visit renders slower than 200 ms (such as boards) in `SkeletonFirst`.
+- **Loading:** A page draws its bar, headings, column heads and row frames at once, and only values wait as `Skeleton` bars (`pendingRows` in a `DataTable`). Nothing appears above content that is already shown: an element that depends on data has its place from the first frame, or goes below the content or into the bar. Columns known only from a response are the ones of the last visit until it arrives.
 
 ## Middleware & guards
 

@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import path from 'node:path';
@@ -89,7 +90,16 @@ const segmentKey = (path: string) => `^${escapeRegExp(path)}(?:[/?]|$)`;
 
 /** Each service's path to its port; the API's and the relay's entries in `server.proxy` replace theirs. */
 const serviceProxies = Object.fromEntries(
-  objectKeys(servicePaths).map((slug) => [segmentKey(servicePaths[slug]), { target: `http://localhost:${appConfig.services[slug].port}` }]),
+  objectKeys(servicePaths).map((slug) => {
+    const { port, enabled } = appConfig.services[slug];
+    // A request waits for its service, as the API's do: a service opens its port only after the API responds.
+    const bypass = async (_req: IncomingMessage, res?: ServerResponse) => {
+      if (enabled) await waitForPort(port);
+      // `false` ends a request whose sender left during the wait.
+      return res?.destroyed ? false : undefined;
+    };
+    return [segmentKey(servicePaths[slug]), { target: `http://localhost:${port}`, bypass }];
+  }),
 );
 
 /** Milliseconds a proxied request waits for the API's port. Past them the proxy forwards it, and Vite logs the rejection. */

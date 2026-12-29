@@ -105,7 +105,8 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   // A development restart skips the flush, for fast hot restarts.
   const flushOnShutdown = appConfig.mode !== 'development';
 
-  const exportTimeoutMs = appConfig.mode === 'development' ? 1000 : 10000;
+  // Development too: a local collector behind a dev proxy responds only once it has started.
+  const exportTimeoutMs = 10_000;
   // Gzip keeps a full batch of 512 spans under a receiver's 1 MiB body limit; set before the exporters are made.
   // biome-ignore lint/style/noProcessEnv: the OTel exporters read this env var themselves; writing it is the only way to pass the setting through
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';

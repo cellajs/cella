@@ -99,7 +99,6 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const { t } = useTranslation();
   const isLoading = !!paging?.isLoading;
-  const isFetching = !!paging?.isFetching;
   const error = paging?.error;
   const isOnline = useOnlineManager();
 
@@ -151,7 +150,7 @@ export function DataTable<TData>({
         ) : error ? (
           <ErrorPlaceholder error={error} />
         ) : (
-          <NoRows {...{ isFiltered, onResetFilters, isFetching, offlineNoResultsText, emptyContent }} />
+          !paging?.isNewSearch && <NoRows {...{ isFiltered, onResetFilters, offlineNoResultsText, emptyContent }} />
         )}
       </div>
     );

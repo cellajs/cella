@@ -39,7 +39,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
-  // The edit hint shows once the table held rows: a search that finds none keeps it.
+  // The edit hint stands above the table from the first frame. Only a list that never held rows goes without it.
   const [hasRows, setHasRows] = useState(false);
   if (!hasRows && total) setHasRows(true);
 
@@ -77,7 +77,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
         )
       }
       after={
-        hasRows && (
+        (hasRows || total !== 0) && (
           <AlertBanner id="edit_attachment" variant="info" className="mb-4" icon={InfoIcon} animate>
             {t('c:edit_attachment.text')}
           </AlertBanner>

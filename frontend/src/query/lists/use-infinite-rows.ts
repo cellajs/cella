@@ -9,6 +9,8 @@ import type { ListPage } from '~/query/types';
 export interface ListPaging {
   isLoading?: boolean;
   isFetching?: boolean;
+  /** The rows are the last search's until this one responds: an empty list shows no empty state meanwhile. */
+  isNewSearch?: boolean;
   error?: Error | null;
   hasNextPage: boolean;
   /** Absent for a list that holds every row. */
@@ -31,7 +33,8 @@ export function useInfiniteRows<TRow, TError extends Error, TQueryKey extends Qu
     meta: inPlaceErrorMeta(options.meta),
     select: (data) => listRows(data),
   });
-  const { data: rows, isLoading, isFetching, error, fetchNextPage, hasNextPage } = query;
+  const { data: rows, isLoading, isFetching, isPlaceholderData, error, fetchNextPage, hasNextPage } = query;
 
-  return { rows, paging: { isLoading, isFetching, error, hasNextPage, fetchMore: fetchNextPage } };
+  const isNewSearch = isFetching && isPlaceholderData;
+  return { rows, paging: { isLoading, isFetching, isNewSearch, error, hasNextPage, fetchMore: fetchNextPage } };
 }
