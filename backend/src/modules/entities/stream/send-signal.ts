@@ -17,7 +17,7 @@ import { log } from '#/utils/logger';
 export async function sendSignal(
   type: StreamSignalType,
   audience: Audience,
-  about: { organizationId?: string | null; subjectId?: string | null; channelId?: string; requestId?: string | null },
+  about: Pick<StreamSignal, 'organizationId' | 'subjectId' | 'channelId' | 'requestId'>,
 ): Promise<void> {
   if (!isDeclaredSignal(type, audience.kind)) {
     log.error('Signal rejected: no module declared this type for this audience', { type, audience: audience.kind });
@@ -26,9 +26,7 @@ export async function sendSignal(
   const subscribers = audienceSubscribers(audience);
   if (subscribers.length === 0) return;
 
-  const signal: StreamSignal = { type, organizationId: about.organizationId ?? null, subjectId: about.subjectId ?? null };
-  if (about.channelId) signal.channelId = about.channelId;
-  if (about.requestId) signal.requestId = about.requestId;
+  const signal: StreamSignal = { type, ...about };
   // Readers refresh what the signal is about: each at its own moment of a window that grows with their number.
   if (audience.kind === 'readers') signal.jitterWindow = jitterWindowFor(subscribers.length);
   await sendToSubscribers(subscribers, { event: 'signal', data: signal });

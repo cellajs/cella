@@ -314,7 +314,7 @@ export const zPasskeyChallenge = z.object({
   credentials: z.array(
     z.object({
       id: z.string(),
-      transports: z.array(z.string()).optional(),
+      transports: z.array(z.string()),
     }),
   ),
 });
@@ -416,8 +416,12 @@ export const zStreamChange = z.object({
   organizationId: z.string(),
   channelId: z.string().nullable(),
   path: z.string(),
-  afterSeq: z.int().nullable(),
-  untilSeq: z.int().nullable(),
+  range: z
+    .object({
+      afterSeq: z.int(),
+      untilSeq: z.int(),
+    })
+    .nullable(),
   rows: z
     .array(
       z.object({
@@ -434,8 +438,8 @@ export const zStreamChange = z.object({
  */
 export const zStreamSignal = z.object({
   type: z.string(),
-  organizationId: z.string().nullable(),
-  subjectId: z.string().nullable(),
+  organizationId: z.string().optional(),
+  subjectId: z.string().optional(),
   channelId: z.string().optional(),
   requestId: z.uuid().optional(),
   jitterWindow: z.int().optional(),
@@ -595,13 +599,27 @@ export const zMembership = z.object({
 /**
  * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
-export const zInviteOutcome = z.object({
-  email: z.email().min(4).max(255),
-  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined']),
-  invitedAt: z.string().optional(),
-  declinedAt: z.string().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-});
+export const zInviteOutcome = z.union([
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['invite', 'add']),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['resend']),
+    invitedAt: z.string(),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['declined']),
+    declinedAt: z.string(),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['member']),
+    role: z.enum(['admin', 'member']),
+  }),
+]);
 
 /**
  * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
@@ -941,8 +959,8 @@ export const zBatchCreateAttachmentsBody = z
         converted: z.string().max(2048).optional(),
         waveform: z.string().max(2048).optional(),
       }),
-      groupId: z.uuid().nullish(),
-      convertedContentType: z.string().max(255).nullish(),
+      groupId: z.uuid().optional(),
+      convertedContentType: z.string().max(255).optional(),
       linkCard: zLinkCard.optional(),
       draft: z.boolean().optional(),
     }),
@@ -997,7 +1015,7 @@ export const zBatchUpdateAttachmentsResponse = zBatchRejections.and(
 );
 
 export const zLinkAttachmentKeysBody = z.object({
-  convertedContentType: z.string().max(255).nullish(),
+  convertedContentType: z.string().max(255).nullable(),
   keys: z.object({
     original: z.string().max(2048),
     preview: z.string().max(2048).optional(),

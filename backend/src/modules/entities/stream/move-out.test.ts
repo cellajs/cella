@@ -147,7 +147,7 @@ describe('sendMoveOuts', () => {
     await sendMoveOuts(updateEvent(rows));
 
     for (const { received } of admins) {
-      expect(received).toEqual([expect.objectContaining({ action: 'moveOut', channelId: org, afterSeq: null, untilSeq: null, rows: null })]);
+      expect(received).toEqual([expect.objectContaining({ action: 'moveOut', channelId: org, range: null, rows: null })]);
     }
     expect(author.received).toHaveLength(1);
     expect(author.received[0].rows?.map(({ subjectId }) => subjectId)).toEqual(ids.slice(0, 40));

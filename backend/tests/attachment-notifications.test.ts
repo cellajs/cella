@@ -111,7 +111,7 @@ describe('Attachment mentions (template notification source)', async () => {
     activityId: `act:${generateId()}`,
     actorId: writer,
     changedFields,
-    rowData: { id: subjectId, organizationId: tenant.organization.id },
+    rowData: { id: subjectId, organizationId: tenant.organization.id, createdBy: null },
   });
 
   const productEvent = (rows: ActivityRow[], action: 'create' | 'update' = 'update'): ProductActivityEvent =>

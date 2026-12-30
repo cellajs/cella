@@ -201,7 +201,7 @@ function tokenRequestAssertion(): string | undefined {
 async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
   if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
-  if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
+  if (found?.account.status !== 'active' || !found.client.requestedScopes.length) return undefined;
 
   const signer = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
   const jwks: JSONWebKeySet = await loadLtiKeySet(signer, kidOf(assertion)).catch((err) => {

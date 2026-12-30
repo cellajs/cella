@@ -2622,7 +2622,7 @@
                   }
                 }
               },
-              "required": ["id"]
+              "required": ["id", "transports"]
             }
           }
         },
@@ -3145,13 +3145,20 @@
             "type": "string",
             "description": "Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active."
           },
-          "afterSeq": {
-            "type": ["integer", "null"],
-            "description": "One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
-          },
-          "untilSeq": {
-            "type": ["integer", "null"],
-            "description": "Highest `seq` of the changed rows. `null` exactly when `afterSeq` is."
+          "range": {
+            "type": ["object", "null"],
+            "properties": {
+              "afterSeq": {
+                "type": "integer",
+                "description": "One below the lowest `seq` of the changed rows."
+              },
+              "untilSeq": {
+                "type": "integer",
+                "description": "Highest `seq` of the changed rows."
+              }
+            },
+            "required": ["afterSeq", "untilSeq"],
+            "description": "Bounds of a range fetch that returns the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
           },
           "rows": {
             "type": ["array", "null"],
@@ -3175,7 +3182,7 @@
             "description": "Server-suggested jitter window in milliseconds, 20 per open stream that gets the frame, scaled by load. A client spreads a background range fetch over it, clamped to its priority tier bounds, and reads a lane again no sooner than about a tenth of it after its last read."
           }
         },
-        "required": ["action", "productType", "organizationId", "channelId", "path", "afterSeq", "untilSeq", "rows", "jitterWindow"],
+        "required": ["action", "productType", "organizationId", "channelId", "path", "range", "rows", "jitterWindow"],
         "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.",
         "example": {
           "action": "update",
@@ -3183,8 +3190,10 @@
           "organizationId": "d00f807b-dcd4-4167-ba73-ee3fdf380db7",
           "channelId": "1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "path": "d00f807b-dcd4-4167-ba73-ee3fdf380db7/1d010285-4b76-4313-9edf-b8e38e2cac8f",
-          "afterSeq": 39,
-          "untilSeq": 40,
+          "range": {
+            "afterSeq": 39,
+            "untilSeq": 40
+          },
           "rows": [
             {
               "subjectId": "4c1cf69d-cf07-4b90-9f83-9f22945d7043",
@@ -3203,11 +3212,12 @@
             "description": "Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`)."
           },
           "organizationId": {
-            "type": ["string", "null"]
+            "type": "string",
+            "description": "ID of the organization the signal is about. Omitted for a signal about the user alone, such as `notification.read`."
           },
           "subjectId": {
-            "type": ["string", "null"],
-            "description": "ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization."
+            "type": "string",
+            "description": "ID of the specific row targeted by the signal. Omitted when the signal applies to a channel or the entire organization."
           },
           "channelId": {
             "type": "string",
@@ -3223,7 +3233,7 @@
             "description": "Server-suggested jitter window in milliseconds to stagger client refreshes, scaled by the number of open streams the signal goes to. Omitted for a signal to one user."
           }
         },
-        "required": ["type", "organizationId", "subjectId"],
+        "required": ["type"],
         "description": "Live `signal` event delivered on `/me/stream` for non-product changes such as memberships or inbox items. Registered handlers refetch affected state through the regular API.",
         "example": {
           "type": "membership.changed",
@@ -3906,31 +3916,89 @@
         "x-tags": ["data", "memberships", "cella"]
       },
       "InviteOutcome": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "minLength": 4,
-            "maxLength": 255
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["invite", "add"],
+                "description": "`invite`: new invitation. `add`: existing organization member added immediately."
+              }
+            },
+            "required": ["email", "outcome"]
           },
-          "outcome": {
-            "type": "string",
-            "enum": ["invite", "resend", "add", "member", "declined"],
-            "description": "`invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`."
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["resend"],
+                "description": "Existing invitation, resent unless rate-limited within the day."
+              },
+              "invitedAt": {
+                "type": "string",
+                "description": "When the channel first invited the address."
+              }
+            },
+            "required": ["email", "outcome", "invitedAt"]
           },
-          "invitedAt": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["declined"],
+                "description": "Previously declined, and blocked until cleanup after `retention.declinedInvitationHoldDays`."
+              },
+              "declinedAt": {
+                "type": "string",
+                "description": "When the invitee declined."
+              }
+            },
+            "required": ["email", "outcome", "declinedAt"]
           },
-          "declinedAt": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string",
-            "enum": ["admin", "member"]
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["member"],
+                "description": "Already a member, skipped."
+              },
+              "role": {
+                "type": "string",
+                "enum": ["admin", "member"],
+                "description": "The role the member holds, which an invite never changes."
+              }
+            },
+            "required": ["email", "outcome", "role"]
           }
-        },
-        "required": ["email", "outcome"],
+        ],
         "description": "Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.",
         "example": {
           "email": "p.okafor@example.net",
@@ -5803,13 +5871,14 @@
                       "description": "Storage keys by variant name; only generated variants are present, and links have none."
                     },
                     "groupId": {
-                      "type": ["string", "null"],
-                      "format": "uuid"
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "ID shared by the files of one upload; omit for a single file."
                     },
                     "convertedContentType": {
-                      "type": ["string", "null"],
+                      "type": "string",
                       "maxLength": 255,
-                      "description": "MIME type of the server-converted variant, or null if none."
+                      "description": "MIME type of the server-converted variant; omit without one."
                     },
                     "linkCard": {
                       "$ref": "#/components/schemas/LinkCard"
@@ -6441,7 +6510,7 @@
                     "required": ["original"]
                   }
                 },
-                "required": ["keys"]
+                "required": ["convertedContentType", "keys"]
               }
             }
           }

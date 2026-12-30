@@ -27,8 +27,6 @@ interface InviteView {
   checking?: boolean;
 }
 
-const day = (date?: string | number) => (date ? dateShort(date, 'day') : '');
-
 interface OutcomeViewOptions {
   /** Only addresses not emailed yet get an email, on publish. */
   draft?: boolean;
@@ -63,7 +61,7 @@ export function useInviteCheck(
     if (outcome) {
       const view = outcomeView(outcome, t, { draft });
       // An invite never changes a member's role: the chip states the role they keep
-      if (outcome.outcome === 'member' && outcome.role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
+      if (outcome.outcome === 'member' && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite.keeps_role', { role: t(`c:${outcome.role}`) }));
       }
       add(email, view);
@@ -90,15 +88,13 @@ function unparsedView(text: string, t: TFunction): InviteView {
 export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView {
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale
-    const word = outcome.role
-      ? t('c:invite.already_role', { role: t(`c:${outcome.role}`), context: outcome.role })
-      : t('c:invite.already_role_member');
+    const word = t('c:invite.already_role', { role: t(`c:${outcome.role}`), context: outcome.role });
     return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite.left_out')), fact: lowercaseLabel(word) };
   }
   if (outcome?.outcome === 'declined') {
     const { declinedAt } = outcome;
-    const word = t('c:invite.declined_on', { date: day(declinedAt) });
-    const note = lowercaseLabel(t('c:invite.no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
+    const word = t('c:invite.declined_on', { date: dateShort(declinedAt, 'day') });
+    const note = lowercaseLabel(t('c:invite.no_email_until', { date: dateShort(declineHoldEnd(declinedAt), 'day') }));
     return { group: 'out', variant: 'warning', word, note, fact: note };
   }
   if (outcome?.outcome !== 'resend') {
@@ -106,7 +102,7 @@ export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { 
     return { group: 'new', variant: 'success', word: t('c:new'), note };
   }
 
-  const word = t('c:invite.invited_on', { date: day(outcome.invitedAt) }).trim();
+  const word = t('c:invite.invited_on', { date: dateShort(outcome.invitedAt, 'day') });
   const note = lowercaseLabel(t(draft ? 'c:invite.before_publish' : 'c:invite.emailed_again'));
   return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
 }

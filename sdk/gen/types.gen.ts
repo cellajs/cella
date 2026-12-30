@@ -411,7 +411,7 @@ export type PasskeyChallenge = {
   challenge: string;
   credentials: Array<{
     id: string;
-    transports?: Array<string>;
+    transports: Array<string>;
   }>;
 };
 
@@ -573,13 +573,18 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.
+   * Bounds of a range fetch that returns the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.
    */
-  afterSeq: number | null;
-  /**
-   * Highest `seq` of the changed rows. `null` exactly when `afterSeq` is.
-   */
-  untilSeq: number | null;
+  range: {
+    /**
+     * One below the lowest `seq` of the changed rows.
+     */
+    afterSeq: number;
+    /**
+     * Highest `seq` of the changed rows.
+     */
+    untilSeq: number;
+  } | null;
   /**
    * Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none.
    */
@@ -604,11 +609,14 @@ export type StreamSignal = {
    * Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`).
    */
   type: string;
-  organizationId: string | null;
   /**
-   * ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization.
+   * ID of the organization the signal is about. Omitted for a signal about the user alone, such as `notification.read`.
    */
-  subjectId: string | null;
+  organizationId?: string;
+  /**
+   * ID of the specific row targeted by the signal. Omitted when the signal applies to a channel or the entire organization.
+   */
+  subjectId?: string;
   /**
    * ID of the channel whose members or invitations changed. Omitted when the signal identifies a row or covers the organization.
    */
@@ -861,16 +869,47 @@ export type Membership = {
 /**
  * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
-export type InviteOutcome = {
-  email: string;
-  /**
-   * `invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`.
-   */
-  outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
-  invitedAt?: string;
-  declinedAt?: string;
-  role?: 'admin' | 'member';
-};
+export type InviteOutcome =
+  | {
+      email: string;
+      /**
+       * `invite`: new invitation. `add`: existing organization member added immediately.
+       */
+      outcome: 'invite' | 'add';
+    }
+  | {
+      email: string;
+      /**
+       * Existing invitation, resent unless rate-limited within the day.
+       */
+      outcome: 'resend';
+      /**
+       * When the channel first invited the address.
+       */
+      invitedAt: string;
+    }
+  | {
+      email: string;
+      /**
+       * Previously declined, and blocked until cleanup after `retention.declinedInvitationHoldDays`.
+       */
+      outcome: 'declined';
+      /**
+       * When the invitee declined.
+       */
+      declinedAt: string;
+    }
+  | {
+      email: string;
+      /**
+       * Already a member, skipped.
+       */
+      outcome: 'member';
+      /**
+       * The role the member holds, which an invite never changes.
+       */
+      role: 'admin' | 'member';
+    };
 
 /**
  * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
@@ -1460,11 +1499,14 @@ export type BatchCreateAttachmentsData = {
       converted?: string;
       waveform?: string;
     };
-    groupId?: string | null;
     /**
-     * MIME type of the server-converted variant, or null if none.
+     * ID shared by the files of one upload; omit for a single file.
      */
-    convertedContentType?: string | null;
+    groupId?: string;
+    /**
+     * MIME type of the server-converted variant; omit without one.
+     */
+    convertedContentType?: string;
     linkCard?: LinkCard;
     /**
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
@@ -1604,7 +1646,7 @@ export type LinkAttachmentKeysData = {
     /**
      * MIME type of the server-converted variant, or null if none.
      */
-    convertedContentType?: string | null;
+    convertedContentType: string | null;
     keys: {
       original: string;
       preview?: string;

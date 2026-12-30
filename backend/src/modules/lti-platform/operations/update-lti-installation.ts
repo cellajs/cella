@@ -52,7 +52,7 @@ function requireFieldsRequested({ client }: Pick<LtiInstallationRecord, 'client'
 
 /** Rejects any scope not requested by the LTI tool or unsupported by the platform with 400 `lti_scope_not_grantable`. */
 function requireScopesGrantable({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) {
-  const rejected = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
+  const rejected = grantedScopes.find((scope) => !client.requestedScopes.includes(scope) || scope !== ltiNrps.accessScope);
   if (rejected) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: rejected } });
 }
 

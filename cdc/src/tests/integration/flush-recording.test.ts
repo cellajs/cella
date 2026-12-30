@@ -241,7 +241,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
 
     // No template row can move: the parsed change gets the mark of one by hand.
     const moved = await rename('moved');
-    moved.result.movedFrom = { id, organizationId };
+    moved.result.movedFrom = { id, organizationId, createdBy: null };
     await recordFlush([[moved]]);
 
     const movedSeq = await seqOf(id);

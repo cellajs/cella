@@ -49,7 +49,7 @@ export async function linkAttachmentKeysOp(
       values: {
         keys,
         ...(storedSize === null ? {} : { size: storedSize }),
-        convertedContentType: convertedContentType || null,
+        convertedContentType,
         ...updateStamps(actorId),
       },
     });

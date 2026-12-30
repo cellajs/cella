@@ -20,20 +20,19 @@ export function handleStreamChange(change: StreamChange): void {
 }
 
 function handleProductChange(change: StreamChange): void {
-  const { productType, action, organizationId, channelId, path, afterSeq, untilSeq, rows, jitterWindow } = change;
-  const hasRange = afterSeq !== null && untilSeq !== null;
+  const { productType, action, organizationId, channelId, path, range, rows, jitterWindow } = change;
 
   // Created rows, updated rows and the tombstones of soft deletes.
-  if (hasRange) enqueueRange({ productType, organizationId, path, afterSeq, untilSeq, hasCreates: action === 'create', jitterWindow });
+  if (range) enqueueRange({ productType, organizationId, path, ...range, hasCreates: action === 'create', jitterWindow });
 
   if (rows) {
     const goneIds = rows.filter(({ seq }) => seq === null).map(({ subjectId }) => subjectId);
     if (goneIds.length > 0) removeRows(change, goneIds);
-    if (action === 'delete' && hasRange) {
+    if (action === 'delete' && range) {
       const ids = rows.filter(({ seq }) => seq !== null).map(({ subjectId }) => subjectId);
       emitRowsRemoved({ productType, organizationId, channelId, ids, softDeleted: true });
     }
-  } else if (!hasRange) {
+  } else if (!range) {
     invalidateUndelivered(productType, organizationId, path, true);
     if (action === 'delete' || action === 'moveOut') removeEntityDetailsBelow(productType, channelId ?? organizationId);
   }

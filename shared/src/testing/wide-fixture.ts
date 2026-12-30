@@ -71,4 +71,4 @@ export const wideRow = (input: {
   createdBy?: string | null;
   channelIds: Partial<Record<WideChannelType, string | null>>;
   fields?: Record<string, unknown>;
-}): RowToCheck => ({ ...input }) as RowToCheck;
+}): RowToCheck => ({ createdBy: null, ...input }) as RowToCheck;

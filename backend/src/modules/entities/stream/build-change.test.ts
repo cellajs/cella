@@ -14,7 +14,7 @@ const row = (id: string, seq?: number): ActivityRow => ({
   activityId: `act-${id}`,
   actorId: null,
   changedFields: null,
-  rowData: { ...orgHome, id, organizationId: org },
+  rowData: { ...orgHome, id, organizationId: org, createdBy: null },
   seq,
 });
 
@@ -31,10 +31,10 @@ describe('buildStreamChange: the rows and the range of a frame', () => {
   it.each([
     ['rows out of order', [row('a1', 9), row('a2', 7)], { afterSeq: 6, untilSeq: 9 }],
     ['one of two rows without a seq', [row('a1', 9), row('a2')], { afterSeq: 8, untilSeq: 9 }],
-    ['rows without a seq', [row('a1'), row('a2')], { afterSeq: null, untilSeq: null }],
+    ['rows without a seq', [row('a1'), row('a2')], null],
   ])('lists every row, and the range of those with a seq: %s', (_case, rows, range) => {
     const listed = rows.map(({ rowData, seq }) => ({ subjectId: rowData.id, seq: seq ?? null }));
-    expect(buildStreamChange(eventOf('delete', rows), rows, 1)).toMatchObject({ ...range, rows: listed });
+    expect(buildStreamChange(eventOf('delete', rows), rows, 1)).toMatchObject({ range, rows: listed });
   });
 
   it('lists as many rows as the cap, and past it none: the range alone', () => {
@@ -43,26 +43,24 @@ describe('buildStreamChange: the rows and the range of a frame', () => {
     expect(frameOf(rowsOf(maxStreamChangeRows, seqOf)).rows).toHaveLength(maxStreamChangeRows);
     expect(frameOf(rowsOf(maxStreamChangeRows + 1, seqOf))).toMatchObject({
       rows: null,
-      afterSeq: 99,
-      untilSeq: 100 + maxStreamChangeRows * 2,
+      range: { afterSeq: 99, untilSeq: 100 + maxStreamChangeRows * 2 },
     });
   });
 
   it('must not give a range past the cap that misses a row without a seq', () => {
     const rows = rowsOf(maxStreamChangeRows + 1, (index) => (index === 0 ? undefined : index));
 
-    expect(buildStreamChange(eventOf('delete', rows), rows, 1)).toMatchObject({ rows: null, afterSeq: null, untilSeq: null });
+    expect(buildStreamChange(eventOf('delete', rows), rows, 1)).toMatchObject({ rows: null, range: null });
   });
 });
 
 describe('buildMoveOut', () => {
   it('gives no seq and no range, although the moved rows have a seq: the subscriber may read none of them', () => {
-    const moved = { ...row('a1', 7), movedFrom: { ...orgHome, id: 'a1', organizationId: org } };
+    const moved = { ...row('a1', 7), movedFrom: { ...orgHome, id: 'a1', organizationId: org, createdBy: null } };
 
     expect(buildMoveOut(eventOf('update', [moved]), [moved], 1)).toMatchObject({
       action: 'moveOut',
-      afterSeq: null,
-      untilSeq: null,
+      range: null,
       rows: [{ subjectId: 'a1', seq: null }],
     });
   });

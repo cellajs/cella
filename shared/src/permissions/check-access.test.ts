@@ -22,7 +22,7 @@ const binding: Binding = {
 
 // The fields hold only what the checks read: a full row of the entity type is not needed.
 const row = (id = 'a1'): RowToCheck =>
-  ({ entityType: 'attachment', id, channelIds, fields: { createdBy: 'u1', ...existingRowColumns('attachment') } }) as never;
+  ({ entityType: 'attachment', id, createdBy: 'u1', channelIds, fields: existingRowColumns('attachment') }) as never;
 
 const admin = (scopes: readonly AccessScope[] | null): Access => ({ actorId: 'u1', bindings: [binding], scopes });
 

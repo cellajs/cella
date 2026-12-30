@@ -15,8 +15,7 @@ export const mockStreamChange = (key = 'stream-change:default') =>
       organizationId,
       channelId,
       path: `${organizationId}/${channelId}`,
-      afterSeq: seq - 1,
-      untilSeq: seq,
+      range: { afterSeq: seq - 1, untilSeq: seq },
       rows: [{ subjectId: mockUuid(), seq }],
       jitterWindow: 4000,
     };

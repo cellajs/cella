@@ -59,6 +59,7 @@ const createRows = (count: number): RowToCheck[] =>
   Array.from({ length: count }, (_, i) => ({
     entityType: 'attachment' as const,
     id: `attachment${i}`,
+    createdBy: null,
     channelIds: { organization: `org${i % 20}` },
     fields: existingRowColumns('attachment'),
   }));

@@ -35,7 +35,7 @@ interface CountInvitationSeatsOpts {
 export async function findInvitationsByEmails(ctx: DbContext, { emails, channelId }: { emails: string[]; channelId: string }) {
   if (!emails.length) return [];
   return ctx.var.db
-    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'declinedAt', 'createdAt']))
+    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'statusChangedAt', 'createdAt']))
     .from(invitationsTable)
     .where(and(eq(invitationsTable.channelId, channelId), inArray(invitationsTable.email, emails)));
 }

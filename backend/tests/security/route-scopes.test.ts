@@ -26,7 +26,7 @@ describe('Route scopes', async () => {
   it('passes a key whose scope covers the route, which then meets the missing row (positive control)', async () => {
     const { organization, headers } = await keysIn(['attachment:write']);
     const path = { organizationId: organization.id, attachmentId: generateId() };
-    const { response } = await call(linkAttachmentKeys, { path, body: { keys: { original: 'x' } }, headers: headers[0] });
+    const { response } = await call(linkAttachmentKeys, { path, body: { keys: { original: 'x' }, convertedContentType: null }, headers: headers[0] });
     expect(response.status).toBe(404);
   });
 

@@ -74,6 +74,6 @@ export function ltiLaunchRoles({ personId, memberships, link, channel }: LtiLaun
       ? ltiRolesIn(personId, membership, link.channelType, channel)
       : ltiRolesFor(link.channelType, canIn(personId, memberships, link.channelType, channel), membership?.role ?? null);
   const organizationMembership = membershipIn(link.organizationId);
-  const can = organizationMembership && canIn(personId, [organizationMembership], 'organization', { id: link.organizationId });
+  const can = organizationMembership && canIn(personId, [organizationMembership], 'organization', { id: link.organizationId, createdBy: null });
   return [...contextRoles, ...ltiInstitutionRolesFor(can ?? (() => false), organizationMembership?.role ?? null)];
 }

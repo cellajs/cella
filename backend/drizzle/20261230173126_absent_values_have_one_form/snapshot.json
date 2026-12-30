@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "4b3f7e01-a5e6-41b1-b87c-0b87b44141f9",
+  "id": "066a0a8c-6c5d-4f2f-b026-b9ef71d16cb7",
   "prevIds": [
     "89e37384-8180-4dd5-bcc7-188308c1851c"
   ],
@@ -30,6 +30,25 @@
       "statementTarget": [
         "column",
         "public",
+        "passkeys",
+        "transports"
+      ],
+      "writes": [
+        "s|colprop|public.passkeys.transports.notNull",
+        "s|colprop|public.passkeys.transports.default"
+      ],
+      "reads": [
+        "n|tbl|public.passkeys",
+        "n|sch|public",
+        "n|col|public.passkeys.transports"
+      ],
+      "sqlHash": "c9cbdcad775595d2"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
         "bundles",
         "description"
       ],
@@ -42,6 +61,25 @@
         "n|col|public.bundles.description"
       ],
       "sqlHash": "13b6867bdc85dc08"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "oauth_clients",
+        "requested_scopes"
+      ],
+      "writes": [
+        "s|colprop|public.oauth_clients.requested_scopes.notNull",
+        "s|colprop|public.oauth_clients.requested_scopes.default"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public",
+        "n|col|public.oauth_clients.requested_scopes"
+      ],
+      "sqlHash": "8cd610de10b64808"
     }
   ],
   "deltas": [
@@ -54,9 +92,25 @@
     },
     {
       "op": "alter",
+      "key": "columns\u0000[\"public\",\"passkeys\",\"transports\"]",
+      "set": {
+        "notNull": true,
+        "default": "'{}'"
+      }
+    },
+    {
+      "op": "alter",
       "key": "columns\u0000[\"public\",\"bundles\",\"description\"]",
       "set": {
         "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"oauth_clients\",\"requested_scopes\"]",
+      "set": {
+        "notNull": true,
+        "default": "'{}'"
       }
     },
     {

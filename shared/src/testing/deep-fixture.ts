@@ -98,7 +98,7 @@ export const deepRow = (input: {
   createdBy?: string | null;
   channelIds: Partial<Record<DeepChannelType, string | null>>;
   fields?: Record<string, unknown>;
-}): RowToCheck => ({ ...input }) as RowToCheck;
+}): RowToCheck => ({ createdBy: null, ...input }) as RowToCheck;
 
 /** Rules with one read cell of `entityType` per channel level and role, written as data: `readValue` decides each cell. */
 export function deepReadRules(

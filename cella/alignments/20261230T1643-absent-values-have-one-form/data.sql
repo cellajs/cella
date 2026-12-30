@@ -24,3 +24,6 @@ BEGIN
     EXECUTE format('ALTER TABLE %s ALTER COLUMN path SET NOT NULL', entity_table);
   END LOOP;
 END $$;--> statement-breakpoint
+-- A passkey that reported no transports, and an OAuth client that asked for no scopes, hold the empty list.
+UPDATE "passkeys" SET "transports" = '{}' WHERE "transports" IS NULL;--> statement-breakpoint
+UPDATE "oauth_clients" SET "requested_scopes" = '{}' WHERE "requested_scopes" IS NULL;--> statement-breakpoint

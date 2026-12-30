@@ -165,7 +165,7 @@ describe('channel.deleted', () => {
   it('missed while away, it identifies no channel: the lists of every type below a channel are invalidated, and no row is dropped', () => {
     primeCache();
 
-    handleChannelDeleted(signal({ subjectId: null }));
+    handleChannelDeleted(signal({ subjectId: undefined }));
 
     expect(idsOf(homeOfP1)).toEqual(['t1', 't2']);
     for (const key of [homeOfP1, homeOfP2, acrossProjects]) expect(isInvalidated(key)).toBe(true);

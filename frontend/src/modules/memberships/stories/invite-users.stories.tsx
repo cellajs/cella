@@ -3,6 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import { useState } from 'react';
+import type { InviteOutcome } from 'sdk';
 import { hierarchy } from 'shared';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { unsavedStore } from '~/modules/common/form/unsaved-store';
@@ -72,7 +73,12 @@ const meta = {
       const json = (data: unknown) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 
       const known: Record<string, 'member' | 'resend'> = parameters.known;
-      const outcomes = body.emails.map((email: string) => ({ email, outcome: known[email] ?? 'invite' }));
+      const outcomeOf = (email: string): InviteOutcome => {
+        if (known[email] === 'member') return { email, outcome: 'member', role: hierarchy.getLeastPrivilegedRole('organization') };
+        if (known[email] === 'resend') return { email, outcome: 'resend', invitedAt: '2026-10-20T09:12:00.000Z' };
+        return { email, outcome: 'invite' };
+      };
+      const outcomes = body.emails.map(outcomeOf);
       if (url.pathname.endsWith('/members:check-invite')) return json({ outcomes });
 
       requests.push({ path: url.pathname, search: url.search, body });

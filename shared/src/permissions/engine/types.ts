@@ -21,8 +21,8 @@ export interface RowToCheck {
   /** `user`: a person seen through one membership row, with `channelIds` of that row's channel. @see row-to-check.ts */
   entityType: EntityType;
   id?: string;
-  /** Creator ID used by the built-in `own` condition. */
-  createdBy?: string | null;
+  /** Who the `own` condition and the draft rule compare the actor with; null for a row nobody is known to have created. */
+  createdBy: string | null;
   channelIds: AncestorChannelIds;
   /** This row's fields that row conditions read: row-local rules let the JS check, SQL and stream dispatch agree. */
   fields?: Record<string, unknown>;
