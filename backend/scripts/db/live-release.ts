@@ -18,12 +18,14 @@ export const git = (...args: string[]): string => execFileSync('git', args, { cw
 /**
  * The release production's database is on. A release tag alone does not tell: its deploy may have failed.
  * An outage does not block the release that repairs it: the newest tag stands in while production does not respond.
- * @returns A commit or a tag; undefined for an app without a production environment.
+ * @returns A commit or a tag; undefined for an app without a production environment, or before its first release.
  */
 export async function findLiveRelease(): Promise<string | undefined> {
   if (!existsSync(join(repoRoot, productionStackFile))) return undefined;
   const served = await fetchServedCommit();
   if (served) return served;
+  // Production is installed before the first release is tagged, and its database is empty until that release deploys.
+  if (!git('tag', '--merged', 'HEAD')) return undefined;
   const tag = git('describe', '--tags', '--abbrev=0');
   console.warn(`${appConfig.productionUrl} does not respond with its release: ${tag}, the newest release tag, stands in`);
   return tag;
