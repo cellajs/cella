@@ -53,16 +53,16 @@ const meta = {
     unsavedStore.getState().reset();
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
-      invite_add_to_list: 'Add to list',
-      invite_mode_bulk: 'Paste a list',
-      invite_mode_email: 'By email',
-      invite_mode_search: 'Search people',
-      invite_already_listed: '{{address}} is already in the list.',
-      invite_result_invited: '{{count}} invited',
-      invite_state_not_address: 'Not an address',
-      invite_summary_fix: '{{count}} to fix',
-      invite_summary_new_role: '{{count}} new {{role, lowercase}}',
-      invite_summary_out: '{{count}} left out',
+      'invite.add_to_list': 'Add to list',
+      'invite.bulk': 'Paste a list',
+      'invite.email': 'By email',
+      'invite.search': 'Search people',
+      'invite.already_listed': '{{address}} is already in the list.',
+      'invite.invited_count': '{{count}} invited',
+      'invite.not_address': 'Not an address',
+      'invite.fix_count': '{{count}} to fix',
+      'invite.new_count': '{{count}} new {{role, lowercase}}',
+      'invite.out_count': '{{count}} left out',
       join_as: 'Join as',
     });
     const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {

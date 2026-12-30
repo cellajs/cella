@@ -69,6 +69,7 @@ export function SessionTile({ session, isCurrentDevice, showNewDevice, onRevoke,
           )}
         </>
       }
+      wrapMeta
       meta={
         <>
           {session.ipRegionCode && (

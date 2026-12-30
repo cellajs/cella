@@ -51,7 +51,8 @@ export const buttonVariants = cva(
       {
         variant: ['default', 'brand', 'destructive', 'success', 'info', 'warning'],
         soft: true,
-        className: 'soft-text border-(--intent-color)/40 bg-(--intent-color)/18 hover:border-(--intent-color) hover:bg-(--intent-color)/26',
+        // An opaque tint keeps the text at 4.5:1 under the pointer and on a tinted alert
+        className: 'soft-bg soft-text hover:bg-hover-layer border-(--intent-color)/40 hover:border-(--intent-color)',
       },
       { variant: 'default', soft: false, className: 'bg-primary text-primary-foreground hover:bg-primary/80' },
       { variant: 'brand', soft: false, className: 'bg-brand text-brand-foreground hover:bg-brand/80' },

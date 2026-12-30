@@ -155,7 +155,8 @@ export function JsonNode({ value, path, keyName, depth, visualDepth }: JsonNodeP
             isExpandable
               ? cn(
                   labelRowClass,
-                  'group/node hover:bg-hover relative -mx-1 -my-px w-fit cursor-pointer gap-x-0.5 rounded py-px',
+                  // 24px lines, the least a row of toggles may measure
+                  'group/node hover:bg-hover relative -mx-1 -my-px w-fit cursor-pointer gap-x-0.5 rounded py-px leading-6',
                   enableClipboard ? 'pe-6' : 'pr-1',
                 )
               : labelRowClass
@@ -170,7 +171,7 @@ export function JsonNode({ value, path, keyName, depth, visualDepth }: JsonNodeP
                 type="button"
                 aria-expanded={isExpanded}
                 aria-label={t(isExpanded ? 'c:collapse' : 'c:expand')}
-                className="focus-effect me-0.5 inline-flex h-lh w-4 shrink-0 cursor-pointer items-center justify-center self-start rounded opacity-60 focus-visible:opacity-100"
+                className="focus-effect -ms-1.5 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center self-start rounded opacity-60 focus-visible:opacity-100"
               >
                 <ChevronRightIcon className={cn('size-3.5 transition-transform', isExpanded && 'rotate-90')} />
               </button>

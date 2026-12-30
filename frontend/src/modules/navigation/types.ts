@@ -54,6 +54,10 @@ export interface MenuSectionOptions {
   entityType: ChannelEntityType;
   /** `organizationId` is set when the create flow starts from one organization's menu sheet. */
   createAction?: (ref: RefObject<HTMLButtonElement | null>, organizationId?: string) => void;
+  /** Whether `organization` takes new channels of this type, beside the person's grant to create one; absent, the grant alone decides. */
+  createsIn?: (organization: UserMenuItem) => boolean;
+  /** Says what fills an empty section; a section with one stays in the menu of a person who may create nothing in it. */
+  emptyText?: TKey;
   icon?: IconComponent;
   /** Rows at sub-row size, for a section listing a type that another section nests as sub-rows. */
   compact?: true;

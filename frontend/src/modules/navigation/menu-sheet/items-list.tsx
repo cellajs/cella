@@ -83,10 +83,11 @@ function SubmenuGroup({ submenu, itemId, group }: SubmenuGroupProps) {
 
 export function MenuSheetNoItems({ entityType }: { entityType: ChannelEntityType }) {
   const { t } = useTranslation();
+  const description = getMenuSection(entityType)?.emptyText;
 
   return (
     <li>
-      <ContentPlaceholder size="sm" title="c:no_resource_yet" titleOptions={{ resource: t(entityType, { count: 0 }) }} />
+      <ContentPlaceholder size="sm" title="c:no_resource_yet" titleOptions={{ resource: t(entityType, { count: 0 }) }} description={description} />
     </li>
   );
 }

@@ -125,15 +125,15 @@ export default defineA11yBase({
     { id: 'search-sheet', overlay: true, path: '/home', auth: true, open: openSearchSheet },
     { id: 'account-sheet', overlay: true, path: '/home', auth: true, open: openAccountSheet },
     {
+      // No `forms`: its submit button is disabled until the list holds an address, and an empty form cannot be sent
       id: 'invite-dialog',
       overlay: true,
       path: '{org}/organization/members',
       auth: true,
-      forms: ['required'],
       open: async (page) => {
         await page.getByRole('button', { name: 'Invite' }).click();
         await settle(page);
-        await page.getByRole('button', { name: /invite with email/i }).click();
+        await page.getByRole('button', { name: /by email/i }).click();
         await settle(page);
       },
     },

@@ -65,7 +65,7 @@ export const ShouldOpenAndToggleLanguage: Story = {
   },
   play: async ({ canvasElement, step }) => {
     const body = within(canvasElement.ownerDocument.body);
-    const trigger = await body.findByRole('combobox', { name: /select.languages/i });
+    const trigger = await body.findByRole('combobox', { name: /select_resource/ });
     // With one language there is nothing to choose
     if (appConfig.languageCodes.length < 2) return expect(trigger).toBeDisabled();
 
