@@ -129,7 +129,7 @@ describe('sendProductMessagesToApi', () => {
     sendProductMessagesToApi('attachment', [inOrg('org-b', 10), moved]);
 
     const [unmoved, movedRow] = sent()[0].rows;
-    expect(unmoved).not.toHaveProperty('movedFrom');
+    expect(unmoved.movedFrom).toBeUndefined();
     expect(movedRow.movedFrom).toEqual({ id: 'entity-11', organizationId: 'org-a' });
   });
 

@@ -342,7 +342,7 @@ function buildRequest(op: OpenApiOperation, spec: OpenApiSpec): GenRequest | und
   if (op.requestBody && !('$ref' in op.requestBody)) {
     const content = op.requestBody.content;
     const contentType = content ? pickContentType(content) : undefined;
-    const media = contentType ? content?.[contentType] : undefined;
+    const media = contentType ? content[contentType] : undefined;
     if (contentType && media?.schema) {
       request.body = { ...resolveSchema(media.schema, spec), contentType };
       if (op.requestBody.required) request.body.required = true;

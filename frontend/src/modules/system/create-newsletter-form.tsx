@@ -74,7 +74,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
 
   const [content, roles] = useWatch({ control: form.control, name: ['content', 'roles'] });
   const canSend = blocknoteHasContent(content) && roles.length > 0;
-  const sendingTest = isPending && variables?.query?.toSelf === true;
+  const sendingTest = isPending && variables.query?.toSelf === true;
 
   if (form.loading) return null;
 

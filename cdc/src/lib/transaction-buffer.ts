@@ -209,7 +209,7 @@ export class TransactionBuffer {
     // Entities are counted per organization: a row without one moves no entity count.
     if (!activity.organizationId) return;
     const cascadeCounts = this.cascadeCounts.getOrInsertComputed(activity.organizationId, () => new Map());
-    for (const { channelId, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData ?? null)) {
+    for (const { channelId, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData)) {
       const counts = Object.fromEntries(Object.entries(deltas).filter(([key]) => key.startsWith(entityCountPrefix)));
       if (Object.keys(counts).length > 0) mergeDelta(cascadeCounts, channelId, counts);
     }

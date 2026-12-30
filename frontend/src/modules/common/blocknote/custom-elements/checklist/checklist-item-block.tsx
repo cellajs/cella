@@ -73,9 +73,7 @@ export const checklistItemBlock = createReactBlockSpec(
   {
     meta: { isolating: false },
     render: ChecklistItemRender,
-    toExternalHTML: ({ block, contentRef }) => (
-      <ChecklistItemView checked={block.props.checked ?? false} contentRef={contentRef} input={{ readOnly: true }} />
-    ),
+    toExternalHTML: ({ block, contentRef }) => <ChecklistItemView checked={block.props.checked} contentRef={contentRef} input={{ readOnly: true }} />,
   },
   [checklistShortcutsExtension],
 );
@@ -84,7 +82,7 @@ type ChecklistItemRenderProps = ReactCustomBlockRenderProps<typeof checklistItem
 
 function ChecklistItemRender({ block, editor, contentRef }: ChecklistItemRenderProps) {
   const { toggles } = useExtensionState(checklistExtension, { editor });
-  const isChecked = block.props.checked ?? false;
+  const isChecked = block.props.checked;
 
   const handleToggle = () => {
     if (!toggles) return;

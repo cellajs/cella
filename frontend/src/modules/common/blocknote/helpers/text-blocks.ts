@@ -177,7 +177,7 @@ function firstMarkdownHeading(text: string) {
 function firstHtmlTitle(text: string) {
   const title = /<(title|h[1-3])\b[^>]*>([\s\S]*?)<\/\1>/i.exec(text.slice(0, nameScanChars))?.[2];
   // An inert document drops the tags and decodes entities such as `&amp;`
-  return title === undefined ? undefined : (new DOMParser().parseFromString(title, 'text/html').body.textContent ?? undefined);
+  return title === undefined ? undefined : new DOMParser().parseFromString(title, 'text/html').body.textContent;
 }
 
 /** Whether the editor can make nodes of every block: BlockNote throws on some tables its own parse makes. */
@@ -244,7 +244,7 @@ function parsedPaste(editor: CustomBlockNoteEditor, content: InsertedContent): I
 export function plainBlocks(content: InsertedContent): InsertedBlocks {
   if (content.type !== 'table') return paragraphs(content.text);
   const { body } = new DOMParser().parseFromString(content.html, 'text/html');
-  const captions = [...body.querySelectorAll('table > caption')].map((caption) => (caption.textContent ?? '').replace(/\s+/g, ' ').trim());
+  const captions = [...body.querySelectorAll('table > caption')].map((caption) => caption.textContent.replace(/\s+/g, ' ').trim());
   return [...paragraphs(captions.join('\n')), tableBlock(content.rows)];
 }
 

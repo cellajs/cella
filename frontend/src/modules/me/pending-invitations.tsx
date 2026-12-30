@@ -82,7 +82,7 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
             size="sm"
             variant={action === 'accept' ? 'success' : 'secondary'}
             disabled={isPending}
-            loading={isPending && variables?.action === action}
+            loading={isPending && variables.action === action}
             onClick={() => mutate({ invitationId: invitation.id, action }, action === 'accept' ? { onSuccess: open } : undefined)}
           >
             {t(`c:${action}`)}

@@ -33,14 +33,11 @@ export interface CdcReport {
  */
 export function gradeCdc(connected: boolean, report: CdcReport | null): HealthComponent {
   if (!connected) return { status: 'unhealthy', reason: 'cdc_disconnected' };
+  if (!report) return { status: 'degraded', reason: 'cdc_report_stale' };
 
-  const health = report?.health ?? null;
-  const stale = !report || report.ageMs > cdcReportStaleMs;
-  const ownReason = stale ? 'cdc_report_stale' : health ? null : 'cdc_report_unreadable';
-  const reasons = [...(ownReason ? [ownReason] : []), ...(health?.reasons ?? [])];
-
-  return {
-    status: worstStatus(health?.status ?? 'degraded', ownReason ? 'degraded' : 'healthy'),
-    reason: reasons.length ? reasons.join(',') : undefined,
-  };
+  const { health, ageMs } = report;
+  const stale = ageMs > cdcReportStaleMs;
+  if (!health) return { status: 'degraded', reason: stale ? 'cdc_report_stale' : 'cdc_report_unreadable' };
+  if (stale) return { status: worstStatus(health.status, 'degraded'), reason: ['cdc_report_stale', ...health.reasons].join(',') };
+  return { status: health.status, reason: health.reasons.join(',') || undefined };
 }

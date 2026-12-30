@@ -115,7 +115,7 @@ export function watchUploadsElsewhere(editor: AnyBlockNoteEditor, awareness: Awa
     const elsewhere = new Map<string, Uploader>();
     let claimsComplete = true;
     for (const [clientId, state] of awareness.getStates()) {
-      const claim: unknown = state?.[yjsUploadsField];
+      const claim: unknown = state[yjsUploadsField];
       if (!isClaim(claim)) continue;
       // Only a full list can leave blocks out; trusting `more` on a short list would hide every unfinished upload.
       if (claim.more && claim.blocks.length >= yjsMaxClaimedBlocks) claimsComplete = false;

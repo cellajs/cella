@@ -230,7 +230,7 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
       Promise.all([counting, fence.whenPassed()]).then(([, streamPassed]) => streamPassed),
       new Promise<boolean>((resolve) => {
         timer = setTimeout(() => resolve(false), verifyTimeoutMs);
-        timer.unref?.();
+        timer.unref();
       }),
     ]);
     if (fence.id !== fenceId) {
@@ -299,7 +299,7 @@ export function startCounterVerifySchedule(): void {
   scheduleTimer = setInterval(() => {
     void processSyncCounterRequests().catch((error) => log.warn('Sync counters schedule failed', { err: error }));
   }, requestPollMs);
-  scheduleTimer.unref?.();
+  scheduleTimer.unref();
 }
 
 /** Stops request polling; any in-flight operation finishes normally. */

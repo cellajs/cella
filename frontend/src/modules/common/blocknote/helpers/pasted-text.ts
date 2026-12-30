@@ -133,14 +133,14 @@ function soleElement(html: string): Extract<PastedContent, { type: 'table' | 'co
   const pre = sole('pre');
   if (!pre) return undefined;
   const named = pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] ?? pre.getAttribute('data-language');
-  const text = unixLines(pre.textContent ?? '');
+  const text = unixLines(pre.textContent);
   return { type: 'code', text, language: named ? codeBlockLanguage(named) : guessLanguage(sampleLines(text).filter((line) => line.trim())) };
 }
 
 // Keeps a cell's line breaks; any other run of white space becomes one space.
 function cellText(cell: HTMLTableCellElement) {
   for (const lineBreak of cell.querySelectorAll('br')) lineBreak.replaceWith('\u2028');
-  return (cell.textContent ?? '').replace(/\s+/g, (space) => (space.includes('\u2028') ? '\n' : ' ')).trim();
+  return cell.textContent.replace(/\s+/g, (space) => (space.includes('\u2028') ? '\n' : ' ')).trim();
 }
 
 // How much of a long paste the line rules read: its first lines decide for all of it.

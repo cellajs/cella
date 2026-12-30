@@ -15,8 +15,8 @@ export interface InvitePerson extends UserMinimalBase {
 const shouldDirty = { shouldDirty: true };
 
 export function useInviteList(form: InviteForm) {
-  const emails = useWatch({ control: form.control, name: 'emails' }) ?? [];
-  const unparsed = useWatch({ control: form.control, name: 'unparsed' }) ?? [];
+  const emails = useWatch({ control: form.control, name: 'emails' });
+  const unparsed = useWatch({ control: form.control, name: 'unparsed' });
   const typed = useWatch({ control: form.control, name: 'typed' }) ?? '';
   const pasted = useWatch({ control: form.control, name: 'pasted' }) ?? '';
   const picked = useWatch({ control: form.control, name: 'people' }) ?? [];
@@ -29,8 +29,8 @@ export function useInviteList(form: InviteForm) {
 
   const merge = (text: string, without?: string) => {
     const parsed = parseInviteText(text);
-    const held = form.getValues('emails') ?? [];
-    const others = (form.getValues('unparsed') ?? []).filter((item) => item !== without);
+    const held = form.getValues('emails');
+    const others = form.getValues('unparsed').filter((item) => item !== without);
     const newEmails = parsed.emails.filter((email) => !held.includes(email));
     form.setValue('emails', [...held, ...newEmails], shouldDirty);
     form.setValue('unparsed', [...new Set([...others, ...parsed.unparsed])], shouldDirty);

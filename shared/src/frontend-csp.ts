@@ -40,11 +40,11 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     s3Public: config.s3.publicCDNUrl,
     s3Private: config.s3.privateCDNUrl,
     // The browser posts its error and session reports to the DSN's origin.
-    monitoring: config.monitoring?.dsn ? originUnlessSelf(config.monitoring.dsn) : '',
+    monitoring: config.monitoring.dsn ? originUnlessSelf(config.monitoring.dsn) : '',
     // The contact map fetches its style, tiles, fonts and icons from each style URL's origin.
     maps: [
       ...new Set(
-        Object.values(config.mapStyleUrls ?? {})
+        Object.values(config.mapStyleUrls)
           .filter(Boolean)
           .map((url) => new URL(url).origin),
       ),

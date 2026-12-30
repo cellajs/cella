@@ -69,8 +69,8 @@ export function useTenantsColumns() {
       resizable: true,
       minWidth: 120,
       placeholderValue: '-',
-      renderCell: ({ row }) => row.organization && <HighlightText text={row.organization.slug} />,
-      exportValue: (row) => row.organization?.slug,
+      renderCell: ({ row }) => <HighlightText text={row.organization.slug} />,
+      exportValue: (row) => row.organization.slug,
     },
     {
       // One action per row: join an organization or open one you are in; on mobile only its icon shows.

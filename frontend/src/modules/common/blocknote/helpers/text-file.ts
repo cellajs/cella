@@ -85,7 +85,7 @@ function closedCut(html: string, body: HTMLElement) {
 function dropEmptyEnd(parent: Node) {
   const last = parent.lastChild;
   if (!(last instanceof Element) || /^(BR|HR|IMG)$/.test(last.tagName)) return;
-  if (last.textContent?.trim() || last.querySelector('br, hr, img')) return dropEmptyEnd(last);
+  if (last.textContent.trim() || last.querySelector('br, hr, img')) return dropEmptyEnd(last);
   last.remove();
   dropEmptyEnd(parent);
 }

@@ -15,7 +15,7 @@ export function startHealthReporter(): void {
   if (timer) return;
   wsClient.onOpen = sendHealthReport;
   timer = setInterval(sendHealthReport, healthReportIntervalMs);
-  timer.unref?.();
+  timer.unref();
 }
 
 /** Stops periodic health reporting at shutdown. */

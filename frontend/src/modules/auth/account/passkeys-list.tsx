@@ -56,7 +56,7 @@ export function PasskeysList() {
                 <PasskeyTile
                   passkey={passkey}
                   onDelete={handleDeletePasskey}
-                  loading={isPending && variables?.path.passkeyId === passkey.id}
+                  loading={isPending && variables.path.passkeyId === passkey.id}
                   locked={lastLocked}
                 />
               )}

@@ -56,7 +56,7 @@ export function useViewportRows<TRow>({
   const windowEnd = isMeasuring ? rowOverscanEndIdx : rows.length - 1;
   const gridTemplateRows =
     positions === null
-      ? (fixedTemplate ?? '')
+      ? fixedTemplate
       : buildTemplate(
           positions.map(({ height, estimate }, rowIdx) =>
             rowIdx >= windowStart && rowIdx <= windowEnd ? `minmax(${estimate}px,max-content)` : `${height}px`,

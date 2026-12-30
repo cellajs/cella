@@ -46,12 +46,7 @@ class AttachmentDownloadService {
   private processing = false;
   private wakeScheduled = false;
   private queueSubscription: Subscription | null = null;
-  private onlineUnsubscribe: (() => void) | null = null;
-  private cacheUnsubscribe: (() => void) | null = null;
-  private mutationUnsubscribe: (() => void) | null = null;
-  private localUserUnsubscribe: (() => void) | null = null;
-  private tierUnsubscribe: (() => void) | null = null;
-  private syncUnsubscribes: (() => void)[] = [];
+  private unsubscribes: (() => void)[] = [];
 
   start(): void {
     if (!appConfig.localBlobStorage.enabled) {
@@ -59,45 +54,44 @@ class AttachmentDownloadService {
       return;
     }
 
-    this.onlineUnsubscribe = onlineManager.subscribe((online) => {
-      if (online) this.processQueueSoon();
-    });
-
     this.subscribeQueue();
+    this.unsubscribes = [
+      onlineManager.subscribe((online) => {
+        if (online) this.processQueueSoon();
+      }),
 
-    // liveQuery tracks only the DB it first resolved, so re-subscribe when the per-user localUserDb rebinds.
-    this.localUserUnsubscribe = subscribeLocalUserChange(() => {
-      this.subscribeQueue();
-      void this.applyTier(false);
-    });
+      // liveQuery tracks only the DB it first resolved, so re-subscribe when the per-user localUserDb rebinds.
+      subscribeLocalUserChange(() => {
+        this.subscribeQueue();
+        void this.applyTier(false);
+      }),
 
-    this.cacheUnsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.action.type !== 'success') return;
-      if (!matchQuery({ queryKey: attachmentQueryKeys.list.base }, event.query)) return;
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.action.type !== 'success') return;
+        if (!matchQuery({ queryKey: attachmentQueryKeys.list.base }, event.query)) return;
 
-      const attachments = listRows<Attachment>(event.query.state.data);
-      if (attachments.length > 0) void this.queueForDownload(attachments);
-    });
+        const attachments = listRows<Attachment>(event.query.state.data);
+        if (attachments.length > 0) void this.queueForDownload(attachments);
+      }),
 
-    this.mutationUnsubscribe = queryClient.getMutationCache().subscribe((event) => {
-      if (event.type !== 'updated' || !matchMutation({ mutationKey: attachmentQueryKeys.delete, status: 'success' }, event.mutation)) return;
-      deleteStoredFiles(rowIdsOf(event.mutation.state.variables));
-    });
+      queryClient.getMutationCache().subscribe((event) => {
+        if (event.type !== 'updated' || !matchMutation({ mutationKey: attachmentQueryKeys.delete, status: 'success' }, event.mutation)) return;
+        deleteStoredFiles(rowIdsOf(event.mutation.state.variables));
+      }),
 
-    // Deletes made elsewhere arrive through sync: tombstone rows, hard deletes and moves out of this reader's reach.
-    this.syncUnsubscribes = [
+      // Deletes made elsewhere arrive through sync: tombstone rows, hard deletes and moves out of this reader's reach.
       onSyncedRows(({ productType, rows }) => {
         if (productType === 'attachment') deleteStoredFiles(rows.filter((row) => row.deletedAt).map((row) => row.id));
       }),
       onRowsRemoved(({ productType, ids }) => {
         if (productType === 'attachment') deleteStoredFiles(ids);
       }),
-    ];
 
-    this.tierUnsubscribe = offlineFilesStore.subscribe((state, previous) => {
-      const [tier, before] = [state.tier ?? defaultOfflineFilesTier(), previous.tier ?? defaultOfflineFilesTier()];
-      if (tier !== before) void this.applyTier(offlineFilesTiers.indexOf(tier) > offlineFilesTiers.indexOf(before));
-    });
+      offlineFilesStore.subscribe((state, previous) => {
+        const [tier, before] = [state.tier ?? defaultOfflineFilesTier(), previous.tier ?? defaultOfflineFilesTier()];
+        if (tier !== before) void this.applyTier(offlineFilesTiers.indexOf(tier) > offlineFilesTiers.indexOf(before));
+      }),
+    ];
     void this.applyTier(false);
 
     console.debug('[DownloadService] Started');
@@ -129,20 +123,10 @@ class AttachmentDownloadService {
   }
 
   stop(): void {
-    this.tierUnsubscribe?.();
-    this.tierUnsubscribe = null;
-    for (const unsubscribe of this.syncUnsubscribes) unsubscribe();
-    this.syncUnsubscribes = [];
+    for (const unsubscribe of this.unsubscribes) unsubscribe();
+    this.unsubscribes = [];
     this.queueSubscription?.unsubscribe();
     this.queueSubscription = null;
-    this.onlineUnsubscribe?.();
-    this.onlineUnsubscribe = null;
-    this.cacheUnsubscribe?.();
-    this.cacheUnsubscribe = null;
-    this.mutationUnsubscribe?.();
-    this.mutationUnsubscribe = null;
-    this.localUserUnsubscribe?.();
-    this.localUserUnsubscribe = null;
     console.debug('[DownloadService] Stopped');
   }
 

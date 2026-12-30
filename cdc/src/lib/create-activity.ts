@@ -47,7 +47,7 @@ export function createActivity(
       if (!value && !nullableAncestors.includes(ancestor)) {
         log.warn(`Missing ancestor "${colKey}" for ${subjectType}`, { id: getStringValue(row, 'id') });
       }
-      channelIds[colKey] = value ?? null;
+      channelIds[colKey] = value;
     }
   }
 

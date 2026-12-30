@@ -23,7 +23,7 @@ export interface ParseMessageResult {
   rowData: CdcRowData;
   oldRowData: CdcRowData | null;
   /** Previous permission fields when a product row moved, for dropping subscribers who lost access. */
-  movedFrom?: PermissionRowData | null;
+  movedFrom?: PermissionRowData;
   tableMeta: TableMeta;
 }
 

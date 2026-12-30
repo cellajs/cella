@@ -17,7 +17,7 @@ export const messageRowSchema = z.object({
   // Its channel id columns are the message's `ancestorIds`: a row cannot disagree with the place that decides who reads it.
   rowData: permissionRowDataSchema.pick({ id: true, createdBy: true, deletedAt: true, publishedAt: true }),
   seq: z.number().optional(),
-  movedFrom: permissionRowDataSchema.nullable().optional(),
+  movedFrom: permissionRowDataSchema.optional(),
 });
 
 /** One product row of an event, with the activity it was recorded as. */

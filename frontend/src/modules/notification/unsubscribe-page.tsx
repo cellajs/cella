@@ -17,8 +17,8 @@ export function UnsubscribePage() {
   const { category } = query;
 
   const { mutate, isPending, variables, isSuccess } = useEmailCategoryMutation();
-  const unsubscribed = isSuccess && variables?.enabled === false;
-  const resubscribed = isSuccess && variables?.enabled === true;
+  const unsubscribed = isSuccess && variables.enabled === false;
+  const resubscribed = isSuccess && variables.enabled === true;
 
   const settingsLink = (
     <Button variant="glass" size="block" render={<Link to="/account" hash="notifications" />}>

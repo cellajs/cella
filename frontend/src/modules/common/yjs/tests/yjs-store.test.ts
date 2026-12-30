@@ -263,6 +263,20 @@ describe('yjs store: proofs', () => {
 });
 
 describe('yjs store: trimming', () => {
+  it('folds the synced rows into the base once a write passes the size limit, and keeps the unsynced one', async () => {
+    const doc = new Y.Doc();
+    const writer = startWriter(doc);
+    editLocally(doc, writer, 'mine ');
+    await flushYjsStore();
+    remoteEdit(doc, writer, 'x'.repeat(256 * 1024));
+    await flushYjsStore();
+    expect(await rows()).toHaveLength(2);
+
+    await vi.waitFor(async () => expect(await rows()).toHaveLength(1), { timeout: 4_000 });
+    expect((await rows())[0].local).toBe(1);
+    expect(await storedText()).toBe(doc.getText('t').toString());
+  });
+
   it('two tabs trimming one document at once lose no row, nor an append made meanwhile', async () => {
     const doc = new Y.Doc();
     const writer = startWriter(doc);
