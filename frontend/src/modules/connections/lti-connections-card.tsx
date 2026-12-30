@@ -15,6 +15,7 @@ import { SecretBox } from '~/modules/common/secret-box';
 import { Spinner } from '~/modules/common/spinner';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import { toastOffline } from '~/modules/common/toaster/toaster';
+import { LtiKeptData } from '~/modules/connections/lti-kept-data';
 import {
   ltiConnectionsQueryOptions,
   ltiContextIssuesQueryOptions,
@@ -177,7 +178,12 @@ function LtiConnectionTile({ connection, path }: { connection: LtiConnection; pa
           </Button>
         </>
       }
-      list={!disabled && connection.issueCount > 0 && <ContextIssues path={path} connection={connection} />}
+      list={
+        <>
+          {!disabled && connection.issueCount > 0 && <ContextIssues path={path} connection={connection} />}
+          <LtiKeptData />
+        </>
+      }
     />
   );
 }

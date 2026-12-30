@@ -2,6 +2,7 @@
 
 import { appConfig, hierarchy, isAuthMethodEnabled, nonEmpty } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
+import { roleReach } from '~/modules/common/role-reach';
 import { appDataTypes, appPrivacyText, appRetentionRows, appSubprocessors } from '~/modules/legal/legal-config.app';
 import type { LegalSectionConfig, LegalTexts, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
@@ -267,13 +268,21 @@ const templateRetentionRows: RetentionRow[] = [
     data: 'c:retention.unlaunched_accounts',
     removed: 'c:retention.days_after_creation',
     count: retention.unusedDays,
+    notes: [{ text: 'c:retention.unlaunched_accounts_note' }],
   },
   {
     slug: 'platform_account',
     data: 'c:retention.platform_account',
     removed: 'c:retention.days_after_last_activity',
     count: retention.inactiveLtiAccountDays,
-    notes: [{ text: 'c:retention.platform_account_note' }],
+    notes: [
+      { text: `c:retention.platform_account_name_${roleReach(appConfig.ltiNamedRoles)}`, roles: appConfig.ltiNamedRoles },
+      ...(appConfig.ltiAsksEmail ? [{ text: 'c:retention.platform_account_email' as const }] : []),
+      { text: 'c:retention.platform_account_note' },
+      // An import adds a listed person of such a role again.
+      ...(appConfig.ltiImportedRoles.length ? [{ text: 'c:retention.platform_account_listed_note' as const }] : []),
+      { text: 'c:retention.platform_account_again_note' },
+    ],
   },
   { slug: 'demo', data: 'c:retention.demo', removed: 'c:retention.days_after_creation', count: retention.demoTenantDays },
 ];

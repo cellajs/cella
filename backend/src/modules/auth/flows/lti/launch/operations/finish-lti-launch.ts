@@ -123,7 +123,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
     entry = { context, plan, role };
   }
   const released = ltiPersonOf(launch.sub, launch);
-  const person = entry && channelType ? ltiKeptPerson(released, channelType, entry.role) : released;
+  const person = entry ? ltiKeptPerson(released, entry.role) : released;
 
   const preload = !!launch[ltiClaims.custom]?.[ltiPreloadParam];
   const { userId, channel, contextRow } = preload

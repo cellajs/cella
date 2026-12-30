@@ -25,7 +25,7 @@ Both roles connect via LTI Dynamic Registration using a single pasted URL, scope
 
 ### As an LTI tool
 
-Organization admins generate a short-lived, single-use registration link for the platform admin to paste. The app fetches the platform's configuration, registers itself (requesting user name, plus email only when `ltiAsksEmail` is set), and stores a per-connection signing key pair rotated on schedule by the jobs service without re-registration.
+Organization admins generate a short-lived, single-use registration link for the platform admin to paste. The app fetches the platform's configuration, registers itself (requesting user name while `ltiNamedRoles` lists a role, plus email only when `ltiAsksEmail` is set), and stores a per-connection signing key pair rotated on schedule by the jobs service without re-registration.
 
 - **Deployments & contexts:** A connection accepts any deployment signed by its platform so one context stays one channel. A context belongs to the connection that launched it first; re-registering the same platform only takes over contexts after the old connection is deleted.
 - **Launch link label:** `ltiLinkLabel` in [lti.app.ts](../../backend/src/lti.app.ts) returns the label registered with the launch link, which platforms show on its tab or navigation link (default: the app's name).
@@ -116,7 +116,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 - **Organization membership & seats:** Provisioned users also join the organization at its lowest role (existing org roles are kept) and consume a tenant seat. Nested-context users see only their context channel ([What members see](./PERMISSIONS.md#what-members-see)).
 - **Context-less launches:** Never provision new users. Already-known users from that platform land on the organization's `/embed` page without changing roles or seats.
 - **Identity & email:** Users are keyed per `(tenant, platform issuer, sub)`. Email is stored only while `ltiAsksEmail` is enabled (dropped otherwise and cleared on next launch) and never auto-links existing accounts.
-- **Names:** `ltiKeepsName` in [lti.app.ts](../../backend/src/lti.app.ts) decides per role whether the app stores the name a platform releases (default: every role). Without one, the account is called "Anonymous".
+- **Names:** `appConfig.ltiNamedRoles` lists the roles whose name the app stores when a platform releases it (default: every role). Anyone else is called "Anonymous", and a stored name stays when a later role keeps none.
 - **Expiry:** An account that opens the app only through LTI is deleted with its memberships after `retention.inactiveLtiAccountDays` without activity, unless one of them administers a channel ([Data retention](./DATA_RETENTION.md)). What it wrote stays. Their next launch creates a new account, and so does an import that adds their role while the platform lists them.
 
 ### As a platform
@@ -132,7 +132,7 @@ Role resolution follows the tab's audience: **members** tabs evaluate only the c
 As an LTI tool, Cella imports context members via NRPS before they ever launch. Imports run asynchronously on the [jobs service](./JOBS.md) (throttled per context, triggered by each launch after one containing an NRPS claim), capped by page/person limits and tenant seats. Inactive platform members are skipped, and writes run under an unmanaged connection service account.
 
 - **Security bounds:** Membership URLs must come from a verified launch; pagination stays on the same origin and path; tokens sign with the connection's key for one import only; all requests use the public-HTTPS guarded fetch.
-- **Roles left out:** `ltiImportsRole` in [lti.app.ts](../../backend/src/lti.app.ts) decides which roles an import adds (default: every role). People of another role get an account at their first launch. Imports still update and end the memberships of people who are members already.
+- **Roles left out:** `appConfig.ltiImportedRoles` lists the roles an import adds (default: every role). People of another role get an account at their first launch. Imports still update and end the memberships of people who are members already.
 - **Membership removal:** Because the platform owns context membership, later imports remove previously imported channel memberships (and LTI-only, non-admin org seats) when a user is omitted or marked Inactive, keeping their account. Unlaunched accounts with no memberships and deleted connections expire per [Data retention](./DATA_RETENTION.md).
 - **Protected memberships:** Imports end only what this context alone gave and an earlier import listed.
 - **Safety guardrails:** Imports remove nobody after a partial, failed, unparseable, filtered, or empty read. *Caveat:* a platform that omits a `Link` next-page header looks like end-of-list and drops members beyond that page.

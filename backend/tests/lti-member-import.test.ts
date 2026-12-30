@@ -25,7 +25,7 @@ import { baseDb as db } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, lisSystemRoles, ltiNrps } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
-import { ltiContextRole, ltiImportsRole } from '#/lti.app';
+import { ltiContextRole } from '#/lti.app';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { generateConnectionKey, keyOverlap, keyRotationPeriod } from '#/modules/auth/flows/lti/connections/helpers/connection-key';
 import { rotateLtiConnectionKeys } from '#/modules/auth/flows/lti/connections/operations/rotate-lti-connection-keys';
@@ -79,7 +79,7 @@ import { setTestConfig } from './test-utils';
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
 vi.mock('#/lti.app', async () => {
   const { templateLtiApp: template } = await import('./lti-template-defaults');
-  return { ...template, ltiContextRole: vi.fn(template.ltiContextRole), ltiImportsRole: vi.fn(template.ltiImportsRole) };
+  return { ...template, ltiContextRole: vi.fn(template.ltiContextRole) };
 });
 
 // The app is both LTI platform and LTI tool: the round trip imports the people of one tenant into another.
@@ -727,17 +727,14 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await importList([learner('lms-known')]);
     const [known] = await ltiIdentities(side.issuer);
 
-    vi.mocked(ltiImportsRole).mockImplementation((channelType, role) => role !== hierarchy.getLeastPrivilegedRole(channelType));
-    try {
-      const listed = await importList([teacher, learner('lms-known'), learner('lms-new')]);
-      expect(listed).toEqual({ subjects: ['lms-known', 'lms-teacher'], issue: null });
-      expect(await orgMembershipOf(known.userId, side.org.id)).toBeDefined();
+    const least = hierarchy.getLeastPrivilegedRole('organization');
+    onTestFinished(overrideConfig(appConfig, { ltiImportedRoles: hierarchy.getRoles('organization').filter((role) => role !== least) }));
+    const listed = await importList([teacher, learner('lms-known'), learner('lms-new')]);
+    expect(listed).toEqual({ subjects: ['lms-known', 'lms-teacher'], issue: null });
+    expect(await orgMembershipOf(known.userId, side.org.id)).toBeDefined();
 
-      await importList([teacher, learner('lms-new')]);
-      expect(await orgMembershipOf(known.userId, side.org.id)).toBeUndefined();
-    } finally {
-      vi.mocked(ltiImportsRole).mockReset();
-    }
+    await importList([teacher, learner('lms-new')]);
+    expect(await orgMembershipOf(known.userId, side.org.id)).toBeUndefined();
   });
 
   // Attack: two tenants registered at one platform read one membership address, never with each other's token.

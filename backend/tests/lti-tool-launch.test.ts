@@ -16,7 +16,7 @@ import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { i18n } from '#/lib/i18n';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiPreloadParam, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
-import { createLtiContextChannel, ltiContextChannelType, ltiContextTypes, ltiKeepsName } from '#/lti.app';
+import { createLtiContextChannel, ltiContextChannelType, ltiContextTypes } from '#/lti.app';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { generateConnectionKey } from '#/modules/auth/flows/lti/connections/helpers/connection-key';
@@ -75,7 +75,6 @@ vi.mock('#/lti.app', async () => {
     ltiContextChannelType: vi.fn(template.ltiContextChannelType),
     createLtiContextChannel: vi.fn(template.createLtiContextChannel),
     ltiContextTypes: vi.fn(template.ltiContextTypes),
-    ltiKeepsName: vi.fn(template.ltiKeepsName),
   };
 });
 
@@ -1021,16 +1020,12 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // An app that keeps no names of a role holds none, also after a launch outside a course.
   it('stores no name from a launch for a role the app keeps none of', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    vi.mocked(ltiKeepsName).mockReturnValue(false);
-    try {
-      expect((await launch(connected, { sub: 'lms-known' })).response.status).toBe(303);
-      expect((await launch(connected, { sub: 'lms-known', [ltiClaims.context]: undefined })).response.status).toBe(303);
-      const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));
-      const [{ name, givenName, familyName }] = await db.select().from(usersTable).where(eq(usersTable.id, identity.userId));
-      expect({ name, givenName, familyName }).toEqual({ name: i18n.t('c:anonymous'), givenName: null, familyName: null });
-    } finally {
-      vi.mocked(ltiKeepsName).mockReset();
-    }
+    onTestFinished(overrideConfig(appConfig, { ltiNamedRoles: [] }));
+    expect((await launch(connected, { sub: 'lms-known' })).response.status).toBe(303);
+    expect((await launch(connected, { sub: 'lms-known', [ltiClaims.context]: undefined })).response.status).toBe(303);
+    const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));
+    const [{ name, givenName, familyName }] = await db.select().from(usersTable).where(eq(usersTable.id, identity.userId));
+    expect({ name, givenName, familyName }).toEqual({ name: i18n.t('c:anonymous'), givenName: null, familyName: null });
   });
 
   /** A channel type right below the organization for contexts to become: an app-shaped config has one, the template none. */

@@ -13,6 +13,7 @@ import type {
   SlotOf,
 } from '../src/config-builder/types.ts';
 import type { hierarchy } from './hierarchy-config.ts';
+import { roles } from './hierarchy-config.ts';
 
 export { hierarchy, roles } from './hierarchy-config.ts';
 
@@ -191,6 +192,10 @@ export const config = {
   enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] satisfies readonly BaseAuthMethods[] as readonly BaseAuthMethods[],
   /** LTI platform origins allowed in `frame-ancestors` for `/embed/` pages when `lti` is enabled. */
   ltiFrameAncestors: [] as string[],
+  /** Roles an LTI member import adds before the person opens the app; anyone else gets an account at their first launch. */
+  ltiImportedRoles: roles.all as readonly (typeof roles.all)[number][],
+  /** Roles whose name the app stores when an LTI platform releases it; anyone else is called "Anonymous". */
+  ltiNamedRoles: roles.all as readonly (typeof roles.all)[number][],
   /** Identity federations for `sso`; active when `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET` are set. */
   federations: {
     surfconext: {

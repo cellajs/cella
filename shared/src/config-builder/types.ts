@@ -439,7 +439,11 @@ export interface RequiredConfig {
 
   enabledAuthMethods: readonly BaseAuthMethods[];
   ltiFrameAncestors: string[];
-  /** Asks LTI platforms for each person's email beside their name. */
+  /** Roles an LTI member import adds before the person opens the app; a person of another role gets an account at their first launch. */
+  ltiImportedRoles: readonly string[];
+  /** Roles whose name the app stores when an LTI platform releases it; a person of another role is called `c:anonymous`. With none, the app asks platforms for no name. */
+  ltiNamedRoles: readonly string[];
+  /** Asks LTI platforms for each person's email and stores it. */
   ltiAsksEmail?: true;
   federations: Record<string, FederationConfig>;
   totp: TotpConfig;

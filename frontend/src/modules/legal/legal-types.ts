@@ -1,5 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 7595b1b5)
 
+import type { EntityRole } from 'shared';
 import type { TKey } from '~/lib/i18n-locales';
 
 /** First section of each legal page; the page wrapper holds its spy anchor to show the page title on a jump. */
@@ -47,6 +48,8 @@ interface RetentionNote {
   text: TKey;
   /** The `count` of `text`. */
   count?: number;
+  /** The `roles` of `text`, shown as their labels. */
+  roles?: readonly EntityRole[];
 }
 
 /** A row of the retention schedule. Its numbers are read from `appConfig`, never typed. */

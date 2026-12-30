@@ -97,7 +97,7 @@ async function updateLtiPerson(
 export async function signInKnownLtiMember(ctx: DbContext, { signedInAt, ...opts }: LtiPersonOpts & { signedInAt: string }) {
   const { identity, seat } = await lockLtiPerson(ctx, opts);
   if (!identity || !seat) return;
-  const person = ltiKeptPerson(opts.person, 'organization', seat.role);
+  const person = ltiKeptPerson(opts.person, seat.role);
   await updateLtiPerson(ctx, identity, { connection: opts.connection, person, provisioning: { via: 'launch', signedInAt } });
   return identity.userId;
 }

@@ -2,13 +2,12 @@
 
 import { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import type { RestrictionCap } from 'shared';
+import { appConfig, type RestrictionCap } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import type { BackendQueue } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
-import { ltiImportsRole } from '#/lti.app';
 import type { LtiContextModel, LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextById, recordLtiImport } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import {
@@ -120,16 +119,16 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
 
 /**
  * Writes one listed person under the lock a launch of them takes; any outcome but `imported` writes nothing.
- * @returns `member_limit` when the person needs a seat and the tenant has reached its member limit, `left_out` when the
- *   app imports nobody new of their role.
+ * @returns `member_limit` when the person needs a seat and the tenant has reached its member limit, `left_out` when
+ *   `appConfig.ltiImportedRoles` leaves out their role and they are no member yet.
  */
 async function importPerson(ctx: DbContext, { connection, context, channel, organization, memberQuota, by }: ImportTarget, person: LtiMember) {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
   const role = ltiRoleIn(channel.entityType, { ltiRoles: person.roles, connection });
   if (!role) return 'no_role';
-  const listed = ltiKeptPerson(ltiPersonOf(person.user_id, person), channel.entityType, role);
+  const listed = ltiKeptPerson(ltiPersonOf(person.user_id, person), role);
   // A member stays in step whatever their role: a teacher whom the platform made a student loses the teacher's role here.
-  if (!ltiImportsRole(channel.entityType, role) && !(await findLtiMember(ctx, { connection, organization, person: listed, channel })))
+  if (!appConfig.ltiImportedRoles.includes(role) && !(await findLtiMember(ctx, { connection, organization, person: listed, channel })))
     return 'left_out';
   const provisioning = { via: 'import', by } as const;
   const provisioned = await provisionLtiPerson(ctx, {

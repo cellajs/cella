@@ -2,14 +2,13 @@
 
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType } from 'shared';
+import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { updateStamps } from '#/db/utils/stamps';
 import { i18n } from '#/lib/i18n';
-import { ltiKeepsName } from '#/lti.app';
 import { insertAnonymousUser } from '#/modules/auth/core/anonymous/anonymous-account';
 import type { ltiPersonClaimsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { findPasskeyCredentialsByUser } from '#/modules/auth/flows/passkeys/passkeys-queries';
@@ -38,9 +37,13 @@ export const ltiPersonOf = (sub: string, claims: z.infer<typeof ltiPersonClaimsS
   email: claims.email,
 });
 
-/** The person as the app stores them in this role: without a name where `ltiKeepsName` keeps none. */
-export const ltiKeptPerson = (person: LtiPerson, channelType: ChannelEntityType, role: MembershipModel['role']): LtiPerson =>
-  ltiKeepsName(channelType, role) ? person : { sub: person.sub, email: person.email };
+/**
+ * The person as the app stores them in `role`: without a name unless `appConfig.ltiNamedRoles` lists the role.
+ * `role` is their role in the launched or imported channel, and their organization role in a launch without a context.
+ * A stored name stays when the person later gets a role that keeps none.
+ */
+export const ltiKeptPerson = (person: LtiPerson, role: MembershipModel['role']): LtiPerson =>
+  appConfig.ltiNamedRoles.includes(role) ? person : { sub: person.sub, email: person.email };
 
 /** The email a platform released, kept only while the app asks for one; null otherwise. */
 export const ltiKeptEmail = ({ email }: LtiPerson) => (appConfig.ltiAsksEmail ? (email ?? null) : null);

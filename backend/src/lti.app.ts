@@ -49,20 +49,6 @@ export function ltiContextRole({ channelType, ltiRoles }: LtiRoleFacts): Members
   return ltiRoles.some(isLisContextRole) ? hierarchy.getLeastPrivilegedRole(channelType) : null;
 }
 
-/**
- * Whether a member import adds a person of this role to the context's channel before they open the app themselves.
- * `role` is what `ltiContextRole` returned. An import still updates and ends the memberships of people who are
- * members already, whatever their role. Default: every role.
- */
-export const ltiImportsRole = (_channelType: ChannelEntityType, _role: MembershipModel['role']): boolean => true;
-
-/**
- * Whether the app stores the name a platform releases for a person of this role; without one the account is called `c:anonymous`.
- * `role` is their role in the launched or imported channel, and their organization role in a launch without a context.
- * A stored name stays when the person later gets a role that keeps none. Default: every role.
- */
-export const ltiKeepsName = (_channelType: ChannelEntityType, _role: MembershipModel['role']): boolean => true;
-
 // The app as an LTI platform: a channel's tab launches an external tool.
 
 /**
