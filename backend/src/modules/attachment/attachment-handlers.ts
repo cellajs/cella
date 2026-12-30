@@ -22,16 +22,21 @@ app.openapi(attachmentRoutes.listAttachments, async (ctx) => {
   return ctx.json(await readListPage(ctx, query, (page) => listAttachmentsOp(ctx, query, page)), 200);
 });
 
-app.openapi(attachmentRoutes.presignAttachmentUrls, async (ctx) => ctx.json(await presignAttachmentUrlsOp(ctx, ctx.req.valid('json')), 200));
-
-app.openapi(attachmentRoutes.getAttachment, async (ctx) => ctx.json(await getAttachmentOp(ctx, ctx.req.valid('param').attachmentId), 200));
-
 app.openapi(attachmentRoutes.batchCreateAttachments, async (ctx) => {
   const { created, ...result } = await batchCreateAttachmentsOp(ctx, ctx.req.valid('json'));
   return ctx.json(result, created ? 201 : 200);
 });
 
 app.openapi(attachmentRoutes.batchUpdateAttachments, async (ctx) => ctx.json(await batchUpdateAttachmentsOp(ctx, ctx.req.valid('json')), 200));
+
+app.openapi(attachmentRoutes.batchDeleteAttachments, async (ctx) => {
+  const { ids } = ctx.req.valid('json');
+  return ctx.json(await batchDeleteAttachmentsOp(ctx, ids), 200);
+});
+
+app.openapi(attachmentRoutes.presignAttachmentUrls, async (ctx) => ctx.json(await presignAttachmentUrlsOp(ctx, ctx.req.valid('json')), 200));
+
+app.openapi(attachmentRoutes.getAttachment, async (ctx) => ctx.json(await getAttachmentOp(ctx, ctx.req.valid('param').attachmentId), 200));
 
 app.openapi(attachmentRoutes.updateAttachment, async (ctx) => {
   return ctx.json(await updateAttachmentOp(ctx, ctx.req.valid('param').attachmentId, ctx.req.valid('json')), 200);
@@ -43,11 +48,6 @@ app.openapi(attachmentRoutes.linkAttachmentKeys, async (ctx) => {
 
 app.openapi(attachmentRoutes.replaceAttachmentFile, async (ctx) => {
   return ctx.json(await replaceAttachmentFileOp(ctx, ctx.req.valid('param').attachmentId, ctx.req.valid('json')), 200);
-});
-
-app.openapi(attachmentRoutes.batchDeleteAttachments, async (ctx) => {
-  const { ids } = ctx.req.valid('json');
-  return ctx.json(await batchDeleteAttachmentsOp(ctx, ids), 200);
 });
 
 export const attachmentHandlers = app;

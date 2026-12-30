@@ -45,8 +45,8 @@ export const attachmentsTable = defineTable(
     ...productIndexes('attachments', table),
     // The list's default order, read backward: `.desc()` would emit NULLS LAST, which `ORDER BY ... DESC` cannot use.
     index('attachments_organization_id_created_at_index').on(table.organizationId, table.createdAt, table.id),
-    ...channelRelationConstraints('attachments', table, 'attachment'),
     homeNumberIndex('attachments', table, 'attachment'),
+    ...channelRelationConstraints('attachments', table, 'attachment'),
     tenantPolicy('attachments', table),
   ],
 );

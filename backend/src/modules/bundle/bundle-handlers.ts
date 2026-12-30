@@ -25,6 +25,16 @@ app.openapi(bundleRoutes.createBundle, async (ctx) => {
   return ctx.json(bundle, created ? 201 : 200);
 });
 
+app.openapi(bundleRoutes.batchDeleteBundles, async (ctx) => {
+  const { ids } = ctx.req.valid('json');
+  return ctx.json(await batchDeleteBundlesOp(ctx, ids), 200);
+});
+
+app.openapi(bundleRoutes.notifyBundle, async (ctx) => {
+  await notifyBundleOp({ ...ctx.req.valid('param'), ...ctx.req.valid('query'), ...ctx.req.valid('form') });
+  return ctx.body(null, 204);
+});
+
 app.openapi(bundleRoutes.getBundle, async (ctx) => ctx.json(await getBundleOp(ctx, ctx.req.valid('param').bundleId), 200));
 
 app.openapi(bundleRoutes.startBundleVolume, async (ctx) => {
@@ -35,16 +45,6 @@ app.openapi(bundleRoutes.refreshBundle, async (ctx) => ctx.json(await refreshBun
 
 app.openapi(bundleRoutes.downloadBundle, async (ctx) => {
   return ctx.json(await downloadBundleOp(ctx, ctx.req.valid('param').bundleId, ctx.req.valid('json')), 200);
-});
-
-app.openapi(bundleRoutes.notifyBundle, async (ctx) => {
-  await notifyBundleOp({ ...ctx.req.valid('param'), ...ctx.req.valid('query'), ...ctx.req.valid('form') });
-  return ctx.body(null, 204);
-});
-
-app.openapi(bundleRoutes.batchDeleteBundles, async (ctx) => {
-  const { ids } = ctx.req.valid('json');
-  return ctx.json(await batchDeleteBundlesOp(ctx, ids), 200);
 });
 
 export const bundleHandlers = app;

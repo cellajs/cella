@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig, type ProductEntityType } from 'shared';
-import { batchUpdateMax } from 'shared/api-constants';
+import { batchCreateMax, batchUpdateMax } from 'shared/api-constants';
 import type { ActorContext } from '#/core/context';
 import { registerFieldOperations, requireNoAncestorColumns } from '#/core/openapi-validation';
 import { isArrayDelta } from '#/core/stx/array-delta';
@@ -10,6 +10,7 @@ import { resolveFieldOps, type StxRow } from '#/core/stx/resolve-update';
 import { requestOrganizationId } from '#/db/utils/request-organization';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
+import { refineHomeIds } from '#/permissions/product-home';
 import { translatedError, validUuidSchema } from '#/schemas/common-schemas';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
 import { requireBlockMediaUrls } from '#/utils/validate-block-media';
@@ -105,6 +106,8 @@ export function productBodies<
     for (const input of inputs) requireBlockFields(input, organizationId);
   };
   return {
+    /** A batch create's items, each with the home ids its type takes; a module adds a rule of its own with `.superRefine(...)`. */
+    createManyBodySchema: options.createItem.array().min(1).max(batchCreateMax).superRefine(refineHomeIds(entityType)),
     updateBodySchema: createUpdateSchema(options.fieldOps),
     /** A batch update's rows take no block field: one description may fill a whole request body. */
     batchUpdateBodySchema: createBatchUpdateBodySchema(omitKeys(options.fieldOps, blockFields)),

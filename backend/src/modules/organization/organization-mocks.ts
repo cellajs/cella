@@ -2,18 +2,9 @@
 
 import { faker } from '@faker-js/faker';
 import { appConfig, type Language } from 'shared';
-import {
-  generateMockChannelCounts,
-  mockBatchResponse,
-  mockChannelColumns,
-  mockListPage,
-  mockPastIsoDate,
-  mockUniqueEnforcer,
-  mockUuid,
-  withFakerSeed,
-} from '#/mocks';
-import { mockMembershipOf } from '#/modules/memberships/memberships-mocks';
+import { mockBatchResponse, mockChannelColumns, mockListPage, mockPastIsoDate, mockUniqueEnforcer, mockUuid, withFakerSeed } from '#/mocks';
 import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
+import { mockChannelIncluded } from '#/schemas/channel-included-mocks';
 import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 const organizationName = mockUniqueEnforcer();
@@ -56,11 +47,7 @@ export const mockOrganizationResponse = (key = 'organization:default') =>
     const createdAt = mockPastIsoDate();
     const base = generateOrganizationBase(mockUuid(), faker.company.name(), createdAt);
 
-    return {
-      ...base,
-      ...mockActorRefs(base, key),
-      included: { membership: mockMembershipOf(`${key}:membership`, base), counts: generateMockChannelCounts('organization', `${key}:counts`) },
-    };
+    return { ...base, ...mockActorRefs(base, key), included: mockChannelIncluded(key, base) };
   });
 export const mockOrganizationPublishResponse = () => ({ organization: mockOrganizationResponse(), invitationCount: 12 });
 

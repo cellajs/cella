@@ -1,23 +1,23 @@
 // review:unreviewed
 
-import { and, count, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import type { ActorContext, DbContext } from '#/core/context';
-import { cappedTotal, type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
+import type { ActorContext, DbContext, OrgContext } from '#/core/context';
+import { resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { bundlesTable, type InsertBundleModel } from '#/modules/bundle/bundle-db';
 import type { bundleListQuerySchema } from '#/modules/bundle/bundle-schema';
-import type { OrderBy } from '#/schemas/common-schemas';
+import { type ProductPageOpts, productListTotal } from '#/modules/entities/entities-queries';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
+import { seqRangeFetch } from '#/utils/seq-range';
 import { searchWhere } from '#/utils/text-search-where';
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing({ target: bundlesTable.id }).returning();
 
-/** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
+/** The existing bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export async function lockBundle(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   const rows = await ctx.var.db
     .select()
@@ -36,8 +36,8 @@ export async function findBundleStorage(ctx: DbContext, { id, organizationId }: 
   return rows.at(0);
 }
 
-/** How many active bundles `createdBy` holds in the request's tenant. */
-export async function countActiveBundlesOf(ctx: ActorContext, createdBy: string) {
+/** How many existing bundles `createdBy` holds in the request's tenant. */
+export async function countExistingBundlesOf(ctx: ActorContext, createdBy: string) {
   const [row] = await ctx.var.db
     .select({ total: count() })
     .from(bundlesTable)
@@ -56,26 +56,16 @@ export async function updateBundle(ctx: DbContext, { id, values }: { id: string;
 
 const bundleOrderColumns = pick(bundlesTable, ['name', 'createdAt']);
 
-interface FindBundlesPageOpts extends OrderBy<typeof bundleListQuerySchema> {
-  /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
-  filters: SQL[];
-  q?: string;
-  limit: number;
-  offset: number;
-  range?: SeqRange;
-}
-
-/** A page of bundles as served. */
-export async function findBundlesPage(ctx: ActorContext, opts: FindBundlesPageOpts) {
+/** A page of the `listed` bundles `filters` admit; a range fetch also returns deleted rows, for caches to drop. */
+export async function findBundlesPage(ctx: OrgContext, opts: ProductPageOpts<typeof bundleListQuerySchema>) {
   const { db } = ctx.var;
-  const { q, field, direction, limit, offset, range } = opts;
+  const { listed, filters, q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(bundlesTable, range);
-  const filters = [...opts.filters, ...rangeFetch.where];
   const search = searchWhere([bundlesTable.name], q);
-  if (search) filters.push(search);
+  const whereClause = and(listed, ...filters, search, ...rangeFetch.where);
 
   const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: bundleOrderColumns, tieBreaker: bundlesTable.id });
-  const whereClause = and(...filters);
+
   const itemsQuery = db
     .select(servedColumns(bundlesTable))
     .from(bundlesTable)
@@ -84,8 +74,10 @@ export async function findBundlesPage(ctx: ActorContext, opts: FindBundlesPageOp
     .limit(limit)
     .offset(offset);
 
-  const totalSource: ListTotalSource = range
-    ? { kind: 'pageLength' }
-    : cappedTotal(db, db.select({ id: bundlesTable.id }).from(bundlesTable).where(whereClause));
-  return resolveListTotal(itemsQuery, totalSource, { limit, offset });
+  const totalSource = productListTotal(ctx, 'bundle', {
+    unfiltered: !filters.length && !search,
+    rows: db.select({ id: bundlesTable.id }).from(bundlesTable).where(whereClause),
+  });
+
+  return resolveListTotal(itemsQuery, totalSource, { limit, offset, range });
 }

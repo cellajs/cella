@@ -5,7 +5,7 @@ import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { publishDraftAttachments } from '#/modules/attachment/attachment-queries';
+import { publishLiveAttachments } from '#/modules/attachment/operations/publish-live-attachments';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
@@ -72,13 +72,20 @@ describe('Draft attachments', async () => {
     expect(await listedIds(uploader)).not.toContain(draftId);
   });
 
-  it("publishes the uploader's own drafts for every reader and leaves another's", async () => {
+  it("publishes a live host's files for every reader, only the uploader's own drafts, and none of a draft host", async () => {
     // A publishing host write's context: the uploader's, inside the tenant transaction.
     const ctx = await orgContextOf(organization, uploader.id);
-    const { after } = await tenantWrite(ctx, (txCtx) => publishDraftAttachments(txCtx, { ids: [draftId, membersDraftId], now: getIsoDate() }));
+    const now = getIsoDate();
+    const writeHost = (publishedAt: string | null) =>
+      tenantWrite(ctx, (txCtx) => publishLiveAttachments(txCtx, [{ publishedAt, attachments: [draftId, membersDraftId] }], now));
 
-    expect(after.map(({ id }) => id)).toEqual([draftId]);
-    expect(await listedIds(member)).toContain(draftId);
+    await writeHost(null);
+    expect(await listedIds(member)).not.toContain(draftId);
+
+    await writeHost(now);
+    const listed = await listedIds(member);
+    expect(listed).toContain(draftId);
+    expect(listed).not.toContain(membersDraftId);
     expect(await signedIds(member, draftId)).toEqual([draftId]);
   });
 });

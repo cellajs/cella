@@ -5,21 +5,18 @@ import { uploadStorage } from 'shared/upload-visibility';
 import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { withActorRefs } from '#/modules/actors/actor-refs';
-import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
+import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
 import { type AttachmentResponse, attachmentBodies, type attachmentCreateManyBodySchema } from '#/modules/attachment/attachment-schema';
 import { liesInUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
+import { toProductResponses } from '#/modules/entities/operations/to-product-response';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
 import { resolveRowHome } from '#/permissions/product-home';
 import { buildCreateResponse, splitReplayedItems } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
-
-const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
 /**
  * Creates a batch of attachments; an id neither created nor the caller's existing row goes in `rejectedIds`.
@@ -36,7 +33,7 @@ export async function batchCreateAttachmentsOp(
   const { organization } = ctx.var;
 
   const { replayed, fresh } = await splitReplayedItems(ctx, attachmentsTable, input);
-  if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), rejectedIds: [], created: false };
+  if (fresh.length === 0) return { results: await toProductResponses(ctx, attachmentsTable, replayed), rejectedIds: [], created: false };
 
   const now = getIsoDate();
   // The upload template decides the bucket, never the client: a row identifies only storage its upload used.
@@ -74,5 +71,5 @@ export async function batchCreateAttachmentsOp(
   log.info('Attachments created', { count: createdAttachments.length });
 
   const { rows, rejectedIds, created } = await buildCreateResponse(ctx, attachmentsTable, { replayed, fresh }, createdAttachments);
-  return { results: await withActorRefs(ctx, served(rows)), rejectedIds, created };
+  return { results: await toProductResponses(ctx, attachmentsTable, rows), rejectedIds, created };
 }

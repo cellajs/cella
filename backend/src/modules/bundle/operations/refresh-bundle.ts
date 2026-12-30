@@ -2,13 +2,11 @@
 
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { cancelAssembly, fetchAssemblyStatus } from '#/lib/transloadit';
 import { runAsServer } from '#/lib/write-provenance';
 import { withActorRef } from '#/modules/actors/actor-refs';
-import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { findBundleStorage } from '#/modules/bundle/bundle-queries';
-import type { BundleResponse } from '#/modules/bundle/bundle-schema';
+import type { BundleResponse, ServedBundle } from '#/modules/bundle/bundle-schema';
 import { assemblyOutcome } from '#/modules/bundle/helpers/bundle-assembly';
 import { failIdleVolumes, hasIdleVolumes, settleBundleVolume, type VolumeOutcome } from '#/modules/bundle/operations/settle-bundle-volume';
 import { getValidProduct } from '#/permissions/get-valid-product';
@@ -48,7 +46,7 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string): Promis
     }),
   );
 
-  let bundle = servedRow(bundlesTable, entity);
+  let bundle: ServedBundle = entity;
   for (const { volume, outcome } of outcomes) {
     const storage = { bucketName: entity.bucketName, key: entity.keys[String(volume)] };
     bundle = (await runAsServer(() => settleBundleVolume({ ...ref, volume }, outcome, storage))) ?? bundle;

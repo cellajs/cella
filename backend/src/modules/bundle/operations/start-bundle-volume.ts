@@ -9,11 +9,9 @@ import { isSignableFile, variantKeyOf } from 'shared/storage-key';
 import { AppError } from '#/core/app-error';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { cancelAssembly, TransloaditError } from '#/lib/transloadit';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import { getFetchUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
@@ -21,6 +19,7 @@ import type { BundleResponse, BundleVolumeState, bundleStartVolumeBodySchema } f
 import { type CreatedAssembly, createBundleAssembly } from '#/modules/bundle/helpers/bundle-assembly';
 import { bundleRequestRejected, bundleStatusRejected, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
+import { toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import { generateHashedToken } from '#/utils/hash-token';
@@ -53,7 +52,7 @@ export async function startBundleVolumeOp(
   requireSafeFiles(files);
 
   const claim = await claimVolume(ctx, bundleId, input);
-  if ('target' in claim) return { ...claim.target, bundle: await withActorRef(ctx, servedRow(bundlesTable, claim.target.bundle)) };
+  if ('target' in claim) return { ...claim.target, bundle: await toProductResponse(ctx, bundlesTable, claim.target.bundle) };
 
   let assembly: CreatedAssembly;
   try {
@@ -88,7 +87,7 @@ export async function startBundleVolumeOp(
   }
 
   log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });
-  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await withActorRef(ctx, servedRow(bundlesTable, recorded)) };
+  return { tusUrl: assembly.tusUrl, assemblyUrl: assembly.statusUrl, bundle: await toProductResponse(ctx, bundlesTable, recorded) };
 }
 
 /** Paths compare in any letter case, and a file listed twice is rejected: the packer would fetch and zip it twice. */
