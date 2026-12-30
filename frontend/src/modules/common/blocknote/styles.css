@@ -75,13 +75,13 @@
   font-weight: inherit;
 }
 
-/* `titlePlaceholder` labels block 0 only. The chain outranks BlockNote's injected per-type rules by specificity. */
+/* `titlePlaceholder` labels block 0 whatever its type: Backspace in an empty title leaves a paragraph, which still holds the title. The chain outranks BlockNote's injected per-type rules by specificity. */
 .bn-title-placeholder
   .bn-editor
   > .bn-block-group
   > .bn-block-outer:first-child
   > .bn-block
-  > .bn-block-content[data-content-type="heading"]:has(.ProseMirror-trailingBreak:only-child)::after {
+  > .bn-block-content:has(> .bn-inline-content > .ProseMirror-trailingBreak:only-child)::after {
   content: var(--bn-title-placeholder);
 }
 

@@ -188,7 +188,8 @@ Also decide with the user:
   in the backend module's `product`. A served column the update derives from it, such as a title, registers in
   `query.ts` through one `registerDescriptionColumns(type, { columns, derive })` call; the search
   column `keywords` reaches no client and registers nowhere. Model:
-  [Yjs relay](../../../yjs/README.md).
+  [Yjs relay](../../../yjs/README.md). A description whose first block is the title takes its card, create
+  field and derived columns from `frontend/src/modules/common/product-document/`.
 - **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#delivery-and-access)): spread `...publishedColumn`
   (`backend/src/db/utils/published-column.ts`) into the table and generate again. On a table that already
   holds rows, add `UPDATE <table> SET published_at = created_at` to the migration: without it every stored

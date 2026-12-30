@@ -70,6 +70,11 @@
         "src/modules/common/form-fields/select-combobox/parent-form-field.tsx",
         "src/modules/common/list-skeleton.tsx",
         "src/modules/common/page/local-tab-nav.tsx",
+        // A product whose description is a title document, shown and edited in its card: no cella product has one.
+        "src/modules/common/blocknote/document-clamp.tsx",
+        "src/modules/common/dropdowner/options-button.tsx",
+        "src/modules/common/product-document/*.{ts,tsx}",
+        "src/modules/entities/product-placement.ts",
         "src/modules/entities/entity-grid/view-mode.ts",
         // App-owned (`maintainer: 'app'`): an app keeps, renders or deletes its sections without an edit here.
         "src/modules/marketing/**/*.{ts,tsx}",

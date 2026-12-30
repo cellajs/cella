@@ -61,22 +61,14 @@ function documents(row: RowBase, { folder, entityType, file }: BundleSectionCont
   const path = `${folder}/${safeFileName(name)}.md`;
   const [title] = blocks;
   // A title document holds the name in its first block, whose children stay
-  const body = firstBlockText(blocks) === name ? [...(Array.isArray(title?.children) ? title.children : []), ...blocks.slice(1)] : blocks;
+  const body =
+    oneLine(inlineTextFromBlock(title)) === name ? [...(Array.isArray(title?.children) ? title.children : []), ...blocks.slice(1)] : blocks;
   const markdown = blocksToMarkdown(body, (attachmentId) => {
     const entry = file(attachmentId);
     return entry && relativeHref(path, entry.path);
   });
   const text = [`---\nid: ${JSON.stringify(row.id)}\n---`, `# ${escapeMarkdownText(name)}`, markdown].filter(Boolean).join('\n\n');
   return [{ path, text: `${text}\n` }, ...files];
-}
-
-function firstBlockText(blocks: DescriptionBlock[]) {
-  // A malformed first block has no title to match
-  try {
-    return oneLine(inlineTextFromBlock(blocks[0]));
-  } catch {
-    return '';
-  }
 }
 
 export const getBundleSection = (entityType: ProductEntityType): BundleSection => getProductModule(entityType)?.bundleSection ?? defaultBundleSection;

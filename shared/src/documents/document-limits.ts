@@ -8,6 +8,9 @@ export const maxDocumentRequestBytes = 900_000;
 /** UTF-8 bytes of `json` escaped as a string in a request body, quotes excluded; never fewer than its characters. */
 export const documentRequestBytes = (json: string): number => new TextEncoder().encode(JSON.stringify(json)).length - 2;
 
+/** The most characters a `name` column holds (`maxLength.field` in backend/src/db/utils/constraints.ts), which bounds a document's title. */
+export const titleMaxLength = 255;
+
 /** Bracket levels a description may nest, about 60 nested blocks: every walker over the blocks recurses once per level. */
 export const maxBlockDepth = 128;
 

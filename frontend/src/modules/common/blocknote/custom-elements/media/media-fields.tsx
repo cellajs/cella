@@ -3,11 +3,11 @@
 import { type PointerEvent as ReactPointerEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
+import { titleMaxLength } from 'shared/documents/document-limits';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { splitFileName } from 'shared/file-kind';
 import { findAttachmentInCache, useAttachmentUpdateMutation } from '~/modules/attachment/query';
 import { type MediaRenderProps, updateProps } from '~/modules/common/blocknote/custom-elements/media/media-props';
-import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-document';
 import { useCan } from '~/modules/entities/use-can';
 import { isComposingKey } from '~/utils/is-composing-key';
 
