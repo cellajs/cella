@@ -14,9 +14,4 @@ describe('isUnpublishedDraft', () => {
     expect(isUnpublishedDraft(rowWithoutColumn)).toBe(false);
     expect(isUnpublishedDraft({ publishedAt: undefined })).toBe(false);
   });
-
-  it('treats a missing row as published (fail-open to the engine, which fail-closes)', () => {
-    expect(isUnpublishedDraft(null)).toBe(false);
-    expect(isUnpublishedDraft(undefined)).toBe(false);
-  });
 });

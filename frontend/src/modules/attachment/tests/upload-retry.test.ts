@@ -38,9 +38,8 @@ describe('a failed upload', () => {
       source: 'upload',
       uploadStatus: 'pending',
       uploadAttempts: 0,
-      nextRetryAt: null,
-      lastError: null,
       storedAt: new Date(),
+      fileReplacedAt: null,
     });
 
     await attachmentStorage.recordUploadFailure(id, 'first');

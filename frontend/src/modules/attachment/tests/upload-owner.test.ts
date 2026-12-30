@@ -151,9 +151,8 @@ describe('a file added offline', () => {
       source: 'upload',
       uploadStatus: 'pending',
       uploadAttempts: 0,
-      nextRetryAt: null,
-      lastError: null,
       storedAt: new Date(),
+      fileReplacedAt: null,
     });
   });
 

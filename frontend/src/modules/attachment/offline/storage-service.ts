@@ -189,7 +189,7 @@ class AttachmentStorageService {
     const dropped = await attachmentsDb.blobs
       .where('attachmentId')
       .equals(id)
-      .filter((blob) => blob.replacesKey === undefined && (blob.fileReplacedAt ?? null) !== fileReplacedAt)
+      .filter((blob) => blob.replacesKey === undefined && blob.fileReplacedAt !== fileReplacedAt)
       .delete();
     if (dropped > 0) this.invalidateSharedBlobUrls(id);
   }
@@ -215,8 +215,6 @@ class AttachmentStorageService {
       source: 'upload',
       uploadStatus: 'pending',
       uploadAttempts: 0,
-      nextRetryAt: null,
-      lastError: null,
       storedAt: new Date(),
       fileReplacedAt: attachment.fileReplacedAt,
       // A second edit before the first was stored still replaces the file the server holds.
@@ -247,7 +245,8 @@ class AttachmentStorageService {
           stored.replacesKey = keys.original;
           return;
         }
-        Object.assign(stored, { keysLinkedAt: new Date(), lastError: null, fileReplacedAt });
+        Object.assign(stored, { keysLinkedAt: new Date(), fileReplacedAt });
+        delete stored.lastError;
         delete stored.replacesKey;
       });
   }
@@ -285,9 +284,8 @@ class AttachmentStorageService {
       source: 'upload',
       uploadStatus,
       uploadAttempts: 0,
-      nextRetryAt: null,
-      lastError: null,
       storedAt: new Date(),
+      fileReplacedAt: null,
     };
 
     try {
@@ -339,8 +337,9 @@ class AttachmentStorageService {
       }
 
       if (status === 'uploaded') {
-        updates.lastError = null;
-        updates.nextRetryAt = null;
+        // Dexie deletes a property updated to undefined
+        updates.lastError = undefined;
+        updates.nextRetryAt = undefined;
       }
 
       await attachmentsDb.blobs.update(blobKey, updates);
@@ -387,7 +386,7 @@ class AttachmentStorageService {
   }
 
   async recordUploadedWithKeys(blobKey: string, cloudKeys: Attachment['keys'], cloudConvertedContentType: string | null): Promise<void> {
-    await attachmentsDb.blobs.update(blobKey, { cloudKeys, cloudConvertedContentType, keysLinkedAt: null, linkAttempts: 0 });
+    await attachmentsDb.blobs.update(blobKey, { cloudKeys, cloudConvertedContentType, keysLinkedAt: undefined, linkAttempts: 0 });
     await this.recordUploaded(blobKey);
   }
 
@@ -400,7 +399,7 @@ class AttachmentStorageService {
   }
 
   async recordKeysLinked(blobKey: string): Promise<void> {
-    await attachmentsDb.blobs.update(blobKey, { keysLinkedAt: new Date(), lastError: null });
+    await attachmentsDb.blobs.update(blobKey, { keysLinkedAt: new Date(), lastError: undefined });
   }
 
   async recordLinkFailure(blobKey: string, error: string, attempts: number): Promise<void> {
@@ -439,7 +438,7 @@ class AttachmentStorageService {
 function holdsNamedFile(blob: AttachmentBlob): boolean {
   if (blob.replacesKey !== undefined) return true;
   const stamp = cachedFileStamp(blob.attachmentId);
-  return stamp === undefined || (blob.fileReplacedAt ?? null) === stamp;
+  return stamp === undefined || blob.fileReplacedAt === stamp;
 }
 
 /** Returns the blobs of variants the tier drops, then the oldest attachments' blobs until the rest fits the budget. */

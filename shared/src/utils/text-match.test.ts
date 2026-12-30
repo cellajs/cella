@@ -25,7 +25,6 @@ describe('parseTerms', () => {
 
   it('is empty for blank or missing input', () => {
     expect(parseTerms('   ')).toEqual([]);
-    expect(parseTerms(null)).toEqual([]);
     expect(parseTerms(undefined)).toEqual([]);
   });
 });

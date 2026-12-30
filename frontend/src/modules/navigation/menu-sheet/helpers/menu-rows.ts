@@ -23,7 +23,7 @@ export const isSubmenuShown = (item: UserMenuItem): item is UserMenuItem & { sub
 /** Closed until opened; remembered per row across edit mode and sheet openings. */
 export function useSubmenuGroupOpen(itemId: string, group: Exclude<MenuGroup, 'active'>) {
   const sectionKey = `${itemId}-${group}`;
-  const isOpen = useNavigationStore((state) => state.activeSections?.[sectionKey] ?? false);
+  const isOpen = useNavigationStore((state) => state.activeSections[sectionKey] ?? false);
 
   return [isOpen, (open: boolean) => navigationStore.getState().setSectionOpen(sectionKey, open)] as const;
 }

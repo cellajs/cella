@@ -10,7 +10,7 @@ export type MediaRef = { kind: 'attachment'; id: string } | { kind: 'orgKey'; ke
 /** The document a reference sits in. */
 export interface MediaRefContext {
   /** Organization whose upload prefix an `orgKey` must lie under; without one, no key is valid. */
-  organizationId?: string | null;
+  organizationId?: string;
 }
 
 /** `.` and `..` segments, also percent-encoded: a URL resolving the key would climb out of the prefix. */

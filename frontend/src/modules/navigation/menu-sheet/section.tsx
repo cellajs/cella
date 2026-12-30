@@ -93,13 +93,13 @@ function SectionView({
 
   // Own entries only: toggling one section re-renders that section alone
   const hiddenSectionKey = `${options.entityType}-hidden`;
-  const isHiddenVisible = useNavigationStore((state) => state.activeSections?.[hiddenSectionKey] ?? true);
+  const isHiddenVisible = useNavigationStore((state) => state.activeSections[hiddenSectionKey] ?? true);
   const archivedSectionKey = `${options.entityType}-archived`;
-  const isArchivedVisible = useNavigationStore((state) => state.activeSections?.[archivedSectionKey] ?? false);
+  const isArchivedVisible = useNavigationStore((state) => state.activeSections[archivedSectionKey] ?? false);
   // Beside other sections the organization section starts collapsed: users seldom use it to navigate
   const isOpenByDefault = options.entityType !== 'organization';
   const canCollapse = hasSiblings && options.collapsible !== false;
-  const isSectionVisible = useNavigationStore((state) => !canCollapse || (state.activeSections?.[options.entityType] ?? isOpenByDefault));
+  const isSectionVisible = useNavigationStore((state) => !canCollapse || (state.activeSections[options.entityType] ?? isOpenByDefault));
   const hiddenItems = items.filter((item) => menuGroup(item) === 'hidden');
   const hiddenCount = hiddenItems.length;
   const archivedItems = items.filter((item) => menuGroup(item) === 'archived');

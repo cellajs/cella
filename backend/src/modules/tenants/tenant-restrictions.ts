@@ -87,4 +87,4 @@ export function requireTenantShareLinks({ kind }: { kind: TenantKind }): void {
 }
 
 /** Stored restrictions laid over the current defaults: a row gains the fields it predates or a patch removed. */
-export const normalizeRestrictions = (stored?: MergePatch<Restrictions> | null): Restrictions => applyMergePatch(defaultRestrictions(), stored ?? {});
+export const normalizeRestrictions = (stored: MergePatch<Restrictions>): Restrictions => applyMergePatch(defaultRestrictions(), stored);
