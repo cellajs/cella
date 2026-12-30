@@ -188,6 +188,8 @@ export interface RetentionConfig {
   quietOrganizationDays: number;
   /** Inactivity period before an account with no memberships, invitations, or system roles is deleted. */
   inactiveAccountDays: number;
+  /** Inactivity period before an account that opens the app only through LTI is deleted, unless a role of it administers a channel. */
+  inactiveLtiAccountDays: number;
   /** Retention after end or use for sessions, tokens, API keys, and OAuth records; unexpired API keys stay. */
   signInRecordDays: number;
   /** Known devices and push subscriptions, counted from last sign-in. */

@@ -23,7 +23,7 @@ import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-c
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { launchMembershipsUrl } from '#/modules/auth/flows/lti/roster/helpers/platform-memberships';
 import { resolveLtiServiceAccountId } from '#/modules/auth/flows/lti/roster/operations/connection-service-account';
-import { type LtiPerson, ltiPersonOf } from '#/modules/auth/flows/lti/roster/operations/create-lti-account';
+import { type LtiPerson, ltiKeptPerson, ltiPersonOf } from '#/modules/auth/flows/lti/roster/operations/create-lti-account';
 import { requestLtiMemberImport } from '#/modules/auth/flows/lti/roster/operations/import-lti-members';
 import {
   applyLtiRole,
@@ -122,7 +122,8 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
       : { create: context, channelType, createdBy: await requireContextChannelCreator(connection) };
     entry = { context, plan, role };
   }
-  const person = ltiPersonOf(launch.sub, launch);
+  const released = ltiPersonOf(launch.sub, launch);
+  const person = entry && channelType ? ltiKeptPerson(released, channelType, entry.role) : released;
 
   const preload = !!launch[ltiClaims.custom]?.[ltiPreloadParam];
   const { userId, channel, contextRow } = preload

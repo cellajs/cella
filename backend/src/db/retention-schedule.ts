@@ -85,6 +85,12 @@ export function describeRetention(): RetentionSchedule {
       since: 'greatest(last_seen_at, last_sign_in_at, created_at)',
       ...rule(lifecyclePeriods.inactiveAccount, 'retention'),
     },
+    {
+      table: getTableName(usersTable),
+      what: 'Accounts that open the app only through LTI and administer nothing, with their memberships',
+      since: 'greatest(last_seen_at, last_sign_in_at, created_at)',
+      ...rule(lifecyclePeriods.inactiveLtiAccount, 'retention'),
+    },
   ];
 
   const copies = copyRules.map(({ what, period }) => ({ what, period, days: retention[period] }));

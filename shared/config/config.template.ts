@@ -94,6 +94,7 @@ export const config = {
     archivedChannelDays: 730,
     quietOrganizationDays: 730,
     inactiveAccountDays: 730,
+    inactiveLtiAccountDays: 730,
     signInRecordDays: 30,
     deviceDays: 400,
     submissionDays: 90,

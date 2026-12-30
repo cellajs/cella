@@ -268,6 +268,13 @@ const templateRetentionRows: RetentionRow[] = [
     removed: 'c:retention.days_after_creation',
     count: retention.unusedDays,
   },
+  {
+    slug: 'platform_account',
+    data: 'c:retention.platform_account',
+    removed: 'c:retention.days_after_last_activity',
+    count: retention.inactiveLtiAccountDays,
+    notes: [{ text: 'c:retention.platform_account_note' }],
+  },
   { slug: 'demo', data: 'c:retention.demo', removed: 'c:retention.days_after_creation', count: retention.demoTenantDays },
 ];
 
@@ -276,6 +283,7 @@ const retentionRowInUse: Partial<Record<string, boolean>> = {
   channel: hierarchy.channelTypesBelowOrganization.length > 0,
   unreferenced: appConfig.productEmbeddings.some(({ lifecycle }) => lifecycle === 'owned'),
   unlaunched_accounts: isAuthMethodEnabled('lti'),
+  platform_account: isAuthMethodEnabled('lti'),
   demo: appConfig.has.demos,
 };
 

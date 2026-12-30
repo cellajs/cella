@@ -6,7 +6,13 @@ import type { ActorId, UserId } from '#/db/utils/ids';
 import type { LtiRoleFacts } from '#/lib/lti-context';
 import { ltiContextRole } from '#/lti.app';
 import { type LtiContextMembership, recordLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
-import { createLtiAccount, type LtiPerson, ltiKeptEmail, updateLtiAccountName } from '#/modules/auth/flows/lti/roster/operations/create-lti-account';
+import {
+  createLtiAccount,
+  type LtiPerson,
+  ltiKeptEmail,
+  ltiKeptPerson,
+  updateLtiAccountName,
+} from '#/modules/auth/flows/lti/roster/operations/create-lti-account';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipModel } from '#/modules/memberships/memberships-db';
@@ -91,8 +97,22 @@ async function updateLtiPerson(
 export async function signInKnownLtiMember(ctx: DbContext, { signedInAt, ...opts }: LtiPersonOpts & { signedInAt: string }) {
   const { identity, seat } = await lockLtiPerson(ctx, opts);
   if (!identity || !seat) return;
-  await updateLtiPerson(ctx, identity, { ...opts, provisioning: { via: 'launch', signedInAt } });
+  const person = ltiKeptPerson(opts.person, 'organization', seat.role);
+  await updateLtiPerson(ctx, identity, { connection: opts.connection, person, provisioning: { via: 'launch', signedInAt } });
   return identity.userId;
+}
+
+interface LtiMemberOpts extends LtiPersonOpts {
+  channel: MembershipChannel;
+}
+
+/** Finds a person who holds a seat and a membership in `channel`, with their role there; undefined for anyone else. */
+export async function findLtiMember(ctx: DbContext, { channel, ...opts }: LtiMemberOpts) {
+  const { identity, seat } = await findLtiPerson(ctx, opts);
+  if (!identity || !seat) return;
+  if (channel.entityType === 'organization') return { userId: identity.userId, role: seat.role };
+  const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: channel.id });
+  return membership && { userId: identity.userId, role: membership.role };
 }
 
 /**
@@ -100,15 +120,9 @@ export async function signInKnownLtiMember(ctx: DbContext, { signedInAt, ...opts
  * @param role - The role the launch gives in `channel`; a seat keeps its own.
  * @returns The account; undefined where a launch would create or change an account, a seat or a role.
  */
-export async function findSetUpLtiMember(
-  ctx: DbContext,
-  { channel, role, ...opts }: LtiPersonOpts & { channel: MembershipChannel; role: MembershipModel['role'] | undefined },
-) {
-  const { identity, seat } = await findLtiPerson(ctx, opts);
-  if (!identity || !seat) return;
-  if (channel.entityType === 'organization') return identity.userId;
-  const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: channel.id });
-  return membership?.role === role ? identity.userId : undefined;
+export async function findSetUpLtiMember(ctx: DbContext, { role, ...opts }: LtiMemberOpts & { role: MembershipModel['role'] | undefined }) {
+  const member = await findLtiMember(ctx, opts);
+  return member && (opts.channel.entityType === 'organization' || member.role === role) ? member.userId : undefined;
 }
 
 /** Maps LTI roles via `ltiContextRole`; an unknown role falls back to `channelType`'s least privileged role. */

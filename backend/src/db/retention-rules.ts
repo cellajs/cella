@@ -40,6 +40,7 @@ export const lifecyclePeriods = {
   archivedChannel: 'archivedChannelDays',
   quietOrganization: 'quietOrganizationDays',
   inactiveAccount: 'inactiveAccountDays',
+  inactiveLtiAccount: 'inactiveLtiAccountDays',
 } as const satisfies Record<string, RetentionKey>;
 
 /** Copies outside the database, which the deploy engine expires after `appConfig.retention.backupDays`. */

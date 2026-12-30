@@ -17,6 +17,8 @@ export const templateLtiApp = {
       : ltiRoles.some(isLisContextRole)
         ? hierarchy.getLeastPrivilegedRole(channelType)
         : null,
+  ltiImportsRole: () => true,
+  ltiKeepsName: () => true,
   ltiContextTypes: () => [lisContextTypes.group],
   ltiRolesFor: (_channelType, can) => (can('update') ? [lisContextRoles.instructor] : can('read') ? [lisContextRoles.learner] : []),
   ltiInstitutionRolesFor: (can) => (can('update') ? [lisInstitutionRoles.administrator] : []),

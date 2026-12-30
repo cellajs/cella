@@ -1052,6 +1052,8 @@
   "retention.inactive_account_note_one": "Accounts not in any organization are removed {{count, number}} day after last activity",
   "retention.inactive_account_note_other": "Accounts not in any organization are removed {{count, number}} days after last activity",
   "retention.last_copy_gone": "Last copy gone",
+  "retention.platform_account": "An account you only use inside a learning platform",
+  "retention.platform_account_note": "An account that manages something stays. Opening the app from the platform again creates a new account",
   "retention.processor_kept_one": "{{what}}: kept {{count, number}} day",
   "retention.processor_kept_other": "{{what}}: kept {{count, number}} days",
   "retention.product_hold_one": "Deleted content stays hidden for {{count, number}} day so your other devices can sync the deletion",

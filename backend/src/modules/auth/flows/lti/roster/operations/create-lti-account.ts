@@ -2,17 +2,19 @@
 
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { appConfig, type ChannelEntityType } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import type { DbContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { updateStamps } from '#/db/utils/stamps';
 import { i18n } from '#/lib/i18n';
+import { ltiKeepsName } from '#/lti.app';
 import { insertAnonymousUser } from '#/modules/auth/core/anonymous/anonymous-account';
 import type { ltiPersonClaimsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { findPasskeyCredentialsByUser } from '#/modules/auth/flows/passkeys/passkeys-queries';
 import type { LtiConnection } from '#/modules/connections/connections-db';
+import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { countUserIdentities, insertIdentity } from '#/modules/user/identities-queries';
 import { usersTable } from '#/modules/user/user-db';
 import { findUserById, isProvenAccount, updateUser } from '#/modules/user/user-queries';
@@ -35,6 +37,10 @@ export const ltiPersonOf = (sub: string, claims: z.infer<typeof ltiPersonClaimsS
   familyName: claims.family_name,
   email: claims.email,
 });
+
+/** The person as the app stores them in this role: without a name where `ltiKeepsName` keeps none. */
+export const ltiKeptPerson = (person: LtiPerson, channelType: ChannelEntityType, role: MembershipModel['role']): LtiPerson =>
+  ltiKeepsName(channelType, role) ? person : { sub: person.sub, email: person.email };
 
 /** The email a platform released, kept only while the app asks for one; null otherwise. */
 export const ltiKeptEmail = ({ email }: LtiPerson) => (appConfig.ltiAsksEmail ? (email ?? null) : null);
