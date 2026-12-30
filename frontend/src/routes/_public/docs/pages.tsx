@@ -6,7 +6,6 @@ import { requireSession } from '~/modules/auth/route-logic';
 import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
 import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { PagesTable } from '~/modules/page/table/pages-table';
-import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 /** The pages table is for signed-in editors: the only page under the public layout that needs a session. */
@@ -15,5 +14,5 @@ export const Route = createFileRoute('/_public/docs/pages')({
   search: { middlewares: [stripForeignParams('operationTag', 'schemaTag', 'filter', 'orderBy')] },
   beforeLoad: ({ location }) => requireSession(location),
   head: () => pageHead(i18n.t('c:page_other')),
-  component: withSuspense(PagesTable),
+  component: PagesTable,
 });

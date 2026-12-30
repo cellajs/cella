@@ -2,12 +2,10 @@
 
 import { type ErrorComponentProps, useMatch, useMatches } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
 import { getErrorInfo } from '~/lib/get-error-info';
 import { ErrorNotice } from '~/modules/common/error-notice';
-import { PageSpinner } from '~/modules/common/spinner';
 import { pageHead } from '~/utils/app-title';
 
 /** Severity `info`: a path that matches nothing leaves nothing to reload or report. */
@@ -45,16 +43,3 @@ export function RouteNotFoundComponent() {
 export function ErrorNoticePageComponent() {
   return <ErrorNotice boundary="public" />;
 }
-
-/** Picks what a page shows while it suspends, nothing by default. Without it the router's own boundary shows the default spinner. */
-export function withSuspense(Component: ComponentType, fallback?: ReactNode) {
-  const Wrapped = () => (
-    <Suspense fallback={fallback}>
-      <Component />
-    </Suspense>
-  );
-  Wrapped.displayName = `withSuspense(${Component.displayName || Component.name || 'Component'})`;
-  return Wrapped;
-}
-
-export const withSuspenseSpinner = (Component: ComponentType) => withSuspense(Component, <PageSpinner />);

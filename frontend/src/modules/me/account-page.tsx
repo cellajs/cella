@@ -1,12 +1,11 @@
 // review:unreviewed
 
-import { Suspense } from 'react';
 import { getTools, resolvePlacementList } from '~/lib/placements';
-import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
 import { AsideLayout } from '~/modules/common/page/aside-layout';
 import { SimpleHeader } from '~/modules/common/simple-header';
 import { StickyBox } from '~/modules/common/sticky-box';
+import { ToolCards } from '~/modules/common/tool-cards';
 import { useCurrentUser } from '~/modules/user/user-store';
 
 const slot = 'account.settings';
@@ -26,13 +25,7 @@ export function AccountPage() {
         </StickyBox>
       }
     >
-      <div className="flex flex-col gap-8">
-        {sections.map((tool) => (
-          <AsideAnchor key={tool.id} id={tool.id}>
-            <Suspense fallback={null}>{tool.render(user)}</Suspense>
-          </AsideAnchor>
-        ))}
-      </div>
+      <ToolCards slot={slot} tools={sections} context={user} />
     </AsideLayout>
   );
 }

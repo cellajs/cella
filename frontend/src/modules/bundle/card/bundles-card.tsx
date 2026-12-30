@@ -14,6 +14,7 @@ import { useRefreshBuilding } from '~/modules/bundle/hooks/use-refresh-building'
 import { bundleDownloadLink, bundlesCanonicalOptions, useBundleDeleteMutation } from '~/modules/bundle/query';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { TileConfirm } from '~/modules/common/confirm/tile-confirm';
+import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { DateTooltip } from '~/modules/common/date-tooltip';
 import { ExpandableTile, ExpandableTileDetail } from '~/modules/common/expandable-tile';
 import { NamedText } from '~/modules/common/named-text';
@@ -25,6 +26,7 @@ import type { EnrichedOrganization } from '~/modules/organization/types';
 import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { useUserStore } from '~/modules/user/user-store';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { QueryOrgContext } from '~/query/types';
 import { dateShort } from '~/utils/format-date';
 
@@ -39,8 +41,14 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
   const context = { organizationId: organization.id };
 
   // A system admin reads every bundle of the organization: the card lists the viewer's own
-  const { data: bundles = [], isPending } = useQuery({
+  const {
+    data: bundles = [],
+    isPending,
+    isLoadingError,
+    error,
+  } = useQuery({
     ...bundlesCanonicalOptions(context),
+    meta: inPlaceErrorMeta(),
     select: ({ results }) => results.filter((bundle) => bundle.createdBy?.id === userId).sort(newestFirst),
   });
   useRefreshBuilding(bundles);
@@ -59,6 +67,8 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
         </div>
         {isPending ? (
           <Spinner size="sm" />
+        ) : isLoadingError ? (
+          <ErrorPlaceholder error={error} size="sm" />
         ) : (
           bundles.length > 0 && (
             <Accordion className="flex flex-col gap-2">

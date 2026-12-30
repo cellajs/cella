@@ -8,6 +8,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
+import { DimWhileRead } from '~/modules/common/read-state';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
 import type { InfiniteRows } from '~/query/lists/use-infinite-rows';
@@ -71,11 +72,11 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
 
   return (
     <div className="mb-12">
-      <div className={entityGridClass}>
+      <DimWhileRead reading={isNewSearch} className={entityGridClass}>
         {visibleEntities.map((entity) => (
           <Fragment key={entity.id}>{props.renderTile(entity)}</Fragment>
         ))}
-      </div>
+      </DimWhileRead>
 
       {isLimited ? (
         <div className="mt-4 flex justify-center">

@@ -100,9 +100,12 @@ export function getChannelPageRoute({ organizationId, channelType, channelId }: 
   return buildChannelRoute(channelType, organizationId, channelId);
 }
 
-/** A route `head` reads the name from the query cache, which a rename updates. */
-export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
-  findInCache<EnrichedChannel>(entityType, id)?.name;
+/**
+ * A route `head` reads the name from the query cache, which a rename updates.
+ * @param id - Absent in the `head` of a route whose own `beforeLoad` threw: the router calls it with the context that route never returned.
+ */
+export const cachedChannelName = (entityType: ChannelEntityType, id: string | undefined): string | undefined =>
+  id === undefined ? undefined : findInCache<EnrichedChannel>(entityType, id)?.name;
 
 /** Scrolls a forward navigation to the page header (`id="pt"`); back and forward keep their cached scroll. */
 export const pageTopHashNav: { hash: string; hashScrollIntoView: ScrollIntoViewOptions } = {

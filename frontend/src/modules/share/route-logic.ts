@@ -2,6 +2,8 @@
 
 import { redirect } from '@tanstack/react-router';
 import { locateLink } from 'sdk';
+import { hierarchy } from 'shared';
+import { getProductModule } from '~/lib/entity-modules';
 import { linkCodeFrom } from '~/modules/share/link-code';
 import { userStore } from '~/modules/user/user-store';
 
@@ -17,4 +19,12 @@ export async function sharePageBeforeLoad(hash: string): Promise<void> {
     () => false,
   );
   if (readsRow) throw redirect({ to: '/link/$code', params: { code }, replace: true });
+}
+
+/** Starts the visitor view's code while the route loads. */
+export function sharePageLoader(entityType: string): void {
+  if (hierarchy.isProduct(entityType))
+    void getProductModule(entityType)
+      ?.visitorView?.preload?.()
+      .catch(() => {});
 }

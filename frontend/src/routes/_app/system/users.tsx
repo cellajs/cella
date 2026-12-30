@@ -3,7 +3,6 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { usersRouteSearchParamsSchema, usersSearchDefaults } from '~/modules/user/search-params-schemas';
 import { UsersTable } from '~/modules/user/table/users-table';
-import { withSuspense } from '~/routes/-route-utils';
 import { tabHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/system/users')({
@@ -11,5 +10,5 @@ export const Route = createFileRoute('/_app/system/users')({
   validateSearch: usersRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(usersSearchDefaults)] },
   head: ({ match }) => tabHead(match),
-  component: withSuspense(UsersTable),
+  component: UsersTable,
 });

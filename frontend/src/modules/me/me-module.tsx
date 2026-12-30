@@ -15,7 +15,15 @@ defineFrontendModule({
   packages: ['frontend', 'backend'],
   description: 'UI for current user profile, settings, and account management.',
   tools: [
-    { slot: 'account.settings', id: 'general', label: 'c:general', order: 10, locked: true, render: () => <AccountGeneralCard /> },
+    {
+      slot: 'account.settings',
+      id: 'general',
+      label: 'c:general',
+      order: 10,
+      locked: true,
+      preload: AccountGeneralCard.preload,
+      render: () => <AccountGeneralCard />,
+    },
     ...(appConfig.services.oauth.enabled
       ? [
           {
@@ -23,6 +31,7 @@ defineFrontendModule({
             id: 'authorized-apps',
             label: 'c:authorized_apps',
             order: 40,
+            preload: AccountAuthorizedAppsCard.preload,
             render: () => <AccountAuthorizedAppsCard />,
           } as const,
         ]
@@ -34,6 +43,7 @@ defineFrontendModule({
       order: 90,
       locked: true,
       destructive: true,
+      preload: AccountDeleteCard.preload,
       render: () => <AccountDeleteCard />,
     },
   ],

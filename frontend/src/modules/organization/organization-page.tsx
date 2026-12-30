@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { RocketIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
@@ -16,11 +15,10 @@ import { ChannelPageTabs } from '~/modules/entities/channel-page-tabs';
 import { DraftBanner } from '~/modules/entities/draft-banner';
 import { useCan } from '~/modules/entities/use-can';
 import { HeaderJoinedButton } from '~/modules/memberships/joined-button';
-import { organizationQueryOptions, useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
+import { useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
+import type { EnrichedOrganization } from '~/modules/organization/types';
 
-export function OrganizationPage({ organizationId }: { organizationId: string }) {
-  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
-
+export function OrganizationPage({ organization }: { organization: EnrichedOrganization }) {
   const can = useCan();
   const canUpdate = can('update', 'organization', organization);
 

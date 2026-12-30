@@ -3,7 +3,6 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { tenantsRouteSearchParamsSchema, tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import { TenantsTable } from '~/modules/tenants/table/tenants-table';
-import { withSuspense } from '~/routes/-route-utils';
 import { tabHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/system/tenants')({
@@ -11,5 +10,5 @@ export const Route = createFileRoute('/_app/system/tenants')({
   validateSearch: tenantsRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(tenantsSearchDefaults)] },
   head: ({ match }) => tabHead(match),
-  component: withSuspense(TenantsTable),
+  component: TenantsTable,
 });

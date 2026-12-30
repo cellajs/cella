@@ -6,7 +6,6 @@ import { OperationsTable } from '~/modules/docs/operations/operations-table/oper
 import { operationsLoader } from '~/modules/docs/route-logic';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { stripForeignParams } from '~/modules/docs/strip-foreign-params';
-import { withSuspense } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 /** Sibling view of the operations route: the trailing underscore keeps it un-nested. */
@@ -15,5 +14,5 @@ export const Route = createFileRoute('/_public/docs/operations_/table')({
   search: { middlewares: [stripForeignParams('operationTag', 'schemaTag')] },
   loader: operationsLoader,
   head: () => pageHead(i18n.t('c:operations_table')),
-  component: withSuspense(OperationsTable),
+  component: OperationsTable,
 });

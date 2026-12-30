@@ -22,6 +22,7 @@ defineFrontendModule({
       label: 'c:notifications',
       // Between authentication (30) and the delete-account danger zone (90).
       order: 40,
+      preload: AccountNotificationsCard.preload,
       render: () => <AccountNotificationsCard />,
     },
   ],

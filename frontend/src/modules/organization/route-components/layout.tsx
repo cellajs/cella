@@ -5,5 +5,5 @@ import { useRouteOrganization } from '~/modules/organization/use-route-organizat
 
 export function OrganizationRouteComponent() {
   const organization = useRouteOrganization();
-  return <OrganizationPage key={organization.id} organizationId={organization.id} />;
+  return <OrganizationPage key={organization.id} organization={organization} />;
 }

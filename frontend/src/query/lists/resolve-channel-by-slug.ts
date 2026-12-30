@@ -8,6 +8,7 @@ import { toastOffline } from '~/modules/common/toaster/toaster';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { RouteCause } from '~/routes/-router-instance';
 
 interface ResolvedChannel {
@@ -56,12 +57,13 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
     // Background refetch runs online only so offline boots do not transition the detail to error.
     if (!slugsDisagree && (cause === 'enter' || primed) && isOnline) void queryClient.query(options).catch(() => {});
   } else if (isOnline && isUuid(idOrSlug)) {
-    // ID links can reference a channel not present in any cached list.
-    entity = await queryClient.query(detailQueryOptions(idOrSlug));
+    // ID links can reference a channel not present in any cached list. The route's error component shows a failure.
+    const options = detailQueryOptions(idOrSlug);
+    entity = await queryClient.query({ ...options, meta: inPlaceErrorMeta(options.meta) });
   } else if (isOnline) {
     // Route through the query cache for error handling without leaving a slug-keyed entry cached.
     const queryFn = async () => (await fetchBySlug(idOrSlug)) ?? null;
-    const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn, gcTime: 0 });
+    const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn, gcTime: 0, meta: inPlaceErrorMeta() });
     if (fetched) writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;
   }

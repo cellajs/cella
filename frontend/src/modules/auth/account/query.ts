@@ -44,6 +44,7 @@ import { StepUpDismissedError } from '~/modules/auth/step-up/step-up-retry';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { applyUpdatedSelf } from '~/modules/me/query';
 import { queryClient } from '~/query/query-client';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData } from '~/query/types';
 
 const accountKeys = {
@@ -61,7 +62,9 @@ const accountKeys = {
   recovery: ['auth', 'account', 'recovery'] as const,
 };
 
-export const meAuthQueryOptions = () => queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }) });
+/** Every reader is an account card, which shows a failed read in its own frame. */
+export const meAuthQueryOptions = () =>
+  queryOptions({ queryKey: accountKeys.auth, queryFn: ({ signal }) => getMyAuth({ signal }), meta: inPlaceErrorMeta() });
 
 /** A new authenticator key and QR code: the second factor once confirmed, never persisted and gone with the setup. */
 export const totpKeyQueryOptions = () =>

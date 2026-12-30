@@ -17,7 +17,14 @@ defineFrontendModule({
   description:
     'Authentication UI supporting multiple sign-in methods, including magic links, passkeys and institution sign-in, with the sessions and sign-in methods of the account page.',
   tools: [
-    { slot: 'account.settings', id: 'sessions', label: 'c:sessions', order: 20, render: () => <AccountSessionsCard /> },
+    {
+      slot: 'account.settings',
+      id: 'sessions',
+      label: 'c:sessions',
+      order: 20,
+      preload: AccountSessionsCard.preload,
+      render: () => <AccountSessionsCard />,
+    },
     ...(appConfig.enabledAuthMethods.length
       ? [
           {
@@ -25,6 +32,7 @@ defineFrontendModule({
             id: 'authentication',
             label: 'c:authentication',
             order: 30,
+            preload: AccountAuthenticationCard.preload,
             render: () => <AccountAuthenticationCard />,
           } as const,
         ]

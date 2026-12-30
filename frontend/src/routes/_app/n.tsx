@@ -7,6 +7,6 @@ import { notificationLinkBeforeLoad } from '~/modules/notification/route-logic';
 /** Deep link from an email or push notification; forwards to the subject's channel route. */
 export const Route = createFileRoute('/_app/n')({
   validateSearch: notificationLinkSearchSchema,
-  beforeLoad: ({ search }) => notificationLinkBeforeLoad(search),
+  beforeLoad: notificationLinkBeforeLoad,
   pendingMs: 0,
 });

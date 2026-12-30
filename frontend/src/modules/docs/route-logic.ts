@@ -22,7 +22,7 @@ export async function docsLayoutLoader(): Promise<void> {
 }
 
 export async function operationsLoader(): Promise<void> {
-  await queryClient.query(operationsQueryOptions);
+  await Promise.all([queryClient.query(operationsQueryOptions), queryClient.query(infoQueryOptions)]);
 }
 
 export async function schemasLoader(): Promise<void> {
