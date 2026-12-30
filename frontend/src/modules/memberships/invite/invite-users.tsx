@@ -57,9 +57,9 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
 
 /** Per mode: `label` labels it on the chooser, `crumb` in the dialog title. */
 const inviteModes: Record<InviteMode, { label: TKey; crumb: TKey; icon: IconComponent; Field: ComponentType<InviteFieldProps> }> = {
-  email: { label: 'c:invite.mode_email', crumb: 'c:email', icon: MailIcon, Field: InviteEmailField },
-  search: { label: 'c:invite.mode_search', crumb: 'c:people', icon: UsersRoundIcon, Field: InviteSearchField },
-  bulk: { label: 'c:invite.mode_bulk', crumb: 'c:paste', icon: ClipboardPasteIcon, Field: InviteBulkField },
+  email: { label: 'c:invite.email', crumb: 'c:email', icon: MailIcon, Field: InviteEmailField },
+  search: { label: 'c:invite.search', crumb: 'c:people', icon: UsersRoundIcon, Field: InviteSearchField },
+  bulk: { label: 'c:invite.bulk', crumb: 'c:paste', icon: ClipboardPasteIcon, Field: InviteBulkField },
 };
 
 interface InviteUsersProps {

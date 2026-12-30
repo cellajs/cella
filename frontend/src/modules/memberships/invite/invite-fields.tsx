@@ -52,7 +52,7 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
 
   return (
     <FormItem name="invite-emails">
-      <FormLabel help={t('c:invite.hint_email')}>{t('c:invite.who')}</FormLabel>
+      <FormLabel help={t('c:invite.email.text')}>{t('c:invite.who')}</FormLabel>
       <FormControl>
         <Input
           ref={inputRef}
@@ -109,8 +109,8 @@ function InviteFieldLine({ list, check }: { list: InviteList; check: InviteCheck
         <>
           <StatusDot variant="destructive" pulse={false} />
           <span className="min-w-0">
-            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite.state_not_address')}</span>
-            {` · ${lowercaseLabel(t('c:invite.state_check_spelling'))}`}
+            <span className={cn('font-medium', variantTextClasses.destructive)}>{t('c:invite.not_address')}</span>
+            {` · ${lowercaseLabel(t('c:invite.check_spelling'))}`}
           </span>
         </>
       );
@@ -136,7 +136,7 @@ export function InviteSearchField({ channel, check, list, autoFocus, onToEmail }
 
   return (
     <FormItem name="invite-people">
-      <FormLabel help={t('c:invite.hint_search')}>{t('c:invite.who')}</FormLabel>
+      <FormLabel help={t('c:invite.search.text')}>{t('c:invite.who')}</FormLabel>
       <UserCombobox {...{ channel, autoFocus, onToEmail }} chosen={list.emails} onPick={list.addPerson} onRemove={list.remove} />
       <InviteFieldLine list={list} check={check} />
     </FormItem>
@@ -150,8 +150,8 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
 
   const hasText = !!list.pasted.trim();
   const { emails, unparsed } = parseInviteText(list.pasted);
-  const found = emails.length ? t('c:invite.paste_found', { count: emails.length }) : t('c:invite.state_no_address');
-  const count = [found, emails.length && unparsed.length && t('c:invite.paste_unparsed', { count: unparsed.length })].filter(Boolean).join(' · ');
+  const found = emails.length ? t('c:invite.found', { count: emails.length }) : t('c:invite.no_address');
+  const count = [found, emails.length && unparsed.length && t('c:invite.without_address', { count: unparsed.length })].filter(Boolean).join(' · ');
 
   const addToList = () => {
     list.commitPasted();
@@ -160,7 +160,7 @@ export function InviteBulkField({ check, list, autoFocus }: InviteFieldProps) {
 
   return (
     <FormItem name="bulk-emails">
-      <FormLabel help={t('c:invite.hint_bulk')}>{t('c:invite.who')}</FormLabel>
+      <FormLabel help={t('c:invite.bulk.text')}>{t('c:invite.who')}</FormLabel>
       <InputGroup>
         <FormControl>
           <InputGroupTextarea

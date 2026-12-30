@@ -172,7 +172,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
           <ComboboxEmpty>
             {data && (
               <p className="p-2">
-                {t('c:invite.search_none')} <InlineLinkButton onClick={onToEmail}>{t('c:invite.by_email')}</InlineLinkButton>
+                {t('c:invite.none_found')} <InlineLinkButton onClick={onToEmail}>{t('c:invite.by_email')}</InlineLinkButton>
               </p>
             )}
           </ComboboxEmpty>

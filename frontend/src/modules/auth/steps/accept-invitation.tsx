@@ -51,10 +51,7 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
   if (linkSent) {
     return (
       <>
-        <AuthHeader
-          title={t('c:invite.confirm_address_sent', { invitedEmail })}
-          description={t('c:invite.confirm_address_sent.text', { accountEmail })}
-        />
+        <AuthHeader title={t('c:invite.address_sent', { invitedEmail })} description={t('c:invite.address_sent.text', { accountEmail })} />
         <Button size="block" onClick={leave}>
           {t('c:continue')}
         </Button>
@@ -66,10 +63,10 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: GetRedeem
     <>
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
-        title={t('c:invite.accept_as_account')}
+        title={t('c:invite.accept')}
         description={
           invitation &&
-          t(invitation.organizationName ? 'c:invite.accept_as_account_in_organization.text' : 'c:invite.accept_as_account.text', {
+          t(invitation.organizationName ? 'c:invite.accept_in_org.text' : 'c:invite.accept.text', {
             ...invitation,
             inviterName: tokenData.inviterName,
             role: t(`c:${invitation.role}`),

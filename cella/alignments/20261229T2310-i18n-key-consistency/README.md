@@ -15,7 +15,7 @@ Template keys in `shared/locales/en/common.json`, `error.json` and `backend.json
 
 ## Blast radius
 
-Breaking only for app-owned files or `.app.json` overrides referencing the renamed, promoted or removed keys (such as `invite_state_already_role_*` → `invite.state_already_role_*` or `placeholder.search_resource` → `search_resource`). No database changes and no `clientCacheVersion` bump.
+Breaking only for app-owned files or `.app.json` overrides referencing the renamed, promoted or removed keys (such as `invite_state_already_role_*` → `invite.already_role_*` or `placeholder.search_resource` → `search_resource`). No database changes and no `clientCacheVersion` bump.
 
 ## Run
 
@@ -24,7 +24,7 @@ No script: manual.
 ## Manual steps
 
 1. Run `pnpm locales:types && pnpm ts` and update any old `c:`, `error:` or `backend:` keys to their promoted top-level names or dynamic `*_resource` templates.
-2. Update any `.app.json` overrides (such as `invite_state_already_role_*` → `invite.state_already_role_*`), and remove any app-owned duplicates of newly promoted template keys (`c:table`, `c:label`, `c:request`, `c:period`, `c:error_other`, `c:search_resource`).
+2. Update any `.app.json` overrides (such as `invite_state_already_role_*` → `invite.already_role_*`), and remove any app-owned duplicates of newly promoted template keys (`c:table`, `c:label`, `c:request`, `c:period`, `c:error_other`, `c:search_resource`).
 3. Run `pnpm cella i18n` to catch orphaned keys in other languages, and replace direct `Trans` imports from `react-i18next` with `KeyedTrans`.
 
 ## Verify

@@ -64,14 +64,14 @@ export function useInviteCheck(
       const view = outcomeView(outcome, t, { draft });
       // An invite never changes a member's role: the chip states the role they keep
       if (outcome.outcome === 'member' && outcome.role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
-        view.fact = lowercaseLabel(t('c:invite.state_keeps_role', { role: t(`c:${outcome.role}`) }));
+        view.fact = lowercaseLabel(t('c:invite.keeps_role', { role: t(`c:${outcome.role}`) }));
       }
       add(email, view);
     } else if (isFetching || settled !== emails) {
-      add(email, { group: 'new', variant: 'muted', word: t('c:invite.state_checking'), note: '', checking: true });
+      add(email, { group: 'new', variant: 'muted', word: t('c:checking'), note: '', checking: true });
     } else {
       // The check failed: the send still goes and its response covers this address. Nothing here claims it is new.
-      add(email, { group: 'unchecked', variant: 'warning', word: t('c:invite.state_unchecked'), note: '' });
+      add(email, { group: 'unchecked', variant: 'warning', word: t('c:invite.not_checked'), note: '' });
     }
   }
 
@@ -80,10 +80,10 @@ export function useInviteCheck(
 
 function unparsedView(text: string, t: TFunction): InviteView {
   if (!text.includes('@')) {
-    const word = t('c:invite.state_no_address');
-    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite.group_out')), fact: lowercaseLabel(word) };
+    const word = t('c:invite.no_address');
+    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite.left_out')), fact: lowercaseLabel(word) };
   }
-  return { group: 'fix', variant: 'destructive', word: t('c:invite.state_not_address'), note: lowercaseLabel(t('c:invite.state_edit_or_remove')) };
+  return { group: 'fix', variant: 'destructive', word: t('c:invite.not_address'), note: lowercaseLabel(t('c:invite.edit_or_remove')) };
 }
 
 /** View of a checked address. */
@@ -91,23 +91,23 @@ export function outcomeView(outcome: InviteOutcome | undefined, t: TFunction, { 
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale
     const word = outcome.role
-      ? t('c:invite.state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role })
-      : t('c:invite.state_already_role_member');
-    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite.group_out')), fact: lowercaseLabel(word) };
+      ? t('c:invite.already_role', { role: t(`c:${outcome.role}`), context: outcome.role })
+      : t('c:invite.already_role_member');
+    return { group: 'out', variant: 'muted', word, note: lowercaseLabel(t('c:invite.left_out')), fact: lowercaseLabel(word) };
   }
   if (outcome?.outcome === 'declined') {
     const { declinedAt } = outcome;
-    const word = t('c:invite.state_declined', { date: day(declinedAt) });
-    const note = lowercaseLabel(t('c:invite.state_no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
+    const word = t('c:invite.declined_on', { date: day(declinedAt) });
+    const note = lowercaseLabel(t('c:invite.no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
     return { group: 'out', variant: 'warning', word, note, fact: note };
   }
   if (outcome?.outcome !== 'resend') {
-    const note = lowercaseLabel(t(draft ? 'c:invite.state_on_publish' : 'c:invite.state_gets_invitation'));
+    const note = lowercaseLabel(t(draft ? 'c:invite.out_on_publish' : 'c:invite.gets_invitation'));
     return { group: 'new', variant: 'success', word: t('c:new'), note };
   }
 
-  const word = t('c:invite.state_invited', { date: day(outcome.invitedAt) }).trim();
-  const note = lowercaseLabel(t(draft ? 'c:invite.state_no_email_before_publish' : 'c:invite.state_gets_email_again'));
+  const word = t('c:invite.invited_on', { date: day(outcome.invitedAt) }).trim();
+  const note = lowercaseLabel(t(draft ? 'c:invite.before_publish' : 'c:invite.emailed_again'));
   return { group: draft ? 'out' : 'again', variant: 'info', word, note, fact: draft ? note : lowercaseLabel(word) };
 }
 

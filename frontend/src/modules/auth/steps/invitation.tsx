@@ -47,7 +47,7 @@ export function InvitationStep({
         title={t('c:invite.join', { name: invitation?.channelName ?? appConfig.name })}
         description={
           invitation &&
-          t(invitation.organizationName ? 'c:invite.join_in_organization.text' : 'c:invite.join.text', {
+          t(invitation.organizationName ? 'c:invite.join_in_org.text' : 'c:invite.join.text', {
             ...invitation,
             inviterName,
             role: t(`c:${invitation.role}`),

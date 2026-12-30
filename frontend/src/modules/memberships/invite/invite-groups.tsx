@@ -20,17 +20,17 @@ import { isComposingKey } from '~/utils/is-composing-key';
 
 /** Biggest problem first. */
 const inviteTiles: { key: InviteGroupKey; summary: TKey; word: TKey; note: TKey; icon: IconComponent }[] = [
-  { key: 'fix', summary: 'c:invite.summary_fix', word: 'c:invite.state_not_address', note: 'c:invite.state_edit_or_remove', icon: CircleAlertIcon },
+  { key: 'fix', summary: 'c:invite.fix_count', word: 'c:invite.not_address', note: 'c:invite.edit_or_remove', icon: CircleAlertIcon },
   {
     key: 'unchecked',
-    summary: 'c:invite.summary_unchecked',
-    word: 'c:invite.tile_unchecked',
-    note: 'c:invite.tile_unchecked.text',
+    summary: 'c:invite.unchecked_count',
+    word: 'c:invite.check_failed',
+    note: 'c:invite.check_failed.text',
     icon: CircleAlertIcon,
   },
-  { key: 'out', summary: 'c:invite.summary_out', word: 'c:invite.tile_out', note: 'c:invite.tile_out.text', icon: BanIcon },
-  { key: 'again', summary: 'c:invite.summary_again', word: 'c:invite.tile_again', note: 'c:invite.tile_again.text', icon: RotateCcwIcon },
-  { key: 'new', summary: 'c:invite.summary_new_role', word: 'c:invite.group_new', note: 'c:invite.tile_new.text', icon: MailIcon },
+  { key: 'out', summary: 'c:invite.out_count', word: 'c:invite.no_email', note: 'c:invite.no_email.text', icon: BanIcon },
+  { key: 'again', summary: 'c:invite.again_count', word: 'c:invite.invited_before', note: 'c:invite.invited_before.text', icon: RotateCcwIcon },
+  { key: 'new', summary: 'c:invite.new_count', word: 'c:invite.gets_invite', note: 'c:invite.gets_invite.text', icon: MailIcon },
 ];
 
 const tileVariant = { fix: 'destructive', unchecked: 'warning', out: 'muted', again: 'info', new: 'success' } as const;
@@ -112,7 +112,7 @@ export function InviteGroups({ check, list, draft, role }: InviteGroupsProps) {
                 </span>
               }
               status={{ variant: tileVariant[key], label: t(word), ripple: landed === key ? list.revision : undefined }}
-              meta={key === 'new' && draft ? lowercaseLabel(t('c:invite.state_on_publish')) : lowercaseLabel(t(note))}
+              meta={key === 'new' && draft ? lowercaseLabel(t('c:invite.out_on_publish')) : lowercaseLabel(t(note))}
               lead={
                 key === 'fix' ? (
                   addresses.map((address) => (
@@ -227,7 +227,7 @@ function InviteChip({ address, person, fact, pinned, onPin, onRemove }: InviteCh
           setPressed(true);
         })
       }
-      pressLabel={person && t('c:invite.chip_person', { name: person.name, address })}
+      pressLabel={person && t('c:invite.person', { name: person.name, address })}
       onRemove={onRemove}
       removeLabel={t('c:remove_resource', { resource: address })}
       start={person && <EntityAvatar entity={person} className="size-6 text-xs" />}
