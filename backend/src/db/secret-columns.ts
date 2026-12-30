@@ -19,7 +19,7 @@ export const secretColumnsByTable = {
   // A Session's or an Interaction's payload stores the id its cookie carries in `jti`.
   oidc_payloads: ['payload'],
   passkey_challenges: ['challengeHash'],
-  sessions: ['secretHash', 'steppedUpSecretHash', 'browserKeyHash'],
+  sessions: ['secretHash', 'steppedUpSecretHash', 'browserKeyHash', 'ipHash', 'ipSubnetHash'],
   signing_keys: ['privateJwk'],
   tokens: ['secretHash', 'singleUseToken'],
   totps: ['secret'],
@@ -32,9 +32,9 @@ export const secretColumnsByTable = {
  * Move a column to `secretColumnsByTable` the moment its reason stops holding.
  */
 export const secretLookingColumnsByTable = {
-  // One-way ids the sessions response carries; the sessions list groups by `deviceIdHash`; `ipRegionCode` is the sign-in country.
+  // A one-way id the sessions list groups by; `ipRegionCode` is the sign-in country.
   devices: ['deviceIdHash'],
-  sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash', 'ipRegionCode'],
+  sessions: ['deviceIdHash', 'ipRegionCode'],
   // ISO codes of a region and a language.
   organizations: ['regionCode', 'defaultLanguageCode'],
   users: ['languageCode'],

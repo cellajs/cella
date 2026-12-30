@@ -101,7 +101,7 @@ export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<s
 };
 
 /** Product row input for create or move before ancestor columns are populated. */
-export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
+export type RowWithHome = { id: string; organizationId: string; createdBy: string | null } & Record<string, unknown>;
 
 interface ResolveRowHomeOpts extends HomeHierarchy {
   /** Home lookup override; defaults to returning 404 for both missing and unreadable homes. */

@@ -17,7 +17,7 @@ import { getCurrentUser } from '~/modules/user/user-store';
 // The backend verifies this same host: a passkey never crosses hosts.
 const relyingPartyId = () => new URL(appConfig.frontendUrl).hostname;
 
-/** A passkey without transports lets the browser try every transport. */
+/** A passkey with no transports lets the browser try every transport. */
 const descriptors = (credentials: PasskeyCredential[] = []) =>
   credentials.map(({ id, transports }) => ({ id, type: 'public-key' as const, transports }));
 

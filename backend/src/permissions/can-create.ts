@@ -18,7 +18,7 @@ import { getIsoDate } from '#/utils/iso-date';
 export function requireCanCreate(ctx: ActorContext, row: RowToCheck) {
   const { entityType } = row;
   const access = accessFrom(ctx);
-  const inserted = asInserted(row, 'visitor' in access ? undefined : access.actorId);
+  const inserted = asInserted(row, 'visitor' in access ? null : access.actorId);
   const { allowed } = checkAccess(access, 'create', inserted);
   if (!allowed) throw new AppError(403, 'forbidden', 'warn', { entityType });
   // After the grant check: a caller that may not create here learns nothing of the channel's state.
@@ -38,7 +38,7 @@ export function requireCanCreate(ctx: ActorContext, row: RowToCheck) {
 }
 
 /** The row as the insert writes it, omitted fields filled in and the caller as writer; a row without `fields` omits them all. */
-function asInserted(row: RowToCheck, actorId: string | undefined): RowToCheck {
+function asInserted(row: RowToCheck, actorId: string | null): RowToCheck {
   const { entityType, fields = {} } = row;
   const defaults: Record<string, unknown> = {};
   if (hierarchy.canDraft(entityType) && fields.publishedAt === undefined)

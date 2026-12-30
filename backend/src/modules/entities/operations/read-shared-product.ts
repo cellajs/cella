@@ -33,7 +33,7 @@ export async function visitorShareRead<T>(
 }
 
 /** A whole shared row, whose other columns depend on its entity type. */
-export type SharedRow = Record<string, unknown> & { id: string; shareEndsAt: string | null };
+export type SharedRow = Record<string, unknown> & { id: string; createdBy: string | null; shareEndsAt: string | null };
 
 /**
  * The shared row holding the link code the visitor presents, or undefined unless the permission engine lets the visitor read the row.
@@ -45,7 +45,7 @@ export async function readSharedRow(readCtx: TenantDbContext, entityType: Produc
 
   const table = shareTableOf(entityType);
   const rows: SharedRow[] = await readCtx.var.db
-    .select({ ...getColumns(table), id: table.id, shareEndsAt: table.shareEndsAt })
+    .select({ ...getColumns(table), id: table.id, createdBy: table.createdBy, shareEndsAt: table.shareEndsAt })
     .from(table)
     .where(and(eq(table.linkCode, code), eq(table.shared, true), eq(table.organizationId, readCtx.var.organizationId)))
     .limit(1);

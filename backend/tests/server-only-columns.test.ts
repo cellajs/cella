@@ -163,7 +163,7 @@ describe('Server-only columns in responses', async () => {
       send: () =>
         send(`${attachments()}/${created.attachmentId}:link-keys`, {
           method: 'POST',
-          body: { keys: { original: `${tenant.organization.id}/${tenant.user.id}/linked.pdf` } },
+          body: { keys: { original: `${tenant.organization.id}/${tenant.user.id}/linked.pdf` }, convertedContentType: null },
         }),
       status: 200,
       shows: () => [created.attachmentId],

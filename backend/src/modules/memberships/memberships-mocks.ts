@@ -118,7 +118,6 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
       role: base.role,
       status: 'pending',
       statusChangedAt: createdAt,
-      declinedAt: null,
       emailedAt: createdAt,
       createdAt,
       createdBy: mockUuid(),

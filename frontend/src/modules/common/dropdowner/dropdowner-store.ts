@@ -91,7 +91,7 @@ export const useDropdowner = create<DropdownerStoreState>((set, get) => ({
 
     const kind = data.kind ?? 'panel';
     const align = data.align ?? 'start';
-    const triggerLabel = trigger.getAttribute('aria-label') || trigger.textContent?.trim() || undefined;
+    const triggerLabel = trigger.getAttribute('aria-label') || trigger.textContent.trim() || undefined;
     const closed = dropdowns.filter((dropdown) => dropdown.id !== data.id).map((dropdown) => ({ ...dropdown, open: false }));
 
     current?.trigger.removeAttribute('data-dropdowner-active');

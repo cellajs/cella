@@ -3,7 +3,7 @@
 import type { Attachment, BatchCreateAttachmentsData, ShareAttachmentData, UpdateAttachmentData } from 'sdk';
 import { batchCreateAttachments, batchDeleteAttachments, batchUpdateAttachments, shareAttachment, unshareAttachment, updateAttachment } from 'sdk';
 import { zBatchCreateAttachmentsBody, zBatchUpdateAttachmentsBody } from 'sdk/zod.gen';
-import { type EntityIdColumnKey, entityIdColumnKey, type HomeChannelType, hierarchy } from 'shared';
+import type { EntityIdColumnKey, HomeChannelType } from 'shared';
 import type { QueryOrgContext } from '~/query/types';
 import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/writes/mutation-variables';
 import type { QueuedUpdateItem } from '~/query/writes/send-queued-updates';
@@ -11,13 +11,10 @@ import type { QueuedUpdateItem } from '~/query/writes/send-queued-updates';
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];
 /** Id keys of the ancestors below the organization that can home an attachment; null means org-homed. */
 type HomeIdKey = EntityIdColumnKey<HomeChannelType<'attachment'>>;
-const homeIdKeys: readonly string[] = hierarchy
-  .getOrderedAncestors('attachment')
-  .filter((type) => type !== 'organization')
-  .map((type) => entityIdColumnKey(type));
+/** Fields a create body leaves out where the row holds null; a strict ancestor stays `string`, so an optimistic row validates. */
+type RowNullableKey = 'linkCard' | 'groupId' | 'convertedContentType' | HomeIdKey;
 
-// Home id keys and `linkCard` keep the row's own nullability: a strict ancestor stays `string`, so an optimistic row validates.
-export type CreateAttachmentInput = (Omit<CreateAttachmentItem, 'linkCard' | HomeIdKey> & Partial<Pick<Attachment, 'linkCard' | HomeIdKey>>)[];
+export type CreateAttachmentInput = (Omit<CreateAttachmentItem, RowNullableKey> & Partial<Pick<Attachment, RowNullableKey>>)[];
 type UpdateAttachmentFields = UpdateAttachmentData['body']['ops'];
 
 export type CreateAttachmentVars = CreateVariables<CreateAttachmentInput[number]>;
@@ -26,11 +23,9 @@ export type UpdateAttachmentVars = Pick<UpdateAttachmentFullVars, 'id' | 'ops'>;
 export type DeleteAttachmentVars = DeleteVariables<Attachment>;
 
 export async function createAttachmentsMutationFn({ organizationId, data }: CreateAttachmentVars) {
-  const body = data.map((item) => {
-    const row: Record<string, unknown> = { ...item };
-    for (const key of [...homeIdKeys, 'linkCard']) if (row[key] == null) delete row[key];
-    return zBatchCreateAttachmentsBody.element.parse(row);
-  });
+  const body = data.map((item) =>
+    zBatchCreateAttachmentsBody.element.parse(Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null))),
+  );
   return batchCreateAttachments({ path: { organizationId }, body });
 }
 

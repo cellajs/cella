@@ -16,7 +16,7 @@ export const permissionRowDataSchema = z.object({
   ),
   id: z.string(),
   organizationId: z.string(),
-  createdBy: z.string().nullable().optional(),
+  createdBy: z.string().nullable(),
   deletedAt: z.string().nullable().optional(),
   publishedAt: z.string().nullable().optional(),
 });

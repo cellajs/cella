@@ -27,8 +27,8 @@ export const oauthClientsTable = defineTable(
     /** LTI tool OIDC login initiation URL. */
     initiateLoginUri: varchar({ length: maxLength.url }),
     ltiToolConfig: jsonb().$type<LtiToolConfig>(),
-    /** Supported access scopes requested at LTI registration (upper bound on admin grants). */
-    requestedScopes: varchar().$type<AccessScope>().array(),
+    /** Supported access scopes requested at LTI registration (upper bound on admin grants); empty for a global OAuth app. */
+    requestedScopes: varchar().$type<AccessScope>().array().notNull().default([]),
     ...auditColumns(),
   },
   (table) => [

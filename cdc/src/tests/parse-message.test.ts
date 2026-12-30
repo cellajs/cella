@@ -36,7 +36,7 @@ describe('parseMessage: updates', () => {
 
     const noAncestors = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((ancestor) => [entityIdColumnKey(ancestor), null]));
     expect(parsed?.rowData).toMatchObject(noAncestors);
-    expect(parsed?.movedFrom).toBeNull();
+    expect(parsed?.movedFrom).toBeUndefined();
   });
 
   // A write that changes no field still moves updated_at and the `stx`.

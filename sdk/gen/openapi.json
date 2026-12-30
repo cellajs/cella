@@ -1759,7 +1759,7 @@
             "$ref": "#/components/schemas/StxBase"
           },
           "description": {
-            "type": ["string", "null"],
+            "type": "string",
             "maxLength": 1000000
           },
           "deletedAt": {
@@ -1934,7 +1934,7 @@
           "stx": {
             "fieldTimestamps": {}
           },
-          "description": null,
+          "description": "",
           "createdBy": {
             "id": "91eb1a57-81a6-485a-87ee-9b7e9b6c234f",
             "kind": "user",
@@ -2330,26 +2330,9 @@
                   "type": "string",
                   "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                 },
-                "connectionId": {
-                  "type": ["string", "null"],
-                  "format": "uuid"
-                },
-                "ipHash": {
-                  "type": ["string", "null"],
-                  "maxLength": 64
-                },
-                "ipSubnetHash": {
-                  "type": ["string", "null"],
-                  "maxLength": 64
-                },
                 "ipRegionCode": {
                   "type": ["string", "null"],
                   "maxLength": 2
-                },
-                "ipAsn": {
-                  "type": ["integer", "null"],
-                  "minimum": -2147483648,
-                  "maximum": 2147483647
                 },
                 "ipAsnName": {
                   "type": ["string", "null"],
@@ -2372,13 +2355,6 @@
                   "type": ["string", "null"],
                   "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
                 },
-                "steppedUpAt": {
-                  "type": ["string", "null"]
-                },
-                "steppedUpVia": {
-                  "type": ["string", "null"],
-                  "enum": ["passkey", "totp", "email", "sso", null]
-                },
                 "current": {
                   "type": "boolean"
                 },
@@ -2397,19 +2373,13 @@
                 "deviceOsVersion",
                 "browser",
                 "authMethod",
-                "connectionId",
-                "ipHash",
-                "ipSubnetHash",
                 "ipRegionCode",
-                "ipAsn",
                 "ipAsnName",
                 "deviceIdHash",
                 "createdAt",
                 "expiresAt",
                 "revokedAt",
                 "revocationReason",
-                "steppedUpAt",
-                "steppedUpVia",
                 "current",
                 "newDevice"
               ]
@@ -2441,17 +2411,11 @@
               "deviceOsVersion": null,
               "browser": "Edge",
               "authMethod": "passkey",
-              "connectionId": null,
-              "ipHash": null,
-              "ipSubnetHash": null,
               "ipRegionCode": null,
-              "ipAsn": null,
               "ipAsnName": null,
               "deviceIdHash": "9ad4a3a84be73e1e9b96a7acab442bcb",
               "revokedAt": null,
               "revocationReason": null,
-              "steppedUpAt": null,
-              "steppedUpVia": null,
               "current": true,
               "newDevice": false
             }
@@ -2658,7 +2622,7 @@
                   }
                 }
               },
-              "required": ["id"]
+              "required": ["id", "transports"]
             }
           }
         },
@@ -2956,7 +2920,7 @@
             "$ref": "#/components/schemas/StxBase"
           },
           "description": {
-            "type": ["string", "null"],
+            "type": "string",
             "maxLength": 1000000
           },
           "deletedAt": {
@@ -3110,7 +3074,7 @@
           "stx": {
             "fieldTimestamps": {}
           },
-          "description": null,
+          "description": "",
           "createdBy": {
             "id": "7155aa98-4a97-4ca4-a648-87955c5841c7",
             "kind": "user",
@@ -3181,13 +3145,20 @@
             "type": "string",
             "description": "Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active."
           },
-          "afterSeq": {
-            "type": ["integer", "null"],
-            "description": "One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
-          },
-          "untilSeq": {
-            "type": ["integer", "null"],
-            "description": "Highest `seq` of the changed rows. `null` exactly when `afterSeq` is."
+          "range": {
+            "type": ["object", "null"],
+            "properties": {
+              "afterSeq": {
+                "type": "integer",
+                "description": "One below the lowest `seq` of the changed rows."
+              },
+              "untilSeq": {
+                "type": "integer",
+                "description": "Highest `seq` of the changed rows."
+              }
+            },
+            "required": ["afterSeq", "untilSeq"],
+            "description": "Bounds of a range fetch that returns the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none."
           },
           "rows": {
             "type": ["array", "null"],
@@ -3211,7 +3182,7 @@
             "description": "Server-suggested jitter window in milliseconds, 20 per open stream that gets the frame, scaled by load. A client spreads a background range fetch over it, clamped to its priority tier bounds, and reads a lane again no sooner than about a tenth of it after its last read."
           }
         },
-        "required": ["action", "productType", "organizationId", "channelId", "path", "afterSeq", "untilSeq", "rows", "jitterWindow"],
+        "required": ["action", "productType", "organizationId", "channelId", "path", "range", "rows", "jitterWindow"],
         "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values, without row payloads. Clients fetch the range of changed rows through the regular API.",
         "example": {
           "action": "update",
@@ -3219,8 +3190,10 @@
           "organizationId": "d00f807b-dcd4-4167-ba73-ee3fdf380db7",
           "channelId": "1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "path": "d00f807b-dcd4-4167-ba73-ee3fdf380db7/1d010285-4b76-4313-9edf-b8e38e2cac8f",
-          "afterSeq": 39,
-          "untilSeq": 40,
+          "range": {
+            "afterSeq": 39,
+            "untilSeq": 40
+          },
           "rows": [
             {
               "subjectId": "4c1cf69d-cf07-4b90-9f83-9f22945d7043",
@@ -3239,11 +3212,12 @@
             "description": "Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`)."
           },
           "organizationId": {
-            "type": ["string", "null"]
+            "type": "string",
+            "description": "ID of the organization the signal is about. Omitted for a signal about the user alone, such as `notification.read`."
           },
           "subjectId": {
-            "type": ["string", "null"],
-            "description": "ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization."
+            "type": "string",
+            "description": "ID of the specific row targeted by the signal. Omitted when the signal applies to a channel or the entire organization."
           },
           "channelId": {
             "type": "string",
@@ -3259,7 +3233,7 @@
             "description": "Server-suggested jitter window in milliseconds to stagger client refreshes, scaled by the number of open streams the signal goes to. Omitted for a signal to one user."
           }
         },
-        "required": ["type", "organizationId", "subjectId"],
+        "required": ["type"],
         "description": "Live `signal` event delivered on `/me/stream` for non-product changes such as memberships or inbox items. Registered handlers refetch affected state through the regular API.",
         "example": {
           "type": "membership.changed",
@@ -3775,51 +3749,60 @@
           "s3": {
             "type": "boolean"
           },
-          "signature": {
-            "type": ["string", "null"]
-          },
-          "params": {
+          "signed": {
             "type": ["object", "null"],
             "properties": {
-              "auth": {
+              "params": {
                 "type": "object",
                 "properties": {
-                  "key": {
-                    "type": "string"
-                  },
-                  "expires": {
-                    "type": "string"
-                  },
-                  "max_size": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "max_number_of_files": {
-                    "type": "integer",
-                    "minimum": 0
+                  "auth": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "expires": {
+                        "type": "string"
+                      },
+                      "max_size": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "max_number_of_files": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": ["key", "expires", "max_size", "max_number_of_files"]
                   }
                 },
-                "required": ["key", "expires", "max_size", "max_number_of_files"]
+                "required": ["auth"],
+                "additionalProperties": {}
+              },
+              "signature": {
+                "type": "string"
               }
             },
-            "required": ["auth"],
-            "additionalProperties": {}
+            "required": ["params", "signature"],
+            "description": "Assembly params and their signature, or null when the server has no cloud upload configured."
           }
         },
-        "required": ["publicBucket", "sub", "s3", "signature", "params"],
+        "required": ["publicBucket", "sub", "s3", "signed"],
         "description": "Signed upload authorization and storage prefix for a single upload template. Clients request a token before uploading; the template determines public or private bucket storage.",
         "example": {
           "publicBucket": false,
           "sub": "x1lsgegsw6imziogthaolhvy",
           "s3": true,
-          "signature": "gVDbK1LX8P8h331cTbWcxbI0jNE5VeefPu4tppgCIGv475Bji47m4QdeTtGv8cYg",
-          "params": {
-            "auth": {
-              "key": "uploads/kx5n7c1cush46z5cnizlmyd8",
-              "expires": "2025-01-01T04:15:50.483Z",
-              "max_size": 52429312,
-              "max_number_of_files": 1
-            }
+          "signed": {
+            "params": {
+              "auth": {
+                "key": "uploads/9xm6r1ry5t491117w6x7j6p0",
+                "expires": "2025-01-01T04:15:50.483Z",
+                "max_size": 52429312,
+                "max_number_of_files": 1
+              }
+            },
+            "signature": "jNE5VeefPu4tppgCIGv475Bji47m4QdeTtGv8cYgzW9Ecl3lRMu8bZ9lDvYBDWne"
           }
         },
         "x-tags": ["data", "me", "cella"]
@@ -3933,31 +3916,89 @@
         "x-tags": ["data", "memberships", "cella"]
       },
       "InviteOutcome": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "minLength": 4,
-            "maxLength": 255
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["invite", "add"],
+                "description": "`invite`: new invitation. `add`: existing organization member added immediately."
+              }
+            },
+            "required": ["email", "outcome"]
           },
-          "outcome": {
-            "type": "string",
-            "enum": ["invite", "resend", "add", "member", "declined"],
-            "description": "`invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`."
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["resend"],
+                "description": "Existing invitation, resent unless rate-limited within the day."
+              },
+              "invitedAt": {
+                "type": "string",
+                "description": "When the channel first invited the address."
+              }
+            },
+            "required": ["email", "outcome", "invitedAt"]
           },
-          "invitedAt": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["declined"],
+                "description": "Previously declined, and blocked until cleanup after `retention.declinedInvitationHoldDays`."
+              },
+              "declinedAt": {
+                "type": "string",
+                "description": "When the invitee declined."
+              }
+            },
+            "required": ["email", "outcome", "declinedAt"]
           },
-          "declinedAt": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string",
-            "enum": ["admin", "member"]
+          {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "minLength": 4,
+                "maxLength": 255
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["member"],
+                "description": "Already a member, skipped."
+              },
+              "role": {
+                "type": "string",
+                "enum": ["admin", "member"],
+                "description": "The role the member holds, which an invite never changes."
+              }
+            },
+            "required": ["email", "outcome", "role"]
           }
-        },
-        "required": ["email", "outcome"],
+        ],
         "description": "Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.",
         "example": {
           "email": "p.okafor@example.net",
@@ -4182,7 +4223,7 @@
             }
           },
           "path": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "shortName": {
             "type": ["string", "null"],
@@ -4474,10 +4515,6 @@
             "type": ["string", "null"],
             "maxLength": 255
           },
-          "connectionId": {
-            "type": ["string", "null"],
-            "format": "uuid"
-          },
           "createdAt": {
             "type": "string"
           },
@@ -4519,7 +4556,6 @@
           "status",
           "bindings",
           "oauthClientId",
-          "connectionId",
           "createdAt",
           "createdBy",
           "updatedAt",
@@ -4542,7 +4578,6 @@
             }
           ],
           "oauthClientId": null,
-          "connectionId": null,
           "createdAt": "2024-09-01T22:49:17.262Z",
           "updatedAt": "2024-09-01T22:49:17.262Z",
           "lastSeenAt": "2024-09-01T22:49:17.262Z",
@@ -5146,7 +5181,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "eacb4a6c-0fe2-412f-9507-96fe85592b8e",
                         "kind": "user",
@@ -5193,7 +5228,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "c65b1a01-eb42-42db-8633-9b813cf84d75",
                         "kind": "user",
@@ -5836,13 +5871,14 @@
                       "description": "Storage keys by variant name; only generated variants are present, and links have none."
                     },
                     "groupId": {
-                      "type": ["string", "null"],
-                      "format": "uuid"
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "ID shared by the files of one upload; omit for a single file."
                     },
                     "convertedContentType": {
-                      "type": ["string", "null"],
+                      "type": "string",
                       "maxLength": 255,
-                      "description": "MIME type of the server-converted variant, or null if none."
+                      "description": "MIME type of the server-converted variant; omit without one."
                     },
                     "linkCard": {
                       "$ref": "#/components/schemas/LinkCard"
@@ -5876,7 +5912,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -5923,7 +5959,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -6002,7 +6038,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -6049,7 +6085,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -6240,7 +6276,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -6287,7 +6323,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -6474,7 +6510,7 @@
                     "required": ["original"]
                   }
                 },
-                "required": ["keys"]
+                "required": ["convertedContentType", "keys"]
               }
             }
           }
@@ -7859,26 +7895,9 @@
                                 "type": "string",
                                 "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                               },
-                              "connectionId": {
-                                "type": ["string", "null"],
-                                "format": "uuid"
-                              },
-                              "ipHash": {
-                                "type": ["string", "null"],
-                                "maxLength": 64
-                              },
-                              "ipSubnetHash": {
-                                "type": ["string", "null"],
-                                "maxLength": 64
-                              },
                               "ipRegionCode": {
                                 "type": ["string", "null"],
                                 "maxLength": 2
-                              },
-                              "ipAsn": {
-                                "type": ["integer", "null"],
-                                "minimum": -2147483648,
-                                "maximum": 2147483647
                               },
                               "ipAsnName": {
                                 "type": ["string", "null"],
@@ -7900,13 +7919,6 @@
                               "revocationReason": {
                                 "type": ["string", "null"],
                                 "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
-                              },
-                              "steppedUpAt": {
-                                "type": ["string", "null"]
-                              },
-                              "steppedUpVia": {
-                                "type": ["string", "null"],
-                                "enum": ["passkey", "totp", "email", "sso", null]
                               }
                             },
                             "required": [
@@ -7919,19 +7931,13 @@
                               "deviceOsVersion",
                               "browser",
                               "authMethod",
-                              "connectionId",
-                              "ipHash",
-                              "ipSubnetHash",
                               "ipRegionCode",
-                              "ipAsn",
                               "ipAsnName",
                               "deviceIdHash",
                               "createdAt",
                               "expiresAt",
                               "revokedAt",
-                              "revocationReason",
-                              "steppedUpAt",
-                              "steppedUpVia"
+                              "revocationReason"
                             ]
                           }
                         }
@@ -11091,7 +11097,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "ce85dbd9-1cd8-47f5-84ea-01d336a3f30f",
                         "kind": "user",
@@ -11146,7 +11152,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "5065e635-4659-4485-b9fc-3d4ffcd93da6",
                         "kind": "user",
@@ -15381,7 +15387,6 @@
                         "role": "admin",
                         "status": "pending",
                         "statusChangedAt": "2024-12-28T23:38:29.815Z",
-                        "declinedAt": null,
                         "emailedAt": "2024-12-28T23:38:29.815Z",
                         "createdAt": "2024-12-28T23:38:29.815Z",
                         "createdBy": {
@@ -15419,7 +15424,6 @@
                         "role": "member",
                         "status": "pending",
                         "statusChangedAt": "2024-11-12T07:37:16.970Z",
-                        "declinedAt": null,
                         "emailedAt": "2024-11-12T07:37:16.970Z",
                         "createdAt": "2024-11-12T07:37:16.970Z",
                         "createdBy": {
@@ -15502,9 +15506,6 @@
                               "statusChangedAt": {
                                 "type": "string"
                               },
-                              "declinedAt": {
-                                "type": ["string", "null"]
-                              },
                               "emailedAt": {
                                 "type": ["string", "null"]
                               },
@@ -15526,7 +15527,6 @@
                               "role",
                               "status",
                               "statusChangedAt",
-                              "declinedAt",
                               "emailedAt",
                               "organizationId"
                             ],
@@ -15540,7 +15540,6 @@
                               "role": "admin",
                               "status": "pending",
                               "statusChangedAt": "2024-02-25T07:27:39.959Z",
-                              "declinedAt": null,
                               "emailedAt": "2024-02-25T07:27:39.959Z",
                               "createdAt": "2024-02-25T07:27:39.959Z",
                               "createdBy": {
@@ -19815,7 +19814,6 @@
                       }
                     ],
                     "oauthClientId": null,
-                    "connectionId": null,
                     "createdAt": "2024-09-01T22:49:17.262Z",
                     "updatedAt": "2024-09-01T22:49:17.262Z",
                     "lastSeenAt": "2024-09-01T22:49:17.262Z",
@@ -20015,7 +20013,6 @@
                         }
                       ],
                       "oauthClientId": null,
-                      "connectionId": null,
                       "createdAt": "2024-03-18T03:56:02.722Z",
                       "updatedAt": "2024-03-18T03:56:02.722Z",
                       "lastSeenAt": "2024-03-18T03:56:02.722Z",
@@ -20043,7 +20040,6 @@
                         }
                       ],
                       "oauthClientId": null,
-                      "connectionId": null,
                       "createdAt": "2024-04-20T08:15:05.883Z",
                       "updatedAt": "2024-04-20T08:15:05.883Z",
                       "lastSeenAt": "2024-04-20T08:15:05.883Z",

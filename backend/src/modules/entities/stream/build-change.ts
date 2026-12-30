@@ -26,8 +26,9 @@ export function buildStreamChange(event: ProductActivityEvent, rows: ActivityRow
     // Home channel id for fetch prioritizing and unseen grouping; the organization sequence does not depend on it.
     channelId: hierarchy.resolveHomeId(entityType, place),
     path: hierarchy.resolvePath(entityType, place) ?? organizationId,
-    afterSeq: hasRange ? seqs.reduce((low, seq) => Math.min(low, seq)) - 1 : null,
-    untilSeq: hasRange ? seqs.reduce((high, seq) => Math.max(high, seq)) : null,
+    range: hasRange
+      ? { afterSeq: seqs.reduce((low, seq) => Math.min(low, seq)) - 1, untilSeq: seqs.reduce((high, seq) => Math.max(high, seq)) }
+      : null,
     rows: listed ? rows.map(({ rowData, seq }) => ({ subjectId: rowData.id, seq: seq ?? null })) : null,
     jitterWindow: jitterWindowFor(audience),
   };

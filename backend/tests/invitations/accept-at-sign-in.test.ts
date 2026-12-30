@@ -130,7 +130,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     const { user } = await openMagicLink({ email: invitedEmail });
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, status: 'pending' });
   });
 
   it.each([
@@ -146,8 +146,8 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     const { user } = await openMagicLink({ email: invitedEmail }, [opened?.invitationCookie ?? authCookie('invitation', nanoid(40))]);
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
-    if (opened) expect(await invitationRow(opened.invitation.id)).toMatchObject({ userId: null, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, status: 'pending' });
+    if (opened) expect(await invitationRow(opened.invitation.id)).toMatchObject({ userId: null, status: 'pending' });
   });
 
   it('must not accept the invitation before the second factor of an account with MFA', async () => {
@@ -165,6 +165,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/mfa');
 
     expect(await membershipsOf(user.id)).toEqual([]);
-    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, declinedAt: null });
+    expect(await invitationRow(invitation.id)).toMatchObject({ userId: user.id, status: 'pending' });
   });
 });

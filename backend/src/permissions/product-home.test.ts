@@ -72,7 +72,7 @@ describe('resolveRowHome', () => {
     [uuid(2)]: { id: uuid(2), courseId: uuid(1) },
     [uuid(4)]: { id: uuid(4), courseSectionId: null, courseId: uuid(1) },
   };
-  const row = { id: uuid(8), organizationId: uuid(9) };
+  const row = { id: uuid(8), organizationId: uuid(9), createdBy: null };
   const seen: [string, ChannelEntityType][] = [];
   const readHome = async (_ctx: OrgContext, id: string, type: ChannelEntityType) => {
     seen.push([id, type]);

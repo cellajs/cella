@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type AncestorIdColumns, type ChannelEntityType, hierarchy, isBlockedByArchive, rowToCheck } from 'shared';
+import { type AncestorIdColumns, type ChannelEntityType, hierarchy, isBlockedByArchive, rowToCheckFrom } from 'shared';
 import { AppError } from '#/core/app-error';
 import { ltiContextTypes } from '#/lti.app';
 import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installations-db';
@@ -43,7 +43,7 @@ export function ltiTabBlockReason({ link, account, installation, archivedChannel
   if (account.status !== 'active') return 'lti_installation_not_active';
   if (!holdsLtiTabs(link.channelType)) return 'lti_tab_type_holds_no_tabs';
   if (!installation.channelTypes.includes(link.channelType)) return 'lti_tab_type_not_allowed';
-  const channel = rowToCheck(link.channelType, { ...link, id: link.channelId });
+  const channel = rowToCheckFrom(link.channelType, link, { id: link.channelId });
   const archived = archivedChannelIds.has(link.channelId) || isBlockedByArchive('update', channel, archivedChannelIds);
   return archived ? 'lti_tab_channel_archived' : null;
 }

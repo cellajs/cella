@@ -34,14 +34,15 @@ export const streamChangeSchema = z
       .describe(
         "Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active.",
       ),
-    afterSeq: z
-      .number()
-      .int()
+    range: z
+      .object({
+        afterSeq: z.number().int().describe('One below the lowest `seq` of the changed rows.'),
+        untilSeq: z.number().int().describe('Highest `seq` of the changed rows.'),
+      })
       .nullable()
       .describe(
-        'One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.',
+        'Bounds of a range fetch that returns the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.',
       ),
-    untilSeq: z.number().int().nullable().describe('Highest `seq` of the changed rows. `null` exactly when `afterSeq` is.'),
     rows: z
       .array(streamChangeRowSchema)
       .nullable()
@@ -70,11 +71,14 @@ export const streamSignalSchema = z
     type: z
       .string()
       .describe('Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`).'),
-    organizationId: z.string().nullable(),
+    organizationId: z
+      .string()
+      .optional()
+      .describe('ID of the organization the signal is about. Omitted for a signal about the user alone, such as `notification.read`.'),
     subjectId: z
       .string()
-      .nullable()
-      .describe('ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization.'),
+      .optional()
+      .describe('ID of the specific row targeted by the signal. Omitted when the signal applies to a channel or the entire organization.'),
     channelId: z
       .string()
       .optional()

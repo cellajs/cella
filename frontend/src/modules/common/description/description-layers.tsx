@@ -39,7 +39,7 @@ function usePreservedHeight(holderRef: RefObject<HTMLElement | null>, contentRef
     if (!holder || !content) return;
 
     let releaseTimer = 0;
-    const hasContent = () => (content.textContent?.trim().length ?? 0) > 0 || content.querySelector('img, svg') !== null;
+    const hasContent = () => content.textContent.trim().length > 0 || content.querySelector('img, svg') !== null;
 
     // Never `offsetHeight`: a board mounts dozens of these in one commit, and each read would lay out the board again.
     const resizeObserver = new ResizeObserver(([entry]) => {

@@ -102,11 +102,12 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
       ]),
     );
 
-    expect(author.received).toEqual([expect.objectContaining({ afterSeq: 20, untilSeq: 21, rows: [{ subjectId: 'attachment-b', seq: 21 }] })]);
+    expect(author.received).toEqual([
+      expect.objectContaining({ range: { afterSeq: 20, untilSeq: 21 }, rows: [{ subjectId: 'attachment-b', seq: 21 }] }),
+    ]);
     expect(admin.received).toEqual([
       expect.objectContaining({
-        afterSeq: 19,
-        untilSeq: 21,
+        range: { afterSeq: 19, untilSeq: 21 },
         rows: [
           { subjectId: 'attachment-a', seq: 20 },
           { subjectId: 'attachment-b', seq: 21 },

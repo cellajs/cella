@@ -8,15 +8,7 @@ import { baseDb } from '#/db/db';
 import { sessionMemberships, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import {
-  asksForEmbeddedSession,
-  deleteAuthCookie,
-  findStepUp,
-  getAuthCookie,
-  resolveSession,
-  type SessionFacts,
-  type StepUpMethod,
-} from '#/modules/auth/core';
+import { asksForEmbeddedSession, deleteAuthCookie, findStepUp, getAuthCookie, resolveSession, type SessionFacts } from '#/modules/auth/core';
 import { isSystemAdminAddress } from '#/utils/system-admin-address';
 
 /** Sets the session's user as actor, with memberships only in the tenants that serve the session now. */
@@ -43,9 +35,10 @@ export const userGuard = xMiddleware(
     ctx.set('session', session);
     ctx.set('proof', { type: 'session', id: session.id });
     ctx.set('stepUpCookie', getAuthCookie(ctx, 'session-step-up'));
-    const stepUpMethods = !embedded && hasSystemRole && isSystemAdminAddress(ctx) ? await systemRoleStepUpMethods(ctx, session) : undefined;
-    ctx.set('isSystemAdmin', stepUpMethods === null);
-    if (stepUpMethods) ctx.set('systemRoleStepUpMethods', stepUpMethods);
+    const stepUp = !embedded && hasSystemRole && isSystemAdminAddress(ctx) ? await findSystemRoleStepUp(ctx, session) : undefined;
+    ctx.set('isSystemAdmin', stepUp?.steppedUp === true);
+    // What the user can offer to step up, `enroll` alone without a factor
+    if (stepUp?.steppedUp === false) ctx.set('systemRoleStepUpMethods', stepUp.methods);
     ctx.set('db', baseDb);
 
     const held = await loadMemberships(user.id, bindingsVersion);
@@ -65,12 +58,7 @@ export const userGuard = xMiddleware(
   },
 );
 
-/**
- * The system role needs a second factor this session proved, within the step-up window for a non-`GET` request.
- * @returns What the user can offer to step up (`enroll` alone without a factor), or null when the role counts.
- */
-async function systemRoleStepUpMethods(ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> {
-  const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
-  const { steppedUp, methods } = await findStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
-  return steppedUp ? null : methods;
+/** The system role needs a second factor this session proved, within the step-up window for a non-`GET` request. */
+function findSystemRoleStepUp(ctx: RequestContext, session: SessionFacts) {
+  return findStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, ctx.req.method === 'GET' ? 'system' : 'factor');
 }

@@ -145,7 +145,7 @@ export function createReplicationClient(): LogicalReplicationService {
     if (replicationState.client !== client) return clearInterval(statusTimer);
     void acknowledgeStatus().catch(() => {});
   }, resourceLimits.replication.statusIntervalMs);
-  statusTimer.unref?.();
+  statusTimer.unref();
 
   return client;
 }
@@ -209,9 +209,10 @@ export async function createReplicationSlot(): Promise<void> {
   // Record rebuild request before creating the slot; a crash before rebuild completes retries on next start.
   await requestSyncCounters(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
-  // Clear previous slot's LSN and lag before polling the new slot.
+  // Clear what the previous slot reported before polling the new slot: a failed poll keeps the stored values.
   replicationState.lastAckedLsn = null;
   cdcMetrics.lagBytes = null;
+  cdcMetrics.slotStatus = null;
   await cdcMetrics.pollLag();
   log.info(`Replication slot '${env.CDC_SLOT_NAME}' created`);
 }

@@ -83,7 +83,7 @@ function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
  */
 function rowReadDecisions(accesses: Access[], entityType: ProductEntityType, row: PermissionRowData): boolean[] {
   if (isUnpublishedDraft(row)) return accesses.map(() => false);
-  return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy ?? undefined, fields: row }));
+  return checkAccessPerActor(accesses, 'read', rowToCheckFrom(entityType, row, { id: row.id, createdBy: row.createdBy, fields: row }));
 }
 
 /**

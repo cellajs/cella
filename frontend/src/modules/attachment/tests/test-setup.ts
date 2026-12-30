@@ -19,7 +19,16 @@ export const mockAttachmentAppConfig = {
 };
 
 export function makeQueueEntry(overrides: Partial<DownloadQueueEntry> = {}): DownloadQueueEntry {
-  return { id: 'att-1', organizationId: 'org-1', priority: 1, status: 'pending', queuedAt: new Date(), attempts: 0, ...overrides };
+  return {
+    id: 'att-1',
+    organizationId: 'org-1',
+    priority: 1,
+    status: 'pending',
+    queuedAt: new Date(),
+    attempts: 0,
+    fileReplacedAt: null,
+    ...overrides,
+  };
 }
 
 /** The fields the download queue and service read; cast: no test reads the rest of the row. */

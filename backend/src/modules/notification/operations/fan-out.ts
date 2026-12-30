@@ -89,8 +89,8 @@ async function fanOutRow(
 
   const candidates = new Map<string, NotificationCandidate>();
   // The first kind added wins: a mention outranks the kind `resolveRecipients` gives the same user.
-  const add = (userId: string | null | undefined, kind: NotificationKind) => {
-    if (!userId || userId === actorId) return;
+  const add = (userId: string, kind: NotificationKind) => {
+    if (userId === actorId) return;
     candidates.getOrInsert(userId, { userId, kind });
   };
 

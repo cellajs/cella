@@ -20,8 +20,8 @@ export const passkeysTable = defineTable(
     publicKey: varchar({ length: maxLength.url }).notNull(),
     /** WebAuthn signature counter, unsigned 32-bit, stored after each assertion to detect a cloned authenticator. */
     counter: bigint({ mode: 'number' }).notNull().default(0),
-    /** The transports the browser reported at registration (WebAuthn `getTransports()`); null when it reported none. */
-    transports: varchar({ length: maxLength.field }).array(),
+    /** The transports the browser reported at registration (WebAuthn `getTransports()`); empty when it reported none. */
+    transports: varchar({ length: maxLength.field }).array().notNull().default([]),
     deviceName: varchar({ length: maxLength.field }),
     deviceType: varchar({ enum: ['desktop', 'mobile'] })
       .notNull()

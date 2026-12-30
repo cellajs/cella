@@ -27,7 +27,7 @@ function asSystem<T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promis
 }
 
 /** Idempotently seeds the document from its entity row; returns null without inserting if the entity is deleted. */
-export async function seedDocument(doc: YjsDocKey, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
+export async function seedDocument(doc: YjsDocKey, toSeed: (description: string) => YjsSeed): Promise<YjsDocumentRead | null> {
   return asSystem(doc.organizationId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc, toSeed }));
 }
 

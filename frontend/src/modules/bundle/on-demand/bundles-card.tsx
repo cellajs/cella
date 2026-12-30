@@ -188,7 +188,7 @@ function TileMeta({ bundle }: { bundle: Bundle }) {
   const volumes = bundle.volumes.length;
   const part = { volume: packing.volume, volumes };
 
-  if (bundle.status === 'ready') return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
+  if (bundle.status === 'ready' && bundle.expiresAt) return t('c:export.available_until', { date: dateShort(bundle.expiresAt, 'day') });
   if (bundle.status === 'failed') return t(`c:export.failure.${bundle.volumes.find(({ failure }) => failure)?.failure ?? 'packing_failed'}`);
   if (bundle.status === 'building' && packing.startedAt)
     return volumes > 1 ? t('c:export.packing_part', { ...part, time: since }) : t('c:export.packing', { time: since });

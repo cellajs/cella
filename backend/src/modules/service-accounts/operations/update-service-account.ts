@@ -8,6 +8,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { requireStepUp } from '#/modules/auth/core';
 import { organizationRole } from '#/modules/service-accounts/helpers/organization-role';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
+import { servedServiceAccount } from '#/modules/service-accounts/service-accounts-db';
 import { updateServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { updateServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { log } from '#/utils/logger';
@@ -33,5 +34,5 @@ export async function updateServiceAccountOp(
   if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'serviceAccount' } });
   invalidateCache.serviceAccount(updated);
   log.info('Service account updated', { serviceAccountId, status: updated.status });
-  return { ...(await withActorRef(ctx, updated)), role: organizationRole(updated), lastSeenAt: account.lastSeenAt };
+  return { ...(await withActorRef(ctx, servedServiceAccount(updated))), role: organizationRole(updated), lastSeenAt: account.lastSeenAt };
 }

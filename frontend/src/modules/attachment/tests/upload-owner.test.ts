@@ -53,7 +53,7 @@ vi.mock('@tanstack/react-query', () => ({ onlineManager: { isOnline: () => true 
 vi.mock('sdk', async () => {
   const { ApiError } = await import('~/lib/api');
   return {
-    getUploadToken: async () => ({ params: 'params', signature: 'signature' }),
+    getUploadToken: async () => ({ signed: { params: 'params', signature: 'signature' } }),
     // Responds like the server: a 404 when no row exists yet, a 409 when the row holds other keys.
     linkAttachmentKeys: async ({ path, body }: { path: { attachmentId: string }; body: { keys: { original: string } } }) => {
       const stored = fake.rows.get(path.attachmentId);
@@ -151,9 +151,8 @@ describe('a file added offline', () => {
       source: 'upload',
       uploadStatus: 'pending',
       uploadAttempts: 0,
-      nextRetryAt: null,
-      lastError: null,
       storedAt: new Date(),
+      fileReplacedAt: null,
     });
   });
 

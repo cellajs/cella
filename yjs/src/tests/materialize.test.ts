@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postMaterialize, stateToBlocksJsonOrNull } from '../collab/materialize';
 import { mockDocKey } from './helpers';
 
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 const ctx = mockDocKey();

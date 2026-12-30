@@ -38,7 +38,7 @@ function isCopiedImage(data: DataTransfer) {
   const { body } = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
   const [image, ...others] = body.querySelectorAll('img');
   const plain = data.getData('text/plain').trim();
-  return !!image && others.length === 0 && !body.textContent?.trim() && (!plain || plain === image.getAttribute('src'));
+  return !!image && others.length === 0 && !body.textContent.trim() && (!plain || plain === image.getAttribute('src'));
 }
 
 /** Sends dropped files as one upload (`insertFiles`), ahead of BlockNote's file-by-file drop. */

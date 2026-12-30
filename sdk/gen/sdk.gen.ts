@@ -828,7 +828,7 @@ export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
  * @param {linkAttachmentKeysData} options
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
- * @param {string | null=} options.body.convertedContentType - `string | null` (optional)
+ * @param {string | null} options.body.convertedContentType - `string | null`
  * @param {object} options.body.keys - `object`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */

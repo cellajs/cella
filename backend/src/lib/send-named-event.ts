@@ -18,10 +18,10 @@ export function sendNamedEvent(type: string, split: NamedEvent['split']): void {
       type,
       split,
       ids: {
-        tenantKind: request?.tenant?.kind ?? null,
-        organizationId: request?.organizationId ?? null,
-        userId: request?.user?.id ?? null,
-        requestId: request?.requestId ?? null,
+        tenantKind: request?.tenant?.kind,
+        organizationId: request?.organizationId,
+        userId: request?.user?.id,
+        requestId: request?.requestId,
       },
     }),
   );

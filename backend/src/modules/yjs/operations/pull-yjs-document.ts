@@ -43,7 +43,7 @@ export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId,
     // BlockNote loads on the first seed only.
     const { buildYjsSeed } = await import('shared/documents/yjs-seed');
     // A failed conversion opens no document: an empty one would replace the description at the next write.
-    const toSeed = (description: string | null) => {
+    const toSeed = (description: string) => {
       try {
         return buildYjsSeed(doc, description);
       } catch (err) {

@@ -35,7 +35,7 @@ interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocKey {
    */
   canEdit: boolean;
   /** Stored description blocks: the source of truth outside a collaborative session. */
-  description: string | null;
+  description: string;
   /** Commits the editor's document: a cache patch while collaborative, a REST write for a type with Yjs off. */
   onCommit: (description: string, collaborative: boolean) => Promise<void> | void;
   /** Shown while there is no live editor; `null` renders nothing. */
@@ -99,7 +99,7 @@ export function CollaborativeBlockNote({
 
   const descriptionHtml = (
     <Suspense fallback={null}>
-      <LazyBlockNoteFullHtml id={`blocknote-${entityId}-static`} defaultValue={description ?? ''} {...{ className, dense, files }} />
+      <LazyBlockNoteFullHtml id={`blocknote-${entityId}-static`} defaultValue={description} {...{ className, dense, files }} />
     </Suspense>
   );
   const staticView = waitingFallback === undefined ? descriptionHtml : waitingFallback;
@@ -115,12 +115,7 @@ export function CollaborativeBlockNote({
       connectionStatus={connectionStatus}
     />
   ) : (
-    <BlockNote
-      id={`blocknote-${entityId}`}
-      defaultValue={description ?? undefined}
-      onCommit={(blocks) => void onCommit(blocks, false)}
-      {...blockNoteProps}
-    />
+    <BlockNote id={`blocknote-${entityId}`} defaultValue={description} onCommit={(blocks) => void onCommit(blocks, false)} {...blockNoteProps} />
   );
 
   // The provider wraps the editor: its upload dialog survives an editor remount.
@@ -175,7 +170,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
 
   const connectionFor = (): DescriptionConnection | null => {
     if (status) return null;
-    if (!isOnline) return ready && connection?.unsaved ? 'offline-unsaved' : 'offline';
+    if (!isOnline) return ready && connection.unsaved ? 'offline-unsaved' : 'offline';
     return connectingNoticed ? 'connecting' : null;
   };
   const connectionState = connectionFor();

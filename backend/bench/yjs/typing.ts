@@ -212,7 +212,7 @@ function typeOnce(run: TypingRun, typer: Typer): void {
 
 /** Documents whose entity row holds another text than the document's viewer sees. */
 async function staleRows({ product }: TypingRun, pool: pg.Pool, viewers: YjsClient[]): Promise<number> {
-  const { rows } = await pool.query<{ id: string; description: string | null }>(
+  const { rows } = await pool.query<{ id: string; description: string }>(
     `SELECT id, description FROM "${productTableName(product)}" WHERE id = ANY($1)`,
     [viewers.map((viewer) => product.rowId(viewer.docIndex))],
   );

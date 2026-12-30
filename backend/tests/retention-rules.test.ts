@@ -171,7 +171,6 @@ describe('runRetention() row rules', () => {
         role: memberRole,
         status,
         statusChangedAt: (at ?? ago(1000)).toISOString(),
-        declinedAt: status === 'declined' ? (at?.toISOString() ?? null) : null,
         createdBy: user.id,
         createdAt: ago(1000).toISOString(),
         emailedAt: emailedAt?.toISOString() ?? null,

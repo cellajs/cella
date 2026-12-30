@@ -164,7 +164,7 @@ function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemDa
     name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,
-    description: item.description ?? cached?.description ?? null,
+    description: item.description ?? cached?.description,
     link: cached && productLink('attachment', cached),
   };
 }

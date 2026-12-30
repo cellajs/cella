@@ -10,7 +10,7 @@ interface SeedYjsDocumentOpts {
   /** The document, with the organization its row carries. */
   doc: YjsDocKey;
   /** Converts the stored description into the seed; a throw reaches the caller with nothing inserted. */
-  toSeed: (description: string | null) => YjsSeed;
+  toSeed: (description: string) => YjsSeed;
 }
 
 /**

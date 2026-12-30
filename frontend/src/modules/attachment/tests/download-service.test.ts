@@ -82,6 +82,7 @@ describe('download service', () => {
       source: 'download',
       uploadStatus: 'uploaded',
       storedAt: new Date(),
+      fileReplacedAt: null,
     });
     await attachmentsDb.downloadQueue.add(makeQueueEntry({ id: 'att-1', status: 'downloaded' }));
 
@@ -187,6 +188,7 @@ describe('download service', () => {
         source: 'download',
         uploadStatus: 'uploaded',
         storedAt: new Date(),
+        fileReplacedAt: null,
       });
     }
     const found = await attachmentStorage.createBlobUrlWithVariant('att-chain', asked, true);

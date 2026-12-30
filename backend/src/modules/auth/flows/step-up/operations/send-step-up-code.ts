@@ -24,7 +24,7 @@ export async function sendStepUpCodeOp(ctx: UserContext) {
 
   const statics = { code, name: user.name };
   mailer
-    .sendEmails(stepUpEmail, statics, [{ email: user.email, lng: user.languageCode ?? appConfig.defaultLanguageCode }])
+    .sendEmails(stepUpEmail, statics, [{ email: user.email, lng: user.languageCode }])
     .catch((err) => log.error('Failed to send step-up email', { err }));
 
   if (appConfig.mode === 'development') console.info(`[step-up] ${user.email} ${code}`);

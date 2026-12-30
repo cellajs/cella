@@ -61,22 +61,28 @@ export const membershipCreateBodySchema = z.object({ emails: validEmailSchema.ar
 
 export const membershipCheckBodySchema = membershipCreateBodySchema.pick({ emails: true });
 
-const inviteOutcomes = ['invite', 'resend', 'add', 'member', 'declined'] as const;
-
 export const inviteOutcomeSchema = z
-  .object({
-    email: validEmailSchema,
-    outcome: z.enum(inviteOutcomes).openapi({
-      description:
-        '`invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`.',
+  .discriminatedUnion('outcome', [
+    z.object({
+      email: validEmailSchema,
+      outcome: z.enum(['invite', 'add']).describe('`invite`: new invitation. `add`: existing organization member added immediately.'),
     }),
-    /** resend, declined: when the channel first invited the address. */
-    invitedAt: z.string().optional(),
-    /** declined: when the invitee declined. */
-    declinedAt: z.string().optional(),
-    /** member: the role the member holds, which an invite never changes. */
-    role: entityRoleSchema.optional(),
-  })
+    z.object({
+      email: validEmailSchema,
+      outcome: z.literal('resend').describe('Existing invitation, resent unless rate-limited within the day.'),
+      invitedAt: z.string().describe('When the channel first invited the address.'),
+    }),
+    z.object({
+      email: validEmailSchema,
+      outcome: z.literal('declined').describe('Previously declined, and blocked until cleanup after `retention.declinedInvitationHoldDays`.'),
+      declinedAt: z.string().describe('When the invitee declined.'),
+    }),
+    z.object({
+      email: validEmailSchema,
+      outcome: z.literal('member').describe('Already a member, skipped.'),
+      role: entityRoleSchema.describe('The role the member holds, which an invite never changes.'),
+    }),
+  ])
   .openapi('InviteOutcome', {
     description:
       'Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.',

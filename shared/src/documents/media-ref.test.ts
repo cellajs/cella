@@ -90,7 +90,6 @@ describe('parseMediaRef', () => {
 
   it('must not trust a key without the document organization', () => {
     expect(kindOf(ownKey, { organizationId: undefined })).toBe('invalid');
-    expect(kindOf(ownKey, { organizationId: null })).toBe('invalid');
     expect(kindOf(`/${ownKey}`, { organizationId: '' })).toBe('invalid');
   });
 

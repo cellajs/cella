@@ -21,7 +21,7 @@ class Metrics {
     if (this.lagInterval) return;
     void this.pollLag();
     this.lagInterval = setInterval(() => void this.pollLag(), lagPollMs);
-    this.lagInterval.unref?.();
+    this.lagInterval.unref();
   }
 
   stop(): void {

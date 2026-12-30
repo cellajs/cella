@@ -65,7 +65,7 @@ export interface DocParts {
 
 /** Unsaved edits from a reseeded document held without a notice until rebase completes. */
 export interface PendingRebase {
-  base: string | null;
+  base: string;
   state: Uint8Array;
   parked: Promise<ParkedYDocEntry | null>;
 }
@@ -79,7 +79,7 @@ export interface YjsConnection {
   /** Active history seed id; receiving a different id triggers a rebuild. */
   seedId: string | null;
   /** Cached description for offline seeding; `online` also seeds when token fetch times out. */
-  offlineSeed?: { description: string | null; online?: boolean };
+  offlineSeed?: { description: string; online?: boolean };
   /** Base description for building the offline seed, kept for rebase after reseed. */
   seedBase?: YDocEntry['seed'];
   /** Unsaved edits queued to rebase onto the rebuilt document after sync. */

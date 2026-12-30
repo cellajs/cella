@@ -21,7 +21,7 @@ import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUse
 import { holdAttachmentRow, lockWaiters, paragraph, seedAttachment } from './yjs-helpers';
 
 /** A seed's state, for tests that need a document's first state and not its seed id. */
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });

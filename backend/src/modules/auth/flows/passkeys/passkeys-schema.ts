@@ -29,7 +29,7 @@ export const issuePasskeyChallengeBodySchema = z.object({ purpose: passkeyChalle
 export const passkeyChallengeSchema = z
   .object({
     challenge: z.string(),
-    credentials: z.array(z.object({ id: z.string(), transports: z.array(z.string()).optional() })),
+    credentials: z.array(z.object({ id: z.string(), transports: z.array(z.string()) })),
   })
   .openapi('PasskeyChallenge', {
     description: 'WebAuthn challenge for one passkey ceremony, with the passkeys it allows or excludes.',

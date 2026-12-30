@@ -116,7 +116,7 @@ export function eventRecordOf({ activity, event }: ListedEvent, facts: ExportFac
     type,
     split: event.split,
     ids: {
-      tenantKind: organizationId ? (facts.tenantKinds.get(organizationId) ?? null) : null,
+      tenantKind: organizationId && facts.tenantKinds.get(organizationId),
       organizationId,
       userId: event.userId && facts.userIds.has(event.userId) ? event.userId : null,
       requestId,

@@ -127,7 +127,7 @@ function pasteInline(
   switch (content.type) {
     case 'code':
       // Not BlockNote's `pasteHTML`: its round trip through the rendered blocks keeps no language without a grammar
-      editor.prosemirrorView?.pasteHTML(codeBlockHtml(content.text, content.language));
+      editor.prosemirrorView.pasteHTML(codeBlockHtml(content.text, content.language));
       return true;
     case 'markdown':
       pasteBlocks(editor, markdownBlocks(editor, content.text), event);

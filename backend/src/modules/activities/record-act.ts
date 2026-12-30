@@ -34,7 +34,7 @@ interface ActFacts {
   /** The actor when the request proves none yet, e.g. a sign-in's user; defaults to the request's actor, if any. */
   actorId?: string;
   subject?: { entityType: EntityType; id: string } | { resourceType: ResourceType; id: string };
-  organizationId?: string | null;
+  organizationId?: string;
   /** Only the keys the type's declaration lists are kept; an undefined value is left out. */
   details?: Record<string, string | number | boolean | null | undefined>;
 }

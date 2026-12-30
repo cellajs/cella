@@ -2,6 +2,7 @@
 
 import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType, EntityRole } from 'shared';
+import { unhandled } from 'shared/utils/unhandled';
 import type { OrgContext } from '#/core/context';
 import { findInvitationsByEmails, type StoredInvitation } from '#/modules/memberships/invitations-queries';
 import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
@@ -68,9 +69,18 @@ export async function planInvites(ctx: PlanContext, { emails, entity, channelTyp
 
 /** The wire form of a planned address: what the inviter may know about it. */
 export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
-  if (planned.outcome === 'member') return { email: planned.email, outcome: 'member', role: planned.role };
-  if (planned.outcome === 'invite' || planned.outcome === 'add') return { email: planned.email, outcome: planned.outcome };
-  const { createdAt, declinedAt } = planned.invitation;
-  if (planned.outcome === 'resend') return { email: planned.email, outcome: 'resend', invitedAt: createdAt };
-  return { email: planned.email, outcome: 'declined', invitedAt: createdAt, declinedAt: declinedAt ?? undefined };
+  const { email } = planned;
+  switch (planned.outcome) {
+    case 'invite':
+    case 'add':
+      return { email, outcome: planned.outcome };
+    case 'resend':
+      return { email, outcome: 'resend', invitedAt: planned.invitation.createdAt };
+    case 'declined':
+      return { email, outcome: 'declined', declinedAt: planned.invitation.statusChangedAt };
+    case 'member':
+      return { email, outcome: 'member', role: planned.role };
+    default:
+      return unhandled(planned);
+  }
 }

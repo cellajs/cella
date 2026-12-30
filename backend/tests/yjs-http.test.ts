@@ -170,7 +170,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   };
 
   /** An attachment in `tenant` holding `description`; `createdBy` defaults to the tenant's user. */
-  const arrange = async (description: string | null, { tenant = owner, createdBy }: { tenant?: TestTenant; createdBy?: string } = {}) => {
+  const arrange = async (description: string, { tenant = owner, createdBy }: { tenant?: TestTenant; createdBy?: string } = {}) => {
     const attachment = await seedAttachment(tenant, { createdBy, description: '', members: tenant === owner ? [member.id] : [] });
     await maintenanceDb.update(attachmentsTable).set({ description }).where(eq(attachmentsTable.id, attachment.id));
     removals.push(async () => {
@@ -243,7 +243,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     });
 
     it('seeds a document with no description as one empty paragraph', async () => {
-      const attachment = await arrange(null);
+      const attachment = await arrange('');
       const result = await pulled(pull(owner.sessionCookie, attachment.id));
       expect(blockGroups(result.update)).toBe(1);
       expect(JSON.parse(stateToBlocksJson(result.update))).toMatchObject([{ type: 'paragraph', content: [] }]);

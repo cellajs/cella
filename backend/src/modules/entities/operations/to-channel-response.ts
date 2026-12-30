@@ -11,7 +11,7 @@ import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-con
 import { isMembershipRow, type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import type { ChannelRow } from '#/permissions/read-grants';
 
-type ResponseRow = ChannelRow & { createdBy: string | null; updatedBy: string | null; toolsConfig?: ToolsConfig };
+type ResponseRow = ChannelRow & { updatedBy: string | null; toolsConfig?: ToolsConfig };
 
 interface ResponseInclude {
   counts: boolean;

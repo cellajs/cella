@@ -61,10 +61,12 @@ export const dateColumn = <T,>(
   placeholderValue: '-',
   renderCell: ({ row }) => {
     const date = get(row);
-    const text = dateShort(date, appConfig.listDatePrecision);
-    return text && <DateTooltip date={date}>{upperFirst(text)}</DateTooltip>;
+    return date && <DateTooltip date={date}>{upperFirst(dateShort(date, appConfig.listDatePrecision))}</DateTooltip>;
   },
-  exportValue: (row) => dateStamp(get(row)),
+  exportValue: (row) => {
+    const date = get(row);
+    return date && dateStamp(date);
+  },
 });
 
 interface CountColumnOptions<T> {

@@ -31,7 +31,7 @@ const linkCardBlock = (props: Record<string, unknown>) => ({
   children: [],
 });
 
-const urlsIn = (description: string | null) => (JSON.parse(description ?? '[]') as { props: { url: string } }[]).map((block) => block.props.url);
+const urlsIn = (description: string) => (JSON.parse(description) as { props: { url: string } }[]).map((block) => block.props.url);
 
 /**
  * A media block may name only an attachment id, a key under the document's organization or a re-hosted asset.
@@ -75,7 +75,7 @@ describe('Block media references', async () => {
       .select({ description: attachmentsTable.description })
       .from(attachmentsTable)
       .where(eq(attachmentsTable.id, attachmentId));
-    return row?.description ?? null;
+    return row.description;
   };
 
   const resetDescription = () => maintenanceDb.update(attachmentsTable).set({ description: original }).where(eq(attachmentsTable.id, attachmentId));
@@ -224,7 +224,7 @@ describe('Block media references', async () => {
         ]),
       });
 
-      const [external, script] = (JSON.parse((await storedDescription()) ?? '[]') as { props: Record<string, unknown> }[]).map(({ props }) => props);
+      const [external, script] = (JSON.parse(await storedDescription()) as { props: Record<string, unknown> }[]).map(({ props }) => props);
       expect(external).toMatchObject({ url: 'https://example.com/post', title: 'A post', image: '', icon: asset, playerUrl: '' });
       expect(script).toEqual({ url: '', title: '', image: '', icon: '', playerUrl: '' });
       await resetDescription();

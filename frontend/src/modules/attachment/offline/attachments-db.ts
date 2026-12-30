@@ -50,16 +50,16 @@ export interface AttachmentBlob {
   uploadAttempts?: number;
 
   /** Next retry under exponential backoff, only when `source` is `upload`. */
-  nextRetryAt?: Date | null;
+  nextRetryAt?: Date;
 
-  /** Only when `source` is `upload`. */
-  lastError?: string | null;
+  /** Only when `source` is `upload`, and only while the last attempt failed. */
+  lastError?: string;
 
   /** Keys of a deferred upload, kept until the attachment row has them. */
   cloudKeys?: Attachment['keys'];
   cloudConvertedContentType?: string | null;
   /** Set once the attachment row holds `cloudKeys`; the upload service retries the link while unset. */
-  keysLinkedAt?: Date | null;
+  keysLinkedAt?: Date;
   linkAttempts?: number;
 
   storedAt: Date;
@@ -67,8 +67,8 @@ export interface AttachmentBlob {
   /** In ms, set on downloaded blobs: the offline budget keeps the newest and ranks uploads by `storedAt`. */
   attachmentCreatedAt?: number;
 
-  /** The row's `fileReplacedAt` this blob was stored for; a blob without one holds the file as uploaded. */
-  fileReplacedAt?: string | null;
+  /** The row's `fileReplacedAt` this blob was stored for; null for the file as uploaded. */
+  fileReplacedAt: string | null;
 
   /** Set while the blob waits to replace the attachment's stored file: the row's `keys.original` it was made from. */
   replacesKey?: string;
@@ -88,7 +88,7 @@ export interface DownloadQueueEntry {
   attempts: number;
 
   /** The row's `fileReplacedAt` this entry was queued for; a row with another one is queued again. */
-  fileReplacedAt?: string | null;
+  fileReplacedAt: string | null;
 }
 
 /** The accessors throw while signed out: check `getLocalUserDb()` first. */

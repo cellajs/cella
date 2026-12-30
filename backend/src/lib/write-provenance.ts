@@ -49,7 +49,7 @@ export async function currentWriteProvenance(actorOverride?: string): Promise<Wr
       actorId,
       proofType: proof?.type ?? null,
       proofId: proof?.id ?? null,
-      requestId: requestId ?? null,
+      requestId,
       traceId: span?.traceId ?? null,
       // The named event CDC sends a monitor splits by the operation and links to the span.
       sourceDetails: { ...(await requestSourceDetails(ctx, actorId)), operationId: ctx.var.operationId, spanId: span?.spanId },

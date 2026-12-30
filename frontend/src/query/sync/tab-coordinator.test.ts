@@ -146,12 +146,11 @@ describe('what the leader tells the other tabs', () => {
       organizationId: 'org-1',
       channelId: null,
       path: 'org-1',
-      afterSeq: null,
-      untilSeq: null,
+      range: null,
       rows: [],
       jitterWindow: 0,
     };
-    const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
+    const signal: StreamSignal = { type: 'notification.read' };
     const catchupResponse: CatchUpMyStreamResponse = { organizations: { 'org-1': { signals: {}, generation: 7, jitterWindow: 0 } }, lanes: [] };
     const messages: LeaderMessage[] = [
       { type: 'stream-change', change },
@@ -184,7 +183,7 @@ describe('what the leader tells the other tabs', () => {
   it('logs a message the follower fails on, which escapes the channel handler no further, and takes the next one', async () => {
     const signal = (subjectId: string): LeaderMessage => ({
       type: 'stream-signal',
-      signal: { type: 'notification.read', organizationId: null, subjectId },
+      signal: { type: 'notification.read', subjectId },
     });
     const handled: unknown[] = [];
     onLeaderMessage((message) => {

@@ -77,8 +77,7 @@ const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth()
  * 'day' reads "tomorrow", "Sep 23", and "Sep 23, 2024" outside this year: it fills a slot inside a sentence.
  * A caller that shows it alone, such as a table cell, wraps it in `upperFirst`.
  */
-export function dateShort(date?: string | number | null | Date, precision: 'day' | 'minute' = 'minute') {
-  if (!date) return null;
+export function dateShort(date: string | number | Date, precision: 'day' | 'minute' = 'minute'): string {
   const local = new Date(date);
   const now = new Date();
   const { language } = i18n;
@@ -100,8 +99,7 @@ export function dateShort(date?: string | number | null | Date, precision: 'day'
 const withClock = (date: Date, options: Intl.DateTimeFormatOptions) => `${date.toLocaleDateString(i18n.language, options)}, ${clockTime(date)}`;
 
 /** A date with its year and the time, never "Today": "Aug 20, 2026, 14:32". */
-export const dateStamp = (date?: string | number | null | Date) => (date ? withClock(new Date(date), { ...monthAndDay, year: 'numeric' }) : null);
+export const dateStamp = (date: string | number | Date) => withClock(new Date(date), { ...monthAndDay, year: 'numeric' });
 
 /** A full timestamp in the active language: "Thursday, Aug 20, 2026, 14:32". */
-export const dateFull = (date?: string | null | Date) =>
-  date ? withClock(new Date(date), { weekday: 'long', ...monthAndDay, year: 'numeric' }) : null;
+export const dateFull = (date: string | number | Date) => withClock(new Date(date), { weekday: 'long', ...monthAndDay, year: 'numeric' });

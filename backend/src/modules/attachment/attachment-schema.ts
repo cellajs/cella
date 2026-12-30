@@ -87,12 +87,12 @@ const attachmentCreateBodySchema = attachmentInsertSchema
     size: true,
     // `bucketName` and `publicBucket` are left out: the server stamps them from the attachment upload template.
     keys: true,
-    groupId: true,
-    convertedContentType: true,
   })
   .extend({
     id: validUuidSchema,
     size: fileSizeSchema,
+    groupId: validUuidSchema.optional().describe('ID shared by the files of one upload; omit for a single file.'),
+    convertedContentType: z.string().max(maxLength.field).optional().describe('MIME type of the server-converted variant; omit without one.'),
     linkCard: linkCardSchema.optional(),
     draft: z.boolean().optional().openapi({
       description: 'Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.',
@@ -136,7 +136,7 @@ export const attachmentBatchUpdateBodySchema = attachmentBodies.batchUpdateBodyS
 const storedKeysSchema = attachmentKeysSchema.required({ original: true });
 
 /** The storage keys a deferred upload produced, for a row created while its file was still local. */
-export const attachmentLinkKeysBodySchema = attachmentInsertSchema.pick({ convertedContentType: true }).extend({ keys: storedKeysSchema });
+export const attachmentLinkKeysBodySchema = attachmentSelectSchema.pick({ convertedContentType: true }).extend({ keys: storedKeysSchema });
 
 /** Another file for an attachment that has one stored: what the row holds of its file, with the original it gives up. */
 export const attachmentReplaceFileBodySchema = attachmentSelectSchema.pick({ filename: true, convertedContentType: true }).extend({

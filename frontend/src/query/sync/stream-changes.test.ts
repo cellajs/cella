@@ -40,14 +40,12 @@ const change = (overrides: Partial<StreamChange> = {}): StreamChange => ({
   organizationId: 'org-1',
   channelId: null,
   path: 'org-1',
-  afterSeq: 6,
-  untilSeq: 7,
+  range: { afterSeq: 6, untilSeq: 7 },
   rows: [{ subjectId: 'att-7', seq: 7 }],
   jitterWindow: 0,
   ...overrides,
 });
 
-const noRange = { afterSeq: null, untilSeq: null };
 const gone = (...ids: string[]) => ids.map((subjectId) => ({ subjectId, seq: null }));
 
 afterEach(() => vi.clearAllMocks());
@@ -70,7 +68,7 @@ describe('a hard delete of several rows', () => {
     const removed: RemovedRows[] = [];
     const stop = onRowsRemoved((event) => void removed.push(event));
 
-    handleStreamChange(change({ action: 'delete', ...noRange, rows: gone('att-a', 'att-b') }));
+    handleStreamChange(change({ action: 'delete', range: null, rows: gone('att-a', 'att-b') }));
     stop();
 
     expect(invalidatedDetailIds()).toEqual(['att-a', 'att-b']);
@@ -103,7 +101,7 @@ describe('a soft delete: a delete carrying its tombstone', () => {
 
 describe('a move-out', () => {
   it('drops each listed row by id from the cache', () => {
-    handleStreamChange(change({ action: 'moveOut', ...noRange, rows: gone('att-a', 'att-b') }));
+    handleStreamChange(change({ action: 'moveOut', range: null, rows: gone('att-a', 'att-b') }));
 
     expect(dropRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1' }, ['att-a', 'att-b']);
     expect(invalidateUndelivered).not.toHaveBeenCalled();
@@ -116,7 +114,7 @@ describe('a frame past the row cap', () => {
     const removed: RemovedRows[] = [];
     const stop = onRowsRemoved((event) => void removed.push(event));
 
-    handleStreamChange(change({ action: 'delete', afterSeq: 40, untilSeq: 190, rows: null }));
+    handleStreamChange(change({ action: 'delete', range: { afterSeq: 40, untilSeq: 190 }, rows: null }));
     stop();
 
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 40, untilSeq: 190 }));
@@ -125,16 +123,16 @@ describe('a frame past the row cap', () => {
   });
 
   it('without a range reads the lane again, and drops the details below the channel the rows left', () => {
-    handleStreamChange(change({ action: 'update', ...noRange, rows: null }));
+    handleStreamChange(change({ action: 'update', range: null, rows: null }));
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', 'org-1', true);
     expect(removeEntityDetailsBelow).not.toHaveBeenCalled();
 
     // The frame identifies no channel: the call falls back to the organization.
-    handleStreamChange(change({ action: 'delete', ...noRange, rows: null }));
+    handleStreamChange(change({ action: 'delete', range: null, rows: null }));
     expect(removeEntityDetailsBelow).toHaveBeenLastCalledWith('attachment', 'org-1');
 
     // The reader lost these rows: none of their details may stay on the device.
-    handleStreamChange(change({ action: 'moveOut', channelId: 'old-home', ...noRange, rows: null }));
+    handleStreamChange(change({ action: 'moveOut', channelId: 'old-home', range: null, rows: null }));
     expect(removeEntityDetailsBelow).toHaveBeenLastCalledWith('attachment', 'old-home');
     expect(invalidateUndelivered).toHaveBeenCalledTimes(3);
     expect(enqueueRange).not.toHaveBeenCalled();

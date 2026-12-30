@@ -178,7 +178,7 @@ function withoutStx(schema: z.ZodType): z.ZodType {
   if (schema instanceof z.ZodArray) {
     const item = withoutStx(schema.element as z.ZodType);
     if (item !== schema.element) {
-      const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0])?.description;
+      const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0]).description;
       const rebuilt = z.array(item);
       return arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt;
     }

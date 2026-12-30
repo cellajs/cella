@@ -424,7 +424,7 @@ describe('Bundles', async () => {
       activityId: `act:${generateId()}`,
       actorId: null,
       changedFields: null,
-      rowData: { id, organizationId: organization.id },
+      rowData: { id, organizationId: organization.id, createdBy: null },
     };
     const event = mockProductEvent({
       type: 'bundle.updated',

@@ -21,7 +21,7 @@ export function MediaThumbnail({ url, contentType, name, className }: MediaThumb
 
   return (
     <Avatar className={cn('bg-muted rounded-md', className)}>
-      <AvatarImage src={url ?? undefined} alt={name} draggable={false} />
+      <AvatarImage src={url} alt={name} draggable={false} />
       <AvatarFallback>{fallback}</AvatarFallback>
     </Avatar>
   );

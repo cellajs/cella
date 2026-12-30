@@ -6,7 +6,7 @@ import type { UploadTokenQuery } from '~/modules/common/uploader/types';
 
 /** Signed params for one assembly, asked when it starts: they expire within minutes. */
 export async function freshAssemblyOptions(tokenQuery: UploadTokenQuery) {
-  const token = await getUploadToken({ query: tokenQuery });
-  if (!token?.params || !token?.signature) throw new Error('Failed to get upload token');
-  return { params: token.params, signature: token.signature };
+  const { signed } = await getUploadToken({ query: tokenQuery });
+  if (!signed) throw new Error('Failed to get upload token');
+  return signed;
 }

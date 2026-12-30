@@ -52,3 +52,6 @@ export const serviceAccountsTable = defineTable(
 
 export type ServiceAccountModel = typeof serviceAccountsTable.$inferSelect;
 export type InsertServiceAccountModel = typeof serviceAccountsTable.$inferInsert;
+
+/** A service account as a response carries it: `connectionId` is null for every account an admin may see. */
+export const servedServiceAccount = <T extends Pick<ServiceAccountModel, 'connectionId'>>({ connectionId, ...served }: T) => served;

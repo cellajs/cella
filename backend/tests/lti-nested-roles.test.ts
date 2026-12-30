@@ -22,14 +22,17 @@ vi.mock('shared', async (importOriginal) => {
       for (const [role, build] of Object.entries(roles)) if (role !== 'participant') build({ read: 1, update: editors.has(role) ? 1 : 0 });
   }, nested);
   const idColumns: Record<string, string> = { organization: 'organizationId', course: 'courseId', courseSection: 'courseSectionId' };
+  const rowToCheckFrom = (entityType: string, ids: Record<string, unknown>, { id }: { id: string }) => ({
+    entityType,
+    id,
+    createdBy: null,
+    channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, ids[idColumns[ancestor]] ?? null])),
+  });
   return {
     ...actual,
     hierarchy: nested,
-    rowToCheck: (entityType: string, entity: Record<string, unknown> & { id: string }) => ({
-      entityType,
-      id: entity.id,
-      channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
-    }),
+    rowToCheckFrom,
+    rowToCheck: (entityType: string, entity: Record<string, unknown> & { id: string }) => rowToCheckFrom(entityType, entity, entity),
     isBlockedByArchive: (action: EntityActionType, row: RowToCheck, archivedIds: ReadonlySet<string>) =>
       actual.isBlockedByArchive(action, row, archivedIds, nested),
     checkAccess: (access: Access<ActorBinding>, action: 'read' | 'update', row: RowToCheck) => {
@@ -61,7 +64,7 @@ const courseTab = (audience: 'members' | 'editors') => ({
   organizationId: ids.organizationId,
   audience,
 });
-const courseRow = { id: ids.courseId, organizationId: ids.organizationId };
+const courseRow = { id: ids.courseId, organizationId: ids.organizationId, createdBy: null };
 
 describe('LTI roles and audiences on a nested hierarchy', () => {
   // Attack: an organization admin enrolled as a student would launch as Instructor if judged by all they hold.

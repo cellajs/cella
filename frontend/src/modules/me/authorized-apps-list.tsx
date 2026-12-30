@@ -47,7 +47,7 @@ export function AuthorizedAppsList() {
               variant="secondary"
               size="sm"
               className="max-sm:w-full"
-              loading={isPending && variables?.path.authorizedAppId === app.id}
+              loading={isPending && variables.path.authorizedAppId === app.id}
               onClick={() => handleRevoke(app.id)}
             >
               <UnplugIcon />

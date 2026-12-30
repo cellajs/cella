@@ -26,10 +26,10 @@ export interface AccessScopes {
   /** Whether `held` holds `scope`: the scope itself, or the `write` scope of its type for a `read` one. */
   covers: (held: readonly AccessScope[], scope: AccessScope) => boolean;
   /**
-   * `null` or absent scopes allow every action; a scoped API key or access token reads people only with `member:read`
-   * and never changes them.
+   * `null` scopes, an unscoped actor's, allow every action; a scoped API key or access token reads people only with
+   * `member:read` and never changes them.
    */
-  allows: (scopes: readonly AccessScope[] | null | undefined, entityType: EntityType, action: EntityActionType) => boolean;
+  allows: (scopes: readonly AccessScope[] | null, entityType: EntityType, action: EntityActionType) => boolean;
 }
 
 /**
@@ -57,7 +57,7 @@ export function deriveAccessScopes(policyMatrix: PolicyMatrix): AccessScopes {
     parse: (value) => (value ?? '').split(' ').filter((scope): scope is AccessScope => known.has(scope)),
     covers,
     allows: (scopes, type, action) => {
-      if (scopes == null) return true;
+      if (scopes === null) return true;
       if (type === 'user') return action === 'read' && scopes.includes('member:read');
       return covers(scopes, required(type, action));
     },
