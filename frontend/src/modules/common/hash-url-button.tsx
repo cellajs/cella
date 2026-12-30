@@ -32,7 +32,7 @@ export function HashUrlButton({ hash, href, className }: HashUrlButtonProps) {
         )
       }
       className={cn('opacity-0 transition-opacity group-hover/hash-url:opacity-70 hover:opacity-100 pointer-coarse:opacity-70', className)}
-      aria-label={t('c:copy_link')}
+      aria-label={t('c:copy_resource', { resource: t('c:link') })}
     >
       <CopiedIcon copied={copied} icon={HashIcon} />
     </Button>

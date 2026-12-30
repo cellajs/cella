@@ -104,7 +104,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
                   }
                 >
                   <BuildingIcon />
-                  {t('c:sign_in_with_your_institution')}
+                  {t('c:sign_in_with_resource', { resource: t('c:your_institution') })}
                 </Button>
               )}
               {children || (

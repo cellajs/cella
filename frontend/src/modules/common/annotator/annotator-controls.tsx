@@ -22,10 +22,10 @@ import { ButtonGroup } from '~/modules/ui/button-group';
 import { cn } from '~/utils/cn';
 
 const tools = [
-  { tool: 'text', label: 'c:annotate_text', icon: TypeIcon, shortcut: 'T' },
+  { tool: 'text', label: 'c:text', icon: TypeIcon, shortcut: 'T' },
   { tool: 'pen', label: 'c:annotate_pen', icon: ScribbleIcon, shortcut: 'P' },
-  { tool: 'arrow', label: 'c:annotation_arrow', icon: ArrowUpRightIcon, shortcut: 'A' },
-  { tool: 'box', label: 'c:annotation_box', icon: SquareIcon, shortcut: 'B' },
+  { tool: 'arrow', label: 'c:annotation.arrow', icon: ArrowUpRightIcon, shortcut: 'A' },
+  { tool: 'box', label: 'c:annotation.box', icon: SquareIcon, shortcut: 'B' },
 ] as const satisfies { tool: DrawTool; label: TKey; icon: IconComponent; shortcut: string }[];
 
 const nextColor = { red: 'blue', blue: 'green', green: 'red' } satisfies Record<AnnotationColor, AnnotationColor>;
@@ -107,7 +107,7 @@ export function AnnotatorToolbar({ annotator, state }: ControlsProps) {
     );
 
   return (
-    <fieldset aria-label={t('c:annotation_tools')} className="flex max-w-full min-w-0 items-center gap-2">
+    <fieldset aria-label={t('c:tool_other')} className="flex max-w-full min-w-0 items-center gap-2">
       <ButtonGroup className="min-w-0 shadow-xs">
         {tools.map(({ tool, label, icon: Icon, shortcut }) => (
           <PictureControlButton
@@ -126,7 +126,7 @@ export function AnnotatorToolbar({ annotator, state }: ControlsProps) {
       <ButtonGroup className="min-w-0 shadow-xs" onPointerDown={keepTyping(state)}>
         {state.styleType === 'label' ? (
           <PictureControlButton
-            label={t(`c:annotation_label_${state.inverted ? 'dark' : 'light'}`)}
+            label={t(`c:annotation.label_${state.inverted ? 'dark' : 'light'}`)}
             onClick={() => annotator.setInverted(!state.inverted)}
           >
             {/* The white half is the label's fill: inverting turns the circle */}
@@ -138,11 +138,11 @@ export function AnnotatorToolbar({ annotator, state }: ControlsProps) {
             />
           </PictureControlButton>
         ) : (
-          <PictureControlButton label={t('c:annotation_color', { color })} onClick={() => annotator.setColor(nextColor[state.color])}>
+          <PictureControlButton label={t('c:annotation.color', { color })} onClick={() => annotator.setColor(nextColor[state.color])}>
             <span className="size-5 rounded-full" style={{ backgroundColor: annotationColors[state.color] }} />
           </PictureControlButton>
         )}
-        <PictureControlButton label={t('c:annotation_size', { size })} onClick={() => annotator.setSize(nextSize[state.size])}>
+        <PictureControlButton label={t('c:annotation.size', { size })} onClick={() => annotator.setSize(nextSize[state.size])}>
           <span className={cn('bg-foreground w-5 rounded-full', lineHeights[state.size])} />
         </PictureControlButton>
       </ButtonGroup>

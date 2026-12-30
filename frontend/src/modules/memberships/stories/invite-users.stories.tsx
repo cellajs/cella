@@ -29,7 +29,7 @@ const channel = {
 const leastRole = hierarchy.getLeastInviteRole('organization');
 
 /** The summary of the new tile, which states the role the addresses join as. */
-const newSummary = (count: number) => i18n.t('c:invite_summary_new_role', { count, role: i18n.t(`c:${leastRole}`, { count }) });
+const newSummary = (count: number) => i18n.t('c:invite.new_count', { count, role: i18n.t(`c:${leastRole}`, { count }) });
 
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
 // A play that replaces it holds every invite's response until it resolves
@@ -99,7 +99,7 @@ const expectSummaryShown = (canvasElement: HTMLElement, text: string) => waitFor
 /** Opens a form through its tile on the chooser, waits for the chooser to leave and returns the form's text box. */
 async function openForm(canvasElement: HTMLElement, mode: 'email' | 'bulk') {
   const canvas = within(canvasElement);
-  const tile = canvas.getByRole('button', { name: new RegExp(`^${i18n.t(`c:invite_mode_${mode}`)}`) });
+  const tile = canvas.getByRole('button', { name: new RegExp(`^${i18n.t(`c:invite.${mode}`)}`) });
   await userEvent.click(tile);
   await waitFor(() => expect(tile).not.toBeInTheDocument());
   return canvas.getByRole('textbox');
@@ -137,13 +137,13 @@ export const ShouldMoveTypedAddressBelow: Story = {
       await userEvent.type(input, 'jan@bartoletti{Enter}');
       await expect(input).toHaveValue('jan@bartoletti');
       await expect(input).toHaveAttribute('aria-invalid', 'true');
-      await expect(canvas.getByText(i18n.t('c:invite_state_not_address'))).toBeVisible();
+      await expect(canvas.getByText(i18n.t('c:invite.not_address'))).toBeVisible();
       await userEvent.clear(input);
     });
 
     await step('a repeat in any case gets a message and is not added', async () => {
       await userEvent.type(input, 'A@X.COM{Enter}');
-      await expect(canvas.getByText(i18n.t('c:invite_already_listed', { address: 'a@x.com' }))).toBeVisible();
+      await expect(canvas.getByText(i18n.t('c:invite.already_listed', { address: 'a@x.com' }))).toBeVisible();
       await expect(canvas.getByText(newSummary(4))).toBeVisible();
     });
 
@@ -166,7 +166,7 @@ export const ShouldKeepEveryPastedAddress: Story = {
     await userEvent.paste('a@x.com, b@x.com; nope@x');
     await expect(input).toHaveValue('');
     await expectSummaryShown(canvasElement, newSummary(2));
-    await expect(canvas.getByText(i18n.t('c:invite_summary_fix', { count: 1 }))).toBeVisible();
+    await expect(canvas.getByText(i18n.t('c:invite.fix_count', { count: 1 }))).toBeVisible();
 
     // An address typed before a paste stays whole
     await userEvent.keyboard('typed@x.com');
@@ -202,11 +202,11 @@ export const ShouldSendMembershipInvite: Story = {
     await expect(canvas.getByText('Join as')).toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}b@x.com{Enter}');
     // The check puts the member in the left-out tile; the request still carries the address
-    await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_out', { count: 1 }));
+    await expectSummaryShown(canvasElement, i18n.t('c:invite.out_count', { count: 1 }));
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
 
     // The toast does not repeat the member the list showed as left out before the send
-    await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite.invited_count', { count: 1 }), undefined), { timeout: 5000 });
     await expect(requests).toEqual([
       {
         path: expect.stringMatching(/\/organizations\/org-1\/members:invite$/),
@@ -246,18 +246,18 @@ export const ShouldSendBulkInvite: Story = {
       await userEvent.paste('Team: a@x.com; B@X.com\nalso a@x.com, and not-an-address');
       await userEvent.tab();
       await expect(textarea).not.toHaveValue('');
-      await expect(canvas.queryByText(i18n.t('c:invite_summary_out', { count: 2 }))).not.toBeInTheDocument();
+      await expect(canvas.queryByText(i18n.t('c:invite.out_count', { count: 2 }))).not.toBeInTheDocument();
     });
 
     await step('Add extracts the addresses, lowercased and deduplicated, and counts what holds no address', async () => {
-      await userEvent.click(canvas.getByRole('button', { name: i18n.t('c:invite_add_to_list') }));
+      await userEvent.click(canvas.getByRole('button', { name: i18n.t('c:invite.add_to_list') }));
       await expect(textarea).toHaveValue('');
-      await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_out', { count: 2 }));
+      await expectSummaryShown(canvasElement, i18n.t('c:invite.out_count', { count: 2 }));
     });
 
     await step('a sent invite closes on a toast that leaves out what the list already showed', async () => {
       await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
-      await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), {
+      await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite.invited_count', { count: 1 }), undefined), {
         timeout: 5000,
       });
       await expect(requests).toEqual([
@@ -318,7 +318,7 @@ export const ShouldReportAfterClose: Story = {
     await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toMatchObject({ emails: ['a@x.com'] });
 
     respond();
-    await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
+    await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite.invited_count', { count: 1 }), undefined), { timeout: 5000 });
     await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toBeUndefined();
   },
 };

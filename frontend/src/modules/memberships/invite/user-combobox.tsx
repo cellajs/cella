@@ -141,7 +141,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
         detail={
           notice && (
             <Badge key={notice.count} aria-hidden variant={notice.added ? 'success' : 'secondary'} soft className="mount-fade">
-              {t(notice.added ? 'c:invite_person_added' : 'c:invite_person_removed')}
+              {t(notice.added ? 'c:invite.person_added' : 'c:invite.person_removed')}
             </Badge>
           )
         }
@@ -172,7 +172,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
           <ComboboxEmpty>
             {data && (
               <p className="p-2">
-                {t('c:invite_search_none')} <InlineLinkButton onClick={onToEmail}>{t('c:invite_by_email')}</InlineLinkButton>
+                {t('c:invite.none_found')} <InlineLinkButton onClick={onToEmail}>{t('c:invite.by_email')}</InlineLinkButton>
               </p>
             )}
           </ComboboxEmpty>

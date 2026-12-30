@@ -57,7 +57,9 @@ export function useSsoAlternatives(connectionId?: string, federations: GetSignIn
         return {
           id: federation.key,
           icon: logo ?? BuildingIcon,
-          label: logo ? t('c:sign_in_with_your_institution') : t('c:sign_in_with_your_institution_via', { federation: federation.name }),
+          label: logo
+            ? t('c:sign_in_with_resource', { resource: t('c:your_institution') })
+            : t('c:sign_in_with_your_institution_via', { federation: federation.name }),
           shortLabel: t('c:your_institution'),
           meta: logo ? undefined : federation.name,
           href: ssoStartUrl({ federation: federation.key }, { redirectPath }),

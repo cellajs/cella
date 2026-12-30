@@ -51,15 +51,15 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     className: tw('w-auto border shadow-none sm:max-w-4xl'),
     container: { ref: containerRef, overlay: true },
     title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel.id)} />,
-    description: <NamedText i18nKey="c:invite_members.text" name={channel.name} />,
+    description: <NamedText i18nKey="c:invite.members.text" name={channel.name} />,
   });
 }
 
 /** Per mode: `label` labels it on the chooser, `crumb` in the dialog title. */
 const inviteModes: Record<InviteMode, { label: TKey; crumb: TKey; icon: IconComponent; Field: ComponentType<InviteFieldProps> }> = {
-  email: { label: 'c:invite_mode_email', crumb: 'c:email', icon: MailIcon, Field: InviteEmailField },
-  search: { label: 'c:invite_mode_search', crumb: 'c:people', icon: UsersRoundIcon, Field: InviteSearchField },
-  bulk: { label: 'c:invite_mode_bulk', crumb: 'c:paste', icon: ClipboardPasteIcon, Field: InviteBulkField },
+  email: { label: 'c:invite.email', crumb: 'c:email', icon: MailIcon, Field: InviteEmailField },
+  search: { label: 'c:invite.search', crumb: 'c:people', icon: UsersRoundIcon, Field: InviteSearchField },
+  bulk: { label: 'c:invite.bulk', crumb: 'c:paste', icon: ClipboardPasteIcon, Field: InviteBulkField },
 };
 
 interface InviteUsersProps {
@@ -237,7 +237,7 @@ function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
               <ClockIcon />
               <AlertDescription>
                 <NamedText
-                  i18nKey={draft ? 'c:invite_draft.text' : 'c:invite_prepare.text'}
+                  i18nKey={draft ? 'c:invite.draft.text' : 'c:invite.prepare.text'}
                   name={channel.name}
                   values={{ roles: t(`c:${value}`, { count: 2 }) }}
                 />
@@ -275,6 +275,6 @@ interface SubmitLabelOptions {
 function submitLabel({ invite, resend, isEmpty, draft }: SubmitLabelOptions): TKey {
   if (!invite && !resend) return isEmpty ? 'c:invite' : 'c:nothing_to_send';
   if (draft) return 'c:save';
-  if (invite && resend) return 'c:invite_and_resend';
+  if (invite && resend) return 'c:invite.and_resend';
   return resend ? 'c:resend' : 'c:invite';
 }

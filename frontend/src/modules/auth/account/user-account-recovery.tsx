@@ -12,6 +12,7 @@ import {
 } from '~/modules/auth/account/query';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Button } from '~/modules/ui/button';
 import type { BaseUser } from '~/modules/user/types';
@@ -26,10 +27,8 @@ export function UserAccountRecovery({ user }: { user: BaseUser }) {
 
   if (!isSystemAdmin || currentUser.id === user.id) return null;
 
-  const open = (id: string, title: string, description: string, content: ReactNode) =>
+  const open = (id: string, title: string, description: ReactNode, content: ReactNode) =>
     dialoger.getState().create(content, { id, triggerRef, className: 'sm:max-w-xl', title, description });
-
-  const values = { name: user.name };
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="account-recovery">
@@ -45,7 +44,7 @@ export function UserAccountRecovery({ user }: { user: BaseUser }) {
             open(
               'revoke-sessions',
               t('c:sign_out_everywhere'),
-              t('c:confirm.sign_out_everywhere', values),
+              <NamedText i18nKey="c:confirm.sign_out_everywhere" name={user.name} />,
               <RevokeSessionsConfirm userId={user.id} />,
             )
           }
@@ -60,7 +59,7 @@ export function UserAccountRecovery({ user }: { user: BaseUser }) {
               open(
                 'remove-passkeys',
                 t('c:remove_passkeys'),
-                t('c:confirm.remove_passkeys', values),
+                <NamedText i18nKey="c:confirm.remove_passkeys" name={user.name} />,
                 <RemoveFactorConfirm userId={user.id} factor="passkey" />,
               )
             }
@@ -73,7 +72,12 @@ export function UserAccountRecovery({ user }: { user: BaseUser }) {
           <Button
             variant="secondary"
             onClick={() =>
-              open('remove-totp', t('c:remove_totp'), t('c:confirm.remove_totp', values), <RemoveFactorConfirm userId={user.id} factor="totp" />)
+              open(
+                'remove-totp',
+                t('c:remove_totp'),
+                <NamedText i18nKey="c:confirm.remove_totp" name={user.name} />,
+                <RemoveFactorConfirm userId={user.id} factor="totp" />,
+              )
             }
           >
             <SmartphoneIcon />
@@ -86,7 +90,7 @@ export function UserAccountRecovery({ user }: { user: BaseUser }) {
             open(
               'remove-identities',
               t('c:remove_identities'),
-              t('c:confirm.remove_identities', values),
+              <NamedText i18nKey="c:confirm.remove_identities" name={user.name} />,
               <RemoveIdentitiesConfirm userId={user.id} />,
             )
           }

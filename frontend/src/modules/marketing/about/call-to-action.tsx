@@ -28,7 +28,7 @@ export function CallToAction() {
           className="glow-button bg-background/95 hover:bg-background active:bg-background dark:hover:bg-background relative rounded-full border-0 px-10"
           press={false}
         >
-          {t('c:view_docs')}
+          {t('c:view_resource', { resource: t('c:docs') })}
         </Button>
         <Button ref={buttonRef} variant="secondary" size="xl" onClick={() => openContactDialog(buttonRef)} className="rounded-full px-10">
           {t('c:talk_to_us')}

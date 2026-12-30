@@ -25,9 +25,9 @@ export function CheckEmailStep() {
   const restrictedMode = useRestrictedMode();
 
   const title = invitation
-    ? t('c:invite_join', { name: invitation.channelName })
+    ? t('c:invite.join', { name: invitation.channelName })
     : inviteOtherAccount
-      ? t('c:invite_sign_in')
+      ? t('c:invite.sign_in')
       : appConfig.has.selfRegistration
         ? t('c:sign_in_or_up')
         : t('c:sign_in');
@@ -57,7 +57,7 @@ export function CheckEmailStep() {
         title={title}
         description={
           inviteOtherAccount
-            ? t('c:invite_sign_in.text')
+            ? t('c:invite.sign_in.text')
             : !appConfig.has.selfRegistration && (
                 <SignUpDisabled onRequest={() => authStore.getState().setStep('waitlist', form.getValues('email'))} />
               )

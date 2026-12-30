@@ -39,7 +39,7 @@ export function Totp() {
       </Suspense>,
       {
         id: 'totp-setup',
-        title: t('c:totp_qr'),
+        title: t('c:setup_resource', { resource: t('c:totp') }),
         description: t('c:totp_qr.text'),
         triggerRef,
         className: 'sm:max-w-md',
@@ -58,7 +58,7 @@ export function Totp() {
       <div className="mb-8">
         <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openTotpSetup}>
           <RotateCcwKeyIcon />
-          {t('c:totp_setup')}
+          {t('c:setup_resource', { resource: t('c:totp') })}
         </Button>
       </div>
     );
@@ -68,7 +68,7 @@ export function Totp() {
       <ExpandableTile
         value="totp"
         icon={<RotateCcwKeyIcon />}
-        title={t('c:authenticator_app')}
+        title={t('c:totp')}
         meta={
           totp.lastUsedAt ? (
             <>

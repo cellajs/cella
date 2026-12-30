@@ -10,8 +10,8 @@ type ErrorNoticeError = ApiError | Error | null;
 // Fallback error titles by HTTP status when a response lacks a typed error body (e.g., proxy errors).
 const statusKeys: Partial<Record<number, TKey>> = {
   400: 'error:bad_request_action',
-  401: 'error:unauthorized_action',
-  403: 'error:forbidden_action',
+  401: 'error:unauthorized',
+  403: 'error:forbidden',
   404: 'error:not_found',
   429: 'error:too_many_requests',
 };
@@ -66,7 +66,7 @@ export const errorDetailRows = (error: ApiError) =>
     ['c:type', error.type],
     ['c:resource_type', error.entityType],
     ['c:http_status', error.status],
-    ['c:docs.request', [error.method, error.path].filter(Boolean).join(' ')],
+    ['c:request', [error.method, error.path].filter(Boolean).join(' ')],
     ['c:severity', error.severity],
     ['c:server_version', error.version?.slice(0, 10)],
     ['c:app_version', __APP_VERSION__.slice(0, 10)],

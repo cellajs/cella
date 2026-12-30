@@ -20,7 +20,7 @@ export const mentionEmail = defineEmailTemplate<MentionStatic, SubjectEmailRecip
       previewText: param('subjectName'),
       headerHtml: emailI18n.t('c:email.mention.title', { lng, actorName }),
       inText: emailI18n.t('c:email.mention.in', { lng, channelName, ...plainText }),
-      buttonText: emailI18n.t('c:email.mention.button', { lng }),
+      buttonText: emailI18n.t('c:view', { lng }),
       unsubscribeText: emailI18n.t('c:email.unsubscribe_mentions', { lng }),
     };
   },

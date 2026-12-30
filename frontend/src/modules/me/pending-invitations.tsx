@@ -70,7 +70,7 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
     <li className={rowClass}>
       <EntityAvatar entity={entity} className="size-8" />
       <div className="min-w-0 flex-1">
-        <p>{t(organizationName ? 'c:invite_accept_as_account_in_organization.text' : 'c:invite_accept_as_account.text', values)}</p>
+        <p>{t(organizationName ? 'c:invite.accept_in_org.text' : 'c:invite.accept.text', values)}</p>
         <p className="text-muted-foreground">
           {t(`c:${entity.entityType}`)} · {dateShort(invitation.createdAt, 'day')}
         </p>

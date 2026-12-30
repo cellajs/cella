@@ -3,10 +3,11 @@
 import { useIsMutating } from '@tanstack/react-query';
 import { ExternalLinkIcon, LoaderCircleIcon } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { isUpdateRequired } from '~/lib/api';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { replaysAfterReload } from '~/query/writes/mutation-queue';
 import { getRouter } from '~/routes/-router-instance';
@@ -41,7 +42,7 @@ export function ReloadPrompt() {
     const message = isHeld ? (
       t('c:refresh_pwa_app.required')
     ) : release ? (
-      <Trans
+      <KeyedTrans
         t={t}
         i18nKey="c:refresh_pwa_app.available_since"
         values={{ version: release.version, date: dateShort(release.behindSince, 'day') }}

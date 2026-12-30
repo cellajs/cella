@@ -118,7 +118,7 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
       id: `delete-lti-tool-${installation.id}`,
       triggerRef: deleteRef,
       className: 'sm:max-w-xl',
-      title: t('c:delete_resource', { resource: t('c:lti_tool') }),
+      title: t('c:delete_resource', { resource: t('c:app') }),
       description: <NamedText i18nKey="c:confirm.delete_lti_tool" name={installation.name} />,
     });
 
@@ -128,7 +128,7 @@ export function LtiInstallationTile({ installation, organization, open, onClose 
       icon={<BlocksIcon />}
       title={installation.name}
       status={{ variant: statusVariants[installation.status], label: t(statusLabels[installation.status]) }}
-      meta={tabCount ? `${t('c:page_count', { count: tabCount })} · ${hosts}` : hosts}
+      meta={tabCount ? `${t('c:resource_count', { count: tabCount, resource: t('c:page', { count: tabCount }) })} · ${hosts}` : hosts}
       details={
         <>
           {installation.description && (
@@ -297,7 +297,7 @@ function DeleteLtiToolForm({ installation, context }: { installation: LtiInstall
       )}
       {(installation.releasedFields.length > 0 || installation.grantedScopes.length > 0) && <p>{t('c:lti_tool_delete.access')}</p>}
       <DeleteForm
-        resource="c:lti_tool"
+        resource="c:app"
         loading={isPending}
         onConfirm={() =>
           remove(
@@ -305,7 +305,7 @@ function DeleteLtiToolForm({ installation, context }: { installation: LtiInstall
             {
               onSuccess: () => {
                 overlay?.close();
-                toaster.success(t('c:success.delete_resource', { resource: t('c:lti_tool') }));
+                toaster.success(t('c:success.delete_resource', { resource: t('c:app') }));
               },
             },
           )

@@ -53,14 +53,16 @@ export function sourceDetailsLine(lng: string, details: RequestDetails | null) {
 
 /** Rows in `lng`, a row with an unknown value left out; the time row is always there and comes last. */
 function requestDetailRows(lng: string, { at, regionCode, browser, os }: RequestDetails): RequestDetailRow[] {
-  const t = (key: 'browser' | 'browser_value' | 'country' | 'country_value' | 'time', values: Record<string, string> = {}) =>
-    emailI18n.t(`backend:email.request_details.${key}`, { lng, ...values, ...plainText });
-
   const rows: RequestDetailRow[] = [];
-  if (regionCode) rows.push({ label: t('country'), value: t('country_value', { country: regionName(regionCode, lng) }) });
-  const device = browser && os ? t('browser_value', { browser, os }) : (browser ?? os);
-  if (device) rows.push({ label: t('browser'), value: device });
-  rows.push({ label: t('time'), value: formatEmailTime(at, lng) });
+  if (regionCode) {
+    rows.push({
+      label: emailI18n.t('c:country', { lng, ...plainText }),
+      value: emailI18n.t('backend:email.request_details.country_value', { lng, country: regionName(regionCode, lng), ...plainText }),
+    });
+  }
+  const device = browser && os ? emailI18n.t('backend:email.request_details.browser_value', { lng, browser, os, ...plainText }) : (browser ?? os);
+  if (device) rows.push({ label: emailI18n.t('c:browser', { lng, ...plainText }), value: device });
+  rows.push({ label: emailI18n.t('c:time', { lng, ...plainText }), value: formatEmailTime(at, lng) });
   return rows;
 }
 

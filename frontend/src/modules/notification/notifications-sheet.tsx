@@ -9,6 +9,7 @@ import type { ListNotificationsResponse } from 'sdk';
 import { useRelativeDate } from '~/hooks/use-relative-date';
 import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { Spinner } from '~/modules/common/spinner';
 import { getProductRoute, pageTopHashNav } from '~/modules/entities/channel-route';
@@ -57,7 +58,9 @@ export function NotificationsSheet() {
         </div>
       )}
       {!data && error && <ErrorPlaceholder error={error} className="flex-1" />}
-      {data && items.length === 0 && <ContentPlaceholder icon={BellIcon} title="c:no_notifications" className="flex-1" />}
+      {data && items.length === 0 && (
+        <ContentPlaceholder icon={BellIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:notifications') }} className="flex-1" />
+      )}
 
       {items.length > 0 && (
         <ul className="flex flex-col gap-1 px-3 pt-2 pb-62">
@@ -109,11 +112,16 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
       </span>
       {/* Each kind has both keys */}
       <span className="group-data-read/notification:text-muted-foreground min-w-0 text-sm wrap-break-word">
-        {t(hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`, {
-          actor: actor?.givenName || actor?.name || t('c:someone'),
-          subject: subjectName || t('c:unknown'),
-          channel: channel?.name || t('c:unknown'),
-        })}{' '}
+        <KeyedTrans
+          t={t}
+          i18nKey={hasChannel ? `c:notification.${notification.kind}` : `c:notification.${notification.kind}.no_channel`}
+          values={{
+            actor: actor?.givenName || actor?.name || t('c:someone'),
+            subject: subjectName || t('c:unknown'),
+            channel: channel?.name || t('c:unknown'),
+          }}
+          components={{ strong: <strong className="font-semibold" /> }}
+        />{' '}
         <span className="text-muted-foreground text-xs whitespace-nowrap">
           <span aria-hidden className="mr-1">
             ·

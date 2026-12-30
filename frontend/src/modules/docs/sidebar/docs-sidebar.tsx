@@ -94,7 +94,7 @@ export function DocsSidebar() {
       <div aria-hidden="true" className="bg-card sticky top-0 z-20 -mb-4 h-2" />
 
       <div className="my-2 flex items-center gap-2 px-4 pt-2">
-        <TooltipButton toolTipContent={t('c:go_to_about')}>
+        <TooltipButton toolTipContent={t('c:go_to_resource', { resource: t('c:about') })}>
           <Link
             to="/about"
             draggable={false}
@@ -106,7 +106,7 @@ export function DocsSidebar() {
         </TooltipButton>
         {/* 0.75rem each side: the Docs link's own padding adds to the gap after the line */}
         <div aria-hidden="true" className="bg-foreground/15 more-contrast:bg-foreground/40 ml-1 h-6 w-px" />
-        <TooltipButton toolTipContent={t('c:go_to_docs')}>
+        <TooltipButton toolTipContent={t('c:go_to_resource', { resource: t('c:docs') })}>
           <Link
             to="/docs"
             draggable={false}

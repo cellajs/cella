@@ -42,13 +42,7 @@ export function OpenApiSpecViewer() {
       <JsonActions data={data} className="mb-2 w-full *:flex-1 sm:hidden" />
 
       <div className="bg-background sticky top-0 z-10 -mt-2 mb-2 flex items-center gap-2 py-2 max-sm:flex-col">
-        <SearchField
-          id="openapi-search"
-          label={t('c:placeholder.search')}
-          value={searchText}
-          onSearch={handleSearchChange}
-          onKeyDown={stepOnEnter(steps)}
-        >
+        <SearchField id="openapi-search" label={t('c:search')} value={searchText} onSearch={handleSearchChange} onKeyDown={stepOnEnter(steps)}>
           <FindSteps steps={steps} />
         </SearchField>
 
@@ -107,23 +101,23 @@ function JsonActions({ data, className }: JsonActionsProps) {
 
   return (
     <ButtonGroup className={className}>
-      <TooltipButton toolTipContent={t('c:docs.open_in_new_tab')}>
-        <Button variant="outline" className="flex-none" aria-label={t('c:docs.open_in_new_tab')} onClick={handleOpen}>
+      <TooltipButton toolTipContent={t('c:open_in_new_tab')}>
+        <Button variant="outline" className="flex-none" aria-label={t('c:open_in_new_tab')} onClick={handleOpen}>
           <ExternalLinkIcon />
           <span className="max-lg:hidden">{t('c:open')}</span>
         </Button>
       </TooltipButton>
-      <TooltipButton toolTipContent={t('c:docs.copy_json')}>
-        <Button variant="outline" aria-label={t('c:docs.copy_json')} onClick={handleCopy}>
+      <TooltipButton toolTipContent={t('c:copy_resource', { resource: t('c:json') })}>
+        <Button variant="outline" aria-label={t('c:copy_resource', { resource: t('c:json') })} onClick={handleCopy}>
           <CopiedIcon copied={copied} icon={CopyIcon} />
           <span className="max-lg:hidden">{t('c:copy')}</span>
         </Button>
       </TooltipButton>
-      <TooltipButton toolTipContent={t('c:docs.download_json')}>
+      <TooltipButton toolTipContent={t('c:download_resource', { resource: t('c:json') })}>
         <Button
           variant="outline"
           className="flex-none"
-          aria-label={t('c:docs.download_json')}
+          aria-label={t('c:download_resource', { resource: t('c:json') })}
           disabled={isInProgress}
           onClick={() => download(openApiUrl, 'openapi.json')}
         >

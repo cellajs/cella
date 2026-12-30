@@ -159,7 +159,7 @@ export function MediaActions({ block, editor, onEdit, tile, open = false }: Medi
         type="button"
         className="bn-file-action"
         data-menu
-        aria-label={t('c:file_actions')}
+        aria-label={t('c:resource_actions', { resource: t('c:file') })}
         onClick={({ currentTarget }) => openMenu(currentTarget)}
       >
         <EllipsisVerticalIcon className="size-4" />

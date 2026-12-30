@@ -34,8 +34,8 @@ export function MenuSheetHeader() {
           to="/home"
           draggable={false}
           className="focus-effect active:press menu-columns flex items-center rounded-md transition-transform hover:scale-105"
-          aria-label={t('c:go_to_home')}
-          title={t('c:go_to_home')}
+          aria-label={t('c:go_to_resource', { resource: t('c:home') })}
+          title={t('c:go_to_resource', { resource: t('c:home') })}
         >
           <span className="flex w-8 justify-center">
             <LogoMark className="size-7" />

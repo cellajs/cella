@@ -65,7 +65,7 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
     placeholderValue: '-',
     renderCell: ({ row, tabIndex }) => {
       if (!row.tool) return null;
-      const item: AccessValue = { value: 'tool', name: t('c:docs.tool'), description: t('c:docs.tool_description.text') };
+      const item: AccessValue = { value: 'tool', name: t('c:tool'), description: t('c:docs.tool_description.text') };
       return <AccessCell label="MCP" items={[item]} tabIndex={tabIndex} />;
     },
   };
@@ -149,7 +149,11 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
         }
         if (!row.hasExample) {
           return (
-            <span className="text-muted-foreground w-full text-center" data-tooltip="true" data-tooltip-content={t('c:docs.no_example_yet')}>
+            <span
+              className="text-muted-foreground w-full text-center"
+              data-tooltip="true"
+              data-tooltip-content={t('c:no_resource_yet', { resource: t('c:example') })}
+            >
               -
             </span>
           );

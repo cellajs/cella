@@ -37,7 +37,7 @@ export function UserTheme({ className }: { className?: string }) {
 
   const themes = objectEntries(appConfig.theme.colors) as [keyof typeof appConfig.theme.colors, string][];
 
-  const label = t('c:change_theme');
+  const label = t('c:change_resource', { resource: t('c:theme') });
   const ModeIcon = mode === 'light' ? SunIcon : MoonIcon;
 
   const openDropdown = () => {

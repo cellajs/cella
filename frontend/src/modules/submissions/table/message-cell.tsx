@@ -80,7 +80,7 @@ function MessageActions({ email, message, tabIndex }: MessageActionsProps) {
       </Button>
       <Button variant="outline" size="xs" tabIndex={tabIndex} onClick={(event) => void copyToClipboard(message, event.currentTarget)}>
         <CopiedIcon copied={copied} icon={CopyIcon} />
-        {t('c:copy_text')}
+        {t('c:copy_resource', { resource: t('c:text') })}
       </Button>
     </div>
   );

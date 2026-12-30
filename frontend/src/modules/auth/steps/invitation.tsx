@@ -44,10 +44,10 @@ export function InvitationStep({
     <>
       <AuthHeader
         image={invitation && <InvitationAvatar invitation={invitation} />}
-        title={t('c:invite_join', { name: invitation?.channelName ?? appConfig.name })}
+        title={t('c:invite.join', { name: invitation?.channelName ?? appConfig.name })}
         description={
           invitation &&
-          t(invitation.organizationName ? 'c:invite_join_in_organization.text' : 'c:invite_join.text', {
+          t(invitation.organizationName ? 'c:invite.join_in_org.text' : 'c:invite.join.text', {
             ...invitation,
             inviterName,
             role: t(`c:${invitation.role}`),

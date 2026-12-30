@@ -8,6 +8,7 @@ import type { TKey } from '~/lib/i18n-locales';
 interface KeyedTransProps {
   i18nKey: TKey;
   t?: TFunction;
+  count?: number;
   values?: Record<string, unknown>;
   components?: readonly ReactElement[] | Record<string, ReactElement>;
 }

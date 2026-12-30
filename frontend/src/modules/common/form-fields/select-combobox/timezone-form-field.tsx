@@ -56,7 +56,7 @@ export function TimezoneFormField<TFieldValues extends FieldValues>({ country, .
         </>
       )}
       clearable
-      placeholders={{ trigger: 'c:placeholder.select_timezone', resource: 'c:time_zone' }}
+      placeholders={{ trigger: 'c:select_resource', resource: 'c:time_zone' }}
     />
   );
 }

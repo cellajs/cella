@@ -21,7 +21,7 @@ export function NoRows({ isFiltered, onResetFilters, offlineNoResultsText, empty
   const { t } = useTranslation();
   const offlineShown = useOfflineShown();
 
-  const resource = t('c:results');
+  const resource = t('c:result', { count: 2 });
   if (isFiltered) {
     return (
       <ContentPlaceholder

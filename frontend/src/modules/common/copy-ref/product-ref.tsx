@@ -32,7 +32,7 @@ export function ProductRef({ type, number, link, copiedText, tabIndex, side, cla
   return (
     <CopyRef
       label={ref}
-      hint={t('c:copy_link')}
+      hint={t('c:copy_resource', { resource: t('c:link') })}
       icon={LinkIcon}
       copy={link}
       prefix={productLinkLetter(type)?.toUpperCase()}

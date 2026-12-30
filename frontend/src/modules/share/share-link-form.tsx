@@ -106,7 +106,7 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
 
       {access === 'anyone' && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={untilId}>{t('c:share.until')}</Label>
+          <Label htmlFor={untilId}>{t('c:until')}</Label>
           {isMobile ? (
             <>
               <InputTriggerButton id={untilId} disabled={pending} aria-expanded={picking} onClick={() => setPicking(!picking)}>
@@ -138,7 +138,7 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-sm"
-            aria-label={t('c:copy_link')}
+            aria-label={t('c:copy_resource', { resource: t('c:link') })}
             onClick={({ currentTarget }) => void copyToClipboard(link, currentTarget, t(linkCopiedKey(row)))}
           >
             <CopiedIcon copied={copied} icon={CopyIcon} />

@@ -4,11 +4,12 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { CircleAlertIcon, RefreshCwIcon } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { totpKeyQueryOptions, useCreateTotpMutation } from '~/modules/auth/account/query';
 import { OneTimeCodeForm } from '~/modules/auth/methods/one-time-code-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { InlineLinkButton } from '~/modules/common/inline-link-button';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SecretBox } from '~/modules/common/secret-box';
 import { Button } from '~/modules/ui/button';
@@ -62,7 +63,7 @@ export function TotpSetup({ onDone, onCancel }: TotpSetupProps) {
           <CircleAlertIcon className="text-warning size-3.5" />
         </span>
         <span>
-          <Trans t={t} i18nKey="c:totp_manual_link" components={{ key_anchor: <InlineLinkButton ref={triggerRef} onClick={openManualKey} /> }} />
+          <KeyedTrans t={t} i18nKey="c:totp_manual_link" components={{ key_anchor: <InlineLinkButton ref={triggerRef} onClick={openManualKey} /> }} />
         </span>
       </p>
 

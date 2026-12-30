@@ -6,6 +6,7 @@ import { UsersIcon } from 'lucide-react';
 import { createContext, type ReactNode, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type EntityRole, hierarchy, isSwitchOn, isUnpublishedDraft } from 'shared';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { getProductModule } from '~/lib/entity-modules';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import type { IconComponent } from '~/modules/common/icons/types';
@@ -208,7 +209,11 @@ export function ChannelTileDescription() {
   const { t } = useTranslation();
   const { description } = useTileEntity();
   if (description === undefined) return null;
-  return <p className="text-muted-foreground w-full text-sm">{(description && descriptionPreview(description)) || t('c:no_description')}</p>;
+  return (
+    <p className="text-muted-foreground w-full text-sm">
+      {(description && descriptionPreview(description)) || t('c:no_resource', { resource: t('c:description') })}
+    </p>
+  );
 }
 
 function descriptionPreview(html: string) {
@@ -243,7 +248,7 @@ interface ChannelTileMemberCountProps {
 }
 
 export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const entity = useTileEntity();
   const membership = entity.included?.counts?.membership;
   if (!membership) return null;
@@ -257,7 +262,7 @@ export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProp
         <>
           <span aria-hidden="true">·</span>
           <span>
-            {formatCount(membership.pending)} {t('c:pending').toLowerCase()}
+            {formatCount(membership.pending)} {lowercaseLabel(t('c:pending'), i18n.language)}
           </span>
         </>
       )}

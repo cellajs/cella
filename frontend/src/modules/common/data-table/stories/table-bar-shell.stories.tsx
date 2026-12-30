@@ -136,7 +136,7 @@ const searchInput = (canvasElement: HTMLElement, name: string) => canvasElement.
 const hasIcon = (element: HTMLElement, icon: string) => !!element.querySelector(`.lucide-${icon}`);
 
 async function expectReset(canvasElement: HTMLElement, args: BarArgs, reset: Record<string, unknown>) {
-  await userEvent.click(within(canvasElement).getByRole('button', { name: 'clear_search' }));
+  await userEvent.click(within(canvasElement).getByRole('button', { name: 'clear_resource' }));
   await expect(args.setSearch).toHaveBeenCalledWith(reset);
 }
 

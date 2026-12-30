@@ -15,9 +15,9 @@ import { Switch } from '~/modules/ui/switch';
 
 /** Cadences are mutually exclusive: one enum column, and each notification is digested once. */
 const digestOptions = [
-  { value: 'off', label: 'c:notifications.digest_off' },
-  { value: 'daily', label: 'c:notifications.digest_daily' },
-  { value: 'weekly', label: 'c:notifications.digest_weekly' },
+  { value: 'off', label: 'c:off' },
+  { value: 'daily', label: 'c:daily' },
+  { value: 'weekly', label: 'c:weekly' },
 ] as const satisfies { value: GetNotificationPreferencesResponse['digest']; label: string }[];
 
 /** Each switch adds a delivery: the inbox always fills, so with every switch off a mention still arrives. */

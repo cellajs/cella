@@ -35,7 +35,7 @@ export function reportInviteSend(result: InviteResultData, shownOut: string[], c
   if (unsent.length) unsaved.setForm(formId, { ...unsaved.getForm(formId), emails: [...unsent], unparsed: [] });
   else unsaved.resetForm(formId);
 
-  const description = [...notes, ...(unsent.length ? [t('c:invite_result_unsent')] : [])].join(' ');
+  const description = [...notes, ...(unsent.length ? [t('c:invite.unsent')] : [])].join(' ');
   (unsent.length || !anySent ? toaster.warning : toaster.success)(title, description ? { description } : undefined);
 }
 
@@ -54,17 +54,17 @@ export function describeInviteResult({ outcomes, rejected, draft }: InviteResult
   }
 
   const parts = [
-    invited && t('c:invite_result_invited', { count: invited }),
-    resent && t('c:invite_result_resent', { count: resent }),
-    added && t('c:invite_result_added', { count: added }),
+    invited && t('c:invite.invited_count', { count: invited }),
+    resent && t('c:invite.resent_count', { count: resent }),
+    added && t('c:invite.added_count', { count: added }),
   ].filter(Boolean);
   const saved = invited + resent;
-  const title = draft && saved ? t('c:invite_result_saved', { count: saved }) : parts.join(', ') || t('c:invite_result_none');
+  const title = draft && saved ? t('c:invite.saved', { count: saved }) : parts.join(', ') || t('c:invite.none_sent');
 
   const notes: string[] = [];
-  if (leftOut.length > namedLeftOut) notes.push(t('c:invite_result_left_out', { count: leftOut.length }));
-  else if (leftOut.length) notes.push(t('c:invite_result_left_out_named', { addresses: formatList(leftOut) }));
-  if (draft) notes.push(t('c:invite_result_draft', { name: channelName }));
+  if (leftOut.length > namedLeftOut) notes.push(t('c:invite.left_out_count', { count: leftOut.length }));
+  else if (leftOut.length) notes.push(t('c:invite.left_out_named', { addresses: formatList(leftOut) }));
+  if (draft) notes.push(t('c:invite.draft_sent', { name: channelName }));
 
   return { title, notes, anySent: invited + resent + added > 0 };
 }

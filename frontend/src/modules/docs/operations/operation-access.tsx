@@ -64,7 +64,7 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
             <div className="flex flex-wrap items-center gap-2">
               <ValueList values={proofValues} enabled={!helpOpen} />
               {scopes.map((scope) => (
-                <ExplainedValue key={scope} item={{ value: scope, name: t('c:docs.scope'), description: scopeText }} enabled={!helpOpen}>
+                <ExplainedValue key={scope} item={{ value: scope, name: t('c:scope'), description: scopeText }} enabled={!helpOpen}>
                   {codeChip(scope)}
                 </ExplainedValue>
               ))}

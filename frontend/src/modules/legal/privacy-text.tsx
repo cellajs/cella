@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, hierarchy, isAuthMethodEnabled } from 'shared';
+import { lowercaseLabel } from 'shared/i18n-text';
 import { monitoringService } from '~/modules/legal/legal-config';
 import { appPrivacyText } from '~/modules/legal/legal-config.app';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';
@@ -11,13 +12,13 @@ import { ProcessedDataTypes, RetentionSchedule, RetentionSummary, Subprocessors 
 import { formatList } from '~/utils/format-list';
 
 export function PrivacyText() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const appName = appConfig.name;
   const company = appConfig.company.name;
   const mapHost = appConfig.mapStyleUrls.light && new URL(appConfig.mapStyleUrls.light).hostname;
   // Channel types below the organization, as the app labels them
   const nestedChannels = formatList(
-    hierarchy.channelTypes.filter((type) => hierarchy.getParent(type) !== null).map((type) => t(`c:${type}`).toLowerCase()),
+    hierarchy.channelTypes.filter((type) => hierarchy.getParent(type) !== null).map((type) => lowercaseLabel(t(`c:${type}`), i18n.language)),
     'disjunction',
   );
 

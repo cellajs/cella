@@ -46,9 +46,9 @@ export function AuthLayout() {
               to="/about"
               draggable={false}
               className="focus-effect active:press mx-auto rounded-md p-4 transition-transform sm:hover:scale-105"
-              aria-label={t('c:go_to_about')}
+              aria-label={t('c:go_to_resource', { resource: t('c:about') })}
             >
-              <Logo size="lg" title={t('c:go_to_about')} />
+              <Logo size="lg" title={t('c:go_to_resource', { resource: t('c:about') })} />
             </Link>
 
             <AppFooterLinks className="justify-center" links={authFooterLinks} />

@@ -36,12 +36,12 @@ const confirmHeading = () => ({ title: i18n.t('c:step_up'), description: i18n.t(
 const headings: Record<View, (holdsFactor: boolean) => { title: string; description: string }> = {
   choose: confirmHeading,
   totp: confirmHeading,
-  code: () => ({ title: i18n.t('c:step_up_code'), description: i18n.t('c:step_up_code.text', { email: getCurrentUser().email ?? '' }) }),
+  code: () => ({ title: i18n.t('c:step_up.code'), description: i18n.t('c:step_up.code.text', { email: getCurrentUser().email ?? '' }) }),
   add: (holdsFactor) => ({
-    title: i18n.t('c:step_up_add_factor'),
-    description: i18n.t(holdsFactor ? 'c:step_up_new_factor.text' : 'c:step_up_add_factor.text'),
+    title: i18n.t('c:step_up.add_factor'),
+    description: i18n.t(holdsFactor ? 'c:step_up.new_factor.text' : 'c:step_up.add_factor.text'),
   }),
-  'totp-setup': () => ({ title: i18n.t('c:totp_qr'), description: i18n.t('c:totp_qr.text') }),
+  'totp-setup': () => ({ title: i18n.t('c:setup_resource', { resource: i18n.t('c:totp') }), description: i18n.t('c:totp_qr.text') }),
 };
 
 /** Resolves once this session is stepped up; rejects with `StepUpDismissedError` when the dialog closes. */
@@ -133,15 +133,15 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
       <div className="flex flex-col gap-3">
         <OneTimeCodeForm
           key={codeVersion}
-          label={t('c:step_up_code_label')}
+          label={t('c:step_up.code_label')}
           loading={proving}
           onSubmit={submitCode}
           onCancel={() => setView(next ? 'add' : 'choose')}
         />
         <p className="text-muted-foreground text-center text-sm">
-          {t('c:step_up_no_email')}{' '}
+          {t('c:step_up.no_email')}{' '}
           <InlineLinkButton disabled={sending} onClick={sendCode}>
-            {t('c:step_up_code_resend')}
+            {t('c:step_up.code_resend')}
           </InlineLinkButton>
         </p>
       </div>
@@ -162,13 +162,13 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
         {isAuthMethodEnabled('passkey') && (
           <Button className="w-full" loading={checking || sending || addingPasskey} onClick={() => startSetUp('passkey')}>
             <FingerprintPatternIcon />
-            {t('c:step_up_add_passkey')}
+            {t('c:add_resource', { resource: t('c:passkey') })}
           </Button>
         )}
         {isAuthMethodEnabled('totp') && (
           <Button variant="secondary" className="w-full" disabled={checking || sending} onClick={() => startSetUp('totp')}>
             <SmartphoneIcon />
-            {t('c:step_up_add_totp')}
+            {t('c:step_up.add_totp')}
           </Button>
         )}
         {holdsFactor && (
@@ -185,11 +185,11 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
     return (
       <div className="flex flex-col gap-3">
         <p className="text-muted-foreground text-sm">
-          <NamedText i18nKey="c:step_up_email.text" values={{ email: getCurrentUser().email ?? '' }} />
+          <NamedText i18nKey="c:step_up.email.text" values={{ email: getCurrentUser().email ?? '' }} />
         </p>
         <Button className="w-full" loading={sending} onClick={sendCode}>
           <MailIcon />
-          {t('c:step_up_email')}
+          {t('c:step_up.email')}
         </Button>
       </div>
     );
@@ -202,20 +202,20 @@ function StepUpDialog({ methods, onStepUp }: { methods: StepUpMethod[]; onStepUp
       {factors.includes('passkey') && (
         <Button variant="secondary" className="w-full" loading={proving} onClick={confirmWithPasskey}>
           <FingerprintPatternIcon />
-          {t('c:passkey.confirm')}
+          {t('c:confirm_with_resource', { resource: t('c:passkey') })}
         </Button>
       )}
       {factors.includes('totp') && (
         <Button variant="secondary" className="w-full" onClick={() => setView('totp')}>
           <SmartphoneIcon />
-          {t('c:authenticator_app.confirm')}
+          {t('c:confirm_with_resource', { resource: t('c:totp') })}
         </Button>
       )}
       {recovery && (
         <p className="text-muted-foreground mt-2 text-center text-sm">
-          {t('c:step_up_lost_factor')}{' '}
+          {t('c:step_up.lost_factor')}{' '}
           <InlineLinkButton disabled={sending} onClick={() => (recovery === 'enroll' ? setView('add') : sendCode())}>
-            {t(recovery === 'enroll' ? 'c:step_up_new_factor' : 'c:step_up_email')}
+            {t(recovery === 'enroll' ? 'c:step_up.new_factor' : 'c:step_up.email')}
           </InlineLinkButton>
         </p>
       )}

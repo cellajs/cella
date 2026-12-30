@@ -133,10 +133,10 @@ function LinkActions({ block, editor }: LinkCardRenderProps) {
     dropdowner.getState().create(
       <>
         <DropdownActionItem icon={ExternalLinkIcon} onSelect={() => window.open(url, '_blank', 'noopener,noreferrer')}>
-          {t('c:open_link')}
+          {t('c:open_resource', { resource: t('c:link') })}
         </DropdownActionItem>
         <DropdownCopyItem icon={CopyIcon} value={url} doneText={t('c:copied')}>
-          {t('c:copy_link')}
+          {t('c:copy_resource', { resource: t('c:link') })}
         </DropdownCopyItem>
         {editor.isEditable && (
           <>
@@ -171,7 +171,7 @@ function LinkActions({ block, editor }: LinkCardRenderProps) {
         type="button"
         className="bn-file-action"
         data-menu
-        aria-label={t('c:link_actions')}
+        aria-label={t('c:resource_actions', { resource: t('c:link') })}
         onClick={({ currentTarget }) => openMenu(currentTarget)}
       >
         <EllipsisVerticalIcon className="size-4" />

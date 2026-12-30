@@ -56,13 +56,13 @@ export function FileGroupFooter({ group, documentKey, onDownload, onAdd }: FileG
     ? t(fileCount > 1 ? 'c:download_all' : 'c:download')
     : percent
       ? t('c:stop_download_progress', { percent })
-      : t('c:stop_download');
+      : t('c:stop_resource', { resource: t('c:download') });
   return (
     <>
       <span className="bn-file-meta bn-file-group-summary">
         {[
-          fileCount > 0 && t('c:file_count', { count: fileCount }),
-          linkCount > 0 && t('c:link_count', { count: linkCount }),
+          fileCount > 0 && t('c:resource_count', { count: fileCount, resource: t('c:file', { count: fileCount }) }),
+          linkCount > 0 && t('c:resource_count', { count: linkCount, resource: t('c:link', { count: linkCount }) }),
           fileCount > 0 && group.size !== null && formatBytes(group.size),
         ]
           .filter(Boolean)

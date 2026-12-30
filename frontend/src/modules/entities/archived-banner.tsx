@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import { ArchiveIcon, ArchiveRestoreIcon } from 'lucide-react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { useArchiveChannelMutation } from '~/modules/entities/query';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
@@ -26,7 +27,7 @@ export function ArchivedBanner({ channel }: { channel: EnrichedChannel }) {
         <span className="max-w-measure text-muted-foreground flex gap-2">
           <ArchiveIcon className="text-foreground-soft mt-0.5 size-4 shrink-0" />
           <span>
-            <Trans
+            <KeyedTrans
               t={t}
               i18nKey="c:archived_banner.text"
               values={{ resource: t(`c:${channel.entityType}`) }}

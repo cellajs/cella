@@ -117,7 +117,7 @@ function OperationRequest({ detail }: { detail?: GenOperationDetail }) {
   const { example, ...format } = detail.request;
 
   return (
-    <OperationSection title={t('c:docs.request')}>
+    <OperationSection title={t('c:request')}>
       <div className="mt-2">
         <ViewerGroup
           schema={format}

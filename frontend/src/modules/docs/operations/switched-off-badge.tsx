@@ -15,7 +15,7 @@ export function SwitchedOffBadge({ enabledBy, className }: { enabledBy?: ConfigS
 
   return (
     <Badge variant="outline" className={cn('text-muted-foreground', className)}>
-      {t('c:docs.switched_off')}
+      {t('c:off')}
     </Badge>
   );
 }

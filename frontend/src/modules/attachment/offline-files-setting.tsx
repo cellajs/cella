@@ -20,9 +20,9 @@ import { cn } from '~/utils/cn';
 import { dateRelative } from '~/utils/format-date';
 
 export const offlineFilesTierText = {
-  off: { label: 'c:offline_files.off', text: 'c:offline_files.off.text', store: 'c:offline_files.store_none' },
-  previews: { label: 'c:offline_files.previews', text: 'c:offline_files.previews.text', store: 'c:offline_files.store_previews' },
-  recent: { label: 'c:offline_files.recent', text: 'c:offline_files.recent.text', store: 'c:offline_files.store_recent' },
+  off: { label: 'c:off', text: 'c:offline_files.off.text', store: 'c:offline_files.store_none' },
+  previews: { label: 'c:preview_other', text: 'c:offline_files.previews.text', store: 'c:offline_files.store_previews' },
+  recent: { label: 'c:recent', text: 'c:offline_files.recent.text', store: 'c:offline_files.store_recent' },
   all: { label: 'c:offline_files.all', text: 'c:offline_files.all.text', store: 'c:offline_files.store_all' },
 } as const satisfies Record<OfflineFilesTier, { label: string; text: string; store: string }>;
 

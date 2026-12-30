@@ -2,9 +2,10 @@
 
 import { PencilLineIcon, RocketIcon } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import type { ChannelEntityType } from 'shared';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { NamedText } from '~/modules/common/named-text';
 import { prepareRolesText } from '~/modules/entities/prepare-roles-text';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -39,7 +40,7 @@ export function DraftBanner({ channel, publishForm }: DraftBannerProps) {
         <span className="max-w-measure text-muted-foreground flex gap-2">
           <PencilLineIcon className="text-foreground-soft mt-0.5 size-4 shrink-0" />
           <span>
-            <Trans
+            <KeyedTrans
               t={t}
               i18nKey="c:draft_banner.text"
               values={{ resource: t(`c:${channel.entityType}`), prepareRoles: prepareRolesText(channel.entityType) }}

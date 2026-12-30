@@ -256,7 +256,7 @@ const templateRetentionRows: RetentionRow[] = [
   { slug: 'submissions', data: 'c:retention.submissions', removed: 'c:retention.days_after_last_change', count: retention.submissionDays },
   {
     slug: 'invitations',
-    data: 'c:retention.invitations',
+    data: 'c:invitation_other',
     removed: 'c:retention.days_after_last_change',
     count: retention.invitationDays,
     notes: [{ text: 'c:retention.declined_invitations_note', count: retention.declinedInvitationHoldDays }],

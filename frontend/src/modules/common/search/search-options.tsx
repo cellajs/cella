@@ -4,6 +4,7 @@ import { CornerDownLeftIcon, HistoryIcon, SearchIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { foldText, matchesTerms } from 'shared/utils/text-match';
+import { KeyedTrans } from '~/modules/common/keyed-trans';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { countText } from '~/modules/common/search/count-text';
@@ -224,7 +225,9 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
           <SearchRowIcon>
             <SearchIcon className="text-muted-foreground" />
           </SearchRowIcon>
-          <span className="truncate">{t('c:search_for', { query: word })}</span>
+          <span className="truncate">
+            <KeyedTrans t={t} i18nKey="c:search_for" values={{ query: word }} components={{ strong: <strong className="font-semibold" /> }} />
+          </span>
           <span className="ml-auto flex shrink-0 items-center gap-2">
             {result !== undefined &&
               (isResultPending ? (
