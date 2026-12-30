@@ -1,0 +1,39 @@
+/* review:unreviewed */
+@reference "../../../styling/tailwind.app.css";
+
+/* One box for the editor and the static render: a card must not jump when it starts or ends editing. */
+.product-document {
+  @apply w-full border-none bg-transparent text-sm;
+}
+
+/* Block 0 (the title) lays out as a plain block: BlockNote's flex blocks slide under a float, while plain
+   line boxes shorten beside the card's floated meta cluster. */
+.product-document .bn-block-group > .bn-block-outer:first-child > .bn-block,
+.product-document .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content {
+  display: block;
+  width: auto;
+}
+
+/* The heading's 18px top pad would drop the title below the row it shares: block 0 has nothing above it. */
+.product-document .bn-block-group > .bn-block-outer:first-child .bn-block-content[data-content-type="heading"] {
+  padding-top: 5px;
+  padding-bottom: 10px;
+}
+
+/* With the cluster sharing its first line, a single long token breaks so it never runs under it. */
+.product-document .bn-inline-content {
+  overflow-wrap: break-word;
+}
+
+/* Pins the empty-block placeholder to block 0's content box, where typing starts. Editor only: a positioned
+   block 0 paints above floats. In the static render its full-width box would take the presses meant for the
+   meta cluster, which is hidden while editing. */
+.product-document .bn-editor .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content {
+  position: relative;
+}
+
+.product-document .bn-editor .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
