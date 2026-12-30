@@ -12,7 +12,7 @@ const database = 'live_migration_check';
 
 const live = await findLiveRelease();
 if (!live) {
-  console.info('No production environment: no database to migrate from an earlier release');
+  console.info('No live release: no database to migrate from an earlier release');
   process.exit(0);
 }
 
