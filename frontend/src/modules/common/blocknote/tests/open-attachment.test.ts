@@ -27,7 +27,7 @@ vi.mock('~/modules/attachment/offline/storage-service', () => ({
     },
   },
 }));
-vi.mock('~/modules/attachment/presign-batch', () => ({
+vi.mock('~/modules/attachment/helpers/presign-batch', () => ({
   getPresignedUrlBatched: async (_id: string, variant: string) => (variant === 'converted' ? signedPdf : signedOriginal),
   PresignRejectedError: class extends Error {},
 }));

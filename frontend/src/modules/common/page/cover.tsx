@@ -6,12 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { PlaceholderCover } from '~/modules/common/placeholder-cover';
+import { toaster } from '~/modules/common/toaster/toaster';
 import { openImageUpload } from '~/modules/common/uploader/open-image-upload';
 import { Button } from '~/modules/ui/button';
 
 export interface CoverEdit {
-  onUpdate: (bannerUrl: string) => void;
-  onDelete: () => void;
+  /** Null deletes the cover. The write reports its own failure. */
+  save: (bannerUrl: string | null) => Promise<unknown>;
   /** Storage prefix of the upload; a user's cover has none. */
   organizationId?: string;
 }
@@ -38,13 +39,20 @@ export function PageCover({ id, url, edit }: PageCoverProps) {
       title: uploadLabel,
       onUploaded: (bannerUrl) => {
         setUpload({ url: bannerUrl, replaces: url });
-        edit.onUpdate(bannerUrl);
+        edit.save(bannerUrl).then(
+          () => toaster.success(t('c:success.upload_cover')),
+          // The stored cover shows again
+          () => setUpload(null),
+        );
       },
       onDelete: coverUrl
         ? () => {
             // An upload over no cover would show again once `url` is back to null.
             setUpload(null);
-            edit.onDelete();
+            edit.save(null).then(
+              () => toaster.success(t('c:success.delete_resource', { resource: t('c:cover') })),
+              () => {},
+            );
           }
         : undefined,
     });

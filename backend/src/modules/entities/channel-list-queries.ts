@@ -39,6 +39,8 @@ export type ChannelListFilters = {
   organizationId?: string;
   /** Include archived channels. Defaults to false. */
   includeArchived?: boolean;
+  /** List archived channels alone, whatever `includeArchived` says. Defaults to false. */
+  onlyArchived?: boolean;
   /** Additional caller-supplied SQL conditions (e.g. parent channel filter). */
   narrowedBy?: (SQL | undefined)[];
 } & ChannelListNarrowing;
@@ -63,7 +65,7 @@ export const hiddenChannelIds = (ctx: UserContext, channelType: ChannelEntityTyp
  */
 export function channelListQuery(ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) {
   const { db, user } = ctx.var;
-  const { q, organizationId, includeArchived, narrowedBy = [] } = filters;
+  const { q, organizationId, includeArchived, onlyArchived, narrowedBy = [] } = filters;
   const table = channelTables[channelType]();
   const organizationColumn = organizationColumnOf(channelType);
 
@@ -90,7 +92,7 @@ export function channelListQuery(ctx: UserContext, channelType: ChannelEntityTyp
     readableChannelsWhere(ctx, table),
     undeletedTenantWhere(organizationColumn),
     searchWhere([table.name], q),
-    includeArchived ? undefined : eq(table.archived, false),
+    onlyArchived ? eq(table.archived, true) : includeArchived ? undefined : eq(table.archived, false),
     organizationId ? eq(organizationColumn, organizationId) : undefined,
     ...narrowingWhere(),
     ...narrowedBy,

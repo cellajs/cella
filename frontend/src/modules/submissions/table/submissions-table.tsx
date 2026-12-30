@@ -12,14 +12,14 @@ import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { submissionsListQueryOptions } from '~/modules/submissions/query';
-import { submissionsRouteSearchParamsSchema } from '~/modules/submissions/search-params-schemas';
+import { submissionsSearchSchema } from '~/modules/submissions/search-params-schemas';
 import { SubmissionsTableBar } from '~/modules/submissions/table/submissions-bar';
 import { useSubmissionsColumns } from '~/modules/submissions/table/submissions-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function SubmissionsTable() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams({ schema: submissionsRouteSearchParamsSchema, from: '/_app/system/submissions' });
+  const { search, setSearch } = useSearchParams({ schema: submissionsSearchSchema, from: '/_app/system/submissions' });
 
   const { q, orderBy } = search;
 

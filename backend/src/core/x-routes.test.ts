@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { OpenAPIHono, z } from '@hono/zod-openapi';
-import { appConfig } from 'shared';
+import { appConfig, isSwitchOn } from 'shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
@@ -296,6 +296,48 @@ describe('route helpers', () => {
     appConfig.services.mcp.enabled = true;
     expect((await app.request('/switched')).status).toBe(204);
     expect(guardRan).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a route of a switched-off module that has a switch of its own', async () => {
+    const [service, feature] = [appConfig.services.mcp, appConfig.has];
+    const [serviceOn, featureOn] = [service.enabled, feature.linkCards];
+    onTestFinished(() => {
+      service.enabled = serviceOn;
+      feature.linkCards = featureOn;
+    });
+    const { getThing } = createXRoutes(
+      { tags: ['things'], xEnabledBy: { service: 'mcp' } },
+      {
+        getThing: xRoute({
+          method: 'get',
+          path: '/thing',
+          xEnabledBy: { feature: 'linkCards' },
+          xGuard: [publicGuard],
+          summary: 'Get thing',
+          responses: { 204: { description: 'Done' } },
+        }),
+      },
+    );
+    expect(getThing).toMatchObject({ 'x-enabled-by': { service: 'mcp', feature: 'linkCards' } });
+
+    const app = new OpenAPIHono<Env>();
+    app.openapi(getThing, (ctx) => ctx.body(null, 204));
+    app.onError((error, ctx) => ctx.body(null, error instanceof AppError && error.status === 404 ? 404 : 500));
+    const statusWith = async (moduleOn: boolean, routeOn: boolean) => {
+      service.enabled = moduleOn;
+      feature.linkCards = routeOn;
+      return (await app.request('/thing')).status;
+    };
+    expect(await statusWith(true, true)).toBe(204);
+    expect(await statusWith(false, true)).toBe(404);
+    expect(await statusWith(true, false)).toBe(404);
+    // The MCP tool list and the docs read the documented object: it is on only while both switches are.
+    expect(isSwitchOn({ service: 'mcp', feature: 'linkCards' })).toBe(false);
+    service.enabled = true;
+    feature.linkCards = true;
+    expect(isSwitchOn({ service: 'mcp', feature: 'linkCards' })).toBe(true);
+    service.enabled = false;
+    expect(isSwitchOn({ service: 'mcp', feature: 'linkCards' })).toBe(false);
   });
 
   it.each([

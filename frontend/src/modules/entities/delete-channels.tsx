@@ -16,7 +16,7 @@ interface DeletableChannel {
   entityType: ChannelEntityType;
 }
 
-interface DeleteChannelsProps<TRow extends DeletableChannel> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
+export interface DeleteChannelsProps<TRow extends DeletableChannel> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
   /** Deletes rows that share one organization: one request of at most `batchDeleteMax` rows. */

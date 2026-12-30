@@ -21,6 +21,9 @@ export const pageHiddenHeader = 'X-Page-Hidden';
 /** The largest page a list returns and the size of a range fetch: a larger `maxPageSize` coerces down to it. */
 export const pageSizeCap = 1000;
 
+/** Max rows per batch create request of a product; the route rejects larger batches. */
+export const batchCreateMax = 50;
+
 /** Max updates per batch update request; the route rejects larger batches, and the client splits them. */
 export const batchUpdateMax = 50;
 

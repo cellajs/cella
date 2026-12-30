@@ -3,7 +3,7 @@
 import { Zip, ZipDeflate } from 'fflate';
 import { type BundleTextEntry, bundlePathKey, isSafeBundlePath, utf8Length } from 'shared/bundle/entries';
 import { browserMemoryBytes, browserZipEntries, bundleLimits } from 'shared/bundle/limits';
-import type { ZipTarget } from '~/modules/bundle/zip-target';
+import type { ZipTarget } from '~/modules/bundle/helpers/zip-target';
 
 export type ZipRejection = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
 

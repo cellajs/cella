@@ -23,6 +23,7 @@ import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
+import { executeMutation } from '~/query/writes/execute-mutation';
 import type { DeleteVariables } from '~/query/writes/mutation-variables';
 import { productDeleteOptions, productDeleteVariables, removeDeletedRows } from '~/query/writes/product-delete';
 import { withVariablesFrom } from '~/query/writes/with-variables-from';
@@ -87,15 +88,14 @@ const sendDelete = ({ organizationId, rows }: DeleteVariables<Bundle>) =>
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 
-const { onError: _reportsAndRestores, onSuccess: _restoresRejected, ...deleteSteps } = deleteOptions;
-
 /**
  * Discards an export the run began: it reports nothing and puts nothing back, and the list fetch after a rejection shows
  * what the server kept. A bundle gone already counts as deleted.
  */
 const discardOptions: typeof deleteOptions = {
-  ...deleteSteps,
+  ...deleteOptions,
   mutationKey: discardKey,
+  onError: undefined,
   onSuccess: (_response, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
 };
 
@@ -105,16 +105,11 @@ export function useBundleDeleteMutation(context: QueryOrgContext) {
 }
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
-export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
+export async function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
   // A create whose response was lost left no row in the cache: the delete needs its id alone
   const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
   const variables = productDeleteVariables(context, [row]);
-  if (!variables) return Promise.resolve();
-  return queryClient
-    .getMutationCache()
-    .build(queryClient, { mutationKey: discardKey })
-    .execute(variables)
-    .then(() => undefined);
+  if (variables) await executeMutation(discardOptions, variables);
 }
 
 queryClient.setMutationDefaults(keys.delete, deleteOptions);

@@ -27,7 +27,6 @@ import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { refetchOnMountForIncluded, tokenPaging } from '~/query/lists/infinite-query-options';
 import { preserveIncluded } from '~/query/lists/preserve-included';
-import type { PageRequest } from '~/query/lists/read-whole-list';
 import type { ListFilters, ListPage, MutationData } from '~/query/types';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
@@ -65,19 +64,15 @@ const withDefaults = ({
   role,
 }: OrganizationFilters) => ({ q, orderBy, memberUserId, excludeHidden, role });
 
-// Cache enrichment adds the organization's slug to a channel below it.
-const fetchOrganizationsPage = async (
-  query: ReturnType<typeof withDefaults> & Pick<OrganizationFilters, 'include'>,
-  page: PageRequest,
-  signal?: AbortSignal,
-): Promise<ListPage<EnrichedOrganization>> => listOrganizations({ query: { ...query, ...page }, signal });
-
 export function organizationsListQueryOptions({ include, limit = appConfig.pageSizes.organizations, ...params }: OrganizationsListParams) {
   const filters = withDefaults(params);
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),
-    ...tokenPaging(limit, (page, signal) => fetchOrganizationsPage({ ...filters, include }, page, signal)),
+    ...tokenPaging(
+      limit,
+      (page, signal): Promise<ListPage<EnrichedOrganization>> => listOrganizations({ query: { ...filters, include, ...page }, signal }),
+    ),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
 }

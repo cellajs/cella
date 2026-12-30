@@ -5,17 +5,16 @@ import { hasCloudFile, isSignableKey } from 'shared/storage-key';
 import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { deleteStoredObjects, isObjectStorageConfigured } from '#/lib/object-storage';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import type { AttachmentResponse, attachmentReplaceFileBodySchema } from '#/modules/attachment/attachment-schema';
 import { liesInUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { findNamedFileKeys } from '#/modules/entities/entities-queries';
+import { toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -81,7 +80,7 @@ export async function replaceAttachmentFileOp(
 
   if (written) log.info('Attachment file replaced', { attachmentId: id });
 
-  return withActorRef(ctx, servedRow(attachmentsTable, attachment));
+  return toProductResponse(ctx, attachmentsTable, attachment);
 }
 
 /** Why a row's file takes no other: a link stores none, an offline upload's is not stored yet, a public file's URL stays cached. */

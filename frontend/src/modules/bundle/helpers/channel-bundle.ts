@@ -8,10 +8,16 @@ import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelModule } from '~/lib/entity-modules';
-import { fetchAllRows } from '~/modules/bundle/on-demand/fetch-all-rows';
-import { jsonLinesParts } from '~/modules/bundle/on-demand/finish-bundle';
-import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
-import { csvValue, spreadsheetCsv } from '~/modules/bundle/spreadsheet-csv';
+import { fetchAllRows } from '~/modules/bundle/helpers/fetch-all-rows';
+import { jsonLinesParts } from '~/modules/bundle/helpers/finish-bundle';
+import {
+  defaultBundleSection,
+  defaultChannelBundleSection,
+  fileIdsOf,
+  getBundleSection,
+  getChannelBundleSection,
+} from '~/modules/bundle/helpers/sections';
+import { csvValue, spreadsheetCsv } from '~/modules/bundle/helpers/spreadsheet-csv';
 import type {
   BundleManifestChannel,
   BundleSection,

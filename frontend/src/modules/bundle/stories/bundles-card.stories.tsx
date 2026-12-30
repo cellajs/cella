@@ -6,7 +6,7 @@ import type { Bundle } from 'sdk';
 import { zBundle, zUser } from 'sdk/zod.gen';
 import { expect, userEvent, within } from 'storybook/test';
 import { locales } from '~/lib/i18n-locales';
-import { BundlesCard } from '~/modules/bundle/on-demand/bundles-card';
+import { BundlesCard } from '~/modules/bundle/card/bundles-card';
 import { bundleQueryKeys } from '~/modules/bundle/query';
 import { userStore } from '~/modules/user/user-store';
 import { getSchemaDefaults } from '~/query/writes/create-optimistic';

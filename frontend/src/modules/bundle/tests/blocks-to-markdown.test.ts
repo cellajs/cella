@@ -2,7 +2,7 @@
 
 import type { DescriptionBlock } from 'shared/documents/text-from-block';
 import { describe, expect, it } from 'vitest';
-import { blocksToMarkdown } from '~/modules/bundle/blocks-to-markdown';
+import { blocksToMarkdown } from '~/modules/bundle/helpers/blocks-to-markdown';
 
 interface Inline {
   type: string;

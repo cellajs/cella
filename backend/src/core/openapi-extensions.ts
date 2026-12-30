@@ -24,7 +24,7 @@ const extensionMap = {
   'x-enabled-by': {
     id: 'xEnabledBy',
     description:
-      'Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while it is off',
+      'Config switches the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while one is off',
     required: false,
     kind: 'metadata',
   },
@@ -73,7 +73,7 @@ export interface XRouteProps {
    * Required at boot on key- or token-reachable routes unless scoped by `xMcpTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];
-  /** Config switch governing the route; `createXRoute` rejects requests while off, before guards run. */
+  /** Config switch of the route itself, besides its module's (`ModuleRouteProps`); `createXRoute` rejects requests while either is off, before guards run. */
   xEnabledBy?: ConfigSwitch;
   /** `createXRoute` types the handler's `ctx.var` from what these provide. */
   xGuard: MiddlewareArray;

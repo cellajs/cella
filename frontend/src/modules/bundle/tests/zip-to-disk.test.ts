@@ -3,8 +3,8 @@
 import { unzipSync } from 'fflate';
 import type { BundleTextEntry } from 'shared/bundle/entries';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ZipRejection, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
-import type { ZipTarget } from '~/modules/bundle/zip-target';
+import type { ZipTarget } from '~/modules/bundle/helpers/zip-target';
+import { type ZipRejection, zipToDisk } from '~/modules/bundle/helpers/zip-to-disk';
 
 const disk = { chunks: [] as Uint8Array[], aborted: false };
 

@@ -3,7 +3,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { toSnakeCase } from 'drizzle-orm/casing';
 import type { MiddlewareHandler } from 'hono';
-import { type AccessScope, accessScopes, hierarchy } from 'shared';
+import { type AccessScope, accessScopes, type ConfigSwitch, hierarchy } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { Env, GuardContext, GuardEnv, RequestContext } from '#/core/context';
 import {
@@ -87,22 +87,32 @@ interface Definition extends DefinitionOpts {
 
 type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
-/** Applies module `tags` and defaults each route's `operationId` to its key name. */
-export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>
-  Object.fromEntries(
-    Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition })]),
+/** What a module declares once for all its routes; a module without a config switch passes its tags alone. */
+export interface ModuleRouteProps {
+  tags: string[];
+  /** `{ product }` in a product module; a route's own `xEnabledBy` has to be on besides it. */
+  xEnabledBy: ConfigSwitch;
+}
+
+/** Applies the module's tags and config switch, and defaults each route's `operationId` to its key name. */
+export function createXRoutes<T extends Record<string, Definition>>(module: string[] | ModuleRouteProps, definitions: T): XRoutes<T> {
+  const { tags, xEnabledBy } = Array.isArray(module) ? { tags: module, xEnabledBy: undefined } : module;
+  return Object.fromEntries(
+    Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition }, xEnabledBy)]),
   ) as XRoutes<T>;
+}
 
 const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof sharedErrorResponses, C> =>
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
 
 /**
  * Wraps `createRoute` with the extension middleware, documented in OpenAPI as `x-*` properties.
- * The config switch runs ahead of the guards: a route that is off never shows how it authenticates.
+ * The config switches run ahead of the guards: a route that is off never shows how it authenticates.
  * The route's own `middleware` runs after the guards and the preconditions: it may read the actor.
+ * @param moduleSwitch - The switch of the route's module, which `createXRoutes` passes.
  * @link https://github.com/honojs/middleware/tree/main/packages/zod-openapi#configure-middleware-for-each-endpoint
  */
-export function createXRoute<P extends string, R extends Omit<RouteOpts, 'path'> & { path: P }>(config: R): XRoute<R> {
+export function createXRoute<P extends string, R extends Omit<RouteOpts, 'path'> & { path: P }>(config: R, moduleSwitch?: ConfigSwitch): XRoute<R> {
   const route = `${config.operationId} (${config.method} ${config.path})`;
   validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
@@ -148,16 +158,16 @@ export function createXRoute<P extends string, R extends Omit<RouteOpts, 'path'>
     ...(keepsAnonymousOut(route, provided, config.xAnonymous === true) ? [anonymousGuard] : []),
     ...(keyReachable ? [scopeGuard(scopes)] : []),
   ];
-  const configSwitch = config.xEnabledBy ? [configSwitchMiddleware(config.xEnabledBy)] : [];
+  const configSwitches = [moduleSwitch, config.xEnabledBy].flatMap((on) => (on ? [configSwitchMiddleware(on)] : []));
   const preconditions = target ? [preconditionsMiddleware(target)] : [];
   // Middleware that can reject the request before validation, in execution order.
-  const chain = [...configSwitch, authGuard, ...derived, ...listed, ...preconditions, ...existing];
+  const chain = [...configSwitches, authGuard, ...derived, ...listed, ...preconditions, ...existing];
   const isXMiddleware = (mw: MiddlewareHandler): mw is XMiddlewareHandler => '__extensionType' in mw;
   // The document lists each `xMiddleware` with its errors and, after a guard, the limiters it runs itself.
   const xMiddlewares = chain.filter(isXMiddleware).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   validateGuardOrder(route, xMiddlewares);
 
-  // Operation id and error page run before the config switch for all rejections.
+  // Operation id and error page run before the config switches for all rejections.
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
   // zod-openapi types a handler's env from this list: typed as one handler holding what the guards provide.
   const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain] as [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
@@ -196,13 +206,15 @@ export function createXRoute<P extends string, R extends Omit<RouteOpts, 'path'>
     xAnonymous: _anonymous,
     xRateLimiter: _rateLimiter,
     xMcpTool: _tool,
-    xEnabledBy: _enabledBy,
+    xEnabledBy: ownSwitch,
     xScope: _scope,
     middleware: _own,
     ...routeConfig
   } = config;
   const parameters = target ? { parameters: [...(config.parameters ?? []), ...preconditionHeaders(target)] } : {};
-  const cleanConfig = { ...routeConfig, ...parameters, ...createMetadataExtensions(config) };
+  // The document lists both switches in one object, each under its own key.
+  const xEnabledBy = moduleSwitch && ownSwitch ? { ...moduleSwitch, ...ownSwitch } : (moduleSwitch ?? ownSwitch);
+  const cleanConfig = { ...routeConfig, ...parameters, ...createMetadataExtensions({ ...config, xEnabledBy }) };
 
   return createRoute({ security, ...cleanConfig, responses, middleware, ...specificationExtensions });
 }

@@ -12,14 +12,14 @@ import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
-import { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
+import { tenantsSearchSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
 import { useEditingTenantId, useTenantsColumns } from '~/modules/tenants/table/tenants-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function TenantsTable() {
   const { t } = useTranslation();
-  const { search, setSearch } = useSearchParams({ schema: tenantsRouteSearchParamsSchema, from: '/_app/system/tenants' });
+  const { search, setSearch } = useSearchParams({ schema: tenantsSearchSchema, from: '/_app/system/tenants' });
 
   const { q, orderBy } = search;
 

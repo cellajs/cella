@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ChannelEntityType, ChannelTypeBelowOrganization } from 'shared';
+import { type ChannelEntityType, type ChannelTypeBelowOrganization, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import type { ActorBinding, ActorContext, UserContext } from '#/core/context';
 import { userActorRef, type WithActorRefs, withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
@@ -9,7 +9,12 @@ import { buildZeroCounts } from '#/modules/entities/helpers/build-zero-counts';
 import type { ChannelCounts, ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
 import { isMembershipRow, type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
+import { findMemberPreviewsByChannels } from '#/modules/memberships/memberships-queries';
+import { accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
+import { readsPeople } from '#/permissions/readable-people';
+import type { IncludeOption } from '#/schemas/common-schemas';
+import type { UserMinimalBase } from '#/schemas/minimal-base';
 
 type ResponseRow = ChannelRow & { updatedBy: string | null; toolsConfig?: ToolsConfig };
 
@@ -60,6 +65,64 @@ export async function toChannelResponse<R extends ResponseRow>(
     ...withRefs,
     included: { ...(inherited && { inheritedToolsConfig: inherited[0] }), ...(membership && { membership }), ...(counts && { counts }) },
   };
+}
+
+interface ListedIncluded extends ResponseIncluded {
+  members?: UserMinimalBase[];
+}
+
+/**
+ * Channel rows of a list page as its response returns them, in the order of `rows`: their writers as references, and in
+ * `included` what `include` asks for: the caller's own membership, the counts they may read and up to 3 `members` of the
+ * most privileged role. Below the organization each also holds its inherited tools layer.
+ */
+export function toListedChannelResponses<R extends ResponseRow>(
+  ctx: UserContext,
+  channelType: 'organization',
+  rows: R[],
+  include: IncludeOption[],
+): Promise<(WithActorRefs<R> & { included: ListedIncluded })[]>;
+export function toListedChannelResponses<R extends ResponseRow>(
+  ctx: UserContext,
+  channelType: ChannelTypeBelowOrganization,
+  rows: R[],
+  include: IncludeOption[],
+): Promise<(WithActorRefs<R> & { included: ListedIncluded & { inheritedToolsConfig: ToolsConfig } })[]>;
+export async function toListedChannelResponses<R extends ResponseRow>(
+  ctx: UserContext,
+  channelType: ChannelEntityType,
+  rows: R[],
+  include: IncludeOption[],
+): Promise<(WithActorRefs<R> & { included: ListedIncluded & { inheritedToolsConfig?: ToolsConfig } })[]> {
+  const access = accessFrom(ctx);
+  const [withRefs, counts, members, inherited] = await Promise.all([
+    withActorRefs(ctx, rows),
+    include.includes('counts') ? findChannelCounts(ctx, channelType, rows) : undefined,
+    include.includes('members')
+      ? findMemberPreviewsByChannels(ctx, {
+          channelType,
+          channelIds: rows.filter((row) => readsPeople(access, channelType, row)).map(({ id }) => id),
+          role: hierarchy.getMostPrivilegedRole(channelType),
+          limit: 3,
+        })
+      : undefined,
+    channelType === 'organization' ? undefined : getInheritedToolsConfigs(ctx, channelType, rows),
+  ]);
+  const ownMemberships = include.includes('membership') ? ctx.var.memberships.filter((membership) => membership.channelType === channelType) : [];
+
+  return withRefs.map((row, index) => {
+    const membership = ownMemberships.find((candidate) => candidate.channelId === row.id);
+    const rowCounts = counts?.get(row.id);
+    return {
+      ...row,
+      included: {
+        ...(inherited && { inheritedToolsConfig: inherited[index] }),
+        ...(membership && { membership: toMembershipBase(membership) }),
+        ...(rowCounts && { counts: rowCounts }),
+        ...(members && { members: members.get(row.id) ?? [] }),
+      },
+    };
+  });
 }
 
 interface CreatedIncluded {

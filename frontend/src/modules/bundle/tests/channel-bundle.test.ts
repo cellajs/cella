@@ -6,7 +6,7 @@ import { browserZipEntries, browserZipLimits } from 'shared/bundle/limits';
 import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { asRecord } from 'shared/utils/as-record';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collectBundle, finishBundle } from '~/modules/bundle/on-demand/finish-bundle';
+import { collectBundle, finishBundle } from '~/modules/bundle/helpers/finish-bundle';
 import type { BundleSection, ExportLevel } from '~/modules/bundle/types';
 import type { RowBase } from '~/query/lists/types';
 
@@ -21,7 +21,7 @@ vi.mock('~/utils/waits', async (importOriginal) => {
   return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
-vi.mock('~/modules/bundle/on-demand/fetch-all-rows', async (importOriginal) => ({
+vi.mock('~/modules/bundle/helpers/fetch-all-rows', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAllRows: async (entityType: string) => (rows[entityType] ?? []).map((row) => ({ ...row })),
 }));
@@ -51,7 +51,7 @@ vi.mock('~/lib/entity-modules', () => ({
   }),
 }));
 
-const { channelBundleEntries, rowsBundleEntries } = await import('~/modules/bundle/on-demand/channel-bundle');
+const { channelBundleEntries, rowsBundleEntries } = await import('~/modules/bundle/helpers/channel-bundle');
 
 const scope = { organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
 const paragraph = (text: string, children: unknown[] = []) => ({ type: 'paragraph', content: [{ type: 'text', text, styles: {} }], children });
@@ -231,7 +231,7 @@ describe('channelBundleEntries without documents', () => {
 // A declared folder never mixes documents with the data, the files or another section's documents.
 describe('channelBundleEntries document folders', () => {
   it("numbers a declared folder that meets data/, files/ or an earlier section's folder, in any letter case", async () => {
-    const { defaultBundleSection } = await import('~/modules/bundle/sections');
+    const { defaultBundleSection } = await import('~/modules/bundle/helpers/sections');
     const documentPaths = async () => {
       const { entries } = await collectBundle(channelBundleEntries(scope, options()));
       return entries.map(({ path }) => path).filter((path) => path.endsWith('.md'));

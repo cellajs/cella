@@ -5,7 +5,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('~/modules/attachment/presign-batch', () => ({ getPresignedUrlBatched: async (id: string) => id }));
+vi.mock('~/modules/attachment/helpers/presign-batch', () => ({ getPresignedUrlBatched: async (id: string) => id }));
 vi.mock('~/modules/attachment/offline/storage-service', () => ({
   attachmentStorage: { getSharedBlobUrl: async () => null, createBlobUrlWithVariant: async () => null },
 }));

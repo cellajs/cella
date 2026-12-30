@@ -8,7 +8,7 @@ import { lastTriggerRef, type TriggerRef } from '~/modules/common/overlay/trigge
 export const exportDialogId = 'bundle-export';
 
 export async function openExportDialog(definition: ExportDefinition, triggerRef: TriggerRef = lastTriggerRef) {
-  const { ExportDialog } = await import('~/modules/bundle/on-demand/export-dialog');
+  const { ExportDialog } = await import('~/modules/bundle/dialog/export-dialog');
   dialoger.getState().create(<ExportDialog definition={definition} />, {
     id: exportDialogId,
     triggerRef,

@@ -14,7 +14,7 @@ import {
   bundleReadme,
   bundleReadmePath,
 } from 'shared/bundle/manifest';
-import { type BundleVolume, planVolumes, type VolumePlan } from '~/modules/bundle/on-demand/volumes';
+import { type BundleVolume, planVolumes, type VolumePlan } from '~/modules/bundle/helpers/volumes';
 
 type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { rejection: unknown }>;
 

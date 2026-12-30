@@ -14,7 +14,6 @@ import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { SelectFormField } from '~/modules/common/form-fields/select-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useTenantUpdateMutation } from '~/modules/tenants/query';
 import { TenantStatus, TenantStatusDot, tenantStatuses } from '~/modules/tenants/tenant-status';
@@ -31,9 +30,13 @@ type SignInMethod = Tenant['authMethods'][number];
 
 export const updateTenantFormId = (tenantId: string) => `update-tenant-${tenantId}`;
 
-export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
+interface UpdateTenantFormProps {
+  tenant: Tenant;
+  onSaved: () => void;
+}
+
+export function UpdateTenantForm({ tenant, onSaved }: UpdateTenantFormProps) {
   const { t } = useTranslation();
-  const overlay = useOverlayClose();
   const { mutate, isPending } = useTenantUpdateMutation();
 
   const signInMethods: { value: SignInMethod; label: string }[] = [
@@ -53,9 +56,9 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
       { path: { tenantId: tenant.id }, body: changes },
       {
         onSuccess: (updatedTenant) => {
-          overlay?.close();
           form.reset(formValuesOf(formSchema, updatedTenant));
           toaster.success(t('c:success.update_resource', { resource: t('c:tenant') }));
+          onSaved();
         },
       },
     );

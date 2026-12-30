@@ -5,15 +5,14 @@ import { hasLocalFile } from 'shared/storage-key';
 import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import type { AttachmentResponse, attachmentLinkKeysBodySchema } from '#/modules/attachment/attachment-schema';
 import { liesInUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
+import { toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
@@ -60,5 +59,5 @@ export async function linkAttachmentKeysOp(
 
   log.info('Attachment keys linked', { attachmentId: linkedRecord.id });
 
-  return withActorRef(ctx, servedRow(attachmentsTable, linkedRecord));
+  return toProductResponse(ctx, attachmentsTable, linkedRecord);
 }

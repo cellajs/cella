@@ -12,7 +12,7 @@
       {
         "key": "x-enabled-by",
         "id": "xEnabledBy",
-        "description": "Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while it is off",
+        "description": "Config switches the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while one is off",
         "required": false,
         "kind": "metadata"
       },
@@ -5356,419 +5356,6 @@
         }
       }
     },
-    "/organizations/{organizationId}/attachments:presign-urls": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "apiKey": ["attachment:read"]
-          },
-          {
-            "oauth2": ["attachment:read"]
-          }
-        ],
-        "operationId": "presignAttachmentUrls",
-        "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs",
-        "description": "Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.",
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "presignedUrlLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "example": {
-                "items": [
-                  {
-                    "attachmentId": "bad021eb-efc6-48ff-835e-959b96d6abdd",
-                    "variant": "thumbnail"
-                  }
-                ]
-              },
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "attachmentId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "variant": {
-                          "type": "string",
-                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
-                          "default": "original"
-                        }
-                      },
-                      "required": ["attachmentId"]
-                    },
-                    "minItems": 1,
-                    "maxItems": 50
-                  }
-                },
-                "required": ["items"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Presigned URLs",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml?X-Amz-Signature=…"
-                    },
-                    {
-                      "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
-                      "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4?X-Amz-Signature=…"
-                    }
-                  ],
-                  "rejectedIds": []
-                },
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/BatchRejections"
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "results": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "attachmentId": {
-                                "type": "string",
-                                "format": "uuid"
-                              },
-                              "variant": {
-                                "type": "string",
-                                "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": ["attachmentId", "variant", "url"]
-                          }
-                        }
-                      },
-                      "required": ["results"]
-                    }
-                  ],
-                  "description": "Rows returned by the batch operation, with the IDs it rejected."
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/attachments/{attachmentId}": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "apiKey": ["attachment:read"]
-          },
-          {
-            "oauth2": ["attachment:read"]
-          }
-        ],
-        "operationId": "getAttachment",
-        "tags": ["attachments", "cella", "product"],
-        "summary": "Get attachment",
-        "description": "Returns one attachment by ID, including its metadata and plain-text description.",
-        "parameters": [
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "description": "Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.",
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.",
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50,
-              "description": "Attachment ID."
-            },
-            "required": true,
-            "description": "Attachment ID.",
-            "name": "attachmentId",
-            "in": "path"
-          }
-        ],
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-mcp-tool": {
-          "entity": "attachment"
-        },
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
-        "responses": {
-          "200": {
-            "description": "Attachment",
-            "headers": {
-              "ETag": {
-                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Attachment"
-                }
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified\n\nThe resource still has an entity tag `If-None-Match` lists.",
-            "headers": {
-              "ETag": {
-                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      },
-      "patch": {
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "apiKey": ["attachment:write"]
-          },
-          {
-            "oauth2": ["attachment:write"]
-          }
-        ],
-        "operationId": "updateAttachment",
-        "tags": ["attachments", "cella", "product"],
-        "summary": "Update attachment",
-        "description": "Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.",
-        "parameters": [
-          {
-            "name": "If-Match",
-            "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50,
-              "description": "Attachment ID."
-            },
-            "required": true,
-            "description": "Attachment ID.",
-            "name": "attachmentId",
-            "in": "path"
-          }
-        ],
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-mcp-tool": {
-          "entity": "attachment"
-        },
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "example": {
-                "ops": {
-                  "name": "ick_thoroughly_coincide.text (final)"
-                },
-                "stx": {
-                  "fieldTimestamps": {
-                    "name": 1725634706857
-                  }
-                }
-              },
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ops": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string",
-                        "maxLength": 255,
-                        "description": "Display name of the attachment."
-                      },
-                      "description": {
-                        "type": "string",
-                        "maxLength": 1000000,
-                        "description": "Attachment description as BlockNote blocks JSON."
-                      }
-                    },
-                    "description": "Fields to update; provide at least one field."
-                  },
-                  "stx": {
-                    "$ref": "#/components/schemas/StxBase"
-                  }
-                },
-                "required": ["ops"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Attachment updated",
-            "headers": {
-              "ETag": {
-                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Attachment"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/organizations/{organizationId}/attachments:batch-create": {
       "post": {
         "security": [
@@ -6188,7 +5775,7 @@
         ],
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Batch rename attachments",
+        "summary": "Batch update attachments",
         "description": "Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.",
         "x-enabled-by": {
           "product": "attachment"
@@ -6398,6 +5985,513 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/attachments:batch-delete": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "batchDeleteAttachments",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Delete attachments",
+        "description": "Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-mcp-tool": {
+          "entity": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRejections"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/attachments:presign-urls": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:read"]
+          },
+          {
+            "oauth2": ["attachment:read"]
+          }
+        ],
+        "operationId": "presignAttachmentUrls",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Get presigned URLs",
+        "description": "Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.",
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "presignedUrlLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "items": [
+                  {
+                    "attachmentId": "bad021eb-efc6-48ff-835e-959b96d6abdd",
+                    "variant": "thumbnail"
+                  }
+                ]
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attachmentId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "variant": {
+                          "type": "string",
+                          "enum": ["original", "preview", "thumbnail", "converted", "waveform"],
+                          "default": "original"
+                        }
+                      },
+                      "required": ["attachmentId"]
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": ["items"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presigned URLs",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
+                      "variant": "thumbnail",
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/55lgj31d63n9apx99a5auvr5/inasmuch.xhtml?X-Amz-Signature=…"
+                    },
+                    {
+                      "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
+                      "variant": "thumbnail",
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/itpc9wztvbcy21q04oq81k5r/victoriously.mp4?X-Amz-Signature=…"
+                    }
+                  ],
+                  "rejectedIds": []
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "attachmentId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "variant": {
+                                "type": "string",
+                                "enum": ["original", "preview", "thumbnail", "converted", "waveform"]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["attachmentId", "variant", "url"]
+                          }
+                        }
+                      },
+                      "required": ["results"]
+                    }
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/attachments/{attachmentId}": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:read"]
+          },
+          {
+            "oauth2": ["attachment:read"]
+          }
+        ],
+        "operationId": "getAttachment",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Get attachment",
+        "description": "Returns one attachment by ID, including its metadata and plain-text description.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50,
+              "description": "Attachment ID."
+            },
+            "required": true,
+            "description": "Attachment ID.",
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-mcp-tool": {
+          "entity": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
+        "responses": {
+          "200": {
+            "description": "Attachment",
+            "headers": {
+              "ETag": {
+                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified\n\nThe resource still has an entity tag `If-None-Match` lists.",
+            "headers": {
+              "ETag": {
+                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      },
+      "patch": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["attachment:write"]
+          },
+          {
+            "oauth2": ["attachment:write"]
+          }
+        ],
+        "operationId": "updateAttachment",
+        "tags": ["attachments", "cella", "product"],
+        "summary": "Update attachment",
+        "description": "Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50,
+              "description": "Attachment ID."
+            },
+            "required": true,
+            "description": "Attachment ID.",
+            "name": "attachmentId",
+            "in": "path"
+          }
+        ],
+        "x-enabled-by": {
+          "product": "attachment"
+        },
+        "x-mcp-tool": {
+          "entity": "attachment"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "ops": {
+                  "name": "ick_thoroughly_coincide.text (final)"
+                },
+                "stx": {
+                  "fieldTimestamps": {
+                    "name": 1725634706857
+                  }
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ops": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "description": "Display name of the attachment."
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1000000,
+                        "description": "Attachment description as BlockNote blocks JSON."
+                      }
+                    },
+                    "description": "Fields to update; provide at least one field."
+                  },
+                  "stx": {
+                    "$ref": "#/components/schemas/StxBase"
+                  }
+                },
+                "required": ["ops"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Attachment updated",
+            "headers": {
+              "ETag": {
+                "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -6710,100 +6804,6 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/attachments:batch-delete": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "apiKey": ["attachment:write"]
-          },
-          {
-            "oauth2": ["attachment:write"]
-          }
-        ],
-        "operationId": "batchDeleteAttachments",
-        "tags": ["attachments", "cella", "product"],
-        "summary": "Delete attachments",
-        "description": "Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.",
-        "x-enabled-by": {
-          "product": "attachment"
-        },
-        "x-mcp-tool": {
-          "entity": "attachment"
-        },
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "description": "One to 50 entity IDs."
-                  }
-                },
-                "required": ["ids"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BatchRejections"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -10984,7 +10984,7 @@
         ],
         "operationId": "listBundles",
         "tags": ["bundles", "cella", "product"],
-        "summary": "Get bundles",
+        "summary": "List bundles",
         "description": "Returns a paginated list of the caller's private bundles in the organization.",
         "x-enabled-by": {
           "product": "bundle"
@@ -11298,7 +11298,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).",
+        "description": "Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -11413,6 +11413,194 @@
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/bundles:batch-delete": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "apiKey": ["bundle:write"]
+          },
+          {
+            "oauth2": ["bundle:write"]
+          }
+        ],
+        "operationId": "batchDeleteBundles",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Delete bundles",
+        "description": "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRejections"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations/{organizationId}/bundles:notify": {
+      "post": {
+        "security": [],
+        "operationId": "notifyBundle",
+        "tags": ["bundles", "cella", "product"],
+        "summary": "Notify bundle volume",
+        "description": "Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.",
+        "x-enabled-by": {
+          "product": "bundle"
+        },
+        "x-guard": ["publicGuard"],
+        "x-rate-limiter": ["bundleNotifyLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "bundleId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "required": true,
+            "name": "volume",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "required": true,
+            "name": "token",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "transloadit": {
+                    "type": "string",
+                    "maxLength": 1000000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": ["transloadit", "signature"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -11890,194 +12078,6 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/bundles:notify": {
-      "post": {
-        "security": [],
-        "operationId": "notifyBundle",
-        "tags": ["bundles", "cella", "product"],
-        "summary": "Notify bundle volume",
-        "description": "Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.",
-        "x-enabled-by": {
-          "product": "bundle"
-        },
-        "x-guard": ["publicGuard"],
-        "x-rate-limiter": ["bundleNotifyLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "bundleId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10
-            },
-            "required": true,
-            "name": "volume",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            },
-            "required": true,
-            "name": "token",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "transloadit": {
-                    "type": "string",
-                    "maxLength": 1000000
-                  },
-                  "signature": {
-                    "type": "string",
-                    "maxLength": 255
-                  }
-                },
-                "required": ["transloadit", "signature"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Recorded"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations/{organizationId}/bundles:batch-delete": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "apiKey": ["bundle:write"]
-          },
-          {
-            "oauth2": ["bundle:write"]
-          }
-        ],
-        "operationId": "batchDeleteBundles",
-        "tags": ["bundles", "cella", "product"],
-        "summary": "Delete bundles",
-        "description": "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
-        "x-enabled-by": {
-          "product": "bundle"
-        },
-        "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "description": "One to 50 entity IDs."
-                  }
-                },
-                "required": ["ids"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BatchRejections"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -18078,253 +18078,6 @@
         }
       }
     },
-    "/organizations:batch-create": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "batchCreateOrganizations",
-        "tags": ["organizations", "cella", "channel"],
-        "summary": "Create organization",
-        "description": "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["pointsLimiter", "organizationSlugCheckLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "maxLength": 50,
-                      "pattern": "^temp-"
-                    },
-                    "name": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 255,
-                      "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                    },
-                    "slug": {
-                      "type": "string",
-                      "minLength": 2,
-                      "maxLength": 255,
-                      "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
-                    },
-                    "draft": {
-                      "type": "boolean",
-                      "description": "Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations."
-                    }
-                  },
-                  "required": ["id", "name", "slug"]
-                },
-                "minItems": 1,
-                "maxItems": 1
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Organization created",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "createdAt": "2024-04-18T21:12:59.543Z",
-                      "id": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
-                      "entityType": "organization",
-                      "name": "Emmerich LLC",
-                      "updatedAt": "2024-04-18T21:12:59.543Z",
-                      "slug": "emmerich-llc",
-                      "thumbnailUrl": null,
-                      "bannerUrl": null,
-                      "createdBy": null,
-                      "updatedBy": null,
-                      "publishedAt": "2024-04-18T21:12:59.543Z",
-                      "archived": false,
-                      "expiresAt": null,
-                      "toolsConfig": {},
-                      "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
-                      "shortName": "Emmerich",
-                      "regionCode": "AZ",
-                      "timeZone": "Europe/Kyiv",
-                      "defaultLanguageCode": "en",
-                      "languageCodes": ["en"],
-                      "notificationEmail": "notifications@emmerich-llc.example",
-                      "color": "#ce39f9",
-                      "websiteUrl": "https://emmerich-llc.example",
-                      "welcomeText": "Welcome to Emmerich LLC!",
-                      "chatSupport": false,
-                      "organizationFlags": {},
-                      "setupConfig": {},
-                      "included": {
-                        "membership": {
-                          "id": "1f366272-953c-486d-81dc-ee61f43478a1",
-                          "channelType": "organization",
-                          "channelId": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
-                          "userId": "d1a35ab5-c28e-46f5-852e-2e440d66f5ab",
-                          "organizationId": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
-                          "role": "admin",
-                          "displayOrder": 45,
-                          "muted": false,
-                          "hidden": false
-                        },
-                        "counts": {
-                          "membership": {
-                            "admin": 43,
-                            "member": 58,
-                            "pending": 47,
-                            "total": 101
-                          },
-                          "entities": {
-                            "attachment": 294,
-                            "bundle": 327
-                          },
-                          "entitiesSelf": {
-                            "attachment": 209,
-                            "bundle": 326
-                          },
-                          "activity": {
-                            "attachment": {
-                              "created": 1734375421781,
-                              "updated": 1734852237831
-                            },
-                            "bundle": {
-                              "created": 1735599495073,
-                              "updated": 1735660940149
-                            }
-                          }
-                        }
-                      }
-                    }
-                  ],
-                  "rejectedIds": []
-                },
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/BatchRejections"
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "results": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/Organization"
-                          }
-                        }
-                      },
-                      "required": ["results"]
-                    }
-                  ],
-                  "description": "Rows returned by the batch operation, with the IDs it rejected."
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/organizations:check-slug": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "checkOrganizationSlug",
-        "tags": ["organizations", "cella", "channel"],
-        "summary": "Check organization slug",
-        "description": "Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.",
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["organizationSlugCheckLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "slug": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 255,
-                    "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
-                  }
-                },
-                "required": ["slug"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Slug availability",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "available": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["available"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
     "/organizations": {
       "get": {
         "security": [
@@ -18675,6 +18428,253 @@
         }
       }
     },
+    "/organizations:batch-create": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "batchCreateOrganizations",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Create organization",
+        "description": "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["pointsLimiter", "organizationSlugCheckLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 50,
+                      "pattern": "^temp-"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
+                    },
+                    "slug": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 255,
+                      "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
+                    },
+                    "draft": {
+                      "type": "boolean",
+                      "description": "Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations."
+                    }
+                  },
+                  "required": ["id", "name", "slug"]
+                },
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Organization created",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "createdAt": "2024-04-18T21:12:59.543Z",
+                      "id": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
+                      "entityType": "organization",
+                      "name": "Emmerich LLC",
+                      "updatedAt": "2024-04-18T21:12:59.543Z",
+                      "slug": "emmerich-llc",
+                      "thumbnailUrl": null,
+                      "bannerUrl": null,
+                      "createdBy": null,
+                      "updatedBy": null,
+                      "publishedAt": "2024-04-18T21:12:59.543Z",
+                      "archived": false,
+                      "expiresAt": null,
+                      "toolsConfig": {},
+                      "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
+                      "shortName": "Emmerich",
+                      "regionCode": "AZ",
+                      "timeZone": "Europe/Kyiv",
+                      "defaultLanguageCode": "en",
+                      "languageCodes": ["en"],
+                      "notificationEmail": "notifications@emmerich-llc.example",
+                      "color": "#ce39f9",
+                      "websiteUrl": "https://emmerich-llc.example",
+                      "welcomeText": "Welcome to Emmerich LLC!",
+                      "chatSupport": false,
+                      "organizationFlags": {},
+                      "setupConfig": {},
+                      "included": {
+                        "membership": {
+                          "id": "1f366272-953c-486d-81dc-ee61f43478a1",
+                          "channelType": "organization",
+                          "channelId": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
+                          "userId": "d1a35ab5-c28e-46f5-852e-2e440d66f5ab",
+                          "organizationId": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
+                          "role": "admin",
+                          "displayOrder": 45,
+                          "muted": false,
+                          "hidden": false
+                        },
+                        "counts": {
+                          "membership": {
+                            "admin": 43,
+                            "member": 58,
+                            "pending": 47,
+                            "total": 101
+                          },
+                          "entities": {
+                            "attachment": 294,
+                            "bundle": 327
+                          },
+                          "entitiesSelf": {
+                            "attachment": 209,
+                            "bundle": 326
+                          },
+                          "activity": {
+                            "attachment": {
+                              "created": 1734375421781,
+                              "updated": 1734852237831
+                            },
+                            "bundle": {
+                              "created": 1735599495073,
+                              "updated": 1735660940149
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "rejectedIds": []
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BatchRejections"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Organization"
+                          }
+                        }
+                      },
+                      "required": ["results"]
+                    }
+                  ],
+                  "description": "Rows returned by the batch operation, with the IDs it rejected."
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations:check-slug": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "checkOrganizationSlug",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Check organization slug",
+        "description": "Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["organizationSlugCheckLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 255,
+                    "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
+                  }
+                },
+                "required": ["slug"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Slug availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["available"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/organizations/{organizationId}": {
       "get": {
         "security": [
@@ -18852,55 +18852,6 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "shortName": {
-                    "type": ["string", "null"],
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "regionCode": {
-                    "type": ["string", "null"],
-                    "maxLength": 2,
-                    "pattern": "^[A-Z]{2}$",
-                    "description": "ISO 3166-1 alpha-2 country code.",
-                    "example": "NL"
-                  },
-                  "timeZone": {
-                    "type": ["string", "null"],
-                    "maxLength": 255,
-                    "description": "IANA time zone identifier.",
-                    "example": "Europe/Amsterdam"
-                  },
-                  "defaultLanguageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "languageCodes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": ["en"]
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "notificationEmail": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "email",
-                        "minLength": 4,
-                        "maxLength": 255
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
-                  },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
@@ -18908,26 +18859,6 @@
                   "bannerUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
-                  },
-                  "websiteUrl": {
-                    "type": ["string", "null"],
-                    "maxLength": 2048,
-                    "pattern": "^https:\\/\\/"
-                  },
-                  "welcomeText": {
-                    "type": ["string", "null"],
-                    "maxLength": 1000000
-                  },
-                  "chatSupport": {
-                    "type": "boolean"
-                  },
-                  "organizationFlags": {
-                    "type": "object",
-                    "properties": {}
-                  },
-                  "setupConfig": {
-                    "type": "object",
-                    "properties": {}
                   },
                   "toolsConfig": {
                     "type": "object",
@@ -18997,6 +18928,75 @@
                         }
                       }
                     }
+                  },
+                  "shortName": {
+                    "type": ["string", "null"],
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
+                  },
+                  "regionCode": {
+                    "type": ["string", "null"],
+                    "maxLength": 2,
+                    "pattern": "^[A-Z]{2}$",
+                    "description": "ISO 3166-1 alpha-2 country code.",
+                    "example": "NL"
+                  },
+                  "timeZone": {
+                    "type": ["string", "null"],
+                    "maxLength": 255,
+                    "description": "IANA time zone identifier.",
+                    "example": "Europe/Amsterdam"
+                  },
+                  "defaultLanguageCode": {
+                    "type": "string",
+                    "enum": ["en"]
+                  },
+                  "languageCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["en"]
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  },
+                  "notificationEmail": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": ["string", "null"],
+                    "maxLength": 255
+                  },
+                  "websiteUrl": {
+                    "type": ["string", "null"],
+                    "maxLength": 2048,
+                    "pattern": "^https:\\/\\/"
+                  },
+                  "welcomeText": {
+                    "type": ["string", "null"],
+                    "maxLength": 1000000
+                  },
+                  "chatSupport": {
+                    "type": "boolean"
+                  },
+                  "organizationFlags": {
+                    "type": "object",
+                    "properties": {}
+                  },
+                  "setupConfig": {
+                    "type": "object",
+                    "properties": {}
                   }
                 }
               }
@@ -19021,55 +19021,6 @@
                     "maxLength": 255,
                     "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
                   },
-                  "shortName": {
-                    "type": ["string", "null"],
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
-                  },
-                  "regionCode": {
-                    "type": ["string", "null"],
-                    "maxLength": 2,
-                    "pattern": "^[A-Z]{2}$",
-                    "description": "ISO 3166-1 alpha-2 country code.",
-                    "example": "NL"
-                  },
-                  "timeZone": {
-                    "type": ["string", "null"],
-                    "maxLength": 255,
-                    "description": "IANA time zone identifier.",
-                    "example": "Europe/Amsterdam"
-                  },
-                  "defaultLanguageCode": {
-                    "type": "string",
-                    "enum": ["en"]
-                  },
-                  "languageCodes": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": ["en"]
-                    },
-                    "minItems": 1,
-                    "maxItems": 64
-                  },
-                  "notificationEmail": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "format": "email",
-                        "minLength": 4,
-                        "maxLength": 255
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "type": ["string", "null"],
-                    "maxLength": 255
-                  },
                   "thumbnailUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
@@ -19077,26 +19028,6 @@
                   "bannerUrl": {
                     "type": ["string", "null"],
                     "maxLength": 2048
-                  },
-                  "websiteUrl": {
-                    "type": ["string", "null"],
-                    "maxLength": 2048,
-                    "pattern": "^https:\\/\\/"
-                  },
-                  "welcomeText": {
-                    "type": ["string", "null"],
-                    "maxLength": 1000000
-                  },
-                  "chatSupport": {
-                    "type": "boolean"
-                  },
-                  "organizationFlags": {
-                    "type": "object",
-                    "properties": {}
-                  },
-                  "setupConfig": {
-                    "type": "object",
-                    "properties": {}
                   },
                   "toolsConfig": {
                     "type": "object",
@@ -19166,6 +19097,75 @@
                         }
                       }
                     }
+                  },
+                  "shortName": {
+                    "type": ["string", "null"],
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F<>]+$"
+                  },
+                  "regionCode": {
+                    "type": ["string", "null"],
+                    "maxLength": 2,
+                    "pattern": "^[A-Z]{2}$",
+                    "description": "ISO 3166-1 alpha-2 country code.",
+                    "example": "NL"
+                  },
+                  "timeZone": {
+                    "type": ["string", "null"],
+                    "maxLength": 255,
+                    "description": "IANA time zone identifier.",
+                    "example": "Europe/Amsterdam"
+                  },
+                  "defaultLanguageCode": {
+                    "type": "string",
+                    "enum": ["en"]
+                  },
+                  "languageCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["en"]
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  },
+                  "notificationEmail": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 4,
+                        "maxLength": 255
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": ["string", "null"],
+                    "maxLength": 255
+                  },
+                  "websiteUrl": {
+                    "type": ["string", "null"],
+                    "maxLength": 2048,
+                    "pattern": "^https:\\/\\/"
+                  },
+                  "welcomeText": {
+                    "type": ["string", "null"],
+                    "maxLength": 1000000
+                  },
+                  "chatSupport": {
+                    "type": "boolean"
+                  },
+                  "organizationFlags": {
+                    "type": "object",
+                    "properties": {}
+                  },
+                  "setupConfig": {
+                    "type": "object",
+                    "properties": {}
                   }
                 }
               }

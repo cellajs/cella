@@ -7,10 +7,13 @@ const rowsOf = (length: number) => Array.from({ length }, (_, index) => ({ id: `
 
 /** A client shows a total as the list's count, and `atLeast` as that count or more: it is never above the rows that exist. */
 describe('resolveListTotal', () => {
-  it('reports page length without a total source', async () => {
+  it('reports the page length of a range fetch without a read of the source', async () => {
     const items = rowsOf(3);
+    const getTotal = vi.fn();
+    const chunk = { offset: 0, limit: 3, range: { afterSeq: 0, untilSeq: 9 } };
 
-    expect(await resolveListTotal(Promise.resolve(items), { kind: 'pageLength' }, { offset: 0, limit: 3 })).toEqual({ items, total: 3 });
+    expect(await resolveListTotal(Promise.resolve(items), { kind: 'counted', getTotal }, chunk)).toEqual({ items, total: 3 });
+    expect(getTotal).not.toHaveBeenCalled();
   });
 
   it.each([

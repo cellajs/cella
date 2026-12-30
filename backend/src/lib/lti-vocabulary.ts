@@ -64,6 +64,16 @@ const lisContextTypeUris: readonly string[] = Object.values(lisContextTypes);
 /** Expands a short LIS context type (`CourseOffering`) to its full URI; returns unknown values unchanged. */
 export const lisContextTypeUri = (type: string) => lisContextTypeUris.find((uri) => uri.endsWith(`#${type}`)) ?? type;
 
+/**
+ * The LIS context types that are a course: a template, an offering or a section of one, never a group.
+ * @public
+ */
+export const courseTypes: ReadonlySet<string> = new Set([
+  lisContextTypes.courseTemplate,
+  lisContextTypes.courseOffering,
+  lisContextTypes.courseSection,
+]);
+
 /** Returns whether a full URI is a LIS course or group context type (excludes Canvas `Account` and `User`). */
 export const isLisContextType = (type: string) => lisContextTypeUris.includes(type);
 
@@ -72,12 +82,24 @@ export const lisContextRoles = {
   administrator: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Administrator',
   contentDeveloper: 'http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper',
   instructor: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor',
+  /** A sub-role of Instructor (A.2.3.1); a platform should send its principal role with it. */
+  teachingAssistant: 'http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant',
   learner: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Learner',
   mentor: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Mentor',
   manager: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Manager',
   member: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Member',
   officer: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Officer',
 } as const;
+
+/**
+ * The LIS context roles of a course's staff: Instructor, its teaching assistant sub-role and Administrator.
+ * @public
+ */
+export const staffRoles: ReadonlySet<string> = new Set([
+  lisContextRoles.instructor,
+  lisContextRoles.teachingAssistant,
+  lisContextRoles.administrator,
+]);
 
 /** LIS institution role URIs (LTI Core 1.3, appendix A.2.2); Administrator through Student are core. */
 export const lisInstitutionRoles = {
@@ -111,7 +133,9 @@ export const lisSystemRoles = {
 const lisMembership = 'http://purl.imsglobal.org/vocab/lis/v2/membership';
 
 /** Short names for appendix A.2.3 context roles permitted without full URIs. */
-const lisContextRoleNames: readonly string[] = Object.values(lisContextRoles).map((uri) => uri.slice(lisMembership.length + 1));
+const lisContextRoleNames: readonly string[] = Object.values(lisContextRoles)
+  .filter((uri) => uri.startsWith(`${lisMembership}#`))
+  .map((uri) => uri.slice(lisMembership.length + 1));
 
 /** Returns whether a full URI is an appendix A.2.3 context role or sub-role (A.2.3.1). */
 export function isLisContextRole(role: string) {

@@ -39,6 +39,8 @@
         "src/db/backfill.ts",
         // Unused by cella itself, which has no channel below the organization: an app's channel delete route calls it.
         "src/modules/entities/operations/delete-channels.ts",
+        // Unused by cella itself, which has no channel below the organization: an app's `~join` route calls it.
+        "src/modules/entities/operations/join-channel.ts",
         // `pnpm cella bench` runs bench/run.ts, which imports each scenario; data-setup imports every *.bench.ts.
         "bench/run.ts",
         "bench/scenarios/*.ts",
