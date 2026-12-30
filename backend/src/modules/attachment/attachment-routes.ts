@@ -2,7 +2,7 @@
 
 import { batchUpdateMax } from 'shared/api-constants';
 import { batchUpdateTerms } from '#/core/product-bodies';
-import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
+import { createXRoutes, errors, json, jsonBody, type ModuleRouteProps, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, presignedUrlLimiter, sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
@@ -36,11 +36,12 @@ import { batchRejectionsSchema, batchResponseSchema, idsBodySchema, organization
 /** OpenAPI tags of the attachment operations. */
 export const attachmentTags = ['attachments', 'cella', 'product'];
 
-export const attachmentRoutes = createXRoutes(attachmentTags, {
+const attachmentRouteProps: ModuleRouteProps = { tags: attachmentTags, xEnabledBy: { product: 'attachment' } };
+
+export const attachmentRoutes = createXRoutes(attachmentRouteProps, {
   listAttachments: xRoute({
     method: 'get',
     path: '/',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'List attachments',
@@ -52,7 +53,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   batchCreateAttachments: xRoute({
     method: 'post',
     path: '/~batch-create',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: 'attachment:write',
     xRateLimiter: [bulkPointsLimiter],
@@ -68,19 +68,41 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   batchUpdateAttachments: xRoute({
     method: 'post',
     path: '/~batch-update',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
-    summary: 'Batch rename attachments',
+    summary: 'Batch update attachments',
     description: `Renames up to ${batchUpdateMax} attachments in one transaction. Use updateAttachment to replace a description. ${batchUpdateTerms}`,
     request: { params: organizationParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
+  batchDeleteAttachments: xRoute({
+    method: 'post',
+    path: '/~batch-delete',
+    xGuard: [actorGuard, tenantGuard, orgGuard],
+    xRateLimiter: [bulkPointsLimiter],
+    xMcpTool: { entity: 'attachment' },
+    summary: 'Delete attachments',
+    description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.',
+    request: { params: organizationParamSchema, body: jsonBody(idsBodySchema()) },
+    responses: { 200: json('Success', batchRejectionsSchema) },
+  }),
+  presignAttachmentUrls: xRoute({
+    method: 'post',
+    path: '/~presign-urls',
+    xGuard: [actorGuard, tenantGuard, orgGuard],
+    // Signing download URLs needs read access only.
+    xScope: 'attachment:read',
+    xRateLimiter: [presignedUrlLimiter],
+    summary: 'Get presigned URLs',
+    description:
+      'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
+    request: { params: organizationParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
+    responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
+  }),
   getAttachment: xRoute({
     method: 'get',
     path: '/{attachmentId}',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Get attachment',
@@ -91,7 +113,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   updateAttachment: xRoute({
     method: 'patch',
     path: '/{attachmentId}',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [singlePointsLimiter],
     xMcpTool: { entity: 'attachment' },
@@ -103,7 +124,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   linkAttachmentKeys: xRoute({
     method: 'post',
     path: '/{attachmentId}/~link-keys',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: 'attachment:write',
     xRateLimiter: [singlePointsLimiter],
@@ -116,7 +136,6 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
   replaceAttachmentFile: xRoute({
     method: 'post',
     path: '/{attachmentId}/~replace-file',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: 'attachment:write',
     xRateLimiter: [singlePointsLimiter],
@@ -126,40 +145,13 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     request: { params: attachmentParamSchema, body: jsonBody(attachmentReplaceFileBodySchema, mockReplaceAttachmentFileBody()) },
     responses: { 200: json('Attachment with replaced file', attachmentSchema), ...errors(409) },
   }),
-  batchDeleteAttachments: xRoute({
-    method: 'post',
-    path: '/~batch-delete',
-    xEnabledBy: { product: 'attachment' },
-    xGuard: [actorGuard, tenantGuard, orgGuard],
-    xRateLimiter: [bulkPointsLimiter],
-    xMcpTool: { entity: 'attachment' },
-    summary: 'Delete attachments',
-    description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.',
-    request: { params: organizationParamSchema, body: jsonBody(idsBodySchema()) },
-    responses: { 200: json('Success', batchRejectionsSchema) },
-  }),
-  presignAttachmentUrls: xRoute({
-    method: 'post',
-    path: '/~presign-urls',
-    xEnabledBy: { product: 'attachment' },
-    xGuard: [actorGuard, tenantGuard, orgGuard],
-    // Signing download URLs needs read access only.
-    xScope: 'attachment:read',
-    xRateLimiter: [presignedUrlLimiter],
-    summary: 'Get presigned URLs',
-    description:
-      'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
-    request: { params: organizationParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
-    responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
-  }),
 });
 
 /** The visitor's routes, mounted under `/share`: they read through the link code of a shared row, in the body. */
-export const attachmentShareRoutes = createXRoutes(attachmentTags, {
+export const attachmentShareRoutes = createXRoutes(attachmentRouteProps, {
   presignAttachmentShareUrls: xRoute({
     method: 'post',
     path: '/~presign-share-urls',
-    xEnabledBy: { product: 'attachment' },
     xGuard: [publicGuard],
     xRateLimiter: [sharedReadLimiter, presignedUrlLimiter],
     summary: 'Get presigned URLs for a share',

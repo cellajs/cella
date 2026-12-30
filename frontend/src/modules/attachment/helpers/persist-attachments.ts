@@ -6,6 +6,7 @@ import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDele
 import type { AttachmentHomeIds } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
+import { executeMutation } from '~/query/writes/execute-mutation';
 import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 
 /** Uses the upload table's queued create to keep a block's id pointing at a row. */
@@ -39,6 +40,5 @@ export function persistAttachments(
 export function discardAttachments(attachments: Attachment[], { organizationId }: QueryOrgContext) {
   const variables = prepareAttachmentDelete({ organizationId }, attachments);
   if (!variables) return;
-  const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions);
-  mutation.execute(variables).catch(() => {});
+  executeMutation(attachmentDeleteOptions, variables).catch(() => {});
 }

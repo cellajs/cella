@@ -693,6 +693,82 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Create attachments
+ *
+ * Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.
+ *
+ * **POST /organizations/{organizationId}/attachments:batch-create** ·· [batchCreateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-create) ·· _attachments · cella · product_
+ *
+ * @param {batchCreateAttachmentsData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 200, 201, 400, 401, 403, 404, 413, 415, 429
+ */
+export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
+  options: Options<BatchCreateAttachmentsData, ThrowOnError>,
+): RequestResult<BatchCreateAttachmentsResponses, BatchCreateAttachmentsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchCreateAttachmentsResponses, BatchCreateAttachmentsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchCreateAttachmentsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/attachments:batch-create',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Batch update attachments
+ *
+ * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.
+ *
+ * **POST /organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
+ *
+ * @param {batchUpdateAttachmentsData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
+  options: Options<BatchUpdateAttachmentsData, ThrowOnError>,
+): RequestResult<BatchUpdateAttachmentsResponses, BatchUpdateAttachmentsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchUpdateAttachmentsResponses, BatchUpdateAttachmentsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchUpdateAttachmentsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/attachments:batch-update',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete attachments
+ *
+ * Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.
+ *
+ * **POST /organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
+ *
+ * @param {batchDeleteAttachmentsData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string[]} options.body.ids - `string[]`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
+  options: Options<BatchDeleteAttachmentsData, ThrowOnError>,
+): RequestResult<BatchDeleteAttachmentsResponses, BatchDeleteAttachmentsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchDeleteAttachmentsResponses, BatchDeleteAttachmentsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchDeleteAttachmentsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/attachments:batch-delete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Get presigned URLs
  *
  * Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.
@@ -769,56 +845,6 @@ export const updateAttachment = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Create attachments
- *
- * Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.
- *
- * **POST /organizations/{organizationId}/attachments:batch-create** ·· [batchCreateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-create) ·· _attachments · cella · product_
- *
- * @param {batchCreateAttachmentsData} options
- * @param {string} options.path.organizationId - `string`
- * @returns Possible status codes: 200, 201, 400, 401, 403, 404, 413, 415, 429
- */
-export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
-  options: Options<BatchCreateAttachmentsData, ThrowOnError>,
-): RequestResult<BatchCreateAttachmentsResponses, BatchCreateAttachmentsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchCreateAttachmentsResponses, BatchCreateAttachmentsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchCreateAttachmentsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/attachments:batch-create',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Batch rename attachments
- *
- * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.
- *
- * **POST /organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
- *
- * @param {batchUpdateAttachmentsData} options
- * @param {string} options.path.organizationId - `string`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
- */
-export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
-  options: Options<BatchUpdateAttachmentsData, ThrowOnError>,
-): RequestResult<BatchUpdateAttachmentsResponses, BatchUpdateAttachmentsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchUpdateAttachmentsResponses, BatchUpdateAttachmentsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchUpdateAttachmentsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/attachments:batch-update',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
  * Link attachment keys
  *
  * Attaches storage keys for a file uploaded after the attachment was created (for offline uploads). Only the original uploader can link keys under their upload prefix while the attachment has no stored file; repeating the same keys returns the attachment unchanged.
@@ -871,32 +897,6 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zReplaceAttachmentFileResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/attachments/{attachmentId}:replace-file',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Delete attachments
- *
- * Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.
- *
- * **POST /organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
- *
- * @param {batchDeleteAttachmentsData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string[]} options.body.ids - `string[]`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
- */
-export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
-  options: Options<BatchDeleteAttachmentsData, ThrowOnError>,
-): RequestResult<BatchDeleteAttachmentsResponses, BatchDeleteAttachmentsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchDeleteAttachmentsResponses, BatchDeleteAttachmentsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchDeleteAttachmentsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/attachments:batch-delete',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2170,7 +2170,7 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get bundles
+ * List bundles
  *
  * Returns a paginated list of the caller's private bundles in the organization.
  *
@@ -2200,7 +2200,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
 /**
  * Create bundle
  *
- * Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).
+ * Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).
  *
  * **POST /organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2224,6 +2224,63 @@ export const createBundle = <ThrowOnError extends boolean = true>(
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete bundles
+ *
+ * Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.
+ *
+ * **POST /organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
+ *
+ * @param {batchDeleteBundlesData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string[]} options.body.ids - `string[]`
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
+ */
+export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
+  options: Options<BatchDeleteBundlesData, ThrowOnError>,
+): RequestResult<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zBatchDeleteBundlesResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/bundles:batch-delete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Notify bundle volume
+ *
+ * Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.
+ *
+ * **POST /organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
+ *
+ * @param {notifyBundleData} options
+ * @param {string} options.path.organizationId - `string`
+ * @param {string} options.query.bundleId - `string`
+ * @param {integer} options.query.volume - `integer`
+ * @param {string} options.query.token - `string`
+ * @param {string} options.body.transloadit - `string`
+ * @param {string} options.body.signature - `string`
+ * @returns Possible status codes: 204, 400, 401, 404, 413, 415, 429
+ */
+export const notifyBundle = <ThrowOnError extends boolean = true>(
+  options: Options<NotifyBundleData, ThrowOnError>,
+): RequestResult<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'>({
+    ...urlSearchParamsBodySerializer,
+    responseValidator: async (data) => await zNotifyBundleResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}/bundles:notify',
+    ...options,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
       ...options.headers,
     },
   });
@@ -2322,63 +2379,6 @@ export const downloadBundle = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zDownloadBundleResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/organizations/{organizationId}/bundles/{bundleId}:download',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Notify bundle volume
- *
- * Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.
- *
- * **POST /organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
- *
- * @param {notifyBundleData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.query.bundleId - `string`
- * @param {integer} options.query.volume - `integer`
- * @param {string} options.query.token - `string`
- * @param {string} options.body.transloadit - `string`
- * @param {string} options.body.signature - `string`
- * @returns Possible status codes: 204, 400, 401, 404, 413, 415, 429
- */
-export const notifyBundle = <ThrowOnError extends boolean = true>(
-  options: Options<NotifyBundleData, ThrowOnError>,
-): RequestResult<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<NotifyBundleResponses, NotifyBundleErrors, ThrowOnError, 'data'>({
-    ...urlSearchParamsBodySerializer,
-    responseValidator: async (data) => await zNotifyBundleResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/bundles:notify',
-    ...options,
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      ...options.headers,
-    },
-  });
-
-/**
- * Delete bundles
- *
- * Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.
- *
- * **POST /organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
- *
- * @param {batchDeleteBundlesData} options
- * @param {string} options.path.organizationId - `string`
- * @param {string[]} options.body.ids - `string[]`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
- */
-export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
-  options: Options<BatchDeleteBundlesData, ThrowOnError>,
-): RequestResult<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchDeleteBundlesResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations/{organizationId}/bundles:batch-delete',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3700,6 +3700,37 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
   });
 
 /**
+ * Get list of organizations
+ *
+ * Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.
+ *
+ * **GET /organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/organizations) ·· _organizations · cella · channel_
+ *
+ * @param {listOrganizationsData} options
+ * @param {string=} options.query.pageToken - `string` (optional)
+ * @param {integer=} options.query.maxPageSize - `integer` (optional)
+ * @param {integer=} options.query.skip - `integer` (optional)
+ * @param {string=} options.query.q - `string` (optional)
+ * @param {enum=} options.query.orderBy - `enum` (optional)
+ * @param {string=} options.query.memberUserId - `string` (optional)
+ * @param {enum=} options.query.role - `enum` (optional)
+ * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
+ * @param {enum[]=} options.query.include - `enum[]` (optional)
+ * @param {string=} options.query.slug - `string` (optional)
+ * @returns Possible status codes: 200, 400, 401, 403, 429
+ */
+export const listOrganizations = <ThrowOnError extends boolean = true>(
+  options?: Options<ListOrganizationsData, ThrowOnError>,
+): RequestResult<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'> =>
+  (options?.client ?? client).get<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'>({
+    querySerializer: { parameters: { include: { array: { explode: false } } } },
+    responseValidator: async (data) => await zListOrganizationsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations',
+    ...options,
+  });
+
+/**
  * Create organization
  *
  * Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.
@@ -3746,37 +3777,6 @@ export const checkOrganizationSlug = <ThrowOnError extends boolean = true>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  });
-
-/**
- * Get list of organizations
- *
- * Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.
- *
- * **GET /organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/organizations) ·· _organizations · cella · channel_
- *
- * @param {listOrganizationsData} options
- * @param {string=} options.query.pageToken - `string` (optional)
- * @param {integer=} options.query.maxPageSize - `integer` (optional)
- * @param {integer=} options.query.skip - `integer` (optional)
- * @param {string=} options.query.q - `string` (optional)
- * @param {enum=} options.query.orderBy - `enum` (optional)
- * @param {string=} options.query.memberUserId - `string` (optional)
- * @param {enum=} options.query.role - `enum` (optional)
- * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
- * @param {enum[]=} options.query.include - `enum[]` (optional)
- * @param {string=} options.query.slug - `string` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 429
- */
-export const listOrganizations = <ThrowOnError extends boolean = true>(
-  options?: Options<ListOrganizationsData, ThrowOnError>,
-): RequestResult<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'>({
-    querySerializer: { parameters: { include: { array: { explode: false } } } },
-    responseValidator: async (data) => await zListOrganizationsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/organizations',
-    ...options,
   });
 
 /**
@@ -3834,6 +3834,9 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.body.slug - `string` (optional)
  * @param {string=} options.body.name - `string` (optional)
+ * @param {string | null=} options.body.thumbnailUrl - `string | null` (optional)
+ * @param {string | null=} options.body.bannerUrl - `string | null` (optional)
+ * @param {object=} options.body.toolsConfig - `object` (optional)
  * @param {string | null=} options.body.shortName - `string | null` (optional)
  * @param {string | null=} options.body.regionCode - `string | null` (optional)
  * @param {string | null=} options.body.timeZone - `string | null` (optional)
@@ -3841,14 +3844,11 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
  * @param {enum[]=} options.body.languageCodes - `enum[]` (optional)
  * @param {string | null=} options.body.notificationEmail - `string | null` (optional)
  * @param {string | null=} options.body.color - `string | null` (optional)
- * @param {string | null=} options.body.thumbnailUrl - `string | null` (optional)
- * @param {string | null=} options.body.bannerUrl - `string | null` (optional)
  * @param {string | null=} options.body.websiteUrl - `string | null` (optional)
  * @param {string | null=} options.body.welcomeText - `string | null` (optional)
  * @param {boolean=} options.body.chatSupport - `boolean` (optional)
  * @param {object=} options.body.organizationFlags - `object` (optional)
  * @param {object=} options.body.setupConfig - `object` (optional)
- * @param {object=} options.body.toolsConfig - `object` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */
 export const updateOrganization = <ThrowOnError extends boolean = true>(

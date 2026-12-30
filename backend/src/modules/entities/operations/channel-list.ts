@@ -1,19 +1,12 @@
 // review:unreviewed
 
-import { type ChannelEntityType, type ChannelTypeBelowOrganization, type EntityRole, hierarchy } from 'shared';
-import type { ToolsConfig } from 'shared/tools-config';
+import type { ChannelEntityType, EntityRole } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
 import { type ChannelListNarrowing, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
-import { findChannelCounts } from '#/modules/entities/entities-queries';
-import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
-import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
-import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
-import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
+import { findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
-import type { ChannelRow } from '#/permissions/read-grants';
-import { peopleReaderOf, readsPeople } from '#/permissions/readable-people';
-import type { UserMinimalBase } from '#/schemas/minimal-base';
+import { peopleReaderOf } from '#/permissions/readable-people';
 
 interface ChannelListInput {
   memberUserId?: string;
@@ -57,51 +50,4 @@ export async function resolveChannelListFilters(
   }
 
   return { readsAs: 'own', channelIds: ownChannelIds(ctx, channelType, { role, excludeHidden }) };
-}
-
-interface ListedIncluded {
-  membership?: MembershipBase;
-  counts?: ReadableChannelCounts;
-  members?: UserMinimalBase[];
-}
-
-/** Loads requested `included` data (`membership`, `counts`, up to 3 admin `members`, plus `inheritedToolsConfig` below organization), aligned with `rows`. */
-export function findChannelListIncluded(
-  ctx: UserContext,
-  channelType: 'organization',
-  rows: ChannelRow[],
-  include: string[],
-): Promise<ListedIncluded[]>;
-export function findChannelListIncluded(
-  ctx: UserContext,
-  channelType: ChannelTypeBelowOrganization,
-  rows: ChannelRow[],
-  include: string[],
-): Promise<(ListedIncluded & { inheritedToolsConfig: ToolsConfig })[]>;
-export async function findChannelListIncluded(ctx: UserContext, channelType: ChannelEntityType, rows: ChannelRow[], include: string[]) {
-  const access = accessFrom(ctx);
-  const [counts, members, inherited] = await Promise.all([
-    include.includes('counts') ? findChannelCounts(ctx, channelType, rows) : undefined,
-    include.includes('members')
-      ? findMemberPreviewsByChannels(ctx, {
-          channelType,
-          channelIds: rows.filter((row) => readsPeople(access, channelType, row)).map(({ id }) => id),
-          role: hierarchy.getMostPrivilegedRole(channelType),
-          limit: 3,
-        })
-      : undefined,
-    channelType === 'organization' ? undefined : getInheritedToolsConfigs(ctx, channelType, rows),
-  ]);
-  const ownMemberships = include.includes('membership') ? ctx.var.memberships.filter((membership) => membership.channelType === channelType) : [];
-
-  return rows.map((row, index): ListedIncluded & { inheritedToolsConfig?: ToolsConfig } => {
-    const membership = ownMemberships.find((candidate) => candidate.channelId === row.id);
-    const rowCounts = counts?.get(row.id);
-    return {
-      ...(inherited && { inheritedToolsConfig: inherited[index] }),
-      ...(membership && { membership: toMembershipBase(membership) }),
-      ...(rowCounts && { counts: rowCounts }),
-      ...(members && { members: members.get(row.id) ?? [] }),
-    };
-  });
 }

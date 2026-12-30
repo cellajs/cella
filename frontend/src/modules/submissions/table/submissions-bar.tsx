@@ -13,10 +13,10 @@ import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { ApproveSubmissions } from '~/modules/submissions/approve-submissions';
 import { DeleteSubmissions } from '~/modules/submissions/delete-submissions';
 import { fetchSubmissionsForExport } from '~/modules/submissions/query';
-import type { SubmissionsRouteSearchParams } from '~/modules/submissions/types';
+import type { SubmissionsSearch } from '~/modules/submissions/types';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type SubmissionsTableBarProps = BaseTableBarProps<Submission, SubmissionsRouteSearchParams>;
+type SubmissionsTableBarProps = BaseTableBarProps<Submission, SubmissionsSearch>;
 
 export function SubmissionsTableBar({ selection, queryKey, searchVars, filters, columnState }: SubmissionsTableBarProps) {
   const { t } = useTranslation();

@@ -8,9 +8,9 @@ import { linkContentType } from 'shared/file-kind';
 import { uploadStorage } from 'shared/upload-visibility';
 import { resolveLinkCardOptions } from '~/modules/attachment/query';
 import type { AttachmentHomeIds } from '~/modules/attachment/types';
-import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
+import { executeMutation } from '~/query/writes/execute-mutation';
 
 /** A link attachment, whose row holds a card and no file. */
 export type LinkAttachment = Attachment & { linkCard: LinkCard };
@@ -27,8 +27,7 @@ export async function fetchLinkAttachment(
   { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
 ): Promise<LinkAttachment | null> {
   if (!onlineManager.isOnline() || !isLinkCardUrl(url) || new URL(url).protocol !== 'https:') return null;
-  const resolve = queryClient.getMutationCache().build(queryClient, resolveLinkCardOptions);
-  const response = await resolve.execute({ path: { organizationId }, body: { url } }).catch(() => null);
+  const response = await executeMutation(resolveLinkCardOptions, { path: { organizationId }, body: { url } }).catch(() => null);
   if (!response) return null;
 
   const row = createOptimisticRow(zAttachment, {

@@ -12,6 +12,7 @@ import { cacheUpdate, writeListChanges } from '~/query/lists/cache-mutations';
 import { createEntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { forEachListQuery } from '~/query/lists/list-data';
+import { takenSlugMeta } from '~/query/query-meta';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 interface CreateResponse<TRow> extends Pick<BatchRejections, 'rejectionReasons'> {
@@ -26,8 +27,7 @@ export function channelCreateOptions<TRow extends { id: string; included: Channe
 
   return {
     mutationKey: keys.create,
-    // The create form shows a taken handle on its field.
-    meta: { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' },
+    meta: takenSlugMeta,
     mutationFn: async (variables) => createdChannelOrThrow(await send(variables), entityType),
     onSuccess: (created) => {
       // The membership only primes `meKeys.memberships`: cached rows carry none.
@@ -75,6 +75,7 @@ export function channelUpdateOptions<TRow extends { id: string }, TVariables>(
 
   return {
     mutationKey: keys.update,
+    meta: takenSlugMeta,
     mutationFn: send,
     onSuccess: (updated, _variables, _onMutateResult, context) => {
       cacheUpdate(keys.list.base, [updated]);

@@ -13,11 +13,11 @@ import { CreateNewsletterForm, newsletterFormId } from '~/modules/system/create-
 import { NewsletterPreview } from '~/modules/system/newsletter-preview';
 import { NewsletterRecipients } from '~/modules/system/newsletter-recipients';
 import { type SheetTab, SheetTabs } from '~/modules/tenants/sheet-tabs';
-import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
+import type { TenantsSearch } from '~/modules/tenants/types';
 import { useTenantKindFilter } from '~/modules/tenants/use-tenant-kind-filter';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
-type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsRouteSearchParams>;
+type TenantsTableBarProps = BaseTableBarProps<Tenant, TenantsSearch>;
 
 export function TenantsTableBar({ selection, queryKey, searchVars, filters, setSearch, columnState }: TenantsTableBarProps) {
   const { t } = useTranslation();

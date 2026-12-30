@@ -5,14 +5,13 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { recordAct } from '#/modules/activities/record-act';
-import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
-import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
+import { countExistingBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleResponse, bundleBodies, type bundleCreateBodySchema } from '#/modules/bundle/bundle-schema';
 import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
+import { toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { resolveRowHome } from '#/permissions/product-home';
@@ -20,16 +19,16 @@ import { findReplayedRows } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** Active bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
-export const activeBundlesPerCreator = 10;
+/** Existing bundles one person holds at once: the tenant's quota is shared, and one person must not fill it. */
+export const existingBundlesPerCreator = 10;
 
 /**
  * Creates a bundle of `volumeCount` pending volumes.
  * @returns The bundle, and `created` when this request inserted it.
  * @throws AppError 404 for a channel the caller does not read or outside the organization.
  * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
- * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `activeBundlesPerCreator`.
- * @throws AppError 409 `resource_already_exists` when the id identifies a row that is not the caller's active bundle.
+ * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `existingBundlesPerCreator`.
+ * @throws AppError 409 `resource_already_exists` when the id identifies a row that is not the caller's existing bundle.
  */
 export async function createBundleOp(
   ctx: OrgContext,
@@ -39,7 +38,7 @@ export async function createBundleOp(
   const { organization } = ctx.var;
 
   const [replayed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
-  if (replayed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, replayed)), created: false };
+  if (replayed) return { bundle: await toProductResponse(ctx, bundlesTable, replayed), created: false };
 
   requireBundlesAvailable();
   const { channel } = input;
@@ -58,8 +57,8 @@ export async function createBundleOp(
     const { columns: homeColumns } = await resolveRowHome(txCtx, 'bundle', {}, values);
     // Locked before the count: two creates by one person count one after the other.
     await lockTenantQuota(txCtx, { organizationId: organization.id, key: 'bundle' });
-    if ((await countActiveBundlesOf(txCtx, ctx.var.actor.id)) >= activeBundlesPerCreator) {
-      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: activeBundlesPerCreator } });
+    if ((await countExistingBundlesOf(txCtx, ctx.var.actor.id)) >= existingBundlesPerCreator) {
+      throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: existingBundlesPerCreator } });
     }
     const bundle = { ...values, ...homeColumns } satisfies InsertBundleModel;
 
@@ -71,7 +70,7 @@ export async function createBundleOp(
   if (!inserted) {
     // A concurrent attempt committed it first, or the id identifies a row that is not the caller's to return.
     const [committed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
-    if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
+    if (committed) return { bundle: await toProductResponse(ctx, bundlesTable, committed), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });
   }
 
@@ -89,5 +88,5 @@ export async function createBundleOp(
     },
   });
 
-  return { bundle: await withActorRef(ctx, servedRow(bundlesTable, inserted)), created: true };
+  return { bundle: await toProductResponse(ctx, bundlesTable, inserted), created: true };
 }

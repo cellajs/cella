@@ -7,11 +7,11 @@ import type { SearchFilters } from '~/modules/common/search/types';
 import { type ShareFields, shareLinksOn, shareStatus } from '~/modules/share/share-status';
 import { SharedIcon } from '~/modules/share/share-status-icon';
 
-/** A list query's `select` for the filter's count: the rows whose link opens now. Module-level, so `select` stays stable. */
+/** The filter's count: the rows whose link opens now. Pass the rows the list's other filters keep, or use it as a query's `select`. */
 export const countOpenShares = ({ results }: { results: readonly ShareFields[] }) => results.filter((row) => shareStatus(row) === 'active').length;
 
 interface ShareFilterOptions {
-  /** From `countOpenShares` over the list's canonical query. */
+  /** From `countOpenShares`. */
   count: number | undefined;
   value: boolean | undefined;
   onChange: (shared: true | undefined) => void;

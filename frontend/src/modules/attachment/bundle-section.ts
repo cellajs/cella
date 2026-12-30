@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { defaultBundleSection } from '~/modules/bundle/sections';
+import { defaultBundleSection } from '~/modules/bundle/helpers/sections';
 import type { BundleSection } from '~/modules/bundle/types';
 
 // Where and how the file is stored: of no use outside this deployment

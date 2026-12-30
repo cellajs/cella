@@ -1,6 +1,6 @@
 // review:unreviewed
 
 import type { z } from 'zod';
-import type { submissionsRouteSearchParamsSchema } from '~/modules/submissions/search-params-schemas';
+import type { submissionsSearchSchema } from '~/modules/submissions/search-params-schemas';
 
-export type SubmissionsRouteSearchParams = z.infer<typeof submissionsRouteSearchParamsSchema>;
+export type SubmissionsSearch = z.infer<typeof submissionsSearchSchema>;

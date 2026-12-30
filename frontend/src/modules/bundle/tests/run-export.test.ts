@@ -73,7 +73,7 @@ vi.mock('tus-js-client', () => ({
   },
 }));
 
-const { runExport } = await import('~/modules/bundle/on-demand/run-export');
+const { runExport } = await import('~/modules/bundle/dialog/run-export');
 
 const options = (level: ExportLevel, signal = new AbortController().signal) => ({ level, signal, onProgress: () => {} });
 

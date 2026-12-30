@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import type { SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { withActorRefs } from '#/modules/actors/actor-refs';
@@ -17,9 +16,9 @@ export async function listBundlesOp(ctx: OrgContext, input: z.infer<typeof bundl
   const { q, orderBy } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable, { includeTombstones: !!range })];
+  const listed = listedProductsWhere(ctx, bundlesTable, { includeTombstones: !!range });
 
-  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { filters, q, ...orderBy, limit, offset, range }));
+  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { listed, filters: [], q, ...orderBy, limit, offset, range }));
 
   return { items: projectTombstones('bundle', await withActorRefs(ctx, items)), total };
 }

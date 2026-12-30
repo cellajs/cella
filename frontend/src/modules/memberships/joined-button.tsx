@@ -1,17 +1,30 @@
 // review:unreviewed
 
+import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, UserRoundXIcon, XIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MembershipBase } from 'sdk';
+import { appConfig } from 'shared';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { DropdownActionGroup, DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import { findMembership } from '~/modules/me/memberships-cache';
+import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { type LeaveChannelProps, useLeaveChannel } from '~/modules/memberships/use-leave-channel';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
+
+/** The viewer's role in a page header; nothing without a membership or where the More menu shows the role. */
+export function HeaderJoinedButton({ channel, redirectPath }: Pick<LeaveChannelProps, 'channel' | 'redirectPath'>) {
+  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+  const membership = findMembership(myMemberships?.results ?? [], channel.id);
+  if (!membership || appConfig.navigation.joinedState === 'moreMenu') return null;
+
+  return <JoinedButton channel={channel} role={membership.role} redirectPath={redirectPath} iconOnlyOnPhone />;
+}
 
 interface JoinedButtonProps extends LeaveChannelProps {
   /** Shown after the check; without a role the button reads "Joined". */

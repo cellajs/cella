@@ -30,7 +30,7 @@ import { deleteStoredObjects } from '#/lib/object-storage';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { buildInsertableProduct } from '#/mocks';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
-import { activeBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
+import { existingBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -576,7 +576,7 @@ describe('Bundles', async () => {
 
   it('must not let one person hold more active bundles than their cap', async () => {
     const capped = await createOrgUser(organization.id, 'bundle-capped', adminRole);
-    for (let index = 0; index < activeBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
+    for (let index = 0; index < existingBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
     await expectRejection(await create(capped), 403, 'bundle_limit_reached');
     // Another person of the tenant still creates one.
     expect((await create(otherAdmin)).response.status).toBe(201);

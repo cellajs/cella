@@ -120,6 +120,13 @@ export async function dispatchUpdated<K extends ProductEntityType>(txCtx: ActorC
   await dispatchMutation(txCtx, event, { before: written.map(({ before }) => before), after: written.map(({ row }) => row) });
 }
 
+/** Pairs the rows one UPDATE returned with the rows locked before it, as `before` and `after` lists the mutation bus takes. */
+export function alignUpdated<TRow extends { id: string }>(locked: TRow[], updated: TRow[]): { before: TRow[]; after: TRow[] } {
+  const updatedById = new Map(updated.map((row) => [row.id, row]));
+  const before = locked.filter(({ id }) => updatedById.has(id));
+  return { before, after: before.flatMap(({ id }) => updatedById.get(id) ?? []) };
+}
+
 /** Product table columns required for server-driven updates. */
 export type UpdatableTable = PgTable & Record<'id' | 'organizationId' | 'updatedAt', PgColumn>;
 

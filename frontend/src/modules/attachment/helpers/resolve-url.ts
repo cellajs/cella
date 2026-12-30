@@ -6,10 +6,10 @@ import { attachmentIdOf } from 'shared/documents/text-from-block';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import { type CloudFileVariant, getCloudUrl, getPublicFileUrl, getVariantKey } from '~/modules/attachment/file-url';
 import { addPendingUpload, isPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
+import { getPresignedUrlBatched, PresignRejectedError } from '~/modules/attachment/helpers/presign-batch';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';
 import { downloadService } from '~/modules/attachment/offline/download-service';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
-import { getPresignedUrlBatched, PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { fetchAttachment, findAttachmentInCache } from '~/modules/attachment/query';
 import { userStore } from '~/modules/user/user-store';
 

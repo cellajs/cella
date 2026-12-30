@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import type { z } from '@hono/zod-openapi';
 import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
@@ -28,8 +29,11 @@ import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
+import type { OrderBy } from '#/schemas/common-schemas';
 import type { EntityModel, ResolvableTable, TableWithIdAndSlug } from '#/tables';
 import { getEntityTable } from '#/tables';
+import type { PageSlice } from '#/utils/list-page';
+import type { SeqRange } from '#/utils/seq-range';
 
 const hasSlug = (table: ResolvableTable): table is TableWithIdAndSlug => 'slug' in table;
 
@@ -161,14 +165,28 @@ export async function findChannelCounts(ctx: DbContext & AccessContext, channelT
   );
 }
 
+/** What the page query of a product list takes, by the list's query schema. */
+export type ProductPageOpts<TQuerySchema extends z.ZodType<{ orderBy: { field: string; direction: 'asc' | 'desc' } }>> = OrderBy<TQuerySchema> &
+  PageSlice & {
+    /** The rows the caller may read in the request's organization (`listedProductsWhere`). */
+    listed: SQL;
+    /** The list's own filters; without one and without a search, `productListTotal` can read the counter. */
+    filters: SQL[];
+    q?: string;
+    range?: SeqRange;
+  };
+
 interface ProductListTotalOpts {
-  /** True when no search, channel, or field filters are applied beyond read grants. */
+  /** True when the list applies no filter and no search to the published rows the caller may read. */
   unfiltered: boolean;
   /** The list's rows with one selected column, counted to `totalCap` when the counter cannot be used. */
   rows: RowsQuery;
 }
 
-/** The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted. */
+/**
+ * The organization's counter for an unfiltered product list of a caller who reads the whole organization: any other list is counted.
+ * A list that adds the caller's drafts passes `cappedTotal`: the counter excludes drafts.
+ */
 export function productListTotal(ctx: OrgContext, entityType: ProductEntityType, { unfiltered, rows }: ProductListTotalOpts): ListTotalSource {
   const organizationId = ctx.var.organization.id;
   if (!unfiltered || !readsWholeChannel(readGrants(accessFrom(ctx), entityType, organizationId), { organization: organizationId })) {

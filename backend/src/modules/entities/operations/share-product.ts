@@ -7,19 +7,15 @@ import { productShortLink } from 'shared/product-short-link';
 import type { ActorContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
-import { servedRow } from '#/db/utils/served-columns';
 import { hasShareColumns, type ShareTable } from '#/db/utils/share-columns';
-import { withActorRef } from '#/modules/actors/actor-refs';
-import type { ProductResponse } from '#/modules/entities/operations/move-product';
+import { type ProductResponse, toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { writeServerUpdate } from '#/modules/entities/operations/update-products';
 import type { shareBodySchema } from '#/modules/entities/share-schema';
 import { requireTenantShareLinks } from '#/modules/tenants/tenant-restrictions';
 import { getValidProduct } from '#/permissions/get-valid-product';
-import { type EntityModel, getEntityTable } from '#/tables';
+import { getEntityTable } from '#/tables';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { log } from '#/utils/logger';
-
-const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
 
 /**
  * Shares a product row the caller may update: its short link then opens it to a visitor.
@@ -50,7 +46,7 @@ export async function shareProductOp(
   });
 
   log.info('Product shared', { entityType, id });
-  return { link, [entityType]: await servedShareRow(ctx, table, row) };
+  return { link, [entityType]: await toProductResponse(ctx, table, row) };
 }
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -89,5 +85,5 @@ export async function unshareProductOp(ctx: ActorContext, entityType: ProductEnt
   });
 
   log.info('Product unshared', { entityType, id });
-  return servedShareRow(ctx, table, row);
+  return toProductResponse(ctx, table, row);
 }

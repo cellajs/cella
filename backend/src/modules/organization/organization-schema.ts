@@ -13,7 +13,6 @@ import {
   maxLength,
   regionCodeSchema,
   timeZoneSchema,
-  validCDNUrlSchema,
   validEmailSchema,
   validNameSchema,
   validSlugSchema,
@@ -21,7 +20,7 @@ import {
   validUrlSchema,
 } from '#/schemas';
 import { channelIncludedSchema } from '#/schemas/channel-included';
-import { auditShape } from '#/schemas/entity-base';
+import { auditShape, channelEditShape } from '#/schemas/entity-base';
 import { mergePatchSchema } from '#/schemas/merge-patch-schema';
 import { setupConfigSchema } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
@@ -63,8 +62,7 @@ export const organizationCreateBodySchema = z
 
 export const organizationUpdateBodySchema = z
   .object({
-    slug: validSlugSchema,
-    name: validNameSchema,
+    ...channelEditShape('organization'),
     shortName: validNameSchema.nullable(),
     regionCode: regionCodeSchema.nullable(),
     timeZone: timeZoneSchema.nullable(),
@@ -73,14 +71,11 @@ export const organizationUpdateBodySchema = z
     // A union keeps `null` in the spec: the email schema states its own OpenAPI type, which `.nullable()` leaves as is.
     notificationEmail: z.union([validEmailSchema, z.null()]),
     color: z.string().max(maxLength.field).nullable(),
-    thumbnailUrl: validCDNUrlSchema.nullable(),
-    bannerUrl: validCDNUrlSchema.nullable(),
     websiteUrl: validUrlSchema.nullable(),
     welcomeText: z.string().max(maxLength.html).nullable(),
     chatSupport: z.boolean(),
     organizationFlags: mergePatchSchema(organizationFlagsSchema),
     setupConfig: mergePatchSchema(setupConfigSchema),
-    toolsConfig: mergePatchSchema(channelToolsConfigSchema('organization')),
   })
   .partial();
 

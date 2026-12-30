@@ -1,21 +1,21 @@
 // review:unreviewed
 
-import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { type AttachmentKind, fileKindMatches, fileKindNames, fileKindOf, linkContentType, textFileTypes } from 'shared/file-kind';
 import type { ActorContext, DbContext, OrganizationIdContext, OrgContext } from '#/core/context';
-import { type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
+import { resolveListTotal } from '#/db/utils/list-total';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedColumns } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import type { attachmentListQuerySchema } from '#/modules/attachment/attachment-schema';
-import { productListTotal, productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
+import { type ProductPageOpts, productListTotal, productViewCountJoin, productViewCountSelect } from '#/modules/entities/entities-queries';
+import { alignUpdated } from '#/modules/entities/operations/update-products';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
-import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
+import { seqRangeFetch } from '#/utils/seq-range';
 import { searchWhere } from '#/utils/text-search-where';
 
 // Each attachment read and update below filters on the tenant in code: the rows are the same with RLS bypassed.
@@ -70,30 +70,15 @@ const attachmentKindSql = sql.join(
 /** Admits the rows of `kinds`, which widen each other. */
 export const attachmentKindsWhere = (kinds: AttachmentKind[]) => inArray(attachmentKindSql, kinds);
 
-interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySchema> {
-  /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */
-  filters: SQL[];
-  /** `filters` holds no filter of the list's own: an unfiltered total can come from the counter. */
-  unfiltered: boolean;
-  q?: string;
-  limit: number;
-  offset: number;
-  range?: SeqRange;
-}
-
-/** A page of the rows `filters` admit, with view counts; a range fetch also returns deleted rows, for caches to drop. */
-export async function findAttachmentsPage(ctx: OrgContext, opts: FindAttachmentsPageOpts) {
+/** A page of the `listed` rows `filters` admit, with view counts; a range fetch also returns deleted rows, for caches to drop. */
+export async function findAttachmentsPage(ctx: OrgContext, opts: ProductPageOpts<typeof attachmentListQuerySchema>) {
   const { db } = ctx.var;
-  const { unfiltered, q, field, direction, limit, offset, range } = opts;
+  const { listed, filters, q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(attachmentsTable, range);
-  const filters = [...opts.filters, ...rangeFetch.where];
-
   const search = searchWhere([attachmentsTable.name, attachmentsTable.filename, attachmentsTable.contentType, attachmentsTable.keywords], q);
-  if (search) filters.push(search);
+  const whereClause = and(listed, ...filters, search, ...rangeFetch.where);
 
   const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: attachmentOrderColumns, tieBreaker: attachmentsTable.id });
-
-  const whereClause = and(...filters);
 
   const itemsQuery = db
     .select({ ...servedColumns(attachmentsTable), viewCount: productViewCountSelect() })
@@ -104,14 +89,12 @@ export async function findAttachmentsPage(ctx: OrgContext, opts: FindAttachments
     .limit(limit)
     .offset(offset);
 
-  const totalSource: ListTotalSource = range
-    ? { kind: 'pageLength' }
-    : productListTotal(ctx, 'attachment', {
-        unfiltered: unfiltered && !search,
-        rows: db.select({ id: attachmentsTable.id }).from(attachmentsTable).where(whereClause),
-      });
+  const totalSource = productListTotal(ctx, 'attachment', {
+    unfiltered: !filters.length && !search,
+    rows: db.select({ id: attachmentsTable.id }).from(attachmentsTable).where(whereClause),
+  });
 
-  return resolveListTotal(itemsQuery, totalSource, { limit, offset });
+  return resolveListTotal(itemsQuery, totalSource, { limit, offset, range });
 }
 
 /** Publishes the drafts among `ids` that the actor uploaded. The stored `stx` stays: this is a server-driven write. */
@@ -128,13 +111,12 @@ export async function publishDraftAttachments(ctx: ActorContext, { ids, now }: {
 
   const locked = await db.select().from(attachmentsTable).where(ownDrafts).for('no key update');
   if (locked.length === 0) return { before: [], after: [] };
-  const lockedById = new Map(locked.map((row) => [row.id, row]));
 
-  const after = await db
+  const lockedIds = locked.map(({ id }) => id);
+  const updated = await db
     .update(attachmentsTable)
     .set({ publishedAt: now, ...updateStamps(ctx.var.actor.id, now) })
-    .where(inArray(attachmentsTable.id, [...lockedById.keys()]))
+    .where(inArray(attachmentsTable.id, lockedIds))
     .returning();
-  // Every updated row was locked above, so pairing by id keeps the two lists aligned.
-  return { before: after.flatMap((row) => lockedById.get(row.id) ?? []), after };
+  return alignUpdated(locked, updated);
 }

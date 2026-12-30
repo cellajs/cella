@@ -23,7 +23,7 @@ import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { channelJoinOptions } from '~/modules/entities/channel-mutations';
 import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
-import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
+import type { TenantsSearch } from '~/modules/tenants/types';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import { inPlaceErrorMeta } from '~/query/query-meta';
@@ -31,12 +31,12 @@ import type { MutationData } from '~/query/types';
 
 /** Tenants are resources, not entities: their query keys are written by hand. */
 const tenantQueryKeys = {
-  list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantsRouteSearchParams) => ['tenant', 'list', filters] as const },
+  list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantsSearch) => ['tenant', 'list', filters] as const },
   createDemo: ['tenant', 'create-demo'] as const,
   update: ['tenant', 'update'] as const,
 };
 
-export function tenantsListQueryOptions(params: TenantsRouteSearchParams & { limit?: number }) {
+export function tenantsListQueryOptions(params: TenantsSearch & { limit?: number }) {
   const {
     q = tenantsSearchDefaults.q,
     status,

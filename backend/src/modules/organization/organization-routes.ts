@@ -22,6 +22,17 @@ import {
 import { batchResponseSchema, includeQuerySchema, listPageSchema, organizationParamSchema } from '#/schemas';
 
 export const organizationRoutes = createXRoutes(['organizations', 'cella', 'channel'], {
+  listOrganizations: xRoute({
+    method: 'get',
+    path: '/',
+    xGuard: [userGuard],
+    xAnonymous: true,
+    summary: 'Get list of organizations',
+    description:
+      "Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.",
+    request: { query: organizationListQuerySchema },
+    responses: { 200: json('Organizations', listPageSchema(organizationSchema), mockOrganizationsPageResponse()), ...errors(403) },
+  }),
   batchCreateOrganizations: xRoute({
     method: 'post',
     path: '/~batch-create',
@@ -46,17 +57,6 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
       'Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.',
     request: { body: jsonBody(organizationCheckSlugBodySchema) },
     responses: { 200: json('Slug availability', slugAvailabilitySchema) },
-  }),
-  listOrganizations: xRoute({
-    method: 'get',
-    path: '/',
-    xGuard: [userGuard],
-    xAnonymous: true,
-    summary: 'Get list of organizations',
-    description:
-      "Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.",
-    request: { query: organizationListQuerySchema },
-    responses: { 200: json('Organizations', listPageSchema(organizationSchema), mockOrganizationsPageResponse()), ...errors(403) },
   }),
   getOrganization: xRoute({
     method: 'get',
