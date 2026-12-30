@@ -4,7 +4,7 @@ import { type BundleEntry, utf8Length } from 'shared/bundle/entries';
 import type { BundleLimits } from 'shared/bundle/limits';
 import { type BundleManifestContent, bundleFileListPath, bundleManifestPath, bundleReadmePath } from 'shared/bundle/manifest';
 import { describe, expect, it } from 'vitest';
-import { finishBundle, jsonLines } from '~/modules/bundle/on-demand/finish-bundle';
+import { finishBundle, jsonLines } from '~/modules/bundle/helpers/finish-bundle';
 
 const limits: BundleLimits = {
   filesPerVolume: 2,

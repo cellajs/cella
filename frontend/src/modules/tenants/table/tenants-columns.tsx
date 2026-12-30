@@ -149,7 +149,7 @@ export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
   sheeter.getState().create(
     <div className="container w-full">
       <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
-        <UpdateTenantForm tenant={tenant} />
+        <UpdateTenantForm tenant={tenant} onSaved={() => sheeter.getState().remove(`${sheetIdPrefix}${tenant.id}`)} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
     </div>,

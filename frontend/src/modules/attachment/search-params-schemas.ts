@@ -3,7 +3,6 @@
 import { zListAttachmentsQuery } from 'sdk/zod.gen';
 import { attachmentKinds } from 'shared/file-kind';
 import { z } from 'zod';
-import { attachmentDialogParam, attachmentGroupParam } from '~/modules/attachment/dialog/params';
 import { booleanSearchParam, csvSearchParam, listSearchDefaults, listSearchSchema } from '~/modules/common/search-params-schemas';
 
 export const attachmentsSearchDefaults = listSearchDefaults(zListAttachmentsQuery);
@@ -13,6 +12,12 @@ export const attachmentsSearchSchema = listSearchSchema(zListAttachmentsQuery).e
   kinds: csvSearchParam(z.enum(attachmentKinds)),
   shared: booleanSearchParam,
 });
+
+/** Search param with the open attachment's id; its presence opens the dialog. */
+export const attachmentDialogParam = 'attachmentDialogId';
+
+/** Search param with the upload group the dialog pages through. */
+export const attachmentGroupParam = 'groupId';
 
 export const attachmentsRouteSearchParamsSchema = attachmentsSearchSchema.extend({
   [attachmentDialogParam]: z.string().optional(),

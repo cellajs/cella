@@ -5,7 +5,7 @@ import type { ActorRef } from 'sdk';
 import type { EntityActionType, EntityType } from 'shared';
 import { type ArrangedChannel, channelSlotConfig, type PlacementAction } from '~/lib/placements';
 import { guardNavTabs, type TabGuardMatch } from '~/modules/common/page/tab-guard';
-import type { NavTabOptions } from '~/modules/common/page/tab-routes';
+import { type NavTabOptions, requireChannelTabsRouteId } from '~/modules/common/page/tab-routes';
 import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entities/use-can';
@@ -40,8 +40,8 @@ export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
 }
 
 /** `beforeLoad` guard of a channel's page tabs, on the slot and actions its tab bar reads. */
-export async function guardChannelTabs(matches: readonly TabGuardMatch[], parentRouteId: string, channel: TabsChannel): Promise<void> {
-  guardNavTabs(matches, parentRouteId, {
+export async function guardChannelTabs(matches: readonly TabGuardMatch[], channel: TabsChannel): Promise<void> {
+  guardNavTabs(matches, requireChannelTabsRouteId(channel.entityType), {
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     allowedActions: await loadChannelTabActions(channel),
   });

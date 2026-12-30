@@ -5,9 +5,9 @@ import { appConfig } from 'shared';
 import { safeFileName, takenPaths, uniquePath } from 'shared/bundle/entries';
 import { browserMemoryBytes } from 'shared/bundle/limits';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
-import { defaultExportName } from '~/modules/bundle/export-definition';
-import type { ZipFile } from '~/modules/bundle/on-demand/zip-to-disk';
-import { memoryZipTarget, openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
+import { defaultExportName } from '~/modules/bundle/helpers/export-definition';
+import { memoryZipTarget, openZipTarget, type ZipTarget } from '~/modules/bundle/helpers/zip-target';
+import type { ZipFile } from '~/modules/bundle/helpers/zip-to-disk';
 import { sizeOf, stringProp } from '~/modules/common/blocknote/custom-elements/media/file-groups';
 import { type CustomBlock, isMediaBlock } from '~/modules/common/blocknote/types';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -78,7 +78,7 @@ export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: 
     let saved: number;
     if (!tooLargeForMemory) saved = await saveFromMemory(fetchFiles(), fileName, signal);
     else if (target?.streamsToDisk) {
-      const { zipFiles } = await import('~/modules/bundle/on-demand/zip-to-disk');
+      const { zipFiles } = await import('~/modules/bundle/helpers/zip-to-disk');
       saved = await zipFiles(fetchFiles(), target, signal);
     }
     // Without a save picker the zip would not fit in memory
@@ -136,7 +136,7 @@ async function saveFromMemory(files: AsyncGenerator<FetchedFile>, fileName: stri
     return opening.length;
   }
   // Loaded once a second file arrives: a lone file needs no zip, nor a chunk that could fail to load
-  const { zipFiles } = await import('~/modules/bundle/on-demand/zip-to-disk');
+  const { zipFiles } = await import('~/modules/bundle/helpers/zip-to-disk');
   async function* asTheyArrive() {
     for (let file = opening.shift(); file; file = opening.shift()) yield file;
     yield* files;

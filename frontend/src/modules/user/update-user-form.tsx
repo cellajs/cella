@@ -15,7 +15,6 @@ import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SelectLanguage } from '~/modules/common/form-fields/select-language';
 import { SlugFormField, showTakenSlug } from '~/modules/common/form-fields/slug-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
-import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Checkbox } from '~/modules/ui/checkbox';
 import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { Input } from '~/modules/ui/input';
@@ -32,13 +31,13 @@ type FormUser = Pick<User, 'id'> & Partial<FormValues>;
 
 interface UpdateUserFormProps {
   user: FormUser;
+  onSaved?: () => void;
 }
 
 export const updateUserFormId = (userId: string) => `update-user-${userId}`;
 
-export function UpdateUserForm({ user }: UpdateUserFormProps) {
+export function UpdateUserForm({ user, onSaved }: UpdateUserFormProps) {
   const { t } = useTranslation();
-  const overlay = useOverlayClose();
   const currentUser = useCurrentUser();
   const isSelf = currentUser.id === user.id;
   const languageLabelId = useId();
@@ -55,7 +54,7 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
       toastMessage,
       onSuccess: (updatedUser) => {
         form.reset(formValuesOf(formSchema, updatedUser));
-        overlay?.close();
+        onSaved?.();
       },
       onError: showTakenSlug(form),
     });

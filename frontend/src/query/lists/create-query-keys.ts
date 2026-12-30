@@ -55,14 +55,18 @@ export const createEntityKeys = <TFilters extends object>(
   delete: [entityType, 'delete'],
 });
 
+interface ProductKeys<TFilters> extends EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> {
+  all: [ProductEntityType];
+  publish: [ProductEntityType, 'publish'];
+}
+
 /** A product's filtered lists sit below `list.org`, where the organization's writes and invalidations reach them. */
-export function createProductKeys<TFilters extends object>(
-  productType: ProductEntityType,
-): EntityKeys<(organizationId: string, filters: TFilters) => [ProductEntityType, 'list', string, TFilters]> & { all: [ProductEntityType] } {
+export function createProductKeys<TFilters extends object>(productType: ProductEntityType): ProductKeys<TFilters> {
   const keys = createEntityKeys<TFilters>(productType);
   return {
     ...keys,
     all: [productType],
     list: { ...keys.list, filtered: (organizationId: string, filters: TFilters) => [productType, 'list', organizationId, filters] },
+    publish: [productType, 'publish'],
   };
 }

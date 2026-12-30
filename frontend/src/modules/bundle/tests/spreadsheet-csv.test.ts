@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { csvValue, spreadsheetCsv } from '~/modules/bundle/spreadsheet-csv';
+import { csvValue, spreadsheetCsv } from '~/modules/bundle/helpers/spreadsheet-csv';
 
 const bom = String.fromCharCode(0xfeff);
 

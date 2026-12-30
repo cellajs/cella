@@ -3,12 +3,8 @@
 import { useMatch, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { AttachmentDialog } from '~/modules/attachment/dialog/attachment-dialog';
-import {
-  attachmentDialogOptions,
-  attachmentDialogParam,
-  attachmentUrlDialogId,
-  clearAttachmentDialogSearch,
-} from '~/modules/attachment/dialog/params';
+import { attachmentDialogOptions, attachmentUrlDialogId, clearAttachmentDialogSearch } from '~/modules/attachment/dialog/params';
+import { attachmentDialogParam } from '~/modules/attachment/search-params-schemas';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
 

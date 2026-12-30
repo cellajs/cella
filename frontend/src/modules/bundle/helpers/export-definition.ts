@@ -11,7 +11,7 @@ export const channelExportDefinition = (scope: ChannelBundleScope, name = defaul
   name,
   scope,
   async *entries(options) {
-    const { channelBundleEntries } = await import('~/modules/bundle/on-demand/channel-bundle');
+    const { channelBundleEntries } = await import('~/modules/bundle/helpers/channel-bundle');
     return yield* channelBundleEntries(scope, options);
   },
 });

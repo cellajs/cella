@@ -2,8 +2,8 @@
 
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
+import { getPresignedUrlBatched } from '~/modules/attachment/helpers/presign-batch';
 import type { BlobVariant } from '~/modules/attachment/offline/attachments-db';
-import { getPresignedUrlBatched } from '~/modules/attachment/presign-batch';
 
 export type CloudFileVariant = keyof Attachment['keys'];
 

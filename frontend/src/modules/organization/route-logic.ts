@@ -45,7 +45,7 @@ interface OrganizationTabsBeforeLoadArgs {
 export async function organizationTabsBeforeLoad({ context, matches }: OrganizationTabsBeforeLoadArgs): Promise<void> {
   const options = organizationQueryOptions(context.organizationId);
   const organization = await queryClient.query({ ...options, staleTime: 'static' });
-  await guardChannelTabs(matches, '/_app/@{$organizationSlug}/organization', organization);
+  await guardChannelTabs(matches, organization);
 }
 
 // A slug starts with a letter or digit: `@` starts an organization path and `+` a short link.

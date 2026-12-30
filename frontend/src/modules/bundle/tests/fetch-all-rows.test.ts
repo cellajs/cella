@@ -10,7 +10,7 @@ vi.mock('~/utils/waits', async (importOriginal) => {
   return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
-const { fetchAllRows } = await import('~/modules/bundle/on-demand/fetch-all-rows');
+const { fetchAllRows } = await import('~/modules/bundle/helpers/fetch-all-rows');
 
 interface Row {
   id: string;

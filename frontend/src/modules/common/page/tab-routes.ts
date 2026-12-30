@@ -64,6 +64,13 @@ export function getTabsRouteId(slot: Slot): string | undefined {
   return Object.keys(routesById).find((routeId) => routesById[routeId].options.staticData?.tabsSlot === slot);
 }
 
+/** The layout route whose children are the channel type's page tabs. */
+export function requireChannelTabsRouteId(channelType: ChannelEntityType): string {
+  const routeId = getTabsRouteId(`${channelType}.tabs`);
+  if (!routeId) throw new Error(`Channel type '${channelType}' has no layout route with the tabs slot '${channelType}.tabs'`);
+  return routeId;
+}
+
 /** Gates the tabs on `allowedActions` and `pairs` and sorts them on `order`, the channel's stored order first. */
 export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...options }: NavTabOptions = {}): PageTab[] {
   const slot = getTabsSlot(parentRouteId);

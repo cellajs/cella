@@ -24,7 +24,7 @@ import { cacheRemove, cacheUpdate, removeDetailQueriesById } from '~/query/lists
 import { createEntityKeys } from '~/query/lists/create-query-keys';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
-import { inPlaceErrorMeta } from '~/query/query-meta';
+import { inPlaceErrorMeta, takenSlugMeta } from '~/query/query-meta';
 import type { ListFilters, MutationData } from '~/query/types';
 import { deleteInBatches } from '~/query/writes/delete-in-batches';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
@@ -93,6 +93,7 @@ function useUserUpdateMutation() {
 
   return useMutation<User, ApiError, MutationData<UpdateUserData> & { toastMessage: string }>({
     mutationKey: keys.update,
+    meta: takenSlugMeta,
     mutationFn: ({ path, body }) => withStepUp(() => updateUser({ path, body })),
     onSuccess: (updatedUser, { toastMessage }) => {
       cacheUpdate(listKey, [updatedUser]);

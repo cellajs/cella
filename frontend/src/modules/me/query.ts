@@ -33,6 +33,7 @@ import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import { queryClient } from '~/query/query-client';
+import { takenSlugMeta } from '~/query/query-meta';
 import type { MutationData } from '~/query/types';
 
 export const meKeys = {
@@ -68,6 +69,7 @@ export const meInvitationsQueryOptions = () =>
 export const useUpdateSelfMutation = () =>
   useMutation<User, ApiError, { body: UpdateMeData['body']; toastMessage?: string }>({
     mutationKey: meKeys.update.info,
+    meta: takenSlugMeta,
     mutationFn: ({ body }) => updateMe({ body }),
     onSuccess: (updatedUser, { toastMessage }) => {
       applyUpdatedSelf(updatedUser);

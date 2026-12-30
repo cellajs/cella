@@ -6,7 +6,7 @@ import { defineFrontendModule } from '~/lib/module';
 import { bundlesPageRoute, bundlesToolId } from '~/modules/bundle/bundles-page-route';
 import { lazyNamed } from '~/utils/lazy-named';
 
-const BundlesCard = lazyNamed(() => import('~/modules/bundle/on-demand/bundles-card'), 'BundlesCard');
+const BundlesCard = lazyNamed(() => import('~/modules/bundle/card/bundles-card'), 'BundlesCard');
 
 defineFrontendModule({
   name: 'bundles',

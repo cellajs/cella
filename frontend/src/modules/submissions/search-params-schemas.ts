@@ -5,4 +5,6 @@ import { listSearchDefaults, listSearchSchema } from '~/modules/common/search-pa
 
 export const submissionsSearchDefaults = listSearchDefaults(zListSubmissionsQuery);
 
-export const submissionsRouteSearchParamsSchema = listSearchSchema(zListSubmissionsQuery);
+export const submissionsSearchSchema = listSearchSchema(zListSubmissionsQuery);
+
+export const submissionsRouteSearchParamsSchema = submissionsSearchSchema;

@@ -16,8 +16,8 @@ vi.mock('shared', async (importOriginal) => {
   const localBlobStorage = { ...actual.appConfig.localBlobStorage, allowedContentTypes: [], excludedContentTypes: ['video/*'] };
   return { ...actual, appConfig: { ...actual.appConfig, localBlobStorage } };
 });
-vi.mock('~/modules/attachment/presign-batch', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/attachment/presign-batch')>()),
+vi.mock('~/modules/attachment/helpers/presign-batch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/attachment/helpers/presign-batch')>()),
   getPresignedUrlBatched: vi.fn(async (id: string, variant: string) => `https://storage.test/${id}/${variant}`),
 }));
 const { bindLocalUserDb } = await import('~/query/local-user-db');

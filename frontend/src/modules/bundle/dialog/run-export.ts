@@ -7,10 +7,11 @@ import type { BundleManifestContent } from 'shared/bundle/manifest';
 import { generateId } from 'shared/utils/entity-id';
 import { ApiError, isGatewayError, isNetworkError } from '~/lib/api';
 import { captureHandledError } from '~/lib/monitoring';
-import { collectBundle, finishBundle } from '~/modules/bundle/on-demand/finish-bundle';
-import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
-import type { BundleVolume } from '~/modules/bundle/on-demand/volumes';
-import { ZipRejectedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
+import { uploadVolumeTexts } from '~/modules/bundle/dialog/upload-volume-texts';
+import { collectBundle, finishBundle } from '~/modules/bundle/helpers/finish-bundle';
+import type { BundleVolume } from '~/modules/bundle/helpers/volumes';
+import { openZipTarget, type ZipTarget } from '~/modules/bundle/helpers/zip-target';
+import { ZipRejectedError, zipToDisk } from '~/modules/bundle/helpers/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type {
   ExportDefinition,
@@ -21,7 +22,6 @@ import type {
   ExportRejection,
   ExportServerRejection,
 } from '~/modules/bundle/types';
-import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
 import { pause } from '~/utils/waits';
 
 export const exportLevels: readonly ExportLevel[] = ['data', 'documents', 'files'];

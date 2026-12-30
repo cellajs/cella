@@ -8,8 +8,10 @@ import { csvSearchParam, listSearchDefaults, listSearchSchema } from '~/modules/
 export const tenantsSearchDefaults = listSearchDefaults(zListTenantsQuery);
 
 /** Paging stays out of the URL: the list query options page the rows. */
-export const tenantsRouteSearchParamsSchema = listSearchSchema(zListTenantsQuery).extend({
+export const tenantsSearchSchema = listSearchSchema(zListTenantsQuery).extend({
   status: zListTenantsQuery.shape.status.catch(undefined),
   /** An empty list selects the kinds the app lists by default. */
   kind: csvSearchParam(z.enum(tenantKindValues)),
 });
+
+export const tenantsRouteSearchParamsSchema = tenantsSearchSchema;

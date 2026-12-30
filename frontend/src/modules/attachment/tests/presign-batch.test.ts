@@ -7,7 +7,7 @@ vi.mock('sdk/sdk.gen', () => ({ presignAttachmentUrls: (...args: unknown[]) => p
 vi.mock('@tanstack/react-query', () => ({ onlineManager: { isOnline: () => true } }));
 vi.mock('~/query/lists/find-in-list-cache', () => ({ findInCache: () => undefined }));
 
-const { getPresignedUrlBatched, PresignRejectedError, resetPresignBatch } = await import('~/modules/attachment/presign-batch');
+const { getPresignedUrlBatched, PresignRejectedError, resetPresignBatch } = await import('~/modules/attachment/helpers/presign-batch');
 
 function signAllRequested() {
   presignAttachmentUrls.mockImplementation(async ({ body }: { body: { items: { attachmentId: string; variant: string }[] } }) => ({

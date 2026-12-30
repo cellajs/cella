@@ -3,7 +3,7 @@
 import type { BundleEntry } from 'shared/bundle/entries';
 import type { BundleLimits } from 'shared/bundle/limits';
 import { describe, expect, it } from 'vitest';
-import { planVolumes, type VolumePlan } from '~/modules/bundle/on-demand/volumes';
+import { planVolumes, type VolumePlan } from '~/modules/bundle/helpers/volumes';
 
 const limits: BundleLimits = {
   filesPerVolume: 3,

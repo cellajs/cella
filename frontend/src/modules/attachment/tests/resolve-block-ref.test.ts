@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getPresignedUrlBatched = vi.fn(async (attachmentId: string) => `https://signed.example.test/${attachmentId}`);
 class PresignRejectedError extends Error {}
-vi.mock('~/modules/attachment/presign-batch', () => ({
+vi.mock('~/modules/attachment/helpers/presign-batch', () => ({
   getPresignedUrlBatched: (attachmentId: string) => getPresignedUrlBatched(attachmentId),
   PresignRejectedError,
 }));

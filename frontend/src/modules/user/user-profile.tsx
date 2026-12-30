@@ -7,8 +7,8 @@ import type { GetUserResponse } from 'sdk';
 import { appConfig } from 'shared';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { PageHeader } from '~/modules/common/page/header';
+import { useUpdateSelfMutation } from '~/modules/me/query';
 import { ProfilePictureButton } from '~/modules/user/profile-picture-button';
-import { useUpdateUser } from '~/modules/user/query';
 import { useUserStore } from '~/modules/user/user-store';
 import { lazyNamed } from '~/utils/lazy-named';
 
@@ -23,16 +23,13 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
   const { t } = useTranslation();
   const isSelf = useUserStore((state) => state.user?.id === user.id);
 
-  const { mutate: updateUser } = useUpdateUser(user.id);
-
-  const updateCover = (bannerUrl: string) => updateUser({ bannerUrl }, { toastMessage: t('c:success.upload_cover') });
-  const deleteCover = () => updateUser({ bannerUrl: null }, { toastMessage: t('c:success.delete_resource', { resource: t('c:cover') }) });
+  const { mutateAsync: updateSelf } = useUpdateSelfMutation();
 
   return (
     <>
       <PageHeader
         entity={user}
-        cover={isSelf ? { onUpdate: updateCover, onDelete: deleteCover } : undefined}
+        cover={isSelf ? { save: (bannerUrl) => updateSelf({ body: { bannerUrl } }) } : undefined}
         // The text column clips: pr-1 keeps it from scrolling when the link takes focus
         subline={
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 pr-1">

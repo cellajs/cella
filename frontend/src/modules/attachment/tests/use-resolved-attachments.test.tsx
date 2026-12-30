@@ -10,7 +10,7 @@ const { resolveAttachmentUrl } = vi.hoisted(() => ({ resolveAttachmentUrl: vi.fn
 vi.mock('~/modules/attachment/helpers/resolve-url', () => ({ resolveAttachmentUrl }));
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => undefined }));
 vi.mock('~/modules/attachment/helpers/pending-uploads', () => ({ PendingUploadError: class extends Error {}, getPendingUpload: () => undefined }));
-vi.mock('~/modules/attachment/presign-batch', () => ({ PresignRejectedError: class extends Error {} }));
+vi.mock('~/modules/attachment/helpers/presign-batch', () => ({ PresignRejectedError: class extends Error {} }));
 
 const { useResolvedAttachments } = await import('~/modules/attachment/hooks/use-resolved-attachments');
 
