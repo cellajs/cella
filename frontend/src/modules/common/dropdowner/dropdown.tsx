@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dropdowner, type InternalDropdown } from '~/modules/common/dropdowner/dropdowner-store';
 import { useSwapFocus } from '~/modules/common/dropdowner/swap-focus';
@@ -44,6 +44,15 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
     close();
   };
+  // Tab closes the menu onto its trigger: the popup sits at the page's end, and Tab would go on from there.
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    trigger.focus();
+    close();
+    // Skips the exit, which would cover the next stop
+    dropdowner.getState().drop(id);
+  };
   const handleOpenChangeComplete = (isOpen: boolean) => !isOpen && dropdowner.getState().drop(id);
 
   if (kind === 'menu') {
@@ -56,6 +65,7 @@ export function DropdownerDropdown({ dropdown }: { dropdown: InternalDropdown })
           positionerClassName="z-301"
           className={popupClassName}
           finalFocus={() => finalFocusFor(triggerRef, id)}
+          onKeyDown={handleMenuKeyDown}
           aria-label={triggerLabel}
         >
           <OverlayCloseContext value={{ close, back, surface: 'menu', canGoBack }}>

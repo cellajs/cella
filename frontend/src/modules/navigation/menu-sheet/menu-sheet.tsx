@@ -6,12 +6,13 @@ import { getMenuSection } from '~/lib/entity-modules';
 import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-transition';
 import { Spinner } from '~/modules/common/spinner';
+import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetHeader } from '~/modules/navigation/menu-sheet/header';
 import { menuOrganizations, pickMenuOrganization, useRouteOrganizationId } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import { MenuSheetOrganization } from '~/modules/navigation/menu-sheet/organization-menu';
 import { OrganizationSwitcher } from '~/modules/navigation/menu-sheet/organization-switcher';
-import { MenuSheetSection } from '~/modules/navigation/menu-sheet/section';
+import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetFrame } from '~/modules/navigation/nav-sheet-frame';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { OfflineMenuAlert } from '~/modules/navigation/offline-status';
@@ -30,6 +31,7 @@ export function MenuSheet() {
 
   const { menu, isLoading, error } = useMenu(user?.id);
 
+  const can = useCan();
   const organizations = menuOrganizations(menu);
   const routeOrganizationId = useRouteOrganizationId(organizations);
 
@@ -41,16 +43,18 @@ export function MenuSheet() {
 
   const menuSections = appConfig.menuStructure.flatMap(({ entityType }) => {
     const menuSection = getMenuSection(entityType);
-    // Nothing to list and nothing to create: the section would hold its empty placeholder only
-    if (!menuSection || (!menu[entityType].length && !menuSection.createAction)) return [];
-    return [{ entityType, menuSection }];
+    if (!menuSection) return [];
+    const canCreate = mayCreateIn(can, menuSection, organizations);
+    // Nothing to list and nothing the person may create: the section would hold its empty placeholder only
+    if (!menu[entityType].length && !canCreate && !menuSection.emptyText) return [];
+    return [{ entityType, menuSection, canCreate }];
   });
-  const renderedSections = menuSections.map(({ entityType, menuSection }) => (
-    <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} hasSiblings={menuSections.length > 1} />
+  const renderedSections = menuSections.map(({ entityType, menuSection, canCreate }) => (
+    <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} canCreate={canCreate} hasSiblings={menuSections.length > 1} />
   ));
 
   return (
-    // The open page's row takes the hover fill until another control in the sheet has the pointer: one fill at a time
+    // The open page's row has the hover fill until another item row has the pointer; its delay skips a brushed edge
     <NavSheetFrame panels className="group/menu-sheet">
       <MenuSheetHeader />
       {/* Not in the header, which hides from sm up when the nav bar has the home button */}

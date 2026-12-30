@@ -40,4 +40,14 @@ describe('BlockNoteFullHtml onReady', () => {
     expect(container.textContent).toBe('');
     expect(onUnrenderable).toHaveBeenCalledOnce();
   });
+
+  it('renders blocks stored without props, which an API client may leave out', async () => {
+    const onReady = vi.fn();
+    const text = (id: string, type: string) => ({ id, type, content: [{ type: 'text', text: id, styles: {} }], children: [] });
+    await render(JSON.stringify([text('Title', 'heading'), text('Body', 'paragraph'), { id: 'card', type: 'linkCard' }]), onReady);
+    await settle();
+    expect(container.textContent).toContain('Title');
+    expect(container.textContent).toContain('Body');
+    expect(onReady).toHaveBeenCalledOnce();
+  });
 });

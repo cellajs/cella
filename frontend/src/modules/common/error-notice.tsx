@@ -80,7 +80,7 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
           <Dropdowner />
         </>
       )}
-      <div className="error-notice container flex min-h-[calc(100svh-10rem)] flex-col items-center">
+      <div ref={markAsMain} className="error-notice container flex min-h-[calc(100svh-10rem)] flex-col items-center">
         <div className="m-auto">
           <Card className="mt-8 w-[80vw] max-w-[80vw] border-none bg-transparent sm:w-160">
             <CardHeader className="px-0 text-center sm:px-0">
@@ -165,6 +165,11 @@ function ErrorDetails({ error }: { error: ApiError }) {
       </Collapsible>
     </CardContent>
   );
+}
+
+/** The notice is the page's main landmark where no layout around it renders one. */
+function markAsMain(notice: HTMLElement | null) {
+  if (notice && !notice.parentElement?.closest('main')) notice.role = 'main';
 }
 
 export function errorNoticeFallback(boundary: BoundaryType) {

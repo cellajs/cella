@@ -64,7 +64,7 @@ export function DocsTileCard({ tile }: { tile: DocsTile }) {
         <h3 className="link-decoration text-base font-medium group-hover/docs-tile:underline group-active/docs-tile:decoration-current">
           {tile.label}
         </h3>
-        {tile.description && <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">{tile.description}</p>}
+        {tile.description && <p className="text-muted-foreground mt-1 text-sm">{tile.description}</p>}
       </div>
       <TrailingIcon className="text-muted-foreground mt-1 shrink-0 opacity-0 transition-opacity group-hover/docs-tile:opacity-100" />
     </>

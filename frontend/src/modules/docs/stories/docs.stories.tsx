@@ -338,7 +338,7 @@ export const Responses: Story = {
     const canvas = within(canvasElement);
 
     const ok = await canvas.findByRole('button', { name: /200\s*Current user/ });
-    const errors = canvas.getByRole('button', { name: /4xx.*errors.*400.*404/ });
+    const errors = canvas.getByRole('button', { name: /4xx.*error_other.*400.*404/ });
     for (const trigger of [ok, errors]) await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(ok);

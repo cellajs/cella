@@ -3,6 +3,7 @@
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '~/modules/ui/input-group';
 import { popupSideOffset } from '~/modules/ui/popover';
 import { cn } from '~/utils/cn';
@@ -57,8 +58,16 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
 }
 
 function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+  const { t } = useTranslation();
+
   return (
-    <ComboboxPrimitive.Clear data-slot="combobox-clear" render={<InputGroupButton size="icon-xs" />} className={className} {...props}>
+    <ComboboxPrimitive.Clear
+      data-slot="combobox-clear"
+      render={<InputGroupButton size="icon-xs" />}
+      aria-label={t('c:clear')}
+      className={className}
+      {...props}
+    >
       <XIcon className="pointer-events-none size-4" />
     </ComboboxPrimitive.Clear>
   );

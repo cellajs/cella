@@ -5,11 +5,21 @@ import i18n from 'i18next';
 import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { ApiError } from '~/lib/api';
 import { boundaryOf } from '~/lib/boundary';
+import { getErrorInfo } from '~/lib/get-error-info';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { PageSpinner } from '~/modules/common/spinner';
+import { pageHead } from '~/utils/app-title';
 
 /** Severity `info`: a path that matches nothing leaves nothing to reload or report. */
 const pageNotFoundError = () => new ApiError({ type: 'page_not_found', severity: 'info', status: 404, detail: i18n.t('error:page_not_found.text') });
+
+/** Titles a page after the error it shows, unless the failed route has a title of its own. */
+export function failedRouteHead({ matches }: { matches: readonly { status: string; error: unknown }[] }) {
+  const failed = matches.find(({ status }) => status === 'error' || status === 'notFound');
+  if (!failed) return {};
+  const error = failed.status === 'notFound' ? pageNotFoundError() : failed.error;
+  return pageHead(getErrorInfo({ error: error instanceof Error ? error : undefined }).title);
+}
 
 export function RouteErrorComponent({ error, reset }: ErrorComponentProps) {
   const { boundary, homePath } = useFailedRouteFrame();

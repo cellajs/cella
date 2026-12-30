@@ -35,7 +35,7 @@ export const MentionEmailOnly: Story = {
     // No send path reads the comment preference: the switch shows only when `appConfig.has.commentEmails` is on.
     await expect(canvas.queryByRole('switch', { name: /comment_email/ })).toBeNull();
     // i18next runs without resources here: the accessible name is the bare key.
-    await expect(await canvas.findByRole('radio', { name: /digest_weekly/ })).toBeChecked();
+    await expect(await canvas.findByRole('radio', { name: /weekly/ })).toBeChecked();
   },
 };
 

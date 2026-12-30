@@ -31,9 +31,9 @@ export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuS
   const unseenCount = useMenuItemUnseenCount(organization, true);
   const can = useCan();
   // Nothing to list and nothing the person may create: the section would hold its empty placeholder only
-  const sections = organizationSections(organization, menu).filter(
-    ({ options, items }) => items.length || (options.createAction && mayCreateIn(can, options.entityType, organization.id)),
-  );
+  const sections = organizationSections(organization, menu)
+    .map((section) => ({ ...section, canCreate: mayCreateIn(can, section.options, [organization]) }))
+    .filter(({ options, items, canCreate }) => items.length || canCreate || options.emptyText);
 
   const badge = unseenCount > 0 && (
     <RowEndSlot className="ml-3">

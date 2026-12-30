@@ -53,8 +53,10 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
           return renderableBlocks(childNodes(node), ctx);
         // A table's cells keep their place, each holding those of its blocks that render
         const content = mappedTableCells(node.content, (blocks) => renderableBlocks(blocks, ctx));
+        // A block may be stored without props, which every reader below takes as present
+        const props = isRecord(node.props) ? node.props : {};
         // A node of a schema type keeps its natural shape; BlockNote reads it as the block it identifies.
-        return [{ ...node, ...(content && { content }), children: renderableBlocks(node.children, ctx) } as CustomBlock];
+        return [{ ...node, props, ...(content && { content }), children: renderableBlocks(node.children, ctx) } as CustomBlock];
       })
     : [];
 

@@ -245,7 +245,7 @@ export const ShouldShowCopyOnHover: Story = {
       // Checks the resting state: synthetic pointer events do not set the :hover that reveals the button.
       await expect(copyButton).not.toBeVisible();
       // Storybook tests run without translations: the item count renders as its key.
-      await expect(copyButton.closest('.group\\/node')).toHaveTextContent(/item/);
+      await expect(copyButton.closest('.group\\/node')).toHaveTextContent(/resource_count/);
     });
 
     await step('Click copies the node and shows a check', async () => {

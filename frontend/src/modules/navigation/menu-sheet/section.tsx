@@ -4,13 +4,13 @@ import { ChevronDownIcon, InfoIcon, PlusIcon, Settings2Icon } from 'lucide-react
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChannelEntityType, hierarchy } from 'shared';
+import { hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
 import { CountBadge } from '~/modules/common/count-badge';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { TooltipButton } from '~/modules/common/tooltip-button';
-import { type CanCheck, useCan } from '~/modules/entities/use-can';
+import type { CanCheck } from '~/modules/entities/use-can';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { foldedToggleLabel, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
@@ -33,11 +33,14 @@ import { useCurrentUser } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
-/** Checks grants only for a channel whose parent is the organization, the one parent known here. */
-export const mayCreateIn = (can: CanCheck, entityType: ChannelEntityType, organizationId?: string) =>
-  !organizationId ||
-  hierarchy.getParent(entityType) !== 'organization' ||
-  can('create', entityType, { id: organizationId, entityType: 'organization' });
+/**
+ * Whether the section's create flow is open to the person in one of `organizations`. Checks grants only for a channel
+ * whose parent is the organization, the one parent known here.
+ */
+export const mayCreateIn = (can: CanCheck, { entityType, createAction, createsIn }: MenuSectionOptions, organizations: UserMenuItem[]) =>
+  !!createAction &&
+  (hierarchy.getParent(entityType) !== 'organization' ||
+    organizations.some((organization) => can('create', entityType, organization) && (createsIn?.(organization) ?? true)));
 
 // Widens to the icon button's size-10. The clip would cut an outside focus ring: the buttons use `focus-inset`.
 const widenClass = tw(
@@ -51,6 +54,8 @@ interface MenuSheetSectionProps {
   /** Only a section beside others collapses: collapsing a lone one would hide the whole sheet. */
   hasSiblings?: boolean;
   organizationId?: string;
+  /** False leaves out the create button; callers read it from {@link mayCreateIn}. */
+  canCreate?: boolean;
   /** On a page of its own, the label is the page heading, the header does not stick and each row counts its organization's total. */
   surface?: 'sheet' | 'page';
   emptyState?: ReactNode;
@@ -71,7 +76,16 @@ interface SectionViewProps extends MenuSheetSectionProps {
   rowCounts?: Map<string, number>;
 }
 
-function SectionView({ items, options, hasSiblings = false, organizationId, surface = 'sheet', emptyState, rowCounts }: SectionViewProps) {
+function SectionView({
+  items,
+  options,
+  hasSiblings = false,
+  organizationId,
+  canCreate = true,
+  surface = 'sheet',
+  emptyState,
+  rowCounts,
+}: SectionViewProps) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm', false);
 
@@ -91,10 +105,8 @@ function SectionView({ items, options, hasSiblings = false, organizationId, surf
   const archivedItems = items.filter((item) => menuGroup(item) === 'archived');
   const activeChannelIds = activeUnseenChannelIds(items);
 
-  const can = useCan();
-
   const handleCreate =
-    options.createAction && mayCreateIn(can, options.entityType, organizationId)
+    options.createAction && canCreate
       ? (ref: RefObject<HTMLButtonElement | null>) => {
           if (isMobile) closeNavSheet();
           options.createAction?.(ref, organizationId);
