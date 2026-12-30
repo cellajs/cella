@@ -15387,7 +15387,6 @@
                         "role": "admin",
                         "status": "pending",
                         "statusChangedAt": "2024-12-28T23:38:29.815Z",
-                        "declinedAt": null,
                         "emailedAt": "2024-12-28T23:38:29.815Z",
                         "createdAt": "2024-12-28T23:38:29.815Z",
                         "createdBy": {
@@ -15425,7 +15424,6 @@
                         "role": "member",
                         "status": "pending",
                         "statusChangedAt": "2024-11-12T07:37:16.970Z",
-                        "declinedAt": null,
                         "emailedAt": "2024-11-12T07:37:16.970Z",
                         "createdAt": "2024-11-12T07:37:16.970Z",
                         "createdBy": {
@@ -15508,9 +15506,6 @@
                               "statusChangedAt": {
                                 "type": "string"
                               },
-                              "declinedAt": {
-                                "type": ["string", "null"]
-                              },
                               "emailedAt": {
                                 "type": ["string", "null"]
                               },
@@ -15532,7 +15527,6 @@
                               "role",
                               "status",
                               "statusChangedAt",
-                              "declinedAt",
                               "emailedAt",
                               "organizationId"
                             ],
@@ -15546,7 +15540,6 @@
                               "role": "admin",
                               "status": "pending",
                               "statusChangedAt": "2024-02-25T07:27:39.959Z",
-                              "declinedAt": null,
                               "emailedAt": "2024-02-25T07:27:39.959Z",
                               "createdAt": "2024-02-25T07:27:39.959Z",
                               "createdBy": {

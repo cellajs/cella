@@ -25,6 +25,7 @@ END $$;--> statement-breakpoint
 -- A passkey that reported no transports, and an OAuth client that asked for no scopes, hold the empty list.
 UPDATE "passkeys" SET "transports" = '{}' WHERE "transports" IS NULL;--> statement-breakpoint
 UPDATE "oauth_clients" SET "requested_scopes" = '{}' WHERE "requested_scopes" IS NULL;--> statement-breakpoint
+ALTER TABLE "invitations" DROP COLUMN "declined_at";--> statement-breakpoint
 ALTER TABLE "attachments" ALTER COLUMN "description" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "passkeys" ALTER COLUMN "transports" SET DEFAULT '{}'::varchar(255)[];--> statement-breakpoint
 ALTER TABLE "passkeys" ALTER COLUMN "transports" SET NOT NULL;--> statement-breakpoint

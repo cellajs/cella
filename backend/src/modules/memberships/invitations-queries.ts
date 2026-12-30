@@ -308,7 +308,7 @@ export async function declineInvitation(ctx: DbContext, { id, userId }: { id: st
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
+      .set({ ...statusValues('declined', at), ...updateStamps(userId, at) })
       .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')))
       .returning({ id: invitationsTable.id }),
   );

@@ -15,7 +15,6 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { hashToken } from '#/utils/hash-token';
-import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import {
   authCookie,
@@ -378,7 +377,7 @@ describe('magic-link sign-up', async () => {
     {
       // A decline deletes the invitation's links; a link that a direct write leaves behind still permits nothing.
       invitation: 'declined',
-      end: (id: string) => db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, id)),
+      end: (id: string) => db.update(invitationsTable).set({ status: 'declined' }).where(eq(invitationsTable.id, id)),
     },
   ])('must not sign up while registration is closed via the leftover link of a $invitation invitation', async ({ end }) => {
     const organization = await createTestOrganization();

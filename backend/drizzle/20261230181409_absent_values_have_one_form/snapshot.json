@@ -2,11 +2,29 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "066a0a8c-6c5d-4f2f-b026-b9ef71d16cb7",
+  "id": "09c5a0f9-9c82-4386-aa0f-22b15eadb26b",
   "prevIds": [
     "89e37384-8180-4dd5-bcc7-188308c1851c"
   ],
   "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invitations",
+        "declined_at"
+      ],
+      "writes": [
+        "s|col|public.invitations.declined_at",
+        "n|col|public.invitations.declined_at",
+        "e|col|public.invitations.declined_at"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public"
+      ]
+    },
     {
       "statementType": "alter_column",
       "statementTarget": [
@@ -83,6 +101,10 @@
     }
   ],
   "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"invitations\",\"declined_at\"]"
+    },
     {
       "op": "alter",
       "key": "columns\u0000[\"public\",\"attachments\",\"description\"]",

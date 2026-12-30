@@ -10,7 +10,6 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { recordEmailProof } from '#/modules/user/operations/email-proof';
-import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRejection } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
@@ -39,11 +38,10 @@ describe('Rejected invitations', async () => {
       .from(membershipsTable)
       .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, organizationId)));
 
-  const declinedAtOf = async (id: string) =>
-    (await db.select({ declinedAt: invitationsTable.declinedAt }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.declinedAt;
+  const statusOf = async (id: string) =>
+    (await db.select({ status: invitationsTable.status }).from(invitationsTable).where(eq(invitationsTable.id, id)))[0]?.status;
 
-  const storeDecline = (id: string) =>
-    db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, id));
+  const storeDecline = (id: string) => db.update(invitationsTable).set({ status: 'declined' }).where(eq(invitationsTable.id, id));
 
   it('must not accept a declined invitation via acceptInvitation', async () => {
     const organization = await createTestOrganization();
@@ -56,7 +54,7 @@ describe('Rejected invitations', async () => {
     const { response, error } = await respond(invitation.id, 'accept', sessionCookie);
     await expectRejection({ response, error }, 404, 'not_found');
     expect(await membershipsIn(invitee.id, organization.id)).toEqual([]);
-    expect(await declinedAtOf(invitation.id)).not.toBeNull();
+    expect(await statusOf(invitation.id)).toBe('declined');
   });
 
   it('must not accept a declined invitation via a surviving invitation token', async () => {
@@ -124,12 +122,12 @@ describe('Rejected invitations', async () => {
     expect(invited.response.status).toBe(200);
     expect(invited.data).toMatchObject({ outcomes: [{ email, outcome: 'declined', declinedAt: expect.any(String) }] });
     expect(emailsTo(email)).toEqual([]);
-    expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
+    expect(await statusOf(declined.invitation.id)).toBe('declined');
 
     // Withdrawing the declined row is rejected: the next invite would start a fresh invitation.
     const withdrawn = await call(deleteInvitation, { path: { ...path, invitationId: declined.invitation.id }, headers });
     await expectRejection(withdrawn, 404, 'not_found');
-    expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
+    expect(await statusOf(declined.invitation.id)).toBe('declined');
   });
 
   it('must not list or count a declined invitation as pending', async () => {

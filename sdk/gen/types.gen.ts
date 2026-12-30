@@ -7045,7 +7045,6 @@ export type ListMyInvitationsResponses = {
         role: 'admin' | 'member';
         status: 'draft' | 'pending' | 'declined';
         statusChangedAt: string;
-        declinedAt: string | null;
         emailedAt: string | null;
         organizationId: string;
       };

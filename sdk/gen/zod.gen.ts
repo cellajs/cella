@@ -2550,7 +2550,6 @@ export const zListMyInvitationsResponse = z.object({
         role: z.enum(['admin', 'member']),
         status: z.enum(['draft', 'pending', 'declined']),
         statusChangedAt: z.string(),
-        declinedAt: z.string().nullable(),
         emailedAt: z.string().nullable(),
         organizationId: z.uuid(),
       }),
