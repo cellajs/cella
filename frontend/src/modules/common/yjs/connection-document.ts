@@ -156,7 +156,7 @@ export function rebase(conn: YjsConnection, { base, state, parked }: PendingReba
 export function restoreDescription(conn: YjsConnection) {
   const { entityType, entityId, organizationId } = conn.docRef;
   try {
-    patchCollaborativeDescription(entityType, { id: entityId, organizationId, description: null }, descriptionOf(conn.parts.yDoc));
+    patchCollaborativeDescription(entityType, { id: entityId, organizationId }, descriptionOf(conn.parts.yDoc));
   } catch (error) {
     console.warn(`[yjs] The description of ${entityId} was not put back after its edits were parked`, error);
   }

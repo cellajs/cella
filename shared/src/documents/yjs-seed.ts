@@ -30,7 +30,7 @@ const seedFormat = 'yjs-seed-1';
  * A description that converts differently, in another BlockNote or Yjs version too, gets another seed id.
  * @throws Error when the description is not a blocks array or holds a block or inline type the server schema lacks.
  */
-export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityType' | 'entityId'>, description: string | null): YjsSeed {
+export function buildYjsSeed({ entityType, entityId }: Pick<YjsDocKey, 'entityType' | 'entityId'>, description: string): YjsSeed {
   const blocks = parseDescription(description);
   const content = encodeSeed(blocks, 0);
   const prefix = new TextEncoder().encode(`${seedFormat}:${entityType}:${entityId}:`);
@@ -68,14 +68,14 @@ function uuidFromBytes(bytes: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** `initialBlockId` is BlockNote's first-block id: a null write onto a document seeded from null changes nothing. */
+/** `initialBlockId` is BlockNote's first-block id: an empty write onto a document seeded from an empty description changes nothing. */
 const emptyDocument = (): DescriptionBlock[] => [{ id: 'initialBlockId', type: 'paragraph' }];
 
 /**
  * A description's blocks, one paragraph for none: two first writes onto an empty fragment create two block groups.
  * @throws Error when the description is not a JSON array.
  */
-export function parseDescription(description: string | null): DescriptionBlock[] {
+export function parseDescription(description: string): DescriptionBlock[] {
   if (!description) return emptyDocument();
   const blocks = parseBlocks(description);
   if (!blocks) throw new Error('A description is a JSON array of blocks');
@@ -96,7 +96,7 @@ function editor() {
  * @param description The text the offline seed was built from.
  * @returns False, with `target` untouched, when the edits conflict with the server's changes.
  */
-export function rebaseSeedEdits(description: string | null, local: Y.Doc, target: Y.Doc): boolean {
+export function rebaseSeedEdits(description: string, local: Y.Doc, target: Y.Doc): boolean {
   const blocksOf = (doc: Y.Doc) => yDocToBlocks(editor(), doc, yjsFragmentName);
   const baseDoc = new Y.Doc();
   try {

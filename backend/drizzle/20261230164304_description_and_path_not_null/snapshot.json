@@ -1,0 +1,70 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4b3f7e01-a5e6-41b1-b87c-0b87b44141f9",
+  "prevIds": [
+    "89e37384-8180-4dd5-bcc7-188308c1851c"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "description"
+      ],
+      "writes": [
+        "s|colprop|public.attachments.description.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.description"
+      ],
+      "sqlHash": "8730b248c80eca2d"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "description"
+      ],
+      "writes": [
+        "s|colprop|public.bundles.description.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.description"
+      ],
+      "sqlHash": "13b6867bdc85dc08"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachments\",\"description\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"bundles\",\"description\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organizations\",\"path\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

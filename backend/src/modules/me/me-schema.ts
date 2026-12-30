@@ -33,19 +33,23 @@ export const uploadTokenSchema = z
     publicBucket: z.boolean().openapi({ description: 'Whether uploads using this template are stored public-read in the public bucket.' }),
     sub: z.string(),
     s3: z.boolean(),
-    signature: z.string().nullable(),
-    params: z
+    signed: z
       .object({
-        auth: z.object({
-          key: z.string(),
-          expires: z.string(),
-          /** Bytes one assembly may carry, its request overhead included. */
-          max_size: z.int().min(0),
-          max_number_of_files: z.int().min(0),
-        }),
+        params: z
+          .object({
+            auth: z.object({
+              key: z.string(),
+              expires: z.string(),
+              /** Bytes one assembly may carry, its request overhead included. */
+              max_size: z.int().min(0),
+              max_number_of_files: z.int().min(0),
+            }),
+          })
+          .catchall(z.unknown()),
+        signature: z.string(),
       })
-      .catchall(z.unknown())
-      .nullable(),
+      .nullable()
+      .openapi({ description: 'Assembly params and their signature, or null when the server has no cloud upload configured.' }),
   })
   .openapi('UploadToken', {
     description:

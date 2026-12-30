@@ -27,7 +27,7 @@ interface InviteView {
   checking?: boolean;
 }
 
-const day = (date?: string | number) => dateShort(date, 'day') ?? '';
+const day = (date?: string | number) => (date ? dateShort(date, 'day') : '');
 
 interface OutcomeViewOptions {
   /** Only addresses not emailed yet get an email, on publish. */

@@ -142,7 +142,7 @@ export type Attachment = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   stx: StxBase;
-  description: string | null;
+  description: string;
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
@@ -342,19 +342,13 @@ export type MeAuth = {
     deviceOsVersion: string | null;
     browser: string | null;
     authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
-    connectionId: string | null;
-    ipHash: string | null;
-    ipSubnetHash: string | null;
     ipRegionCode: string | null;
-    ipAsn: number | null;
     ipAsnName: string | null;
     deviceIdHash: string | null;
     createdAt: string;
     expiresAt: string;
     revokedAt: string | null;
     revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
-    steppedUpAt: string | null;
-    steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     current: boolean;
     /**
      * Whether this browser was seen recently and is not the first known device.
@@ -508,7 +502,7 @@ export type Bundle = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   stx: StxBase;
-  description: string | null;
+  description: string;
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
@@ -817,15 +811,20 @@ export type UploadToken = {
   publicBucket: boolean;
   sub: string;
   s3: boolean;
-  signature: string | null;
-  params: {
-    auth: {
-      key: string;
-      expires: string;
-      max_size: number;
-      max_number_of_files: number;
+  /**
+   * Assembly params and their signature, or null when the server has no cloud upload configured.
+   */
+  signed: {
+    params: {
+      auth: {
+        key: string;
+        expires: string;
+        max_size: number;
+        max_number_of_files: number;
+      };
+      [key: string]: unknown;
     };
-    [key: string]: unknown;
+    signature: string;
   } | null;
 };
 
@@ -950,7 +949,7 @@ export type Organization = {
       more?: Array<string>;
     };
   };
-  path: string | null;
+  path: string;
   shortName: string | null;
   regionCode: string | null;
   timeZone: string | null;
@@ -1014,7 +1013,6 @@ export type ServiceAccount = {
     role: 'admin' | 'member';
   }>;
   oauthClientId: string | null;
-  connectionId: string | null;
   createdAt: string;
   createdBy: ActorRef | null;
   updatedAt: string | null;
@@ -2597,19 +2595,13 @@ export type RevokeMySessionsResponses = {
       deviceOsVersion: string | null;
       browser: string | null;
       authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
-      connectionId: string | null;
-      ipHash: string | null;
-      ipSubnetHash: string | null;
       ipRegionCode: string | null;
-      ipAsn: number | null;
       ipAsnName: string | null;
       deviceIdHash: string | null;
       createdAt: string;
       expiresAt: string;
       revokedAt: string | null;
       revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
-      steppedUpAt: string | null;
-      steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
   };
 };

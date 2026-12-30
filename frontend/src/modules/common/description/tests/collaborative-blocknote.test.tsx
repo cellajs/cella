@@ -74,7 +74,7 @@ async function render(props: Partial<ComponentProps<typeof CollaborativeBlockNot
         entityId="attachment-1"
         organizationId="org-1"
         canEdit
-        description={null}
+        description=""
         onCommit={() => {}}
         waitingFallback={<p>waiting</p>}
         {...props}

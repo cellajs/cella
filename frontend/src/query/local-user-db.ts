@@ -41,7 +41,7 @@ export interface YDocEntry extends YjsDocKey {
   /** Seed id announced by the relay; a mismatch indicates a server reseed. */
   seedId: string;
   /** Offline seed base description for rebasing edits after a reseed. */
-  seed?: { description: string | null };
+  seed?: { description: string };
   /** 1 while any `local` update row remains (kept as `unsynced` in storage). */
   unsynced: 0 | 1;
   /** Total stored bytes (base + updates) for eviction budgeting. */

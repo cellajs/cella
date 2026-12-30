@@ -47,7 +47,7 @@ export function prepareParagraph(doc: Y.Doc): void {
 }
 
 /** The text of a stored BlockNote description, every block's inline content in order. */
-export function descriptionText(description: string | null): string {
+export function descriptionText(description: string): string {
   if (!description) return '';
   let text = '';
   const visit = (blocks: unknown) => {

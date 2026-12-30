@@ -1759,7 +1759,7 @@
             "$ref": "#/components/schemas/StxBase"
           },
           "description": {
-            "type": ["string", "null"],
+            "type": "string",
             "maxLength": 1000000
           },
           "deletedAt": {
@@ -1934,7 +1934,7 @@
           "stx": {
             "fieldTimestamps": {}
           },
-          "description": null,
+          "description": "",
           "createdBy": {
             "id": "91eb1a57-81a6-485a-87ee-9b7e9b6c234f",
             "kind": "user",
@@ -2330,26 +2330,9 @@
                   "type": "string",
                   "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                 },
-                "connectionId": {
-                  "type": ["string", "null"],
-                  "format": "uuid"
-                },
-                "ipHash": {
-                  "type": ["string", "null"],
-                  "maxLength": 64
-                },
-                "ipSubnetHash": {
-                  "type": ["string", "null"],
-                  "maxLength": 64
-                },
                 "ipRegionCode": {
                   "type": ["string", "null"],
                   "maxLength": 2
-                },
-                "ipAsn": {
-                  "type": ["integer", "null"],
-                  "minimum": -2147483648,
-                  "maximum": 2147483647
                 },
                 "ipAsnName": {
                   "type": ["string", "null"],
@@ -2372,13 +2355,6 @@
                   "type": ["string", "null"],
                   "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
                 },
-                "steppedUpAt": {
-                  "type": ["string", "null"]
-                },
-                "steppedUpVia": {
-                  "type": ["string", "null"],
-                  "enum": ["passkey", "totp", "email", "sso", null]
-                },
                 "current": {
                   "type": "boolean"
                 },
@@ -2397,19 +2373,13 @@
                 "deviceOsVersion",
                 "browser",
                 "authMethod",
-                "connectionId",
-                "ipHash",
-                "ipSubnetHash",
                 "ipRegionCode",
-                "ipAsn",
                 "ipAsnName",
                 "deviceIdHash",
                 "createdAt",
                 "expiresAt",
                 "revokedAt",
                 "revocationReason",
-                "steppedUpAt",
-                "steppedUpVia",
                 "current",
                 "newDevice"
               ]
@@ -2441,17 +2411,11 @@
               "deviceOsVersion": null,
               "browser": "Edge",
               "authMethod": "passkey",
-              "connectionId": null,
-              "ipHash": null,
-              "ipSubnetHash": null,
               "ipRegionCode": null,
-              "ipAsn": null,
               "ipAsnName": null,
               "deviceIdHash": "9ad4a3a84be73e1e9b96a7acab442bcb",
               "revokedAt": null,
               "revocationReason": null,
-              "steppedUpAt": null,
-              "steppedUpVia": null,
               "current": true,
               "newDevice": false
             }
@@ -2956,7 +2920,7 @@
             "$ref": "#/components/schemas/StxBase"
           },
           "description": {
-            "type": ["string", "null"],
+            "type": "string",
             "maxLength": 1000000
           },
           "deletedAt": {
@@ -3110,7 +3074,7 @@
           "stx": {
             "fieldTimestamps": {}
           },
-          "description": null,
+          "description": "",
           "createdBy": {
             "id": "7155aa98-4a97-4ca4-a648-87955c5841c7",
             "kind": "user",
@@ -3775,51 +3739,60 @@
           "s3": {
             "type": "boolean"
           },
-          "signature": {
-            "type": ["string", "null"]
-          },
-          "params": {
+          "signed": {
             "type": ["object", "null"],
             "properties": {
-              "auth": {
+              "params": {
                 "type": "object",
                 "properties": {
-                  "key": {
-                    "type": "string"
-                  },
-                  "expires": {
-                    "type": "string"
-                  },
-                  "max_size": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "max_number_of_files": {
-                    "type": "integer",
-                    "minimum": 0
+                  "auth": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "expires": {
+                        "type": "string"
+                      },
+                      "max_size": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "max_number_of_files": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": ["key", "expires", "max_size", "max_number_of_files"]
                   }
                 },
-                "required": ["key", "expires", "max_size", "max_number_of_files"]
+                "required": ["auth"],
+                "additionalProperties": {}
+              },
+              "signature": {
+                "type": "string"
               }
             },
-            "required": ["auth"],
-            "additionalProperties": {}
+            "required": ["params", "signature"],
+            "description": "Assembly params and their signature, or null when the server has no cloud upload configured."
           }
         },
-        "required": ["publicBucket", "sub", "s3", "signature", "params"],
+        "required": ["publicBucket", "sub", "s3", "signed"],
         "description": "Signed upload authorization and storage prefix for a single upload template. Clients request a token before uploading; the template determines public or private bucket storage.",
         "example": {
           "publicBucket": false,
           "sub": "x1lsgegsw6imziogthaolhvy",
           "s3": true,
-          "signature": "gVDbK1LX8P8h331cTbWcxbI0jNE5VeefPu4tppgCIGv475Bji47m4QdeTtGv8cYg",
-          "params": {
-            "auth": {
-              "key": "uploads/kx5n7c1cush46z5cnizlmyd8",
-              "expires": "2025-01-01T04:15:50.483Z",
-              "max_size": 52429312,
-              "max_number_of_files": 1
-            }
+          "signed": {
+            "params": {
+              "auth": {
+                "key": "uploads/9xm6r1ry5t491117w6x7j6p0",
+                "expires": "2025-01-01T04:15:50.483Z",
+                "max_size": 52429312,
+                "max_number_of_files": 1
+              }
+            },
+            "signature": "jNE5VeefPu4tppgCIGv475Bji47m4QdeTtGv8cYgzW9Ecl3lRMu8bZ9lDvYBDWne"
           }
         },
         "x-tags": ["data", "me", "cella"]
@@ -4182,7 +4155,7 @@
             }
           },
           "path": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "shortName": {
             "type": ["string", "null"],
@@ -4474,10 +4447,6 @@
             "type": ["string", "null"],
             "maxLength": 255
           },
-          "connectionId": {
-            "type": ["string", "null"],
-            "format": "uuid"
-          },
           "createdAt": {
             "type": "string"
           },
@@ -4519,7 +4488,6 @@
           "status",
           "bindings",
           "oauthClientId",
-          "connectionId",
           "createdAt",
           "createdBy",
           "updatedAt",
@@ -4542,7 +4510,6 @@
             }
           ],
           "oauthClientId": null,
-          "connectionId": null,
           "createdAt": "2024-09-01T22:49:17.262Z",
           "updatedAt": "2024-09-01T22:49:17.262Z",
           "lastSeenAt": "2024-09-01T22:49:17.262Z",
@@ -5146,7 +5113,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "eacb4a6c-0fe2-412f-9507-96fe85592b8e",
                         "kind": "user",
@@ -5193,7 +5160,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "c65b1a01-eb42-42db-8633-9b813cf84d75",
                         "kind": "user",
@@ -5876,7 +5843,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -5923,7 +5890,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -6002,7 +5969,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -6049,7 +6016,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -6240,7 +6207,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "a26b695c-c9ed-49cd-b1f5-5c6487a8af2c",
                         "kind": "user",
@@ -6287,7 +6254,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "683210fb-7a21-4be2-86ba-4ee7e27d3697",
                         "kind": "user",
@@ -7859,26 +7826,9 @@
                                 "type": "string",
                                 "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                               },
-                              "connectionId": {
-                                "type": ["string", "null"],
-                                "format": "uuid"
-                              },
-                              "ipHash": {
-                                "type": ["string", "null"],
-                                "maxLength": 64
-                              },
-                              "ipSubnetHash": {
-                                "type": ["string", "null"],
-                                "maxLength": 64
-                              },
                               "ipRegionCode": {
                                 "type": ["string", "null"],
                                 "maxLength": 2
-                              },
-                              "ipAsn": {
-                                "type": ["integer", "null"],
-                                "minimum": -2147483648,
-                                "maximum": 2147483647
                               },
                               "ipAsnName": {
                                 "type": ["string", "null"],
@@ -7900,13 +7850,6 @@
                               "revocationReason": {
                                 "type": ["string", "null"],
                                 "enum": ["sign_out", "other_session", "mfa_enabled", "admin_revoke", "session_cap", "replaced", "iframe_closed", null]
-                              },
-                              "steppedUpAt": {
-                                "type": ["string", "null"]
-                              },
-                              "steppedUpVia": {
-                                "type": ["string", "null"],
-                                "enum": ["passkey", "totp", "email", "sso", null]
                               }
                             },
                             "required": [
@@ -7919,19 +7862,13 @@
                               "deviceOsVersion",
                               "browser",
                               "authMethod",
-                              "connectionId",
-                              "ipHash",
-                              "ipSubnetHash",
                               "ipRegionCode",
-                              "ipAsn",
                               "ipAsnName",
                               "deviceIdHash",
                               "createdAt",
                               "expiresAt",
                               "revokedAt",
-                              "revocationReason",
-                              "steppedUpAt",
-                              "steppedUpVia"
+                              "revocationReason"
                             ]
                           }
                         }
@@ -11091,7 +11028,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "ce85dbd9-1cd8-47f5-84ea-01d336a3f30f",
                         "kind": "user",
@@ -11146,7 +11083,7 @@
                       "stx": {
                         "fieldTimestamps": {}
                       },
-                      "description": null,
+                      "description": "",
                       "createdBy": {
                         "id": "5065e635-4659-4485-b9fc-3d4ffcd93da6",
                         "kind": "user",
@@ -19815,7 +19752,6 @@
                       }
                     ],
                     "oauthClientId": null,
-                    "connectionId": null,
                     "createdAt": "2024-09-01T22:49:17.262Z",
                     "updatedAt": "2024-09-01T22:49:17.262Z",
                     "lastSeenAt": "2024-09-01T22:49:17.262Z",
@@ -20015,7 +19951,6 @@
                         }
                       ],
                       "oauthClientId": null,
-                      "connectionId": null,
                       "createdAt": "2024-03-18T03:56:02.722Z",
                       "updatedAt": "2024-03-18T03:56:02.722Z",
                       "lastSeenAt": "2024-03-18T03:56:02.722Z",
@@ -20043,7 +19978,6 @@
                         }
                       ],
                       "oauthClientId": null,
-                      "connectionId": null,
                       "createdAt": "2024-04-20T08:15:05.883Z",
                       "updatedAt": "2024-04-20T08:15:05.883Z",
                       "lastSeenAt": "2024-04-20T08:15:05.883Z",

@@ -5,8 +5,9 @@ import type { ActorId } from '#/db/utils/ids';
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';
 import { authEvents } from '#/modules/auth/core/auth-events';
 import { clearSignedOutPushSubscriptions } from '#/modules/auth/core/devices/devices-queries';
-import type { SessionKind, SessionModel, SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
+import type { SessionKind, SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionsRevoked } from '#/modules/auth/core/sessions/sessions-queries';
+import type { ServedSession } from '#/modules/auth/core/sessions/sessions-schema';
 import { deleteProviderSessionsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { log } from '#/utils/logger';
 
@@ -26,9 +27,9 @@ type RevokeSessionsOpts = SessionSelection & {
 /**
  * Ends the user's selected active sessions; a revoked session is never stamped again.
  * In a surrounding transaction, call it last: the sessions close at once, before the stamps commit.
- * @returns The stamped sessions, secret stripped; empty for sessions that had already ended.
+ * @returns The stamped sessions as a response carries them; empty for sessions that had already ended.
  */
-export async function revokeSessions(ctx: DbContext, opts: RevokeSessionsOpts): Promise<SessionModel[]> {
+export async function revokeSessions(ctx: DbContext, opts: RevokeSessionsOpts): Promise<ServedSession[]> {
   const { userId, reason, by } = opts;
   if ('sessionIds' in opts && opts.sessionIds.length === 0) return [];
 

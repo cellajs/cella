@@ -27,7 +27,7 @@ interface UseInPlaceDescriptionOptions {
   /** Edit rights: without them nothing warms and the static takes no toggles. */
   canEdit: boolean;
   /** The cached description, which decides when the hand-off override drops. */
-  description: string | null;
+  description: string;
   /** Whether leaving editing holds the editor until the static is ready; read only on that transition. */
   holdOnExit?: boolean;
   /** Whether a text click places the cursor at its point: only where the static's layout matches the editor's. */

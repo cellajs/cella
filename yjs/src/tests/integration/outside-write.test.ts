@@ -95,7 +95,7 @@ afterAll(async () => {
 
 const docOf = (entityId: string): YjsDocKey => ({ entityType: 'attachment', entityId, organizationId });
 
-async function attachment(description: string | null): Promise<YjsDocKey> {
+async function attachment(description: string): Promise<YjsDocKey> {
   const entityId = randomUUID();
   entityIds.push(entityId);
   await seedAttachment(admin, entityId, plan, userId);
@@ -256,7 +256,7 @@ describe('the seed transaction', () => {
   });
 
   it('seeds a document with no description as one empty paragraph: two first clients and an outside write keep one block group', async () => {
-    const doc = await attachment(null);
+    const doc = await attachment('');
     const [one, two] = await Promise.all([connectClient(relay.baseUrl, doc), connectClient(relay.baseUrl, doc)]);
     expect(blockGroups(one.yDoc)).toBe(1);
     expect(textsOf(one.yDoc)).toEqual(['']);

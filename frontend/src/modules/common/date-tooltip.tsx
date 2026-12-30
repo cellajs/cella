@@ -5,17 +5,14 @@ import { TooltipButton } from '~/modules/common/tooltip-button';
 import { dateFull } from '~/utils/format-date';
 
 interface DateTooltipProps {
-  date?: string | null | Date;
+  date: string | Date;
   children: ReactNode;
   className?: string;
 }
 
 export function DateTooltip({ date, children, className }: DateTooltipProps) {
-  const content = dateFull(date);
-  if (!content) return <span className={className}>{children}</span>;
-
   return (
-    <TooltipButton toolTipContent={content}>
+    <TooltipButton toolTipContent={dateFull(date)}>
       <span className={className}>{children}</span>
     </TooltipButton>
   );

@@ -47,7 +47,6 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
   const status = useShareStatus(row);
   const access: Access = status === 'active' ? 'anyone' : 'members';
   const endsAt = status === 'active' ? row.shareEndsAt : null;
-  const endDate = dateShort(endsAt, 'day');
   const untilId = `share-until-${row.id}`;
 
   // The global handler reports a failed request
@@ -62,7 +61,7 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
   const until = (
     <span className="flex min-w-0 items-center gap-2">
       <CalendarIcon className="text-muted-foreground" />
-      {endDate ? upperFirst(endDate) : <span className="text-muted-foreground">{t('c:share.no_end')}</span>}
+      {endsAt ? upperFirst(dateShort(endsAt, 'day')) : <span className="text-muted-foreground">{t('c:share.no_end')}</span>}
     </span>
   );
 

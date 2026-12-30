@@ -12,7 +12,7 @@ import { mockActorRefs } from '#/schemas/entity-base-mocks';
 export const mockBundle = (key = 'bundle:default'): BundleModel =>
   withFakerSeed(key, () => {
     const name = `${faker.company.name()} export`;
-    const product = mockProductColumns('bundle', { name, description: null });
+    const product = mockProductColumns('bundle', { name, description: '' });
     const channelIds = generateMockEntityChannelIdColumns('bundle');
     const readyAt = new Date(new Date(product.createdAt).getTime() + 2 * 60 * 1000).toISOString();
     const expiresAt = new Date(new Date(readyAt).getTime() + appConfig.retention.bundleDaysAfterReady * 24 * 60 * 60 * 1000).toISOString();

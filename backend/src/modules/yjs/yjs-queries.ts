@@ -1,7 +1,6 @@
 // review:unreviewed
 
-import { and, asc, eq, getColumns, inArray, isNull, notInArray, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { ProductEntityType, YjsDocKey } from 'shared';
 import type { DbContext } from '#/core/context';
 import { productTables } from '#/db/product-tables.gen';
@@ -136,11 +135,8 @@ export async function deleteYjsUpdates(ctx: DbContext, { entityType, entityIds }
 /** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
 export async function findEntityDescription(ctx: DbContext, { doc }: { doc: YjsDocKey }) {
   const table = productTables[doc.entityType]();
-  // Not every product has a description: the row is locked and read as an empty one
-  const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
-  const description = columns.description ? sql<string | null>`${columns.description}` : sql<string | null>`NULL::text`;
   const rows = await ctx.var.db
-    .select({ description })
+    .select({ description: table.description })
     .from(table)
     .where(and(eq(table.id, doc.entityId), eq(table.organizationId, doc.organizationId), isNull(table.deletedAt)))
     .for('share');

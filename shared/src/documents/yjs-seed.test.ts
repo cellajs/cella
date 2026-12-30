@@ -30,7 +30,7 @@ describe('buildYjsSeed', () => {
 
   it('identifies a seed with a UUID the seed id column and its schemas take', () => {
     expect(z.uuid().safeParse(buildYjsSeed(task, description('Hello')).seedId).success).toBe(true);
-    expect(z.uuid().safeParse(buildYjsSeed(task, null).seedId).success).toBe(true);
+    expect(z.uuid().safeParse(buildYjsSeed(task, '').seedId).success).toBe(true);
   });
 
   it('must not give two entities or two descriptions one seed id, nor one Yjs client id', () => {
@@ -49,9 +49,9 @@ describe('buildYjsSeed', () => {
   });
 
   it('seeds no description, an empty one and [] alike, as one empty paragraph', () => {
-    const seedIds = [null, '', '[]'].map((none) => buildYjsSeed(task, none).seedId);
+    const seedIds = ['', '[]'].map((none) => buildYjsSeed(task, none).seedId);
     expect(new Set(seedIds).size).toBe(1);
-    expect(docOf(buildYjsSeed(task, null).state).getXmlFragment(yjsFragmentName).length).toBe(1);
+    expect(docOf(buildYjsSeed(task, '').state).getXmlFragment(yjsFragmentName).length).toBe(1);
   });
 
   it('merges two seeds with one seed id as one history: one block group, and edits on either side both kept', () => {

@@ -64,7 +64,7 @@ bindLocalUserDb('test-user');
 
 const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const blobId = makeBlobKey(attachmentId, 'raw');
-const cloudToken = { params: 'params', signature: 'signature' };
+const cloudToken = { signed: { params: 'params', signature: 'signature' } };
 const storedKey = `/org-1/user-1/${attachmentId}.png`;
 
 const storeBlob = (

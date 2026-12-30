@@ -139,7 +139,7 @@ describe('Attachment mentions (template notification source)', async () => {
   /** Subjects of one test each, so one test's inbox rows never dedupe another's. */
   const subjectIds: string[] = [];
 
-  const newSubject = async (description: string | null = null, columns: { name?: string } = {}) => {
+  const newSubject = async (description = '', columns: { name?: string } = {}) => {
     const id = generateId();
     subjectIds.push(id);
     await insertAttachmentIn(plan, { id, description, createdBy: tenant.user.id, ...columns });
@@ -496,7 +496,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
   // The template source declares no `resolveRecipients`: these tests set one that lists `member`.
   describe('comment emails', () => {
-    const fanOutAs = async (kind: 'comment' | 'reply', description: string | null = null) => {
+    const fanOutAs = async (kind: 'comment' | 'reply', description = '') => {
       const source = attachmentSource();
       source.declaration.resolveRecipients = async () => [{ userId: member.id, kind }];
       onTestFinished(() => void delete source.declaration.resolveRecipients);
