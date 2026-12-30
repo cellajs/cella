@@ -4,6 +4,7 @@ import { defineFrontendModule } from '~/lib/module';
 import '~/modules/common/alerter/alert-store';
 import '~/modules/common/board/board-store';
 import '~/modules/common/form/unsaved-store';
+import '~/modules/common/last-shape-store';
 
 defineFrontendModule({
   name: 'common',

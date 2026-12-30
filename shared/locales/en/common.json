@@ -3,6 +3,8 @@
   "about_app": "About {{appName}}",
   "accept": "Accept",
   "access": "Access",
+  "access_restricted": "Access is restricted",
+  "access_restricted.text": "You are not a member here. Ask an admin for an invitation.",
   "access_token": "Access token",
   "accessibility": "Accessibility",
   "account": "Account",

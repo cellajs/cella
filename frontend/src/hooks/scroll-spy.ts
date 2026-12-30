@@ -54,8 +54,8 @@ const replaceUrl = (url: string) => History.prototype.replaceState.call(history,
 
 /** Input that hands the scroll back to the person during an arrival hold. */
 const personInputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-/** The longest an arrival's hash target is held in view. */
-const arrivalHoldMs = 2000;
+/** The longest an arrival's hash target is held in view, long enough for a slow machine to load what stands above it. */
+const arrivalHoldMs = 10_000;
 let releaseArrivalHold = () => {};
 
 export function registerSections(ids: readonly string[]) {

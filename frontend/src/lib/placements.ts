@@ -71,8 +71,11 @@ export interface SlotContexts extends ChannelSlotContexts {
   'public.alerts': undefined;
 }
 
+/** The slots whose tools are the cards of a settings page. */
+export type SettingsSlot = `${ChannelEntityType}.settings` | 'account.settings';
+
 type SettingsToolFields = {
-  [C in ChannelEntityType as `${C}.settings`]: {
+  [S in SettingsSlot]: {
     /** Loads the card's code. The settings page shows its cards once every one of them has it. */
     preload?: () => Promise<unknown>;
   };

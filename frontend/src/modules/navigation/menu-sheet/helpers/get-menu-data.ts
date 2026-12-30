@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { hierarchy } from 'shared';
-import { isNetworkError } from '~/lib/api';
+import { ApiError, isNetworkError } from '~/lib/api';
 import { getChannelListQuery } from '~/lib/entity-modules';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { buildMenuFromCache, menuListParams } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
@@ -11,10 +11,10 @@ import { queryClient } from '~/query/query-client';
 /** Enough pages for any member's lists: a fetch stops at the last page, and a refetch keeps the pages it holds. */
 const menuListPages = 50;
 
-/** An offline boot with nothing cached still renders; the reconnect refetch fills in the missing lists. */
+/** A boot with nothing cached still renders offline or on a server error; a later refetch fills in the missing lists. */
 const coldRead = (read: Promise<unknown>) =>
   read.catch((error) => {
-    if (!isNetworkError(error)) throw error;
+    if (!isNetworkError(error) && !(error instanceof ApiError && error.status >= 500)) throw error;
   });
 
 /** Reads each query twice: the `'static'` read awaits only a cold entry, the second read refetches a stale entry. */

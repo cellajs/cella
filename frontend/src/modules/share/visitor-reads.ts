@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { useState } from 'react';
-import type { ApiError } from '~/lib/api';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 
 /**
- * The read stays out of the persister and leaves the cache on unmount; a 404 never toasts.
+ * The read stays out of the persister and leaves the cache on unmount; its view shows a failure in place.
  * The key holds no link code and is new per mount: the page mounts its view afresh for each code.
  */
 export function useVisitorQueryOptions(name: string) {
@@ -14,6 +14,6 @@ export function useVisitorQueryOptions(name: string) {
     queryKey: ['share', mount, name] as const,
     gcTime: 0,
     retry: false,
-    meta: { persist: false, suppressGlobalErrorToast: ({ status }: ApiError) => status === 404 },
+    meta: inPlaceErrorMeta({ persist: false }),
   };
 }

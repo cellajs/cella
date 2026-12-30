@@ -29,10 +29,12 @@ type AuthenticateSearch = z.infer<typeof authenticateRouteSearchParamsSchema>;
 /** A signed-in user leaves; after a magic-link or institution sign-in the cookie is valid while the store is empty. */
 export async function authenticateBeforeLoad({
   cause,
+  preload,
   search,
   location,
 }: {
   cause: RouteCause;
+  preload: boolean;
   search: AuthenticateSearch;
   location: ParsedLocation;
 }): Promise<void> {
@@ -40,8 +42,10 @@ export async function authenticateBeforeLoad({
     throw redirect({ to: '/auth/sign-out', search: { redirect: location.pathname + location.searchStr }, replace: true });
   }
 
-  authStore.getState().reset();
-  if (search.waitlist && joinsWaitlist && !search.tokenId) authStore.getState().setStep('waitlist', '');
+  if (!preload) {
+    authStore.getState().reset();
+    if (search.waitlist && joinsWaitlist && !search.tokenId) authStore.getState().setStep('waitlist', '');
+  }
 
   // Probed on every pass, so a sign-in made on this page reaches the confirm step too.
   if (search.tokenId) {

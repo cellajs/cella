@@ -26,8 +26,10 @@ export const router = createRouter({
   defaultHashScrollIntoView: { block: 'start', behavior: 'instant' },
   routeTree,
   ...(memoryBoot && { history: createMemoryHistory({ initialEntries: [memoryBoot.path] }) }),
+  // A hover starts no navigation work: reads start in loaders at navigation, and the service worker already holds the route chunks
   defaultPreload: false,
-  context: {},
+  // Search and loader selections keep their identity when a navigation changes nothing in them
+  defaultStructuralSharing: true,
   // Every search value stays a string; each route's `validateSearch` coerces it
   parseSearch,
   stringifySearch,
@@ -35,6 +37,7 @@ export const router = createRouter({
   defaultNotFoundComponent: RouteNotFoundComponent,
   defaultPendingComponent: PageSpinner,
   defaultPendingMs: 1000,
+  // A page draws its own frame: the pending spinner gives way the moment the load ends
   defaultPendingMinMs: 0,
 });
 

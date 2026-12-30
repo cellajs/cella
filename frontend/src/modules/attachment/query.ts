@@ -51,6 +51,7 @@ import { readWholeList } from '~/query/lists/read-whole-list';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
 import { queryClient } from '~/query/query-client';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListFilters, MutationData, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import { registerVariablesUpgrade } from '~/query/writes/mutation-variables';
@@ -72,6 +73,7 @@ export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext)
     queryOptions({
       queryKey: keys.list.all(organizationId),
       queryFn: async () => readWholeList((page) => listAttachments({ path: { organizationId }, query: page }).then(existingRows)),
+      meta: inPlaceErrorMeta(),
     }),
   );
 

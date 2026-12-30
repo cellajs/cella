@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, Suspense, use } from 'react';
+import type { ReactNode } from 'react';
 import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import {
@@ -13,9 +13,9 @@ import {
   resolvePlacementList,
   type SlotContexts,
 } from '~/lib/placements';
-import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
 import { AsideLayout } from '~/modules/common/page/aside-layout';
+import { ToolCards } from '~/modules/common/tool-cards';
 import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
@@ -35,7 +35,6 @@ interface ChannelSettingsPageProps<C extends ChannelEntityType> {
 
 export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: ChannelSettingsPageProps<C>) {
   const sections = useChannelSettingsSections(entity);
-  use(loadCardCode(`${entity.entityType}.settings`));
 
   return (
     <AsideLayout
@@ -47,25 +46,9 @@ export function ChannelSettingsPage<C extends ChannelEntityType>({ entity }: Cha
         </div>
       }
     >
-      <div className="flex flex-col gap-8">
-        {sections.map((section) => (
-          <AsideAnchor key={section.id} id={section.id}>
-            <Suspense fallback={null}>{section.render(entity)}</Suspense>
-          </AsideAnchor>
-        ))}
-      </div>
+      <ToolCards slot={`${entity.entityType}.settings`} tools={sections} context={entity} />
     </AsideLayout>
   );
-}
-
-/** The cards' code, loaded before the page shows. No card arrives above another. */
-const codeBySlot = new Map<string, Promise<unknown>>();
-
-/** Returns one promise per slot, since `use` needs the same one on every render. */
-function loadCardCode(slot: `${ChannelEntityType}.settings`): Promise<unknown> {
-  const loading = codeBySlot.get(slot) ?? Promise.all(getTools(slot).map((tool) => tool.preload?.()));
-  codeBySlot.set(slot, loading);
-  return loading;
 }
 
 /** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */

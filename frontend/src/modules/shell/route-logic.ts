@@ -11,7 +11,7 @@ import { memoryBoot } from '~/lib/memory-boot';
 import { isPageVisible, pageVisibilityKnown, whenPageOpened } from '~/lib/page-visibility';
 import { requireSession } from '~/modules/auth/route-logic';
 import { getEmbeddedChannelRoute } from '~/modules/entities/channel-route';
-import { loadMe } from '~/modules/me/query';
+import { loadMe, myMembershipsQueryOptions } from '~/modules/me/query';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { userStore } from '~/modules/user/user-store';
@@ -102,6 +102,15 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
     }
   }
   if (cause === 'enter') await startSignedInApp();
+}
+
+/** `useCan` shapes a page's controls by the memberships: the first ones arrive before the page does. A failed read still opens it. */
+export async function embedLayoutLoader(cause: RouteCause): Promise<void> {
+  if (cause !== 'enter') return;
+
+  const options = myMembershipsQueryOptions();
+  await queryClient.query({ ...options, staleTime: 'static' }).catch(() => {});
+  void queryClient.query(options).catch(() => {});
 }
 
 /** A finished LTI launch lands on `/embed/n`, which forwards to the channel's embedded page. */

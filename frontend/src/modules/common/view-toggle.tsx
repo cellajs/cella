@@ -23,7 +23,7 @@ export function ViewToggle<T extends string>({ modes, className }: ViewTogglePro
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const view = useSearch({ strict: false, select: (search: Record<string, unknown>) => search.view });
+  const view = useSearch({ strict: false, select: (search: Record<string, unknown>) => (typeof search.view === 'string' ? search.view : undefined) });
   const active = modes.find((mode) => mode.value === view) ?? modes[0];
 
   const handleValueChange = (value: T) => {

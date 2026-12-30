@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { TOptions } from 'i18next';
-import { MessageCircleQuestionMarkIcon, ServerCrashIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
+import { MessageCircleQuestionMarkIcon, RefreshCwIcon, ServerCrashIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,10 @@ interface ContentPlaceholderProps extends PlaceholderFrameProps {
 
 interface ErrorPlaceholderProps extends Omit<PlaceholderFrameProps, 'icon' | 'children'> {
   error: Error;
+  /** Reads again: the view passes its query's `refetch`. */
+  onRetry?: () => void;
+  /** For a page without overlay hosts, such as the share page: the contact form has nowhere to open. */
+  hideContact?: boolean;
 }
 
 export function ContentPlaceholder({ title, titleOptions, description, ...frame }: ContentPlaceholderProps) {
@@ -38,13 +42,14 @@ export function ContentPlaceholder({ title, titleOptions, description, ...frame 
 }
 
 /** A fetch that failed where its content would show: the error's own title and text say why. */
-export function ErrorPlaceholder({ error, ...frame }: ErrorPlaceholderProps) {
+export function ErrorPlaceholder({ error, onRetry, hideContact, ...frame }: ErrorPlaceholderProps) {
   const { t } = useTranslation();
   const contactButtonRef = useRef<HTMLButtonElement>(null);
   const { title, message } = getErrorInfo({ error });
   const apiError = error instanceof ApiError ? error : undefined;
   // A server error keeps the request id the toast showed, for the user to quote to support
   const report = apiError?.severity === 'error' ? apiError : undefined;
+  const offersContact = report && !hideContact;
   const icon = isNetworkError(error) ? WifiOffIcon : apiError && apiError.status < 500 ? TriangleAlertIcon : ServerCrashIcon;
 
   return (
@@ -54,11 +59,21 @@ export function ErrorPlaceholder({ error, ...frame }: ErrorPlaceholderProps) {
       title={title}
       description={(message || report) && <ApiErrorDescription message={message} report={report} />}
     >
-      {report && (
-        <Button ref={contactButtonRef} variant="secondary" size="sm" onClick={() => askForHelp(contactButtonRef)}>
-          <MessageCircleQuestionMarkIcon />
-          {t('c:contact_support')}
-        </Button>
+      {(onRetry || offersContact) && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {onRetry && (
+            <Button variant="secondary" size="sm" onClick={onRetry}>
+              <RefreshCwIcon />
+              {t('c:try_again')}
+            </Button>
+          )}
+          {offersContact && (
+            <Button ref={contactButtonRef} variant="secondary" size="sm" onClick={() => askForHelp(contactButtonRef)}>
+              <MessageCircleQuestionMarkIcon />
+              {t('c:contact_support')}
+            </Button>
+          )}
+        </div>
       )}
     </PlaceholderFrame>
   );

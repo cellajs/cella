@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { appConfig, isAuthMethodEnabled } from 'shared';
@@ -16,13 +17,15 @@ export function IntegrationsCard({ organization }: { organization: EnrichedOrgan
 
   return (
     <ToolCard title="c:integrations" description={t('c:integrations.text')}>
-      {/* A failed list shows its error inside the card: the rest of the settings page stays usable. */}
+      {/* Inside the card: its title and description stand while the lists load, and beside a failed list's error. */}
       <ErrorBoundary fallbackRender={errorPlaceholderFallback}>
-        <div className="flex flex-col gap-8">
-          {appConfig.has.ltiPlatform && <LtiToolsList organization={organization} />}
-          {isAuthMethodEnabled('lti') && <LtiConnectionsList organization={organization} />}
-          <ApiKeysList organization={organization} />
-        </div>
+        <Suspense fallback={null}>
+          <div className="flex flex-col gap-8">
+            {appConfig.has.ltiPlatform && <LtiToolsList organization={organization} />}
+            {isAuthMethodEnabled('lti') && <LtiConnectionsList organization={organization} />}
+            <ApiKeysList organization={organization} />
+          </div>
+        </Suspense>
       </ErrorBoundary>
     </ToolCard>
   );

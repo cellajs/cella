@@ -62,8 +62,8 @@ export interface ProductModuleConfig {
   backgroundFill?: (place: BackgroundFillPlace) => BackgroundFillQuery | undefined;
   /** Where a deep link opens when the page that lists these rows is not their channel's page. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
-  /** Visitor view for shared rows (reads only via `open<Type>Share` and `presignAttachmentShareUrls`). */
-  visitorView?: ComponentType<VisitorViewProps>;
+  /** Visitor view for shared rows (reads only via `open<Type>Share` and `presignAttachmentShareUrls`). A `lazyNamed` view brings the `preload` the share page's loader calls. */
+  visitorView?: ComponentType<VisitorViewProps> & { preload?: () => Promise<unknown> };
 }
 
 /** The shared row a visitor's page presents: its link code comes from the page's fragment. */

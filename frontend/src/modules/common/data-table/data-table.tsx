@@ -135,6 +135,7 @@ export function DataTable<TData>({
   const isLoadingRows = isLoading || !rows;
   const keepsRows = isLoadingRows && !error && !!loadedRows?.length;
   const shownRows = keepsRows ? loadedRows : rows;
+  const showsLastSearch = keepsRows || !!paging?.isNewSearch;
 
   const frameClass = cn('mb-4 size-full md:mb-8', className);
 
@@ -158,7 +159,15 @@ export function DataTable<TData>({
 
   return (
     <div className={frameClass}>
-      <div className="relative grid" ref={setGridElement}>
+      <div
+        ref={setGridElement}
+        aria-busy={showsLastSearch || undefined}
+        // The rows alone dim: the column heads take the next sort meanwhile
+        className={cn(
+          'relative grid transition-[--dg-rows-opacity]',
+          showsLastSearch && 'delay-150 [--dg-rows-opacity:0.5] [&_.dg-row]:pointer-events-none',
+        )}
+      >
         <GridTooltipContext value>
           <DataGrid
             {...gridProps}

@@ -5,13 +5,12 @@ import i18n from 'i18next';
 import { AccountPage } from '~/modules/me/account-page';
 import { accountBeforeLoad, accountLoader } from '~/modules/me/route-logic';
 import { accountRouteSearchParamsSchema } from '~/modules/me/search-params-schemas';
-import { withSuspenseSpinner } from '~/routes/-route-utils';
 import { pageHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/account')({
   validateSearch: accountRouteSearchParamsSchema,
-  beforeLoad: ({ search }) => accountBeforeLoad(search),
+  beforeLoad: accountBeforeLoad,
   loader: accountLoader,
   head: () => pageHead(i18n.t('c:account_settings')),
-  component: withSuspenseSpinner(AccountPage),
+  component: AccountPage,
 });

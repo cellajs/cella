@@ -10,10 +10,9 @@ import type { VisitorViewProps } from '~/lib/entity-modules';
 import { useSharedAttachment, useSharedAttachmentUrls } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
 import { RenderLink } from '~/modules/attachment/render/link';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 import { useDownloader } from '~/modules/common/use-downloader';
-import { ReadFailed } from '~/modules/share/read-failed';
 import { ShareOpensNothing } from '~/modules/share/share-opens-nothing';
 import { VisitorRead } from '~/modules/share/visitor-read';
 import { Button } from '~/modules/ui/button';
@@ -67,7 +66,9 @@ function SharedFile({ file, share }: { file: OpenAttachmentShareResponse; share:
   const unserved = Boolean(signed.data) && !newestUrl && !heldUrl;
   if (!heldUrl && signed.isError) {
     return (
-      <ReadFailed
+      <ErrorPlaceholder
+        error={signed.error}
+        hideContact
         onRetry={() => {
           setRetried(false);
           void signed.refetch();

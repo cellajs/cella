@@ -9,16 +9,26 @@ import type { accountRouteSearchParamsSchema } from '~/modules/me/search-params-
 import { toastTypeBySeverity } from '~/query/on-error';
 import { queryClient } from '~/query/query-client';
 
+interface AccountBeforeLoadArgs {
+  search: z.infer<typeof accountRouteSearchParamsSchema>;
+  preload: boolean;
+}
+
 /** Toasts the `error` a backend redirect after an identity add appends, then strips it from the URL. */
-export function accountBeforeLoad(search: z.infer<typeof accountRouteSearchParamsSchema>): void {
+export function accountBeforeLoad({ search, preload }: AccountBeforeLoadArgs): void {
   if (!search.error) return;
-  const { title, message } = getErrorInfo({ errorFromQuery: search.error });
-  toaster[toastTypeBySeverity[search.severity ?? 'warn']](title, { description: message || undefined });
+  if (!preload) {
+    const { title, message } = getErrorInfo({ errorFromQuery: search.error });
+    toaster[toastTypeBySeverity[search.severity ?? 'warn']](title, { description: message || undefined });
+  }
   throw redirect({ to: '/account', search: {}, replace: true });
 }
 
-/** Paints the stored auth entry at once and revalidates it in the background. */
+/** Paints the stored auth entry at once and revalidates it in the background. A failed read shows in the card that needs the entry. */
 export async function accountLoader(): Promise<void> {
-  await queryClient.query({ ...meAuthQueryOptions(), staleTime: 'static' });
-  void queryClient.query(meAuthQueryOptions()).catch(() => {});
+  const stored = await queryClient.query({ ...meAuthQueryOptions(), staleTime: 'static' }).then(
+    () => true,
+    () => false,
+  );
+  if (stored) void queryClient.query(meAuthQueryOptions()).catch(() => {});
 }

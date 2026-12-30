@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
 import { useServerDown } from '~/lib/server-down-store';
 import { alertStore, useAlertStore } from '~/modules/common/alerter/alert-store';
@@ -31,13 +30,12 @@ export function AlertBanner({ id, icon: Icon, children, className, title, action
   const { t } = useTranslation();
   const alertsSeen = useAlertStore((state) => state.alertsSeen);
   const isServerDown = useServerDown();
-  const isOnline = useOnlineManager();
   const publicAlertsSeen = useUIStore((state) => state.publicAlertsSeen);
 
   const isPublicContext = seenIn === 'public';
   const seenAlerts = isPublicContext ? publicAlertsSeen : alertsSeen;
   const setAsSeen = () => (isPublicContext ? uiStore.getState().setPublicAlertSeen(id) : alertStore.getState().setAlertSeen(id));
-  const showAlert = !isServerDown && isOnline && !seenAlerts.includes(id);
+  const showAlert = !isServerDown && !seenAlerts.includes(id);
 
   const alertContent = (
     <Alert variant={variant} onClose={setAsSeen} className={className}>
