@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, inArray, like, ne, sql } from 'drizzle-orm';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { deepHierarchy } from 'shared/testing/deep-fixture';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -20,12 +20,13 @@ import { connectionsTable } from '#/modules/connections/connections-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
+import { type MembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { submissionsTable } from '#/modules/submissions/submissions-db';
 import { type InsertTenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
+import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 import { mockUser } from '#/modules/user/user-mocks';
@@ -309,13 +310,13 @@ describe('runRetention() row rules', () => {
       removed: [ltiAccounts.unheld],
     });
 
-    const member = (userId: string, { id }: { id: string }, createdAt = new Date()) =>
+    const member = (userId: string, { id }: { id: string }, createdAt = new Date(), role: MembershipModel['role'] = memberRole) =>
       db.insert(membershipsTable).values({
         organizationId: id,
         channelType: 'organization',
         channelId: id,
         userId,
-        role: memberRole,
+        role,
         displayOrder: 1,
         createdAt: createdAt.toISOString(),
       });
@@ -358,6 +359,36 @@ describe('runRetention() row rules', () => {
       remaining: async () => (await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, accountIds))).map((row) => row.id),
       kept: [accounts.seenRecently, accounts.signedInRecently, accounts.young, accounts.member, accounts.invited, accounts.systemAdmin],
       removed: [accounts.unseen, accounts.seenLongAgo],
+    });
+    // An account whose one way in is a platform goes with its memberships, unless one of them administers something.
+    const unseenThroughLti = outside(retention.inactiveLtiAccountDays);
+    const ltiOnlyAccount = async (createdAt: Date, { role, email }: { role?: MembershipModel['role']; email?: boolean } = {}) => {
+      const id = await account(createdAt);
+      if (email) await db.insert(emailsTable).values({ userId: id, email: `${id}@retention.test`, provenAt: createdAt.toISOString() });
+      await db
+        .insert(identitiesTable)
+        .values({ userId: id, kind: 'lti', organizationId: organization.id, provider: 'https://lms.retention.test', subject: id, email: null });
+      if (role) await member(id, organization, createdAt, role);
+      return id;
+    };
+    const ltiOnlyAccounts = {
+      member: await ltiOnlyAccount(unseenThroughLti, { role: memberRole }),
+      left: await ltiOnlyAccount(unseenThroughLti),
+      young: await ltiOnlyAccount(inside(retention.inactiveLtiAccountDays), { role: memberRole }),
+      administers: await ltiOnlyAccount(unseenThroughLti, { role: hierarchy.getMostPrivilegedRole('organization') }),
+      proven: await ltiOnlyAccount(unseenThroughLti, { role: memberRole, email: true }),
+    };
+    cases.push({
+      rule: 'inactive accounts that open the app only through LTI',
+      remaining: async () =>
+        (
+          await db
+            .select({ id: usersTable.id })
+            .from(usersTable)
+            .where(inArray(usersTable.id, Object.values(ltiOnlyAccounts)))
+        ).map((row) => row.id),
+      kept: [ltiOnlyAccounts.young, ltiOnlyAccounts.administers, ltiOnlyAccounts.proven],
+      removed: [ltiOnlyAccounts.member, ltiOnlyAccounts.left],
     });
     // What a removed account wrote keeps its writer.
     cases.push({

@@ -13,6 +13,7 @@ import { insertAnonymousUser } from '#/modules/auth/core/anonymous/anonymous-acc
 import type { ltiPersonClaimsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { findPasskeyCredentialsByUser } from '#/modules/auth/flows/passkeys/passkeys-queries';
 import type { LtiConnection } from '#/modules/connections/connections-db';
+import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { countUserIdentities, insertIdentity } from '#/modules/user/identities-queries';
 import { usersTable } from '#/modules/user/user-db';
 import { findUserById, isProvenAccount, updateUser } from '#/modules/user/user-queries';
@@ -35,6 +36,14 @@ export const ltiPersonOf = (sub: string, claims: z.infer<typeof ltiPersonClaimsS
   familyName: claims.family_name,
   email: claims.email,
 });
+
+/**
+ * The person as the app stores them in `role`: without a name unless `appConfig.ltiNamedRoles` lists the role.
+ * `role` is their role in the launched or imported channel, and their organization role in a launch without a context.
+ * A stored name stays when the person later gets a role that keeps none.
+ */
+export const ltiKeptPerson = (person: LtiPerson, role: MembershipModel['role']): LtiPerson =>
+  appConfig.ltiNamedRoles.includes(role) ? person : { sub: person.sub, email: person.email };
 
 /** The email a platform released, kept only while the app asks for one; null otherwise. */
 export const ltiKeptEmail = ({ email }: LtiPerson) => (appConfig.ltiAsksEmail ? (email ?? null) : null);

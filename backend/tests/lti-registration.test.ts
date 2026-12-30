@@ -148,7 +148,7 @@ describe('LTI registration', async () => {
   });
 
   // Contract: hosted Canvas reads its privacy level from a member of its own (canvas-lms `Lti::IMS::Registration`).
-  it("follows the email choice in Canvas's privacy level, keeps its account domain, and sends Canvas members to Canvas alone", async () => {
+  it('asks Canvas only for the name and email the app keeps, keeps its account domain, and sends Canvas members to Canvas alone', async () => {
     const toolConfiguration = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
     const privacyLevel = 'https://canvas.instructure.com/lti/privacy_level';
     const registerAtCanvas = async (clientId: string) => {
@@ -172,6 +172,9 @@ describe('LTI registration', async () => {
     expect([named.request?.[privacyLevel], named.connection.config.pageOrigin]).toEqual(['name_only', 'https://school.instructure.com']);
     onTestFinished(overrideConfig(appConfig, { ltiAsksEmail: true }));
     expect((await registerAtCanvas('10000000000002')).request?.[privacyLevel]).toBe('public');
+    onTestFinished(overrideConfig(appConfig, { ltiNamedRoles: [] }));
+    const unnamed = (await registerAtCanvas('10000000000003')).request;
+    expect([unnamed?.[privacyLevel], unnamed?.claims]).toEqual(['email_only', ['iss', 'sub', 'email']]);
 
     const { link } = await createRegistrationLink();
     const other = fakePlatform();

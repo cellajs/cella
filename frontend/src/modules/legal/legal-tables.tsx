@@ -10,6 +10,7 @@ import { Button } from '~/modules/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/modules/ui/collapsible';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/modules/ui/table';
 import { cn } from '~/utils/cn';
+import { formatList } from '~/utils/format-list';
 
 export function Subprocessors() {
   const { t } = useTranslation();
@@ -180,7 +181,7 @@ export function RetentionSchedule() {
                 {t(removed, { count })}
                 {notes?.map((note) => (
                   <span key={note.text} className="text-muted-foreground block">
-                    {t(note.text, { count: note.count })}
+                    {t(note.text, { count: note.count, roles: note.roles && formatList(note.roles.map((role) => t(`c:${role}`))) })}
                   </span>
                 ))}
               </LegalCell>

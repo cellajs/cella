@@ -13,6 +13,7 @@ import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'v
 import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/app-error';
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
+import { i18n } from '#/lib/i18n';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiPreloadParam, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
 import { createLtiContextChannel, ltiContextChannelType, ltiContextTypes } from '#/lti.app';
@@ -36,6 +37,7 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import {
@@ -1013,6 +1015,17 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await launch(connected, { email: 'ada@school.example.edu' })).response.status).toBe(303);
     const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));
     expect(identity.email).toBeNull();
+  });
+
+  // An app that keeps no names of a role holds none, also after a launch outside a course.
+  it('stores no name from a launch for a role the app keeps none of', async () => {
+    const connected = await connect(await fakePlatform('platform-a'));
+    onTestFinished(overrideConfig(appConfig, { ltiNamedRoles: [] }));
+    expect((await launch(connected, { sub: 'lms-known' })).response.status).toBe(303);
+    expect((await launch(connected, { sub: 'lms-known', [ltiClaims.context]: undefined })).response.status).toBe(303);
+    const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));
+    const [{ name, givenName, familyName }] = await db.select().from(usersTable).where(eq(usersTable.id, identity.userId));
+    expect({ name, givenName, familyName }).toEqual({ name: i18n.t('c:anonymous'), givenName: null, familyName: null });
   });
 
   /** A channel type right below the organization for contexts to become: an app-shaped config has one, the template none. */

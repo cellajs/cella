@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, desc, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, lt, ne, not, notExists, or, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -15,8 +15,10 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
 import { type EmailProof, emailsTable } from '#/modules/user/emails-db';
 import { hasProvenEmail, lastSeenOrder, memberSelect, servedUserSelect, userActorJoin, userSelect } from '#/modules/user/helpers/select';
+import { identitiesTable } from '#/modules/user/identities-db';
 import { type InsertUserModel, type UserModel, usersTable } from '#/modules/user/user-db';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
+import { rolesAdministeringNothing } from '#/permissions/federation-roles';
 import { type PeopleReader, readableUsersWhere } from '#/permissions/readable-people';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
@@ -339,25 +341,67 @@ export async function findOrphanedAnonymousUserIds(ctx: DbContext, { ids }: User
   return rows.map(({ id }) => id);
 }
 
+/** When each kind of account counts as inactive: its holder was last seen before the moment. */
+export interface InactiveSince {
+  /** An account without a membership. */
+  account: string;
+  /** An account that signs in only through LTI, with or without memberships. */
+  ltiAccount: string;
+}
+
 /**
- * Accounts with no membership, no invitation and no system role whose holder was last seen before `seenBefore`: the
- * last of the actor's last request, its last sign-in and the account's creation.
+ * Accounts with no invitation and no system role whose holder was last seen before `since`: the last of the actor's
+ * last request, its last sign-in and the account's creation. They hold no membership, or sign in only through LTI with
+ * memberships that administer nothing.
  */
-const inactiveAccountWhere = ({ var: { db } }: DbContext, seenBefore: string) =>
-  and(
-    lt(sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`, seenBefore),
-    hasNoMembership,
+function inactiveAccountWhere({ var: { db } }: DbContext, since: InactiveSince) {
+  const lastSeenAt = sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`;
+  return and(
+    or(
+      and(lt(lastSeenAt, since.account), hasNoMembership),
+      and(lt(lastSeenAt, since.ltiAccount), signsInThroughLtiAloneWhere(db), administersNothingWhere(db)),
+    ),
     notExists(db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.userId, usersTable.id))),
     notExists(db.select({ id: systemRolesTable.id }).from(systemRolesTable).where(eq(systemRolesTable.userId, usersTable.id))),
   );
+}
+
+/** Accounts whose one way in is a platform's launch: an `lti` identity, no other identity and no proven address, which a passkey requires. */
+function signsInThroughLtiAloneWhere(db: DbContext['var']['db']) {
+  const identityWhere = (kind: SQL) =>
+    db
+      .select({ id: identitiesTable.id })
+      .from(identitiesTable)
+      .where(and(eq(identitiesTable.userId, usersTable.id), kind));
+  return and(
+    exists(identityWhere(eq(identitiesTable.kind, 'lti'))),
+    notExists(identityWhere(ne(identitiesTable.kind, 'lti'))),
+    not(hasProvenEmail(usersTable.id)),
+  );
+}
+
+/** Accounts without a membership whose role administers something; a role dropped from the config counts as one that does. */
+function administersNothingWhere(db: DbContext['var']['db']) {
+  const administersNone = or(
+    ...rolesAdministeringNothing().map(({ channelType, roles }) =>
+      and(eq(membershipsTable.channelType, channelType), inArray(membershipsTable.role, roles)),
+    ),
+  );
+  return notExists(
+    db
+      .select({ id: membershipsTable.id })
+      .from(membershipsTable)
+      .where(and(eq(membershipsTable.userId, usersTable.id), administersNone && not(administersNone))),
+  );
+}
 
 /** Up to `limit` inactive accounts (`inactiveAccountWhere`), read without a lock. */
-export async function findInactiveAccountIds(ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> {
+export async function findInactiveAccountIds(ctx: DbContext, { since, limit }: { since: InactiveSince; limit: number }): Promise<string[]> {
   const rows = await ctx.var.db
     .select({ id: usersTable.id })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
-    .where(inactiveAccountWhere(ctx, seenBefore))
+    .where(inactiveAccountWhere(ctx, since))
     .limit(limit);
   return rows.map(({ id }) => id);
 }
@@ -366,14 +410,14 @@ export async function findInactiveAccountIds(ctx: DbContext, { seenBefore, limit
  * Locks the user rows of `ids` until the transaction ends, then returns those still inactive.
  * An account that signed in or joined since the unlocked read is left out; a sign-in or a join after the lock waits for the delete.
  */
-export async function lockInactiveAccountIds(txCtx: DbContext, { seenBefore, ids }: { seenBefore: string; ids: string[] }): Promise<string[]> {
+export async function lockInactiveAccountIds(txCtx: DbContext, { since, ids }: { since: InactiveSince; ids: string[] }): Promise<string[]> {
   const { db } = txCtx.var;
   await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, ids)).orderBy(usersTable.id).for('update');
   const rows = await db
     .select({ id: usersTable.id })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
-    .where(and(inArray(usersTable.id, ids), inactiveAccountWhere(txCtx, seenBefore)));
+    .where(and(inArray(usersTable.id, ids), inactiveAccountWhere(txCtx, since)));
   return rows.map(({ id }) => id);
 }
 

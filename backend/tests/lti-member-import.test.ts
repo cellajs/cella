@@ -714,6 +714,29 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 3, importIssue: 'no_role' });
   });
 
+  // An app that wants no students before they open it holds no name or id of one who never does.
+  it('adds nobody new of a role the app does not import, and still ends what one who is a member already holds', async () => {
+    const side = await connectToFakePlatform();
+    const learner = (subject: string) => ({ user_id: subject, roles: [lisContextRoles.learner], name: 'Ada Lovelace' });
+    const importList = async (members: Member[]) => {
+      await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members })).options);
+      const subjects = (await ltiIdentities(side.issuer)).map(({ subject }) => subject).sort();
+      return { subjects, issue: (await contextRow(side.context.id)).importIssue };
+    };
+    const teacher = { user_id: 'lms-teacher', roles: [lisContextRoles.instructor], name: 'Grace Hopper' };
+    await importList([learner('lms-known')]);
+    const [known] = await ltiIdentities(side.issuer);
+
+    const least = hierarchy.getLeastPrivilegedRole('organization');
+    onTestFinished(overrideConfig(appConfig, { ltiImportedRoles: hierarchy.getRoles('organization').filter((role) => role !== least) }));
+    const listed = await importList([teacher, learner('lms-known'), learner('lms-new')]);
+    expect(listed).toEqual({ subjects: ['lms-known', 'lms-teacher'], issue: null });
+    expect(await orgMembershipOf(known.userId, side.org.id)).toBeDefined();
+
+    await importList([teacher, learner('lms-new')]);
+    expect(await orgMembershipOf(known.userId, side.org.id)).toBeUndefined();
+  });
+
   // Attack: two tenants registered at one platform read one membership address, never with each other's token.
   it('sends each connection only its own token, though both read one membership address', async () => {
     const issuer = 'https://platform-a.example.com';

@@ -16,6 +16,13 @@ const roleCells = (policies: PolicyMatrix, roleKey: string, types: readonly Enti
  */
 export const administersNothing = (channelType: string, role: string) => administeredBy(channelType, role, hierarchy, policyMatrix).length === 0;
 
+/** Each channel type with its roles that administer nothing (`administersNothing`). */
+export const rolesAdministeringNothing = () =>
+  hierarchy.channelTypes.map((channelType) => ({
+    channelType,
+    roles: hierarchy.getRoles(channelType).filter((role) => administersNothing(channelType, role)),
+  }));
+
 function administeredBy(channelType: string, role: string, entityHierarchy: EntityHierarchy, policies: PolicyMatrix) {
   const resolved = resolveHierarchy(entityHierarchy);
   const cells = roleCells(policies, `${channelType}:${role}`, resolved.channelTypes, ['update', 'delete']);
