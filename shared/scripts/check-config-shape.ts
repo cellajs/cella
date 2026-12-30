@@ -126,8 +126,8 @@ function checkAppShape() {
       writeFileSync(permissionsPath, permissions.replace(appShapePermissionsEdit.from, appShapePermissionsEdit.to));
       const spec = existsSync(specPath) ? readFileSync(specPath) : null;
       if (ownDatabase) writeChannelShape(edits);
-      // The shape's channel has no module: the test that asks every channel type for its update route stays out.
-      const channelOptions = ownDatabase ? ['--testNamePattern', '^(?!.*must update every channel type)'] : [];
+      // The shape's channel has no module: the tests that ask every channel type for its update route or its files stay out.
+      const channelOptions = ownDatabase ? ['--testNamePattern', '^(?!.*(must update every channel type|entity module shape))'] : [];
       try {
         if (ownDatabase) {
           run('pnpm', ['sdk']);
