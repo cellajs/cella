@@ -727,7 +727,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await importList([learner('lms-known')]);
     const [known] = await ltiIdentities(side.issuer);
 
-    vi.mocked(ltiImportsRole).mockImplementation((_channelType, role) => role !== memberRole);
+    vi.mocked(ltiImportsRole).mockImplementation((channelType, role) => role !== hierarchy.getLeastPrivilegedRole(channelType));
     try {
       const listed = await importList([teacher, learner('lms-known'), learner('lms-new')]);
       expect(listed).toEqual({ subjects: ['lms-known', 'lms-teacher'], issue: null });
