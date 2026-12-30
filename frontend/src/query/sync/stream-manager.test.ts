@@ -119,8 +119,7 @@ const changeFrame = (organizationId: string): StreamChange => ({
   organizationId,
   channelId: null,
   path: organizationId,
-  afterSeq: null,
-  untilSeq: null,
+  range: null,
   rows: [],
   jitterWindow: 0,
 });
@@ -343,7 +342,7 @@ describe('a catchup response, from the leader to its follower tabs', () => {
 
 describe('StreamManager changes and signals in follower tabs', () => {
   const change = changeFrame('org-1');
-  const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
+  const signal: StreamSignal = { type: 'notification.read' };
 
   it('passes a change on when the leader applies it, also during catchup', async () => {
     const h = await createHarness();
@@ -500,7 +499,7 @@ describe('a follower whose cursor passed a move it never heard of', () => {
     expect(h.manager.store.getState().status).toBe('live');
     tabs.receive({
       type: 'stream-change',
-      change: { ...changeFrame('org-1'), afterSeq: 8, untilSeq: 9, rows: [{ subjectId: 'edited', seq: 9 }] },
+      change: { ...changeFrame('org-1'), range: { afterSeq: 8, untilSeq: 9 }, rows: [{ subjectId: 'edited', seq: 9 }] },
     });
     await vi.waitFor(() => expect(cursorOf(lane)).toBe(9));
     expect(listFetch).not.toHaveBeenCalled();

@@ -12,7 +12,6 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
-import { getIsoDate } from '#/utils/iso-date';
 import { memberInviteWithTokenEmail } from '../../emails';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import {
@@ -119,7 +118,7 @@ describe('Resend an invitation', async () => {
 
   it('must not reissue a declined invitation via resend-invitation', async () => {
     const { token, invitation } = await expiredInvitation();
-    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
+    await db.update(invitationsTable).set({ status: 'declined' }).where(eq(invitationsTable.id, invitation.id));
 
     const { response } = await resend({ tokenId: token.id });
 
@@ -278,7 +277,7 @@ describe('Resend a pending invitation from the pending list', async () => {
 
   it('must not reissue a declined invitation via the pending list', async () => {
     const { headers, path, token, invitation } = await setup();
-    await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
+    await db.update(invitationsTable).set({ status: 'declined' }).where(eq(invitationsTable.id, invitation.id));
 
     const { response, error } = await call(resendInvitation, { path, headers });
 

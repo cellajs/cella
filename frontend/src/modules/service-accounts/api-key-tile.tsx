@@ -48,10 +48,11 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
 
   const status = keyStatus(apiKey, account, !!secret);
   const ended = !(status === 'new' || status === 'active' || status === 'disabled');
+  const endedAt = ended ? keyEndedAt(apiKey) : null;
   const maskedKey = `${apiKey.prefix}…${apiKey.last4}`;
 
   let meta: ReactNode = <span className="font-mono text-xs">{maskedKey}</span>;
-  if (ended) meta = dateShort(keyEndedAt(apiKey));
+  if (endedAt) meta = dateShort(endedAt);
   else if (showActivity) {
     meta = account.lastSeenAt ? (
       <>

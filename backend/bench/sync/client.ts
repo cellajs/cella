@@ -176,9 +176,9 @@ export function createSyncClient(options: SyncClientOptions) {
     options.onChange?.(change, at);
     // A listed row without a `seq` has no row left to fetch. The bench causes no frame with neither rows nor a range.
     for (const { subjectId, seq } of change.rows ?? []) if (seq === null) rows.delete(subjectId);
-    if (change.untilSeq === null) return;
+    if (!change.range) return;
     metrics.counter('sse.changes');
-    announce(change.untilSeq, change.jitterWindow);
+    announce(change.range.untilSeq, change.jitterWindow);
   }
 
   function onEvent({ event, data }: SseEvent, opened: () => void): void {

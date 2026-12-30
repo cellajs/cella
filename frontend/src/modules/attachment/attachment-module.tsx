@@ -4,14 +4,14 @@ import { PaperclipIcon } from 'lucide-react';
 import { appConfig, isSwitchOn } from 'shared';
 import { defineFrontendModule } from '~/lib/module';
 import { attachmentBundleSection } from '~/modules/attachment/bundle-section';
-import { attachmentDialogParam } from '~/modules/attachment/dialog/params';
+import { attachmentDialogParam } from '~/modules/attachment/search-params-schemas';
 import { lazyNamed } from '~/utils/lazy-named';
 import '~/modules/attachment/offline/offline-files-store';
 // Also registers the mutation defaults before the cache restore: a queued attachment mutation replays after a reload
 import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 
-const OfflineFilesPreference = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesPreference');
-const OfflineFilesIndicator = lazyNamed(() => import('~/modules/attachment/offline-files-preference'), 'OfflineFilesIndicator');
+const OfflineFilesPreference = lazyNamed(() => import('~/modules/attachment/offline/offline-files-preference'), 'OfflineFilesPreference');
+const OfflineFilesIndicator = lazyNamed(() => import('~/modules/attachment/offline/offline-files-preference'), 'OfflineFilesIndicator');
 const AttachmentVisitorView = lazyNamed(() => import('~/modules/attachment/attachment-visitor-view'), 'AttachmentVisitorView');
 
 defineFrontendModule({

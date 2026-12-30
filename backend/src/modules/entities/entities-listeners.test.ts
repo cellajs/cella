@@ -95,7 +95,7 @@ describe('entities listeners: a membership change on open streams', () => {
       ['signal', { type: 'membership.changed', organizationId: org, subjectId: organizationMembership(org, memberRole, 'removed-user').id }],
     ]);
     expect(staying.sent.map(({ event, data }) => [event, JSON.parse(data)])).toEqual([
-      ['signal', { type: 'membership.changed', organizationId: org, subjectId: null, channelId: org, jitterWindow: expect.any(Number) }],
+      ['signal', { type: 'membership.changed', organizationId: org, channelId: org, jitterWindow: expect.any(Number) }],
     ]);
   });
 
@@ -331,7 +331,7 @@ describe('entities listeners: an audience under sustained change', () => {
     }
 
     const frames = reader.sent.filter(({ event }) => event === 'change').map(({ data }) => streamChangeSchema.parse(JSON.parse(data)));
-    expect(frames.slice(changeBurst).map(({ rows, afterSeq, untilSeq }) => [rows?.length, afterSeq, untilSeq])).toEqual([
+    expect(frames.slice(changeBurst).map(({ rows, range }) => [rows?.length, range?.afterSeq, range?.untilSeq])).toEqual([
       [62, 0, 62],
       [1, 62, 63],
     ]);

@@ -66,7 +66,7 @@ function FakeStatic({ value, onReady }: { value: string | null; onReady: () => v
 interface CardProps {
   id?: string;
   editing?: boolean;
-  description?: string | null;
+  description?: string;
   synced?: boolean;
   cursorOnMount?: boolean;
   holdOnExit?: boolean;

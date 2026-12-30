@@ -25,7 +25,7 @@ const toLtiInstallation = ({ account, installation, client }: LtiInstallationRec
   claims: client.ltiToolConfig.claims,
   requestedFields: requestedFields(client.ltiToolConfig.claims),
   releasedFields: installation.releasedFields,
-  requestedScopes: client.requestedScopes ?? [],
+  requestedScopes: client.requestedScopes,
   grantedScopes: installation.grantedScopes,
   channelTypes: ltiTabChannelTypes.filter((channelType) => installation.channelTypes.includes(channelType)),
   status: account.status,

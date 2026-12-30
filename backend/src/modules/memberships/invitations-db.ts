@@ -36,7 +36,6 @@ export const invitationsTable = defineTable(
     status: varchar({ enum: invitationStatuses }).notNull().default('pending'),
     /** Moved only by a write that changes `status`: the decline's moment for a declined row, which the sweep ages. */
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
-    declinedAt: isoTimestamp(),
     /** When the last email went out; null until the first. */
     emailedAt: isoTimestamp(),
     /**

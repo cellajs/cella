@@ -50,7 +50,7 @@ export interface CarouselItemData {
   /** `url` is a blob object URL, which fails the toolbar's CDN check. */
   isLocal?: boolean;
   /** Stored description blocks. */
-  description?: string | null;
+  description?: string;
   /** The file is only on its uploader's device: the slide states the uploader, and `url` is empty. */
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */

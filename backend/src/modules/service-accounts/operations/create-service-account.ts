@@ -5,6 +5,7 @@ import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
+import { servedServiceAccount } from '#/modules/service-accounts/service-accounts-db';
 import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { createServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
@@ -42,7 +43,7 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
 
   log.info('Service account created', { serviceAccountId: serviceAccount.id, withKey: issued !== null });
   // A new account has authenticated nothing yet.
-  const created = { ...(await withActorRef(ctx, serviceAccount)), role: input.role, lastSeenAt: null };
+  const created = { ...(await withActorRef(ctx, servedServiceAccount(serviceAccount))), role: input.role, lastSeenAt: null };
   if (!issued) return { serviceAccount: created };
   return { serviceAccount: created, apiKey: { ...(await withActorRef(ctx, issued.apiKey)), secret: issued.secret } };
 }

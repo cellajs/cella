@@ -65,7 +65,7 @@ describe('Upload visibility', async () => {
     await insertOne();
     const oneLeft = await token('attachment');
     expect(oneLeft.status).toBe(200);
-    expect(oneLeft.token?.params?.auth.max_number_of_files).toBe(1);
+    expect(oneLeft.token?.signed?.params.auth.max_number_of_files).toBe(1);
 
     await insertOne();
     await expectRejection(await token('attachment'), 403, 'restrict_by_app');
@@ -79,7 +79,7 @@ describe('Upload visibility', async () => {
 
     expect(status).toBe(200);
     expect(token?.publicBucket).toBe(false);
-    expect(token?.params?.steps).toMatchObject({ exported: { acl: 'private', credentials: appConfig.s3.privateBucketName } });
+    expect(token?.signed?.params.steps).toMatchObject({ exported: { acl: 'private', credentials: appConfig.s3.privateBucketName } });
   });
 
   it('stores thumbnails and banners public, whatever the client asks (positive control)', async () => {
@@ -88,7 +88,7 @@ describe('Upload visibility', async () => {
 
       expect(status, templateId).toBe(200);
       expect(token?.publicBucket, templateId).toBe(true);
-      expect(token?.params?.steps, templateId).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
+      expect(token?.signed?.params.steps, templateId).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
     }
   });
 
@@ -168,8 +168,8 @@ describe('Upload visibility', async () => {
         expect(token?.publicBucket).toBe(true);
         expect(token?.sub).toBe(`system/${admin.id}`);
 
-        expect(token?.params?.steps).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
-        const steps = assemblyStepsSchema.parse(token?.params?.steps);
+        expect(token?.signed?.params.steps).toMatchObject({ exported: { acl: 'public-read', credentials: appConfig.s3.publicBucketName } });
+        const steps = assemblyStepsSchema.parse(token?.signed?.params.steps);
         expect(steps.exported.path.startsWith(`/system/${admin.id}/`)).toBe(true);
         // Every stored file is an image the pipeline re-encoded, never the upload as sent.
         const stored = [steps.exported.use].flat();

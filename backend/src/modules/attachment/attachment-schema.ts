@@ -11,7 +11,7 @@ import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { linkCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
 import { type LinkCard, linkCardSchema } from '#/modules/link-cards/link-cards-schema';
-import { homeFieldsSchema, refineHomeIds } from '#/permissions/product-home';
+import { homeFieldsSchema } from '#/permissions/product-home';
 import {
   batchResponseSchema,
   csvQuerySchema,
@@ -78,7 +78,7 @@ export type AttachmentResponse = z.infer<typeof attachmentSchema>;
 
 const fileSizeSchema = z.number().int().min(0);
 
-const attachmentCreateBodySchema = attachmentInsertSchema
+const attachmentCreateItemSchema = attachmentInsertSchema
   .pick({
     id: true,
     name: true,
@@ -87,12 +87,12 @@ const attachmentCreateBodySchema = attachmentInsertSchema
     size: true,
     // `bucketName` and `publicBucket` are left out: the server stamps them from the attachment upload template.
     keys: true,
-    groupId: true,
-    convertedContentType: true,
   })
   .extend({
     id: validUuidSchema,
     size: fileSizeSchema,
+    groupId: validUuidSchema.optional().describe('ID shared by the files of one upload; omit for a single file.'),
+    convertedContentType: z.string().max(maxLength.field).optional().describe('MIME type of the server-converted variant; omit without one.'),
     linkCard: linkCardSchema.optional(),
     draft: z.boolean().optional().openapi({
       description: 'Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.',
@@ -102,7 +102,7 @@ const attachmentCreateBodySchema = attachmentInsertSchema
   });
 
 export const attachmentBodies = productBodies('attachment', {
-  createItem: attachmentCreateBodySchema,
+  createItem: attachmentCreateItemSchema,
   fieldOps: {
     name: z.string().max(maxLength.field).describe('Display name of the attachment.'),
     /** BlockNote blocks JSON; the collaborative editor persists it through the Yjs materializer. */
@@ -111,12 +111,7 @@ export const attachmentBodies = productBodies('attachment', {
   blockFields: ['description'],
 });
 
-export const attachmentCreateManyBodySchema = attachmentCreateBodySchema
-  .array()
-  .min(1)
-  .max(50)
-  .superRefine(refineHomeIds('attachment'))
-  .superRefine(refineLinkItems);
+export const attachmentCreateManyBodySchema = attachmentBodies.createManyBodySchema.superRefine(refineLinkItems);
 
 /** A link item specifies the link content type and no storage; a file item specifies its original. */
 function refineLinkItems(items: { linkCard?: LinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) {
@@ -136,7 +131,7 @@ export const attachmentBatchUpdateBodySchema = attachmentBodies.batchUpdateBodyS
 const storedKeysSchema = attachmentKeysSchema.required({ original: true });
 
 /** The storage keys a deferred upload produced, for a row created while its file was still local. */
-export const attachmentLinkKeysBodySchema = attachmentInsertSchema.pick({ convertedContentType: true }).extend({ keys: storedKeysSchema });
+export const attachmentLinkKeysBodySchema = attachmentSelectSchema.pick({ convertedContentType: true }).extend({ keys: storedKeysSchema });
 
 /** Another file for an attachment that has one stored: what the row holds of its file, with the original it gives up. */
 export const attachmentReplaceFileBodySchema = attachmentSelectSchema.pick({ filename: true, convertedContentType: true }).extend({

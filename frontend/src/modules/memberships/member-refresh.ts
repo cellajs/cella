@@ -29,9 +29,9 @@ export function isReturnedEcho(id: string, requestId: string | undefined): boole
   return until !== undefined && until > Date.now() && requestId !== undefined && isOwnWrite(requestId);
 }
 
-/** Member and pending invitation lists of one organization, or of all when `organizationId` is null. */
-export function invalidateMemberQueries(organizationId: string | null): void {
-  invalidateMemberLists((filters) => !organizationId || filters.organizationId === organizationId);
+/** Member and pending invitation lists of one organization. */
+export function invalidateMemberQueries(organizationId: string): void {
+  invalidateMemberLists((filters) => filters.organizationId === organizationId);
 }
 
 /** Member and pending invitation lists whose filter set passes `picks`. */
@@ -48,8 +48,8 @@ function invalidateMemberLists(picks: (filters: Record<string, unknown>) => bool
 /** How long a refresh waits for more signals: an import of members sends one per membership, in one burst. */
 const burstMs = 100;
 
-/** What the waiting refresh reads again: single channels, and whole organizations (all of them for null) after a missed signal. */
-const owed = { organizationIds: new Set<string | null>(), channelIds: new Set<string>() };
+/** What the waiting refresh reads again: single channels, and whole organizations after a missed signal. */
+const owed = { organizationIds: new Set<string>(), channelIds: new Set<string>() };
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshDueAt = Number.POSITIVE_INFINITY;
 
@@ -61,7 +61,7 @@ export function refreshMembersAtSlot({
   organizationId,
   channelId,
   jitterWindow,
-}: Pick<StreamSignal, 'organizationId' | 'channelId' | 'jitterWindow'>): void {
+}: { organizationId: string } & Pick<StreamSignal, 'channelId' | 'jitterWindow'>): void {
   if (channelId) owed.channelIds.add(channelId);
   else owed.organizationIds.add(organizationId);
 

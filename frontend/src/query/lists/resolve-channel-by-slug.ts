@@ -2,9 +2,11 @@
 
 import { type DefaultError, onlineManager, type QueryExecuteOptions, type QueryKey } from '@tanstack/react-query';
 import { notFound, redirect } from '@tanstack/react-router';
+import type { ChannelEntityType } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
+import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
 
@@ -76,4 +78,35 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
   }
 
   return entity;
+}
+
+/** @public What the `beforeLoad` of a channel's layout route below the organization's receives. */
+export interface ChannelLayoutArgs {
+  params: { organizationSlug: string; slug: string };
+  context: { organizationId: string };
+  cause: RouteCause;
+}
+
+interface NestedChannelQueries<T extends ResolvedChannel, TQueryKey extends QueryKey> {
+  detailQueryOptions: (id: string, organizationId: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
+  fetchBySlug: (slug: string, organizationId: string) => Promise<T | undefined>;
+}
+
+/** @public {@link resolveChannelBySlug} for a channel below the organization: by id, or by slug within its organization. */
+export function resolveNestedChannel<T extends ResolvedChannel & { organizationId: string }, TQueryKey extends QueryKey>(
+  entityType: ChannelEntityType,
+  { params, context, cause }: ChannelLayoutArgs,
+  { detailQueryOptions, fetchBySlug }: NestedChannelQueries<T, TQueryKey>,
+): Promise<T> {
+  const { organizationId } = context;
+
+  return resolveChannelBySlug({
+    params,
+    slugParam: 'slug',
+    findInCache: (idOrSlug) =>
+      findInCache<T>(entityType, (channel) => channel.id === idOrSlug || (channel.slug === idOrSlug && channel.organizationId === organizationId)),
+    detailQueryOptions: (id) => detailQueryOptions(id, organizationId),
+    fetchBySlug: (slug) => fetchBySlug(slug, organizationId),
+    cause,
+  });
 }

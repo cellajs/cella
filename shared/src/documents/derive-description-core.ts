@@ -2,7 +2,7 @@
 
 import { isRecord } from '../utils/as-record.ts';
 import { isUuid } from '../utils/entity-id.ts';
-import { maxWalkedBlockLevels } from './document-limits.ts';
+import { maxWalkedBlockLevels, titleMaxLength } from './document-limits.ts';
 import {
   attachmentIdOf,
   type DescriptionBlock,
@@ -37,7 +37,7 @@ const isMediaOrBlankLine = (block: DescriptionBlock) =>
 
 /** Everything the app derives from one stored description. */
 export interface DerivedDescription {
-  /** The title: block 0's inline text (`titleFromDocument`), empty when block 0 has none. */
+  /** The title: block 0's inline text (`titleFromDocument`) cut to `titleMaxLength`, empty when block 0 has none. */
   name: string;
   /** Search text of every block, URL terms included, at most 900 characters: enough for a list filter. */
   keywords: string;
@@ -72,7 +72,7 @@ export function deriveDescription(description: string | null | undefined): Deriv
   const blocks = parseBlocks(description) ?? [];
 
   const name = attempt(
-    () => withoutNul(inlineTextFromBlock(blocks[0])),
+    () => withoutNul(inlineTextFromBlock(blocks[0])).slice(0, titleMaxLength).trim(),
     () => '',
   );
   const keywords = attempt(

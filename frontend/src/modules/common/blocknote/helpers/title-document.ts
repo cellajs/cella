@@ -1,43 +1,59 @@
 // review:unreviewed
 
-import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
+import i18n from 'i18next';
+import { deriveDescription } from 'shared/documents/derive-description-core';
+import { titleMaxLength } from 'shared/documents/document-limits';
+import { type DescriptionBlock, inlineTextFromBlock, parseBlocks, titleFromDocument } from 'shared/documents/text-from-block';
+import type { z } from 'zod';
 
-/** Heading level of a title document's block 0. */
-type TitleLevel = 1 | 2 | 3;
+/** A document of one heading, its title. Block 0 holds the title by convention only; frontend and backend read it with `titleFromDocument`. */
+export const titleDocument = (level: 1 | 2 | 3, title = '') =>
+  JSON.stringify([{ type: 'heading', props: { level }, content: title ? [{ type: 'text', text: title, styles: {} }] : [], children: [] }]);
 
-/** @public Matches `maxLength.field` in backend/src/db/utils/constraints.ts, the name column's limit. */
-export const titleMaxLength = 255;
-
-/** Only text blocks have a `content` array: a media block never counts as empty. */
-const isEmptyTextBlock = (block: DescriptionBlock): boolean => Array.isArray(block.content) && !inlineTextFromBlock(block) && !block.children?.length;
-
-/** Block 0 holds the title by convention only; frontend and backend read it with `titleFromDocument`. */
-const titleBlock = (name: string, level: TitleLevel) => ({
-  type: 'heading',
-  props: { level },
-  content: name ? [{ type: 'text', text: name, styles: {} }] : [],
-});
-
-export const emptyTitleDocument = (level: TitleLevel = 1) => JSON.stringify([titleBlock('', level)]);
-
-/** @public */
-export const seededTitleDocument = (name: string, level: TitleLevel = 1) => JSON.stringify([titleBlock(name, level)]);
-
-/** @public A block 0 without inline content, e.g. an image moved to the top, holds no title and stays in the body. */
+/** The title, and as body the blocks nested in the title block and those below it, without the blank lines at the end. A block 0 without inline content, such as an image, is body. */
 export function splitTitleBlocks(blocks: DescriptionBlock[]): { name: string; body: DescriptionBlock[] } {
   const [first, ...rest] = blocks;
-  const body = first && !Array.isArray(first.content) ? [first, ...rest] : rest;
-  while (body.length && isEmptyTextBlock(body[body.length - 1])) body.pop();
-  return { name: inlineTextFromBlock(first), body };
+  const body = Array.isArray(first?.content) ? [...(first.children ?? []), ...rest] : blocks;
+  return { name: inlineTextFromBlock(first), body: withoutBlankEnd(body) };
 }
 
-/** @public Keeps block 0 even when empty: an untitled entity still needs a title block to edit into. */
-export function trimTitleDocument(strBlocks: string): string {
-  const blocks = parseBlocks(strBlocks);
-  if (!blocks) throw new Error('A title document is a JSON array of blocks');
-  const [first, ...rest] = blocks;
-  while (rest.length && isEmptyTextBlock(rest[rest.length - 1])) rest.pop();
-  return JSON.stringify([first, ...rest]);
+const withoutBlankEnd = (blocks: DescriptionBlock[]) => blocks.slice(0, blocks.findLastIndex((block) => !isEmptyTextBlock(block)) + 1);
+
+/** Only text blocks have a `content` array: a media block never counts as empty. */
+const isEmptyTextBlock = (block: DescriptionBlock) => Array.isArray(block?.content) && !inlineTextFromBlock(block) && !block.children?.length;
+
+/** A create form's document as its row stores it: without the blank lines at the end, and an empty title filled with the first line of text, unless that line is too long for a title. */
+export function settleTitleDocument(strBlocks: string): string {
+  const blocks = parseBlocks(strBlocks) ?? [];
+  const { name, body } = splitTitleBlocks(blocks);
+  if (name) return JSON.stringify([blocks[0], ...withoutBlankEnd(blocks.slice(1))]);
+
+  const line = body.find((block) => inlineTextFromBlock(block));
+  if (!line || inlineTextFromBlock(line).length > titleMaxLength) return strBlocks;
+  // The line moves into the empty title line, or above a block 0 that is none; its nested blocks take its place
+  const title = { ...(Array.isArray(blocks[0]?.content) ? blocks[0] : line), content: line.content, children: [] };
+  return JSON.stringify([title, ...withoutBlankEnd(body.flatMap((block) => (block === line ? (line.children ?? []) : [block])))]);
 }
 
-export const titleDocumentHasBody = (strBlocks: string): boolean => splitTitleBlocks(parseBlocks(strBlocks) ?? []).body.length > 0;
+/** What is wrong with a document's title, as the message its form field or card shows: missing, or too long for a name. */
+export function titleError(strBlocks: string): string | undefined {
+  const { length } = titleFromDocument(strBlocks);
+  if (length === 0) return i18n.t('c:resource_required', { resource: i18n.t('c:title') });
+  return length > titleMaxLength ? i18n.t('c:title_too_long.text', { current: length, max: titleMaxLength }) : undefined;
+}
+
+/** @public The document field of a create form: settled, then held to `titleError`. The row's `name` is `titleFromDocument` of the parsed value. */
+export const titleDocumentSchema = (document: z.ZodString) =>
+  document.transform(settleTitleDocument).superRefine((strBlocks, ctx) => {
+    const message = titleError(strBlocks);
+    if (message) ctx.addIssue({ code: 'custom', message });
+  });
+
+/** @public What a product stores from its title document, for `registerDescriptionColumns`. A document without a title keeps the stored name. */
+export const titleDocumentColumns = {
+  columns: ['name', 'attachments'],
+  derive(description: string) {
+    const { name, attachments } = deriveDescription(description);
+    return name ? { name, attachments } : { attachments };
+  },
+};

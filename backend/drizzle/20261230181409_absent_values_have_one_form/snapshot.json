@@ -1,0 +1,146 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "09c5a0f9-9c82-4386-aa0f-22b15eadb26b",
+  "prevIds": [
+    "89e37384-8180-4dd5-bcc7-188308c1851c"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invitations",
+        "declined_at"
+      ],
+      "writes": [
+        "s|col|public.invitations.declined_at",
+        "n|col|public.invitations.declined_at",
+        "e|col|public.invitations.declined_at"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "description"
+      ],
+      "writes": [
+        "s|colprop|public.attachments.description.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.description"
+      ],
+      "sqlHash": "8730b248c80eca2d"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "passkeys",
+        "transports"
+      ],
+      "writes": [
+        "s|colprop|public.passkeys.transports.notNull",
+        "s|colprop|public.passkeys.transports.default"
+      ],
+      "reads": [
+        "n|tbl|public.passkeys",
+        "n|sch|public",
+        "n|col|public.passkeys.transports"
+      ],
+      "sqlHash": "c9cbdcad775595d2"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "description"
+      ],
+      "writes": [
+        "s|colprop|public.bundles.description.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.description"
+      ],
+      "sqlHash": "13b6867bdc85dc08"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "oauth_clients",
+        "requested_scopes"
+      ],
+      "writes": [
+        "s|colprop|public.oauth_clients.requested_scopes.notNull",
+        "s|colprop|public.oauth_clients.requested_scopes.default"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public",
+        "n|col|public.oauth_clients.requested_scopes"
+      ],
+      "sqlHash": "8cd610de10b64808"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"invitations\",\"declined_at\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachments\",\"description\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"passkeys\",\"transports\"]",
+      "set": {
+        "notNull": true,
+        "default": "'{}'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"bundles\",\"description\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"oauth_clients\",\"requested_scopes\"]",
+      "set": {
+        "notNull": true,
+        "default": "'{}'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organizations\",\"path\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

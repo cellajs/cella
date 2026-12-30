@@ -36,7 +36,7 @@ export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
   ...tenantEntityColumns(entityType),
   name: varchar({ length: maxLength.field }).notNull().default(`New ${entityType}`),
   ...stxColumns,
-  description: varchar({ length: maxLength.html }).default(''),
+  description: varchar({ length: maxLength.html }).notNull().default(''),
   keywords: varchar({ length: maxLength.html }).notNull().default(''),
   ...tombstoneColumns(),
   /** Organization sequence the range fetch pages by, written by CDC after commit; until then a random value below 0. */

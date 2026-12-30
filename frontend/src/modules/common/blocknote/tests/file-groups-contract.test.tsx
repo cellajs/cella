@@ -11,7 +11,7 @@ vi.mock('~/query/query-client', async () => {
   return { queryClient: new QueryClient() };
 });
 const signed = vi.fn(async (attachmentId: string) => `https://signed.example.test/${attachmentId}`);
-vi.mock('~/modules/attachment/presign-batch', () => ({
+vi.mock('~/modules/attachment/helpers/presign-batch', () => ({
   getPresignedUrlBatched: (attachmentId: string) => signed(attachmentId),
   PresignRejectedError: class extends Error {},
 }));

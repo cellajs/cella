@@ -43,7 +43,7 @@ function mockTenantEntityColumns<T extends TenantEntityType>(entityType: T, opti
 
 interface MockProductColumns<T extends ProductEntityType> extends MockTenantEntityColumns<T> {
   stx: StxBase;
-  description: string | null;
+  description: string;
   keywords: string;
   createdBy: string | null;
   updatedBy: string | null;
@@ -61,7 +61,7 @@ export function mockProductColumns<T extends ProductEntityType>(entityType: T, o
   return {
     ...mockTenantEntityColumns(entityType, options),
     stx: options.stx ?? { fieldTimestamps: {} },
-    description: options.description === undefined ? faker.lorem.paragraph() : options.description,
+    description: options.description ?? faker.lorem.paragraph(),
     keywords: options.keywords ?? faker.lorem.words(3),
     createdBy,
     updatedBy: options.updatedBy === undefined ? createdBy : options.updatedBy,
@@ -85,17 +85,22 @@ interface MockChannelColumns<T extends ChannelEntityType> extends MockTenantEnti
   archived: boolean;
   expiresAt: string | null;
   toolsConfig: ToolsConfig;
-  path: string | null;
+  path: string;
 }
 
 interface MockChannelColumnOptions extends Partial<Omit<MockChannelColumns<ChannelEntityType>, 'entityType' | 'path'>> {
   channelIds?: Partial<EntityIdColumns<ChannelEntityType, string>>;
 }
 
-/** Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`. */
+/**
+ * Mirrors `channelColumns`, generated `path` included; `channelIds` serve only to compute `path`.
+ * @throws When a channel under an organization gets no `organizationId`.
+ */
 export function mockChannelColumns<T extends ChannelEntityType>(entityType: T, options: MockChannelColumnOptions = {}): MockChannelColumns<T> {
   const base = mockTenantEntityColumns(entityType, options);
   const noAncestorIds = recordFromKeys(hierarchy.getOrderedAncestors(entityType).map(entityIdColumnKey), () => null);
+  const path = hierarchy.resolvePath<string>(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id });
+  if (path === null) throw new Error(`mockChannelColumns: ${entityType} needs an organizationId in channelIds`);
   return {
     ...base,
     slug: options.slug ?? slugFromName(base.name),
@@ -107,6 +112,6 @@ export function mockChannelColumns<T extends ChannelEntityType>(entityType: T, o
     archived: options.archived ?? false,
     expiresAt: options.expiresAt ?? null,
     toolsConfig: options.toolsConfig ?? {},
-    path: hierarchy.resolvePath<string>(entityType, { ...noAncestorIds, ...options.channelIds, id: base.id }),
+    path,
   };
 }

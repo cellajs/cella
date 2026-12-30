@@ -364,7 +364,8 @@ class StoreWriter implements YDocWriter {
       };
       await db.yDocs.put(next);
       const rows = await rowsOf(db, key).count();
-      return { ...result, trim: rows > trimRows || next.updateBytes > trimBytes };
+      result.trimDue = rows > trimRows || next.updateBytes > trimBytes;
+      return result;
     });
   }
 

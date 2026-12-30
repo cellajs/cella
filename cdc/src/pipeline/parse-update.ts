@@ -33,7 +33,7 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
 
   if (isTombstone(rowData) && hierarchy.isProduct(tableMeta.type)) {
     const activity = createActivity(tableMeta, rowData, 'delete');
-    return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
+    return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), tableMeta };
   }
 
   // Skip CDC's own embedding reference strip writes.
@@ -46,14 +46,13 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
   const oldLocation = hierarchy.resolvePath(tableMeta.type, oldRowData);
   const newLocation = hierarchy.resolvePath(tableMeta.type, rowData);
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
-  const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
   // Strip large and unserved columns after diffing.
   return {
     activity,
     rowData: stripRowData(tableMeta, rowData),
     oldRowData: stripRowData(tableMeta, oldRowData),
-    movedFrom,
+    movedFrom: moved ? pickPermissionRowData(oldRowData) : undefined,
     tableMeta,
   };
 }

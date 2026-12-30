@@ -21,7 +21,7 @@ export const mockAttachment = (key = 'attachment:default'): AttachmentModel =>
   withFakerSeed(key, () => {
     const filename = faker.system.fileName();
     const channelIds = generateMockEntityChannelIdColumns('attachment');
-    const product = mockProductColumns('attachment', { name: filename, description: null });
+    const product = mockProductColumns('attachment', { name: filename, description: '' });
 
     return {
       ...product,

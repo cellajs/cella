@@ -110,7 +110,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse, sig
       setSignalCounter(organizationId, type, counter);
       // Every client that was away runs the handler: the organization's window spreads what it reads.
       const { jitterWindow } = organizations[organizationId];
-      if (!isFirstCatchup) handleStreamSignal({ type, organizationId, subjectId: null, ...(jitterWindow && { jitterWindow }) }, true);
+      if (!isFirstCatchup) handleStreamSignal({ type, organizationId, jitterWindow }, true);
     }
   }
 

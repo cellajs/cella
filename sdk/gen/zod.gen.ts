@@ -151,7 +151,7 @@ export const zAttachment = z.object({
   updatedAt: z.string().nullable(),
   updatedBy: zActorRef.nullable(),
   stx: zStxBase,
-  description: z.string().max(1000000).nullable(),
+  description: z.string().max(1000000),
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -266,19 +266,13 @@ export const zMeAuth = z.object({
       deviceOsVersion: z.string().max(255).nullable(),
       browser: z.string().max(255).nullable(),
       authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
-      connectionId: z.uuid().nullable(),
-      ipHash: z.string().max(64).nullable(),
-      ipSubnetHash: z.string().max(64).nullable(),
       ipRegionCode: z.string().max(2).nullable(),
-      ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
       ipAsnName: z.string().max(255).nullable(),
       deviceIdHash: z.string().max(64).nullable(),
       createdAt: z.string(),
       expiresAt: z.string(),
       revokedAt: z.string().nullable(),
       revocationReason: z.enum(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed']).nullable(),
-      steppedUpAt: z.string().nullable(),
-      steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
       current: z.boolean(),
       newDevice: z.boolean(),
     }),
@@ -320,7 +314,7 @@ export const zPasskeyChallenge = z.object({
   credentials: z.array(
     z.object({
       id: z.string(),
-      transports: z.array(z.string()).optional(),
+      transports: z.array(z.string()),
     }),
   ),
 });
@@ -382,7 +376,7 @@ export const zBundle = z.object({
   updatedAt: z.string().nullable(),
   updatedBy: zActorRef.nullable(),
   stx: zStxBase,
-  description: z.string().max(1000000).nullable(),
+  description: z.string().max(1000000),
   deletedAt: z.string().nullable(),
   deletedBy: zActorRef.nullable(),
   seq: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -422,8 +416,12 @@ export const zStreamChange = z.object({
   organizationId: z.string(),
   channelId: z.string().nullable(),
   path: z.string(),
-  afterSeq: z.int().nullable(),
-  untilSeq: z.int().nullable(),
+  range: z
+    .object({
+      afterSeq: z.int(),
+      untilSeq: z.int(),
+    })
+    .nullable(),
   rows: z
     .array(
       z.object({
@@ -440,8 +438,8 @@ export const zStreamChange = z.object({
  */
 export const zStreamSignal = z.object({
   type: z.string(),
-  organizationId: z.string().nullable(),
-  subjectId: z.string().nullable(),
+  organizationId: z.string().optional(),
+  subjectId: z.string().optional(),
   channelId: z.string().optional(),
   requestId: z.uuid().optional(),
   jitterWindow: z.int().optional(),
@@ -553,15 +551,17 @@ export const zUploadToken = z.object({
   publicBucket: z.boolean(),
   sub: z.string(),
   s3: z.boolean(),
-  signature: z.string().nullable(),
-  params: z
+  signed: z
     .object({
-      auth: z.object({
-        key: z.string(),
-        expires: z.string(),
-        max_size: z.int().gte(0),
-        max_number_of_files: z.int().gte(0),
+      params: z.object({
+        auth: z.object({
+          key: z.string(),
+          expires: z.string(),
+          max_size: z.int().gte(0),
+          max_number_of_files: z.int().gte(0),
+        }),
       }),
+      signature: z.string(),
     })
     .nullable(),
 });
@@ -599,13 +599,27 @@ export const zMembership = z.object({
 /**
  * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
-export const zInviteOutcome = z.object({
-  email: z.email().min(4).max(255),
-  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined']),
-  invitedAt: z.string().optional(),
-  declinedAt: z.string().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-});
+export const zInviteOutcome = z.union([
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['invite', 'add']),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['resend']),
+    invitedAt: z.string(),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['declined']),
+    declinedAt: z.string(),
+  }),
+  z.object({
+    email: z.email().min(4).max(255),
+    outcome: z.enum(['member']),
+    role: z.enum(['admin', 'member']),
+  }),
+]);
 
 /**
  * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
@@ -667,7 +681,7 @@ export const zOrganization = z.object({
       })
       .optional(),
   }),
-  path: z.string().nullable(),
+  path: z.string(),
   shortName: z.string().max(255).nullable(),
   regionCode: z.string().max(255).nullable(),
   timeZone: z.string().max(255).nullable(),
@@ -737,7 +751,6 @@ export const zServiceAccount = z.object({
     }),
   ),
   oauthClientId: z.string().max(255).nullable(),
-  connectionId: z.uuid().nullable(),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
@@ -863,6 +876,89 @@ export const zListAttachmentsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
+export const zBatchCreateAttachmentsBody = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      name: z.string().max(255).optional(),
+      filename: z.string().max(255),
+      contentType: z.string().max(255),
+      size: z.int().gte(0),
+      keys: z.object({
+        original: z.string().max(2048).optional(),
+        preview: z.string().max(2048).optional(),
+        thumbnail: z.string().max(2048).optional(),
+        converted: z.string().max(2048).optional(),
+        waveform: z.string().max(2048).optional(),
+      }),
+      groupId: z.uuid().optional(),
+      convertedContentType: z.string().max(255).optional(),
+      linkCard: zLinkCard.optional(),
+      draft: z.boolean().optional(),
+    }),
+  )
+  .min(1)
+  .max(50);
+
+export const zBatchCreateAttachmentsPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+export const zBatchCreateAttachmentsResponse = z.union([
+  zBatchRejections.and(
+    z.object({
+      results: z.array(zAttachment),
+    }),
+  ),
+  zBatchRejections.and(
+    z.object({
+      results: z.array(zAttachment),
+    }),
+  ),
+]);
+
+/**
+ * Items to update in one transaction (up to 50 unique IDs).
+ */
+export const zBatchUpdateAttachmentsBody = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      ops: z.object({
+        name: z.string().max(255).optional(),
+      }),
+      stx: zStxBase.optional(),
+    }),
+  )
+  .min(1)
+  .max(50);
+
+export const zBatchUpdateAttachmentsPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Rows returned by the batch operation, with the IDs it rejected.
+ */
+export const zBatchUpdateAttachmentsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(zAttachment),
+  }),
+);
+
+export const zBatchDeleteAttachmentsBody = z.object({
+  ids: z.array(z.string().max(50)).min(1).max(50),
+});
+
+export const zBatchDeleteAttachmentsPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Success
+ */
+export const zBatchDeleteAttachmentsResponse = zBatchRejections;
+
 export const zPresignAttachmentUrlsBody = z.object({
   items: z
     .array(
@@ -931,78 +1027,8 @@ export const zUpdateAttachmentPath = z.object({
  */
 export const zUpdateAttachmentResponse = zAttachment;
 
-export const zBatchCreateAttachmentsBody = z
-  .array(
-    z.object({
-      id: z.uuid(),
-      name: z.string().max(255).optional(),
-      filename: z.string().max(255),
-      contentType: z.string().max(255),
-      size: z.int().gte(0),
-      keys: z.object({
-        original: z.string().max(2048).optional(),
-        preview: z.string().max(2048).optional(),
-        thumbnail: z.string().max(2048).optional(),
-        converted: z.string().max(2048).optional(),
-        waveform: z.string().max(2048).optional(),
-      }),
-      groupId: z.uuid().nullish(),
-      convertedContentType: z.string().max(255).nullish(),
-      linkCard: zLinkCard.optional(),
-      draft: z.boolean().optional(),
-    }),
-  )
-  .min(1)
-  .max(50);
-
-export const zBatchCreateAttachmentsPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-export const zBatchCreateAttachmentsResponse = z.union([
-  zBatchRejections.and(
-    z.object({
-      results: z.array(zAttachment),
-    }),
-  ),
-  zBatchRejections.and(
-    z.object({
-      results: z.array(zAttachment),
-    }),
-  ),
-]);
-
-/**
- * Items to update in one transaction (up to 50 unique IDs).
- */
-export const zBatchUpdateAttachmentsBody = z
-  .array(
-    z.object({
-      id: z.uuid(),
-      ops: z.object({
-        name: z.string().max(255).optional(),
-      }),
-      stx: zStxBase.optional(),
-    }),
-  )
-  .min(1)
-  .max(50);
-
-export const zBatchUpdateAttachmentsPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Rows returned by the batch operation, with the IDs it rejected.
- */
-export const zBatchUpdateAttachmentsResponse = zBatchRejections.and(
-  z.object({
-    results: z.array(zAttachment),
-  }),
-);
-
 export const zLinkAttachmentKeysBody = z.object({
-  convertedContentType: z.string().max(255).nullish(),
+  convertedContentType: z.string().max(255).nullable(),
   keys: z.object({
     original: z.string().max(2048),
     preview: z.string().max(2048).optional(),
@@ -1054,19 +1080,6 @@ export const zReplaceAttachmentFilePath = z.object({
  * Attachment with replaced file
  */
 export const zReplaceAttachmentFileResponse = zAttachment;
-
-export const zBatchDeleteAttachmentsBody = z.object({
-  ids: z.array(z.string().max(50)).min(1).max(50),
-});
-
-export const zBatchDeleteAttachmentsPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Success
- */
-export const zBatchDeleteAttachmentsResponse = zBatchRejections;
 
 export const zShareAttachmentBody = z.object({
   shareEndsAt: z.iso.datetime().max(64).nullish(),
@@ -1283,19 +1296,13 @@ export const zRevokeMySessionsResponse = zBatchRejections.and(
         deviceOsVersion: z.string().max(255).nullable(),
         browser: z.string().max(255).nullable(),
         authMethod: z.enum(['passkey', 'magic', 'anonymous', 'lti', 'surfconext']),
-        connectionId: z.uuid().nullable(),
-        ipHash: z.string().max(64).nullable(),
-        ipSubnetHash: z.string().max(64).nullable(),
         ipRegionCode: z.string().max(2).nullable(),
-        ipAsn: z.int().gte(-2147483648).lte(2147483647).nullable(),
         ipAsnName: z.string().max(255).nullable(),
         deviceIdHash: z.string().max(64).nullable(),
         createdAt: z.string(),
         expiresAt: z.string(),
         revokedAt: z.string().nullable(),
         revocationReason: z.enum(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed']).nullable(),
-        steppedUpAt: z.string().nullable(),
-        steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
       }),
     ),
   }),
@@ -1863,6 +1870,39 @@ export const zCreateBundlePath = z.object({
  */
 export const zCreateBundleResponse = zBundle;
 
+export const zBatchDeleteBundlesBody = z.object({
+  ids: z.array(z.string().max(50)).min(1).max(50),
+});
+
+export const zBatchDeleteBundlesPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Success
+ */
+export const zBatchDeleteBundlesResponse = zBatchRejections;
+
+export const zNotifyBundleBody = z.object({
+  transloadit: z.string().max(1000000),
+  signature: z.string().max(255),
+});
+
+export const zNotifyBundlePath = z.object({
+  organizationId: z.string().max(50),
+});
+
+export const zNotifyBundleQuery = z.object({
+  bundleId: z.uuid(),
+  volume: z.int().gte(1).lte(10),
+  token: z.string().max(255),
+});
+
+/**
+ * Recorded
+ */
+export const zNotifyBundleResponse = z.void();
+
 export const zGetBundleHeaders = z.object({
   'If-None-Match': z.string().max(255).optional(),
   'If-Match': z.string().max(255).optional(),
@@ -1943,39 +1983,6 @@ export const zDownloadBundlePath = z.object({
 export const zDownloadBundleResponse = z.object({
   url: z.string(),
 });
-
-export const zNotifyBundleBody = z.object({
-  transloadit: z.string().max(1000000),
-  signature: z.string().max(255),
-});
-
-export const zNotifyBundlePath = z.object({
-  organizationId: z.string().max(50),
-});
-
-export const zNotifyBundleQuery = z.object({
-  bundleId: z.uuid(),
-  volume: z.int().gte(1).lte(10),
-  token: z.string().max(255),
-});
-
-/**
- * Recorded
- */
-export const zNotifyBundleResponse = z.void();
-
-export const zBatchDeleteBundlesBody = z.object({
-  ids: z.array(z.string().max(50)).min(1).max(50),
-});
-
-export const zBatchDeleteBundlesPath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Success
- */
-export const zBatchDeleteBundlesResponse = zBatchRejections;
 
 export const zListConnectionsPath = z.object({
   tenantId: z.uuid(),
@@ -2543,7 +2550,6 @@ export const zListMyInvitationsResponse = z.object({
         role: z.enum(['admin', 'member']),
         status: z.enum(['draft', 'pending', 'declined']),
         statusChangedAt: z.string(),
-        declinedAt: z.string().nullable(),
         emailedAt: z.string().nullable(),
         organizationId: z.uuid(),
       }),
@@ -3006,50 +3012,6 @@ export const zGetApiProtectedResourceMetadataPath = z.object({
  */
 export const zGetApiProtectedResourceMetadataResponse = zProtectedResourceMetadata;
 
-export const zBatchCreateOrganizationsBody = z.tuple([
-  z.object({
-    id: z
-      .string()
-      .max(50)
-      .regex(/^temp-/),
-    name: z
-      .string()
-      .min(1)
-      .max(255)
-      .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
-    slug: z
-      .string()
-      .min(2)
-      .max(255)
-      .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
-    draft: z.boolean().optional(),
-  }),
-]);
-
-/**
- * Rows returned by the batch operation, with the IDs it rejected.
- */
-export const zBatchCreateOrganizationsResponse = zBatchRejections.and(
-  z.object({
-    results: z.array(zOrganization),
-  }),
-);
-
-export const zCheckOrganizationSlugBody = z.object({
-  slug: z
-    .string()
-    .min(2)
-    .max(255)
-    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
-});
-
-/**
- * Slug availability
- */
-export const zCheckOrganizationSlugResponse = z.object({
-  available: z.boolean(),
-});
-
 export const zListOrganizationsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
@@ -3102,6 +3064,50 @@ export const zListOrganizationsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
+export const zBatchCreateOrganizationsBody = z.tuple([
+  z.object({
+    id: z
+      .string()
+      .max(50)
+      .regex(/^temp-/),
+    name: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/),
+    slug: z
+      .string()
+      .min(2)
+      .max(255)
+      .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
+    draft: z.boolean().optional(),
+  }),
+]);
+
+/**
+ * Rows returned by the batch operation, with the IDs it rejected.
+ */
+export const zBatchCreateOrganizationsResponse = zBatchRejections.and(
+  z.object({
+    results: z.array(zOrganization),
+  }),
+);
+
+export const zCheckOrganizationSlugBody = z.object({
+  slug: z
+    .string()
+    .min(2)
+    .max(255)
+    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
+});
+
+/**
+ * Slug availability
+ */
+export const zCheckOrganizationSlugResponse = z.object({
+  available: z.boolean(),
+});
+
 export const zDeleteOrganizationHeaders = z.object({
   'If-Match': z.string().max(255).optional(),
 });
@@ -3150,6 +3156,26 @@ export const zUpdateOrganizationBody = z.object({
     .max(255)
     .regex(/^[^\x00-\x1F\x7F-\x9F<>]+$/)
     .optional(),
+  thumbnailUrl: z.string().max(2048).nullish(),
+  bannerUrl: z.string().max(2048).nullish(),
+  toolsConfig: z
+    .object({
+      'organization.settings': z
+        .object({
+          order: z.array(z.string().max(255)).max(100).nullish(),
+          hidden: z.array(z.string().max(255)).max(100).nullish(),
+          more: z.array(z.string().max(255)).max(100).nullish(),
+        })
+        .nullish(),
+      'organization.tabs': z
+        .object({
+          order: z.array(z.string().max(255)).max(100).nullish(),
+          hidden: z.array(z.string().max(255)).max(100).nullish(),
+          more: z.array(z.string().max(255)).max(100).nullish(),
+        })
+        .nullish(),
+    })
+    .optional(),
   shortName: z
     .string()
     .min(1)
@@ -3170,8 +3196,6 @@ export const zUpdateOrganizationBody = z.object({
     .optional(),
   notificationEmail: z.email().min(4).max(255).nullish(),
   color: z.string().max(255).nullish(),
-  thumbnailUrl: z.string().max(2048).nullish(),
-  bannerUrl: z.string().max(2048).nullish(),
   websiteUrl: z
     .string()
     .max(2048)
@@ -3181,24 +3205,6 @@ export const zUpdateOrganizationBody = z.object({
   chatSupport: z.boolean().optional(),
   organizationFlags: z.record(z.string(), z.unknown()).optional(),
   setupConfig: z.record(z.string(), z.unknown()).optional(),
-  toolsConfig: z
-    .object({
-      'organization.settings': z
-        .object({
-          order: z.array(z.string().max(255)).max(100).nullish(),
-          hidden: z.array(z.string().max(255)).max(100).nullish(),
-          more: z.array(z.string().max(255)).max(100).nullish(),
-        })
-        .nullish(),
-      'organization.tabs': z
-        .object({
-          order: z.array(z.string().max(255)).max(100).nullish(),
-          hidden: z.array(z.string().max(255)).max(100).nullish(),
-          more: z.array(z.string().max(255)).max(100).nullish(),
-        })
-        .nullish(),
-    })
-    .optional(),
 });
 
 export const zUpdateOrganizationHeaders = z.object({

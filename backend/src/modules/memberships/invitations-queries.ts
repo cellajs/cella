@@ -35,7 +35,7 @@ interface CountInvitationSeatsOpts {
 export async function findInvitationsByEmails(ctx: DbContext, { emails, channelId }: { emails: string[]; channelId: string }) {
   if (!emails.length) return [];
   return ctx.var.db
-    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'declinedAt', 'createdAt']))
+    .select(pick(invitationsTable, ['id', 'email', 'userId', 'role', 'status', 'statusChangedAt', 'createdAt']))
     .from(invitationsTable)
     .where(and(eq(invitationsTable.channelId, channelId), inArray(invitationsTable.email, emails)));
 }
@@ -308,7 +308,7 @@ export async function declineInvitation(ctx: DbContext, { id, userId }: { id: st
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
-      .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
+      .set({ ...statusValues('declined', at), ...updateStamps(userId, at) })
       .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')))
       .returning({ id: invitationsTable.id }),
   );

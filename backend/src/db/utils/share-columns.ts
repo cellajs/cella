@@ -22,6 +22,7 @@ export const shareColumns = () => ({
 export type ShareTable = PgTable &
   Record<'organizationId' | 'updatedAt' | 'updatedBy' | 'linkCode' | 'shared' | 'sharedBy', PgColumn> & {
     id: AnyPgColumn<{ data: string; notNull: true }>;
+    createdBy: AnyPgColumn<{ data: string; notNull: false }>;
     shareEndsAt: AnyPgColumn<{ data: string; notNull: false }>;
   };
 

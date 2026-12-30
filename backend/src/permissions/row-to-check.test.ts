@@ -20,7 +20,7 @@ describe('a row to check built without a required ancestor id', () => {
 
   it.each([
     ['rowToCheckFrom', () => rowToCheckFrom(product, {})],
-    ['rowToCheck', () => rowToCheck(product, { id: 'e1' })],
+    ['rowToCheck', () => rowToCheck(product, { id: 'e1', createdBy: null })],
   ])('returns 400 missing_ancestor from %s', (_builder, build) => {
     expect(clientErrorOf(build)).toMatchObject({ status: 400, type: 'missing_ancestor', entityType: product, meta: { missingChannel } });
   });

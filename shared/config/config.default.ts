@@ -184,7 +184,7 @@ export const config = {
 
   apiVersion: 'v1',
   cookieVersion: 'v3',
-  clientCacheVersion: 100,
+  clientCacheVersion: 101,
 
   // Authentication
 
@@ -239,7 +239,6 @@ export const config = {
     members: 40,
     organizations: 40,
     submissions: 40,
-    attachments: 40,
     invitations: 20,
   },
 

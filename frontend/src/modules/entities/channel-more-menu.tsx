@@ -12,7 +12,7 @@ import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
 import { DropdownerTriggerIcon } from '~/modules/common/dropdowner/trigger-icon';
 import { NamedText } from '~/modules/common/named-text';
 import { tabText } from '~/modules/common/page/tab-nav-shell';
-import { getNavTabCandidates, resolveNavTabs, splitMoreTabs } from '~/modules/common/page/tab-routes';
+import { getNavTabCandidates, requireChannelTabsRouteId, resolveNavTabs, splitMoreTabs } from '~/modules/common/page/tab-routes';
 import { useChannelPlacementOptions } from '~/modules/entities/channel-settings-page';
 import { type TabsChannel, useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import { findMembership } from '~/modules/me/memberships-cache';
@@ -30,15 +30,10 @@ interface MorePlacement<C extends ChannelEntityType> extends PlacementDescriptor
   render: (channel: SlotContexts[`${C}.more`]) => ReactNode;
 }
 
-interface ChannelMoreMenuProps<C extends ChannelEntityType> {
-  channel: MoreChannel<C>;
-  /** The channel's layout route, whose children are its tabs. */
-  parentRouteId: string;
-}
-
 /** A channel page's More button: the tabs its arrangement lists in `more`, which open as a sheet, then the More slot's tools and the joined state where the app puts it here. Without any it shows nothing. */
-export function ChannelMoreMenu<C extends ChannelEntityType>({ channel, parentRouteId }: ChannelMoreMenuProps<C>) {
+export function ChannelMoreMenu<C extends ChannelEntityType>({ channel }: { channel: MoreChannel<C> }) {
   const { t } = useTranslation();
+  const parentRouteId = requireChannelTabsRouteId(channel.entityType);
   const slot: `${C}.more` = `${channel.entityType}.more`;
 
   const tabOptions = useChannelTabOptions(channel);

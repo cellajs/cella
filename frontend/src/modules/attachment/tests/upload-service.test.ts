@@ -64,7 +64,7 @@ bindLocalUserDb('test-user');
 
 const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 const blobId = makeBlobKey(attachmentId, 'raw');
-const cloudToken = { params: 'params', signature: 'signature' };
+const cloudToken = { signed: { params: 'params', signature: 'signature' } };
 const storedKey = `/org-1/user-1/${attachmentId}.png`;
 
 const storeBlob = (
@@ -84,9 +84,8 @@ const storeBlob = (
     source: 'upload',
     uploadStatus,
     uploadAttempts: 0,
-    nextRetryAt: null,
-    lastError: null,
     storedAt: new Date(),
+    fileReplacedAt: null,
     ...fields,
   });
 
@@ -133,7 +132,8 @@ describe('uploadService: files uploaded after their row was created', () => {
     linkAttachmentKeys.mockRejectedValueOnce(new ApiError({ status: 404 })).mockResolvedValueOnce({ id: attachmentId });
 
     await uploadService.processPendingUploads();
-    expect(await blob()).toMatchObject({ uploadStatus: 'uploaded', keysLinkedAt: null, linkAttempts: 1 });
+    expect(await blob()).toMatchObject({ uploadStatus: 'uploaded', linkAttempts: 1 });
+    expect((await blob())?.keysLinkedAt).toBeUndefined();
 
     await uploadService.processPendingUploads();
     expect(addedFiles).toHaveLength(1);
@@ -225,7 +225,8 @@ describe('uploadService: a file that waits to replace a stored one', () => {
     replaceAttachmentFile.mockRejectedValueOnce(new ApiError({ status: 429 })).mockResolvedValueOnce(replacedRow);
 
     await uploadService.processPendingUploads();
-    expect(await blob()).toMatchObject({ replacesKey, keysLinkedAt: null, linkAttempts: 1 });
+    expect(await blob()).toMatchObject({ replacesKey, linkAttempts: 1 });
+    expect((await blob())?.keysLinkedAt).toBeUndefined();
     expect(toastError).not.toHaveBeenCalled();
 
     await uploadService.processPendingUploads();

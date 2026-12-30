@@ -1,18 +1,22 @@
 // review:unreviewed
 
 import { useMutation } from '@tanstack/react-query';
+import i18n from 'i18next';
 import { SendIcon } from 'lucide-react';
+import { useState } from 'react';
 import { FormProvider, type UseFormProps, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for a single-use admin newsletter send.
 import { type SendNewsletterData, type SendNewsletterResponse, sendNewsletter } from 'sdk';
 import { zSendNewsletterBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
+import { parseBlocks, titleFromDocument } from 'shared/documents/text-from-block';
 import { systemUploadPrefix } from 'shared/upload-visibility';
 import type { z } from 'zod';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up/step-up';
 import { blocknoteHasContent } from '~/modules/common/blocknote/helpers/blocknote-has-content';
+import { splitTitleBlocks, titleDocument, titleError } from '~/modules/common/blocknote/helpers/title-document';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
 import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
@@ -21,8 +25,7 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { SelectRoles } from '~/modules/system/select-roles';
 import { Button } from '~/modules/ui/button';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
-import { Input } from '~/modules/ui/input';
+import { FormField, FormItem, FormMessage } from '~/modules/ui/form';
 import type { MutationData } from '~/query/types';
 import { formResolver } from '~/utils/form-resolver';
 
@@ -30,9 +33,18 @@ import { formResolver } from '~/utils/form-resolver';
 const loadBlocknoteHelpers = () => import('~/modules/common/blocknote/helpers/blocknote-helpers');
 
 /** Id of both the form's unsaved values and the sheet it renders in. */
-export const newsletterFormId = 'create-newsletter';
+export const newsletterFormId = 'newsletter';
 
-const formSchema = zSendNewsletterBody;
+/** `content` is a title document: its title is the subject, the blocks below it the message. A message without a subject is rejected, never split. */
+const formSchema = zSendNewsletterBody.omit({ subject: true }).extend({
+  content: zSendNewsletterBody.shape.content.superRefine((document, ctx) => {
+    const message = titleFromDocument(document) ? titleError(document) : i18n.t('c:resource_required', { resource: i18n.t('c:subject') });
+    if (message) ctx.addIssue({ code: 'custom', message });
+  }),
+});
+
+/** The subject and the blocks of the message, as the mail and its preview show them. */
+export const splitNewsletter = (content: string) => splitTitleBlocks(parseBlocks(content) ?? []);
 
 type FormValues = z.infer<typeof formSchema>;
 export function CreateNewsletterForm({ organizationIds }: { organizationIds: string[] }) {
@@ -41,10 +53,17 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
 
   const formOptions: UseFormProps<FormValues> = {
     resolver: formResolver(formSchema),
-    defaultValues: { organizationIds, subject: '', roles: [], content: '' },
+    defaultValues: { organizationIds, roles: [], content: titleDocument(1) },
   };
 
   const form = useFormWithUnsaved<FormValues>(newsletterFormId, { formOptions });
+
+  // The editor reads its content once, at creation: a reset remounts it.
+  const [editorKey, setEditorKey] = useState(0);
+  const discard = () => {
+    form.reset();
+    setEditorKey((key) => key + 1);
+  };
 
   const {
     mutate: send,
@@ -67,59 +86,41 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
   const submit = (toSelf: boolean) =>
     form.handleSubmit(async (values) => {
       const { blocksToHTML } = await loadBlocknoteHelpers();
+      const { name, body } = splitNewsletter(values.content);
       // The selected organizations override those of restored unsaved values.
-      const body = { ...values, organizationIds, content: blocksToHTML(values.content) };
-      send({ body, query: { toSelf } });
+      send({ body: { ...values, organizationIds, subject: name, content: blocksToHTML(JSON.stringify(body)) }, query: { toSelf } });
     });
 
   const [content, roles] = useWatch({ control: form.control, name: ['content', 'roles'] });
-  const canSend = blocknoteHasContent(content) && roles.length > 0;
-  const sendingTest = isPending && variables?.query?.toSelf === true;
+  const canSend = blocknoteHasContent(JSON.stringify(splitNewsletter(content).body)) && roles.length > 0;
+  const sendingTest = isPending && variables.query?.toSelf === true;
 
   if (form.loading) return null;
 
   return (
     <FormProvider {...form}>
       <form noValidate onSubmit={submit(false)} className="flex flex-col gap-6 pt-6 pb-8">
-        {/* The subject is the message's title: neither draws a box, and both keep the side menu's gutter */}
-        <div className="flex flex-col">
-          <FormField
-            control={form.control}
-            name="subject"
-            render={({ field }) => (
-              <FormItem name="subject">
-                <FormLabel className="sr-only">{t('c:subject')}</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    placeholder={t('c:subject')}
-                    autoComplete="off"
-                    className="border-border h-auto rounded-none border-0 border-b bg-transparent pt-1 pb-3 pl-10 text-2xl font-semibold focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-2xl"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <LazyBlockNoteContentFormField
-            control={form.control}
-            name="content"
-            framed={false}
-            autoFocus
-            baseBlockNoteProps={{
-              id: `${appConfig.name}-blocknote-newsletter`,
-              ariaLabel: t('c:message'),
-              className: '[--bn-field-inset:2.5rem]',
-              // Newsletter images go to the public bucket under the system prefix, where email clients load them.
-              files: { organizationId: systemUploadPrefix },
-              upload: { mediaMode: 'public-no-attachment', templateId: 'newsletter' },
-              excludeBlockTypes: ['video', 'audio', 'file'],
-              // The fill status line states a description, which a newsletter is not.
-              showFillStatus: false,
-            }}
-          />
-        </div>
+        <LazyBlockNoteContentFormField
+          key={editorKey}
+          control={form.control}
+          name="content"
+          framed={false}
+          autoFocus
+          baseBlockNoteProps={{
+            id: `${appConfig.name}-blocknote-newsletter`,
+            ariaLabel: t('c:newsletter'),
+            titlePlaceholder: t('c:subject'),
+            // The message starts in the empty line below the subject
+            trailingBlock: true,
+            className: '[--bn-field-inset:2.5rem] [&>.bn-editor]:min-h-40',
+            // Newsletter images go to the public bucket under the system prefix, where email clients load them.
+            files: { organizationId: systemUploadPrefix },
+            upload: { mediaMode: 'public-no-attachment', templateId: 'newsletter' },
+            excludeBlockTypes: ['video', 'audio', 'file'],
+            // The fill status line states a description, which a newsletter is not.
+            showFillStatus: false,
+          }}
+        />
 
         <FormField
           control={form.control}
@@ -140,7 +141,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
             <SendIcon />
             {t('c:send_test_to_me')}
           </Button>
-          <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />
+          <CancelButton dirty={form.isDirty} onClick={discard} />
         </div>
       </form>
     </FormProvider>

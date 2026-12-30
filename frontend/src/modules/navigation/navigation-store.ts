@@ -22,7 +22,7 @@ interface NavigationStoreState {
   navSheetOpen: NavItemId | null;
   navSheetOrganizationId: string | null; // Organization the menu sheet holds alone; null while it lists every channel
   /** Closing keeps `navSheetOrganizationId`: the sheet leaves as it was. */
-  setNavSheetOpen: (navSheetOpen: NavItemId | null, organizationId?: string | null) => void;
+  setNavSheetOpen: (navSheetOpen: NavItemId | null, organizationId?: string) => void;
 
   lastOrganizationId: string | null; // Organization the menu sheet last held alone
 
@@ -32,7 +32,7 @@ interface NavigationStoreState {
   keepOpenPreference: boolean; // User preference behind keepNavOpen
   setKeepOpenPreference: (keepOpenPreference: boolean) => void;
 
-  activeSections: Record<string, boolean> | null; // Expanded state per section the user toggled, including hidden ones
+  activeSections: Record<string, boolean>; // Expanded state per section the user toggled, including hidden ones
   setSectionOpen: (sectionKey: string, open: boolean) => void;
 
   navSheetPanel: string | null; // Open bottom panel of a nav sheet; at most one
@@ -55,7 +55,7 @@ const initStore = {
   keepNavOpen: false, // Managed reactively by app-nav effect
   keepOpenPreference: false,
   floatingNavActive: false,
-  activeSections: null,
+  activeSections: {},
   navSheetPanel: null,
 } satisfies Partial<NavigationStoreState>;
 
@@ -92,14 +92,14 @@ export const useNavigationStore = create<NavigationStoreState>()(
             state.recentSelections = recentSelections.filter((entry) => entry.id !== id);
           });
         },
-        setNavSheetOpen: (navSheetOpen, organizationId = null) => {
+        setNavSheetOpen: (navSheetOpen, organizationId) => {
           set((state) => {
             state.navSheetOpen = navSheetOpen;
             if (!navSheetOpen) {
               state.navSheetPanel = null;
               return;
             }
-            state.navSheetOrganizationId = organizationId;
+            state.navSheetOrganizationId = organizationId ?? null;
             if (organizationId) state.lastOrganizationId = organizationId;
           });
         },
@@ -114,7 +114,7 @@ export const useNavigationStore = create<NavigationStoreState>()(
         },
         setSectionOpen: (sectionKey, open) => {
           set((state) => {
-            state.activeSections = { ...state.activeSections, [sectionKey]: open };
+            state.activeSections[sectionKey] = open;
           });
         },
         toggleNavSheetPanel: (panel) => {
@@ -125,14 +125,16 @@ export const useNavigationStore = create<NavigationStoreState>()(
         reset: () => set(initStore),
       })),
       {
-        // Version 1 kept recent selections per entity type, which start over; version 2 kept the words of a recent search alone
-        version: 3,
+        // Version 1 kept recent selections per entity type, which start over; version 2 kept the words of a recent search alone;
+        // version 3 held null before a section was toggled
+        version: 4,
         migrate: (persisted, version) => {
           const stored = isRecord(persisted) ? persisted : {};
           return {
             ...stored,
             recentSelections: version < 2 ? [] : stored.recentSelections,
             recentSearches: readWordsOnlySearches(stored.recentSearches),
+            activeSections: stored.activeSections ?? {},
           };
         },
         ...localUserPersist('navigation', (): LocalUserStore => useNavigationStore),

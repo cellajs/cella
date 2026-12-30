@@ -31,7 +31,7 @@ export const apiKeyParamSchema = serviceAccountParamSchema.extend({ apiKeyId: va
 
 export const serviceAccountSchema = z
   .object({
-    ...createSelectSchema(serviceAccountsTable).shape,
+    ...createSelectSchema(serviceAccountsTable).omit({ connectionId: true }).shape,
     ...auditShape,
     bindings: z.array(roleBindingSchema),
     /** The role of the account's one organization binding. */

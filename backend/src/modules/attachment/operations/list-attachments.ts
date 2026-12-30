@@ -20,26 +20,19 @@ export async function listAttachmentsOp(ctx: OrgContext, input: z.infer<typeof a
   const { q, orderBy, channelId, shared, kinds } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [listedProductsWhere(ctx, attachmentsTable, { includeTombstones: !!range })];
+  const listed = listedProductsWhere(ctx, attachmentsTable, { includeTombstones: !!range });
 
+  const filters: SQL[] = [];
   // A `channelId` narrows the read to rows at or below it, besides the read grants; the organization's own id narrows nothing.
-  const narrowed = !!channelId && channelId !== organizationId;
-  const belowWhere = narrowed ? rowsBelowWhere(attachmentsTable, 'attachment', channelId) : undefined;
+  const belowWhere = channelId === organizationId ? undefined : rowsBelowWhere(attachmentsTable, 'attachment', channelId);
   if (belowWhere) filters.push(belowWhere);
-  const sharedWhere = sharedQueryWhere(attachmentsTable, shared);
+  // The list's own filters stay out of a range fetch: a row that leaves one would never reach the caches.
+  const sharedWhere = range ? undefined : sharedQueryWhere(attachmentsTable, shared);
   if (sharedWhere) filters.push(sharedWhere);
-  if (kinds.length) filters.push(attachmentKindsWhere(kinds));
+  if (!range && kinds.length) filters.push(attachmentKindsWhere(kinds));
 
   const { items: rawItems, total } = await tenantRead(ctx, (readCtx) =>
-    findAttachmentsPage(readCtx, {
-      filters,
-      unfiltered: !narrowed && shared === undefined && kinds.length === 0,
-      q,
-      ...orderBy,
-      limit,
-      offset,
-      range,
-    }),
+    findAttachmentsPage(readCtx, { listed, filters, q, ...orderBy, limit, offset, range }),
   );
 
   return { items: projectTombstones('attachment', await withActorRefs(ctx, rawItems)), total };

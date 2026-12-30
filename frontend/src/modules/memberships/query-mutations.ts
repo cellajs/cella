@@ -133,13 +133,13 @@ export const useMemberUpdateMutation = () =>
 
       const context: MemberUpdateContext = { toastMessage: t('c:success.update_resource', { resource: t('c:membership') }) };
 
-      if (body?.hidden !== undefined) {
+      if (body.hidden !== undefined) {
         context.toastMessage = t(`c:success.${body.hidden ? 'hide' : 'show'}_resource`, { resource: t(`c:${channelType}`) });
-      } else if (body?.muted !== undefined) {
+      } else if (body.muted !== undefined) {
         context.toastMessage = t(`c:success.${body.muted ? 'mute' : 'unmute'}_resource`, { resource: t(`c:${channelType}`) });
-      } else if (body?.role) {
+      } else if (body.role) {
         context.toastMessage = t('c:success.update_resource', { resource: t('c:role') });
-      } else if (body?.displayOrder !== undefined) {
+      } else if (body.displayOrder !== undefined) {
         context.toastMessage = t('c:success.update_resource', { resource: t('c:order') });
       }
 
@@ -250,7 +250,7 @@ export const useChangeEntityRoleMutation = () =>
         }),
       );
 
-      const created = result.results?.[0];
+      const created = result.results.at(0);
       if (!created || !hasMemberSettings(created)) throw new Error('Failed to create membership');
       return created;
     },

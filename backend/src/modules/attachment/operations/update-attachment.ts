@@ -6,10 +6,8 @@ import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import {
@@ -18,6 +16,7 @@ import {
   attachmentBodies,
   type attachmentUpdateBodySchema,
 } from '#/modules/attachment/attachment-schema';
+import { toProductResponse, toProductResponses } from '#/modules/entities/operations/to-product-response';
 import { updateProductsOp } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
@@ -41,8 +40,7 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
 
   if (written) log.info('Attachment updated', { attachmentId: attachment.id });
 
-  // Writers resolved by id: the context carries an actor id, not a user row to stub from.
-  return withActorRef(ctx, servedRow(attachmentsTable, attachment));
+  return toProductResponse(ctx, attachmentsTable, attachment);
 }
 
 /**
@@ -77,11 +75,5 @@ export async function batchUpdateAttachmentsOp(
   items: z.infer<typeof attachmentBatchUpdateBodySchema>,
 ): Promise<{ results: AttachmentResponse[]; rejectedIds: string[] }> {
   const { results, rejectedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
-  return {
-    results: await withActorRefs(
-      ctx,
-      results.map((row) => servedRow(attachmentsTable, row)),
-    ),
-    rejectedIds,
-  };
+  return { results: await toProductResponses(ctx, attachmentsTable, results), rejectedIds };
 }

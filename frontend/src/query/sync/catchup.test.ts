@@ -421,7 +421,7 @@ describe('a durable signal heard live', () => {
 
     expect(channelDeleted.mock.calls).toEqual([
       [deleted, { missed: false }],
-      [{ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true }],
+      [{ type: 'channel.deleted', organizationId: 'org-1', jitterWindow: 0 }, { missed: true }],
     ]);
     expect(signalCounterOf('org-1', 'channel.deleted')).toBe(5);
   });
@@ -434,7 +434,7 @@ describe('a durable signal heard live', () => {
     await handleStreamCatchup(signalsResponse(5, 2));
     vi.useRealTimers();
 
-    expect(channelDeleted).toHaveBeenCalledExactlyOnceWith({ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true });
+    expect(channelDeleted).toHaveBeenCalledExactlyOnceWith({ type: 'channel.deleted', organizationId: 'org-1', jitterWindow: 0 }, { missed: true });
   });
 });
 

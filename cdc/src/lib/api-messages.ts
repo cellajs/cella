@@ -50,7 +50,7 @@ export interface ProductRow {
   rowData: CdcRowData;
   /** The row's assigned sequence number. */
   seq?: number;
-  movedFrom?: PermissionRowData | null;
+  movedFrom?: PermissionRowData;
 }
 
 /** Sends product rows, one message per place; throws on failure (each row carries its `seq` because org-wide ordering has gaps per place). */
@@ -80,7 +80,7 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[])
         changedFields: activity.changedFields,
         rowData: { id, createdBy, deletedAt, publishedAt },
         seq,
-        ...(movedFrom ? { movedFrom } : {}),
+        movedFrom,
       };
     }),
   };

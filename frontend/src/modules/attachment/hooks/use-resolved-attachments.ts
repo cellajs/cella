@@ -4,8 +4,8 @@ import i18n from 'i18next';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { getPendingUpload, PendingUploadError } from '~/modules/attachment/helpers/pending-uploads';
+import { PresignRejectedError } from '~/modules/attachment/helpers/presign-batch';
 import { type AttachmentMeta, resolveAttachmentUrl } from '~/modules/attachment/helpers/resolve-url';
-import { PresignRejectedError } from '~/modules/attachment/presign-batch';
 import { findAttachmentInCache } from '~/modules/attachment/query';
 import { productLink } from '~/modules/entities/product-link';
 
@@ -164,7 +164,7 @@ function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemDa
     name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,
-    description: item.description ?? cached?.description ?? null,
+    description: item.description ?? cached?.description,
     link: cached && productLink('attachment', cached),
   };
 }

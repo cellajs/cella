@@ -25,5 +25,7 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   /** Tool arrangement per slot, stored sparse: a missing slot renders the manifest defaults. */
   toolsConfig: jsonb().$type<ToolsConfig>().notNull().default({}),
   /** Root-first ID path, generated from the row's own id and its ancestor id columns. */
-  path: text().generatedAlwaysAs(sql.raw(channelPathSql(entityType))),
+  path: text()
+    .notNull()
+    .generatedAlwaysAs(sql.raw(channelPathSql(entityType))),
 });

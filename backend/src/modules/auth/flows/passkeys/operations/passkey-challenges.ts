@@ -63,7 +63,7 @@ export async function issuePasskeyChallenge(ctx: RequestContext, { purpose, user
   setAuthCookie(ctx, 'passkey-challenge', challenge, challengeLifetime);
 
   const passkeys = userId ? await findPasskeyCredentialsByUser(dbCtx, { userId }) : [];
-  const credentials = passkeys.map(({ credentialId, transports }) => (transports ? { id: credentialId, transports } : { id: credentialId }));
+  const credentials = passkeys.map(({ credentialId, transports }) => ({ id: credentialId, transports }));
   return { challenge, credentials };
 }
 
@@ -96,7 +96,7 @@ export async function verifyPasskeyRegistration(ctx: RequestContext, attestation
     credentialId: credential.id,
     publicKey: Buffer.from(credential.publicKey).toString('base64url'),
     counter: credential.counter,
-    transports: credential.transports?.length ? credential.transports : null,
+    transports: credential.transports,
     aaguid,
     attestationFormat: fmt,
     backupEligible: credentialDeviceType === 'multiDevice',

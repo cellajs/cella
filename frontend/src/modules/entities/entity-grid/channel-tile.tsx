@@ -142,7 +142,7 @@ export function ChannelTileStats() {
   const postTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }) && counts?.entities?.[type] !== undefined);
   const lastPostedAt = counts?.activity?.[appConfig.memberCountProductTypes[0]]?.created ?? null;
   const shownDate = lastPostedAt ? new Date(lastPostedAt) : entity.createdAt;
-  const dateText = dateShort(shownDate, appConfig.listDatePrecision);
+  const dateText = upperFirst(dateShort(shownDate, appConfig.listDatePrecision));
   const dateLabel = t(lastPostedAt ? 'c:last_post_on' : 'c:created_on', { date: dateFull(shownDate) });
 
   return (
@@ -154,7 +154,7 @@ export function ChannelTileStats() {
       {postTypes.length > 0 && <span aria-hidden="true">·</span>}
       <TooltipButton toolTipContent={dateLabel}>
         <span>
-          <span aria-hidden="true">{dateText && upperFirst(dateText)}</span>
+          <span aria-hidden="true">{dateText}</span>
           <span className="sr-only">{dateLabel}</span>
         </span>
       </TooltipButton>
@@ -252,7 +252,7 @@ export function ChannelTileMemberCount({ countRole }: ChannelTileMemberCountProp
   const entity = useTileEntity();
   const membership = entity.included?.counts?.membership;
   if (!membership) return null;
-  const memberCount = countRole ? (membership[countRole] ?? 0) : membership.total;
+  const memberCount = membership[countRole ?? 'total'];
 
   return (
     // As tall as the joined button beside it: a tile without that button keeps its height

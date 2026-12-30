@@ -11,10 +11,10 @@ export type ConfigSwitch =
 /** Whether a sign-in method is on; `enabledAuthMethods.includes` fails to typecheck for a method an app omits. */
 export const isAuthMethodEnabled = (method: BaseAuthMethods): boolean => appConfig.enabledAuthMethods.some((enabled) => enabled === method);
 
-/** Whether a switch is on in this app's config, read per call: tests change the config at runtime. */
+/** Whether every switch in `on` is on in this app's config, read per call: tests change the config at runtime. A route in a module with a switch holds two. */
 export function isSwitchOn(on: ConfigSwitch): boolean {
-  if ('service' in on) return appConfig.services[on.service].enabled;
-  if ('feature' in on) return appConfig.has[on.feature];
-  if ('product' in on) return !appConfig.switchedOffProductTypes.some((type) => type === on.product);
-  return isAuthMethodEnabled(on.authMethod);
+  if ('service' in on && !appConfig.services[on.service].enabled) return false;
+  if ('feature' in on && !appConfig.has[on.feature]) return false;
+  if ('product' in on && appConfig.switchedOffProductTypes.some((type) => type === on.product)) return false;
+  return !('authMethod' in on) || isAuthMethodEnabled(on.authMethod);
 }

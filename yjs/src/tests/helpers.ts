@@ -272,12 +272,12 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       await wait('findDocument');
       return read(key(doc));
     }),
-    seedDocument: vi.fn(async (doc: YjsDocKey, toSeed: (description: string | null) => YjsSeed) => {
+    seedDocument: vi.fn(async (doc: YjsDocKey, toSeed: (description: string) => YjsSeed) => {
       await wait('seedDocument');
       const k = key(doc);
       if (gone.has(k)) return null;
       if (!bases.has(k)) {
-        bases.set(k, toSeed(descriptions.get(k) ?? null).state);
+        bases.set(k, toSeed(descriptions.get(k) ?? '').state);
         seedIds.set(k, `gen-${++seeds}`);
       }
       return read(k);

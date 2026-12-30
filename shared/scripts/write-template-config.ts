@@ -154,7 +154,7 @@ export const appShapeLeaves: readonly TemplateLeaf[] = [
 export const appShapePermissionsEdit = {
   file: 'permissions-config.ts',
   from: "channels.organization.member({ create: 1, read: 1, update: 'own', delete: 'own' });",
-  to: 'channels.organization.member({ create: 1, read: 1, update: 0, delete: 0 });',
+  to: 'channels.organization.member({ create: 1, read: 1 });',
 } as const;
 
 /** One edit of the channel shape: `from` occurs once in `file`, a path from the repo root, and becomes `to`. */

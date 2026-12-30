@@ -14,8 +14,8 @@ import {
 import { unhandled } from 'shared/utils/unhandled';
 import { publishedWhere } from '#/db/utils/draft-rows';
 
-/** A channel row: its id and the id columns of the channels above it. */
-export type ChannelRow = { id: string } & Partial<ChannelIdColumns>;
+/** A channel row: its id, its creator and the id columns of the channels above it. */
+export type ChannelRow = { id: string; createdBy: string | null } & Partial<ChannelIdColumns>;
 
 /**
  * Grants as SQL over a table of `entityType` rows, the same match the engine makes for one row.

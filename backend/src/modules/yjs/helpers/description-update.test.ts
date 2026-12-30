@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { descriptionToUpdate, stateToBlocksJson } from './description-update';
 
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 const paragraph = (id: string, text: string) => ({
@@ -34,7 +34,7 @@ const merge = (...updates: (Uint8Array | null)[]) => Y.mergeUpdates(updates.filt
 
 describe('buildYjsSeed', () => {
   it('seeds one empty paragraph in one block group for no description', () => {
-    for (const none of [null, '', '[]']) {
+    for (const none of ['', '[]']) {
       const seed = seedState(none);
       expect(blockGroups(seed)).toBe(1);
       expect(JSON.parse(stateToBlocksJson(seed))).toMatchObject([{ type: 'paragraph', content: [] }]);
@@ -69,7 +69,7 @@ describe('buildYjsSeed', () => {
   });
 
   it('must not let two first writers on an empty seed create two block groups (D4)', () => {
-    const seed = seedState(null);
+    const seed = seedState('');
     const outside = descriptionToUpdate(seed, description(paragraph('a', 'from the outside write')));
     const client = descriptionToUpdate(seed, description(paragraph('b', 'typed by a client')));
     expect(blockGroups(merge(seed, outside, client))).toBe(1);
@@ -90,8 +90,8 @@ describe('descriptionToUpdate', () => {
 
   it('must not log an update for the description the document already holds', () => {
     expect(descriptionToUpdate(base, description(...blocks))).toBeNull();
-    expect(descriptionToUpdate(seedState(null), null)).toBeNull();
-    expect(descriptionToUpdate(seedState(null), '[]')).toBeNull();
+    expect(descriptionToUpdate(seedState(''), '')).toBeNull();
+    expect(descriptionToUpdate(seedState(''), '[]')).toBeNull();
   });
 
   it('must not drop an edit made concurrently in a block the write leaves as it is', () => {

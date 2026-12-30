@@ -16,6 +16,9 @@ export type QueryMeta = {
 /** For a query whose view shows a failure in place of its content: only a 429 still toasts, for its retry countdown. */
 export const inPlaceErrorMeta = (meta?: QueryMeta): QueryMeta => ({ ...meta, suppressGlobalErrorToast: ({ status }) => status !== 429 });
 
+/** For a mutation whose form shows a taken slug on its field, with `showTakenSlug`: `slug_exists` toasts nowhere else. */
+export const takenSlugMeta: QueryMeta = { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' };
+
 declare module '@tanstack/react-query' {
   interface Register {
     defaultError: ApiError | NetworkError;

@@ -38,7 +38,6 @@ describe('deriveAccessScopes', () => {
 describe('accessScopes.allows (the API key or access token mask)', () => {
   it('leaves an unscoped key untouched', () => {
     expect(accessScopes.allows(null, 'attachment', 'delete')).toBe(true);
-    expect(accessScopes.allows(undefined, 'organization', 'create')).toBe(true);
   });
 
   it('fails closed on an empty mask', () => {

@@ -1,6 +1,8 @@
 // review:unreviewed
 
+import { appConfig } from 'shared';
 import type { InsertNotificationModel } from '#/modules/notification/notification-db';
+import type { LtiPlatformSeed, LtiToolSeed } from './30-lti.seed';
 import type { NotificationsSeeded } from './55-notifications.seed';
 import type { ShowcaseSeeded } from './showcase.seed';
 
@@ -9,6 +11,15 @@ export const tenantCount = 100;
 
 /** Members the organizations seed gives each organization. */
 export const membersPerOrganization = 100;
+
+/**
+ * The LTI tools the lti seed installs with this app as platform: this app itself, launched from another tenant. For
+ * another Cella app on this machine, add its origin here and this app's origin to `ltiPlatforms` in its `seeds.app.ts`.
+ */
+export const ltiTools: LtiToolSeed[] = [{ origin: appConfig.origin, name: appConfig.name, channelType: 'organization' }];
+
+/** The LTI platforms the lti seed connects this app to as an LTI tool; another app there lists this one in its `ltiTools`. */
+export const ltiPlatforms: LtiPlatformSeed[] = [{ origin: appConfig.origin, name: appConfig.name }];
 
 /**
  * The app's own notifications; returns the rows it inserted. An app that returns rows fills the inboxes itself: the

@@ -69,8 +69,8 @@ export function useTenantsColumns() {
       resizable: true,
       minWidth: 120,
       placeholderValue: '-',
-      renderCell: ({ row }) => row.organization && <HighlightText text={row.organization.slug} />,
-      exportValue: (row) => row.organization?.slug,
+      renderCell: ({ row }) => <HighlightText text={row.organization.slug} />,
+      exportValue: (row) => row.organization.slug,
     },
     {
       // One action per row: join an organization or open one you are in; on mobile only its icon shows.
@@ -149,7 +149,7 @@ export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
   sheeter.getState().create(
     <div className="container w-full">
       <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
-        <UpdateTenantForm tenant={tenant} />
+        <UpdateTenantForm tenant={tenant} onSaved={() => sheeter.getState().remove(`${sheetIdPrefix}${tenant.id}`)} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
     </div>,

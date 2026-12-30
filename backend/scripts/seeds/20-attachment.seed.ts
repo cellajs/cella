@@ -55,7 +55,7 @@ export async function attachmentHomesIn(organizations: { id: string }[]): Promis
 export function seedAttachmentRecord(asset: SeedAsset, { organizationId, home }: AttachmentSeedHome, createdAt: string, createdBy: string) {
   const extIndex = asset.filename.lastIndexOf('.');
   const paragraphs = seedDescriptions[asset.filename];
-  const description = paragraphs ? textDescription(...paragraphs) : null;
+  const description = paragraphs ? textDescription(...paragraphs) : '';
   return {
     id: mockUuid(),
     entityType: 'attachment' as const,
@@ -69,7 +69,7 @@ export function seedAttachmentRecord(asset: SeedAsset, { organizationId, home }:
     updatedBy: createdBy,
     description,
     // The update operation derives keywords from the document
-    keywords: description ? deriveDescription(description).keywords : '',
+    keywords: deriveDescription(description).keywords,
     filename: asset.filename,
     name: extIndex > 0 ? asset.filename.slice(0, extIndex) : asset.filename,
     contentType: asset.contentType,

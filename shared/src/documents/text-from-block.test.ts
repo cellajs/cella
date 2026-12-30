@@ -135,4 +135,8 @@ describe('titleFromDocument', () => {
     expect(titleFromDocument('[]')).toBe('');
     expect(titleFromDocument(null)).toBe('');
   });
+
+  it('reads a null among the inlines of a stored block as no text', () => {
+    expect(titleFromDocument('[{"type":"heading","content":[null,{"type":"text","text":"Title"}]}]')).toBe('Title');
+  });
 });

@@ -102,8 +102,8 @@ class AttachmentUploadService {
 
   private async checkCloudAvailability(organizationId: string): Promise<'available' | 'unconfigured' | 'unreachable'> {
     try {
-      const token = await getUploadToken({ query: { templateId: 'attachment', organizationId } });
-      return token.params && token.signature ? 'available' : 'unconfigured';
+      const { signed } = await getUploadToken({ query: { templateId: 'attachment', organizationId } });
+      return signed ? 'available' : 'unconfigured';
     } catch {
       return 'unreachable';
     }

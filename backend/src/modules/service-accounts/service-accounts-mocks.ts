@@ -9,9 +9,11 @@ import { checksumOf } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountWithLastSeen } from '#/modules/service-accounts/service-accounts-queries';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
-export function mockServiceAccountResponse(key = 'serviceAccount:default'): WithActorRefs<ServiceAccountWithLastSeen> & { role: OrganizationRole } {
+type ServedAccount = Omit<ServiceAccountWithLastSeen, 'connectionId'>;
+
+export function mockServiceAccountResponse(key = 'serviceAccount:default'): WithActorRefs<ServedAccount> & { role: OrganizationRole } {
   const role = hierarchy.getLeastPrivilegedRole('organization');
-  const account = withFakerSeed<Omit<ServiceAccountWithLastSeen, 'createdBy' | 'updatedBy'>>(key, () => {
+  const account = withFakerSeed<Omit<ServedAccount, 'createdBy' | 'updatedBy'>>(key, () => {
     const organizationId = mockUuid();
     const createdAt = mockPastIsoDate();
     return {
@@ -21,7 +23,6 @@ export function mockServiceAccountResponse(key = 'serviceAccount:default'): With
       status: 'active',
       bindings: [{ channelType: 'organization', channelId: organizationId, organizationId, role }],
       oauthClientId: null,
-      connectionId: null,
       createdAt,
       updatedAt: createdAt,
       lastSeenAt: createdAt,

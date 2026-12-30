@@ -3,16 +3,12 @@
 import type { ProductEntityType } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { tenantWrite } from '#/db/tenant-transaction';
-import { servedRow, type UnservedColumnsOf } from '#/db/utils/served-columns';
-import { type WithActorRefs, withActorRef } from '#/modules/actors/actor-refs';
+import { type ProductResponse, toProductResponse } from '#/modules/entities/operations/to-product-response';
 import { type UpdatableTable, writeServerUpdate } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { resolveRowHome } from '#/permissions/product-home';
 import { type EntityModel, getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
-
-/** Product response returned by server-driven writes with hydrated actor refs. */
-export type ProductResponse = WithActorRefs<Omit<EntityModel<ProductEntityType>, UnservedColumnsOf<UpdatableTable>>>;
 
 /** Optional callback producing extra column updates; resolved ancestor columns take precedence on conflict. */
 type MoveValues = (
@@ -44,5 +40,5 @@ export async function moveProductOp(
   });
 
   if (written) log.info('Product moved', { entityType, id });
-  return withActorRef(ctx, servedRow(table, row));
+  return toProductResponse(ctx, table, row);
 }

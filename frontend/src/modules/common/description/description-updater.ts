@@ -10,7 +10,7 @@ import type { RowBase } from '~/query/lists/types';
 interface DescribedEntity {
   id: string;
   organizationId: string;
-  description: string | null;
+  description: string;
 }
 
 /** The update mutation's `mutate`: the editor awaits no save, and a failed save reports itself. */
@@ -29,7 +29,11 @@ export function saveDescription(
 }
 
 /** Views render the query cache, not the Y.Doc: this patch shows the edit until the relay's row arrives over SSE. */
-export function patchCollaborativeDescription(entityType: ProductEntityType, entity: DescribedEntity, description: string): void {
+export function patchCollaborativeDescription(
+  entityType: ProductEntityType,
+  entity: Pick<DescribedEntity, 'id' | 'organizationId'>,
+  description: string,
+): void {
   const keys = getEntityQueryKeys(entityType);
   const patch = { description, ...deriveDescriptionFields(entityType, description), updatedAt: new Date().toISOString() };
   writeKeepingInvalidated<RowBase>(keys.detail.byId(entity.id), (old) => old && { ...old, ...patch });

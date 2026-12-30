@@ -53,7 +53,7 @@ const { getCollab } = await import('../../collab/sessions');
 const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { buildYjsSeed } = await import('shared/documents/yjs-seed');
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 const baseOf = async (doc: YjsDocKey) => (await findDocument(doc))!.base;

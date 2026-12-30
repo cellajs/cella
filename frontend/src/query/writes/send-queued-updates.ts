@@ -37,7 +37,7 @@ export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
   /** Batch endpoint; when omitted, queued edits per row still fold into one single-row request. */
   many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
-  /** Predicate deciding whether `ops` can join a batch request (defaults to true). */
+  /** A further condition for `ops` to join a batch request; a description always goes alone. */
   batchable?: (ops: Row) => boolean;
 }
 
@@ -63,7 +63,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     return row;
   };
 
-  const joinsBatch = (ops: Row) => many !== undefined && (batchable?.(ops) ?? true);
+  const joinsBatch = (ops: Row) => many !== undefined && !('description' in ops) && (batchable?.(ops) ?? true);
   const run = sendAlone.has(variables) ? [] : collectRun(variables, context, joinsBatch);
   const others = run.flatMap(({ members }) => members).filter((member) => member !== variables);
   if (others.length === 0) return sendSingle();

@@ -134,7 +134,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
                 <ul>
                   <MenuSheetItemsListEdit
                     entityType={item.submenu[0].entityType}
-                    items={item.submenu ?? []}
+                    items={item.submenu}
                     group="active"
                     prepareHide={prepareSubitemHide}
                     isSubmenu
@@ -149,7 +149,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
                   mode={{ type: 'edit', dropItems: item.submenu }}
                   movesWithRow
                 >
-                  <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu ?? []} group="hidden" isSubmenu />
+                  <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu} group="hidden" isSubmenu />
                 </MenuSheetHiddenGroup>
                 {!!archivedSubitemCount && (
                   <MenuSheetHiddenGroup
@@ -162,7 +162,7 @@ export function MenuSheetDraggableItem({ item, siblings, listItems, isSubitem, i
                     mode={{ type: 'edit' }}
                     movesWithRow
                   >
-                    <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu ?? []} group="archived" isSubmenu />
+                    <MenuSheetItemsListEdit entityType={item.submenu[0].entityType} items={item.submenu} group="archived" isSubmenu />
                   </MenuSheetHiddenGroup>
                 )}
               </div>

@@ -125,12 +125,12 @@ describe('sendProductMessagesToApi', () => {
   });
 
   it('carries where a moved row was on that row alone', () => {
-    const moved = { ...inOrg('org-b', 11), movedFrom: { id: 'entity-11', organizationId: 'org-a' } };
+    const moved = { ...inOrg('org-b', 11), movedFrom: { id: 'entity-11', organizationId: 'org-a', createdBy: null } };
     sendProductMessagesToApi('attachment', [inOrg('org-b', 10), moved]);
 
     const [unmoved, movedRow] = sent()[0].rows;
-    expect(unmoved).not.toHaveProperty('movedFrom');
-    expect(movedRow.movedFrom).toEqual({ id: 'entity-11', organizationId: 'org-a' });
+    expect(unmoved.movedFrom).toBeUndefined();
+    expect(movedRow.movedFrom).toEqual({ id: 'entity-11', organizationId: 'org-a', createdBy: null });
   });
 
   it('sends deleted rows, which hold no seq', () => {

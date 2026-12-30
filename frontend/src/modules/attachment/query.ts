@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { QueryCacheNotifyEvent, UseMutationOptions } from '@tanstack/react-query';
+import type { QueryCacheNotifyEvent } from '@tanstack/react-query';
 import { mutationOptions, queryOptions, skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
@@ -50,15 +50,11 @@ import { existingRows } from '~/query/lists/infinite-query-options';
 import { readWholeList } from '~/query/lists/read-whole-list';
 import { syncStaleTime } from '~/query/lists/sync-stale-state';
 import { syncedListOptions } from '~/query/lists/synced-list-options';
-import type { OrgRow } from '~/query/lists/types';
-import { writeRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { ListFilters, MutationData, QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
-import { createEntityError } from '~/query/writes/entity-error';
-import { invalidateIfLastMutation, syncWriteOptions } from '~/query/writes/mutation-queue';
 import { registerVariablesUpgrade } from '~/query/writes/mutation-variables';
-import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
+import { productCreateOptions } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
 import { productUpdateOptions, productUpdateVariables, writeReturnedRow } from '~/query/writes/product-update';
 import { withVariablesFrom } from '~/query/writes/with-variables-from';
@@ -70,11 +66,6 @@ registerEntityQueryKeys(keys, ({ organizationId, channelId, query }) =>
   listAttachments({ path: { organizationId }, query: { ...query, channelId } }),
 );
 export const attachmentQueryKeys = keys;
-
-const handleError = createEntityError('attachment');
-
-/** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
-const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
 export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(
@@ -169,35 +160,18 @@ export function useGroupAttachments(organizationId: string | undefined, groupId:
   return data ?? null;
 }
 
-type CreateData = Awaited<ReturnType<typeof createAttachmentsMutationFn>>;
 type ShareData = Awaited<ReturnType<typeof shareAttachmentMutationFn>>;
 
-/** Callbacks read the organization from the variables: `onMutate` does not run again on an offline replay. */
-export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, CreateAttachmentVars, { optimisticAttachments: OrgRow[] }> = {
-  mutationKey: keys.create,
-  ...syncWriteOptions,
-  mutationFn: createAttachmentsMutationFn,
-  onMutate: ({ organizationId, data }) => {
-    const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, organizationId }));
-    writeRows(optimisticAttachments);
-    return { optimisticAttachments };
-  },
-  onError: (error, { organizationId }, context) => {
-    handleError('create', error);
-    removeCreatedRows('attachment', organizationId, context?.optimisticAttachments);
-  },
-  onSuccess: ({ results }, { organizationId }, context) =>
-    writeCreatedRows('attachment', organizationId, { stored: results, optimistic: context?.optimisticAttachments }),
-  onSettled: (_data, error, variables) => {
-    if (error) invalidateOrgLists(variables.organizationId);
-  },
-};
+export const attachmentCreateOptions = productCreateOptions({
+  keys,
+  send: createAttachmentsMutationFn,
+  optimisticRow: (row) => createOptimisticRow(zAttachment, row),
+});
 
 const attachmentUpdateOptions = productUpdateOptions({
   keys,
   single: updateAttachmentMutationFn,
   many: batchUpdateAttachmentsMutationFn,
-  batchable: (ops) => !('description' in ops),
 });
 
 export const attachmentDeleteOptions = productDeleteOptions({ keys, send: deleteAttachmentsMutationFn });

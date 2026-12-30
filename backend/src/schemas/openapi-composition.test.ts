@@ -46,6 +46,6 @@ describe('OpenAPI composition conventions', () => {
   });
 
   it('uses nullable type arrays for inline primitives and objects', () => {
-    expect(schemas).toMatchObject({ UploadToken: { properties: { params: { type: ['object', 'null'] } } } });
+    expect(schemas).toMatchObject({ UploadToken: { properties: { signed: { type: ['object', 'null'] } } } });
   });
 });

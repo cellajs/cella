@@ -234,6 +234,7 @@ export const channelListQuerySchema = listQuerySchema.extend({
 export const nestedChannelListShape = {
   organizationId: validIdSchema.optional(),
   includeArchived: booleanTransformSchema,
+  onlyArchived: booleanTransformSchema.describe('Lists archived channels alone, whatever `includeArchived` says.'),
   scope: z
     .enum(['memberships', 'organization'])
     .default('memberships')

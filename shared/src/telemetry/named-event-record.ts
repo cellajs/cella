@@ -2,13 +2,13 @@
 
 import { type Attributes, type Context, type LogRecord, SeverityNumber } from '@opentelemetry/api';
 
-/** The ids a named event holds, null for one it has none of. Never an email address, a name or an IP address. */
+/** The ids a named event holds; a null or undefined one is left out. Never an email address, a name or an IP address. */
 export interface NamedEventIds {
   /** The tenant's kind, by which a monitor counts the events of a live tenant alone. */
-  tenantKind: string | null;
-  organizationId: string | null;
-  userId: string | null;
-  requestId: string | null;
+  tenantKind: string | null | undefined;
+  organizationId: string | null | undefined;
+  userId: string | null | undefined;
+  requestId: string | null | undefined;
 }
 
 export interface NamedEvent {
@@ -34,6 +34,6 @@ export function namedEventRecord({ type, split, ids, at, context }: NamedEvent):
     'request.id': requestId,
   };
   const attributes: Attributes = { 'event.split_by': split.key };
-  for (const [key, value] of Object.entries(named)) if (value !== null) attributes[key] = value;
+  for (const [key, value] of Object.entries(named)) if (value != null) attributes[key] = value;
   return { eventName: type, body: type, severityNumber: SeverityNumber.INFO, severityText: 'info', timestamp: at, attributes, context };
 }

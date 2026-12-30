@@ -45,7 +45,7 @@ export function SessionsList() {
             className="-mr-2"
             variant="ghost"
             size="sm"
-            loading={isPending && variables?.length === revocable.length}
+            loading={isPending && variables.length === revocable.length}
             onClick={() => handleRevoke(revocable.map((session) => session.id))}
           >
             <LogOutIcon />
@@ -62,7 +62,7 @@ export function SessionsList() {
               isCurrentDevice={isCurrentDevice(session)}
               showNewDevice={newDeviceIds.has(session.id)}
               onRevoke={handleRevoke}
-              loading={isPending && variables?.includes(session.id)}
+              loading={isPending && variables.includes(session.id)}
             />
           )}
           initialDisplayCount={3}

@@ -1,6 +1,6 @@
 // review:unreviewed
 
 import type { z } from 'zod';
-import type { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
+import type { tenantsSearchSchema } from '~/modules/tenants/search-params-schemas';
 
-export type TenantsRouteSearchParams = z.infer<typeof tenantsRouteSearchParamsSchema>;
+export type TenantsSearch = z.infer<typeof tenantsSearchSchema>;

@@ -31,7 +31,7 @@ async function enqueue(attachments: Attachment[], organizationId: string): Promi
       const existing = existingById.get(attachment.id);
 
       if (existing) {
-        if ((existing.fileReplacedAt ?? null) !== attachment.fileReplacedAt) replaced.push(attachment);
+        if (existing.fileReplacedAt !== attachment.fileReplacedAt) replaced.push(attachment);
         else if (existing.status === 'failed' && existing.attempts < config.downloadRetryAttempts) revivedIds.push(attachment.id);
         continue;
       }
@@ -79,7 +79,7 @@ async function addNew(entries: DownloadQueueEntry[]): Promise<void> {
 async function transition(id: string, to: DownloadStatus, fileReplacedAt?: string | null): Promise<void> {
   try {
     await attachmentsDb.downloadQueue.update(id, (entry) => {
-      if (fileReplacedAt !== undefined && (entry.fileReplacedAt ?? null) !== fileReplacedAt) return;
+      if (fileReplacedAt !== undefined && entry.fileReplacedAt !== fileReplacedAt) return;
       if (to === 'downloading' && entry.status === 'pending') entry.attempts += 1;
       entry.status = to;
     });

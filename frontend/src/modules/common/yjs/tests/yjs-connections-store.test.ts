@@ -633,11 +633,11 @@ describe('yjs connection with the store: boot resume', () => {
 describe('yjs connection with the store: offline seed', () => {
   const paragraph = (text: string) =>
     JSON.stringify([{ id: 'p1', type: 'paragraph', props: {}, content: [{ type: 'text', text, styles: {} }], children: [] }]);
-  const seedOf = (entityId: string, description: string | null) => buildYjsSeed({ entityType: 'attachment', entityId }, description);
+  const seedOf = (entityId: string, description: string) => buildYjsSeed({ entityType: 'attachment', entityId }, description);
   const fragmentText = (doc: Y.Doc) => doc.getXmlFragment(yjsFragmentName).toString();
 
   /** Mounts an editor's connection as the editor's component does offline: no token, and the cached description to seed from. */
-  async function mountOffline(entityId: string, description: string | null, opts: { token?: string } = {}) {
+  async function mountOffline(entityId: string, description: string, opts: { token?: string } = {}) {
     if (opts.token) tokens.set(entityId, opts.token);
     let latest: Hook = null;
     const Harness = () => {

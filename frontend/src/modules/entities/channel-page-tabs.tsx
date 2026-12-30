@@ -6,6 +6,7 @@ import { appConfig } from 'shared';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import type { PageHeaderContent } from '~/modules/common/page/header';
 import { PageTabNav } from '~/modules/common/page/tab-nav';
+import { requireChannelTabsRouteId } from '~/modules/common/page/tab-routes';
 import { ScrollReset } from '~/modules/common/scroll-reset';
 import { RouteTabSheet } from '~/modules/entities/tab-sheet';
 import { type TabsChannel, useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
@@ -17,13 +18,12 @@ const LtiFrames = lazyNamed(() => import('~/modules/lti-platform/lti-frames'), '
 interface ChannelPageTabsProps {
   /** The page's header, whose entity is the channel. */
   header: PageHeaderContent & { entity: TabsChannel };
-  /** The channel's layout route, whose children are its tabs. */
-  parentRouteId: string;
 }
 
 /** A channel page's tab bar, the tab it shows, its LTI tabs' frames and a More menu tab opened over it as a sheet. */
-export function ChannelPageTabs({ header, parentRouteId }: ChannelPageTabsProps) {
+export function ChannelPageTabs({ header }: ChannelPageTabsProps) {
   const channel = header.entity;
+  const parentRouteId = requireChannelTabsRouteId(channel.entityType);
   const tabOptions = useChannelTabOptions(channel);
 
   return (

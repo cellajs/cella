@@ -16,7 +16,7 @@ export interface ConditionActor {
 }
 
 /** The row fields a condition reads. */
-export type RowForCondition = { createdBy?: string | null } & Record<string, unknown>;
+export type RowForCondition = { createdBy: string | null } & Record<string, unknown>;
 
 /** The row a condition reads: the row's fields and its `createdBy`. */
 export const conditionRowOf = (row: RowToCheck): RowForCondition => ({ ...row.fields, createdBy: row.createdBy });
@@ -28,7 +28,7 @@ export const isRowCondition = (value: unknown): value is RowConditionName => val
 export function matchesRowCondition(name: RowConditionName, row: RowForCondition, actor: ConditionActor): boolean {
   switch (name) {
     case 'own':
-      return !!actor.actorId && !!row.createdBy && row.createdBy === actor.actorId;
+      return !!actor.actorId && row.createdBy === actor.actorId;
     // A signed-in actor never reads through a share; the engine's draft rule keeps a draft from a visitor.
     case 'shared':
       return !actor.actorId && !!actor.linkCode && row.shared === true && row.linkCode === actor.linkCode && shareIsActive(row);

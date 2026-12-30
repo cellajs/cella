@@ -1,14 +1,9 @@
 // review:unreviewed
 
+import { attachmentDialogParam, attachmentGroupParam } from '~/modules/attachment/search-params-schemas';
 import type { DialogData } from '~/modules/common/dialoger/dialoger-store';
 import { getRouter } from '~/routes/-router-instance';
 import { tw } from '~/utils/tw';
-
-/** Search param with the open attachment's id; its presence opens the dialog. */
-export const attachmentDialogParam = 'attachmentDialogId';
-
-/** Search param with the upload group the dialog pages through. */
-export const attachmentGroupParam = 'groupId';
 
 /** Dialog id of the URL-driven viewer; a stable id keeps carousel navigation from recreating the dialog. */
 export const attachmentUrlDialogId = 'attachment-url-dialog';

@@ -9,7 +9,7 @@ import Url from '@uppy/url';
 import Webcam, { type WebcamOptions } from '@uppy/webcam';
 import { t } from 'i18next';
 // biome-ignore lint/style/noRestrictedImports: runtime token fetcher inside Uppy assembly callback; not eligible for a React Query hook.
-import { getUploadToken, type UploadToken } from 'sdk';
+import { getUploadToken } from 'sdk';
 import { appConfig } from 'shared';
 import { transloaditService } from 'shared/upload-templates';
 import { uploadStorage } from 'shared/upload-visibility';
@@ -26,16 +26,14 @@ import { getLocalUserDb } from '~/query/local-user-db';
 
 /** Stores each blob in IndexedDB before it uploads; a public template rejects files while it cannot upload. */
 export async function createUppy(restrictions: UploadRestrictions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> {
-  let cloudToken: UploadToken | null = null;
   let hasCloudUpload = false;
   // `local-only` means the server has no cloud storage; offline or a failed token request leaves `pending`.
   let localStatus: UploadStatus = appConfig.has.uploads ? 'pending' : 'local-only';
 
   try {
     if (appConfig.has.uploads && onlineManager.isOnline()) {
-      cloudToken = await getUploadToken({ query: tokenQuery });
-      // Transloadit is configured only when both params and signature come back
-      hasCloudUpload = !!(cloudToken?.params && cloudToken?.signature);
+      const { signed } = await getUploadToken({ query: tokenQuery });
+      hasCloudUpload = signed !== null;
       if (!hasCloudUpload) localStatus = 'local-only';
     }
   } catch (error) {
@@ -106,7 +104,7 @@ export async function createUppy(restrictions: UploadRestrictions, tokenQuery: U
     });
 
     uppy.on('transloadit:assembly-error', async (assembly, error) => {
-      await recordUploadsFailed(assembly, error?.message || 'Upload failed');
+      await recordUploadsFailed(assembly, error.message || 'Upload failed');
     });
   }
 

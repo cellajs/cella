@@ -4,14 +4,14 @@ import { configurePermissions } from '../src/permissions/policy-matrix.ts';
 import { unhandled } from '../src/utils/unhandled.ts';
 import { hierarchy } from './hierarchy-config.ts';
 
-// Access policies per entity type: `1` = allowed, `0`/omitted = denied (@see cella/docs/PERMISSIONS.md).
+// Access policies per entity type, in hierarchy order. An omitted action is denied, `({})` denies all (@see cella/docs/PERMISSIONS.md).
 
 export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(hierarchy.allTypes, ({ entityType, channels, visitorView }) => {
   switch (entityType) {
     case 'organization':
       // Org creation is gated by tenant quota, not this policy.
       channels.organization.admin({ read: 1, update: 1, delete: 1 });
-      channels.organization.member({ read: 1, update: 0, delete: 0 });
+      channels.organization.member({ read: 1 });
       break;
     case 'attachment':
       visitorView();

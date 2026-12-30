@@ -16,7 +16,7 @@ export const foldText = (text: string): string => text.toLowerCase().normalize('
 const maxTerms = 10;
 
 /** The folded terms of a query, the words between its spaces and commas: its first `maxTerms` distinct ones. */
-export const parseTerms = (query: string | null | undefined): string[] =>
+export const parseTerms = (query: string | undefined): string[] =>
   [
     ...new Set(
       foldText(query ?? '')

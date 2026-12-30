@@ -12,6 +12,7 @@ const idOf = Object.fromEntries(hierarchy.channelTypes.map((type) => [type, gene
 
 const channelRowOf = (channelType: ChannelEntityType) => ({
   id: idOf[channelType],
+  createdBy: null,
   ...Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((level) => [entityIdColumnKey(level), idOf[level]])),
 });
 

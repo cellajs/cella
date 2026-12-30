@@ -1,0 +1,83 @@
+// review:unreviewed
+
+import { appConfig, type ChannelEntityType, type ProductEntityType } from 'shared';
+import { type BundleEntry, relativeHref, safeFileName } from 'shared/bundle/entries';
+import { countDescriptionBlocks } from 'shared/documents/derive-description-core';
+import { type DescriptionBlock, inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
+import { asRecord, isRecord } from 'shared/utils/as-record';
+import { getChannelModule, getProductModule } from '~/lib/entity-modules';
+import { blocksToMarkdown, escapeMarkdownText } from '~/modules/bundle/helpers/blocks-to-markdown';
+import type { BundleSection, BundleSectionContext } from '~/modules/bundle/types';
+import type { RowBase } from '~/query/lists/types';
+
+// An existing row's tombstone fields are empty
+const syncFields = new Set(['stx', 'seq', 'deletedAt', 'deletedBy']);
+
+// Fields a read adds for its reader: `included` holds their membership, the counts and the members
+const channelReaderFields = new Set(['included', 'organizationSlug']);
+
+const withoutKeys = (row: RowBase, ...sets: ReadonlySet<string>[]) =>
+  Object.fromEntries(Object.entries(asRecord(row)).filter(([key]) => !sets.some((set) => set.has(key))));
+
+const attachmentColumns = (entityType: BundleSectionContext['entityType']) =>
+  appConfig.productEmbeddings
+    .filter(({ hostProductType, embeddedProductType }) => hostProductType === entityType && embeddedProductType === 'attachment')
+    .map(({ hostColumn }) => hostColumn);
+
+const idsIn = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.flatMap((item) => (typeof item === 'string' ? [item] : isRecord(item) && typeof item.id === 'string' ? [item.id] : []))
+    : [];
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+const descriptionBlocks = (fields: Record<string, unknown>) => (typeof fields.description === 'string' ? parseBlocks(fields.description) : null);
+
+const heldFileIds = (entityType: BundleSectionContext['entityType'], fields: Record<string, unknown>, blocks: DescriptionBlock[] | null) =>
+  new Set([
+    ...(blocks ? countDescriptionBlocks(blocks).attachments : []),
+    ...attachmentColumns(entityType).flatMap((column) => idsIn(fields[column])),
+  ]);
+
+export function fileIdsOf(entityType: ProductEntityType, row: RowBase): string[] {
+  const fields = asRecord(row);
+  return [...heldFileIds(entityType, fields, descriptionBlocks(fields))];
+}
+
+export const defaultBundleSection: BundleSection = {
+  version: 1,
+  record: (row) => withoutKeys(row, syncFields),
+  documents,
+};
+
+function documents(row: RowBase, { folder, entityType, file }: BundleSectionContext): BundleEntry[] {
+  const fields = asRecord(row);
+  const blocks = descriptionBlocks(fields);
+  const files = [...heldFileIds(entityType, fields, blocks)].flatMap((attachmentId) => file(attachmentId) ?? []);
+
+  const name = typeof fields.name === 'string' ? oneLine(fields.name) : '';
+  if (!name || !blocks) return files;
+
+  const path = `${folder}/${safeFileName(name)}.md`;
+  const [title] = blocks;
+  // A title document holds the name in its first block, whose children stay
+  const body =
+    oneLine(inlineTextFromBlock(title)) === name ? [...(Array.isArray(title?.children) ? title.children : []), ...blocks.slice(1)] : blocks;
+  const markdown = blocksToMarkdown(body, (attachmentId) => {
+    const entry = file(attachmentId);
+    return entry && relativeHref(path, entry.path);
+  });
+  const text = [`---\nid: ${JSON.stringify(row.id)}\n---`, `# ${escapeMarkdownText(name)}`, markdown].filter(Boolean).join('\n\n');
+  return [{ path, text: `${text}\n` }, ...files];
+}
+
+export const getBundleSection = (entityType: ProductEntityType): BundleSection => getProductModule(entityType)?.bundleSection ?? defaultBundleSection;
+
+export const defaultChannelBundleSection: BundleSection = {
+  version: 1,
+  record: (row) => withoutKeys(row, syncFields, channelReaderFields),
+  documents: () => [],
+};
+
+export const getChannelBundleSection = (entityType: ChannelEntityType): BundleSection =>
+  getChannelModule(entityType)?.bundleSection ?? defaultChannelBundleSection;

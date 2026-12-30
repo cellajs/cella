@@ -13,15 +13,17 @@ interface OpenEditSheetOptions {
   formId: string;
   resource: TKey;
   triggerRef: TriggerRef;
-  children: ReactNode;
+  /** `close` closes the sheet, for a form's `onSaved`. */
+  children: (close: () => void) => ReactNode;
 }
 
 export function openEditSheet({ id, formId, resource, triggerRef, children }: OpenEditSheetOptions) {
   const title = i18n.t('c:edit_resource', { resource: i18n.t(resource) });
+  const { create, remove } = sheeter.getState();
 
-  sheeter.getState().create(
+  create(
     <div className="container w-full">
-      <ToolCard className="mb-20">{children}</ToolCard>
+      <ToolCard className="mb-20">{children(() => remove(id))}</ToolCard>
     </div>,
     { id, triggerRef, side: 'right', title: <UnsavedBadge title={title} formId={formId} /> },
   );

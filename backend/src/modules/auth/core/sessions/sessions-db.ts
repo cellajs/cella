@@ -85,7 +85,7 @@ export const sessionsTable = defineTable(
 /** The columns of {@link SessionFacts}. */
 export const sessionFactColumns = pick(sessionsTable, ['id', 'userId', 'kind', 'authMethod', 'connectionId', 'createdAt', 'expiresAt']);
 
-/** A session row as a response carries it. */
+/** A session row without its secrets. */
 export type SessionModel = Omit<typeof sessionsTable.$inferSelect, UnservedColumnsOf<typeof sessionsTable>>;
 
 /** What the guards know about a session: fixed when it was created, so the auth cache may hold them until it ends. */

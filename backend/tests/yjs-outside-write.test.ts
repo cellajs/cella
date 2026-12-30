@@ -29,7 +29,7 @@ import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-h
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });

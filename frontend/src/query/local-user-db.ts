@@ -41,7 +41,7 @@ export interface YDocEntry extends YjsDocKey {
   /** Seed id announced by the relay; a mismatch indicates a server reseed. */
   seedId: string;
   /** Offline seed base description for rebasing edits after a reseed. */
-  seed?: { description: string | null };
+  seed?: { description: string };
   /** 1 while any `local` update row remains (kept as `unsynced` in storage). */
   unsynced: 0 | 1;
   /** Total stored bytes (base + updates) for eviction budgeting. */
@@ -103,7 +103,7 @@ export class LocalUserDatabase extends Dexie {
   constructor(userId: string) {
     super(dbName(userId));
     // Upgrades drop undeclared tables/indexes while preserving remaining data.
-    this.version(5).stores({
+    const version = this.version(6).stores({
       kv: 'key',
       queries: 'id',
       meta: 'key',
@@ -113,6 +113,15 @@ export class LocalUserDatabase extends Dexie {
       yDocStates: '[entityType+entityId]',
       yDocUpdates: '++id, [entityType+entityId]',
       unsaveableYDocs: '++id, [entityType+entityId]',
+    });
+    // Version 5 left `fileReplacedAt` out for a file as uploaded.
+    version.upgrade(async (tx) => {
+      for (const table of ['blobs', 'downloadQueue']) {
+        await tx
+          .table<{ fileReplacedAt?: string | null }>(table)
+          .filter((row) => row.fileReplacedAt === undefined)
+          .modify({ fileReplacedAt: null });
+      }
     });
 
     // Unbind on cross-tab database deletion (hard sign-out) to prevent late writes recreating it; keep Dexie default on version upgrades.

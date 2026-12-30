@@ -231,7 +231,6 @@ export const config = {
     members: 40,
     organizations: 40,
     submissions: 40,
-    attachments: 40,
     invitations: 20,
   },
 

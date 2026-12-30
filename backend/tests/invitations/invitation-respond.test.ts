@@ -121,7 +121,7 @@ describe('Invitation response', async () => {
 
     const declinedInvitations = await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id!));
     expect(declinedInvitations).toHaveLength(1);
-    expect(declinedInvitations[0].declinedAt).toBeDefined();
+    expect(declinedInvitations[0].status).toBe('declined');
   });
 
   it('responds to a declining invitee with the organization as a channel base, without its settings or writers', async () => {

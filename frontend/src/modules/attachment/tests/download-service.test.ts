@@ -16,8 +16,8 @@ vi.mock('shared', async (importOriginal) => {
   const localBlobStorage = { ...actual.appConfig.localBlobStorage, allowedContentTypes: [], excludedContentTypes: ['video/*'] };
   return { ...actual, appConfig: { ...actual.appConfig, localBlobStorage } };
 });
-vi.mock('~/modules/attachment/presign-batch', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/attachment/presign-batch')>()),
+vi.mock('~/modules/attachment/helpers/presign-batch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/attachment/helpers/presign-batch')>()),
   getPresignedUrlBatched: vi.fn(async (id: string, variant: string) => `https://storage.test/${id}/${variant}`),
 }));
 const { bindLocalUserDb } = await import('~/query/local-user-db');
@@ -82,6 +82,7 @@ describe('download service', () => {
       source: 'download',
       uploadStatus: 'uploaded',
       storedAt: new Date(),
+      fileReplacedAt: null,
     });
     await attachmentsDb.downloadQueue.add(makeQueueEntry({ id: 'att-1', status: 'downloaded' }));
 
@@ -187,6 +188,7 @@ describe('download service', () => {
         source: 'download',
         uploadStatus: 'uploaded',
         storedAt: new Date(),
+        fileReplacedAt: null,
       });
     }
     const found = await attachmentStorage.createBlobUrlWithVariant('att-chain', asked, true);

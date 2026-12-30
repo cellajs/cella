@@ -59,7 +59,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
     await recordAct(mfaRequired ? 'auth.mfa_enabled' : 'auth.mfa_disabled', {
       outcome: 'success',
       subject: { entityType: 'user', id: user.id },
-      details: { factor: factor ?? null },
+      details: { factor },
     });
   }
 

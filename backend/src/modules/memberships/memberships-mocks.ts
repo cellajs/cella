@@ -92,14 +92,14 @@ function generateMembershipBase(options: MockMembershipBaseOptions = {}): Member
   } as MembershipRowBase;
 }
 
-/** The membership a channel's response mock includes: its type and ancestor ids are the mocked row's own. */
+/** The membership a channel's response mock includes: its type and ancestor ids are the mocked row's own, a null one included. */
 export function mockMembershipOf(key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase {
   const { entityType: channelType, id: channelId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
     const columnKey = entityIdColumnKey(ancestor);
     const ancestorId = channel[columnKey];
-    if (ancestorId) channelIds[columnKey] = ancestorId;
+    if (ancestorId !== undefined) channelIds[columnKey] = ancestorId;
   }
   return mockMembershipBase(key, { channelType, channelId, channelIds });
 }
@@ -118,7 +118,6 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
       role: base.role,
       status: 'pending',
       statusChangedAt: createdAt,
-      declinedAt: null,
       emailedAt: createdAt,
       createdAt,
       createdBy: mockUuid(),

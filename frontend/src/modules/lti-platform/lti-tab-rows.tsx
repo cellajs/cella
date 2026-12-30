@@ -86,7 +86,7 @@ function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
   const link = row.tab.resourceLink;
   if (!link) return null;
 
-  const audience = (isPending && variables?.body.audience) || link.audience;
+  const audience = (isPending && variables.body.audience) || link.audience;
   const path = { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id };
   const id = `lti-tab-audience-${link.id}`;
   const choose = (next: LtiAudience) => next !== audience && update({ path, body: { audience: next } });

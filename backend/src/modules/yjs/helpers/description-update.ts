@@ -9,7 +9,7 @@ import * as Y from 'yjs';
  * @returns The `update` event, null when nothing changes; a state-vector diff would add the delete set to every write.
  * @throws When the description does not convert.
  */
-export function descriptionToUpdate(state: Uint8Array | null, description: string | null): Uint8Array | null {
+export function descriptionToUpdate(state: Uint8Array | null, description: string): Uint8Array | null {
   const blocks = parseDescription(description);
   const yDoc = new Y.Doc();
   try {

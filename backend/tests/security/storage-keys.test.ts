@@ -251,7 +251,7 @@ describe('Attachment storage keys', async () => {
     const link = (id: string, keys: { original: string; preview?: string }, cookie = attacker.sessionCookie) =>
       call(linkAttachmentKeys, {
         path: { organizationId: attacker.organization.id, attachmentId: id },
-        body: { keys },
+        body: { keys, convertedContentType: null },
         headers: { ...defaultHeaders, Cookie: cookie },
       });
 

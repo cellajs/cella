@@ -113,13 +113,13 @@ export const textFileTypes: Record<string, string> = {
 };
 
 /** The content type a file name's extension gives a text format; undefined for any other name. */
-export function textFileTypeOf(name?: string | null): string | undefined {
+export function textFileTypeOf(name?: string): string | undefined {
   const { extension } = splitFileName(name ?? '');
   return Object.hasOwn(textFileTypes, extension) ? textFileTypes[extension] : undefined;
 }
 
 /** A file's kind by its name for a text format, else by its content type; `file` when neither matches. */
-export function fileKindOf(contentType?: string | null, name?: string | null): FileKindName {
+export function fileKindOf(contentType?: string, name?: string): FileKindName {
   const type = textFileTypeOf(name) ?? contentType;
   return (type && fileKindMatches.find(([, match]) => match.some((part) => type.includes(part)))?.[0]) || 'file';
 }

@@ -142,7 +142,7 @@ export type Attachment = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   stx: StxBase;
-  description: string | null;
+  description: string;
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
@@ -342,19 +342,13 @@ export type MeAuth = {
     deviceOsVersion: string | null;
     browser: string | null;
     authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
-    connectionId: string | null;
-    ipHash: string | null;
-    ipSubnetHash: string | null;
     ipRegionCode: string | null;
-    ipAsn: number | null;
     ipAsnName: string | null;
     deviceIdHash: string | null;
     createdAt: string;
     expiresAt: string;
     revokedAt: string | null;
     revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
-    steppedUpAt: string | null;
-    steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     current: boolean;
     /**
      * Whether this browser was seen recently and is not the first known device.
@@ -417,7 +411,7 @@ export type PasskeyChallenge = {
   challenge: string;
   credentials: Array<{
     id: string;
-    transports?: Array<string>;
+    transports: Array<string>;
   }>;
 };
 
@@ -508,7 +502,7 @@ export type Bundle = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   stx: StxBase;
-  description: string | null;
+  description: string;
   deletedAt: string | null;
   deletedBy: ActorRef | null;
   seq: number;
@@ -579,13 +573,18 @@ export type StreamChange = {
    */
   path: string;
   /**
-   * One below the lowest `seq` of the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.
+   * Bounds of a range fetch that returns the changed rows. `null` when no changed row has a `seq`, and when `rows` is `null` and one of them has none.
    */
-  afterSeq: number | null;
-  /**
-   * Highest `seq` of the changed rows. `null` exactly when `afterSeq` is.
-   */
-  untilSeq: number | null;
+  range: {
+    /**
+     * One below the lowest `seq` of the changed rows.
+     */
+    afterSeq: number;
+    /**
+     * Highest `seq` of the changed rows.
+     */
+    untilSeq: number;
+  } | null;
   /**
    * Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave. `null` when more rows changed than one frame lists: the client fetches the range, or reads the lane again when there is none.
    */
@@ -610,11 +609,14 @@ export type StreamSignal = {
    * Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`).
    */
   type: string;
-  organizationId: string | null;
   /**
-   * ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization.
+   * ID of the organization the signal is about. Omitted for a signal about the user alone, such as `notification.read`.
    */
-  subjectId: string | null;
+  organizationId?: string;
+  /**
+   * ID of the specific row targeted by the signal. Omitted when the signal applies to a channel or the entire organization.
+   */
+  subjectId?: string;
   /**
    * ID of the channel whose members or invitations changed. Omitted when the signal identifies a row or covers the organization.
    */
@@ -817,15 +819,20 @@ export type UploadToken = {
   publicBucket: boolean;
   sub: string;
   s3: boolean;
-  signature: string | null;
-  params: {
-    auth: {
-      key: string;
-      expires: string;
-      max_size: number;
-      max_number_of_files: number;
+  /**
+   * Assembly params and their signature, or null when the server has no cloud upload configured.
+   */
+  signed: {
+    params: {
+      auth: {
+        key: string;
+        expires: string;
+        max_size: number;
+        max_number_of_files: number;
+      };
+      [key: string]: unknown;
     };
-    [key: string]: unknown;
+    signature: string;
   } | null;
 };
 
@@ -862,16 +869,47 @@ export type Membership = {
 /**
  * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
-export type InviteOutcome = {
-  email: string;
-  /**
-   * `invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`.
-   */
-  outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
-  invitedAt?: string;
-  declinedAt?: string;
-  role?: 'admin' | 'member';
-};
+export type InviteOutcome =
+  | {
+      email: string;
+      /**
+       * `invite`: new invitation. `add`: existing organization member added immediately.
+       */
+      outcome: 'invite' | 'add';
+    }
+  | {
+      email: string;
+      /**
+       * Existing invitation, resent unless rate-limited within the day.
+       */
+      outcome: 'resend';
+      /**
+       * When the channel first invited the address.
+       */
+      invitedAt: string;
+    }
+  | {
+      email: string;
+      /**
+       * Previously declined, and blocked until cleanup after `retention.declinedInvitationHoldDays`.
+       */
+      outcome: 'declined';
+      /**
+       * When the invitee declined.
+       */
+      declinedAt: string;
+    }
+  | {
+      email: string;
+      /**
+       * Already a member, skipped.
+       */
+      outcome: 'member';
+      /**
+       * The role the member holds, which an invite never changes.
+       */
+      role: 'admin' | 'member';
+    };
 
 /**
  * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
@@ -950,7 +988,7 @@ export type Organization = {
       more?: Array<string>;
     };
   };
-  path: string | null;
+  path: string;
   shortName: string | null;
   regionCode: string | null;
   timeZone: string | null;
@@ -1014,7 +1052,6 @@ export type ServiceAccount = {
     role: 'admin' | 'member';
   }>;
   oauthClientId: string | null;
-  connectionId: string | null;
   createdAt: string;
   createdBy: ActorRef | null;
   updatedAt: string | null;
@@ -1239,6 +1276,224 @@ export type ListAttachmentsResponses = {
 
 export type ListAttachmentsResponse = ListAttachmentsResponses[keyof ListAttachmentsResponses];
 
+export type BatchCreateAttachmentsData = {
+  body: Array<{
+    id: string;
+    name?: string;
+    filename: string;
+    /**
+     * MIME type of the uploaded file (e.g. image/png).
+     */
+    contentType: string;
+    size: number;
+    /**
+     * Storage keys by variant name; only generated variants are present, and links have none.
+     */
+    keys: {
+      original?: string;
+      preview?: string;
+      thumbnail?: string;
+      converted?: string;
+      waveform?: string;
+    };
+    /**
+     * ID shared by the files of one upload; omit for a single file.
+     */
+    groupId?: string;
+    /**
+     * MIME type of the server-converted variant; omit without one.
+     */
+    convertedContentType?: string;
+    linkCard?: LinkCard;
+    /**
+     * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
+     */
+    draft?: boolean;
+  }>;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/attachments:batch-create';
+};
+
+export type BatchCreateAttachmentsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchCreateAttachmentsError = BatchCreateAttachmentsErrors[keyof BatchCreateAttachmentsErrors];
+
+export type BatchCreateAttachmentsResponses = {
+  /**
+   * Rows returned by the batch operation, with the IDs it rejected.
+   */
+  200: BatchRejections & {
+    results: Array<Attachment>;
+  };
+  /**
+   * Rows returned by the batch operation, with the IDs it rejected.
+   */
+  201: BatchRejections & {
+    results: Array<Attachment>;
+  };
+};
+
+export type BatchCreateAttachmentsResponse = BatchCreateAttachmentsResponses[keyof BatchCreateAttachmentsResponses];
+
+export type BatchUpdateAttachmentsData = {
+  /**
+   * Items to update in one transaction (up to 50 unique IDs).
+   */
+  body: Array<{
+    /**
+     * ID of the item to update.
+     */
+    id: string;
+    /**
+     * Fields to update; provide at least one field.
+     */
+    ops: {
+      /**
+       * Display name of the attachment.
+       */
+      name?: string;
+    };
+    stx?: StxBase;
+  }>;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/attachments:batch-update';
+};
+
+export type BatchUpdateAttachmentsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchUpdateAttachmentsError = BatchUpdateAttachmentsErrors[keyof BatchUpdateAttachmentsErrors];
+
+export type BatchUpdateAttachmentsResponses = {
+  /**
+   * Rows returned by the batch operation, with the IDs it rejected.
+   */
+  200: BatchRejections & {
+    results: Array<Attachment>;
+  };
+};
+
+export type BatchUpdateAttachmentsResponse = BatchUpdateAttachmentsResponses[keyof BatchUpdateAttachmentsResponses];
+
+export type BatchDeleteAttachmentsData = {
+  body: {
+    /**
+     * One to 50 entity IDs.
+     */
+    ids: Array<string>;
+  };
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/attachments:batch-delete';
+};
+
+export type BatchDeleteAttachmentsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchDeleteAttachmentsError = BatchDeleteAttachmentsErrors[keyof BatchDeleteAttachmentsErrors];
+
+export type BatchDeleteAttachmentsResponses = {
+  /**
+   * Success
+   */
+  200: BatchRejections;
+};
+
+export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[keyof BatchDeleteAttachmentsResponses];
+
 export type PresignAttachmentUrlsData = {
   body: {
     items: Array<{
@@ -1442,171 +1697,12 @@ export type UpdateAttachmentResponses = {
 
 export type UpdateAttachmentResponse = UpdateAttachmentResponses[keyof UpdateAttachmentResponses];
 
-export type BatchCreateAttachmentsData = {
-  body: Array<{
-    id: string;
-    name?: string;
-    filename: string;
-    /**
-     * MIME type of the uploaded file (e.g. image/png).
-     */
-    contentType: string;
-    size: number;
-    /**
-     * Storage keys by variant name; only generated variants are present, and links have none.
-     */
-    keys: {
-      original?: string;
-      preview?: string;
-      thumbnail?: string;
-      converted?: string;
-      waveform?: string;
-    };
-    groupId?: string | null;
-    /**
-     * MIME type of the server-converted variant, or null if none.
-     */
-    convertedContentType?: string | null;
-    linkCard?: LinkCard;
-    /**
-     * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
-     */
-    draft?: boolean;
-  }>;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/attachments:batch-create';
-};
-
-export type BatchCreateAttachmentsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchCreateAttachmentsError = BatchCreateAttachmentsErrors[keyof BatchCreateAttachmentsErrors];
-
-export type BatchCreateAttachmentsResponses = {
-  /**
-   * Rows returned by the batch operation, with the IDs it rejected.
-   */
-  200: BatchRejections & {
-    results: Array<Attachment>;
-  };
-  /**
-   * Rows returned by the batch operation, with the IDs it rejected.
-   */
-  201: BatchRejections & {
-    results: Array<Attachment>;
-  };
-};
-
-export type BatchCreateAttachmentsResponse = BatchCreateAttachmentsResponses[keyof BatchCreateAttachmentsResponses];
-
-export type BatchUpdateAttachmentsData = {
-  /**
-   * Items to update in one transaction (up to 50 unique IDs).
-   */
-  body: Array<{
-    /**
-     * ID of the item to update.
-     */
-    id: string;
-    /**
-     * Fields to update; provide at least one field.
-     */
-    ops: {
-      /**
-       * Display name of the attachment.
-       */
-      name?: string;
-    };
-    stx?: StxBase;
-  }>;
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/attachments:batch-update';
-};
-
-export type BatchUpdateAttachmentsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchUpdateAttachmentsError = BatchUpdateAttachmentsErrors[keyof BatchUpdateAttachmentsErrors];
-
-export type BatchUpdateAttachmentsResponses = {
-  /**
-   * Rows returned by the batch operation, with the IDs it rejected.
-   */
-  200: BatchRejections & {
-    results: Array<Attachment>;
-  };
-};
-
-export type BatchUpdateAttachmentsResponse = BatchUpdateAttachmentsResponses[keyof BatchUpdateAttachmentsResponses];
-
 export type LinkAttachmentKeysData = {
   body: {
     /**
      * MIME type of the server-converted variant, or null if none.
      */
-    convertedContentType?: string | null;
+    convertedContentType: string | null;
     keys: {
       original: string;
       preview?: string;
@@ -1775,62 +1871,6 @@ export type ReplaceAttachmentFileResponses = {
 };
 
 export type ReplaceAttachmentFileResponse = ReplaceAttachmentFileResponses[keyof ReplaceAttachmentFileResponses];
-
-export type BatchDeleteAttachmentsData = {
-  body: {
-    /**
-     * One to 50 entity IDs.
-     */
-    ids: Array<string>;
-  };
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/attachments:batch-delete';
-};
-
-export type BatchDeleteAttachmentsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchDeleteAttachmentsError = BatchDeleteAttachmentsErrors[keyof BatchDeleteAttachmentsErrors];
-
-export type BatchDeleteAttachmentsResponses = {
-  /**
-   * Success
-   */
-  200: BatchRejections;
-};
-
-export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[keyof BatchDeleteAttachmentsResponses];
 
 export type ShareAttachmentData = {
   body: {
@@ -2597,19 +2637,13 @@ export type RevokeMySessionsResponses = {
       deviceOsVersion: string | null;
       browser: string | null;
       authMethod: 'passkey' | 'magic' | 'anonymous' | 'lti' | 'surfconext';
-      connectionId: string | null;
-      ipHash: string | null;
-      ipSubnetHash: string | null;
       ipRegionCode: string | null;
-      ipAsn: number | null;
       ipAsnName: string | null;
       deviceIdHash: string | null;
       createdAt: string;
       expiresAt: string;
       revokedAt: string | null;
       revocationReason: 'sign_out' | 'other_session' | 'mfa_enabled' | 'admin_revoke' | 'session_cap' | 'replaced' | 'iframe_closed' | null;
-      steppedUpAt: string | null;
-      steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
   };
 };
@@ -4811,6 +4845,116 @@ export type CreateBundleResponses = {
 
 export type CreateBundleResponse = CreateBundleResponses[keyof CreateBundleResponses];
 
+export type BatchDeleteBundlesData = {
+  body: {
+    /**
+     * One to 50 entity IDs.
+     */
+    ids: Array<string>;
+  };
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}/bundles:batch-delete';
+};
+
+export type BatchDeleteBundlesErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type BatchDeleteBundlesError = BatchDeleteBundlesErrors[keyof BatchDeleteBundlesErrors];
+
+export type BatchDeleteBundlesResponses = {
+  /**
+   * Success
+   */
+  200: BatchRejections;
+};
+
+export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof BatchDeleteBundlesResponses];
+
+export type NotifyBundleData = {
+  body: {
+    transloadit: string;
+    signature: string;
+  };
+  path: {
+    organizationId: string;
+  };
+  query: {
+    bundleId: string;
+    volume: number;
+    token: string;
+  };
+  url: '/organizations/{organizationId}/bundles:notify';
+};
+
+export type NotifyBundleErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type NotifyBundleError = NotifyBundleErrors[keyof NotifyBundleErrors];
+
+export type NotifyBundleResponses = {
+  /**
+   * Recorded
+   */
+  204: void;
+};
+
+export type NotifyBundleResponse = NotifyBundleResponses[keyof NotifyBundleResponses];
+
 export type GetBundleData = {
   body?: never;
   headers?: {
@@ -5079,116 +5223,6 @@ export type DownloadBundleResponses = {
 };
 
 export type DownloadBundleResponse = DownloadBundleResponses[keyof DownloadBundleResponses];
-
-export type NotifyBundleData = {
-  body: {
-    transloadit: string;
-    signature: string;
-  };
-  path: {
-    organizationId: string;
-  };
-  query: {
-    bundleId: string;
-    volume: number;
-    token: string;
-  };
-  url: '/organizations/{organizationId}/bundles:notify';
-};
-
-export type NotifyBundleErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type NotifyBundleError = NotifyBundleErrors[keyof NotifyBundleErrors];
-
-export type NotifyBundleResponses = {
-  /**
-   * Recorded
-   */
-  204: void;
-};
-
-export type NotifyBundleResponse = NotifyBundleResponses[keyof NotifyBundleResponses];
-
-export type BatchDeleteBundlesData = {
-  body: {
-    /**
-     * One to 50 entity IDs.
-     */
-    ids: Array<string>;
-  };
-  path: {
-    organizationId: string;
-  };
-  query?: never;
-  url: '/organizations/{organizationId}/bundles:batch-delete';
-};
-
-export type BatchDeleteBundlesErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchDeleteBundlesError = BatchDeleteBundlesErrors[keyof BatchDeleteBundlesErrors];
-
-export type BatchDeleteBundlesResponses = {
-  /**
-   * Success
-   */
-  200: BatchRejections;
-};
-
-export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof BatchDeleteBundlesResponses];
 
 export type ListConnectionsData = {
   body?: never;
@@ -7011,7 +7045,6 @@ export type ListMyInvitationsResponses = {
         role: 'admin' | 'member';
         status: 'draft' | 'pending' | 'declined';
         statusChangedAt: string;
-        declinedAt: string | null;
         emailedAt: string | null;
         organizationId: string;
       };
@@ -8415,6 +8448,108 @@ export type GetApiProtectedResourceMetadataResponses = {
 
 export type GetApiProtectedResourceMetadataResponse = GetApiProtectedResourceMetadataResponses[keyof GetApiProtectedResourceMetadataResponses];
 
+export type ListOrganizationsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
+     */
+    pageToken?: string;
+    /**
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
+     */
+    maxPageSize?: number;
+    /**
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
+     */
+    skip?: number;
+    /**
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
+     */
+    q?: string;
+    /**
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
+     */
+    orderBy?:
+      | 'id'
+      | 'id asc'
+      | 'id desc'
+      | 'name'
+      | 'name asc'
+      | 'name desc'
+      | 'createdAt'
+      | 'createdAt asc'
+      | 'createdAt desc'
+      | 'displayOrder'
+      | 'displayOrder asc'
+      | 'displayOrder desc';
+    /**
+     * Filter to channels where this user is a member, scoped to organizations visible to the caller.
+     */
+    memberUserId?: string;
+    role?: 'admin' | 'member';
+    excludeHidden?: 'true' | 'false' | boolean;
+    /**
+     * Comma-separated list of values.
+     */
+    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
+    /**
+     * Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.
+     */
+    slug?: string;
+  };
+  url: '/organizations';
+};
+
+export type ListOrganizationsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ListOrganizationsError = ListOrganizationsErrors[keyof ListOrganizationsErrors];
+
+export type ListOrganizationsResponses = {
+  /**
+   * Organizations
+   */
+  200: {
+    results: Array<Organization>;
+    /**
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
+     */
+    nextPageToken?: string;
+    /**
+     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
+     */
+    totalSize: number;
+    /**
+     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
+     */
+    totalCapped?: true;
+    /**
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
+     */
+    positionLost?: true;
+  };
+};
+
+export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
+
 export type BatchCreateOrganizationsData = {
   body: [
     {
@@ -8524,108 +8659,6 @@ export type CheckOrganizationSlugResponses = {
 };
 
 export type CheckOrganizationSlugResponse = CheckOrganizationSlugResponses[keyof CheckOrganizationSlugResponses];
-
-export type ListOrganizationsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
-     */
-    pageToken?: string;
-    /**
-     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
-     */
-    maxPageSize?: number;
-    /**
-     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
-     */
-    skip?: number;
-    /**
-     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
-     */
-    q?: string;
-    /**
-     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
-     */
-    orderBy?:
-      | 'id'
-      | 'id asc'
-      | 'id desc'
-      | 'name'
-      | 'name asc'
-      | 'name desc'
-      | 'createdAt'
-      | 'createdAt asc'
-      | 'createdAt desc'
-      | 'displayOrder'
-      | 'displayOrder asc'
-      | 'displayOrder desc';
-    /**
-     * Filter to channels where this user is a member, scoped to organizations visible to the caller.
-     */
-    memberUserId?: string;
-    role?: 'admin' | 'member';
-    excludeHidden?: 'true' | 'false' | boolean;
-    /**
-     * Comma-separated list of values.
-     */
-    include?: Array<'counts' | 'membership' | 'members' | 'mfa'>;
-    /**
-     * Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.
-     */
-    slug?: string;
-  };
-  url: '/organizations';
-};
-
-export type ListOrganizationsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ListOrganizationsError = ListOrganizationsErrors[keyof ListOrganizationsErrors];
-
-export type ListOrganizationsResponses = {
-  /**
-   * Organizations
-   */
-  200: {
-    results: Array<Organization>;
-    /**
-     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
-     */
-    nextPageToken?: string;
-    /**
-     * Count of matching results across all pages after applying filters. Exact unless `totalCapped` is set: the count stops at 10,000 and the list holds this many results or more.
-     */
-    totalSize: number;
-    /**
-     * Set to `true` when the count stopped and `totalSize` is a lower bound; omitted otherwise.
-     */
-    totalCapped?: true;
-    /**
-     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
-     */
-    positionLost?: true;
-  };
-};
-
-export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
 
 export type DeleteOrganizationData = {
   body?: never;
@@ -8746,30 +8779,8 @@ export type UpdateOrganizationData = {
   body: {
     slug?: string;
     name?: string;
-    shortName?: string | null;
-    /**
-     * ISO 3166-1 alpha-2 country code.
-     */
-    regionCode?: string | null;
-    /**
-     * IANA time zone identifier.
-     */
-    timeZone?: string | null;
-    defaultLanguageCode?: 'en';
-    languageCodes?: Array<'en'>;
-    notificationEmail?: string | null;
-    color?: string | null;
     thumbnailUrl?: string | null;
     bannerUrl?: string | null;
-    websiteUrl?: string | null;
-    welcomeText?: string | null;
-    chatSupport?: boolean;
-    organizationFlags?: {
-      [key: string]: unknown;
-    };
-    setupConfig?: {
-      [key: string]: unknown;
-    };
     toolsConfig?: {
       'organization.settings'?: {
         /**
@@ -8799,6 +8810,28 @@ export type UpdateOrganizationData = {
          */
         more?: Array<string> | null;
       } | null;
+    };
+    shortName?: string | null;
+    /**
+     * ISO 3166-1 alpha-2 country code.
+     */
+    regionCode?: string | null;
+    /**
+     * IANA time zone identifier.
+     */
+    timeZone?: string | null;
+    defaultLanguageCode?: 'en';
+    languageCodes?: Array<'en'>;
+    notificationEmail?: string | null;
+    color?: string | null;
+    websiteUrl?: string | null;
+    welcomeText?: string | null;
+    chatSupport?: boolean;
+    organizationFlags?: {
+      [key: string]: unknown;
+    };
+    setupConfig?: {
+      [key: string]: unknown;
     };
   };
   headers?: {

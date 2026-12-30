@@ -20,7 +20,7 @@ export interface NotificationSubjectRow {
   createdBy: string | null;
   organizationId: string;
   /** Stored body; the fan-out reads mentions from it. */
-  description?: string | null;
+  description?: string;
   [key: string]: unknown;
 }
 

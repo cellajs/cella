@@ -9,7 +9,7 @@ import { zUpdateOrganizationBody } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import type { z } from 'zod';
 import { persistAttachments } from '~/modules/attachment/helpers/persist-attachments';
-import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
+import { useCanUploadAttachments } from '~/modules/attachment/hooks/use-can-upload-attachments';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';

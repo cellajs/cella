@@ -323,15 +323,6 @@ describe('own permission policy, ownership-scoped access', () => {
     expect(can.delete).toBe(false);
   });
 
-  it('denies update/delete when createdBy is undefined (missing)', () => {
-    const bindings = [wideBinding('organization', 'org1', 'member')];
-    const row = attachmentRow('att1', 'org1');
-    const { can } = getDecision(ownRules, actorWith(bindings, actorId), row);
-
-    expect(can.update).toBe(false);
-    expect(can.delete).toBe(false);
-  });
-
   it('denies everything when membership is for wrong org', () => {
     const bindings = [wideBinding('organization', 'org2', 'member')];
     const row = attachmentRow('att1', 'org1', { createdBy: actorId });

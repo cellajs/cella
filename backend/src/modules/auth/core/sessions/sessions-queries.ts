@@ -102,7 +102,7 @@ export const findActiveSessionsHeldByUser = async (
     .orderBy(desc(sessionsTable.createdAt))
     .offset(offset);
 
-/** The user's sessions newest first, secret stripped, expired and revoked ones included. */
+/** The user's sessions newest first as a response carries them, expired and revoked ones included. */
 export const findUserSessions = async (ctx: DbContext, { userId }: { userId: string }) =>
   ctx.var.db.select(servedSessionColumns).from(sessionsTable).where(eq(sessionsTable.userId, userId)).orderBy(desc(sessionsTable.createdAt));
 
@@ -133,7 +133,7 @@ interface UpdateSessionsRevokedOpts {
 
 /**
  * Stamps the matched active sessions as revoked now; a session already revoked or expired keeps its state.
- * @returns The stamped sessions, secret stripped.
+ * @returns The stamped sessions as a response carries them.
  */
 export async function updateSessionsRevoked(ctx: DbContext, { match, revokedBy, revocationReason }: UpdateSessionsRevokedOpts) {
   const matched =

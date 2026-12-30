@@ -48,7 +48,7 @@ describe('sendQueuedUpdates', () => {
       new MutationObserver(client, {
         mutationKey: ['thing', 'update'],
         scope: { id: 'thing' },
-        mutationFn: (vars: UpdateVariables<Ops>, context) => sendQueuedUpdates(vars, context, { single, many, batchable: () => true }),
+        mutationFn: (vars: UpdateVariables<Ops>, context) => sendQueuedUpdates(vars, context, { single, many }),
         onSettled: (data, error) =>
           settled.push({ name: variables.ops.name, ...(data && { data }), ...(error instanceof ApiError && { status: error.status }) }),
       })
@@ -75,7 +75,7 @@ describe('sendQueuedUpdates', () => {
 
 interface FoldOps {
   name?: string;
-  note?: string;
+  description?: string;
   labels?: { add: string[]; remove: string[] };
 }
 type FoldRow = { id: string } & Record<string, unknown>;
@@ -107,8 +107,7 @@ async function runQueue(
     new MutationObserver(client, {
       mutationKey: ['thing', 'update'],
       scope: { id: 'thing' },
-      mutationFn: (vars: UpdateVariables<FoldOps>, context) =>
-        sendQueuedUpdates(vars, context, { single, many, batchable: (ops) => !('note' in ops) }),
+      mutationFn: (vars: UpdateVariables<FoldOps>, context) => sendQueuedUpdates(vars, context, { single, many }),
       onSettled: (data, error) =>
         settled.push({
           editedAt: Object.values(variables.stx.fieldTimestamps)[0],
@@ -162,16 +161,16 @@ describe('sendQueuedUpdates, a row edited more than once while its edits wait', 
     ]);
   });
 
-  it('sends the folded edits of one row as a single update, a field no batch takes included', async () => {
+  it('sends the folded edits of one row as a single update, a description included, which no batch takes', async () => {
     const many = vi.fn(async () => ({ results: [], rejectedIds: [] }));
     const { sent, settled } = await runQueue(
-      [editAt('row-a', { note: 'N1' }, 10), editAt('row-a', { name: 'A2' }, 11), editAt('row-b', { name: 'B1' }, 12)],
+      [editAt('row-a', { description: 'D1' }, 10), editAt('row-a', { name: 'A2' }, 11), editAt('row-b', { name: 'B1' }, 12)],
       many,
     );
 
     expect(many).not.toHaveBeenCalled();
     expect(sent.map(({ id, ops, stx }) => ({ id, ops, timestamps: stx.fieldTimestamps }))).toEqual([
-      { id: 'row-a', ops: { note: 'N1', name: 'A2' }, timestamps: { note: 10, name: 11 } },
+      { id: 'row-a', ops: { description: 'D1', name: 'A2' }, timestamps: { description: 10, name: 11 } },
       { id: 'row-b', ops: { name: 'B1' }, timestamps: { name: 12 } },
     ]);
     expect(settled.map(({ editedAt, data }) => [editedAt, data?.id])).toEqual([
@@ -220,7 +219,7 @@ describe('sendQueuedUpdates, a row edited more than once while its edits wait', 
       new MutationObserver(client, {
         mutationKey: ['thing', 'update'],
         scope: { id: 'thing' },
-        mutationFn: (vars: UpdateVariables<FoldOps>, context) => sendQueuedUpdates(vars, context, { single, many, batchable: () => true }),
+        mutationFn: (vars: UpdateVariables<FoldOps>, context) => sendQueuedUpdates(vars, context, { single, many }),
       }).mutate(variables);
 
     const results = await Promise.all([editAt('row-a', { name: 'A1' }, 10), editAt('row-a', { name: 'A2' }, 11)].map(issue));

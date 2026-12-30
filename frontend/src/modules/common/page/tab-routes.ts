@@ -36,7 +36,7 @@ export interface NavTabOptions extends PlacementListOptions {
 // Cast: generated FileRoutesById is a closed interface without index signature
 export const getRoutesById = () => getRouter().routesById as unknown as Record<string, AnyRoute>;
 
-export const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options?.staticData?.tabsSlot;
+export const getTabsSlot = (parentRouteId: string): Slot | undefined => getRoutesById()[parentRouteId]?.options.staticData?.tabsSlot;
 
 const findDataTabRoute = (parentRouteId: string) => getChildRoutes(parentRouteId).find((route) => route.path === '$ltiTab');
 
@@ -61,7 +61,14 @@ function getChildRoutes(parentRouteId: string): AnyRoute[] {
 
 export function getTabsRouteId(slot: Slot): string | undefined {
   const routesById = getRoutesById();
-  return Object.keys(routesById).find((routeId) => routesById[routeId].options?.staticData?.tabsSlot === slot);
+  return Object.keys(routesById).find((routeId) => routesById[routeId].options.staticData?.tabsSlot === slot);
+}
+
+/** The layout route whose children are the channel type's page tabs. */
+export function requireChannelTabsRouteId(channelType: ChannelEntityType): string {
+  const routeId = getTabsRouteId(`${channelType}.tabs`);
+  if (!routeId) throw new Error(`Channel type '${channelType}' has no layout route with the tabs slot '${channelType}.tabs'`);
+  return routeId;
 }
 
 /** Gates the tabs on `allowedActions` and `pairs` and sorts them on `order`, the channel's stored order first. */
@@ -97,7 +104,7 @@ interface NavCandidate extends PlacementDescriptor {
 /** Every tab the layout's child routes declare, ungated and unordered; `resolveNavTabs` gates and orders them. */
 export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   return getChildRoutes(parentRouteId).flatMap((route) => {
-    const navTab = route.options?.staticData?.navTab;
+    const navTab = route.options.staticData?.navTab;
     return navTab ? [{ ...navTab, order: navTab.order ?? 0, path: tabPath(route), params: true }] : [];
   });
 }
@@ -118,7 +125,7 @@ export function showsInMoreMenu(parentRouteId: string, tabId: string, slotConfig
 
 /** The child route whose `navTab` declares `tabId`; a data tab has none. */
 const findTabRoute = (parentRouteId: string, tabId: string) =>
-  getChildRoutes(parentRouteId).find((route) => route.options?.staticData?.navTab?.id === tabId);
+  getChildRoutes(parentRouteId).find((route) => route.options.staticData?.navTab?.id === tabId);
 
 /** A sheet renders a route tab's component outside its match: the route may load or guard nothing, and validate search only with `localSearchInSheet`. */
 export function rendersOutsideRoute(parentRouteId: string, tabId: string): boolean {

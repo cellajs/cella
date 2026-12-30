@@ -4,7 +4,7 @@ import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { describe, expect, it } from 'vitest';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 
-const seedState = (description: string | null) =>
+const seedState = (description: string) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
 /** Blocks → the seed the relay stores → blocks, read the way materialization reads them. */
@@ -88,7 +88,7 @@ describe('seed and materialize round-trip', () => {
   });
 
   it('seeds one empty paragraph for no description, and throws on one that is not a blocks array', () => {
-    for (const description of [null, '', '[]']) {
+    for (const description of ['', '[]']) {
       expect((JSON.parse(stateToBlocksJson(seedState(description))) as { type: string }[]).map((b) => b.type)).toEqual(['paragraph']);
     }
     // The relay logs these and seeds the empty document.

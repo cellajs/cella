@@ -4,11 +4,10 @@ import { Progress as ProgressPrimitive } from '@base-ui/react/progress';
 import { cn } from '~/utils/cn';
 
 /** `value` in percent; null shows a moving segment. */
-export function Progress({ className, value, ...props }: ProgressPrimitive.Root.Props & { value?: number | null }) {
+export function Progress({ className, ...props }: ProgressPrimitive.Root.Props) {
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
-      value={value ?? null}
       className={cn('bg-primary/20 relative h-2 w-full overflow-hidden rounded-full', className)}
       {...props}
     >
