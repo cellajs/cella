@@ -114,7 +114,9 @@ export function textFromBlock(block: DescriptionBlock): string {
   return [text, ...innerBlocks(block).map(textFromBlock)].filter(Boolean).join(' ').trim();
 }
 
-function inlineText(inline: DescriptionInline): string {
+/** A stored document can hold a null where an inline belongs. */
+function inlineText(inline: DescriptionInline | null): string {
+  if (!inline) return '';
   if (typeof inline.text === 'string') return inline.text;
   if (inline.type === 'mention') return typeof inline.props?.name === 'string' ? `@${inline.props.name}` : '';
   if (Array.isArray(inline.content)) return inlineContentText(inline.content);

@@ -3,7 +3,7 @@
 import '~/modules/common/product-document/product-document.css';
 import { Suspense } from 'react';
 import type { ChannelEntityType, EntityIdColumns, ProductEntityType } from 'shared';
-import { seededTitleDocument } from '~/modules/common/blocknote/helpers/title-document';
+import { titleDocument } from '~/modules/common/blocknote/helpers/title-document';
 import { LazyBlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 
 /**
@@ -25,7 +25,7 @@ export interface DocumentProduct extends Partial<EntityIdColumns<ChannelEntityTy
 
 /** The document a product shows and edits: its own, or a lone title block of its name for a row with an empty description. */
 export const productDocumentOf = (product: Pick<DocumentProduct, 'name' | 'description'>) =>
-  product.description || seededTitleDocument(product.name, productTitleLevel);
+  product.description || titleDocument(productTitleLevel, product.name);
 
 interface ProductStaticDocumentProps {
   product: Pick<DocumentProduct, 'id' | 'entityType' | 'organizationId' | 'name' | 'description'>;

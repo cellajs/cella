@@ -29,8 +29,8 @@ No script: manual.
 4. `productCardClass` and `productCardEditingClass` are `<ProductCard editing={...}>`; the app's own classes go in its `className`.
 5. `productMetaClusterClass` and `productMetaRowClass` are `<ProductCardMeta badges={...}>`, with the muted row as its children.
 6. `ProductOptionsButton` is `OptionsButton` from `~/modules/common/dropdowner/options-button`; a card passes `className="-mr-2"`.
-7. `productEditorClass` and `productHeadingLevels` in a create form are `<TitleDocumentFormField>`, which takes `media` from `productEditorMedia`; a seed is `emptyTitleDocument(productTitleLevel)`.
-8. `titleDocumentSchema`, `titleDocumentFields`, `isSeedDocument` and `promoteTitle` are in `title-document-fields`, with `titleDocumentColumns` (was `productDocumentDerivedFields`) and `deriveTitleDocumentFields` (was `deriveProductDocumentFields`).
+7. `productEditorClass` and `productHeadingLevels` in a create form are `<TitleDocumentFormField>`, which takes `media` from `productEditorMedia`; a seed is `titleDocument(productTitleLevel)`.
+8. `titleDocumentSchema` and `titleDocumentColumns` (was `productDocumentDerivedFields` with `deriveProductDocumentFields`) are in `~/modules/common/blocknote/helpers/title-document`. The alignment `20261230T2002-title-document-helpers` lists what replaced `titleDocumentFields`, `isSeedDocument` and `promoteTitle`.
 9. `resolveProductHome`, `channelPlacement`, `homePlacement`, `ProductPlacement` and `ProductHome` are in `~/modules/entities/product-placement`; `resolvePlacementHome` is `resolveProductHome`, which takes a row or a placement.
 10. `DocumentClamp` is in `~/modules/common/blocknote/document-clamp` and `estimateDocumentHeight` in `~/modules/common/blocknote/helpers/document-height`.
 11. State the app added to its card store (an open thread per card) moves to a store of the module that reads it.

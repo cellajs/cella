@@ -1,11 +1,10 @@
 // review:unreviewed
 
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { titleFromDocument } from 'shared/documents/text-from-block';
 import { useLatestRef } from '~/hooks/use-latest-ref';
 import { DocumentClamp } from '~/modules/common/blocknote/document-clamp';
-import { titleMaxLength } from '~/modules/common/blocknote/helpers/title-document';
+import { titleError } from '~/modules/common/blocknote/helpers/title-document';
 import { DescriptionLayers } from '~/modules/common/description/description-layers';
 import { useInPlaceDescription } from '~/modules/common/description/use-in-place-description';
 import { useMatchTerms } from '~/modules/common/match-highlight/match-terms';
@@ -30,13 +29,11 @@ interface ProductDocumentProps {
  * through the registered handle (`editProductDocument`) and ends on focus or a press outside the card.
  */
 export function ProductDocument({ product, canEdit, update, cardSelector, onEditIntercept }: ProductDocumentProps) {
-  const { t } = useTranslation();
-
   const editing = useProductCardStore((state) => state.editingId === product.id);
   const expanded = useProductCardStore((state) => state.expandedIds[product.id] === true);
   // A search match may sit below the preview, so a searched list shows documents whole.
   const searching = useMatchTerms().length > 0;
-  const [draftTitleLength, setDraftTitleLength] = useState<number | null>(null);
+  const [titleProblem, setTitleProblem] = useState<string>();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const inPlace = useInPlaceDescription({ editing, canEdit, description: product.description });
@@ -45,7 +42,7 @@ export function ProductDocument({ product, canEdit, update, cardSelector, onEdit
   const propsRef = useLatestRef({ canEdit, name: product.name, description: product.description, onEditIntercept });
 
   useEffect(() => {
-    if (!editing) setDraftTitleLength(null);
+    if (!editing) setTitleProblem(undefined);
   }, [editing]);
 
   // The card's menu, an edit hotkey and an edit deep link reach the document through this handle.
@@ -55,7 +52,8 @@ export function ProductDocument({ product, canEdit, update, cardSelector, onEdit
       const { canEdit, name, description, onEditIntercept } = propsRef.current;
       if (onEditIntercept) return onEditIntercept();
       if (!canEdit) return;
-      setDraftTitleLength(titleFromDocument(description).length || name.length);
+      // A row stored without a title line counts its name until the line is typed
+      setTitleProblem(name && !titleFromDocument(description) ? undefined : titleError(description));
       productCardStore.getState().startEditing(product.id);
     };
     // Intercepted cards never edit in place, so they never warm.
@@ -96,8 +94,6 @@ export function ProductDocument({ product, canEdit, update, cardSelector, onEdit
   // An unmounted card (a recycled row, a route change, a collapsed tile) must not keep the editing flag.
   useEffect(() => () => stopEditing(product.id), [product.id]);
 
-  const titleInvalid = draftTitleLength !== null && (draftTitleLength === 0 || draftTitleLength > titleMaxLength);
-
   // The card is found from a box-less wrapper: the layers keep their own ref.
   return (
     <div ref={containerRef} className="contents">
@@ -121,17 +117,11 @@ export function ProductDocument({ product, canEdit, update, cardSelector, onEdit
             contentApiRef={inPlace.apiRef}
             onEditorReady={inPlace.onEditorReady}
             onLeave={() => stopEditing(product.id)}
-            onTitleLengthChange={setDraftTitleLength}
+            onTitleProblem={setTitleProblem}
           />
         }
       />
-      {editing && titleInvalid && (
-        <p className="text-destructive text-xs">
-          {draftTitleLength === 0
-            ? t('c:resource_required', { resource: t('c:title') })
-            : t('c:title_too_long.text', { current: draftTitleLength, max: titleMaxLength })}
-        </p>
-      )}
+      {editing && titleProblem && <p className="text-destructive text-xs">{titleProblem}</p>}
     </div>
   );
 }

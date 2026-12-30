@@ -10,6 +10,7 @@ import type { DocumentProduct } from '~/modules/common/product-document/product-
 
 // The document is under test with its handle, the store and the card around it; the two views are stand-ins.
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('i18next', () => ({ default: { t: (key: string) => key } }));
 vi.mock('~/modules/common/product-document/product-static-document', () => ({ ProductStaticDocument: () => <div data-static /> }));
 vi.mock('~/modules/common/product-document/product-update-form', () => ({ ProductUpdateForm: () => <div data-editor /> }));
 

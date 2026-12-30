@@ -65,7 +65,7 @@ const render = (row: DocumentProduct) =>
         contentApiRef={{ current: null }}
         onEditorReady={() => {}}
         onLeave={() => {}}
-        onTitleLengthChange={() => {}}
+        onTitleProblem={() => {}}
       />,
     ),
   );
