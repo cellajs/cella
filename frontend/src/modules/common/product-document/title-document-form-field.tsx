@@ -1,27 +1,22 @@
 // review:unreviewed
 
 import '~/modules/common/product-document/product-document.css';
-import { type RefObject, Suspense } from 'react';
-import type { Control, FieldValues, Path } from 'react-hook-form';
+import { Suspense } from 'react';
+import type { FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
 import type { EditorMedia, EditorProps } from '~/modules/common/blocknote/types';
+import type { BlockNoteContentFormFieldProps } from '~/modules/common/form-fields/blocknote-form-field';
 import { LazyBlockNoteContentFormField } from '~/modules/common/form-fields/lazy-blocknote-form-field';
 import { productTitleLevel } from '~/modules/common/product-document/product-static-document';
 import { Spinner } from '~/modules/common/spinner';
 import { cn } from '~/utils/cn';
 
-interface TitleDocumentFormFieldProps<TFieldValues extends FieldValues> {
-  control: Control<TFieldValues>;
-  name: Path<TFieldValues>;
-  /** The editor's id. */
-  id: string;
-  ariaLabel: string;
+interface TitleDocumentFormFieldProps<TFieldValues extends FieldValues>
+  extends Pick<BlockNoteContentFormFieldProps<TFieldValues>, 'control' | 'name' | 'contentApiRef'>,
+    Required<Pick<EditorProps, 'id' | 'ariaLabel'>>,
+    Pick<EditorProps, 'members' | 'className'> {
   /** Files and uploads of the new product: `productEditorMedia` with its home, as a draft. */
   media: EditorMedia;
-  members?: EditorProps['members'];
-  contentApiRef?: RefObject<BlockNoteContentApi | null>;
-  className?: string;
 }
 
 /**
@@ -31,12 +26,10 @@ interface TitleDocumentFormFieldProps<TFieldValues extends FieldValues> {
 export function TitleDocumentFormField<TFieldValues extends FieldValues>({
   control,
   name,
-  id,
-  ariaLabel,
-  media,
-  members,
   contentApiRef,
+  media,
   className,
+  ...editor
 }: TitleDocumentFormFieldProps<TFieldValues>) {
   const { t } = useTranslation();
 
@@ -50,9 +43,7 @@ export function TitleDocumentFormField<TFieldValues extends FieldValues>({
         // The host's border frames it, as the card does the editor in place
         framed={false}
         baseBlockNoteProps={{
-          id,
-          ariaLabel,
-          members,
+          ...editor,
           files: { organizationId: media.organizationId },
           upload: media.upload,
           titlePlaceholder: t('c:title'),

@@ -3,8 +3,8 @@
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isUnpublishedDraft } from 'shared';
-import { titleFromDocument } from 'shared/documents/text-from-block';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
+import { titleError } from '~/modules/common/blocknote/helpers/title-document';
 import { CollaborativeBlockNote } from '~/modules/common/description/collaborative-blocknote';
 import { saveDescription } from '~/modules/common/description/description-updater';
 import { productEditorMedia } from '~/modules/common/product-document/product-editor-media';
@@ -26,16 +26,17 @@ interface ProductUpdateFormProps {
   contentApiRef: RefObject<BlockNoteContentApi | null>;
   onEditorReady: () => void;
   onLeave: () => void;
-  onTitleLengthChange: (length: number) => void;
+  /** Takes `titleError` of each commit. */
+  onTitleProblem: (problem: string | undefined) => void;
 }
 
 /** The editor of a product's document: `CollaborativeBlockNote` with the title placeholder, heading level, homed uploads and write of a product. */
-export function ProductUpdateForm({ product, canEdit, update, contentApiRef, onEditorReady, onLeave, onTitleLengthChange }: ProductUpdateFormProps) {
+export function ProductUpdateForm({ product, canEdit, update, contentApiRef, onEditorReady, onLeave, onTitleProblem }: ProductUpdateFormProps) {
   const { t } = useTranslation();
   const { organizationId } = product;
   // A live session patches the caches with the registered derivation; the relay owns the write.
   const onCommit = (description: string, collaborative: boolean) => {
-    onTitleLengthChange(titleFromDocument(description).length);
+    onTitleProblem(titleError(description));
     return saveDescription(product.entityType, product, description, collaborative, update);
   };
 

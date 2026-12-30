@@ -118,6 +118,10 @@ describe('deriveDescription', () => {
     expect(derived.keywords.match(/Sprint retro/g)).toHaveLength(1);
   });
 
+  it('cuts the title to the length a name column holds', () => {
+    expect(deriveDescription(JSON.stringify([paragraph(`${'a'.repeat(254)} bc`)])).name).toBe('a'.repeat(254));
+  });
+
   it('leaves a NUL character out of the title and the search text, which a text column cannot hold', () => {
     const derived = deriveDescription(JSON.stringify([paragraph('Ti\u0000tle'), paragraph('bo\u0000dy')]));
     expect(derived.name).toBe('Title');
