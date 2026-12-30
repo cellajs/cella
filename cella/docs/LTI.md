@@ -160,6 +160,22 @@ An embedded page pins itself when the platform supports it ([The frame](#the-fra
 
 Development enables both roles and `pnpm seed` connects two seeded organizations automatically (org 1 as platform, org 2 as approved LTI tool with name release and NRPS enabled). Open org 2's tab inside org 1 to trigger a live embedded launch followed by an async NRPS member import.
 
+[seeds.app.ts](../../backend/scripts/seeds/seeds.app.ts) lists what the seed connects: `ltiTools` holds the tools this app launches, each with the channel type that gets its tab, and `ltiPlatforms` the platforms that launch this app. `pnpm seed lti` adds what a seeded database lacks and leaves an existing connection as it is. A tab opens for newcomers only on a channel type that `ltiContextTypes` of the platform and `ltiContextChannelType` of the tool both map.
+
+### Two apps on one machine
+
+Each app has its own database, and the seed writes only its own half. List each app in the other, with the origin of its main checkout:
+
+```ts
+// seeds.app.ts of the platform, on port 3002
+export const ltiTools: LtiToolSeed[] = [{ origin: 'http://localhost:3004', name: 'Reader', channelType: 'course' }];
+
+// seeds.app.ts of the LTI tool, on port 3004
+export const ltiPlatforms: LtiPlatformSeed[] = [{ origin: 'http://localhost:3002', name: 'Campus' }];
+```
+
+Run `pnpm seed lti` in both, in any order. Neither app has to run during the seed, and one that is seeded again still fits the other: both derive the connection's ids from the two origins. A launch needs both stacks running at the same `DEV_PORT_OFFSET`, such as two main checkouts or two testbeds.
+
 ---
 
 Learning Tools Interoperability® (LTI®) is a trademark of the 1EdTech® Consortium, Inc. (1edtech.org).
