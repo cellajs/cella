@@ -395,18 +395,18 @@ interface HandedOverProps {
 
 function ExportHandedOver({ definition, bundleId, gaps }: HandedOverProps) {
   const { organizationId } = definition.scope;
-  const { data: bundle, isPending } = useQuery({
+  const { data: bundle, isSuccess } = useQuery({
     ...bundlesCanonicalOptions({ organizationId }),
     select: ({ results }) => results.find(({ id }) => id === bundleId),
   });
   useRefreshBuilding(bundle ? [bundle] : []);
-  // Not in the list, or no list: the export was deleted elsewhere, or the list fetch failed
-  const status = bundle?.status ?? (isPending ? undefined : 'unlisted');
+  // Deleted elsewhere: only a list that was read can say so
+  const status = bundle?.status ?? (isSuccess ? 'unlisted' : undefined);
   return <ExportPacked status={status} route={bundlesPageRoute({ organizationId })} gaps={gaps} />;
 }
 
 interface ExportPackedProps {
-  /** The stored export's status as the list last read it; undefined before the list is read. */
+  /** The stored export's status as the list last read it; undefined until the list is read, also when that read failed. */
   status: Bundle['status'] | 'unlisted' | undefined;
   route: EntityRoute & { hash?: string };
   gaps: ExportGaps;

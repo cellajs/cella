@@ -6,10 +6,10 @@ import { BuildingIcon, ChevronDownIcon, HouseIcon, MessageCircleQuestionMarkIcon
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
-import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
+import { ApiError, isNetworkError } from '~/lib/api';
 import type { BoundaryType } from '~/lib/boundary';
 import { isEmbedded } from '~/lib/embedded-context';
-import { errorDetailRows, errorReportText, getErrorInfo } from '~/lib/get-error-info';
+import { errorDetailRows, errorReportText, getErrorInfo, shownErrorOf } from '~/lib/get-error-info';
 import { AppFooter } from '~/modules/common/app-footer';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
 import { CodeCopyButton } from '~/modules/common/code-copy-button';
@@ -30,10 +30,6 @@ interface ErrorNoticeProps {
   homePath?: string;
 }
 
-/** Chrome and Firefox report a 'dynamically imported module', Safari a 'module script'. */
-const isChunkLoadFailure = (error: unknown): error is TypeError =>
-  error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
-
 /** `boundary` is the layout still standing around the notice; an embedded page gets no link out, which would lose its token. */
 export function ErrorNotice({ error, children, resetErrorBoundary, boundary, homePath = '/' }: ErrorNoticeProps) {
   const { t } = useTranslation();
@@ -43,17 +39,17 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
   const contactButtonRef = useRef<HTMLButtonElement>(null);
   const secondaryVariant = boundary === 'auth' ? 'glass' : 'secondary';
 
-  const knownError = isChunkLoadFailure(error) ? new NetworkError(error.message, { cause: error }) : error instanceof Error ? error : undefined;
-  const apiError = knownError instanceof ApiError ? knownError : undefined;
-  const severity = knownError ? apiError?.severity : shownLocation.search.severity;
-  const { title, message } = getErrorInfo({ error: knownError, errorFromQuery: shownLocation.search.error });
+  const shownError = shownErrorOf(error);
+  const apiError = shownError instanceof ApiError ? shownError : undefined;
+  const severity = shownError ? apiError?.severity : shownLocation.search.severity;
+  const { title, message } = getErrorInfo({ error: shownError, errorFromQuery: shownLocation.search.error });
 
   const ssoConnectionId = apiError?.type === 'sso_required' ? apiError.connectionId : undefined;
 
   useEffect(() => router.subscribe('onBeforeRouteMount', () => resetErrorBoundary?.()), [router, resetErrorBoundary]);
 
   // Retries only on the switch to online: a request that fails while online must not loop.
-  const unreachable = isNetworkError(knownError);
+  const unreachable = isNetworkError(shownError);
   useEffect(() => {
     if (!unreachable) return;
     return onlineManager.subscribe((online) => {

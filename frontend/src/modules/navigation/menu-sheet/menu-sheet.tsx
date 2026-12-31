@@ -8,11 +8,17 @@ import { ContentKeyTransition } from '~/modules/common/sheeter/content-key-trans
 import { Spinner } from '~/modules/common/spinner';
 import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetHeader } from '~/modules/navigation/menu-sheet/header';
-import { menuOrganizations, pickMenuOrganization, useRouteOrganizationId } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
+import { menuEntityTypes } from '~/modules/navigation/menu-sheet/helpers/build-menu-from-cache';
+import {
+  menuOrganizations,
+  pickMenuOrganization,
+  sectionListTypes,
+  useRouteOrganizationId,
+} from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
 import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import { MenuSheetOrganization } from '~/modules/navigation/menu-sheet/organization-menu';
 import { OrganizationSwitcher } from '~/modules/navigation/menu-sheet/organization-switcher';
-import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
+import { hasSectionContent, MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetFrame } from '~/modules/navigation/nav-sheet-frame';
 import { useNavigationStore } from '~/modules/navigation/navigation-store';
 import { OfflineMenuAlert } from '~/modules/navigation/offline-status';
@@ -29,7 +35,9 @@ export function MenuSheet() {
   // Only a desktop nav bar holds organization buttons; elsewhere the switcher picks
   const hasOrganizationButtons = navBar && !isMobile;
 
-  const { menu, isLoading, error } = useMenu(user?.id);
+  const { menu, listStateOf } = useMenu(user?.id);
+  const { isLoading, error, retry } = listStateOf(menuEntityTypes);
+  const listsNothing = Object.values(menu).every((items) => !items.length);
 
   const can = useCan();
   const organizations = menuOrganizations(menu);
@@ -41,16 +49,16 @@ export function MenuSheet() {
     ? pickMenuOrganization(organizations, hasOrganizationButtons, [navSheetOrganizationId, routeOrganizationId, lastOrganizationId])
     : undefined;
 
-  const menuSections = appConfig.menuStructure.flatMap(({ entityType }) => {
-    const menuSection = getMenuSection(entityType);
-    if (!menuSection) return [];
-    const canCreate = mayCreateIn(can, menuSection, organizations);
-    // Nothing to list and nothing the person may create: the section would hold its empty placeholder only
-    if (!menu[entityType].length && !canCreate && !menuSection.emptyText) return [];
-    return [{ entityType, menuSection, canCreate }];
-  });
-  const renderedSections = menuSections.map(({ entityType, menuSection, canCreate }) => (
-    <MenuSheetSection key={entityType} options={menuSection} items={menu[entityType]} canCreate={canCreate} hasSiblings={menuSections.length > 1} />
+  const menuSections = appConfig.menuStructure
+    .flatMap((section) => {
+      const options = getMenuSection(section.entityType);
+      if (!options) return [];
+      const listState = listStateOf(sectionListTypes(section));
+      return [{ options, items: menu[section.entityType], listState, canCreate: mayCreateIn(can, options, organizations) }];
+    })
+    .filter(hasSectionContent);
+  const renderedSections = menuSections.map((section) => (
+    <MenuSheetSection key={section.options.entityType} {...section} hasSiblings={menuSections.length > 1} />
   ));
 
   return (
@@ -59,18 +67,18 @@ export function MenuSheet() {
       <MenuSheetHeader />
       {/* Not in the header, which hides from sm up when the nav bar has the home button */}
       <OfflineMenuAlert />
-      {isLoading ? (
+      {listsNothing && isLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <Spinner size="lg" />
         </div>
-      ) : error ? (
-        <ErrorPlaceholder error={error} className="flex-1" />
+      ) : listsNothing && error ? (
+        <ErrorPlaceholder error={error} onRetry={retry} className="flex-1" />
       ) : (
         <>
           {organization && !hasOrganizationButtons && <OrganizationSwitcher organization={organization} />}
           <ContentKeyTransition contentKey={organization?.id ?? 'all'}>
             {organization ? (
-              <MenuSheetOrganization organization={organization} menu={menu} hasSwitcher={!hasOrganizationButtons} />
+              <MenuSheetOrganization organization={organization} menu={menu} listStateOf={listStateOf} hasSwitcher={!hasOrganizationButtons} />
             ) : (
               renderedSections
             )}

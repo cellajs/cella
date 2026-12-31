@@ -2,7 +2,7 @@
 
 import { SearchParamError } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { ApiError, isNetworkError } from '~/lib/api';
+import { ApiError, isNetworkError, NetworkError } from '~/lib/api';
 import { isTKey, type TKey } from '~/lib/i18n-locales';
 
 type ErrorNoticeError = ApiError | Error | null;
@@ -17,7 +17,8 @@ const statusKeys: Partial<Record<number, TKey>> = {
 };
 
 /** `errorFromQuery` is the error type a redirect put in the `error` search param. */
-export function getErrorInfo({ error, errorFromQuery }: { error?: ErrorNoticeError; errorFromQuery?: string }) {
+export function getErrorInfo({ error: thrown, errorFromQuery }: { error?: unknown; errorFromQuery?: string }) {
+  const error = shownErrorOf(thrown);
   const key = getErrorLocaleKeys(error, errorFromQuery)
     .map((type) => `error:${type}`)
     .find(isTKey);
@@ -31,6 +32,16 @@ export function getErrorInfo({ error, errorFromQuery }: { error?: ErrorNoticeErr
 
   return { title, message: text === title ? '' : text };
 }
+
+/** The error to show for a thrown value: a failed code load is a network error, and a value that is not an `Error` is none. */
+export function shownErrorOf(thrown: unknown): Error | undefined {
+  if (isChunkLoadFailure(thrown)) return new NetworkError(thrown.message, { cause: thrown });
+  return thrown instanceof Error ? thrown : undefined;
+}
+
+/** Chrome and Firefox report a 'dynamically imported module', Safari a 'module script'. */
+const isChunkLoadFailure = (error: unknown): error is TypeError =>
+  error instanceof TypeError && /dynamically imported module|Importing a module script failed/.test(error.message);
 
 /** Keys of the `error` namespace that may describe the error, most specific first. */
 function getErrorLocaleKeys(error?: ErrorNoticeError, errorFromQuery?: string): string[] {

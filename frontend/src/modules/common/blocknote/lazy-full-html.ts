@@ -3,12 +3,19 @@
 import { useEffect, useState } from 'react';
 import { lazyNamed } from '~/utils/lazy-named';
 
-// The React Compiler cannot lower an `import()` inside a hook, so the dynamic imports live at module level
-const loadRenderer = () =>
-  Promise.all([import('~/modules/common/blocknote/full-html'), import('~/modules/common/blocknote/helpers/blocknote-helpers')]);
-
 /** Shared by every importer: preloading resolves this same wrapper, and no Suspense spinner flashes. */
 export const LazyBlockNoteFullHtml = lazyNamed(() => import('~/modules/common/blocknote/full-html'), 'BlockNoteFullHtml');
+
+// At module level: the React Compiler cannot lower an `import()` inside a hook
+async function loadRenderer() {
+  const [fullHtml, helpers] = await Promise.all([
+    import('~/modules/common/blocknote/full-html'),
+    import('~/modules/common/blocknote/helpers/blocknote-helpers'),
+    // The documents render through the wrapper, which suspends once per document until it has the module itself
+    LazyBlockNoteFullHtml.preload(),
+  ]);
+  return { fullHtml, helpers };
+}
 
 // Later mounts skip the gate once warm: a card computes within a frame or renders from the first-pass cache
 let rendererWarm = false;
@@ -22,7 +29,7 @@ export function useStaticDocumentsReady(documents: string[] | null, organization
     void (async () => {
       try {
         // The async continuation runs outside React's render/commit, which blocksToFullHTML requires.
-        const [fullHtml, helpers] = await loadRenderer();
+        const { fullHtml, helpers } = await loadRenderer();
         if (cancelled) return;
         helpers.getHeadlessEditor();
         for (const document of documents) fullHtml.precomputeDocumentHtml(document, organizationId);

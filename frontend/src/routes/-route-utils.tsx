@@ -16,7 +16,7 @@ export function failedRouteHead({ matches }: { matches: readonly { status: strin
   const failed = matches.find(({ status }) => status === 'error' || status === 'notFound');
   if (!failed) return {};
   const error = failed.status === 'notFound' ? pageNotFoundError() : failed.error;
-  return pageHead(getErrorInfo({ error: error instanceof Error ? error : undefined }).title);
+  return pageHead(getErrorInfo({ error }).title);
 }
 
 export function RouteErrorComponent({ error, reset }: ErrorComponentProps) {

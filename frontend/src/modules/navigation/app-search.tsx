@@ -10,7 +10,7 @@ import { hierarchy } from 'shared';
 import { useOfflineShown } from '~/hooks/use-offline-shown';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
@@ -35,6 +35,7 @@ import { usersListQueryOptions } from '~/modules/user/query';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListPage } from '~/query/types';
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';
@@ -59,7 +60,9 @@ interface FoundQuery {
   hasNextPage: boolean;
   isFetching: boolean;
   isLoading: boolean;
+  error: Error | null;
   fetchNextPage: () => Promise<unknown>;
+  refetch: () => Promise<unknown>;
 }
 
 /** Finds people and channels; a type narrows to one list, and a row opens what it shows. Offline it finds what the lists on this device hold. */
@@ -81,8 +84,8 @@ export function AppSearch() {
   const runsType = (type: SearchableEntityType) => isSearchable(type) && (hasQuery || type === entityType);
   const fetchesType = (type: SearchableEntityType) => online && runsType(type);
 
-  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: fetchesType('user') });
-  const channelQueries = useChannelListQueries(hierarchy.channelTypes, { q }, fetchesType);
+  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: fetchesType('user'), meta: inPlaceErrorMeta() });
+  const channelQueries = useChannelListQueries(hierarchy.channelTypes, { q }, fetchesType, { meta: inPlaceErrorMeta() });
   // Offline no fetch runs: the lists on this device are searched
   const listOf = (type: SearchableEntityType, query: FoundQuery) =>
     foundList(type, runsType(type) && !online ? foundOnDevice(type, q) : query, runsType(type));
@@ -161,6 +164,8 @@ export function AppSearch() {
       ? { count: shownLists.reduce((sum, list) => sum + (list.runs ? (list.total ?? 0) : 0), 0), resource: 'c:result' }
       : undefined;
   const isLoading = showsResults && (search.isPending || runningLists.some((list) => list.isLoading));
+  const failedLists = showsResults ? shownLists.filter((list) => list.error) : [];
+  const failure = failedLists.at(0)?.error;
   const foundNothing = showsResults && !isLoading && shownLists.every((list) => list.items.length === 0);
   const isEmptyAtRest = !showsResults && !recents.length && !recentlyOpened.length;
   const emptyState: { title: TKey; description?: TKey } = !foundNothing
@@ -247,6 +252,16 @@ export function AppSearch() {
       placeholder={
         isLoading && shownLists.every((list) => list.items.length === 0) ? (
           <SearchResultsSkeleton />
+        ) : failure ? (
+          // Also under the rows of the lists that did respond: those rows are not all there is
+          <ErrorPlaceholder
+            error={failure}
+            size={foundNothing ? 'default' : 'sm'}
+            onRetry={() => {
+              for (const list of failedLists) list.refetch();
+            }}
+            className={cn(foundNothing && 'sm:h-[36vh]')}
+          />
         ) : foundNothing || isEmptyAtRest ? (
           <ContentPlaceholder icon={SearchIcon} {...emptyState} titleOptions={{ resource: t('c:result', { count: 2 }) }} className="sm:h-[36vh]" />
         ) : null
@@ -271,7 +286,9 @@ function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: bo
     nextCount: last && query.hasNextPage ? Math.min(pages[0].results.length, last.totalSize - items.length) : 0,
     isFetching: runs && query.isFetching,
     isLoading: runs && query.isLoading,
+    error: runs ? query.error : null,
     fetchNextPage: () => void query.fetchNextPage(),
+    refetch: () => void query.refetch(),
   };
 }
 
@@ -283,7 +300,9 @@ function foundOnDevice(entityType: SearchableEntityType, q: string): FoundQuery 
     hasNextPage: false,
     isFetching: false,
     isLoading: false,
+    error: null,
     fetchNextPage: () => Promise.resolve(),
+    refetch: () => Promise.resolve(),
   };
 }
 

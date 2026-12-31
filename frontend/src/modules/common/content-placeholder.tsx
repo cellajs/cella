@@ -3,10 +3,9 @@
 import type { TOptions } from 'i18next';
 import { MessageCircleQuestionMarkIcon, RefreshCwIcon, ServerCrashIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
-import type { FallbackProps } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 import { ApiError, isNetworkError } from '~/lib/api';
-import { getErrorInfo } from '~/lib/get-error-info';
+import { getErrorInfo, shownErrorOf } from '~/lib/get-error-info';
 import type { TKey } from '~/lib/i18n-locales';
 import { askForHelp } from '~/modules/common/chat-support/ask-for-help';
 import type { IconComponent } from '~/modules/common/icons/types';
@@ -50,7 +49,7 @@ export function ErrorPlaceholder({ error, onRetry, hideContact, ...frame }: Erro
   // A server error keeps the request id the toast showed, for the user to quote to support
   const report = apiError?.severity === 'error' ? apiError : undefined;
   const offersContact = report && !hideContact;
-  const icon = isNetworkError(error) ? WifiOffIcon : apiError && apiError.status < 500 ? TriangleAlertIcon : ServerCrashIcon;
+  const icon = isNetworkError(shownErrorOf(error)) ? WifiOffIcon : apiError && apiError.status < 500 ? TriangleAlertIcon : ServerCrashIcon;
 
   return (
     <PlaceholderFrame
@@ -78,9 +77,6 @@ export function ErrorPlaceholder({ error, onRetry, hideContact, ...frame }: Erro
     </PlaceholderFrame>
   );
 }
-
-/** An error boundary's fallback for suspense reads: a value that is not an `Error` counts as no error, as in `ErrorNotice`. */
-export const errorPlaceholderFallback = ({ error }: FallbackProps) => error instanceof Error && <ErrorPlaceholder error={error} size="sm" />;
 
 function PlaceholderFrame({
   title,
