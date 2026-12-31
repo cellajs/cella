@@ -57,6 +57,7 @@ export function buildDefinitionIndex(content: string): DefinitionIndex {
 export const getZodCodeForSchema = (zodIndex: DefinitionIndex, schemaName: string) => definitionCode(zodIndex, [`z${schemaName}`], 'zod.gen.ts');
 
 function definitionCode(index: DefinitionIndex, names: string[], file: 'zod.gen.ts' | 'types.gen.ts') {
+  if (!index.size) return `// sdk/${file} could not be loaded`;
   const definitions = names.flatMap((name) => index.get(name) ?? []);
   if (!definitions.length) return `// ${names.join(' / ')} not found in sdk/${file}`;
   return `// From sdk/${file}\n${definitions.join('\n\n')}`;

@@ -1,12 +1,10 @@
 // review:unreviewed
 
-import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, Suspense, startTransition, use } from 'react';
-import { ErrorBoundary } from 'react-error-boundary';
+import { type ReactNode, Suspense, use } from 'react';
 import { getTools, type PlacementDescriptor, type SettingsSlot } from '~/lib/placements';
 import { AsideAnchor } from '~/modules/common/aside-anchor';
-import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
+import { ReadBoundary } from '~/modules/common/read-state';
 import { ToolCard } from '~/modules/common/tool-card';
 
 interface ToolCardsProps<TContext> {
@@ -35,34 +33,20 @@ export function ToolCards<TContext>({ slot, tools, context }: ToolCardsProps<TCo
               )
             }
           >
-            <CardBoundary tool={tool}>
+            {/* A card that fails shows its error in its own frame: the rest of the settings page stays usable */}
+            <ReadBoundary
+              renderFrame={(error) => (
+                <ToolCard title={tool.label} resource={tool.resource}>
+                  {error}
+                </ToolCard>
+              )}
+            >
               <SlotCode slot={slot}>{tool.render(context)}</SlotCode>
-            </CardBoundary>
+            </ReadBoundary>
           </Suspense>
         </AsideAnchor>
       ))}
     </div>
-  );
-}
-
-/** A card that fails shows its error in its own frame, with a retry: the rest of the settings page stays usable. */
-function CardBoundary({ tool, children }: { tool: PlacementDescriptor; children: ReactNode }) {
-  return (
-    <QueryErrorResetBoundary>
-      {({ reset }) => (
-        <ErrorBoundary
-          onReset={reset}
-          fallbackRender={({ error, resetErrorBoundary }) => (
-            <ToolCard title={tool.label} resource={tool.resource}>
-              {/* In a transition: the failed card stays up while its read runs again */}
-              {error instanceof Error && <ErrorPlaceholder error={error} size="sm" onRetry={() => startTransition(resetErrorBoundary)} />}
-            </ToolCard>
-          )}
-        >
-          {children}
-        </ErrorBoundary>
-      )}
-    </QueryErrorResetBoundary>
   );
 }
 

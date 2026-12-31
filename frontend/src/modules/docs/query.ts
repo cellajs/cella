@@ -35,15 +35,16 @@ export const openApiSpecQueryOptions = queryOptions({
   staleTime: 'static',
 });
 
-/** Checks the Content-Type to catch an SPA HTML fallback response. */
-async function fetchJson<T>(url: string): Promise<T> {
+const fetchJson = async <T>(url: string) => (await fetchStatic(url)).json() as Promise<T>;
+
+/** Throws for an HTML response: a server without the file sends the app's own page, with status 200. */
+async function fetchStatic(url: string): Promise<Response> {
   const response = await fetch(versionedUrl(url)).catch((error: unknown) => {
     throw error instanceof TypeError ? new NetworkError(error.message, { cause: error }) : error;
   });
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-  const contentType = response.headers.get('content-type');
-  if (!contentType?.includes('application/json')) throw new Error(`Expected JSON from ${url} but got ${contentType}`);
-  return response.json() as Promise<T>;
+  if (response.headers.get('content-type')?.includes('text/html')) throw new Error(`Expected a file from ${url} but got a page`);
+  return response;
 }
 
 export const operationsQueryOptions = queryOptions({
@@ -115,15 +116,23 @@ export function prefetchTagDetails(tagName: string) {
   void queryClient.query(tagDetailsQueryOptions(tagName)).catch(() => {});
 }
 
-/** The `buildDefinitionIndex` of a generated sdk file, which Vite serves from /static. */
+/**
+ * The `buildDefinitionIndex` of a generated sdk file, which Vite serves from /static. A file that could not be fetched gives
+ * an empty index, so that it costs a page its code tabs alone; a later view fetches it again.
+ */
 const definitionIndexQueryOptions = (queryKey: readonly string[], file: string) =>
   queryOptions({
     queryKey,
     queryFn: async () => {
-      const response = await fetch(versionedUrl(`${appConfig.frontendUrl}/static/${file}`));
-      return buildDefinitionIndex(await response.text());
+      try {
+        const response = await fetchStatic(`${appConfig.frontendUrl}/static/${file}`);
+        return buildDefinitionIndex(await response.text());
+      } catch (error) {
+        console.warn(`[docs] ${file} not loaded`, error);
+        return buildDefinitionIndex('');
+      }
     },
-    staleTime: 'static',
+    staleTime: ({ state }) => (state.data?.size ? 'static' : 0),
   });
 
 const zodIndexQueryOptions = definitionIndexQueryOptions(docsKeys.zodIndex, 'zod.gen.ts');

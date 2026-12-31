@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { ChannelEntityType } from 'shared';
 import { CountBadge } from '~/modules/common/count-badge';
 import { showsChannelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { getChannelRoute } from '~/modules/entities/channel-route';
@@ -10,9 +11,10 @@ import { useCan } from '~/modules/entities/use-can';
 import { MenuSheetChannelTabs } from '~/modules/navigation/menu-sheet/channel-tabs';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { organizationSections } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
+import type { MenuListState } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import { useMenuItemUnseenCount } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
 import { RowEndSlot } from '~/modules/navigation/menu-sheet/row-end-slot';
-import { MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
+import { hasSectionContent, MenuSheetSection, mayCreateIn } from '~/modules/navigation/menu-sheet/section';
 import { NavSheetDivider } from '~/modules/navigation/nav-sheet-divider';
 import type { UserMenu, UserMenuItem } from '~/modules/navigation/types';
 
@@ -21,19 +23,24 @@ const hasTabsInMenu = showsChannelTabsInMenu('organization');
 interface MenuSheetOrganizationProps {
   organization: UserMenuItem;
   menu: UserMenu;
+  listStateOf: (entityTypes: readonly ChannelEntityType[]) => MenuListState;
   /** True when the organization switcher above already identifies the organization. */
   hasSwitcher: boolean;
 }
 
-export function MenuSheetOrganization({ organization, menu, hasSwitcher }: MenuSheetOrganizationProps) {
+export function MenuSheetOrganization({ organization, menu, listStateOf, hasSwitcher }: MenuSheetOrganizationProps) {
   const { t } = useTranslation();
   // Only the organization's own count: the section rows below show the rest
   const unseenCount = useMenuItemUnseenCount(organization, true);
   const can = useCan();
-  // Nothing to list and nothing the person may create: the section would hold its empty placeholder only
   const sections = organizationSections(organization, menu)
-    .map((section) => ({ ...section, canCreate: mayCreateIn(can, section.options, [organization]) }))
-    .filter(({ options, items, canCreate }) => items.length || canCreate || options.emptyText);
+    .map(({ options, items, listTypes }) => ({
+      options,
+      items,
+      listState: listStateOf(listTypes),
+      canCreate: mayCreateIn(can, options, [organization]),
+    }))
+    .filter(hasSectionContent);
 
   const badge = unseenCount > 0 && (
     <RowEndSlot className="ml-3">

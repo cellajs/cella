@@ -31,7 +31,7 @@ No script: manual.
 6. A `beforeLoad` with a side effect (a toast, a store write) takes `preload` and skips the side effect when it is true.
 7. A layout route component shows no page spinner: the bar, headings and row or card frames stand at once, and values wait as `Skeleton` or `pendingRows`.
 8. A failed read shows `<ErrorPlaceholder error={error} onRetry={() => void refetch()} />` where its content stands. The query takes `meta: inPlaceErrorMeta()` once every view of it shows the failure.
-9. A part of a page that can fail alone gets `<ErrorBoundary fallbackRender={errorPlaceholderFallback}>` and its own `Suspense` (raak: each board panel).
+9. A part of a page that can fail alone gets its own `Suspense` with `<ReadBoundary>` from `~/modules/common/read-state` inside it (raak: each board panel, with `key={project.id}` in place of `resetKeys`).
 10. A view that reads again under a new filter, period or search keeps its last response inside `<DimWhileRead reading={…}>`; `DataTable` and `BaseEntityGrid` dim themselves.
 11. tracy: `DimWhileRead` and `isFirstAttempt` come from `~/modules/common/read-state`; delete the copies in `project-tabs/dim-while-read.tsx` and `project-tabs/read-options.ts`.
 12. tracy: `useLastShape(shapeKey, schema, shown)` from `~/modules/common/last-shape-store` replaces `useTabShape`; the shape key holds the project id and the value's name, the schema is that value's part of the old store schema.

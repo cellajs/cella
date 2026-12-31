@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { hierarchy } from 'shared';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { AlertBanner } from '~/modules/common/alerter/alert-banner';
+import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { CountBadge } from '~/modules/common/count-badge';
 import { collapseMotion } from '~/modules/common/motion-presets';
 import { TooltipButton } from '~/modules/common/tooltip-button';
@@ -14,7 +15,7 @@ import type { CanCheck } from '~/modules/entities/use-can';
 import { FoldingChevron } from '~/modules/navigation/menu-sheet/folding-chevron';
 import { menuListMotion } from '~/modules/navigation/menu-sheet/helpers/menu-list-motion';
 import { foldedToggleLabel, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
-import { useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
+import { type MenuListState, useMenu } from '~/modules/navigation/menu-sheet/helpers/use-menu';
 import {
   activeUnseenChannelIds,
   menuUnseenChannelIds,
@@ -29,6 +30,7 @@ import { navigationStore, useNavigationStore } from '~/modules/navigation/naviga
 import type { MenuSectionOptions, UserMenuItem } from '~/modules/navigation/types';
 import { useUnseenCount } from '~/modules/seen/use-unseen-count';
 import { Button } from '~/modules/ui/button';
+import { Skeleton } from '~/modules/ui/skeleton';
 import { useCurrentUser } from '~/modules/user/user-store';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
@@ -42,6 +44,15 @@ export const mayCreateIn = (can: CanCheck, { entityType, createAction, createsIn
   (hierarchy.getParent(entityType) !== 'organization' ||
     organizations.some((organization) => can('create', entityType, organization) && (createsIn?.(organization) ?? true)));
 
+/** False when nothing is listed and the person may create nothing: the section would hold its empty placeholder only. */
+export const hasSectionContent = ({
+  items,
+  options,
+  listState,
+  canCreate,
+}: Pick<MenuSheetSectionProps, 'items' | 'options' | 'listState' | 'canCreate'>) =>
+  !!items.length || canCreate || !!options.emptyText || listState.isLoading || !!listState.error;
+
 // Widens to the icon button's size-10. The clip would cut an outside focus ring: the buttons use `focus-inset`.
 const widenClass = tw(
   'flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin-left,opacity] duration-200 ease-out motion-reduce:transition-opacity',
@@ -51,6 +62,8 @@ const widenOpenClass = tw('ml-2 w-10 opacity-100');
 interface MenuSheetSectionProps {
   items: UserMenuItem[];
   options: MenuSectionOptions;
+  /** Of the lists the section shows: rows that are not there yet, or could not be fetched, never show as none. */
+  listState: MenuListState;
   /** Only a section beside others collapses: collapsing a lone one would hide the whole sheet. */
   hasSiblings?: boolean;
   organizationId?: string;
@@ -79,6 +92,7 @@ interface SectionViewProps extends MenuSheetSectionProps {
 function SectionView({
   items,
   options,
+  listState,
   hasSiblings = false,
   organizationId,
   canCreate = true,
@@ -124,7 +138,8 @@ function SectionView({
   };
 
   const hasHiddenGroup = !!hiddenCount || (!!items.length && isEditing);
-  const showsEmptyState = !!emptyState && !items.length;
+  const isUnlisted = !items.length && (listState.isLoading || !!listState.error);
+  const failedList = listState.error && <ErrorPlaceholder error={listState.error} size="sm" onRetry={listState.retry} />;
 
   return (
     <div className="group/menu-section px-3" data-visible={isSectionVisible} data-surface={surface}>
@@ -146,7 +161,11 @@ function SectionView({
       </AnimatePresence>
       <AnimatePresence initial={false}>
         {isSectionVisible &&
-          (showsEmptyState ? (
+          (isUnlisted ? (
+            <motion.div key="unlisted" {...menuListMotion}>
+              {failedList || <MenuRowsSkeleton />}
+            </motion.div>
+          ) : emptyState && !items.length ? (
             <motion.div key="empty" {...menuListMotion}>
               {emptyState}
             </motion.div>
@@ -198,11 +217,24 @@ function SectionView({
                   </MenuSheetHiddenGroup>
                 </li>
               )}
+              {/* The nested list's failure: its rows are missing from the rows above */}
+              {failedList && <li>{failedList}</li>}
             </motion.ul>
           ))}
       </AnimatePresence>
     </div>
   );
+}
+
+/** As high as the menu rows that take its place. */
+function MenuRowsSkeleton() {
+  return Array.from({ length: 3 }).map((_, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholder.
+    <div key={index} className="flex h-12 items-center gap-1">
+      <Skeleton className="mx-3 size-8 shrink-0" />
+      <Skeleton className="h-4 w-40" />
+    </div>
+  ));
 }
 
 interface MenuSheetSectionButtonProps {

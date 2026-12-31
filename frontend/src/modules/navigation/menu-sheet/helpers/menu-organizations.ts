@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useParams } from '@tanstack/react-router';
-import { menuSections } from 'shared';
+import { type ChannelEntityType, type MenuSection, menuSections } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import type { MenuSectionOptions, UserMenu, UserMenuItem } from '~/modules/navigation/types';
@@ -39,19 +39,28 @@ export function pickMenuOrganization(organizations: UserMenuItem[], hasOrganizat
   return hasOrganizationButtons ? undefined : sortAndFilterMenu(organizations, 'active')[0];
 }
 
+const nestedTypes = new Set<ChannelEntityType | null>(menuSections.map(({ nestedType }) => nestedType));
+
+/** The types whose lists a section shows the state of. A nested type counts with its parents: a section of its own holds only the rows filed under none. */
+export function sectionListTypes({ entityType, nestedType }: MenuSection): ChannelEntityType[] {
+  if (nestedType) return [entityType, nestedType];
+  return nestedTypes.has(entityType) ? [] : [entityType];
+}
+
 /** An organization's menu sections: its submenu, plus the organization's items from every other section. */
 export function organizationSections(organization: UserMenuItem, menu: UserMenu) {
   const menuItems = Object.values(menu).flat();
 
-  return menuSections.flatMap(({ entityType, nestedType }) => {
+  return menuSections.flatMap((section) => {
+    const { entityType, nestedType } = section;
     const sectionType = entityType === 'organization' ? nestedType : entityType;
     const options: MenuSectionOptions | undefined = sectionType ? getMenuSection(sectionType) : undefined;
-    if (!options) return [];
+    if (!sectionType || !options) return [];
 
     const items =
       entityType === 'organization'
         ? (organization.submenu ?? [])
         : menuItems.filter((item) => item.entityType === entityType && item.membership.organizationId === organization.id);
-    return [{ options, items }];
+    return [{ options, items, listTypes: entityType === 'organization' ? [sectionType] : sectionListTypes(section) }];
   });
 }
