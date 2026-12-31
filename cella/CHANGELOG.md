@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.58.0](https://github.com/cellajs/cella/compare/0.57.0...0.58.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* a table cell does one thing on one click, and opening a row marks its notifications read ([#2189](https://github.com/cellajs/cella/issues/2189))
+* a failed fetch never shows as none ([#2188](https://github.com/cellajs/cella/issues/2188))
+* routed pages follow seven rules, with the template parts for them ([#2187](https://github.com/cellajs/cella/issues/2187))
+* an app decides which LTI people it imports and names, and LTI-only accounts expire ([#2182](https://github.com/cellajs/cella/issues/2182))
+* the lti seed connects the apps listed in seeds.app.ts ([#2185](https://github.com/cellajs/cella/issues/2185))
+* entity modules have one shape, with a test, the rules and the parts two apps wrote ([#2183](https://github.com/cellajs/cella/issues/2183))
+* absent values have one form, and offline documents are trimmed again ([#2181](https://github.com/cellajs/cella/issues/2181))
+* standardize English UI copy, promote generic locale keys, and adopt dynamic templates ([#2176](https://github.com/cellajs/cella/issues/2176))
+* files split by who imports them, and the guidelines state when to split ([#2178](https://github.com/cellajs/cella/issues/2178))
+* the auth module follows one shape from route to operation, and its names say what they do ([#2175](https://github.com/cellajs/cella/issues/2175))
+
+### 🎉 New features
+
+* a page draws in place while it loads, a settings link keeps its section in a sheet, and a list total is short from 10,000 ([#2173](https://github.com/cellajs/cella/issues/2173)) ([a0cf1a7](https://github.com/cellajs/cella/commit/a0cf1a7de7626e4638148d1b2eef5d4de2c46ea0))
+* a table cell does one thing on one click, and opening a row marks its notifications read ([#2189](https://github.com/cellajs/cella/issues/2189)) ([24b3660](https://github.com/cellajs/cella/commit/24b3660157b23902e37f0d9ff5eb6ebb70a818bb))
+* an app decides which LTI people it imports and names, and LTI-only accounts expire ([#2182](https://github.com/cellajs/cella/issues/2182)) ([d011705](https://github.com/cellajs/cella/commit/d0117055f80cc229ddc264fb9ad0a902afbe1f6b))
+* routed pages follow seven rules, with the template parts for them ([#2187](https://github.com/cellajs/cella/issues/2187)) ([1abee77](https://github.com/cellajs/cella/commit/1abee77be3a74811a41d21691adc212b5361121b))
+* the lti seed connects the apps listed in seeds.app.ts ([#2185](https://github.com/cellajs/cella/issues/2185)) ([e2dd940](https://github.com/cellajs/cella/commit/e2dd940014832f766d01cbf727c9eb1a688c19b6))
+* the template holds the product document card set ([#2184](https://github.com/cellajs/cella/issues/2184)) ([ff215dc](https://github.com/cellajs/cella/commit/ff215dc6d1aada9a573fb4f942614b5b21a05034))
+
+
+### 🐞 Bug fixes
+
+* a failed fetch never shows as none ([#2188](https://github.com/cellajs/cella/issues/2188)) ([34e5d66](https://github.com/cellajs/cella/commit/34e5d6646623c198620baf6b56ded4f4631c247d))
+* accessibility gaps in overlays, error pages and buttons, and a menu section offers creating only to a person who may ([#2179](https://github.com/cellajs/cella/issues/2179)) ([cebcf14](https://github.com/cellajs/cella/commit/cebcf14db44cac87cb5d5488a096f8a1403bacb6))
+* **ci:** the migration checks pass before an app's first release ([#2180](https://github.com/cellajs/cella/issues/2180)) ([58bfd91](https://github.com/cellajs/cella/commit/58bfd91c2ac6827ce13b9de24058e26e3269894b))
+* **security:** close the gaps an outside security review found ([#2172](https://github.com/cellajs/cella/issues/2172)) ([e9c4f6f](https://github.com/cellajs/cella/commit/e9c4f6f81d019f626eb7557b3405b42a735a17e1))
+* three template tests pass in every app's shape and on a slow runner, and the pentest list drops a deleted operation ([#2170](https://github.com/cellajs/cella/issues/2170)) ([a5f4368](https://github.com/cellajs/cella/commit/a5f43681757fd4c7d6c6c0624c1a73fe41dd8c4a))
+
+
+### 🔧 Small improvements
+
+* a top-level function with a body is a declaration, and a private function stands below its first caller ([#2174](https://github.com/cellajs/cella/issues/2174)) ([6e6d653](https://github.com/cellajs/cella/commit/6e6d6533f327c8a6dda6e9137757325aa7fc3d81))
+* absent values have one form, and offline documents are trimmed again ([#2181](https://github.com/cellajs/cella/issues/2181)) ([85c2ca8](https://github.com/cellajs/cella/commit/85c2ca867d7a2520b9ac341f139f8cdeefe12b37))
+* entity modules have one shape, with a test, the rules and the parts two apps wrote ([#2183](https://github.com/cellajs/cella/issues/2183)) ([9ab574c](https://github.com/cellajs/cella/commit/9ab574c73469490af6e8a1c33d01184e901b36a5))
+* exported functions stand in reading order across the repo ([#2177](https://github.com/cellajs/cella/issues/2177)) ([905756b](https://github.com/cellajs/cella/commit/905756b6d42862076ca5c0742748fe0834422ab6))
+* files split by who imports them, and the guidelines state when to split ([#2178](https://github.com/cellajs/cella/issues/2178)) ([86a3297](https://github.com/cellajs/cella/commit/86a32976dc7838b9e4a5a42cd0821c64bd849e9c))
+* standardize English UI copy, promote generic locale keys, and adopt dynamic templates ([#2176](https://github.com/cellajs/cella/issues/2176)) ([b02391c](https://github.com/cellajs/cella/commit/b02391c864639f81c7033c2b48cb18fd2eb22e09))
+* the auth module follows one shape from route to operation, and its names say what they do ([#2175](https://github.com/cellajs/cella/issues/2175)) ([c3f9ef9](https://github.com/cellajs/cella/commit/c3f9ef9dfc5e3f9773f4f23575e7f43fb6de0fd7))
+
 ## [0.57.0](https://github.com/cellajs/cella/compare/0.56.2...0.57.0) (2026-12-29)
 
 
