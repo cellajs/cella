@@ -60,7 +60,7 @@ const entryLink = (connection: Connection) => `${appConfig.frontendUrl}/auth/sso
 
 export function ConnectionsCard({ tenant, className }: { tenant: Tenant; className?: string }) {
   const { t } = useTranslation();
-  const { data: connections, error } = useQuery(connectionsQueryOptions(tenant.id));
+  const { data: connections, error, refetch } = useQuery(connectionsQueryOptions(tenant.id));
   const { mutate: create, isPending: creating } = useConnectionCreateMutation();
   const { mutate: update } = useConnectionUpdateMutation();
   const { mutate: remove } = useConnectionDeleteMutation();
@@ -104,7 +104,7 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
   return (
     <ToolCard title="c:connection_other" description={t('c:connections.text')} formId={formId} className={className}>
       {/* A failed first fetch shows the failure: an empty list would offer to create the tenant's first connection. */}
-      {!connections && (error ? <ErrorPlaceholder error={error} /> : <Spinner />)}
+      {!connections && (error ? <ErrorPlaceholder error={error} onRetry={() => refetch()} /> : <Spinner />)}
       {connections && (
         <div className="flex flex-col gap-6 text-sm">
           {connections.results.map((connection) => (

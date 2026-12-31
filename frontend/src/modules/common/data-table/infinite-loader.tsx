@@ -5,35 +5,66 @@ import { useInView } from '~/hooks/use-in-view';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
 import { OfflineNote } from '~/modules/common/offline-note';
+import { Button } from '~/modules/ui/button';
+import { Skeleton } from '~/modules/ui/skeleton';
 import type { ListPaging } from '~/query/lists/use-infinite-rows';
 
 interface InfiniteLoaderProps {
   paging: ListPaging;
   /** False for a virtualized DataGrid, which fetches through `onNearEndChange`. */
   fetchOnView?: boolean;
+  /** The list draws its own pending rows or tiles while `showsPendingEnd`. */
+  hidePending?: boolean;
 }
 
-/** A paged list's end: it fetches the next page in view and shows the fetch, its failure or the end marker. */
-export function InfiniteLoader({ paging, fetchOnView = true }: InfiniteLoaderProps) {
+/** Placeholders at the end of a list with more pages. They stand there before the fetch: the rows that arrive take their place. */
+export const pendingEndCount = 3;
+
+/** Whether a list ends in placeholders: not after a failed fetch or offline, which say so there. */
+export const showsPendingEnd = ({ hasNextPage, error }: ListPaging, isOnline: boolean) => hasNextPage && !error && isOnline;
+
+/** A paged list's end: it fetches the next page before it is in view and shows a failure or the end marker. A list that arrives whole has no marker. */
+export function InfiniteLoader({ paging, fetchOnView = true, hidePending }: InfiniteLoaderProps) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
-  const { isFetching, error, hasNextPage } = paging;
+  const { isFetching, error, isRefreshError, retry, hasNextPage, fetchMore } = paging;
 
   // inView is level-triggered state: a sentinel entering view during a fetch is served once that fetch settles.
-  const { ref: measureRef, inView } = useInView();
+  const { ref: measureRef, inView } = useInView({ rootMargin: '600px 0px' });
   useFetchMoreOnDemand({ demand: fetchOnView && inView, paging });
 
-  if (error) return <div className="text-destructive my-8 text-center text-sm">{t('error:load_more_failed')}</div>;
+  if (error) {
+    return (
+      <div className="my-8 flex flex-wrap items-center justify-center gap-3 text-sm">
+        <span className="text-destructive">{t(isRefreshError ? 'error:refresh_list_failed' : 'error:load_more_failed')}</span>
+        {retry && (
+          <Button variant="secondary" size="sm" loading={isFetching} onClick={retry}>
+            {t('c:try_again')}
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   if (!isOnline && hasNextPage) return <OfflineNote className="mt-4 justify-center">{t('c:offline.load_more')}</OfflineNote>;
 
   return (
     <>
-      {fetchOnView && paging.fetchMore && hasNextPage && <div ref={measureRef} className="h-8 w-full" />}
-
-      {isFetching && hasNextPage && <Loading />}
-      {!isFetching && !hasNextPage && <AllLoaded />}
+      {!hidePending && showsPendingEnd(paging, isOnline) && <PendingBlocks />}
+      {fetchOnView && fetchMore && hasNextPage && <div ref={measureRef} className="h-8 w-full" />}
+      {/* It stays while the list refetches: the list's end keeps its place */}
+      {fetchMore && !hasNextPage && <AllLoaded />}
     </>
+  );
+}
+
+function PendingBlocks() {
+  return (
+    <div aria-hidden className="mt-3 flex flex-col gap-3">
+      <Skeleton className="h-20" />
+      <Skeleton className="h-20" />
+      <Skeleton className="h-20" />
+    </div>
   );
 }
 
@@ -45,17 +76,5 @@ function AllLoaded() {
       <circle cx="3.5" cy="19.5" r="1.5" stroke="none" />
       <circle cx="3.5" cy="30.5" r="2.75" fill="none" strokeWidth="1.5" />
     </svg>
-  );
-}
-
-function Loading() {
-  const { t } = useTranslation();
-  return (
-    <div className="relative top-4 mb-10 flex h-0 w-full animate-pulse items-center justify-center gap-1 opacity-50">
-      <span className="sr-only">{t('c:loading')}</span>
-      <div className="bg-foreground h-1 w-3 animate-bounce rounded-full [animation-delay:-0.3s]" />
-      <div className="bg-foreground h-1 w-3 animate-bounce rounded-full [animation-delay:-0.15s]" />
-      <div className="bg-foreground h-1 w-3 animate-bounce rounded-full" />
-    </div>
   );
 }

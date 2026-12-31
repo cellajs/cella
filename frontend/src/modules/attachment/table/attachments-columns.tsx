@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { EyeIcon, LinkIcon, ShareIcon, TrashIcon } from 'lucide-react';
+import { EyeIcon, LinkIcon, PencilIcon, ShareIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
@@ -10,24 +10,25 @@ import { formatBytes } from 'shared/utils/format-bytes';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
 import { attachmentKindView } from '~/modules/attachment/helpers/attachment-kind';
 import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
-import { DescriptionCell, DownloadCell, openDescriptionSheet, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
+import { AttachmentLink, DescriptionCell, DownloadCell, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
-import { ProductRef } from '~/modules/common/copy-ref/product-ref';
+import { productRefColumn } from '~/modules/common/copy-ref/product-ref-column';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
-import { dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
+import { CellLabel, dateColumn, ellipsisColumn, SrOnlyHeader } from '~/modules/common/data-table/columns';
 import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
+import { ExplainedValue } from '~/modules/common/explained-value';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
+import { ShortCount } from '~/modules/common/short-count';
 import { productLink } from '~/modules/entities/product-link';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenObserver } from '~/modules/seen/seen-observer';
 import { linkCopiedKey, shareLinksOn, shareStatus } from '~/modules/share/share-status';
 import { SharedIcon, ShareStatusIcon } from '~/modules/share/share-status-icon';
-import { ActorCell } from '~/modules/user/actor-cell';
-import { cn } from '~/utils/cn';
+import { actorColumn } from '~/modules/user/actor-cell';
 
 const viewsTracked = isSeenTracked('attachment');
 const numbered = numberedProductTypes.includes('attachment');
@@ -41,42 +42,20 @@ export function useAttachmentsColumns() {
   const viewsColumn: TableColumn<Attachment> = {
     key: 'viewCount',
     name: t('c:views'),
+    icon: EyeIcon,
     minBreakpoint: 'md',
-    width: 100,
-    renderCell: ({ row }) => {
-      const outsideSeenWindow = isOutsideSeenWindow(row.createdAt);
+    width: 120,
+    renderCell: ({ row, tabIndex }) => {
+      if (isOutsideSeenWindow(row.createdAt)) {
+        return (
+          <ExplainedValue reason={t('c:views_retention_hint', { days: appConfig.retention.activityDays })} tabIndex={tabIndex} muted>
+            -
+          </ExplainedValue>
+        );
+      }
       const viewCount = row.viewCount ?? 0;
-
-      return (
-        <span
-          className="inline-flex size-full items-center gap-2"
-          {...(outsideSeenWindow && {
-            'data-tooltip': 'true',
-            'data-tooltip-content': t('c:views_retention_hint', { days: appConfig.retention.activityDays }),
-          })}
-        >
-          <EyeIcon className="text-muted-foreground" />
-          <span className={cn('tabular-nums', (outsideSeenWindow || viewCount === 0) && 'text-muted-foreground')}>{viewCount}</span>
-        </span>
-      );
+      return <ShortCount value={viewCount} className={viewCount === 0 ? 'text-muted-foreground' : undefined} />;
     },
-  };
-
-  const numberColumn: TableColumn<Attachment> = {
-    key: 'number',
-    name: '#',
-    // A phone's row has no room for it beside the menu, which copies the same link.
-    minBreakpoint: 'sm',
-    width: 64,
-    renderCell: ({ row, tabIndex }) => (
-      <ProductRef
-        type="attachment"
-        number={row.number}
-        tabIndex={tabIndex}
-        link={() => productLink('attachment', row)}
-        copiedText={t(linkCopiedKey(row))}
-      />
-    ),
   };
 
   const columns: TableColumn<Attachment>[] = [
@@ -84,7 +63,9 @@ export function useAttachmentsColumns() {
     {
       key: 'thumbnail',
       name: '',
-      width: 32,
+      width: 50,
+      cellClass: 'px-0',
+      renderHeaderCell: () => <SrOnlyHeader label="c:preview" />,
       renderCell: ({ row, tabIndex }) => <ThumbnailCell row={row} tabIndex={tabIndex} />,
     },
     {
@@ -94,14 +75,17 @@ export function useAttachmentsColumns() {
       sortable: true,
       resizable: true,
       minWidth: 180,
-      renderCell: ({ row }) => (
+      editorOptions: { byCommand: true },
+      renderCell: ({ row, tabIndex }) => (
         <>
           {viewsTracked && <SeenObserver row={row} />}
           <span className="min-w-0">
             <span className="flex items-center gap-1.5">
-              <span className="truncate font-medium">
-                <HighlightText text={row.name || '-'} />
-              </span>
+              <AttachmentLink row={row} size="cell-cover" tabIndex={tabIndex}>
+                <CellLabel className="font-medium">
+                  <HighlightText text={row.name || '-'} />
+                </CellLabel>
+              </AttachmentLink>
               {shareLinksOn && (
                 <ShareStatusIcon row={row} onOpen={canUpdate(row) ? (triggerRef) => openShareAttachmentDialog(row, triggerRef) : undefined} />
               )}
@@ -118,6 +102,7 @@ export function useAttachmentsColumns() {
       const options: EllipsisOption<Attachment>[] = [
         { label: t('c:copy_as_link'), icon: LinkIcon, copy: (row) => productLink('attachment', row), copied: (row) => t(linkCopiedKey(row)) },
       ];
+      if (canUpdate(row)) options.push({ label: t('c:rename'), icon: PencilIcon, editColumn: 'name' });
       if (shareLinksOn && canUpdate(row)) {
         const shared = shareStatus(row) === 'active';
         options.push({
@@ -139,7 +124,14 @@ export function useAttachmentsColumns() {
       }
       return options;
     }),
-    ...(numbered ? [numberColumn] : []),
+    ...(numbered
+      ? [
+          productRefColumn<Attachment>('attachment', {
+            link: (row) => productLink('attachment', row),
+            copiedText: (row) => t(linkCopiedKey(row)),
+          }),
+        ]
+      : []),
     {
       key: 'description',
       name: t('c:description'),
@@ -147,14 +139,14 @@ export function useAttachmentsColumns() {
       resizable: true,
       minWidth: 200,
       placeholderValue: '-',
-      renderCell: ({ row, isCellEditable }) => <DescriptionCell row={row} editable={isCellEditable} />,
-      editable: canUpdate,
-      onActivate: (row, cellRef) => openDescriptionSheet(row.id, cellRef),
+      renderCell: ({ row, tabIndex }) => (row.description || canUpdate(row) ? <DescriptionCell row={row} tabIndex={tabIndex} /> : null),
     },
     {
       key: 'download',
       name: '',
-      width: 32,
+      width: 50,
+      cellClass: 'px-0',
+      renderHeaderCell: () => <SrOnlyHeader label="c:download" />,
       renderCell: ({ row, tabIndex }) => <DownloadCell row={row} tabIndex={tabIndex} />,
     },
     {
@@ -186,23 +178,9 @@ export function useAttachmentsColumns() {
     },
     ...(viewsTracked ? [viewsColumn] : []),
     dateColumn('createdAt', { name: t('c:created_at') }),
-    {
-      key: 'createdBy',
-      name: t('c:created_by'),
-      hidden: true,
-      minWidth: 160,
-      placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.createdBy && <ActorCell actor={row.createdBy} tabIndex={tabIndex} />,
-    },
+    actorColumn('createdBy', { name: t('c:created_by'), hidden: true }),
     dateColumn('updatedAt', { name: t('c:updated_at'), hidden: true, sortable: false, minBreakpoint: null }),
-    {
-      key: 'updatedBy',
-      name: t('c:updated_by'),
-      hidden: true,
-      width: 160,
-      placeholderValue: '-',
-      renderCell: ({ row, tabIndex }) => row.updatedBy && <ActorCell actor={row.updatedBy} tabIndex={tabIndex} />,
-    },
+    actorColumn('updatedBy', { name: t('c:updated_by'), hidden: true }),
   ];
 
   return useColumnVisibility(columns);

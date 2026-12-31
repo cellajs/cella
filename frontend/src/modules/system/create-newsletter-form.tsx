@@ -47,7 +47,7 @@ const formSchema = zSendNewsletterBody.omit({ subject: true }).extend({
 export const splitNewsletter = (content: string) => splitTitleBlocks(parseBlocks(content) ?? []);
 
 type FormValues = z.infer<typeof formSchema>;
-export function CreateNewsletterForm({ organizationIds }: { organizationIds: string[] }) {
+export function CreateNewsletterForm({ organizationIds, onSent }: { organizationIds: string[]; onSent: () => void }) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
 
@@ -79,6 +79,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
       }
       form.reset();
       toaster.success(t('c:success.create_newsletter'));
+      onSent();
       overlay?.close();
     },
   });

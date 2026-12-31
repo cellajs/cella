@@ -43,13 +43,10 @@ interface DimWhileReadProps {
   children: ReactNode;
 }
 
-/** A view that reads again keeps the last response on screen: dimmed after 150 ms, which a fast response never reaches. */
+/** A view that reads again keeps the last response on screen and usable: dimmed after 150 ms, which a fast response never reaches. */
 export function DimWhileRead({ reading, className, children }: DimWhileReadProps) {
   return (
-    <div
-      aria-busy={reading || undefined}
-      className={cn('flex flex-col transition-opacity', reading && 'pointer-events-none opacity-50 delay-150', className)}
-    >
+    <div aria-busy={reading || undefined} className={cn('flex flex-col transition-opacity', reading && 'opacity-50 delay-150', className)}>
       {children}
     </div>
   );

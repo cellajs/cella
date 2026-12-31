@@ -26,7 +26,7 @@ const operationColumns = (tagName: string): TableColumn<GenOperationSummary>[] =
     minWidth: 200,
     renderCell: ({ row, tabIndex }) => (
       <>
-        <TagHashLink reference="operations" tagName={tagName} hash={row.hash} tabIndex={tabIndex} title={row.path} dir="rtl">
+        <TagHashLink reference="operations" tagName={tagName} hash={row.hash} tabIndex={tabIndex} dir="rtl">
           <StruckText struck={isSwitchedOff(row.enabledBy)}>
             <ShortPath path={row.path} />
           </StruckText>
@@ -51,5 +51,5 @@ const operationColumns = (tagName: string): TableColumn<GenOperationSummary>[] =
 export function TagOperationsTable({ operations, tagName }: TagOperationsTableProps) {
   const columns = operationColumns(tagName);
 
-  return <TagTable<GenOperationSummary> rows={operations} columns={columns} rowKeyGetter={(row) => row.hash} hideHeader />;
+  return <TagTable<GenOperationSummary> resource="c:operation" rows={operations} columns={columns} rowKeyGetter={(row) => row.hash} hideHeader />;
 }

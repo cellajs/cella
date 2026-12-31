@@ -189,16 +189,42 @@ async function reopen(context, page, path) {
   return next;
 }
 
-// Nothing cached, offline: the app shell renders from the device, never the network-error notice for a menu read.
+/** The notice gives way to the page without a reload. */
+async function opensByItself(page) {
+  const started = Date.now();
+  let back = await view(page);
+  while (Date.now() - started < 10_000 && (back.error || !back.content)) {
+    await page.waitForTimeout(200);
+    back = await view(page);
+  }
+  return { ...back, ms: Date.now() - started };
+}
+
+// Nothing cached, offline: home renders from the device, never the network-error notice for a menu read. A page new to the
+// device keeps its address and shows the notice inside the app, then opens by itself.
 await experiment('cold', async () => {
   for (const mode of ['offline', 'unreachable']) {
     const { context, page } = await device();
     await cut(context, mode);
     await dropStoredQueries(page);
-    const next = await reopen(context, page, pagePaths.at(-1));
-    const seen = await settledPage(next, mode === 'offline' ? 5000 : 20_000);
-    check(`cold boot ${mode}: the app renders, no notice`, seen.content && !seen.error, seen, next);
+    const budgetMs = mode === 'offline' ? 5000 : 20_000;
+    const home = await reopen(context, page, '/home');
+    const seenHome = await settledPage(home, budgetMs);
+    check(`cold boot ${mode}: home renders, no notice`, seenHome.content && !seenHome.error, seenHome, home);
+
+    const next = await reopen(context, home, pagePaths.at(-1));
+    const seen = await settledPage(next, budgetMs);
+    const inApp = (await next.locator('#app-content .error-notice').count()) > 0;
+    check(
+      `cold boot ${mode}: a page new to the device shows the notice in the app`,
+      seen.error && inApp && seen.path === pagePaths.at(-1),
+      { ...seen, inApp },
+      next,
+    );
     await shot(next, `cold-${mode}`);
+    await restore(context, mode);
+    const back = await opensByItself(next);
+    check('… and opens by itself once back online', back.content && !back.error && back.path === pagePaths.at(-1), back, next);
     await context.close();
   }
 });
@@ -212,13 +238,8 @@ await experiment('nouser', async () => {
   const seen = await settledPage(next, 5000);
   check('no stored user, offline: the network-error notice', seen.error, seen, next);
   await restore(context, 'offline');
-  const started = Date.now();
-  let back = await view(next);
-  while (Date.now() - started < 10_000 && (back.error || !back.content)) {
-    await next.waitForTimeout(200);
-    back = await view(next);
-  }
-  check('… and the page loads by itself once back online', back.content && !back.error, { ...back, ms: Date.now() - started }, next);
+  const back = await opensByItself(next);
+  check('… and the page loads by itself once back online', back.content && !back.error, back, next);
   await context.close();
 });
 
@@ -256,13 +277,13 @@ await experiment('auth', async () => {
   await context.close();
 });
 
-/** Opens a row's description sheet in edit mode through its table cell. */
+/** Opens a row's description sheet through its table cell. */
 async function openDescription(page, name) {
   await rowByName(page, name).first().waitFor({ timeout: 30_000 });
   const headers = await page.locator('[role="columnheader"]').allTextContents();
   const column = headers.findIndex((header) => exactText(common.description).test(header.trim()));
   if (column < 0) throw new Error(`no description column in ${JSON.stringify(headers)}`);
-  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).dblclick();
+  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).click();
   const sheet = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: exactText(name) }) })

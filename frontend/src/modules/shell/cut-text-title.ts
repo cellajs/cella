@@ -1,7 +1,9 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 97b435ea)
 
-// Elements that explain themselves on hover; `PopoverTrigger` sets data-open-on-hover, since Base UI marks none
-const ownHoverText = '[title], [data-tooltip="true"], [data-slot="tooltip-trigger"], [data-slot="hover-card-trigger"], [data-open-on-hover]';
+import { findCutText } from '~/utils/cut-text';
+
+// What explains itself on hover: a table does (`GridTooltip`), and `PopoverTrigger` sets data-open-on-hover, since Base UI marks none
+const ownHoverText = '.dg, [title], [data-slot="tooltip-trigger"], [data-slot="hover-card-trigger"], [data-open-on-hover]';
 
 /** Titles cut text on hover only: a recycled table row or a box that widened keeps no outdated title. */
 export function initCutTextTitle() {
@@ -21,22 +23,4 @@ export function initCutTextTitle() {
     },
     { capture: true },
   );
-}
-
-function findCutText(target: Element) {
-  // A middle cut splits its text over two boxes: the whole text sits on their parent (MiddleCut)
-  const middleCut = target.closest<HTMLElement>('[data-whole-text]');
-  if (middleCut) return [...middleCut.children].some(isCut) ? { element: middleCut, text: middleCut.dataset.wholeText } : null;
-
-  for (let element = target.closest<HTMLElement>('*:not(svg, svg *)'); element; element = element.parentElement) {
-    // biome-ignore lint/performance/useDomNodeTextContent: the title repeats the rendered text, without visually hidden parts
-    if (isCut(element)) return { element, text: element.innerText.trim() };
-  }
-  return null;
-}
-
-function isCut(element: Element) {
-  const style = getComputedStyle(element);
-  if (style.textOverflow === 'ellipsis' && element.scrollWidth > element.clientWidth) return true;
-  return style.webkitLineClamp !== 'none' && element.scrollHeight > element.clientHeight;
 }

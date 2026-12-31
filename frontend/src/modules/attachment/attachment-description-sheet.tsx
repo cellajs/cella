@@ -14,17 +14,21 @@ import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { useCan } from '~/modules/entities/use-can';
 import { useMentionMembers } from '~/modules/memberships/use-mention-members';
+import { ThreadObserver } from '~/modules/notification/thread-observer';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
+
+export const descriptionSheetIdPrefix = 'attachment-description-';
 
 /** The form reads the row live: a cached copy is enough to pass. */
 export function openAttachmentDescriptionSheet(attachment: Attachment, triggerRef: TriggerRef) {
   sheeter.getState().create(
     <div className="container sm:pl-8">
+      <ThreadObserver threadId={attachment.id} />
       <AttachmentDescriptionForm attachment={attachment} />
     </div>,
     {
-      id: `attachment-description-${attachment.id}`,
+      id: `${descriptionSheetIdPrefix}${attachment.id}`,
       triggerRef,
       side: 'right',
       className: tw('max-w-full lg:max-w-3xl'),

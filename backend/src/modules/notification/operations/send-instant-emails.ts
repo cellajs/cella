@@ -65,10 +65,10 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
         name: user.name,
         subjectName: threadNames.get(notification.threadId) ?? '',
         excerpt: htmlToExcerpt(descriptionText(subject.description), excerptLength),
-        link: buildNotificationLink(appConfig.frontendUrl, {
-          ...pick(notification, ['organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'threadId']),
-          nid: notification.id,
-        }),
+        link: buildNotificationLink(
+          appConfig.frontendUrl,
+          pick(notification, ['organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'threadId']),
+        ),
       };
 
       if (notification.kind === 'mention') {

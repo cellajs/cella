@@ -1,9 +1,8 @@
 // review:unreviewed
 
-import { type ReactNode, use } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { prepareAnnouncement } from '~/modules/common/announce';
-import { GridTooltipContext } from '~/modules/common/data-table/grid-tooltip';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { TooltipButton } from '~/modules/common/tooltip-button';
@@ -30,7 +29,7 @@ interface CopyRefProps {
   /** A search matched the whole ref. */
   marked?: boolean;
   tabIndex?: number;
-  /** Outside a table: a table's tooltip opens beside the cell. */
+  /** Outside a table, whose tooltips all open below. */
   side?: 'top' | 'bottom';
   className?: string;
 }
@@ -38,7 +37,6 @@ interface CopyRefProps {
 /** A short reference in muted mono that copies on click and draws a check. */
 export function CopyRef({ children, label, hint, icon: Icon, copy, prefix, copiedText, marked, tabIndex, side = 'top', className }: CopyRefProps) {
   const { t } = useTranslation();
-  const inTable = use(GridTooltipContext);
   const { copied, copyToClipboard } = useCopyToClipboard(checkShownMs);
   const doneText = copiedText ?? t('c:copied');
   const tooltip = copied ? doneText : hint;
@@ -80,30 +78,23 @@ export function CopyRef({ children, label, hint, icon: Icon, copy, prefix, copie
     </>
   );
 
-  const button = (
-    <button
-      type="button"
-      tabIndex={tabIndex}
-      onFocus={({ currentTarget }) => prepareAnnouncement(currentTarget)}
-      onClick={({ currentTarget }) => handleClick(currentTarget)}
-      aria-label={`${hint}: ${label}`}
-      data-copy-ref
-      data-copied={copied || undefined}
-      {...(inTable && { 'data-tooltip': 'true', 'data-tooltip-content': tooltip })}
-      className={cn(
-        'focus-effect text-muted-foreground hover:text-foreground focus-visible:text-foreground cursor-pointer rounded-sm font-mono text-[0.875em] font-normal whitespace-nowrap transition-colors duration-150',
-        className,
-      )}
-    >
-      {marked ? <mark data-match="">{content}</mark> : content}
-    </button>
-  );
-
-  if (inTable) return button;
-
   return (
     <TooltipButton toolTipContent={tooltip} side={side} sideOffset={5} hideWhenDetached>
-      {button}
+      <button
+        type="button"
+        tabIndex={tabIndex}
+        onFocus={({ currentTarget }) => prepareAnnouncement(currentTarget)}
+        onClick={({ currentTarget }) => handleClick(currentTarget)}
+        aria-label={`${hint}: ${label}`}
+        data-copy-ref
+        data-copied={copied || undefined}
+        className={cn(
+          'focus-effect cell-ring text-muted-foreground hover:text-foreground focus-visible:text-foreground cursor-pointer rounded-sm font-mono text-[0.875em] font-normal whitespace-nowrap transition-colors duration-150',
+          className,
+        )}
+      >
+        {marked ? <mark data-match="">{content}</mark> : content}
+      </button>
     </TooltipButton>
   );
 }

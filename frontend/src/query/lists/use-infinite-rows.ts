@@ -12,6 +12,10 @@ export interface ListPaging {
   /** The rows are the last search's until this one responds: an empty list shows no empty state meanwhile. */
   isNewSearch?: boolean;
   error?: Error | null;
+  /** The error is of a repeated fetch: the rows are the last ones it got. */
+  isRefreshError?: boolean;
+  /** Repeats the fetch that failed: of the list, or of its next page. */
+  retry?: () => Promise<unknown>;
   hasNextPage: boolean;
   /** Absent for a list that holds every row. */
   fetchMore?: () => Promise<unknown>;
@@ -33,8 +37,23 @@ export function useInfiniteRows<TRow, TError extends Error, TQueryKey extends Qu
     meta: inPlaceErrorMeta(options.meta),
     select: (data) => listRows(data),
   });
-  const { data: rows, isLoading, isFetching, isPlaceholderData, error, fetchNextPage, hasNextPage } = query;
+  const {
+    data: rows,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+    isFetchNextPageError,
+    isRefetchError,
+    error,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+  } = query;
 
   const isNewSearch = isFetching && isPlaceholderData;
-  return { rows, paging: { isLoading, isFetching, isNewSearch, error, hasNextPage, fetchMore: fetchNextPage } };
+  const retry = () => (isFetchNextPageError ? fetchNextPage() : refetch());
+  return {
+    rows,
+    paging: { isLoading, isFetching, isNewSearch, error, isRefreshError: isRefetchError, retry, hasNextPage, fetchMore: fetchNextPage },
+  };
 }

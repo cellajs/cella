@@ -27,6 +27,7 @@ function Row<TRow>({
   onCellClick,
   updateRow,
   activateCell,
+  editCell,
   renderCell,
   animateReorder,
   style,
@@ -44,7 +45,7 @@ function Row<TRow>({
     if (isCellActive && activeCellEditor) {
       cells.push(activeCellEditor);
     } else {
-      cells.push(renderCell(column.key, { column, row, rowIdx, isCellActive, onCellClick, updateRow, activateCell }));
+      cells.push(renderCell(column.key, { column, row, rowIdx, isCellActive, onCellClick, updateRow, activateCell, editCell }));
     }
   }
 

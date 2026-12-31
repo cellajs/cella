@@ -33,7 +33,7 @@ pnpm testbed -- env ORG_PATH=@<orgSlug> [PAGES=<path>,...] [ONLY=reload,detect,c
 |---|---|---|---|
 | `reload` | each page opened online, then reloaded offline and unreachable | the page renders from the device within 5 s offline, 15 s unreachable, never the network-error notice | route `beforeLoad`s and loaders read the cache first; `getMenuData` |
 | `detect` | the API stops responding | the app counts as offline within 10 s | `connectivity.ts` probe, `responseWaitMs` in `api-client.ts` |
-| `cold` | the stored queries emptied, as the first boot of a release with another `clientCacheVersion` does | the app layout renders with what the device holds, no notice | `getMenuData` cold reads, `resolveChannelBySlug` |
+| `cold` | the stored queries emptied, as the first boot of a release with another `clientCacheVersion` does | home renders with no notice; a page new to the device keeps its address, shows the notice inside the app and opens by itself once back online | `getMenuData` cold reads, `resolveChannelBySlug`, `ErrorNotice` retry on reconnect |
 | `nouser` | the stored user dropped, as a lost session leaves it, offline | the network-error notice, and the page loads by itself once back online | `requireSession`, `ErrorNotice` retry on reconnect |
 | `auth` | the sign-in page with a valid session: stored user online and offline, a `redirect`, no stored user offline | leaves for home or the redirect; with no stored user it stays offline and leaves once back online | `authenticateBeforeLoad`, the reconnect check in `AuthenticatePage` |
 | `description` | another device edits a row online; this one never opened it, reloads offline, edits it, reconnects | the edit reaches the server row, with no parked-edits notice | offline seed and `rebaseSeedEdits` in the Yjs connection layer |
@@ -50,6 +50,6 @@ What a headless browser cannot reach. Check these before a release that touches 
 ## Reading a failure
 
 - A `reload` or `cold` failure with `spinnerOnly` identifies a route whose `beforeLoad` or loader awaits a read that was never cached. Find the await in the route logic: a read the page can go without fails over to the cache or to nothing offline.
-- An `error: true` indicates a network error that reached the router: a guard rethrew it. Only a missing user may show the notice, or a page whose own data a cold boot never holds (`/account`). Such a page loads by itself once back online.
+- An `error: true` indicates a network error that reached the router: a guard rethrew it. Only a missing user may show the notice, or a page this device never held (`/account`, or a channel after a cold boot). Such a page loads by itself once back online.
 - `detect` above 10 s: the probe repeats attempts that timed out, or `responseWaitMs` grew.
 - `description` with the parked-edits notice: the rebase found a conflict or did not run. Its console lines start with `[yjs]`.

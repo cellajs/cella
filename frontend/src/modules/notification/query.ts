@@ -20,6 +20,7 @@ import {
 import type { ApiError } from '~/lib/api';
 import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
+import type { QueryMeta } from '~/query/query-meta';
 
 export const notificationKeys = { list: ['me', 'notifications'] as const, preferences: ['me', 'notification-preferences'] as const };
 
@@ -34,31 +35,38 @@ export const notificationsQueryOptions = () =>
 
 export const invalidateNotifications = () => queryClient.invalidateQueries({ queryKey: notificationKeys.list });
 
-/** Sets `unreadCount` only on mark-all: the server counts rows past the page. The refetch undoes a failure. */
-export const useMarkNotificationsReadMutation = () =>
+/** Patches the cached inbox at once; the refetch undoes a failure and counts a thread's rows past the page. */
+export const useMarkNotificationsReadMutation = (meta?: QueryMeta) =>
   useMutation({
-    mutationFn: (body: MarkNotificationsReadData['body']) => markNotificationsRead({ body }),
+    mutationFn: (body: MarkReadBody) => markNotificationsRead({ body }),
+    meta,
     onMutate: async (body) => {
       await cancelKeepingInvalidated(notificationKeys.list);
-      const previous = queryClient.getQueryData(notificationsQueryOptions().queryKey);
-      if (!previous) return;
-
-      const readAt = new Date().toISOString();
-      const shouldMark = (item: ListNotificationsResponse['results'][number]) => {
-        if (body.threadId) return item.threadId === body.threadId;
-        if (body.ids?.length) return body.ids.includes(item.id);
-        return true;
-      };
-
-      const results = previous.results.map((item) => (item.readAt || !shouldMark(item) ? item : { ...item, readAt }));
-      queryClient.setQueryData(notificationsQueryOptions().queryKey, {
-        ...previous,
-        results,
-        ...(!body.threadId && !body.ids?.length && { unreadCount: 0 }),
-      });
+      queryClient.setQueryData(notificationsQueryOptions().queryKey, (inbox) => inbox && withRowsRead(inbox, body));
     },
     onSettled: () => invalidateNotifications(),
   });
+
+type MarkReadBody = MarkNotificationsReadData['body'];
+
+function withRowsRead(inbox: ListNotificationsResponse, { ids, threadId }: MarkReadBody): ListNotificationsResponse {
+  const readAt = new Date().toISOString();
+  const isMarked = (row: InboxRow) => !row.readAt && (threadId ? row.threadId === threadId : !ids || ids.includes(row.id));
+
+  return {
+    ...inbox,
+    results: inbox.results.map((row) => (isMarked(row) ? { ...row, readAt } : row)),
+    unreadCount: ids || threadId ? inbox.unreadCount - inbox.results.filter(isMarked).length : 0,
+  };
+}
+
+type InboxRow = ListNotificationsResponse['results'][number];
+
+/** Whether the thread has unread rows, as far as the cached page tells: true while unread rows past it may be the thread's. */
+export function mayHoldUnread({ results, unreadCount }: ListNotificationsResponse, threadId: string): boolean {
+  const unreadRows = results.filter((row) => !row.readAt);
+  return unreadCount > unreadRows.length || unreadRows.some((row) => row.threadId === threadId);
+}
 
 export const notificationPreferencesQueryOptions = () =>
   queryOptions({ queryKey: notificationKeys.preferences, queryFn: ({ signal }) => getNotificationPreferences({ signal }) });

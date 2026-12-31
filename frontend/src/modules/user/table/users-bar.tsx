@@ -59,7 +59,7 @@ export function UsersTableBar({ selection, queryKey, searchVars, filters, setSea
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey }}
+      {...{ filters, searchVars, total }}
       viewMenu={columnState}
       resource="c:user"
       searchName="userSearch"

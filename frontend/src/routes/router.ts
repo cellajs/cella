@@ -7,10 +7,10 @@ import { trackPageViews } from '~/lib/monitoring';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
 import type { TabSheetState } from '~/modules/common/page/tab-sheet-state';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
-import { PageSpinner } from '~/modules/common/spinner';
 import { uiStore } from '~/modules/common/ui-store';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItemId } from '~/modules/navigation/types';
+import { PagePending } from '~/modules/shell/page-pending';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
 import { releaseTabLeadership } from '~/query/sync/tab-coordinator';
@@ -35,7 +35,7 @@ export const router = createRouter({
   stringifySearch,
   defaultErrorComponent: RouteErrorComponent,
   defaultNotFoundComponent: RouteNotFoundComponent,
-  defaultPendingComponent: PageSpinner,
+  defaultPendingComponent: PagePending,
   defaultPendingMs: 1000,
   // A page draws its own frame: the pending spinner gives way the moment the load ends
   defaultPendingMinMs: 0,

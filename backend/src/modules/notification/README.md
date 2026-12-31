@@ -15,6 +15,16 @@ Recipients must belong to the row's organization and have read access at write t
 
 The inbox and digest re-check access on read. Both return only rows from organizations the recipient still belongs to inside an active tenant (and, for the inbox, an allowed session). Subjects the recipient can no longer read appear in the inbox with blank titles (keeping only the organization name) and are excluded from digests.
 
+## Reading
+
+A notification is read once its thread is: a person who opens the post also reads the comments on it. The thread is marked by whatever opens it:
+
+- **The page itself:** any URL that holds a product's `deepLinkParam`, however the person got there.
+- **A view without that param:** a card that unfolds in place renders `ThreadObserver` with the row's id.
+- **The inbox row, or an email or push link:** these mark before the page opens. A deleted subject and a stored export have no thread to show.
+
+Only a page in view marks. A reply that arrives in a hidden browser tab stays unread until the person returns to it.
+
 ## Failure modes
 
 Each row maps a failure to its handling tier ([Failure modes](../../../../cella/docs/sync-engine/FAILURE_MODES.md)): **Recovery** is the next inbox fetch or hourly digest run, and **Full reset** falls back to the digest emailing what the instant path missed (recipients with digests disabled do not receive it). Duplicate handlers are marked **`Open finding`**.
@@ -40,7 +50,7 @@ Each row maps a failure to its handling tier ([Failure modes](../../../../cella/
 | Digest run outlives job expiry while a second jobs service runs (e.g. during deploy) | Run stops taking recipients past its time budget (`runDigest`) | | |
 | User has no preferences row | Default preferences apply (`defaultPreferences`) | | |
 | CDC message specifies an unknown event type | API message schema drops it (`cdcMessageSchema`) | | |
-| Marking read fails or diverges from server | Mutation refetches inbox on settle (`useMarkNotificationsReadMutation`), and `notification.read` refetches other browser tabs. **Open finding:** the marking browser tab refetches again on its own `notification.read` signal | | |
+| Marking read fails or diverges from server | Mutation refetches inbox on settle (`useMarkNotificationsReadMutation`), and `notification.read` refetches other browser tabs. **Open finding:** the marking browser tab refetches again on its own `notification.read` signal | An open thread whose mark failed is marked when it is next opened (`ThreadObserver`) | |
 | Push endpoint is gone, rejected, or rate-limited | Gone endpoints are removed; rate-limited push services pause for that notification and until `Retry-After` expires while other services proceed (`sendNotificationPush`) | | |
 | Stored push endpoint host is off the allowlist | Rejected at registration and at send (`isPushServiceEndpoint`) | | |
 | Another user registers a known push endpoint | Cannot take over: a session updates only its own browser's subscription (`updatePushSubscription`) | | |

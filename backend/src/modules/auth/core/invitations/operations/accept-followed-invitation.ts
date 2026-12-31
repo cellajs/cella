@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { NotificationLinkSearch } from 'shared/notification-link';
+import type { ProductLocation } from 'shared/notification-link';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { findActiveCookieToken } from '#/modules/auth/core/tokens/cookie-tokens';
@@ -27,7 +27,7 @@ export async function findFollowedInvitation(ctx: RequestContext): Promise<Follo
 }
 
 /** The channel an accepted invitation joined, located by the notification link's fields. */
-export type JoinedChannel = Pick<NotificationLinkSearch, 'organizationId' | 'channelId' | 'channelType'>;
+export type JoinedChannel = Pick<ProductLocation, 'organizationId' | 'channelId' | 'channelType'>;
 
 interface AcceptFollowedInvitationOpts {
   provenEmail: string;

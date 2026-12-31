@@ -3,10 +3,10 @@
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { PencilIcon, ShieldIcon, TrashIcon, UserRoundIcon } from 'lucide-react';
-import { type ChannelEntityType, hierarchy, isSwitchOn } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn } from 'shared';
 import { getProductModule } from '~/lib/entity-modules';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
-import { CellLabel, countColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
+import { CellLabel, countColumn, dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
 import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
@@ -60,6 +60,24 @@ export const channelActionsColumn = <TRow extends EnrichedChannel>(
   });
 
 type CountedChannel = EnrichedChannel & { included?: ChannelIncluded };
+
+/**
+ * When the channel last received a row of the first product type that members are counted by, of a list read with `include=counts`.
+ * `sortable` where the list route sorts by it.
+ * @public
+ */
+export const channelLastPostColumn = <TRow extends CountedChannel>(
+  t: TFunction,
+  { sortable = false }: { sortable?: boolean } = {},
+): TableColumn<TRow> =>
+  dateColumn('lastPostedAt', {
+    name: t('c:last_post'),
+    sortable,
+    get: ({ included }) => {
+      const lastPostedAt = included?.counts?.activity?.[appConfig.memberCountProductTypes[0]]?.created;
+      return lastPostedAt ? new Date(lastPostedAt) : null;
+    },
+  });
 
 /** Widened: the descendants' type includes the organization, which has no count. */
 const descendantCounts = ({ included }: CountedChannel): Partial<Record<string, number>> | undefined => included?.counts?.entities;

@@ -1,9 +1,7 @@
 // review:unreviewed
 
 import { UsersIcon } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
@@ -32,7 +30,6 @@ export interface MembersTableProps {
 }
 
 export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
-  const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: membersSearchSchema, saveDataInSearch: ownsPage, defaults: membersSearchDefaults });
 
   const { mutate: updateMembership } = useMemberUpdateMutation();
@@ -47,7 +44,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const { q, role, orderBy } = search;
 
-  const columnState = useMembersColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
+  const columnState = useMembersColumns({ channel, canUpdate, canRemove, ownsPage });
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
@@ -74,6 +71,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
         <DataTable<Member>
           {...{
             ...list,
+            resource: 'c:member',
             onCellEdit,
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
@@ -83,7 +81,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
             currentRowKey: openUserId,
             sortColumns,
             onSortColumnsChange,
-            emptyContent: <ContentPlaceholder icon={UsersIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:member_other') }} />,
+            emptyIcon: UsersIcon,
           }}
         />
       </SearchScope>

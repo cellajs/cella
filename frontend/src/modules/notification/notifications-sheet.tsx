@@ -65,7 +65,12 @@ export function NotificationsSheet() {
       {items.length > 0 && (
         <ul className="flex flex-col gap-1 px-3 pt-2 pb-62">
           {items.map((notification) => (
-            <NotificationRow key={notification.id} notification={notification} showOrganization={showOrganization} onOpen={markRead} />
+            <NotificationRow
+              key={notification.id}
+              notification={notification}
+              showOrganization={showOrganization}
+              onOpen={() => markRead({ threadId: notification.threadId })}
+            />
           ))}
         </ul>
       )}
@@ -77,7 +82,8 @@ interface NotificationRowProps {
   notification: ListNotificationsResponse['results'][number];
   /** Shows the avatar of an organization on the rows homed in it; true for a reader in more than one organization. */
   showOrganization: boolean;
-  onOpen: (body: { ids?: string[] }) => void;
+  /** Called for an unread row. */
+  onOpen: () => void;
 }
 
 function NotificationRow({ notification, showOrganization, onOpen }: NotificationRowProps) {
@@ -91,7 +97,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
       sheeter.getState().removeAll();
       navigationStore.getState().setNavSheetOpen(null);
     }
-    if (!notification.readAt) onOpen({ ids: [notification.id] });
+    if (!notification.readAt) onOpen();
   };
 
   const { actor, channel, organization, subjectName } = notification;

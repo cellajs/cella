@@ -1,4 +1,6 @@
 /* review:unreviewed */
+@reference "../../../../styling/tailwind.app.css";
+
 /* Row-level rules that need compound selectors or pseudo-elements */
 
 /* Rows are one-track subgrids: without row 1, cells and pseudo-elements auto-place into an implicit track. */
@@ -13,6 +15,21 @@
     var(--sticky-stack-pin, 0px) +
     var(--dg-header-row-height, 0px)
   );
+}
+
+/* One ring per cell: a control with a ring of its own (`focus-effect`) takes the cell's.
+   A control that fills its cell leaves the ring to the cell with `cell-ring`. */
+.dg-cell:has(.focus-effect:not(.cell-ring):focus) {
+  outline-style: none;
+}
+
+/* A body cell's control also rings after a click, as the cell does: the arrow keys continue from there. */
+.dg-cell[role="gridcell"] .focus-effect:not(.cell-ring):focus {
+  @apply outline-hidden shadow-none focus-ring:ring-2 ring-ring focus-ring:ring-offset-2 focus-ring:ring-offset-background;
+}
+
+.dg-cell .cell-ring:focus {
+  @apply ring-0 ring-offset-0;
 }
 
 .dg-row[data-drop-edge]::after {
@@ -51,7 +68,20 @@
   border-inline-start: 2px solid var(--primary);
 }
 
-/* Rows that replace the pending rows, or nothing, fade in together.
+/* An icon header shows its name only while the name fits: a calc on its number of characters, each about 0.58em in the header's font. */
+.dg-slim-header {
+  --dg-name-room: calc(100cqw - var(--dg-sort-width) - var(--dg-name-length) * 0.58em);
+}
+
+.dg-slim-header > [data-slim-icon] {
+  width: clamp(0px, var(--dg-name-room) * -999, 1rem);
+}
+
+.dg-slim-header > [data-slim-name] {
+  max-width: clamp(0px, var(--dg-name-room) * 999, 100%);
+}
+
+/* Rows that replace the pending rows, or nothing, come in together, from about the strength of the bars.
    A row that a scroll or next page mounts later shows at once. */
 @property --dg-rows-opacity {
   syntax: "<number>";
@@ -69,6 +99,6 @@
 
 @keyframes dg-rows-arrive {
   from {
-    --dg-rows-opacity: 0;
+    --dg-rows-opacity: 0.4;
   }
 }

@@ -27,9 +27,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/mod
 import { cn } from '~/utils/cn';
 import { upperFirst } from '~/utils/upper-first';
 
+export const operationSheetIdPrefix = 'operation-';
+
 export const openOperationSheet = (operation: GenOperationSummary, trigger: HTMLButtonElement | HTMLAnchorElement) =>
   openDocsSheet({
-    id: `operation-${operation.id}`,
+    id: `${operationSheetIdPrefix}${operation.id}`,
     title: i18n.t('c:docs.operation_detail'),
     trigger,
     content: <OperationDetail operation={operation} />,

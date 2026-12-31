@@ -1,24 +1,22 @@
 // review:unreviewed
 
 import { BuildingIcon } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
+import { useSheetRowId } from '~/modules/common/sheeter/use-sheet-row-id';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
 import { tenantsSearchSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
-import { useEditingTenantId, useTenantsColumns } from '~/modules/tenants/table/tenants-columns';
+import { tenantSheetIdPrefix, useTenantsColumns } from '~/modules/tenants/table/tenants-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function TenantsTable() {
-  const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: tenantsSearchSchema, from: '/_app/system/tenants' });
 
   const { q, orderBy } = search;
@@ -31,11 +29,10 @@ export function TenantsTable() {
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kind: [] } });
   const selection = useRowSelection(list.rows);
-  const editingTenantId = useEditingTenantId();
+  const editingTenantId = useSheetRowId(tenantSheetIdPrefix);
 
-  const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) => {
-    if (columnKey === 'status') updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
-  };
+  const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) =>
+    columnKey === 'status' ? updateTenant.mutateAsync({ path: { tenantId: tenant.id }, body: { status: tenant.status } }) : undefined;
 
   return (
     <>
@@ -44,6 +41,7 @@ export function TenantsTable() {
         <DataTable<Tenant>
           {...{
             ...list,
+            resource: 'c:tenant',
             rowKeyGetter: rowKeyById,
             onCellEdit,
             columns: columnState.columns,
@@ -53,7 +51,7 @@ export function TenantsTable() {
             currentRowKey: editingTenantId,
             sortColumns,
             onSortColumnsChange,
-            emptyContent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,
+            emptyIcon: BuildingIcon,
           }}
         />
       </SearchScope>

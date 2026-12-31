@@ -12,8 +12,9 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import { DateTooltip } from '~/modules/common/date-tooltip';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
+import { ShortCount } from '~/modules/common/short-count';
+import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
-import { formatCount } from '~/utils/format-count';
 import { dateShort, dateStamp } from '~/utils/format-date';
 import { upperFirst } from '~/utils/upper-first';
 
@@ -76,7 +77,7 @@ interface CountColumnOptions<T> {
   get: (row: T) => number | null | undefined;
 }
 
-/** Abbreviated count whose header turns to its icon when slim; hover and exports give the exact number. */
+/** A `ShortCount` whose header turns to its icon when slim; exports give the exact number. */
 export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get }: CountColumnOptions<T>): TableColumn<T> => ({
   key,
   name,
@@ -85,12 +86,10 @@ export const countColumn = <T,>(key: string, { name, icon = BoxIcon, hidden, get
   minBreakpoint: 'md',
   minWidth: 60,
   maxWidth: 120,
+  placeholderValue: '-',
   renderCell: ({ row }) => {
     const count = get(row);
-    const text = typeof count === 'number' ? formatCount(count) : '-';
-    const isAbbreviated = typeof count === 'number' && text !== String(count);
-
-    return <span {...(isAbbreviated && { 'data-tooltip': 'true', 'data-tooltip-content': count })}>{text}</span>;
+    return typeof count === 'number' ? <ShortCount value={count} /> : null;
   },
   exportValue: get,
 });
@@ -110,14 +109,11 @@ export const emailColumn = <T extends { email?: string | null }>(options: EmailC
   ...options,
   renderCell: ({ row, tabIndex }) =>
     row.email ? (
-      <a
-        href={`mailto:${row.email}`}
-        tabIndex={tabIndex}
-        draggable={false}
-        className="active:press link-reveal hover:text-foreground truncate outline-0 transition-colors"
-      >
-        <HighlightText text={row.email} />
-      </a>
+      <Button variant="cell" size="cell" tabIndex={tabIndex} className="text-inherit" render={<a href={`mailto:${row.email}`} />}>
+        <CellLabel>
+          <HighlightText text={row.email} />
+        </CellLabel>
+      </Button>
     ) : null,
 });
 
@@ -126,14 +122,18 @@ export function SrOnlyHeader({ label }: { label: TKey }) {
   return <span className="sr-only">{t(label)}</span>;
 }
 
-export const ellipsisColumn = <T extends EllipsisRow>(getOptions: (row: T) => EllipsisOption<T>[]): TableColumn<T> => ({
+export const ellipsisColumn = <T extends EllipsisRow>(
+  getOptions: (row: T) => EllipsisOption<T>[],
+  { cellClass }: { cellClass?: (row: T) => string | undefined } = {},
+): TableColumn<T> => ({
   key: 'ellipsis',
   name: '',
-  width: 32,
-  cellClass: 'has-data-dropdowner-active:bg-muted',
+  width: 50,
+  // The button takes the cell's whole width
+  cellClass: (row) => cn('has-data-dropdowner-active:bg-muted px-0', cellClass?.(row)),
   renderHeaderCell: () => <SrOnlyHeader label="c:actions" />,
-  renderCell: ({ row, tabIndex }) => {
+  renderCell: ({ row, tabIndex, editCell }) => {
     const options = getOptions(row);
-    return options.length ? <TableEllipsis row={row} tabIndex={tabIndex} options={options} /> : null;
+    return options.length ? <TableEllipsis {...{ row, tabIndex, options, editCell }} /> : null;
   },
 });

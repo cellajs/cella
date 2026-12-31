@@ -101,7 +101,7 @@ export const OperationsTagTable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const link = await canvas.findByTitle('/me/sessions');
+    const link = await canvas.findByRole('link', { name: /\/me\/sessions/ });
     await expect(link).toHaveAttribute('href', '/?q=keep&operationTag=me#tag/me/get/me-sessions');
     await expect(canvas.queryAllByRole('columnheader')).toHaveLength(0);
     // An operation's row fades in from opacity 0 after its link is found.

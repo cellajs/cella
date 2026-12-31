@@ -1,18 +1,17 @@
 // review:reviewed by:flipvanhaaren (2026-12-27, 32f339ce)
 
 import { describe, expect, it } from 'vitest';
-import { buildNotificationLink, type NotificationLinkSearch, notificationLinkSearchSchema } from './notification-link.ts';
+import { buildNotificationLink, notificationLinkSearchSchema, type ProductLocation } from './notification-link.ts';
 
 const frontendUrl = 'https://app.example.test';
 
-const search: NotificationLinkSearch = {
+const search: ProductLocation = {
   organizationId: 'org-1',
   channelId: 'org-1',
   channelType: 'organization',
   productType: 'attachment',
   subjectId: 'comment-1',
   threadId: 'post-1',
-  nid: 'notification-1',
 };
 
 /** What the `/n` route reads back from the link. */
@@ -26,7 +25,7 @@ describe('buildNotificationLink', () => {
   });
 
   it('leaves out the optional fields a notification lacks', () => {
-    const { productType: _productType, subjectId: _subjectId, threadId: _threadId, nid: _nid, ...location } = search;
+    const { productType: _productType, subjectId: _subjectId, threadId: _threadId, ...location } = search;
     const link = buildNotificationLink(frontendUrl, location);
     expect(new URL(link).searchParams.has('threadId')).toBe(false);
     expect(parse(link)).toEqual(location);

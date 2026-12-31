@@ -21,7 +21,7 @@ interface RowLayoutArgs<TRow> {
   rowHeight: number;
   isMobile: boolean;
   hideHeader: boolean | undefined;
-  /** Loading rows drawn while `rows` is empty. */
+  /** Loading rows drawn below `rows`. */
   pendingRows: number;
   enableVirtualization: boolean;
   viewportHeight: number;
@@ -29,7 +29,7 @@ interface RowLayoutArgs<TRow> {
   measured: boolean;
 }
 
-/** Row heights, the render window and the grid's row tracks: the header, then the rows or the pending rows. */
+/** Row heights, the render window and the grid's row tracks: the header, the rows, then the pending rows. */
 export function useRowLayout<TRow>({
   gridRef,
   rows,
@@ -92,13 +92,11 @@ export function useRowLayout<TRow>({
     getMeasuredHeight,
   });
 
-  // Without the space, `35pxrepeat(...)` is invalid CSS and the browser drops every row track.
-  const templateRows =
-    rows.length > 0
-      ? `${headerRowHeight}px ${viewportRows.gridTemplateRows}`
-      : pendingRows > 0
-        ? `${headerRowHeight}px repeat(${pendingRows}, ${baseRowHeight}px)`
-        : `${headerRowHeight}px`;
+  const templateRows = [
+    `${headerRowHeight}px`,
+    ...(rows.length > 0 ? [viewportRows.gridTemplateRows] : []),
+    ...(pendingRows > 0 ? [`repeat(${pendingRows}, ${baseRowHeight}px)`] : []),
+  ].join(' ');
 
   return { ...viewportRows, headerRowHeight, clientHeight, templateRows };
 }

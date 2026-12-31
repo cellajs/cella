@@ -16,7 +16,7 @@ interface TagSchemasTableProps {
 export function TagSchemasTable({ schemas, tagName, tagKinds }: TagSchemasTableProps) {
   const columns = useColumns(tagName, tagKinds);
 
-  return <TagTable<GenComponentSchema> rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} />;
+  return <TagTable<GenComponentSchema> resource="c:schema" rows={schemas} columns={columns} rowKeyGetter={(row) => row.name} />;
 }
 
 function useColumns(tagName: string, tagKinds: (keyof GenTagsByKind)[]): TableColumn<GenComponentSchema>[] {

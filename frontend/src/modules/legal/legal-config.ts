@@ -146,14 +146,14 @@ const templateDataTypes: SharedDataType[] = [
   {
     slug: 'error_data',
     name: 'Monitoring',
-    purpose: 'Find and fix errors, and count use per organization.',
+    purpose: 'Find and fix errors, trace privacy/security anomalies, count use per organization.',
     legalBasis: 'Legitimate interest',
     dataCategories: [
       'errors and log lines',
       'pages visited, clicks and requests',
-      'days you were last active',
+      'the last two days you were active',
       'browser, language and time zone',
-      'user and organization ids',
+      'user id, role and organization id',
       'organization names',
     ],
   },

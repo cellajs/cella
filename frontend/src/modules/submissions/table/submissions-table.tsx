@@ -1,11 +1,8 @@
 // review:unreviewed
 
-import { BirdIcon } from 'lucide-react';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { Submission } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { orderBySort } from '~/modules/common/data-table/order-by-sort';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
@@ -18,7 +15,6 @@ import { useSubmissionsColumns } from '~/modules/submissions/table/submissions-c
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function SubmissionsTable() {
-  const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: submissionsSearchSchema, from: '/_app/system/submissions' });
 
   const { q, orderBy } = search;
@@ -48,6 +44,7 @@ export function SubmissionsTable() {
         <DataTable<Submission>
           {...{
             ...list,
+            resource: 'c:submission',
             rowKeyGetter: rowKeyById,
             columns: columnState.columns,
             isFiltered: filters.isFiltered,
@@ -55,7 +52,6 @@ export function SubmissionsTable() {
             selection,
             sortColumns,
             onSortColumnsChange,
-            emptyContent: <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:submission_other') }} />,
           }}
         />
       </SearchScope>

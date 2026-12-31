@@ -11,6 +11,9 @@ import { Popover, PopoverContent } from '~/modules/ui/popover';
 /** No outside-click commit: a click in the portaled popover would commit the edit twice. */
 export const enumSelectEditorOptions = { editorType: 'select', commitOnOutsideClick: false, displayCellContent: true } as const;
 
+/** A second click this soon after the first belongs to a double click, which leaves the list open. */
+const doubleClickMs = 500;
+
 interface EnumSelectProps<TRow, TValue extends string> extends Pick<RenderEditCellProps<TRow>, 'column' | 'onRowChange' | 'onClose'> {
   row: TRow;
   options: readonly TValue[];
@@ -32,6 +35,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
 }: EnumSelectProps<TRow, TValue>) {
   // Resolved once the probe mounts: base-ui accepts a `null` anchor and repositions once it is set.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [openedAt] = useState(() => performance.now());
   const isMobile = useBreakpointBelow('sm');
 
   const resolveAnchor = (probe: HTMLSpanElement | null) => {
@@ -42,8 +46,9 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
   const handleSelect = (value: TValue) => onRowChange(setValue(row, value), true);
 
   // ESC, outside click, drawer swipe → exit edit mode without committing.
-  const handleOpenChange = (open: boolean) => {
-    if (!open) onClose();
+  const handleOpenChange = (open: boolean, details?: { reason: string }) => {
+    if (open || (details?.reason !== 'escape-key' && performance.now() - openedAt < doubleClickMs)) return;
+    onClose();
   };
 
   const normalized: SelectDrawerOption<TValue>[] = options.map((value) => ({ value, label: renderOption(value) }));

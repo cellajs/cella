@@ -45,6 +45,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
     data: bundles = [],
     isPending,
     isLoadingError,
+    refetch,
     error,
   } = useQuery({
     ...bundlesCanonicalOptions(context),
@@ -68,7 +69,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
         {isPending ? (
           <Spinner size="sm" />
         ) : isLoadingError ? (
-          <ErrorPlaceholder error={error} size="sm" />
+          <ErrorPlaceholder error={error} size="sm" onRetry={() => refetch()} />
         ) : (
           bundles.length > 0 && (
             <Accordion className="flex flex-col gap-2">

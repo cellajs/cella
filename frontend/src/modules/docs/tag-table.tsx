@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { GenTagsByKind } from 'sdk/docs-types';
 import { objectKeys } from 'shared/utils/object-keys';
 import { scrollToSectionById } from '~/hooks/scroll-spy';
+import type { TKey } from '~/lib/i18n-locales';
 import { DataTable } from '~/modules/common/data-table/data-table';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -12,7 +13,7 @@ import { type DocsReference, docsReferences } from '~/modules/docs/helpers/refer
 import { Badge } from '~/modules/ui/badge';
 import { isModifiedClick } from '~/utils/is-modified-click';
 
-interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'title' | 'dir' | 'children'> {
+interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'dir' | 'children'> {
   reference: DocsReference;
   tagName: string;
   hash: string;
@@ -20,14 +21,14 @@ interface TagHashLinkProps extends Pick<ComponentProps<'a'>, 'title' | 'dir' | '
 }
 
 /** Queues the scroll before navigating: the scroll store retries until the section is laid out. */
-export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, children }: TagHashLinkProps) {
+export function TagHashLink({ reference, tagName, hash, tabIndex, dir, children }: TagHashLinkProps) {
   const navigate = useNavigate();
   const search = (prev: Record<string, unknown>) => ({ ...prev, [docsReferences[reference].tagParam]: tagName });
 
   return (
     <Link
       to="."
-      {...{ search, hash, tabIndex, title }}
+      {...{ search, hash, tabIndex }}
       replace
       onClick={(event) => {
         if (isModifiedClick(event)) return;
@@ -51,6 +52,7 @@ export function TagHashLink({ reference, tagName, hash, tabIndex, title, dir, ch
 }
 
 interface TagTableProps<T> {
+  resource: TKey;
   rows: T[];
   columns: TableColumn<T>[];
   rowKeyGetter: (row: T) => string;
@@ -58,11 +60,11 @@ interface TagTableProps<T> {
 }
 
 /** One tag's operations or schemas: short enough that the header scrolls away with the table. */
-export function TagTable<T>({ rows, columns, rowKeyGetter, hideHeader }: TagTableProps<T>) {
+export function TagTable<T>({ resource, rows, columns, rowKeyGetter, hideHeader }: TagTableProps<T>) {
   return (
     <DataTable<T>
       className="mb-0"
-      {...{ columns, rows, rowKeyGetter, hideHeader }}
+      {...{ resource, columns, rows, rowKeyGetter, hideHeader }}
       rowHeight={36}
       enableVirtualization={false}
       enableStickyHeader={false}

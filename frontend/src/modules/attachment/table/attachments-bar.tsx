@@ -70,6 +70,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
         )
       }
       after={
+        canUpload &&
         (hasRows || total !== 0) && (
           <AlertBanner id="edit_attachment" variant="info" className="mb-4" icon={InfoIcon} animate>
             {t('c:edit_attachment.text')}

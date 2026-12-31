@@ -2,7 +2,6 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ActivateCellOptions, CalculatedColumn, CellEdit, Position } from '~/modules/common/data-grid/types';
-import { liveCellRef } from '~/modules/common/data-grid/utils/live-cell-ref';
 import { isCellEditableUtil, isSamePosition } from '~/modules/common/data-grid/utils/selected-cell-utils';
 
 const scrollIntoView = (element: Element | null) => element?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'instant' });
@@ -65,16 +64,8 @@ export function useActiveCell<TRow>({ gridRef, rows, columns, rowKeyGetter, hide
   }
 
   function openEditor(position: Position) {
-    const column = columns[position.idx];
     const row = rows[position.rowIdx];
-    if (column.onActivate) {
-      const cell = gridRef.current?.querySelector<HTMLElement>(
-        `:scope > [aria-rowindex="${position.rowIdx + 2}"] > [aria-colindex="${position.idx + 1}"]`,
-      );
-      column.onActivate(row, liveCellRef(cell ?? null));
-    } else {
-      setActivePosition({ ...position, mode: 'EDIT', row, originalRow: row });
-    }
+    setActivePosition({ ...position, mode: 'EDIT', row, originalRow: row });
   }
 
   function activateCell(position: Position, options?: ActivateCellOptions): void {

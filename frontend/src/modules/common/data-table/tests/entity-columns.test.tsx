@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { appConfig, hierarchy } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isMemberCountHidden } from '~/lib/entity-modules';
+import type { EnrichedChannel } from '~/modules/entities/types';
 
 vi.mock('i18next', async (importOriginal) => {
   const actual = await importOriginal<typeof import('i18next')>();
@@ -44,6 +45,8 @@ function column(columns: Column[], key: string) {
 }
 
 const headerMarkup = (col: Column) => renderToStaticMarkup(createElement(Fragment, null, col.renderHeaderCell?.()));
+
+const channel = { id: 'org1', name: 'Organization 1', entityType: 'organization' } as EnrichedChannel;
 
 const created = '2026-05-04T10:00:00.000Z';
 const seenAt = '2026-06-01T08:30:00.000Z';
@@ -99,7 +102,7 @@ describe('csv export', () => {
       { id: 'user-12', name: 'Organization 12', email: null, membership: { role: 'admin' }, createdAt: null, lastSeenAt: null },
     ];
 
-    const columns = columnsOf(() => members.useMembersColumns({ canUpdate: true, canRemove: true, ownsPage: true, entityType: 'organization' }));
+    const columns = columnsOf(() => members.useMembersColumns({ canUpdate: true, canRemove: true, ownsPage: true, channel }));
     // Channel counts are absent from the row, so their cells are dashes.
     expect(await csvLines(columns, rows)).toEqual([
       `c:name,c:email,c:role,c:mfa_short,c:created_at,c:last_seen_at,c:last_post,${cells(memberCountTypes, (type) => `c:${type}`)}`,
@@ -109,7 +112,7 @@ describe('csv export', () => {
 
     // The MFA column is the admins' alone
     const [memberHeader] = await csvLines(
-      columnsOf(() => members.useMembersColumns({ canUpdate: false, canRemove: false, ownsPage: true, entityType: 'organization' })),
+      columnsOf(() => members.useMembersColumns({ canUpdate: false, canRemove: false, ownsPage: true, channel })),
       rows,
     );
     expect(memberHeader).not.toContain('c:mfa_short');

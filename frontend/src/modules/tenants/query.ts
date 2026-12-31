@@ -67,9 +67,8 @@ export function useTenantUpdateMutation() {
   return useMutation<Tenant, ApiError, MutationData<UpdateTenantData>>({
     mutationKey: tenantQueryKeys.update,
     mutationFn: ({ path, body }) => withStepUp(() => updateTenant({ path, body })),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
-    },
+    // Awaited: the table shows an edited status until the save settles, and the list then holds it
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base }),
   });
 }
 

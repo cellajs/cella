@@ -5,8 +5,7 @@ import type { CalculatedColumn, CellNavigationMode, Position } from '~/modules/c
 export const isSamePosition = (p1: Position, p2: Position) => p1.idx === p2.idx && p1.rowIdx === p2.rowIdx;
 
 export function isCellEditableUtil<TRow>(column: CalculatedColumn<TRow>, row: TRow): boolean {
-  const opens = column.renderEditCell != null || column.onActivate != null;
-  return opens && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
+  return column.renderEditCell != null && (typeof column.editable === 'function' ? column.editable(row) : column.editable) !== false;
 }
 
 interface GetNextSelectedCellPositionOptions<TRow> {

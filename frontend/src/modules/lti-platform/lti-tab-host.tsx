@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { useTabLocation } from '~/modules/common/page/tab-guard';
-import { readTabSheet, useTabSheetId } from '~/modules/common/page/tab-sheet-state';
+import { keepTabSheetOverTab, readTabSheet, useTabSheetId } from '~/modules/common/page/tab-sheet-state';
 import { PageSpinner } from '~/modules/common/spinner';
 import { useCloseTabSheet } from '~/modules/entities/tab-sheet';
 import type { EnrichedChannel } from '~/modules/entities/types';
@@ -58,7 +58,8 @@ export function LtiTabHost({ channel, tabId, place, onPinned, onExpire }: LtiTab
   const leave = useEffectEvent(() => {
     if (place === 'sheet') return closeTabSheet();
     // Cast: a match's fullPath is a plain string; link paths are the loose LinkComponentProps
-    if (layoutPath) void navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
+    const to = layoutPath as LinkComponentProps['to'];
+    if (to) void navigate({ to, params: true, replace: true, ...keepTabSheetOverTab(router.state.location) });
   });
   useEffect(() => {
     if (gone) leave();

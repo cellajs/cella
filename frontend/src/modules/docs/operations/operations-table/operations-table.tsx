@@ -11,9 +11,12 @@ import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { ScrollReset } from '~/modules/common/scroll-reset';
+import { useSheetRowId } from '~/modules/common/sheeter/use-sheet-row-id';
 import { useUIStore } from '~/modules/common/ui-store';
 import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { AccessCellPopover } from '~/modules/docs/operations/access-explanation';
+import { operationSheetIdPrefix } from '~/modules/docs/operations/operation-detail';
+import { examplesSheetIdPrefix } from '~/modules/docs/operations/operation-examples';
 import { OperationsBar } from '~/modules/docs/operations/operations-bar';
 import { filterOperations } from '~/modules/docs/operations/operations-filter';
 import { useOperationsColumns } from '~/modules/docs/operations/operations-table/operations-columns';
@@ -40,6 +43,8 @@ export function OperationsTable() {
   const tagKinds = collectTagKinds(operations);
 
   const columnState = useOperationsColumns(extensions, tagKinds);
+  const openOperationId = useSheetRowId(operationSheetIdPrefix);
+  const exampleOfId = useSheetRowId(examplesSheetIdPrefix);
 
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
   const filteredOperations = filterOperations(operations, { q, filter });
@@ -57,9 +62,11 @@ export function OperationsTable() {
           <OperationsBar total={filteredOperations.length} search={{ q, filter }} {...{ operations, filters, setSearch, columnState }} />
           <SearchScope q={q}>
             <DataTable<GenOperationSummary>
+              resource="c:operation"
               columns={columnState.columns}
               rows={sortedOperations}
-              rowKeyGetter={(row) => row.hash}
+              rowKeyGetter={(row) => row.id}
+              currentRowKey={exampleOfId ?? openOperationId}
               isFiltered={filters.isFiltered}
               onResetFilters={filters.onResetFilters}
               rowHeight={42}

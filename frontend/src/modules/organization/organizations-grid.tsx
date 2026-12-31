@@ -35,15 +35,17 @@ export function OrganizationsGrid({ user }: { user: UserBase }) {
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <EntityGridBar
-        queryKey={queryOptions.queryKey}
-        searchVars={baseSearch}
-        filters={filters}
-        resource="c:organization"
-        setSearch={setSearch}
-        sortOptions={sortOptions}
-        hideWhenFew
-      />
+      {/* Hidden for now: a profile rarely lists enough organizations to search or sort */}
+      <div className="hidden">
+        <EntityGridBar
+          queryKey={queryOptions.queryKey}
+          searchVars={baseSearch}
+          filters={filters}
+          resource="c:organization"
+          setSearch={setSearch}
+          sortOptions={sortOptions}
+        />
+      </div>
 
       <SearchScope q={search.q}>
         <BaseEntityGrid

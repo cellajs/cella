@@ -40,7 +40,7 @@ import { cn } from '~/utils/cn';
 export interface DataGridProps<TRow> extends Pick<ComponentProps<'div'>, 'aria-label' | 'className'> {
   columns: readonly Column<TRow>[];
   rows: readonly TRow[];
-  /** Number of loading rows to draw while `rows` is empty. */
+  /** Number of loading rows: in place of the rows while there are none, else below them. */
   pendingRows?: number;
   rowKeyGetter: (row: NoInfer<TRow>) => string;
   /** Runs once per committed cell edit, with the edited row. */
@@ -125,7 +125,8 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
 
   // Never pinned on xs, where the header would take a row of a short screen.
   const enableStickyHeader = (rawEnableStickyHeader ?? true) && !isMobileBreakpoint && !hideHeader;
-  const pendingRows = rows.length === 0 ? (rawPendingRows ?? 0) : 0;
+  const pendingRows = rawPendingRows ?? 0;
+  const isFirstLoad = rows.length === 0 && pendingRows > 0;
 
   const getColumnWidth = (column: CalculatedColumn<TRow>) => columnWidths.get(column.key) ?? column.width;
 
@@ -161,6 +162,11 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
   const onCellClickLatest = useLatestCallback(onCellClick);
   const updateRowLatest = useLatestCallback(active.updateRow);
   const activateCellLatest = useLatestCallback(active.activateCell);
+  const editCellLatest = useLatestCallback((row: TRow, columnKey: string) => {
+    const rowKey = rowKeyGetter(row);
+    const position = { rowIdx: rows.findIndex((item) => rowKeyGetter(item) === rowKey), idx: columns.findIndex(({ key }) => key === columnKey) };
+    if (position.rowIdx !== -1 && position.idx !== -1) active.activateCell(position, { openEditor: true });
+  });
   const activateHeaderCellLatest = useLatestCallback((idx: number) => active.activateCell({ rowIdx: headerRowIdx, idx }));
 
   function handleCellCopy(event: ClipboardEvent<HTMLDivElement>) {
@@ -186,7 +192,9 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
       return;
     }
 
-    if (isDefaultCellInput(event)) active.activateCell(activePosition, { openEditor: true });
+    // Enter and Space belong to the cell's link or button where it has one
+    const byCommand = columns[activePosition.idx].editorOptions?.byCommand;
+    if (event.key === 'F2' || (!byCommand && isDefaultCellInput(event))) active.activateCell(activePosition, { openEditor: true });
   }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
@@ -241,6 +249,7 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
         column={column}
         row={activePosition.row}
         rowIdx={rowIdx}
+        editCell={(columnKey) => editCellLatest(activePosition.row, columnKey)}
         editRow={active.editRow}
         closeEditor={active.closeEditor}
         navigate={navigate}
@@ -290,6 +299,7 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
           activeCellIdx: activeRowIdx === rowIdx ? activeIdx : undefined,
           updateRow: updateRowLatest,
           activateCell: activateCellLatest,
+          editCell: editCellLatest,
           activeCellEditor: getCellEditor(rowIdx),
           renderCell: drag.renderCell,
         }),
@@ -306,7 +316,7 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
       aria-multiselectable={checkboxes.isSelectable || undefined}
       aria-colcount={columns.length}
       aria-rowcount={rows.length + 1}
-      aria-busy={pendingRows > 0 || undefined}
+      aria-busy={isFirstLoad || undefined}
       // The roving cell is the grid's one Tab stop; -1 keeps the scroll container from adding a second.
       tabIndex={-1}
       className={cn('dg text-foreground accent-primary grid h-full overflow-x-auto text-sm tabular-nums [contain:style]', className)}
@@ -335,7 +345,9 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
           />
         </HeaderCheckboxContext>
       )}
-      {pendingRows > 0 ? <PendingRows columns={columns} count={pendingRows} /> : getViewportRows()}
+      {!isFirstLoad && getViewportRows()}
+      {/* Below rows only near them: their tracks hold the place */}
+      {pendingRows > 0 && layout.rowOverscanEndIdx >= rows.length - 1 && <PendingRows columns={columns} from={rows.length} count={pendingRows} />}
 
       {renderMeasuringCells(columns)}
     </div>

@@ -3,11 +3,33 @@
 import { BotIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ActorRef } from 'sdk';
+import type { TableColumn } from '~/modules/common/data-table/types';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { Badge } from '~/modules/ui/badge';
 import { UserCell } from '~/modules/user/user-cell';
 import { cn } from '~/utils/cn';
+
+interface ActorColumnOptions {
+  name: string;
+  hidden?: boolean;
+}
+
+/** Who created or last changed the row. */
+export const actorColumn = <T extends { createdBy?: ActorRef | null; updatedBy?: ActorRef | null }>(
+  key: 'createdBy' | 'updatedBy',
+  { name, hidden }: ActorColumnOptions,
+): TableColumn<T> => ({
+  key,
+  name,
+  hidden,
+  minWidth: 160,
+  placeholderValue: '-',
+  renderCell: ({ row, tabIndex }) => {
+    const actor = row[key];
+    return actor && <ActorCell actor={actor} tabIndex={tabIndex} />;
+  },
+});
 
 interface ActorCellProps {
   actor: ActorRef;

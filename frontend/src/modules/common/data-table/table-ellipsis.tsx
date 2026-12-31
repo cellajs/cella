@@ -18,6 +18,8 @@ export type EllipsisOption<T> = {
   variant?: 'default' | 'destructive';
 } & (
   | { onSelect: (row: T, triggerRef: RefObject<HTMLButtonElement | null>) => void }
+  /** The key of the column whose cell in this row turns into its editor. */
+  | { editColumn: string }
   /** The menu turns into this confirmation; its Cancel steps back to the menu. */
   | { confirm: (row: T) => { title: ReactNode; content: ReactNode } }
   /** The text the row copies: the menu closes and its trigger says `copied`, or "Copied" without one. */
@@ -35,11 +37,17 @@ interface TableEllipsisProps<T> {
   row: T;
   tabIndex: number;
   options: EllipsisOption<T>[];
+  editCell?: (columnKey: string) => void;
 }
 
-export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options }: TableEllipsisProps<T>) {
+export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options, editCell }: TableEllipsisProps<T>) {
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const select = (option: EllipsisOption<T>) => {
+    if ('onSelect' in option) option.onSelect(row, triggerRef);
+    if ('editColumn' in option) editCell?.(option.editColumn);
+  };
 
   const openDropdown = () => {
     if (!triggerRef.current) return;
@@ -62,7 +70,7 @@ export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options }:
               icon={option.icon}
               variant={option.variant}
               confirm={'confirm' in option ? option.confirm(row) : undefined}
-              onSelect={'onSelect' in option ? () => option.onSelect(row, triggerRef) : undefined}
+              onSelect={() => select(option)}
             >
               {option.label}
             </DropdownActionItem>
@@ -80,7 +88,7 @@ export function TableEllipsis<T extends EllipsisRow>({ row, tabIndex, options }:
       size="cell"
       tabIndex={tabIndex}
       className="justify-center"
-      aria-label={t('c:actions')}
+      aria-label={row.name ? `${row.name}: ${t('c:actions')}` : t('c:actions')}
       onClick={openDropdown}
     >
       <DropdownerTriggerIcon icon={EllipsisVerticalIcon} />

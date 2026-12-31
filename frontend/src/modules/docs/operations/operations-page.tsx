@@ -72,7 +72,7 @@ export function OperationsPage() {
                 ))}
               </div>
             ) : (
-              <NoRows isFiltered={filters.isFiltered} onResetFilters={filters.onResetFilters} />
+              <NoRows resource="c:operation" isFiltered={filters.isFiltered} onResetFilters={filters.onResetFilters} />
             )}
           </SearchScope>
         </FocusViewContainer>

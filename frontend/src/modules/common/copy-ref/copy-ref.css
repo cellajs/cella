@@ -64,16 +64,16 @@
   }
 }
 
-/* In a table cell the button fills the cell, whose outline shows the focus */
+/* In a table cell the button fills the cell, whose outline shows the focus (`cell-ring`) */
 .dg-cell > [data-copy-ref] {
   display: flex;
   align-items: center;
-  width: 100%;
+  flex-shrink: 0;
+  /* Over the cell's own padding, as `Button size="cell"` */
+  width: calc(100% + 1rem);
   height: 100%;
-}
-
-.dg-cell > [data-copy-ref]:focus-visible {
-  box-shadow: none;
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
 }
 
 /* Unlayered to outrank the button's hover utility */

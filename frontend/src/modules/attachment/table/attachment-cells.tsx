@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, DownloadIcon, ExternalLinkIcon, LinkIcon, LoaderIcon } from 'lucide-react';
-import type { MouseEvent, RefObject } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { textFromDocument } from 'shared/documents/text-from-block';
@@ -18,16 +18,25 @@ import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';
 import { liveCellRef } from '~/modules/common/data-grid/utils/live-cell-ref';
+import { CellLabel } from '~/modules/common/data-table/columns';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useDownloader } from '~/modules/common/use-downloader';
-import { Button } from '~/modules/ui/button';
+import { Button, type ButtonProps } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
 interface AttachmentCellProps {
   row: Attachment;
   tabIndex: number;
+}
+
+/** Opens the row: a link's page in a new browser tab, a file in the viewer. */
+export function AttachmentLink({ row, ...props }: ButtonProps & { row: Attachment }) {
+  if (isLinkAttachment(row)) {
+    return <Button variant="cell" render={<a href={row.linkCard.url} target="_blank" rel="noopener noreferrer" />} {...props} />;
+  }
+  return <Button variant="cell" render={<Link to="." search={openAttachmentDialogSearch(row.id, row.groupId)} resetScroll={false} />} {...props} />;
 }
 
 const linkThumbnailClass = 'size-8 shrink-0 rounded-md transition-transform sm:group-hover/cell-button:scale-110';
@@ -36,21 +45,20 @@ export function ThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   return isLinkAttachment(row) ? <LinkCell row={row} tabIndex={tabIndex} /> : <FileThumbnailCell row={row} tabIndex={tabIndex} />;
 }
 
-/** A link's cell opens the page in a new browser tab: the row holds no file to open or save. */
+/** A link's row holds no file: its thumbnail and download cells both open the page. */
 function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; tabIndex: number; download?: boolean }) {
   const { t } = useTranslation();
-  const { url, image, icon } = row.linkCard;
+  const { image, icon } = row.linkCard;
   const picture = image ?? icon;
   const label = t('c:open_resource', { resource: t('c:link') });
   return (
-    <Button
-      variant="cell"
+    <AttachmentLink
+      row={row}
       size="cell"
       tabIndex={tabIndex}
       className="justify-center"
-      aria-label={download ? label : row.name}
+      aria-label={download ? `${row.name}: ${label}` : row.name}
       {...(download && { 'data-tooltip': 'true', 'data-tooltip-content': label })}
-      render={<a href={url} target="_blank" rel="noopener noreferrer" />}
     >
       {download ? (
         <ExternalLinkIcon />
@@ -61,30 +69,7 @@ function LinkCell({ row, tabIndex, download = false }: { row: LinkAttachment; ta
           <LinkIcon className="size-5" />
         </span>
       )}
-    </Button>
-  );
-}
-
-function FileThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
-  const { id, filename, contentType, groupId } = row;
-  const navigate = useNavigate();
-
-  const { url } = useAttachmentUrl(row, 'thumbnail');
-
-  const handleClick = () => {
-    void navigate({ to: '.', replace: false, resetScroll: false, search: openAttachmentDialogSearch(id, groupId) });
-  };
-
-  return (
-    <Button variant="cell" size="cell" tabIndex={tabIndex} className="relative justify-center" aria-label={filename} onClick={handleClick}>
-      <MediaThumbnail
-        name={filename}
-        url={url}
-        contentType={contentType}
-        className="sm:group-hover/row:bg-foreground/10 transition-transform sm:group-hover/cell-button:scale-110"
-      />
-      <UploadStatusBadge row={row} />
-    </Button>
+    </AttachmentLink>
   );
 }
 
@@ -95,24 +80,39 @@ const uploadBadges = {
   'local-only': { Icon: CloudOffIcon, tooltip: 'c:local_only' },
 } as const satisfies Record<Exclude<UploadStatus, 'uploaded'>, { Icon: IconComponent; tooltip: string }>;
 
-/** Shows this device's upload of the file; a file only another device holds shows in the download column. */
-function UploadStatusBadge({ row }: Pick<AttachmentCellProps, 'row'>) {
+function FileThumbnailCell({ row, tabIndex }: AttachmentCellProps) {
   const { t } = useTranslation();
-  const { status } = useBlobUploadStatus(row.id);
-
+  const { id, filename, contentType } = row;
+  const { url } = useAttachmentUrl(row, 'thumbnail');
+  const { status } = useBlobUploadStatus(id);
   // A status stored by another build has no badge.
   const badge = status === 'uploaded' ? undefined : uploadBadges[status];
-  if (!badge) return null;
-  const { Icon, tooltip } = badge;
 
   return (
-    <div
-      className={cn('absolute -right-0.5 -bottom-0.5 rounded-full p-0.5', status === 'failed' ? 'bg-destructive' : 'bg-muted-foreground')}
-      data-tooltip="true"
-      data-tooltip-content={t(tooltip)}
+    <AttachmentLink
+      row={row}
+      size="cell"
+      tabIndex={tabIndex}
+      className="relative justify-center"
+      aria-label={badge ? `${filename}: ${t(badge.tooltip)}` : filename}
     >
-      <Icon className={cn('text-background size-2.5', status === 'uploading' && 'animate-spin')} />
-    </div>
+      <MediaThumbnail
+        name={filename}
+        url={url}
+        contentType={contentType}
+        className="sm:group-hover/row:bg-foreground/10 transition-transform sm:group-hover/cell-button:scale-110"
+      />
+      {/* This device's upload of the file; a file only another device holds shows in the download column */}
+      {badge && (
+        <span
+          className={cn('absolute right-1.5 bottom-1 rounded-full p-0.5', status === 'failed' ? 'bg-destructive' : 'bg-muted-foreground')}
+          data-tooltip="true"
+          data-tooltip-content={t(badge.tooltip)}
+        >
+          <badge.Icon className={cn('text-background size-2.5', status === 'uploading' && 'animate-spin')} />
+        </span>
+      )}
+    </AttachmentLink>
   );
 }
 
@@ -144,13 +144,13 @@ function FileDownloadCell({ row, tabIndex }: AttachmentCellProps) {
       // Not `disabled`: a disabled button shows no tooltip saying why, and it drops focus out of the grid.
       aria-disabled={!!pending || isInProgress}
       className="justify-center"
-      aria-label={tooltip}
+      aria-label={`${row.name}: ${tooltip}`}
       data-tooltip="true"
       data-tooltip-content={tooltip}
       onClick={handleDownload}
     >
       {isInProgress ? (
-        <Spinner size="sm" className="text-foreground-soft" noDelay />
+        <Spinner size="sm" className="text-foreground-soft" />
       ) : pending ? (
         <CloudOffIcon className="text-muted-foreground" />
       ) : (
@@ -176,36 +176,26 @@ async function saveAttachment(row: Attachment, download: (url: string, filename:
   await download(url, row.filename);
 }
 
-interface DescriptionCellProps {
-  row: Attachment;
-  /** Editors reach the sheet through the column's `onActivate`; viewers double-click the text. */
-  editable: boolean;
-}
-
-/** Plain text, selectable in place; renders null when empty to show the column placeholder. */
-export function DescriptionCell({ row, editable }: DescriptionCellProps) {
+/** Opens the whole description, which an editor then edits there. */
+export function DescriptionCell({ row, tabIndex }: AttachmentCellProps) {
+  const { t } = useTranslation();
   const text = textFromDocument(row.description);
 
-  if (!text) return null;
-
-  const handleDoubleClick = editable
-    ? undefined
-    : (event: MouseEvent<HTMLSpanElement>) =>
-        openDescriptionSheet(row.id, liveCellRef(event.currentTarget.closest<HTMLElement>('[role="gridcell"]')));
+  const openDescription = (event: MouseEvent<HTMLButtonElement>) => {
+    // A row not in the cache (an unsynced upload) has nothing to edit yet
+    const attachment = findAttachmentInCache(row.id);
+    if (attachment) openAttachmentDescriptionSheet(attachment, liveCellRef(event.currentTarget.closest<HTMLElement>('[role="gridcell"]')));
+  };
 
   return (
-    <span
-      className="text-foreground-soft group-focus-within/cell:text-foreground group-hover/cell:text-foreground flex size-full items-center"
-      onDoubleClick={handleDoubleClick}
+    <Button
+      variant="cell"
+      size="cell"
+      tabIndex={tabIndex}
+      aria-label={text ? undefined : `${row.name}: ${t('c:description')}`}
+      onClick={openDescription}
     >
-      <span className="truncate">{text}</span>
-    </span>
+      <CellLabel className={text ? undefined : 'text-muted-foreground'}>{text || '-'}</CellLabel>
+    </Button>
   );
-}
-
-/** A row not in the cache (an unsynced upload) has nothing to edit yet. */
-export function openDescriptionSheet(attachmentId: string, cellRef: RefObject<HTMLElement | null>) {
-  const attachment = findAttachmentInCache(attachmentId);
-  if (!attachment) return;
-  openAttachmentDescriptionSheet(attachment, cellRef);
 }

@@ -1,13 +1,14 @@
 // review:unreviewed
 
 import type { QueryKey } from '@tanstack/react-query';
-import { BirdIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
-import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
-import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
+import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
+import { InfiniteLoader, pendingEndCount, showsPendingEnd } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
+import { LoadingStatus } from '~/modules/common/loading-status';
 import { DimWhileRead } from '~/modules/common/read-state';
 import { Button } from '~/modules/ui/button';
 import { Skeleton } from '~/modules/ui/skeleton';
@@ -47,21 +48,25 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   const { rows: entities, paging } = list;
   const { isNewSearch, error, hasNextPage } = paging;
   const { t } = useTranslation();
+  const isOnline = useOnlineManager();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
   // A failed first load has no tiles to keep: the failure shows in their place.
-  if (!entities && error) return <ErrorPlaceholder error={error} />;
+  if (!entities && error) return <ErrorPlaceholder error={error} onRetry={paging.retry} />;
 
   // Matching the preview's tile count keeps the content below the grid in place when the tiles load.
-  if (paging.isLoading || !entities) {
-    return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={preview ? gridPreviewLimit : undefined} />;
+  // A new search after no results has no tiles to keep.
+  if (paging.isLoading || !entities || (isNewSearch && entities.length === 0)) {
+    return (
+      <div className={cn(entityGridClass, 'mb-12')}>
+        <LoadingStatus />
+        <PendingTiles height={props.skeletonHeight} count={preview ? gridPreviewLimit : 6} />
+      </div>
+    );
   }
 
-  if (!isNewSearch && !error && entities.length === 0) {
-    const emptyContent = props.emptyContent ?? (
-      <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t(props.resource, { count: 0 }) }} />
-    );
-    return <NoRows isFiltered={props.isFiltered} onResetFilters={onResetFilters} emptyContent={emptyContent} />;
+  if (!error && entities.length === 0) {
+    return <NoRows resource={props.resource} isFiltered={props.isFiltered} onResetFilters={onResetFilters} emptyContent={props.emptyContent} />;
   }
 
   const isLimited = !!preview && entities.length > gridPreviewLimit;
@@ -76,6 +81,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
         {visibleEntities.map((entity) => (
           <Fragment key={entity.id}>{props.renderTile(entity)}</Fragment>
         ))}
+        {!isLimited && showsPendingEnd(paging, isOnline) && <PendingTiles height={props.skeletonHeight} count={pendingEndCount} />}
       </DimWhileRead>
 
       {isLimited ? (
@@ -85,19 +91,13 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
           </Button>
         </div>
       ) : (
-        <InfiniteLoader paging={paging} />
+        <InfiniteLoader paging={paging} hidePending />
       )}
     </div>
   );
 }
 
-function EntityGridSkeleton({ tileHeight = 215, count = 6 }: { tileHeight?: number; count?: number }) {
-  return (
-    <div className={cn(entityGridClass, 'mb-12')}>
-      {Array.from({ length: count }).map((_, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
-        <Skeleton key={index} className="w-full rounded-lg" style={{ height: `${tileHeight}px` }} />
-      ))}
-    </div>
-  );
+function PendingTiles({ height = 215, count }: { height?: number; count: number }) {
+  // biome-ignore lint/suspicious/noArrayIndexKey: static keys are fine here as this is a skeleton
+  return Array.from({ length: count }, (_, index) => <Skeleton key={index} aria-hidden className="w-full rounded-lg" style={{ height }} />);
 }

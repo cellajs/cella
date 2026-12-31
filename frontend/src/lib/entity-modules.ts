@@ -136,4 +136,7 @@ export function getProductDeepLink(entityType: ProductEntityType): { param?: str
   return { param: product?.deepLinkParam, hostParam: host ? products.get(host)?.deepLinkParam : undefined };
 }
 
+/** The search params that open a product; the value of each is a row id. */
+export const getDeepLinkParams = (): string[] => [...new Set([...products.values()].flatMap(({ deepLinkParam }) => deepLinkParam ?? []))];
+
 export const isMemberCountHidden = (entityType: string): boolean => typesHidingMemberCount.has(entityType);

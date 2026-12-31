@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { Link } from '@tanstack/react-router';
+import { PencilIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
-import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
+import { CellLabel, dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -37,20 +38,20 @@ export function usePagesColumns(reorder: TableColumn<PageTreeRow> | null, expand
       resizable: true,
       renderCell: ({ row, tabIndex }) => (
         <div className="flex items-center gap-2 truncate">
-          <Button
-            variant="cell"
-            size="cell"
-            className="w-auto min-w-0"
-            render={<Link to="/docs/page/$" tabIndex={tabIndex} params={{ _splat: row.id }} />}
-          >
+          <Button variant="cell" size="cell-cover" render={<Link to="/docs/page/$" tabIndex={tabIndex} params={{ _splat: row.id }} />}>
             <CellLabel className="font-medium">
               <HighlightText text={row.name} />
             </CellLabel>
           </Button>
-          {row.draft && <Badge variant="secondary">{t('c:draft')}</Badge>}
+          {/* From `md` the status column says it */}
+          {row.draft && (
+            <Badge variant="secondary" className="shrink-0 md:hidden">
+              {t('c:draft')}
+            </Badge>
+          )}
           {row._hasChildren && !row._isExpanded && (
             <span
-              className="text-muted-foreground shrink-0 text-xs"
+              className="text-muted-foreground relative shrink-0 text-xs"
               data-tooltip="true"
               data-tooltip-content={t('c:child_page_count', { count: row._childCount })}
             >
@@ -60,12 +61,13 @@ export function usePagesColumns(reorder: TableColumn<PageTreeRow> | null, expand
         </div>
       ),
       ...(canEditDocs && {
-        editable: true,
+        editorOptions: { byCommand: true },
         renderEditCell: ({ row, column, onRowChange }) => (
           <EditCellInput name={column.key} value={row.name} onChange={(event) => onRowChange({ ...row, name: event.target.value })} autoFocus />
         ),
       }),
     },
+    ...(canEditDocs ? [ellipsisColumn<PageTreeRow>(() => [{ label: t('c:rename'), icon: PencilIcon, editColumn: 'name' }])] : []),
     {
       key: 'id',
       name: t('c:path'),
@@ -80,7 +82,7 @@ export function usePagesColumns(reorder: TableColumn<PageTreeRow> | null, expand
       minBreakpoint: 'md',
       resizable: true,
       width: 140,
-      renderCell: ({ row }) => <Badge variant={row.draft ? 'secondary' : 'success'}>{t(`c:${row.draft ? 'draft' : 'published'}`)}</Badge>,
+      renderCell: ({ row }) => <Badge variant={row.draft ? 'secondary' : 'outline'}>{t(`c:${row.draft ? 'draft' : 'published'}`)}</Badge>,
       ...(canEditDocs && {
         editable: true,
         editorOptions: enumSelectEditorOptions,

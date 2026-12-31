@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLatestCallback } from '~/hooks/use-latest-ref';
 import { RenderCheckbox } from '~/modules/common/data-grid/cell-renderers/render-checkbox';
 import type { CalculatedColumn, Column, GridSelection } from '~/modules/common/data-grid/types';
+import { cellValue } from '~/modules/common/data-grid/utils/cell-value';
 
 export const checkboxColumnKey = 'checkbox-column';
 
@@ -32,11 +33,8 @@ export const checkboxColumn = <TRow,>(): Column<TRow> => ({
   minWidth: 35,
   maxWidth: 35,
   minBreakpoint: 'sm',
-  // The checkbox draws its own ring
-  cellClass: 'focus-ring:has-focus:outline-hidden',
-  headerCellClass: 'focus-ring:has-focus-visible:outline-hidden',
   renderHeaderCell: ({ tabIndex }) => <HeaderCheckboxCell tabIndex={tabIndex} />,
-  renderCell: ({ tabIndex }) => <RowCheckboxCell tabIndex={tabIndex} />,
+  renderCell: ({ row, tabIndex }) => <RowCheckboxCell name={cellValue(row, 'name')} tabIndex={tabIndex} />,
 });
 
 function HeaderCheckboxCell({ tabIndex }: { tabIndex: number }) {
@@ -60,11 +58,16 @@ function useHeaderCheckbox() {
   return checkbox;
 }
 
-function RowCheckboxCell({ tabIndex }: { tabIndex: number }) {
+function RowCheckboxCell({ name, tabIndex }: { name: unknown; tabIndex: number }) {
   const { t } = useTranslation();
   const { checked, disabled, onChange } = useRowCheckbox();
 
-  return <RenderCheckbox aria-label={t('c:select')} tabIndex={tabIndex} disabled={disabled} checked={checked} onChange={onChange} />;
+  return (
+    <RenderCheckbox
+      aria-label={typeof name === 'string' && name ? `${name}: ${t('c:select')}` : t('c:select')}
+      {...{ tabIndex, disabled, checked, onChange }}
+    />
+  );
 }
 
 function useRowCheckbox() {

@@ -4,9 +4,10 @@ import { Link } from '@tanstack/react-router';
 import { BirdIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GenExtensionDefinition, GenOperationSummary, GenTagsByKind } from 'sdk/docs-types';
-import { CellLabel } from '~/modules/common/data-table/columns';
+import { CellLabel, SrOnlyHeader } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
+import { ExplainedValue } from '~/modules/common/explained-value';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { extensionLabel, extensionValue } from '~/modules/docs/helpers/extension-value';
 import { operationLinkOptions } from '~/modules/docs/helpers/reference-links';
@@ -78,7 +79,7 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
     minBreakpoint: 'md',
     resizable: true,
     // A set width keeps the spare room for the path column
-    width: kind === 'maintainer' ? 90 : 130,
+    width: kind === 'maintainer' ? 116 : 130,
     minWidth: 80,
     placeholderValue: '-',
     renderCell: ({ row }: { row: GenOperationSummary }) => {
@@ -92,7 +93,7 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
       key: 'method',
       name: t('c:method'),
       sortable: true,
-      width: 80,
+      width: 96,
       minWidth: 80,
       renderCell: ({ row }) => <MethodLabel method={row.method} off={isSwitchedOff(row.enabledBy)} />,
     },
@@ -106,7 +107,6 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
         <Button
           variant="cell"
           size="cell"
-          title={row.path}
           className="text-foreground min-w-0 font-mono text-xs"
           render={
             <Link
@@ -133,29 +133,22 @@ export function useOperationsColumns(extensions: GenExtensionDefinition[] = [], 
     {
       key: 'hasExample',
       name: '',
+      renderHeaderCell: () => <SrOnlyHeader label="c:example" />,
       minBreakpoint: 'sm',
       width: 50,
       renderCell: ({ row, tabIndex }) => {
         if (!row.hasResponseBody) {
           return (
-            <span
-              className="text-muted-foreground w-full text-center text-xs"
-              data-tooltip="true"
-              data-tooltip-content={t('c:docs.no_response_body')}
-            >
+            <ExplainedValue reason={t('c:docs.no_response_body')} tabIndex={tabIndex} muted className="mx-auto text-xs">
               {t('c:not_applicable')}
-            </span>
+            </ExplainedValue>
           );
         }
         if (!row.hasExample) {
           return (
-            <span
-              className="text-muted-foreground w-full text-center"
-              data-tooltip="true"
-              data-tooltip-content={t('c:no_resource_yet', { resource: t('c:example') })}
-            >
+            <ExplainedValue reason={t('c:no_resource_yet', { resource: t('c:example') })} tabIndex={tabIndex} muted className="mx-auto">
               -
-            </span>
+            </ExplainedValue>
           );
         }
         return (

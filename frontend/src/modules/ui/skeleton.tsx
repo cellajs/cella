@@ -7,8 +7,11 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"
-      // The pulse starts once the bar has faded in, since an animation overrides a transition of its property.
-      className={cn('bg-accent/50 mount-fade animate-pulse rounded-md duration-300 [animation-delay:300ms]', className)}
+      // A fast response shows no bar. The pulse starts once the bar has faded in, since an animation overrides a transition of its property.
+      className={cn(
+        'bg-accent/50 mount-fade animate-pulse rounded-md delay-150 duration-150 [animation-delay:300ms] motion-reduce:animate-none',
+        className,
+      )}
       {...props}
     />
   );

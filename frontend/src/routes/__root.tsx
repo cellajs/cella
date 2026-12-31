@@ -2,6 +2,7 @@
 
 import { createRootRoute } from '@tanstack/react-router';
 import { bareOrganizationPathBeforeLoad } from '~/modules/organization/route-logic';
+import { RootPending } from '~/modules/shell/page-pending';
 import { Root } from '~/modules/shell/root';
 import { failedRouteHead } from '~/routes/-route-utils';
 
@@ -10,5 +11,6 @@ export const Route = createRootRoute({
   staticData: { boundary: 'root' },
   beforeLoad: ({ location }) => bareOrganizationPathBeforeLoad(location),
   head: failedRouteHead,
+  pendingComponent: RootPending,
   component: Root,
 });

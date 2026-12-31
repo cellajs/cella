@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationSummary } from 'sdk/docs-types';
 import type { TKey } from '~/lib/i18n-locales';
+import { type DetailRow, DetailRows } from '~/modules/common/detail-rows';
 import { extensionLabel, extensionValue } from '~/modules/docs/helpers/extension-value';
 import { type AccessValue, ExplainedValue, explainedUnderline } from '~/modules/docs/operations/access-explanation';
 import { infoQueryOptions } from '~/modules/docs/query';
@@ -44,6 +45,57 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
     description: t('c:docs.tool_description.text'),
   };
 
+  const rows: DetailRow[] = middleware.map((ext) => {
+    const values = operation.extensions[ext.id].map((value) => extensionValue(ext, value, t, i18n.language));
+    return {
+      label: extensionLabel(ext),
+      value: (
+        <>
+          <ValueList values={values} enabled={!helpOpen} />
+          <WrittenOut open={helpOpen} values={values} />
+        </>
+      ),
+    };
+  });
+  if (schemes.length) {
+    rows.unshift({
+      label: t('c:docs.accepts'),
+      value: (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <ValueList values={proofValues} enabled={!helpOpen} />
+            {scopes.map((scope) => (
+              <ExplainedValue key={scope} item={{ value: scope, name: t('c:scope'), description: scopeText }} enabled={!helpOpen}>
+                {codeChip(scope)}
+              </ExplainedValue>
+            ))}
+          </div>
+          <WrittenOut open={helpOpen} values={proofValues} />
+          {scopes.length > 0 && (
+            <HelpCollapse open={helpOpen}>
+              <span className="block pt-1">{scopeText}</span>
+            </HelpCollapse>
+          )}
+        </>
+      ),
+    });
+  }
+  if (toolValue) {
+    rows.push({
+      label: t('c:docs.mcp_tool'),
+      value: (
+        <>
+          <ExplainedValue item={toolValue} enabled={!helpOpen}>
+            {codeChip(operation.id)}
+          </ExplainedValue>
+          <HelpCollapse open={helpOpen}>
+            <span className="block pt-1">{toolValue.description}</span>
+          </HelpCollapse>
+        </>
+      ),
+    });
+  }
+
   return (
     <div className="mt-4">
       {/* Styled like the request and responses toggles, but a click opens the explanations: the rows stay in view */}
@@ -58,45 +110,7 @@ export function OperationAccess({ operation }: { operation: GenOperationSummary 
         <span className="sr-only">{t('c:help')}</span>
         <HelpToggleIcon open={helpOpen} className="opacity-40 group-hover/operation-access:opacity-70" />
       </Button>
-      <dl className="max-w-measure mt-2 grid gap-x-4 gap-y-1 px-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-y-2">
-        {schemes.length > 0 && (
-          <AccessRow label={t('c:docs.accepts')}>
-            <div className="flex flex-wrap items-center gap-2">
-              <ValueList values={proofValues} enabled={!helpOpen} />
-              {scopes.map((scope) => (
-                <ExplainedValue key={scope} item={{ value: scope, name: t('c:scope'), description: scopeText }} enabled={!helpOpen}>
-                  {codeChip(scope)}
-                </ExplainedValue>
-              ))}
-            </div>
-            <WrittenOut open={helpOpen} values={proofValues} />
-            {scopes.length > 0 && (
-              <HelpCollapse open={helpOpen}>
-                <span className="block pt-1">{scopeText}</span>
-              </HelpCollapse>
-            )}
-          </AccessRow>
-        )}
-        {middleware.map((ext) => {
-          const values = operation.extensions[ext.id].map((value) => extensionValue(ext, value, t, i18n.language));
-          return (
-            <AccessRow key={ext.id} label={extensionLabel(ext)}>
-              <ValueList values={values} enabled={!helpOpen} />
-              <WrittenOut open={helpOpen} values={values} />
-            </AccessRow>
-          );
-        })}
-        {toolValue && tool && (
-          <AccessRow label={t('c:docs.mcp_tool')}>
-            <ExplainedValue item={toolValue} enabled={!helpOpen}>
-              {codeChip(operation.id)}
-            </ExplainedValue>
-            <HelpCollapse open={helpOpen}>
-              <span className="block pt-1">{toolValue.description}</span>
-            </HelpCollapse>
-          </AccessRow>
-        )}
-      </dl>
+      <DetailRows rows={rows} className="max-w-measure mt-2 px-3 text-sm sm:gap-y-2" />
     </div>
   );
 }
@@ -128,14 +142,5 @@ function ValueList({ values, enabled }: { values: AccessValue[]; enabled: boolea
         </Fragment>
       ))}
     </span>
-  );
-}
-
-function AccessRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground max-sm:not-first:pt-2">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </>
   );
 }

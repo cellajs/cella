@@ -15,6 +15,7 @@ import { Button } from '~/modules/ui/button';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
 import { lazyNamed } from '~/utils/lazy-named';
+import { tw } from '~/utils/tw';
 
 const ChannelInvitationsList = lazyNamed(() => import('~/modules/memberships/channel-invitations-list'), 'ChannelInvitationsList');
 
@@ -64,7 +65,7 @@ function useCachedDetail({ entityType, id }: EnrichedChannel) {
 
 function openChannelInvitationsSheet(channel: EnrichedChannel, triggerRef: TriggerRef) {
   sheeter.getState().create(
-    <div className="container">
+    <div className="container w-full">
       <Suspense>
         <ChannelInvitationsList channel={channel} />
       </Suspense>
@@ -75,6 +76,8 @@ function openChannelInvitationsSheet(channel: EnrichedChannel, triggerRef: Trigg
       side: 'right',
       title: i18n.t('c:pending_invitations'),
       description: <NamedText i18nKey="c:pending_invitations.text" name={channel.name} />,
+      // As wide as the members sheet it opens over (`TabSheet`)
+      className: tw('sm:w-[80vw] lg:max-w-7xl'),
     },
   );
 }
