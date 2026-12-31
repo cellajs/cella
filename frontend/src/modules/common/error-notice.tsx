@@ -43,13 +43,13 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
   const apiError = shownError instanceof ApiError ? shownError : undefined;
   const severity = shownError ? apiError?.severity : shownLocation.search.severity;
   const { title, message } = getErrorInfo({ error: shownError, errorFromQuery: shownLocation.search.error });
+  const unreachable = isNetworkError(shownError);
 
   const ssoConnectionId = apiError?.type === 'sso_required' ? apiError.connectionId : undefined;
 
   useEffect(() => router.subscribe('onBeforeRouteMount', () => resetErrorBoundary?.()), [router, resetErrorBoundary]);
 
   // Retries only on the switch to online: a request that fails while online must not loop.
-  const unreachable = isNetworkError(shownError);
   useEffect(() => {
     if (!unreachable) return;
     return onlineManager.subscribe((online) => {
@@ -84,7 +84,8 @@ export function ErrorNotice({ error, children, resetErrorBoundary, boundary, hom
                 {title}
               </CardTitle>
               <CardDescription className="text-foreground text-base">
-                <span className="block">{message}</span>
+                {/* A page opened before renders from the device: a network error here means this one is new to it. */}
+                <span className="block">{unreachable ? t('c:offline.new_page') : message}</span>
                 <span className="mt-2 block">
                   {severity === 'warn' && t('error:contact_mistake')}
                   {severity === 'error' && t('error:try_again_later')}

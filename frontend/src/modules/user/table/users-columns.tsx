@@ -15,9 +15,11 @@ import type { BaseUser } from '~/modules/user/types';
 import { UpdateUserForm, updateUserFormId } from '~/modules/user/update-user-form';
 import { UserCell } from '~/modules/user/user-cell';
 
+export const userSheetIdPrefix = 'update-user-';
+
 export const openUpdateUserSheet = (user: BaseUser, triggerRef: TriggerRef) =>
   openEditSheet({
-    id: `update-user-${user.id}`,
+    id: `${userSheetIdPrefix}${user.id}`,
     formId: updateUserFormId(user.id),
     resource: 'c:user',
     triggerRef,

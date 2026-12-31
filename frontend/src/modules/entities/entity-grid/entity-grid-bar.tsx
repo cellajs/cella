@@ -4,11 +4,13 @@ import type { QueryKey } from '@tanstack/react-query';
 import { ArrowDownAZIcon, CalendarIcon, MenuIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { type ChannelEntityType, type EntityRole, hierarchy } from 'shared';
+import { z } from 'zod';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import type { TKey } from '~/lib/i18n-locales';
 import { type TableBarAction, TableBarActionButton } from '~/modules/common/data-table/table-bar-action-button';
 import { type TableBarFilters, TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { useLastShape } from '~/modules/common/last-shape-store';
 import { useRoleSearchFilter } from '~/modules/common/search/use-role-search-filter';
 import { gridPreviewLimit } from '~/modules/entities/entity-grid/base-entity-grid';
 import { useArchivedSearchFilter } from '~/modules/entities/use-archived-search-filter';
@@ -68,12 +70,19 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
   const isMobile = useBreakpointBelow('sm');
 
   const total = useListQueryTotal(props.queryKey);
+  // Until the total is known the last visit's decides: the bar has its place, or none, from the first frame
+  const lastTotal = useLastShape(
+    `tiles:${props.resource}:${window.location.pathname}`,
+    z.number(),
+    filters.isFiltered ? undefined : (total ?? undefined),
+  );
+  const isFew = (total ?? lastTotal ?? Number.POSITIVE_INFINITY) <= gridPreviewLimit;
   const roles = roleFilter ? hierarchy.getRoles(roleFilter) : [];
   const byRole = useRoleSearchFilter({ roles, value: role, onChange: (role) => setSearch({ role }) });
   const byArchived = useArchivedSearchFilter({ value: onlyArchived, onChange: (onlyArchived) => setSearch({ onlyArchived }) });
   const searchFilters = [...(roleFilter ? [byRole] : []), ...(archivedFilter ? [byArchived] : [])];
 
-  if (hideWhenFew && !filters.isFiltered && (total ?? 0) <= gridPreviewLimit) {
+  if (hideWhenFew && !filters.isFiltered && isFew) {
     if (!action) return null;
     if (isMobile) return <FloatingAction {...action} />;
     return (
@@ -86,7 +95,6 @@ export function EntityGridBar<TOrderBy extends string>(props: EntityGridBarProps
   return (
     <TableBarShell
       {...{ filters, searchVars, total, action, focusView }}
-      queryKey={props.queryKey}
       resource={props.resource}
       searchName="entitySearch"
       searchFilters={{ groups: searchFilters.flatMap(({ groups }) => groups), chips: searchFilters.flatMap(({ chips }) => chips) }}

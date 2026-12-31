@@ -39,8 +39,7 @@ export const reorderColumn = <TRow,>({
   name: '',
   width: 36,
   maxWidth: 36,
-  // The grip draws its own ring
-  cellClass: cn('focus-ring:has-focus:outline-hidden justify-center', cellClass),
+  cellClass: cn('justify-center', cellClass),
   rowDragHandle: true,
   renderHeaderCell: () => <SrOnlyHeader label="c:order" />,
   renderCell: ({ row, rowIdx, tabIndex }) => {
@@ -74,8 +73,7 @@ function ReorderCell(props: ReorderCellProps) {
     <ReorderHandle
       {...props}
       ref={registerHandle}
-      // A click's focus shows the ring: the grip takes the arrow keys. `outline-solid` undoes `outline-hidden`.
-      className="text-muted-foreground hover:bg-hover hover:text-foreground focus-ring:focus:outline-2 focus-ring:focus:outline-ring focus-ring:focus:outline-solid focus-ring:focus:outline-offset-2 focus:bg-accent/50 focus:text-foreground data-popup-open:bg-accent/50 data-popup-open:text-foreground flex size-7 cursor-grab items-center justify-center rounded-sm outline-hidden active:cursor-grabbing"
+      className="focus-effect text-muted-foreground hover:bg-hover hover:text-foreground focus:bg-accent/50 focus:text-foreground data-popup-open:bg-accent/50 data-popup-open:text-foreground flex size-7 cursor-grab items-center justify-center rounded-sm active:cursor-grabbing"
     >
       <GripVerticalIcon className="size-3.5" />
     </ReorderHandle>

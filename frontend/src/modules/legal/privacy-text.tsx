@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { appConfig, hierarchy, isAuthMethodEnabled } from 'shared';
 import { lowercaseLabel } from 'shared/i18n-text';
 import { monitoringService } from '~/modules/legal/legal-config';
-import { appPrivacyText } from '~/modules/legal/legal-config.app';
+import { appPrivacyText, servicePurpose } from '~/modules/legal/legal-config.app';
 import { LegalContact, SupportEmailLink } from '~/modules/legal/legal-contact';
 import { LegalSection } from '~/modules/legal/legal-section';
 import { ProcessedDataTypes, RetentionSchedule, RetentionSummary, Subprocessors } from '~/modules/legal/legal-tables';
@@ -24,7 +24,7 @@ export function PrivacyText() {
 
   return (
     <div id="privacy-content">
-      <PrivacySection id="overview" lastUpdated="December 23, 2026">
+      <PrivacySection id="overview" lastUpdated="December 31, 2026">
         <p>
           {company} ("we") runs {appName} (the "Service") for organizations. This policy explains how we handle personal data under the EU General
           Data Protection Regulation (GDPR). We are the controller of your account data. Content your organization puts in the Service is its
@@ -36,7 +36,8 @@ export function PrivacyText() {
 
       <PrivacySection id="how-we-use-data">
         <p>
-          We get personal data from you and from your use of the Service
+          <strong>{servicePurpose}</strong> We process personal data to provide the Service, for the purposes in the table below. We get this data
+          from you and from your use of the Service
           {isAuthMethodEnabled('sso') && ', and from your institution when you sign in through it'}. You need an email address to use the Service. We
           do not sell your data, use it for advertising or make automated decisions about you.
         </p>
@@ -47,14 +48,6 @@ export function PrivacyText() {
           </p>
         )}
         <ProcessedDataTypes />
-        {monitoringService && (
-          <p>
-            Our servers and your browser report to {monitoringService.name}, our monitoring service: each request, each page you open and, when
-            something fails, the error and the steps before it. Reports identify you only by your user id, with your role in the organization. They
-            leave out your IP address, passwords, sign-in tokens and what you type in forms and searches. To count active days, we keep the last two
-            days you were active, in each organization and in the Service, until your account is deleted.
-          </p>
-        )}
       </PrivacySection>
 
       <PrivacySection id="retention">
@@ -90,12 +83,20 @@ export function PrivacyText() {
         <p>
           Our sign-in cookies keep you signed in and protect your account. One recognizes your browser for up to 400 days, so we can warn you about
           sign-ins from a new device. Your preferences and offline copies of your data stay in your browser's storage.
-          {monitoringService && ' Monitoring sets no cookies and stores nothing in your browser.'} We use no advertising cookies.
+          {monitoringService &&
+            ' Monitoring sets no cookies, stores nothing in your browser and leaves out your IP address, passwords and what you type.'}{' '}
+          We use no advertising cookies.
         </p>
         {(appConfig.has.chatSupport || mapHost) && (
           <ul>
             {appConfig.has.chatSupport && <li>The support chat by Gleap sets its own cookies.</li>}
-            {mapHost && <li>The map on our contact form loads from {mapHost}, which receives your IP address.</li>}
+            {mapHost && (
+              <li>
+                The map on our contact form loads from {mapHost} and receives your IP address.
+                {mapHost === 'tiles.openfreemap.org' &&
+                  ' OpenFreeMap stores it only when a request fails (for 7 days) or to investigate abuse (for at most 30 days), and does not track you.'}
+              </li>
+            )}
           </ul>
         )}
       </PrivacySection>

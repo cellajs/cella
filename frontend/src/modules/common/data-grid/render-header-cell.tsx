@@ -22,10 +22,18 @@ export function renderHeaderCell<TRow>({ column, sortDirection }: RenderHeaderCe
   // Only an icon header is a container: zero intrinsic width would leave the name out of a column's fit-to-content.
   return (
     <div className="@container w-full min-w-0">
-      <div className={cn('group flex min-w-0 items-center gap-2', column.sortable && 'cursor-pointer')}>
-        <Icon data-slim-icon aria-hidden className="hidden size-4 shrink-0 @max-[6rem]:block" />
-        <span className="truncate @max-[6rem]:sr-only">{column.name}</span>
-        {column.sortable && <SortIcon className="size-4 shrink-0 opacity-70 group-hover:opacity-100" />}
+      <div
+        className={cn('dg-slim-header group flex min-w-0 items-center', column.sortable && 'cursor-pointer')}
+        style={{
+          '--dg-name-length': typeof column.name === 'string' ? column.name.length : 0,
+          '--dg-sort-width': column.sortable ? '1.5rem' : '0px',
+        }}
+      >
+        <Icon data-slim-icon aria-hidden className="h-4 shrink-0" />
+        <span data-slim-name className="truncate">
+          {column.name}
+        </span>
+        {column.sortable && <SortIcon className="ms-2 size-4 shrink-0 opacity-70 group-hover:opacity-100" />}
       </div>
     </div>
   );

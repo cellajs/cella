@@ -18,6 +18,7 @@ const columns: TableColumn<Row>[] = [{ key: 'name', name: 'Name' }];
 function Table({ rows, error, isLoading, currentRowKey }: { rows?: Row[]; error?: Error; isLoading?: boolean; currentRowKey?: string }) {
   return (
     <DataTable<Row>
+      resource="c:member"
       columns={columns}
       rows={rows}
       paging={{ isLoading, error, hasNextPage: false }}
@@ -83,6 +84,7 @@ function ReorderableTable() {
   return (
     <div className="flex flex-col gap-2">
       <DataTable<Row>
+        resource="c:member"
         columns={[
           reorderColumn<Row>({
             getId: (row) => row.id,

@@ -4,7 +4,7 @@ import { type DefaultError, onlineManager, type QueryExecuteOptions, type QueryK
 import { notFound, redirect } from '@tanstack/react-router';
 import type { ChannelEntityType } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
-import { toastOffline } from '~/modules/common/toaster/toaster';
+import { NetworkError } from '~/lib/api';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { queryClient } from '~/query/query-client';
@@ -29,7 +29,7 @@ interface ResolveChannelBySlugConfig<T extends ResolvedChannel, TParams extends 
   cause: RouteCause;
 }
 
-/** Rewrites the URL to the resolved channel's slug. A param that resolves to nothing throws `notFound()` online and redirects to /home offline. */
+/** Rewrites the URL to the resolved channel's slug. A param that resolves to nothing throws `notFound()` online and a `NetworkError` offline, whose notice opens the page once back online. */
 export async function resolveChannelBySlug<T extends ResolvedChannel, TParams extends Record<string, string>, TQueryKey extends QueryKey>(
   config: ResolveChannelBySlugConfig<T, TParams, TQueryKey>,
 ): Promise<T> {
@@ -70,8 +70,7 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
 
   if (!entity) {
     if (onlineManager.isOnline()) throw notFound();
-    toastOffline('c:offline.open_page');
-    throw redirect({ to: '/home', replace: true });
+    throw new NetworkError('Channel not on this device');
   }
 
   // `to: '.'` resolves against the pending location: a layout's redirect keeps the path below the layout.

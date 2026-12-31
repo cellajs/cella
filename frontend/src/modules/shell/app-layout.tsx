@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { Outlet } from '@tanstack/react-router';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { appConfig } from 'shared';
 import { memoryBoot } from '~/lib/memory-boot';
@@ -20,7 +20,8 @@ import { lazyNamed } from '~/utils/lazy-named';
 
 const DebugCrash = __DEV_TOOLS__ ? lazyNamed(() => import('~/modules/common/devtools/debug-crash'), 'DebugCrash') : () => null;
 
-export function AppLayout() {
+/** `children` stand in for the page while the first load is pending. */
+export function AppLayout({ children }: { children?: ReactNode }) {
   // Blank once the session ends, until the next page loads: every page below reads the user.
   const signedIn = useUserStore((state) => state.user !== null);
   if (!signedIn) return null;
@@ -34,7 +35,7 @@ export function AppLayout() {
       <ErrorBoundary fallbackRender={errorNoticeFallback('root')}>
         <SidebarWrapper>
           <AppNav />
-          <AppContent />
+          <AppContent>{children ?? <Outlet />}</AppContent>
         </SidebarWrapper>
         {/* A boot that keeps nothing has no stream, tab election, seen tracking, uploads or offline changes */}
         {!memoryBoot && (
@@ -54,7 +55,7 @@ export function AppLayout() {
   );
 }
 
-function AppContent() {
+function AppContent({ children }: { children: ReactNode }) {
   return (
     <ErrorBoundary fallbackRender={errorNoticeFallback('app')}>
       <div
@@ -63,7 +64,7 @@ function AppContent() {
       >
         <main id={focusTargets.content} tabIndex={-1} className="focus-view-scope flex flex-1 flex-col focus:outline-hidden">
           <Alerter slot="app.alerts" />
-          <Outlet />
+          {children}
           <Suspense fallback={null}>
             <DebugCrash site="content" />
           </Suspense>

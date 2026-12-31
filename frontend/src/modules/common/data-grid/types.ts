@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ComponentProps, Key, MouseEvent, ReactElement, ReactNode, RefObject } from 'react';
+import type { ComponentProps, Key, MouseEvent, ReactElement, ReactNode } from 'react';
 import type { BreakpointKey } from '~/hooks/use-breakpoints';
 import type { IconComponent } from '~/modules/common/icons/types';
 
@@ -45,7 +45,7 @@ interface EstimateLinesContext {
 
 export interface Column<TRow> {
   readonly name: string | ReactElement;
-  /** Shown in place of the name in a header narrower than 6rem; a string name moves to the header's tooltip. */
+  /** Shown in place of the name in a header too narrow for it; a string name moves to the header's tooltip. */
   readonly icon?: IconComponent;
   readonly key: string;
   /** Excludes the column at every breakpoint. */
@@ -63,11 +63,9 @@ export interface Column<TRow> {
   readonly renderCell?: (props: RenderCellProps<TRow>) => ReactNode;
   readonly renderHeaderCell?: (props: RenderHeaderCellProps<TRow>) => ReactNode;
 
-  /** Setting it makes the column editable. */
+  /** Setting it makes the column editable: a click, Enter, F2 or a typed key opens the editor. */
   readonly renderEditCell?: (props: RenderEditCellProps<TRow>) => ReactNode;
-  /** Runs where an editor would open (double-click, Enter, a typed key, `openEditor()`), for an editor outside the grid that returns focus to `cellRef`. */
-  readonly onActivate?: (row: TRow, cellRef: RefObject<HTMLElement | null>) => void;
-  /** Turns editing off per row; a column without `renderEditCell` or `onActivate` is never editable. */
+  /** Turns editing off per row; a column without `renderEditCell` is never editable. */
   readonly editable?: boolean | ((row: TRow) => boolean);
   readonly resizable?: boolean;
   readonly sortable?: boolean;
@@ -92,6 +90,8 @@ export interface Column<TRow> {
   readonly editorOptions?: {
     /** Cursor of an editable cell: a pointer for `'select'`, a text cursor otherwise. */
     readonly editorType?: 'text' | 'select';
+    /** For a cell whose click does something else, such as follow its link: only F2 and `editCell` open the editor. @default false */
+    readonly byCommand?: boolean;
     /** Keeps the cell content visible while editing, for an editor outside the grid. @default false */
     readonly displayCellContent?: boolean;
     /** Commit changes when clicking outside the cell. @default true */
@@ -121,6 +121,8 @@ export interface RenderCellProps<TRow> {
   /** Pass to every focusable control in the cell; otherwise each row adds a Tab stop to the grid. */
   tabIndex: number;
   onRowChange: (row: TRow) => void;
+  /** Opens the editor of this row's cell in another column, such as from the row's menu. */
+  editCell: (columnKey: string) => void;
 }
 
 export interface RenderEditCellProps<TRow> {
@@ -142,6 +144,7 @@ interface BaseCellRendererProps<TRow> {
   onCellClick?: CellMouseEventHandler<TRow>;
   rowIdx: number;
   activateCell: (position: Position, options?: ActivateCellOptions) => void;
+  editCell: (row: TRow, columnKey: string) => void;
   updateRow: (row: TRow, edit: CellEdit) => void;
 }
 
@@ -155,8 +158,6 @@ interface CellMouseArgs<TRow> {
   column: CalculatedColumn<TRow>;
   row: TRow;
   rowIdx: number;
-  /** Opens the cell's editor, or runs its column's `onActivate`. */
-  openEditor: () => void;
 }
 
 export type CellMouseEventHandler<TRow> = (args: CellMouseArgs<TRow>, event: MouseEvent<HTMLDivElement>) => void;

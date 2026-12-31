@@ -16,7 +16,7 @@ import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
-import { sheeter, useSheeter } from '~/modules/common/sheeter/sheeter-store';
+import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { ToolCard } from '~/modules/common/tool-card';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -28,7 +28,7 @@ import { TenantStatus, tenantStatuses } from '~/modules/tenants/tenant-status';
 import { UpdateTenantForm, updateTenantFormId } from '~/modules/tenants/update-tenant-form';
 import { Button } from '~/modules/ui/button';
 
-const sheetIdPrefix = 'update-tenant-';
+export const tenantSheetIdPrefix = 'update-tenant-';
 
 export function useTenantsColumns() {
   const { t } = useTranslation();
@@ -70,7 +70,6 @@ export function useTenantsColumns() {
       minWidth: 120,
       placeholderValue: '-',
       renderCell: ({ row }) => <HighlightText text={row.organization.slug} />,
-      exportValue: (row) => row.organization.slug,
     },
     {
       // One action per row: join an organization or open one you are in; on mobile only its icon shows.
@@ -89,6 +88,7 @@ export function useTenantsColumns() {
               variant="outline"
               size="xs"
               tabIndex={tabIndex}
+              aria-label={`${org.name}: ${t('c:open')}`}
               render={<Link to="/@{$organizationSlug}/organization" params={{ organizationSlug: org.slug }} />}
             >
               <ArrowUpRightIcon className="size-4" />
@@ -101,6 +101,7 @@ export function useTenantsColumns() {
             variant="outline"
             size="xs"
             tabIndex={tabIndex}
+            aria-label={`${org.name}: ${t('c:join')}`}
             loading={join.isPending && join.variables.body.organizationId === org.id}
             onClick={() => join.mutate({ body: { organizationId: org.id } })}
           >
@@ -149,12 +150,12 @@ export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
   sheeter.getState().create(
     <div className="container w-full">
       <ToolCard title="c:general" formId={updateTenantFormId(tenant.id)} className={hasConnections ? 'mb-4' : 'mb-20'}>
-        <UpdateTenantForm tenant={tenant} onSaved={() => sheeter.getState().remove(`${sheetIdPrefix}${tenant.id}`)} />
+        <UpdateTenantForm tenant={tenant} onSaved={() => sheeter.getState().remove(`${tenantSheetIdPrefix}${tenant.id}`)} />
       </ToolCard>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
     </div>,
     {
-      id: `${sheetIdPrefix}${tenant.id}`,
+      id: `${tenantSheetIdPrefix}${tenant.id}`,
       triggerRef,
       side: 'right',
       title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
@@ -163,10 +164,3 @@ export function openUpdateTenantSheet(tenant: Tenant, triggerRef: TriggerRef) {
     },
   );
 }
-
-/** The tenant whose edit sheet is open, which its table marks as the current row. */
-export const useEditingTenantId = () =>
-  useSheeter((state) => {
-    const sheet = state.sheets.find(({ id, open }) => open && id.startsWith(sheetIdPrefix));
-    return sheet ? sheet.id.slice(sheetIdPrefix.length) : null;
-  });

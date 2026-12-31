@@ -111,9 +111,7 @@ export function ExpandToggle({
           aria-expanded={isExpanded}
           aria-label={label ?? (isExpanded ? t('c:collapse') : t('c:expand'))}
           draggable={false}
-          className="relative size-5 rounded p-0"
-          // Prevent the cell's mousedown from also toggling row selection.
-          onMouseDown={(e) => e.stopPropagation()}
+          className="relative size-5 rounded p-0 after:absolute after:-inset-2"
           onClick={(e) => {
             e.stopPropagation();
             onToggle();

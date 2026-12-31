@@ -174,8 +174,8 @@ export const SubmissionsExport: Story = {
 
     await userEvent.click(canvasElement.querySelector('.lucide-sliders-horizontal')?.closest('button') as HTMLElement);
     const menu = await body().findByRole('menu');
-    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
-    await expect(within(menu).queryByText('2 selected')).toBeNull();
+    // A CSV of every row and one of the selection
+    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
     await userEvent.keyboard('{Escape}');
   },
 };

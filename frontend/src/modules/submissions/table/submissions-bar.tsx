@@ -9,8 +9,7 @@ import { openDeleteDialog } from '~/modules/common/confirm/open-confirm';
 import { TableBarButton } from '~/modules/common/data-table/table-bar-button';
 import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
-import { dialoger } from '~/modules/common/dialoger/dialoger-store';
-import { ApproveSubmissions } from '~/modules/submissions/approve-submissions';
+import { awaitsApproval, openApproveDialog } from '~/modules/submissions/approve-submissions';
 import { DeleteSubmissions } from '~/modules/submissions/delete-submissions';
 import { fetchSubmissionsForExport } from '~/modules/submissions/query';
 import type { SubmissionsSearch } from '~/modules/submissions/types';
@@ -25,7 +24,7 @@ export function SubmissionsTableBar({ selection, queryKey, searchVars, filters, 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const approveButtonRef = useRef<HTMLButtonElement>(null);
 
-  const uninvited = selection.rows.filter((submission) => submission.kind === 'waitlist' && !submission.invited);
+  const uninvited = selection.rows.filter(awaitsApproval);
 
   const confirmDelete = () =>
     openDeleteDialog({
@@ -36,22 +35,18 @@ export function SubmissionsTableBar({ selection, queryKey, searchVars, filters, 
       content: <DeleteSubmissions submissions={selection.rows} onDeleted={selection.clear} />,
     });
 
-  const openApprove = () =>
-    dialoger.getState().create(<ApproveSubmissions submissions={uninvited} onApproved={selection.clear} />, {
-      id: 'approve-submissions',
-      triggerRef: approveButtonRef,
-      className: 'sm:max-w-xl',
-      title: t('c:approve_waitlist', { count: uninvited.length }),
-    });
-
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey }}
+      {...{ filters, searchVars, total }}
       resource="c:submission"
       searchName="submissionSearch"
       viewMenu={{
         ...columnState,
-        export: { filename: `${appConfig.slug}-submissions`, fetchRows: (page) => fetchSubmissionsForExport(searchVars, page) },
+        export: {
+          filename: `${appConfig.slug}-submissions`,
+          fetchRows: (page) => fetchSubmissionsForExport(searchVars, page),
+          selectedRows: selection.rows,
+        },
       }}
       selection={selection}
       selectionActions={
@@ -63,7 +58,7 @@ export function SubmissionsTableBar({ selection, queryKey, searchVars, filters, 
               variant="success"
               label={t('c:approve')}
               icon={PartyPopperIcon}
-              onClick={openApprove}
+              onClick={() => openApproveDialog(approveButtonRef, { submissions: uninvited, onApproved: selection.clear })}
             />
           )}
           <TableBarButton ref={deleteButtonRef} variant="destructive" icon={TrashIcon} label={t('c:delete')} onClick={confirmDelete} />

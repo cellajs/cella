@@ -1,14 +1,17 @@
 // review:unreviewed
 
+import i18n from 'i18next';
 import { CheckIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Submission } from 'sdk';
 import { hierarchy } from 'shared';
+import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { ResponsiveSelect } from '~/modules/common/form-fields/responsive-select';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { useCan } from '~/modules/entities/use-can';
 import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
 import { menuOrganizations } from '~/modules/navigation/menu-sheet/helpers/menu-organizations';
@@ -25,8 +28,20 @@ type Start = (typeof starts)[number];
 
 interface ApproveSubmissionsProps {
   submissions: Submission[];
-  onApproved: () => void;
+  onApproved?: () => void;
 }
+
+export function openApproveDialog(triggerRef: TriggerRef, props: ApproveSubmissionsProps) {
+  dialoger.getState().create(<ApproveSubmissions {...props} />, {
+    id: 'approve-submissions',
+    triggerRef,
+    className: 'sm:max-w-xl',
+    title: i18n.t('c:approve_waitlist', { count: props.submissions.length }),
+  });
+}
+
+/** A waitlist address that nobody approved yet. */
+export const awaitsApproval = ({ kind, invited }: Submission) => kind === 'waitlist' && !invited;
 
 /** Lets waitlist addresses in: each creates its own organization after signing up, or is invited to a picked one. */
 export function ApproveSubmissions({ submissions, onApproved }: ApproveSubmissionsProps) {
@@ -45,7 +60,7 @@ export function ApproveSubmissions({ submissions, onApproved }: ApproveSubmissio
   const organization = organizations.find((item) => item.id === organizationId);
 
   const finish = () => {
-    onApproved();
+    onApproved?.();
     overlay?.close();
   };
 

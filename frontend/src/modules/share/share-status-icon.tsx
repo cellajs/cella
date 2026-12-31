@@ -36,7 +36,7 @@ export function ShareStatusIcon({ row, onOpen }: ShareStatusIconProps) {
 
   if (!onOpen) {
     return (
-      <span role="img" aria-label={label} data-tooltip="true" data-tooltip-content={label} className="inline-flex shrink-0">
+      <span role="img" aria-label={label} data-tooltip="true" data-tooltip-content={label} className="relative inline-flex shrink-0">
         {icon}
       </span>
     );
@@ -53,7 +53,8 @@ export function ShareStatusIcon({ row, onOpen }: ShareStatusIconProps) {
       aria-label={label}
       data-tooltip="true"
       data-tooltip-content={label}
-      className="-m-1 shrink-0"
+      // Above a link that covers the cell
+      className="relative -m-1 shrink-0"
       onClick={() => onOpen(triggerRef)}
     >
       {icon}

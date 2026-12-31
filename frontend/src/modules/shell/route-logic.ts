@@ -3,7 +3,7 @@
 import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import { redeemLtiHandoff, type SignOutData } from 'sdk';
 import { appConfig } from 'shared';
-import type { NotificationLinkSearch } from 'shared/notification-link';
+import type { ProductLocation } from 'shared/notification-link';
 import { ApiError, isNetworkError } from '~/lib/api';
 import { apiFetch } from '~/lib/api-client';
 import { isEmbedded, keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedded-context';
@@ -114,7 +114,7 @@ export async function embedLayoutLoader(cause: RouteCause): Promise<void> {
 }
 
 /** A finished LTI launch lands on `/embed/n`, which forwards to the channel's embedded page. */
-export function embeddedLinkBeforeLoad(search: NotificationLinkSearch): never {
+export function embeddedLinkBeforeLoad(search: ProductLocation): never {
   const route = getEmbeddedChannelRoute(search);
   throw redirect({ to: route.to, params: route.params, replace: true });
 }

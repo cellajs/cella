@@ -58,7 +58,7 @@ export function ChannelsTableBar<TRow extends EnrichedChannel>({
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey, action, selection }}
+      {...{ filters, searchVars, total, action, selection }}
       resource={`c:${channelType}`}
       searchName={`${channelType}Search`}
       searchFilters={archivedFilter ? byArchived : undefined}

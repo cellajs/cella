@@ -571,23 +571,25 @@
       "name": "Content on Hover or Focus",
       "level": "AA",
       "en301549": "9.1.4.13",
-      "status": "supports",
-      "remarks": "",
+      "status": "partially-supports",
+      "remarks": "Small labels that appear when you point at a button or a value close when the pointer moves onto the label itself. This can be a problem with a screen magnifier. The labels close with Escape, and stay as long as the pointer or the keyboard focus is on what they explain. A reason behind a value opens in a card that stays open.",
       "decidedBy": "agent",
       "open": [],
       "evidence": [
-        {
-          "check": "review:agent",
-          "result": "pass",
-          "summary": "Tooltips: the audit's probe passes on all 9 states with tooltips, including menu-sheet, where Escape now closes the tooltip and leaves the sheet open (ui/tooltip.tsx closes on Escape from anywhere; the sheet, dialog and menu panel let an open tooltip or hover card take the key first). No Tooltip sets disableHoverablePopup. The one hover card, the status entries in the menu sheet's Info panel, driven in the live page: it opens on hover and on keyboard focus, stays open with the pointer on the card, and Escape closes it with the pointer still resting on the trigger; the panel and the sheet stay open and focus does not move; the next Escape closes the panel.",
-          "where": [],
-          "date": "2026-10-03"
-        },
         {
           "check": "probe:hover-content",
           "result": "pass",
           "summary": "Tooltips are hoverable and dismissible with Escape passed on all 9 states.",
           "where": []
+        },
+        {
+          "check": "review:agent",
+          "result": "fail",
+          "summary": "Driven in the live page on 2026-12-31, on the members table and on a button outside a table: each tooltip closes once the pointer is on it, and closes on Escape with the pointer on its trigger. ui/tooltip.tsx sets disableHoverablePopup for every tooltip since #1797 (2026-11-11), by choice: a label that stays open covers what the pointer moves on to. The review of 2026-10-03 predates that. Hover cards and ExplainedValue stay open under the pointer.",
+          "where": [
+            "org-members"
+          ],
+          "date": "2026-12-31"
         }
       ]
     },

@@ -1,11 +1,8 @@
 // review:unreviewed
 
-import { BirdIcon } from 'lucide-react';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { useSearchParams } from '~/hooks/use-search-params';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import type { CellEdit } from '~/modules/common/data-grid/types';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
@@ -36,7 +33,6 @@ interface PagesTableBarProps {
 
 /** Edits persist to frontmatter in development; production content is read-only. */
 export function PagesTable() {
-  const { t } = useTranslation();
   const { search, setSearch } = useSearchParams({ schema: pagesRouteSearchParamsSchema });
 
   const { q } = search;
@@ -107,6 +103,7 @@ export function PagesTable() {
       <SearchScope q={q}>
         <DataTable
           {...tree.gridProps({ movable: canEditDocs })}
+          resource="c:page"
           rows={rows}
           rowHeight={pagesRowHeight}
           rowKeyGetter={rowKeyById}
@@ -114,7 +111,6 @@ export function PagesTable() {
           isFiltered={filters.isFiltered}
           onResetFilters={filters.onResetFilters}
           {...(canEditDocs && { enableDragAutoScroll: true, onCellEdit, renderRowDragPreview })}
-          emptyContent={<ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:page_other') }} />}
         />
       </SearchScope>
     </FocusViewContainer>
@@ -122,5 +118,5 @@ export function PagesTable() {
 }
 
 export function PagesTableBar({ total, searchVars, filters, columnState }: PagesTableBarProps) {
-  return <TableBarShell {...{ filters, searchVars, total }} viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
+  return <TableBarShell {...{ filters, searchVars, total }} allowOfflineSearch viewMenu={columnState} resource="c:page" searchName="pageSearch" />;
 }

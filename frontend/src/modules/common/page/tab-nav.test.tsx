@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fakeRoute = (over: Record<string, unknown>) => ({ children: [], options: { staticData: {} }, ...over });
 
 const routesById: Record<string, unknown> = {};
-vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById }) }));
+const plainLocation = { state: {}, maskedLocation: undefined as unknown };
+let location = plainLocation;
+vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ routesById, state: { location } }) }));
 
 import { assumeNoArrangements } from 'shared/testing/arrangements';
 import type { TKey } from '~/lib/i18n-locales';
@@ -41,6 +43,7 @@ function seedRoutes(id: string, tabsSlot: string) {
 
 describe('guardNavTabs forwards bare-parent and disabled-tab navigations in beforeLoad', () => {
   beforeEach(() => {
+    location = plainLocation;
     for (const key of Object.keys(routesById)) delete routesById[key];
     seedRoutes('/org', 'organization.tabs');
   });
@@ -90,6 +93,21 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     const options = runGuard([parentMatch, membersMatch], { slotConfig: { hidden: ['members'] } });
     expect(options?.search).toEqual({});
     expect(options).toMatchObject({ replace: true, hash: true });
+  });
+
+  it('keeps the settings sheet open that hid the tab below it, under its own URL', () => {
+    location = {
+      state: { tabSheet: { id: 'settings', backgroundBelow: true } },
+      maskedLocation: { pathname: '/org/settings', search: {}, hash: 'tabs' },
+    };
+    const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', pathname: '/org/members', params: {} };
+    const options = runGuard([parentMatch, membersMatch], { slotConfig: { hidden: ['members'] } });
+    expect(options).toMatchObject({
+      to: '/org/reports',
+      // The entry below shows the hidden tab: closing the sheet may not step back to it
+      state: { tabSheet: { id: 'settings', backgroundBelow: false } },
+      mask: { to: '/org/settings', search: {}, hash: 'tabs' },
+    });
   });
 });
 

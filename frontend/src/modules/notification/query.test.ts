@@ -14,7 +14,7 @@ const { queryClient } = await import('~/query/query-client');
 const { notificationKeys, useMarkNotificationsReadMutation } = await import('~/modules/notification/query');
 
 interface MarkReadOptions {
-  onMutate: (body: { ids?: string[] }) => Promise<unknown>;
+  onMutate: (body: { threadId?: string }) => Promise<unknown>;
 }
 
 /** The mocked useMutation hands back its options, which the hook's return type does not describe. */
@@ -25,17 +25,17 @@ const unread = (id: string) => ({ id, threadId: id, readAt: null }) as ListNotif
 afterEach(() => queryClient.clear());
 
 describe('useMarkNotificationsReadMutation', () => {
-  it('marks the row read in the cached page and leaves the unread count to the server, which counts rows past the page', async () => {
+  it('marks a thread read in the cached page and lowers the unread count, which includes rows past the page, by its rows alone', async () => {
     queryClient.setQueryData<ListNotificationsResponse>(notificationKeys.list, {
       results: [unread('a'), unread('b')],
       totalSize: 45,
       unreadCount: 45,
     });
 
-    await options().onMutate({ ids: ['a'] });
+    await options().onMutate({ threadId: 'a' });
 
     const cached = queryClient.getQueryData<ListNotificationsResponse>(notificationKeys.list);
     expect(cached?.results.map((item) => item.readAt !== null)).toEqual([true, false]);
-    expect(cached?.unreadCount).toBe(45);
+    expect(cached?.unreadCount).toBe(44);
   });
 });

@@ -33,10 +33,10 @@ export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }
     organizationId: channelOrganizationId(channel),
   });
   const { rows, paging } = useInfiniteRows(queryOptions);
-  const { isLoading, error, hasNextPage, fetchMore, isFetching } = paging;
+  const { isLoading, error, retry, hasNextPage, fetchMore, isFetching } = paging;
   const total = useListQueryTotal(queryOptions.queryKey) ?? rows?.length ?? 0;
 
-  if (!rows && error) return <ErrorPlaceholder error={error} />;
+  if (!rows && error) return <ErrorPlaceholder error={error} onRetry={retry} />;
   if (!isLoading && !rows?.length)
     return <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:invites') }} />;
 

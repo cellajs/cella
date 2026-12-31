@@ -1,9 +1,9 @@
 // review:unreviewed
 
+import { SrOnlyHeader } from '~/modules/common/data-table/columns';
 import type { TreeRow } from '~/modules/common/data-table/tree/build-tree';
 import { ExpandToggle } from '~/modules/common/data-table/tree/expand-toggle';
 import type { TableColumn } from '~/modules/common/data-table/types';
-import { cn } from '~/utils/cn';
 
 interface ExpandToggleColumnOptions {
   onToggle: (id: string) => void;
@@ -24,12 +24,8 @@ export const expandToggleColumn = <TRow extends TreeRow<{ id: string }>>({
   width: 36,
   minWidth: 36,
   maxWidth: 36,
-  cellClass: (row) =>
-    cn(
-      'justify-center p-0',
-      row._hasChildren &&
-        'aria-selected:[&_[data-slot=expand-toggle]]:ring-ring aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-background aria-selected:outline-hidden aria-selected:[&_[data-slot=expand-toggle]]:ring-2 aria-selected:[&_[data-slot=expand-toggle]]:ring-offset-2',
-    ),
+  cellClass: 'justify-center p-0',
+  renderHeaderCell: () => <SrOnlyHeader label="c:expand" />,
   renderCell: ({ row, tabIndex }) => (
     <ExpandToggle
       isExpanded={row._isExpanded}

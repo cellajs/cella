@@ -8,9 +8,11 @@ import { openDocsSheet } from '~/modules/docs/open-docs-sheet';
 import { ResponsesAccordion } from '~/modules/docs/operations/operation-responses';
 import { tagDetailsQueryOptions } from '~/modules/docs/query';
 
+export const examplesSheetIdPrefix = 'examples-';
+
 export const openExamplesSheet = (operation: GenOperationSummary, trigger: HTMLButtonElement | HTMLAnchorElement) =>
   openDocsSheet({
-    id: `examples-${operation.id}`,
+    id: `${examplesSheetIdPrefix}${operation.id}`,
     title: i18n.t('c:docs.success_response'),
     trigger,
     content: <OperationExamples operationId={operation.id} tagName={operation.tags[0]} />,

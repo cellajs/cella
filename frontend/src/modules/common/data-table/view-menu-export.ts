@@ -11,6 +11,9 @@ import { countText } from '~/modules/common/search/count-text';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { fetchWithinRateLimit, readWholeList } from '~/query/lists/read-whole-list';
 
+/** A shorter export shows no toast. */
+const exportToastDelayMs = 300;
+
 /** The view menu's export entries and their runner; null without an export to show. */
 export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuExport<TRow> | undefined, columns: TableColumn<TRow>[] | undefined) {
   const { t } = useTranslation();
@@ -33,6 +36,9 @@ export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuEx
     if (rows) return download(rows);
     if (isExporting) return;
     setIsExporting(true);
+    // The menu has closed: the toast stays until the file is there
+    const toastId = `export-${exportOptions.filename}`;
+    const toastTimer = setTimeout(() => toaster.info(t('c:export.running.text'), { id: toastId, timeout: 0 }), exportToastDelayMs);
     // A promise chain: the React Compiler rejects a `try` without `catch`
     void readWholeList((page) => fetchWithinRateLimit(() => exportOptions.fetchRows(page)), { list: exportOptions.filename })
       // A short or failed read saves nothing: a CSV that misses rows reads as complete
@@ -40,7 +46,11 @@ export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuEx
         ({ results }) => download(results),
         () => toaster.error(t('c:export.stopped.text')),
       )
-      .finally(() => setIsExporting(false));
+      .finally(() => {
+        clearTimeout(toastTimer);
+        toaster.close(toastId);
+        setIsExporting(false);
+      });
   };
 
   // Offline only a CSV of the selection stays enabled: its rows are in memory, other exports read from the server.

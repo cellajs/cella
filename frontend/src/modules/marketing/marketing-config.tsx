@@ -177,7 +177,7 @@ export const syncPageItems = [
   { id: 'yjs_collaboration', category: 'realtime', layers: ['yjs', 'api', 'client'] },
   { id: 'embedded_propagation', category: 'realtime', layers: ['api', 'client'] },
   { id: 'multi_tab', category: 'realtime', layers: ['client'] },
-  { id: 'activity_bus', category: 'realtime', layers: ['api'] },
+  { id: 'activity_bus', category: 'realtime', layers: ['cdc', 'api'] },
   { id: 'seen_unseen', category: 'realtime', layers: ['api', 'client'] },
 
   // Offline & local-first
@@ -190,7 +190,7 @@ export const syncPageItems = [
   { id: 'gap_detection', category: 'consistency', layers: ['cdc', 'api', 'client'] },
   { id: 'soft_delete', category: 'consistency', layers: ['api', 'cdc'] },
   { id: 'per_field_merge', category: 'consistency', layers: ['api'] },
-  { id: 'canonical_queries', category: 'consistency', layers: ['client'] },
+  { id: 'cache_busting', category: 'consistency', layers: ['client'] },
 
   // Resilience & recovery
   { id: 'rest_fallback', category: 'resilience', layers: ['client'] },

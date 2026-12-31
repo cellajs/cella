@@ -216,7 +216,9 @@ Also decide with the user:
   `useShareFilter` in the list search.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
-  `product` declaration: the search param that opens one row on the page that lists it.
+  `product` declaration: the search param that opens one row on the page that lists it, which also marks
+  its notifications read. A view that shows the row in full without that param renders
+  `<ThreadObserver threadId={row.id} />`, or its host's id for a row shown inside another.
 - **Unseen badges, member stats**: list the type in `seenTrackedProductTypes`, or in
   `memberCountProductTypes` with a `memberStatIcon` on the frontend `product`. A switched-off type stands in neither.
 - **Numbering**: `numberedProducts: { <name>: '<letter>' }` numbers the rows per home channel and gives

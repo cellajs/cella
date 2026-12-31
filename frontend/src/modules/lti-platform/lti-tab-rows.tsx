@@ -200,6 +200,8 @@ export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
   };
 
   const onCheckedChange = (checked: boolean) => {
+    // Not `disabled` meanwhile: the switch would lose the keyboard focus
+    if (switchingOn || switchingOff) return;
     if (!checked) return switchOff();
     if (switchRef.current) openConfirm(switchRef.current, { id: `switch-on-lti-tab-${tab.id}`, ...confirmTabOn(row) });
   };
@@ -213,7 +215,7 @@ export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
       aria-label={`${row.name}: ${t('c:visible')}`}
       tabIndex={tabIndex}
       checked={on}
-      disabled={switchingOn || switchingOff || blocked}
+      disabled={blocked}
       onCheckedChange={onCheckedChange}
     />
   );

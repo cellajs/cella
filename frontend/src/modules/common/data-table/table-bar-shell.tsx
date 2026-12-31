@@ -1,7 +1,6 @@
 // review:unreviewed
 
-import { hashKey, type QueryKey, useIsFetching } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { objectKeys } from 'shared/utils/object-keys';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
@@ -10,6 +9,7 @@ import { type TableBarAction, TableBarActionButton } from '~/modules/common/data
 import { TableBarSearch, type TableBarSearchProps } from '~/modules/common/data-table/table-bar-search';
 import { TableCount } from '~/modules/common/data-table/table-count';
 import { TableFilterBar } from '~/modules/common/data-table/table-filter-bar';
+import { useKeptCount } from '~/modules/common/data-table/use-kept-count';
 import type { RowSelection } from '~/modules/common/data-table/use-row-selection';
 import { ViewMenu, type ViewMenuProps } from '~/modules/common/data-table/view-menu';
 import { FocusViewToggle } from '~/modules/common/focus-view';
@@ -53,8 +53,6 @@ export interface TableBarShellProps<TRow extends object> {
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
-  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its response. */
-  queryKey?: QueryKey;
   /** The counted noun, pluralized by the total. */
   resource: TKey;
   /** Identifies what the list counts: a new `countKey` or `resource` drops the kept count. */
@@ -90,7 +88,6 @@ export function TableBarShell<TRow extends object>({
   filters,
   searchVars,
   total,
-  queryKey,
   resource,
   countKey,
   searchName,
@@ -115,19 +112,11 @@ export function TableBarShell<TRow extends object>({
   const { isFiltered, onSearch, onResetFilters } = filters;
   const { wide, label, onOpen } = searchField;
 
-  // Keeps the last known count and its wording while `total` is null; a new `resource` or `countKey` drops it.
-  const counted = `${resource}:${countKey ?? ''}`;
-  const [kept, setKept] = useState({ total, counted, found: isFiltered });
-  if (counted !== kept.counted || (total !== null && (total !== kept.total || isFiltered !== kept.found)))
-    setKept({ total, counted, found: isFiltered });
+  const kept = useKeptCount({ total, found: isFiltered, counted: `${resource}:${countKey ?? ''}` });
   const shownTotal = kept.total ?? null;
   const resultCount = shownTotal === null ? undefined : { count: shownTotal, resource };
   // Empty for no results: the list's empty state says so and offers the clear
   const foundCount = kept.found && resultCount?.count ? countText(t, resultCount, { found: true }) : '';
-
-  // A first load shows pending rows and no spinner: only a list that kept a count waits under it.
-  const keyHash = queryKey && hashKey(queryKey);
-  const awaitsResponse = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
 
   return (
     <>
@@ -146,7 +135,6 @@ export function TableBarShell<TRow extends object>({
               isFiltered={isFiltered}
               allowOfflineSearch={allowOfflineSearch}
               wide={wide}
-              isSearching={awaitsResponse && shownTotal !== null}
               name={searchName}
               label={label ?? t('c:placeholder.search_list')}
               value={searchVars.q ?? ''}

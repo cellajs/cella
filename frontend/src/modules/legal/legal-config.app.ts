@@ -1,6 +1,10 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 3cb3adfc)
 
+import { appConfig } from 'shared';
 import type { AccessibilityReview, AppPrivacyText, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
+
+/** What people use the app for, in one or two full sentences. The privacy policy opens "Data we process" with it: each purpose in the table has to follow from it. */
+export const servicePurpose = `${appConfig.name} is in essence a template for building web apps, not a ready-made product for daily use. The purpose of the Service is to present that template: you can try accounts, organizations and working together on content.`;
 
 /** Processors of the app's own, listed after the template's. */
 export const appSubprocessors: Subprocessor[] = [
@@ -10,7 +14,7 @@ export const appSubprocessors: Subprocessor[] = [
     legalName: 'Shareworks Solutions BV',
     website: 'https://tracy.eu/',
     servicesProvided: ['Error, log and usage monitoring'],
-    categoriesOfPersonalData: ['Errors and log lines', 'pages visited, clicks and requests', 'user and organization ids'],
+    categoriesOfPersonalData: ['Errors and log lines', 'pages visited, clicks and requests', 'user id, role and organization id'],
     country: 'Netherlands',
     retention: { what: 'Monitoring reports', days: 90 },
     monitoring: true,

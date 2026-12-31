@@ -150,14 +150,14 @@ async function blockRelayHttp(page, blocked) {
   await page.cdp.send('Network.setBlockedURLs', { urls: blocked ? ['*/yjs/pull*', '*/yjs/push*', '*/yjs/token*'] : [] });
 }
 
-/** Opens a row's description sheet through its table cell: an editor's in edit mode, a viewer's from its text. */
+/** Opens a row's description sheet through its table cell. */
 async function openDescription(page, name) {
   if (!page.url().startsWith(attachmentsUrl)) await page.goto(attachmentsUrl, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   await rowByName(page, name).first().waitFor({ timeout: 60_000 });
   const headers = await page.locator('[role="columnheader"]').allTextContents();
   const column = headers.findIndex((h) => exactText(strings.description).test(h.trim()));
   if (column < 0) throw new Error(`no description column in ${JSON.stringify(headers)}`);
-  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).dblclick();
+  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).click();
   const sheet = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: exactText(name) }) })

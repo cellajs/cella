@@ -1,16 +1,20 @@
 // review:unreviewed
 
+import { PartyPopperIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Submission } from 'sdk';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
-import { dateColumn, emailColumn } from '~/modules/common/data-table/columns';
+import { dateColumn, ellipsisColumn, emailColumn } from '~/modules/common/data-table/columns';
+import type { EllipsisOption } from '~/modules/common/data-table/table-ellipsis';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { StatusDot } from '~/modules/common/status-dot';
+import { awaitsApproval, openApproveDialog } from '~/modules/submissions/approve-submissions';
+import { DeleteSubmissions } from '~/modules/submissions/delete-submissions';
 import { MessageCell } from '~/modules/submissions/table/message-cell';
-import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
 // Beside an open message the other cells stay on the row's first line
@@ -67,8 +71,23 @@ export function useSubmissionsColumns({ openIds, onToggleMessage }: SubmissionsC
     },
   };
 
+  const approve: EllipsisOption<Submission> = {
+    label: t('c:approve'),
+    icon: PartyPopperIcon,
+    onSelect: (row, triggerRef) => openApproveDialog(triggerRef, { submissions: [row] }),
+  };
+  const remove: EllipsisOption<Submission> = {
+    label: t('c:delete'),
+    icon: TrashIcon,
+    variant: 'destructive',
+    confirm: (row) => ({
+      title: <DeleteQuestion resource="c:submission" name={row.email} />,
+      content: <DeleteSubmissions submissions={[row]} />,
+    }),
+  };
+
   const columns: TableColumn<Submission>[] = [
-    { ...checkbox, cellClass: (row) => cn(typeof checkbox.cellClass === 'string' && checkbox.cellClass, cellClass(row)) },
+    { ...checkbox, cellClass },
     {
       key: 'kind',
       name: t('c:submission_type'),
@@ -80,6 +99,8 @@ export function useSubmissionsColumns({ openIds, onToggleMessage }: SubmissionsC
       renderCell: ({ row }) => <SubmissionKind submission={row} />,
     },
     stacked ? stackedEmail : { ...email, cellClass },
+    // A phone shows no checkboxes: a submission is approved and deleted from here
+    ellipsisColumn<Submission>((row) => (awaitsApproval(row) ? [approve, remove] : [remove]), { cellClass }),
     {
       key: 'message',
       name: t('c:message'),

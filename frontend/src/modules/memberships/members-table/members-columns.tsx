@@ -1,26 +1,30 @@
 // review:unreviewed
 
-import { ShieldCheckIcon, ShieldMinusIcon } from 'lucide-react';
+import { ShieldCheckIcon, ShieldMinusIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { appConfig, type ChannelEntityType, hierarchy, isSwitchOn } from 'shared';
+import { appConfig, hierarchy, isSwitchOn } from 'shared';
 import { getProductModule, isMemberCountHidden } from '~/lib/entity-modules';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
-import { countColumn, dateColumn, emailColumn } from '~/modules/common/data-table/columns';
+import { countColumn, dateColumn, ellipsisColumn, emailColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
+import { NamedText } from '~/modules/common/named-text';
+import type { EnrichedChannel } from '~/modules/entities/types';
+import { DeleteMemberships } from '~/modules/memberships/delete-memberships';
 import type { Member } from '~/modules/memberships/types';
 import { UserCell } from '~/modules/user/user-cell';
 
 interface MembersColumnsOptions {
+  channel: EnrichedChannel;
   canUpdate: boolean;
   canRemove: boolean;
   ownsPage: boolean;
-  entityType: ChannelEntityType;
 }
 
-export function useMembersColumns({ canUpdate, canRemove, ownsPage, entityType }: MembersColumnsOptions) {
+export function useMembersColumns({ channel, canUpdate, canRemove, ownsPage }: MembersColumnsOptions) {
   const { t } = useTranslation();
+  const { entityType } = channel;
 
   const [primaryStatType] = appConfig.memberCountProductTypes;
   const statTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }));
@@ -35,6 +39,22 @@ export function useMembersColumns({ canUpdate, canRemove, ownsPage, entityType }
       resizable: true,
       renderCell: ({ row, tabIndex }) => <UserCell user={row} email={row.email} tabIndex={tabIndex} className="font-medium" />,
     },
+    // A phone shows no checkboxes: a member is removed from here
+    ...(canRemove
+      ? [
+          ellipsisColumn<Member>(() => [
+            {
+              label: t('c:remove'),
+              icon: TrashIcon,
+              variant: 'destructive',
+              confirm: (row) => ({
+                title: <NamedText i18nKey="c:confirm.remove_members" name={channel.name} values={{ emails: row.name }} />,
+                content: <DeleteMemberships channel={channel} members={[row]} />,
+              }),
+            },
+          ]),
+        ]
+      : []),
     emailColumn({ name: t('c:email'), minBreakpoint: 'md', cellClass: 'text-muted-foreground' }),
     {
       key: 'role',
@@ -72,7 +92,7 @@ export function useMembersColumns({ canUpdate, canRemove, ownsPage, entityType }
               if (row.mfaRequired === undefined) return null;
               const label = t(row.mfaRequired ? 'c:mfa_on' : 'c:mfa_off');
               return (
-                <span className="-mx-2 inline-flex h-full items-center px-2" data-tooltip="true" data-tooltip-content={label}>
+                <span className="inline-flex" data-tooltip="true" data-tooltip-content={label}>
                   {row.mfaRequired ? <ShieldCheckIcon className="text-success" /> : <ShieldMinusIcon className="text-destructive" />}
                   <span className="sr-only">{label}</span>
                 </span>

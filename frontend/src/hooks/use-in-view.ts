@@ -6,10 +6,12 @@ interface UseInViewOptions {
   /** Latches `inView` at the first intersection. */
   once?: boolean;
   threshold?: number;
+  /** Grows the viewport, as in CSS `margin`: `600px 0px` is in view 600 px early. */
+  rootMargin?: string;
 }
 
 /** Returns a callback ref to follow an element that mounts late or remounts. */
-export function useInView({ once, threshold = 0 }: UseInViewOptions = {}) {
+export function useInView({ once, threshold = 0, rootMargin }: UseInViewOptions = {}) {
   const [inView, setInView] = useState(false);
 
   const ref = (node: Element | null) => {
@@ -24,7 +26,7 @@ export function useInView({ once, threshold = 0 }: UseInViewOptions = {}) {
           setInView(false);
         }
       },
-      { threshold },
+      { threshold, rootMargin },
     );
     observer.observe(node);
     return () => {

@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import { LockIcon } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
+import { useDraftUntilSaved } from '~/hooks/use-draft-until-saved';
 import { type ArrangedChannel, arrangePlacements, dataTabOrder, keepUnshownIds, moreTabIds } from '~/lib/placements';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
@@ -109,18 +110,17 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
   const hiddenAboveIdPrefix = useId();
 
   const typeBelow = slot === `${entity.entityType}.tabs` ? undefined : hierarchy.channelTypes.find((type) => slot === `${type}.tabs`);
-  const slotConfig = entity.toolsConfig[slot];
+  // The rows below read the entity's arrangement through their own `included`
+  const [slotConfig, saveSlot] = useDraftUntilSaved<SlotToolsConfig | undefined>(entity.toolsConfig[slot], async (next) => {
+    await onPersist({ [slot]: next });
+    if (typeBelow) invalidateChannelsInside(entity.id);
+  });
   const inherited = entity.included?.inheritedToolsConfig?.[slot];
   const hidden = new Set(slotConfig?.hidden ?? []);
   const hiddenAboveIds = new Set(inherited?.hidden ?? []);
   const moreIds = moreTabIds(slot, mergeSlotArrangements(inherited, slotConfig));
   // Every write replaces the slot's config: the stored More list travels along
   const storedMore = slotConfig?.more && { more: slotConfig.more };
-
-  // Draft order applies at drop time: the reorder does not wait on the mutation round-trip.
-  const persistedOrderKey = (slotConfig?.order ?? []).join();
-  const [draft, setDraft] = useState<{ order: string[]; persistedOrderKey: string } | null>(null);
-  const draftOrder = draft?.persistedOrderKey === persistedOrderKey ? draft.order : null;
 
   const declaredRows: TabRow[] = getNavTabCandidates(routeId).map((tab) => {
     const resource = tab.resource ? t(tab.resource) : '';
@@ -143,22 +143,9 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
     fitsMoreMenu: true,
     lti: row,
   }));
-  const arranged = arrangePlacements(
-    slot,
-    [...declaredRows, ...ltiTabRows],
-    mergeSlotArrangements(inherited, draftOrder ? { order: draftOrder } : slotConfig),
-  );
+  const arranged = arrangePlacements(slot, [...declaredRows, ...ltiTabRows], mergeSlotArrangements(inherited, slotConfig));
   const rows = [...arranged.filter((row) => !isUnplaced(row)), ...arranged.filter(isUnplaced)];
   const movable = rows.filter((row) => !isUnplaced(row)).length;
-
-  // The rows below read the entity's arrangement through their own `included`. The write reports its own failure.
-  const persistSlot = (nextConfig: SlotToolsConfig) =>
-    onPersist({ [slot]: nextConfig }).then(
-      () => {
-        if (typeBelow) invalidateChannelsInside(entity.id);
-      },
-      () => {},
-    );
 
   const hiddenAboveId = (row: TabRow) => `${hiddenAboveIdPrefix}-${row.id}`;
 
@@ -170,18 +157,16 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
 
   const toggleHidden = (id: string, visible: boolean) => {
     const nextHidden = rows.filter((row) => !row.lti && (row.id === id ? !visible : !row.visible)).map((row) => row.id);
-    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden, ...storedMore });
+    saveSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden, ...storedMore });
   };
 
   const toggleMoreMenu = (id: string, inMoreMenu: boolean) => {
     const more = inMoreMenu ? [...moreIds, id] : moreIds.filter((moreId) => moreId !== id);
-    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: [...hidden], more });
+    saveSlot({ order: orderOf(rows.map((row) => row.id)), hidden: [...hidden], more });
   };
 
   const reorder = (ids: string[]) => {
-    const order = orderOf(ids);
-    setDraft({ order, persistedOrderKey });
-    void persistSlot({ order, hidden: [...hidden], ...storedMore });
+    saveSlot({ order: orderOf(ids), hidden: [...hidden], ...storedMore });
   };
 
   const onRowReorder = (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => {
@@ -296,6 +281,7 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       description={typeBelow ? t('c:resource_tabs.text', { resource: t(`c:${typeBelow}`) }) : t('c:tabs.text')}
     >
       <DataTable
+        resource="c:tabs"
         {...{ rows, columns, onRowReorder, renderRowDragPreview }}
         rowKeyGetter={rowKeyById}
         rowHeight={56}

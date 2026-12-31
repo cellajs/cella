@@ -84,7 +84,7 @@ export function MembersTableBar({
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey }}
+      {...{ filters, searchVars, total }}
       resource="c:member"
       searchName="memberSearch"
       action={canUpdate ? { icon: UserRoundPlusIcon, label: t('c:invite'), onClick: openInvite } : undefined}

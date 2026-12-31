@@ -49,7 +49,7 @@ it('a row synced in above the edited row leaves the editor open on that row with
 
   renderGrid([first, edited]);
   const cell = container.querySelector('[role="row"][aria-rowindex="3"] [role="gridcell"]')!;
-  act(() => cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  act(() => cell.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   const input = container.querySelector('input')!;
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Typed');

@@ -29,12 +29,12 @@ function UserSheet({ id, organizationId }: { id: string; organizationId: string 
   const isOnline = useOnlineManager();
   const isSelf = useUserStore((state) => state.user?.id === id);
 
-  const { data: user, isLoading, error } = useQuery(userQueryOptions(id));
+  const { data: user, isLoading, error, refetch } = useQuery(userQueryOptions(id));
 
   // A failed refetch keeps the profile it had.
   if (user) return <UserProfile user={user} organizationId={isSelf ? undefined : organizationId} />;
   if (isLoading) return <PageSpinner />;
-  if (error) return <ErrorPlaceholder error={error} />;
+  if (error) return <ErrorPlaceholder error={error} onRetry={() => refetch()} />;
 
   return <ContentPlaceholder icon={isOnline ? FlameKindlingIcon : CloudOffIcon} title={isOnline ? 'error:no_user_found' : 'c:offline.text'} />;
 }

@@ -16,6 +16,7 @@ import {
   showsInMoreMenu,
   tabPath,
 } from '~/modules/common/page/tab-routes';
+import { keepTabSheetOverTab } from '~/modules/common/page/tab-sheet-state';
 import { getRouter } from '~/routes/-router-instance';
 
 /** A match as a `beforeLoad` guard reads it. */
@@ -66,13 +67,14 @@ export function guardNavTabs(
     return;
   }
 
+  const kept = { ...keepTabSheetOverTab(getRouter().state.location), hash: true, replace: true } as const;
   const landing = resolveLandingTab(parentRouteId, options);
-  if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, replace: true, hash: true });
+  if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, ...kept });
 
   // No tab left: the guard lets the bare layout through, or it would loop.
   const layoutRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
   const layoutPath = layoutRoute && tabPath(layoutRoute);
-  if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, replace: true, hash: true });
+  if (!fromBareParent && layoutPath) throw redirect({ to: layoutPath, params: true, search: {}, ...kept });
 }
 
 /**
@@ -109,7 +111,7 @@ export function useNavTabRedirect(parentRouteId: string, leafPath: string | unde
 
   const targetId = target?.id;
   const redirect = useEffectEvent(() => {
-    if (target) void navigate({ to: target.path, params: target.params, replace: true });
+    if (target) void navigate({ to: target.path, params: target.params, replace: true, ...keepTabSheetOverTab(getRouter().state.location) });
   });
   useEffect(() => {
     if (targetId) redirect();

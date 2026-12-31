@@ -1,11 +1,12 @@
 // review:unreviewed
 
+import { Link } from '@tanstack/react-router';
 import type { UserMinimalBase } from 'sdk';
 import { CellLabel } from '~/modules/common/data-table/columns';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { Button } from '~/modules/ui/button';
-import { useOpenUserSheet } from '~/modules/user/use-open-user-sheet';
+import { opensUserSheets, userSheetLinkProps } from '~/modules/user/use-open-user-sheet';
 import { cn } from '~/utils/cn';
 import { tw } from '~/utils/tw';
 
@@ -22,12 +23,10 @@ interface UserCellProps {
 const compactUserNameClass = tw('in-data-[is-compact=true]:sr-only');
 
 export function UserCell({ user, tabIndex, compactable, className, email }: UserCellProps) {
-  const openUserSheet = useOpenUserSheet();
-
   // A compacted cell hides the name visually: the compact-scoped table tooltip shows it.
   const compactTooltip = compactable && user.name ? { 'data-tooltip': 'compact', 'data-tooltip-content': user.name } : undefined;
 
-  if (!openUserSheet) {
+  if (!opensUserSheets()) {
     return (
       <div className={cn('flex items-center gap-2', className)} {...compactTooltip}>
         <EntityAvatar entity={user} className="size-8" />
@@ -49,7 +48,7 @@ export function UserCell({ user, tabIndex, compactable, className, email }: User
       tabIndex={tabIndex}
       draggable={false}
       {...compactTooltip}
-      onClick={() => openUserSheet(user.id)}
+      render={<Link {...userSheetLinkProps(user.id)} />}
     >
       <EntityAvatar entity={user} className="size-8" />
       <span className={cn('min-w-0 text-start', compactable && compactUserNameClass)}>

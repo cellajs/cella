@@ -115,7 +115,7 @@ async function pollFor(page, tab, what, predicate, timeoutMs) {
 
 async function deleteRowInTab(page, tab, name) {
   const row = rowByName(page, name).first();
-  await row.locator('[aria-label="Select"]').click();
+  await row.locator('[role="checkbox"]').click();
   await page
     .getByRole('button', { name: /delete/i })
     .first()
@@ -126,12 +126,12 @@ async function deleteRowInTab(page, tab, name) {
   log(tab, 'action', { did: 'delete', name });
 }
 
-// The grid's edit mode on the description cell opens the sheet that holds the collaborative editor.
+// A click on the description cell opens the sheet that holds the collaborative editor.
 async function openDescriptionEditor(page, name) {
   const headers = await page.locator('[role="columnheader"]').allTextContents();
   const column = headers.findIndex((h) => /description/i.test(h));
   if (column < 0) throw new Error(`no description column in ${JSON.stringify(headers)}`);
-  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).dblclick();
+  await rowByName(page, name).first().locator('[role="gridcell"][aria-colindex]').nth(column).click();
   const sheet = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: exactText(name) }) })
@@ -173,7 +173,8 @@ try {
   const newName = `renamed-probe-${Date.now().toString(36)}`;
   {
     const row = rowByName(tabA, renameTarget).first();
-    await row.locator('span.truncate.font-medium').dblclick();
+    await row.getByRole('button', { name: `${renameTarget}: Actions`, exact: true }).click();
+    await tabA.getByRole('menuitem', { name: 'Rename', exact: true }).click();
     const editor = tabA.locator('input[data-slot="edit-cell-input"]');
     await editor.waitFor({ timeout: 5000 });
     await editor.fill(newName);

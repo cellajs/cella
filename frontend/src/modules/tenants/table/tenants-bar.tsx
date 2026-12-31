@@ -34,7 +34,7 @@ export function TenantsTableBar({ selection, queryKey, searchVars, filters, setS
 
   const openNewsletterSheet = () => {
     const newsletterTabs: SheetTab[] = [
-      { id: 'write', label: 'c:write', element: <CreateNewsletterForm organizationIds={organizationIds} /> },
+      { id: 'write', label: 'c:write', element: <CreateNewsletterForm organizationIds={organizationIds} onSent={selection.clear} /> },
       { id: 'preview', label: 'c:preview', element: <NewsletterPreview /> },
     ];
 
@@ -51,13 +51,12 @@ export function TenantsTableBar({ selection, queryKey, searchVars, filters, setS
       triggerRef: newsletterButtonRef,
       title: <UnsavedBadge title={t('c:newsletter')} formId={newsletterFormId} />,
       description: t('c:newsletter.text'),
-      onClose: selection.clear,
     });
   };
 
   return (
     <TableBarShell
-      {...{ filters, searchVars, total, queryKey }}
+      {...{ filters, searchVars, total }}
       viewMenu={columnState}
       resource="c:tenant"
       searchName="tenantSearch"
